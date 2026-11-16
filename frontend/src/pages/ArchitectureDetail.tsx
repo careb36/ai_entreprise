@@ -263,7 +263,16 @@ function MarkdownView({ architecture }: { architecture: Architecture }) {
   )
 }
 
-function Actions({ architecture, onEdit }: { architecture: Architecture; onEdit: () => void }) {
+function Actions({
+  architecture,
+  onEdit,
+  revisionFor,
+}: {
+  architecture: Architecture
+  onEdit: () => void
+  /** The specification the page was opened from, when it is not this version's own. */
+  revisionFor?: Specification
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const approve = useApproveArchitecture()
@@ -273,14 +282,19 @@ function Actions({ architecture, onEdit }: { architecture: Architecture; onEdit:
   const specId = architecture.specification_id
   const unanswered = architecture.questions.filter(q => !q.answer).length
   const conflictFindings = approve.error instanceof ArchitectureConflict ? approve.error.findings : []
+  /** Whether this version already serves the specification the revision is for. */
+  const alreadyCovers = revisionFor !== undefined && (architecture.specification_ids ?? []).includes(revisionFor.id)
 
   function reviseApproved() {
-    revise.mutate(architecture.id, {
-      onSuccess: draft => navigate(architecturePath(specId, draft.id)),
-      onError: error => {
-        if (error instanceof ArchitectureConflict && error.architectureId !== null) navigate(architecturePath(specId, error.architectureId))
-      },
-    })
+    revise.mutate(
+      { id: architecture.id, specification_id: revisionFor?.id },
+      {
+        onSuccess: draft => navigate(architecturePath(specId, draft.id)),
+        onError: error => {
+          if (error instanceof ArchitectureConflict && error.architectureId !== null) navigate(architecturePath(specId, error.architectureId))
+        },
+      }
+    )
   }
 
   if (architecture.status === 'superseded') return null
@@ -293,11 +307,20 @@ function Actions({ architecture, onEdit }: { architecture: Architecture; onEdit:
             {write.isPending ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <FolderOutput size={15} aria-hidden="true" />}
             {write.isPending ? t('architectures.actions.writing') : t('architectures.actions.write')}
           </button>
-          <button type="button" onClick={reviseApproved} disabled={revise.isPending} className="btn btn-secondary">
-            {revise.isPending ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
-            {t('specifications.actions.revise')}
-          </button>
-          <span className="text-xs text-gray-500">{t('architectures.actions.reviseHint')}</span>
+          {alreadyCovers ? (
+            <p className="text-xs text-amber-300">{t('architectures.actions.alreadyCovers', { title: revisionFor!.title })}</p>
+          ) : (
+            <>
+              {revisionFor !== undefined && (
+                <p className="text-xs text-gray-400">{t('architectures.actions.revisingFor', { title: revisionFor.title })}</p>
+              )}
+              <button type="button" onClick={reviseApproved} disabled={revise.isPending} className="btn btn-secondary">
+                {revise.isPending ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
+                {t('specifications.actions.revise')}
+              </button>
+              <span className="text-xs text-gray-500">{t('architectures.actions.reviseHint')}</span>
+            </>
+          )}
           {revise.isError && !(revise.error instanceof ArchitectureConflict && revise.error.architectureId !== null) && (
             <span role="alert" className="text-sm text-red-300">{t('specifications.actions.reviseError', { message: errorDetail(revise.error) })}</span>
           )}
@@ -412,6 +435,13 @@ export default function ArchitectureDetail() {
     if (!canWrite) return <div className="page-container max-w-4xl"><p role="alert" className="alert-error text-sm">{t('architectures.managerOnly')}</p></div>
     return <NewArchitecture specification={specification} />
   }
+  /** The specification the page was opened from, when it is not this version's own. */
+  const revisionFor =
+    specificationId !== null &&
+    specificationId !== architecture.specification_id &&
+    specification !== undefined
+      ? specification
+      : undefined
 
   return (
     <div className="page-container max-w-4xl space-y-6">
@@ -466,7 +496,7 @@ export default function ArchitectureDetail() {
               <p className="text-sm text-gray-200 whitespace-pre-wrap">{architecture.overview}</p>
             </section>
           )}
-          {canWrite && <Actions architecture={architecture} onEdit={() => setEditing(true)} />}
+          {canWrite && <Actions architecture={architecture} onEdit={() => setEditing(true)} revisionFor={revisionFor} />}
           <CheckPanel architecture={architecture} />
           <section aria-labelledby="architecture-questions" className="card p-4 space-y-2">
             <h2 id="architecture-questions" className="text-sm font-semibold text-white">{t('specifications.questions.title')}</h2>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -171,6 +171,50 @@ describe('ArchitectureDetail', () => {
     expect(await screen.findByText('v3')).toBeInTheDocument()
     expect(posted(fetch, '/v1/architectures/22/revise')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
+  })
+
+  it('revises for the specification the page was opened from', async () => {
+    const architecture = { ...APPROVED_ARCHITECTURE, id: 22, specification_id: 2, specification_ids: [2] }
+    const revised = { ...APPROVED_ARCHITECTURE, id: 23, status: 'draft', version: 3, supersedes_id: 22 }
+    const fetch = stubApi(architecture, {
+      'POST /v1/architectures/22/revise': () => response(201, revised),
+    })
+    renderAs('Manager', 22)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Revise' }))
+    await waitFor(() => {
+      const call = posted(fetch, '/v1/architectures/22/revise')
+      expect(call).toBeDefined()
+    })
+    const call = posted(fetch, '/v1/architectures/22/revise')!
+    expect(JSON.parse(String(call[1]!.body))).toEqual({ specification_id: 3 })
+  })
+
+  it('does not send specification_id for the current specification', async () => {
+    const architecture = { ...APPROVED_ARCHITECTURE, id: 22, specification_id: 3 }
+    const revised = { ...APPROVED_ARCHITECTURE, id: 23, status: 'draft', version: 3, supersedes_id: 22 }
+    const fetch = stubApi(architecture, {
+      'POST /v1/architectures/22/revise': () => response(201, revised),
+    })
+    renderAs('Manager', 22)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Revise' }))
+    await waitFor(() => {
+      const call = posted(fetch, '/v1/architectures/22/revise')
+      expect(call).toBeDefined()
+    })
+    const call = posted(fetch, '/v1/architectures/22/revise')!
+    expect(JSON.parse(String(call[1]!.body))).toEqual({})
+  })
+
+  it('says the version already covers the specification instead of revising', async () => {
+    const architecture = { ...APPROVED_ARCHITECTURE, id: 22, specification_id: 2, specification_ids: [2, 3] }
+    const fetch = stubApi(architecture)
+    renderAs('Manager', 22)
+
+    expect(await screen.findByText('This version already covers Login')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Revise' })).not.toBeInTheDocument()
+    expect(posted(fetch, '/v1/architectures/22/revise')).toBeUndefined()
   })
 
   it('opens the revision already in draft when the backend names it', async () => {

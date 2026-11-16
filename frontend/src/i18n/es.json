@@ -1734,6 +1734,8 @@
     "actions": {
       "reviseArchitect": "Pedile al Arquitecto que la revise",
       "reviseHint": "Una nueva versión en borrador; esta sigue aprobada hasta que se apruebe la nueva.",
+      "revisingFor": "La revisión es para {{title}}",
+      "alreadyCovers": "Esta versión ya cubre {{title}}",
       "write": "Escribir en el repositorio",
       "writing": "Escribiendo…",
       "written": "Escrita en {{path}}, sha256 {{hash}}",

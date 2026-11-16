@@ -10,7 +10,7 @@ import json
 import secrets
 
 import pytest
-from models import BacklogItem, Company, Sprint
+from models import BacklogItem, Company, CompanyMember, Sprint, User
 from models.architecture import Architecture
 from models.company import ProjectDiscovery
 from models.specification import Specification
@@ -465,6 +465,67 @@ def test_a_revision_supersedes_the_approved_one_and_the_prompts_follow_it(
     assert arch_author.planning_context(sqlite_session, spec.id).startswith(
         "\n\n## Architecture (approved)"
     )
+
+
+@pytest.mark.usefixtures("enforcement")
+def test_a_revision_targets_the_specification_it_is_for(sqlite_session, test_client):
+    company = _company(sqlite_session)
+    first_spec = _approved_spec(sqlite_session, company)
+    other_spec = _approved_spec(sqlite_session, company)
+    manager = _member(sqlite_session, company.id, "Manager")
+    v1 = test_client.post(
+        "/v1/architectures",
+        json={"specification_id": first_spec.id, **GOOD_ARCH},
+        headers=manager,
+    ).json()
+    test_client.post(f"/v1/architectures/{v1['id']}/approve", headers=manager)
+    revised = test_client.post(
+        f"/v1/architectures/{v1['id']}/revise",
+        json={"specification_id": other_spec.id},
+        headers=manager,
+    )
+    assert revised.status_code == 201, revised.text
+    assert revised.json()["specification_id"] == other_spec.id
+
+
+@pytest.mark.usefixtures("enforcement")
+def test_a_revision_refuses_a_specification_of_another_company(
+    sqlite_session, test_client
+):
+    company = _company(sqlite_session)
+    spec = _approved_spec(sqlite_session, company)
+    other = _company(sqlite_session)
+    other_spec = _approved_spec(sqlite_session, other)
+    # A Manager of the architecture's company, also a member of the other
+    # company, so only the specification's company mismatch can refuse it.
+    user = User(
+        email="manager@example.com", full_name="Manager", password_hash="unused"
+    )
+    sqlite_session.add(user)
+    sqlite_session.add(
+        CompanyMember(company_id=company.id, user_id=user.id, human_role="Manager")
+    )
+    sqlite_session.add(
+        CompanyMember(company_id=other.id, user_id=user.id, human_role="Manager")
+    )
+    sqlite_session.commit()
+    from auth_tokens import create_access_token
+
+    manager = {
+        "Authorization": f"Bearer {create_access_token(user_id=user.id, email=user.email)}"
+    }
+    v1 = test_client.post(
+        "/v1/architectures",
+        json={"specification_id": spec.id, **GOOD_ARCH},
+        headers=manager,
+    ).json()
+    test_client.post(f"/v1/architectures/{v1['id']}/approve", headers=manager)
+    refused = test_client.post(
+        f"/v1/architectures/{v1['id']}/revise",
+        json={"specification_id": other_spec.id},
+        headers=manager,
+    )
+    assert refused.status_code == 404, refused.text
 
 
 def test_without_an_approved_architecture_the_prompts_carry_the_requirements_alone(

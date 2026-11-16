@@ -1734,6 +1734,8 @@
     "actions": {
       "reviseArchitect": "Ask the Architect to revise",
       "reviseHint": "A new draft version; this one stays approved until the new one is.",
+      "revisingFor": "The revision is for {{title}}",
+      "alreadyCovers": "This version already covers {{title}}",
       "write": "Write to the repository",
       "writing": "Writing…",
       "written": "Written to {{path}}, sha256 {{hash}}",

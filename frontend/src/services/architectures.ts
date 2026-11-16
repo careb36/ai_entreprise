@@ -154,9 +154,9 @@ export class ArchitectureConflict extends ApiError {
 }
 
 /** A decision POST through the shared client (its 401 handling included); a structured refusal becomes an `ArchitectureConflict`. */
-async function postDecision<T>(endpoint: string): Promise<T> {
+async function postDecision<T>(endpoint: string, body: object = {}): Promise<T> {
   try {
-    return await api.post<T>(endpoint, {})
+    return await api.post<T>(endpoint, body)
   } catch (error) {
     if (error instanceof ApiError && error.data && typeof error.data === 'object') {
       const structured = error.data as { message?: string; findings?: Finding[]; architecture_id?: number }
@@ -190,7 +190,9 @@ export const architecturesApi = {
   answer: (id: number, index: number, answer: string) =>
     api.post<Architecture>(`/v1/architectures/${id}/questions/${index}`, { answer }),
   approve: (id: number) => postDecision<Architecture>(`/v1/architectures/${id}/approve`),
-  revise: (id: number) => postDecision<Architecture>(`/v1/architectures/${id}/revise`),
+  /** Optionally for another specification: the page was opened from its page. */
+  revise: (id: number, specificationId?: number) =>
+    postDecision<Architecture>(`/v1/architectures/${id}/revise`, specificationId === undefined ? {} : { specification_id: specificationId }),
   /** Writes the document through the workspace daemon: sent once, and a 503 (no daemon) is not retried. */
   write: (id: number) =>
     fetchApi<Architecture>(`/v1/architectures/${id}/write`, { method: 'POST', body: '{}', once: true, timeoutMs: 120_000 }),
@@ -270,10 +272,15 @@ export function useApproveArchitecture() {
   return useMutation({ mutationFn: (id: number) => architecturesApi.approve(id), onSuccess: settle })
 }
 
-/** A new draft (version + 1) that supersedes the approved one once approved itself. */
+/** A new draft (version + 1) that supersedes the approved one once approved itself,
+ * optionally for the specification the page was opened from. */
 export function useReviseArchitecture() {
   const settle = useSettle()
-  return useMutation({ mutationFn: (id: number) => architecturesApi.revise(id), onSuccess: settle })
+  return useMutation({
+    mutationFn: ({ id, specification_id }: { id: number; specification_id?: number }) =>
+      architecturesApi.revise(id, specification_id),
+    onSuccess: settle,
+  })
 }
 
 /** Writes `docs/ARCHITECTURE.md` to the company's project through the daemon; the hash in the answer is what it read back. */
