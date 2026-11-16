@@ -17,9 +17,11 @@ from typing import Any
 
 from config import settings
 
-from services.workspace import sandbox, stack_roots
+from services.workspace import run_logs, sandbox, stack_roots
 from services.workspace.project_profile import Context
 from services.workspace.workspace_daemon import TEST_OUTPUT_TAIL_CHARS
+
+_FULL_LOG_UPLOAD_SECONDS = 60.0
 
 
 def command_record(
@@ -74,8 +76,11 @@ async def execute(
             "exit_code": None,
             "reason": unavailable or "no sandbox policy",
         }
+        full_log = run_logs.request_spec(ctx.nats)
+        record["full_log"] = await run_logs.observe(ctx.nats, full_log, {})
         return record, ""
     timeout = float(extra.pop("timeout", settings.DELIVERY_TEST_TIMEOUT_SECONDS))
+    full_log = run_logs.request_spec(ctx.nats)
     try:
         reply = await ctx.nats.request(
             "workspace.execute",
@@ -85,12 +90,16 @@ async def execute(
                 "sprint_id": ctx.sprint.get("id"),
                 "sandbox": box,
                 **extra,
+                **run_logs.request_field(full_log),
             },
-            timeout=timeout,
+            timeout=timeout
+            + (_FULL_LOG_UPLOAD_SECONDS if full_log.get("bucket") else 0),
         )
     except Exception as e:  # noqa: BLE001 - A silent daemon leaves it unverified.
         reply = {"error": f"the workspace daemon did not reply ({type(e).__name__})"}
-    return command_record(kind, folder, command, reply)
+    record, output = command_record(kind, folder, command, reply)
+    record["full_log"] = await run_logs.observe(ctx.nats, full_log, reply)
+    return record, output
 
 
 async def sandbox_box(ctx: Context) -> tuple[dict[str, Any] | None, str | None]:

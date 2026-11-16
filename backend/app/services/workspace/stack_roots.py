@@ -41,7 +41,7 @@ from services.workspace import stack_profiles
 EXTENSION_KEYS = stack_profiles.EXTENSION_KEYS
 # What a folder's profile carries, and what a company may override in it.
 FOLDER_COMMANDS = ("install", "test")
-FOLDER_FIELDS = ("stack", *FOLDER_COMMANDS)
+FOLDER_FIELDS = ("stack", *FOLDER_COMMANDS, "lint")
 MAX_DEPTH = 2
 MAX_FOLDERS = 20
 MAX_EVERY_DELIVERY = 10
@@ -224,6 +224,9 @@ def resolve_folders(
         }
         for field in FOLDER_COMMANDS:
             resolved[field] = profile.get(field) or None
+        resolved["lint"] = profile.get("lint")
+        if resolved["lint"] is not None:
+            resolved["lint"] = str(resolved["lint"]).strip() or None
         resolved["source"] = {k: v for k, v in source.items() if resolved.get(k)}
         folders.append(resolved)
     return folders

@@ -120,7 +120,7 @@ def load_profile(
 ) -> dict[str, Any] | None:
     """The stack profile of *root* with the company's overrides, through the
     worker's loop (the tool loop runs in a thread)."""
-    from services.workspace import project_profile, stack_profiles
+    from services.workspace import project_profile, stack_profiles, stack_roots
 
     overrides: dict[str, Any] = {}
     if engine is not None:
@@ -130,10 +130,27 @@ def load_profile(
         with Session(engine) as session:
             company = session.get(Company, company_id)
             overrides = dict(company.stack_profile or {}) if company else {}
-    detected = asyncio.run_coroutine_threadsafe(
-        project_profile.detect_profile(bridge.get("nats"), root), bridge["loop"]
+    detected_root, detected_folders = asyncio.run_coroutine_threadsafe(
+        project_profile.detect_project(bridge.get("nats"), root), bridge["loop"]
     ).result(60)
-    return stack_profiles.resolve(detected, overrides)
+    # Mirror ``Context.folders``: detected folders only when the root has no
+    # stack of its own and the company did not name a test for the whole repo.
+    found = dict(detected_folders or {})
+    named_test = False
+    if isinstance(overrides, dict):
+        if overrides.get("test") is not None and str(overrides["test"]).strip():
+            named_test = True
+        else:
+            from config import settings
+
+            if str(settings.DELIVERY_TEST_COMMAND or "").strip():
+                named_test = True
+    if named_test or (detected_root or {}).get("stack"):
+        found = {}
+    folders = stack_roots.resolve_folders(detected_root, found, overrides)
+    profile = stack_profiles.resolve(detected_root, overrides)
+    profile["folders"] = folders
+    return profile
 
 
 def profile_of(box: Any) -> dict[str, Any] | None:
@@ -305,6 +322,29 @@ def after_edit(
     if not settings.EDIT_LINT_ENABLED or getattr(box, "lint_profile", None) is None:
         return ""
     profile = profile_of(box) or {}
+    # Lint with the profile of the folder the edited file belongs to, the way
+    # delivery_suites picks each folder's suite; fall back to the root's.
+    folders = profile.get("folders") or []
+    try:
+        from services.workspace import stack_roots
+
+        folder_name = stack_roots.folder_of(path, folders)
+    except Exception:  # noqa: BLE001 - No folder list, use the root's profile.
+        folder_name = None
+    if folder_name is not None:
+        folder_entry = next(
+            (
+                f
+                for f in folders
+                if isinstance(f, dict) and f.get("folder") == folder_name
+            ),
+            None,
+        )
+        if isinstance(folder_entry, dict):
+            profile = dict(profile)
+            if folder_entry.get("stack") is not None:
+                profile["stack"] = folder_entry.get("stack")
+            profile["lint"] = folder_entry.get("lint")
     command = str(profile.get("lint") or "").strip()
     checked = reply.get("checked") or "no syntax check for this file type"
     if not command:
