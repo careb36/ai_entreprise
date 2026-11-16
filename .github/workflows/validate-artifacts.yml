@@ -1,0 +1,63 @@
+name: AI Artifact Validation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - main
+      - develop
+      - 'ai/**'
+      - 'feature/**'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run dry-run pipeline test'
+        required: false
+        default: 'true'
+
+jobs:
+  validate-artifacts:
+    name: Validate AI Artifacts & Pipeline Dry Run
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pytest-cov
+
+      - name: Run Validation Node Tests
+        run: |
+          PYTHONPATH=src pytest tests/test_validation_node.py tests/test_validation_ci.py -v
+
+      - name: Dry-Run Pipeline Verification (Mock Bad Artifact Test)
+        run: |
+          PYTHONPATH=src python -m la_fabrique.validation.cli --mock-fail-test
+
+      - name: Scan PR Modified Files for Artifact Violations
+        run: |
+          # Fetch PR target branch to diff modified python files
+          git fetch origin main --depth=1 || true
+          MODIFIED_FILES=$(git diff --name-only origin/main...HEAD | grep '\.py$' | grep -v '^tests/' || true)
+          if [ -n "$MODIFIED_FILES" ]; then
+            echo "Validating modified Python files in PR:"
+            echo "$MODIFIED_FILES"
+            for file in $MODIFIED_FILES; do
+              if [ -f "$file" ]; then
+                PYTHONPATH=src python -m la_fabrique.validation.cli --path "$file" --dry-run
+              fi
+            done
+          else
+            echo "No modified Python code artifacts detected in PR."
+          fi

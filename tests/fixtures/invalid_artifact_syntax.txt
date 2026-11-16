@@ -1,0 +1,2 @@
+def rejected_syntax(:
+    SyntaxError at line 3: invalid syntax

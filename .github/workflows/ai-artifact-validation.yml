@@ -1,0 +1,77 @@
+name: AI Artifact Validation Pipeline
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    branches: [ main, develop ]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run dry-run validation suite against mock data'
+        required: false
+        default: 'true'
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-ai-artifacts:
+    name: LangGraph AI Artifact Security & Integrity Check
+    runs-on: ubuntu-latest
+    
+    # Trigger for self-generated PRs, PRs with 'ai-generated' label, AI branch patterns, or manual dispatch
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.pull_request.labels.*.name, 'ai-generated') ||
+      startsWith(github.head_ref, 'ai/') ||
+      startsWith(github.head_ref, 'la-fabrique-bot/') ||
+      github.actor == 'la-fabrique-bot[bot]'
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install pytest pytest-cov
+
+      - name: Execute Dry-Run Validation Suite
+        name: Run Dry-Run Suite (Fails on Bad Mock Data)
+        env:
+          LANGGRAPH_VALIDATION_STRICT: "true"
+        run: |
+          echo "=== Executing Dry-Run Pipeline Validation Suite ==="
+          python -m pytest tests/test_ci_validation.py -v --tb=short
+
+      - name: Validate PR AI Artifacts
+        id: pr_validation
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          LANGGRAPH_VALIDATION_STRICT: "true"
+        run: |
+          echo "=== Executing LangGraph Validation Node on PR Modified Files ==="
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python scripts/validate_ai_artifacts.py --base-sha "$PR_BASE_SHA" --head-sha "$PR_HEAD_SHA"
+          else
+            python scripts/validate_ai_artifacts.py --all
+          fi
+
+      - name: Report Validation Failure
+        if: failure()
+        run: |
+          echo "::error::AI Artifact Validation Pipeline failed!"
+          echo "The LangGraph validation node rejected unsafe or invalid AI-generated code."
+          echo "Check job logs above for specific AST or security violations."
