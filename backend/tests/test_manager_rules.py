@@ -16,6 +16,7 @@ from models import (
     Architecture,
     AuditLog,
     BacklogItem,
+    IntegrationReview,
     Specification,
     Sprint,
 )
@@ -212,6 +213,25 @@ def test_merge_of_an_integration_needs_its_suite_passed():
     assert _ok("merge_local", facts)
     assert not _ok("merge_local", {**facts, "integration_status": "untested"})
     assert not _ok("merge_local", {**facts, "merged": True})
+
+
+def test_merge_of_an_integration_waits_for_a_person_s_approving_review():
+    facts = {
+        "target": "integration",
+        "integration_status": "tests_passed",
+        "integration_review_required": True,
+        "integration_approved": False,
+    }
+    # The company asks for a person's approving review: the merge waits for it.
+    assert not _ok("merge_local", facts)
+    assert "waits for a person" in manager_rules.rule_holds("merge_local", facts, P())
+    # An approving review of the integration's commit is what lets it merge.
+    assert _ok("merge_local", {**facts, "integration_approved": True})
+    # The company did not ask for one: no gate holds, the merge needs no review.
+    assert _ok(
+        "merge_local",
+        {**facts, "integration_review_required": False, "integration_approved": False},
+    )
 
 
 def test_publishing_needs_the_client_s_switch_and_the_tighter_limit_is_the_policy_s():
@@ -860,6 +880,77 @@ def test_an_integration_whose_suite_passed_is_merged(sqlite_session, daemon):
     sqlite_session.commit()
     _policy(sqlite_session, company, "merge_local")
     _cycle(sqlite_session, company, answer("merge", "merge_local"))
+    sqlite_session.refresh(row)
+    assert row.details["local_merge"]["merged_by"] == MANAGER_AGENT_NAME
+
+
+def _integration_merge_setup(sqlite_session, company) -> SprintIntegration:
+    """A sprint the integration belongs to, closed with its suite passed."""
+    sprint = Sprint(company_id=company.id, sprint_name="S", status="completed")
+    sqlite_session.add(sprint)
+    sqlite_session.commit()
+    row = SprintIntegration(
+        company_id=company.id,
+        sprint_id=sprint.id,
+        trigger="close",
+        requested_by="system",
+        status="tests_passed",
+        branch=f"fabrique/sprint-{sprint.id}",
+        base="main",
+        repository="/repo",
+        commit=SHA,
+    )
+    sqlite_session.add(row)
+    sqlite_session.commit()
+    return row
+
+
+def test_an_integration_merge_waits_for_a_person_s_approving_review(
+    sqlite_session, daemon
+):
+    calls, answers = daemon
+    answers["workspace.git.merge"] = MERGED
+    company = _company(sqlite_session)
+    company.integration_review_required = True
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    _integration_merge_setup(sqlite_session, company)
+    _policy(sqlite_session, company, "merge_local")
+    _cycle(sqlite_session, company, answer("merge", "merge_local"))
+    # The gate is on and no one approved: the agent does not merge.
+    assert calls == []
+    (decision,) = _rows(sqlite_session, company)
+    assert decision.action_state == "not_allowed"
+
+
+def test_an_integration_merge_after_a_person_approves_the_commit(
+    sqlite_session, daemon
+):
+    calls, answers = daemon
+    answers["workspace.git.merge"] = MERGED
+    company = _company(sqlite_session)
+    company.integration_review_required = True
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    row = _integration_merge_setup(sqlite_session, company)
+    sqlite_session.add(
+        IntegrationReview(
+            company_id=company.id,
+            sprint_id=row.sprint_id,
+            integration_id=row.id,
+            event="approve",
+            outcome="approved",
+            commit=SHA,
+            diff_sha256="0" * 64,
+            author_name="Manager",
+            author_user_id=None,
+        )
+    )
+    sqlite_session.commit()
+    _policy(sqlite_session, company, "merge_local")
+    _cycle(sqlite_session, company, answer("merge", "merge_local"))
+    # The approving review of the commit is what lets the merge happen.
+    assert [s for s, _ in calls] == ["workspace.git.merge"]
     sqlite_session.refresh(row)
     assert row.details["local_merge"]["merged_by"] == MANAGER_AGENT_NAME
 
