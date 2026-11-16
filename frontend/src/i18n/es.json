@@ -990,6 +990,40 @@
     "stored": "Guardado en memoria",
     "storeError": "No se pudo guardar: {{message}}"
   },
+  "validationGate": {
+    "title": "Puerta de Validación LangGraph",
+    "subtitle": "Flujo de ejecución en tiempo real y verificación segura de artefactos en sandbox",
+    "approved": "Aprobados",
+    "rejected": "Rechazados",
+    "evaluating": "En Sandbox",
+    "pipelineState": "Transición de Estados de Ejecución",
+    "artifacts": "Artefactos Evaluados",
+    "empty": "No se encontraron artefactos con el filtro seleccionado.",
+    "agentClaims": "Afirmaciones del Agente (Artefacto Propuesto)",
+    "claimedIntent": "Intención Afirmada",
+    "dependencies": "Dependencias",
+    "sandboxObservations": "Observaciones del Sandbox (Evidencia)",
+    "sandboxPassed": "Validación en sandbox aprobada sin violaciones de seguridad",
+    "sandboxFailed": "El artefacto falló las pruebas de ejecución o seguridad",
+    "flags": "Violaciones de Seguridad Detectadas",
+    "errors": "Errores de Ejecución",
+    "logs": "Registros de Ejecución",
+    "revalidate": "Revalidar",
+    "securityFlagsFound": "Alerta(s) de seguridad",
+    "selectPrompt": "Seleccione un artefacto a la izquierda para inspeccionar los resultados de la puerta.",
+    "filter": {
+      "all": "todos",
+      "approved": "aprobados",
+      "rejected": "rechazados",
+      "pending": "pendientes"
+    },
+    "nodes": {
+      "generating": "Generación de Código",
+      "astValidation": "Validación AST",
+      "sandboxExecution": "Ejecución en Sandbox",
+      "validationGate": "Puerta de Validación"
+    }
+  },
   "generate": {
     "title": "Generador de Código",
     "subtitle": "Generación de código asistida por IA",

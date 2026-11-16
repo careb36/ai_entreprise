@@ -990,6 +990,40 @@
     "stored": "Saved to memory",
     "storeError": "Could not save: {{message}}"
   },
+  "validationGate": {
+    "title": "LangGraph Validation Gate",
+    "subtitle": "Real-time execution pipeline and artifact sandbox safety verification",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "evaluating": "In Sandbox",
+    "pipelineState": "Execution State Transition",
+    "artifacts": "Evaluated Artifacts",
+    "empty": "No artifacts found for selected filter.",
+    "agentClaims": "Agent Claims (Proposed Artifact)",
+    "claimedIntent": "Claimed Intent",
+    "dependencies": "Dependencies",
+    "sandboxObservations": "Sandbox Observations (Evidence)",
+    "sandboxPassed": "Sandbox validation passed without safety violations",
+    "sandboxFailed": "Artifact failed safety or execution tests",
+    "flags": "Security Violations Detected",
+    "errors": "Execution Errors",
+    "logs": "Execution Logs",
+    "revalidate": "Re-check",
+    "securityFlagsFound": "Security flag(s)",
+    "selectPrompt": "Select an artifact on the left to inspect gate results.",
+    "filter": {
+      "all": "all",
+      "approved": "approved",
+      "rejected": "rejected",
+      "pending": "pending"
+    },
+    "nodes": {
+      "generating": "Code Generation",
+      "astValidation": "AST Syntax Check",
+      "sandboxExecution": "Sandbox Execution",
+      "validationGate": "Validation Gate"
+    }
+  },
   "generate": {
     "title": "Code Generator",
     "subtitle": "AI-assisted code generation",
