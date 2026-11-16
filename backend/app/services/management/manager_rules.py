@@ -78,6 +78,15 @@ def _merge_local(facts, policy) -> str | None:
         status = facts.get("integration_status")
         if status != "tests_passed":
             return f"the integration is {status or 'unknown'}, not tests_passed"
+        # The company's merge gate: an integration a person must approve is
+        # merged only once an approving review of its commit exists.
+        if facts.get("integration_review_required") and not facts.get(
+            "integration_approved"
+        ):
+            return (
+                "the company waits for a person's approving review of the "
+                "integration before merging it"
+            )
         return None
     return _done_branch(facts, policy)
 

@@ -7,7 +7,9 @@ Computed from records, never claimed:
   delivery accepted and another producer's run approved (``run_reviews``), a
   specification or an architecture approved (``approved_by``), a run or a
   sprint's integration merged into the base branch (``run_publications`` with
-  ``how=local``, the integration's ``local_merge``) — each beside who asked
+  ``how=local``, the integration's ``local_merge``), an approving review of a
+  sprint's integration (``integration_reviews``, whose approving decision the
+  local merge stands on when the company asks for one) — each beside who asked
   for the work (``services/loop/sod_requesters.py``). Each is ``separated``
   (requester and approver differ), ``exception`` (the same person, with the
   ``sod_exception_applied`` audit row of the single-person exception),
@@ -36,6 +38,7 @@ from models import (
     Architecture,
     AuditLog,
     CompanyMember,
+    IntegrationReview,
     RunPublication,
     RunReview,
     Specification,
@@ -184,24 +187,50 @@ def _approvals(session: Session, company_id: int) -> list[dict[str, Any]]:
     for row in session.exec(
         select(SprintIntegration).where(SprintIntegration.company_id == company_id)
     ).all():
-        merged = (row.details or {}).get("local_merge")
-        if not isinstance(merged, dict):
-            continue
-        approver = sod.person_of_user_id(session, merged.get("merged_by_user_id"))
-        if not approver.known():
-            approver = Person(label=str(merged.get("merged_by") or ""))
         sprint = session.get(Sprint, row.sprint_id)
-        out.append(
-            (
-                sod.RELEASE,
-                "sprint_integration",
-                row.id,
-                approver,
-                sod_requesters.of_sprint(session, sprint),
-                row.created_at,
-                f"{sprint.sprint_name if sprint else row.sprint_id} → {row.base}",
+        merged = (row.details or {}).get("local_merge")
+        if isinstance(merged, dict):
+            approver = sod.person_of_user_id(session, merged.get("merged_by_user_id"))
+            if not approver.known():
+                approver = Person(label=str(merged.get("merged_by") or ""))
+            out.append(
+                (
+                    sod.RELEASE,
+                    "sprint_integration",
+                    row.id,
+                    approver,
+                    sod_requesters.of_sprint(session, sprint),
+                    row.created_at,
+                    f"{sprint.sprint_name if sprint else row.sprint_id} → {row.base}",
+                )
             )
-        )
+        # An approval of a sprint's integration is a release decision, held to
+        # the same rule as the merge: each approving review of its commit, beside
+        # who asked for the work (the sprint's starter) and who approved it.
+        for review in session.exec(
+            select(IntegrationReview)
+            .where(
+                IntegrationReview.integration_id == row.id,
+                IntegrationReview.company_id == company_id,
+            )
+            .order_by(IntegrationReview.created_at, IntegrationReview.id)
+        ).all():
+            if review.event != "approve":
+                continue
+            approver = sod.person_of_user_id(session, review.author_user_id)
+            if not approver.known():
+                approver = Person(label=review.author_name or "")
+            out.append(
+                (
+                    sod.RELEASE,
+                    "sprint_integration_review",
+                    row.id,
+                    approver,
+                    sod_requesters.of_sprint(session, sprint),
+                    review.created_at,
+                    f"{sprint.sprint_name if sprint else row.sprint_id} → {row.base}",
+                )
+            )
     return out
 
 

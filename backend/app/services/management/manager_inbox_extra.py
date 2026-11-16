@@ -8,7 +8,9 @@ Manager agent (issue #394), with the facts the platform observed.
 - ``resume_after_credit``: a sprint the worker paused for lack of credit;
 - ``merge_local`` / ``publish``: a done task's branch (and, for a merge, a
   sprint's integration whose suite passed or did not run), only when the
-  policy names the rule, since nothing waits for a person there otherwise;
+  policy names the rule, since nothing waits for a person there otherwise; a
+  sprint's integration the company wants approved first waits for that
+  approving review, and the item says so;
 - ``undo_delivery``: a task-worker delivery whose latest verification is
   refuted, only when the policy names the rule.
 
@@ -360,7 +362,7 @@ def _branch_items(
 
 
 def _integration_items(session: Session, company: Company) -> list[dict]:
-    from services.release import integration
+    from services.release import integration, integration_review
 
     items = []
     sprints = session.exec(
@@ -372,20 +374,40 @@ def _integration_items(session: Session, company: Company) -> list[dict]:
             continue
         if (row.details or {}).get("local_merge"):
             continue
+        required = integration_review.required(session, company.id)
+        approved = integration_review.approving_review(session, row) is not None
+        facts = {
+            "target": "integration",
+            "integration_status": row.status,
+            "merged": False,
+            "sprint_id": sprint_id,
+            # The merge gate (``services/release/integration_review.py``): the
+            # company may ask that a sprint's integration be approved by a
+            # person before it is merged, and an approving review of the
+            # integration's commit is what lets the merge happen.
+            "integration_review_required": required,
+            "integration_approved": approved,
+        }
+        lines = [
+            (
+                f"Sprint #{sprint_id}'s integration #{row.id} on {row.branch} "
+                f"at {(row.commit or '-')[:12]}: {row.status}"
+            )
+        ]
+        if required and not approved:
+            lines.append(
+                "The company waits for a person's approving review of this "
+                "integration before it merges: it does not propose a merge until "
+                "that review exists"
+            )
         items.append(
             {
                 "kind": "integration",
                 "id": row.id,
                 "state": f"{row.status}:{(row.commit or '-')[:12]}",
                 "category": "merge_local",
-                "facts": {
-                    "target": "integration",
-                    "integration_status": row.status,
-                    "merged": False,
-                    "sprint_id": sprint_id,
-                },
-                "text": f"Sprint #{sprint_id}'s integration #{row.id} on {row.branch} "
-                f"at {(row.commit or '-')[:12]}: {row.status}",
+                "facts": facts,
+                "text": "\n".join(lines),
             }
         )
     return items

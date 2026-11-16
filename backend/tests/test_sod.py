@@ -30,8 +30,10 @@ from models import (
     ChatApprovalMessage,
     Company,
     CompanyMember,
+    IntegrationReview,
     RunPublication,
     RunReview,
+    SodPolicy,
     Specification,
     Sprint,
     SprintIntegration,
@@ -490,3 +492,160 @@ def test_a_release_recorded_by_the_starter_is_a_violation_in_the_report(sqlite_s
     (release,) = [a for a in report["approvals"] if a["action"] == sod.RELEASE]
     assert release["status"] == "violation"
     assert release["approver"]["user_id"] == starter.id
+
+
+# -- A sprint's integration: the approval a person recorded --------------------
+
+
+def _integration_approval(
+    session, company, *, started_by, approver_user_id, approver_name
+):
+    """A sprint the starter started (or not) and an approving review of it."""
+    sprint = Sprint(
+        company_id=company.id,
+        sprint_name=f"S {secrets.token_hex(2)}",
+        status="completed",
+        started_by_user_id=started_by.id if started_by else None,
+    )
+    session.add(sprint)
+    session.commit()
+    row = SprintIntegration(
+        company_id=company.id,
+        sprint_id=sprint.id,
+        trigger="close",
+        requested_by="system",
+        status="untested",
+        branch=f"fabrique/sprint-{sprint.id}",
+        base="main",
+        repository="/repo",
+        commit="a" * 40,
+    )
+    session.add(row)
+    session.commit()
+    session.add(
+        IntegrationReview(
+            company_id=company.id,
+            sprint_id=sprint.id,
+            integration_id=row.id,
+            event="approve",
+            outcome="approved",
+            commit="a" * 40,
+            diff_sha256="0" * 64,
+            author_name=approver_name,
+            author_user_id=approver_user_id,
+        )
+    )
+    session.commit()
+    return sprint, row
+
+
+def test_the_report_lists_an_integration_approval_with_each_status(
+    sqlite_session, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path / "audit"))
+    acme = _company(sqlite_session)
+    starter, _ = _person(sqlite_session, acme.id, "Manager")
+    other, _ = _person(sqlite_session, acme.id, "Manager")
+    sqlite_session.add(SodPolicy(company_id=acme.id, mode="off"))
+    sqlite_session.commit()
+
+    # The starter started the sprint and approved it: while the rule is off it
+    # is a violation in the report, not a refusal (it passed the off rule).
+    _, violation_row = _integration_approval(
+        sqlite_session,
+        acme,
+        started_by=starter,
+        approver_user_id=starter.id,
+        approver_name=starter.full_name,
+    )
+    # The starter started the sprint, another person approved: separated.
+    _, separated_row = _integration_approval(
+        sqlite_session,
+        acme,
+        started_by=starter,
+        approver_user_id=other.id,
+        approver_name=other.full_name,
+    )
+    # The platform opened the sprint: no requester recorded, the approval is unattributed.
+    _, unattributed_row = _integration_approval(
+        sqlite_session,
+        acme,
+        started_by=None,
+        approver_user_id=other.id,
+        approver_name=other.full_name,
+    )
+    # An agent approved: an approval by nobody a person is.
+    _, agent_row = _integration_approval(
+        sqlite_session,
+        acme,
+        started_by=starter,
+        approver_user_id=None,
+        approver_name="Manager agent",
+    )
+
+    # A company with a single person who can approve: the exception applies.
+    solo = _company(sqlite_session)
+    solo_starter, _ = _person(sqlite_session, solo.id, "Manager")
+    sqlite_session.add(
+        SodPolicy(
+            company_id=solo.id,
+            mode="high_risk",
+            solo_exception=True,
+            solo_reason="Only one person runs this company for now.",
+        )
+    )
+    sqlite_session.commit()
+    _, exception_row = _integration_approval(
+        sqlite_session,
+        solo,
+        started_by=solo_starter,
+        approver_user_id=solo_starter.id,
+        approver_name=solo_starter.full_name,
+    )
+    sqlite_session.add(
+        AuditLog(
+            company_id=solo.id,
+            action="sod_exception_applied",
+            details={
+                "action": sod.RELEASE,
+                "subject": {
+                    "kind": "sprint_integration_review",
+                    "id": exception_row.id,
+                    "sprint_id": exception_row.sprint_id,
+                },
+                "actor_user_id": solo_starter.id,
+            },
+            result={"outcome": "exception"},
+        )
+    )
+    sqlite_session.commit()
+
+    report = sod_report.report(sqlite_session, acme.id)
+    solo_report = sod_report.report(sqlite_session, solo.id)
+    listed = {
+        a["subject"]["id"]: a
+        for a in report["approvals"]
+        if a["subject"]["kind"] == "sprint_integration_review"
+    }
+    assert set(listed) == {
+        violation_row.id,
+        separated_row.id,
+        unattributed_row.id,
+        agent_row.id,
+    }
+    assert listed[violation_row.id]["status"] == "violation"
+    assert listed[separated_row.id]["status"] == "separated"
+    assert listed[separated_row.id]["requesters"] == [
+        {"user_id": starter.id, "label": starter.full_name, "why": "started the sprint"}
+    ]
+    assert listed[unattributed_row.id]["status"] == "unattributed"
+    assert listed[agent_row.id]["status"] == "not_a_person"
+    assert listed[agent_row.id]["approver"]["label"] == "Manager agent"
+
+    (exception,) = [
+        a
+        for a in solo_report["approvals"]
+        if a["subject"]["kind"] == "sprint_integration_review"
+    ]
+    assert exception["status"] == "exception"
+    assert exception in solo_report["violations"]
