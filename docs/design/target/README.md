@@ -2,9 +2,23 @@
 
 The owner asked for the architecture La Fabrique should have, designed from
 its goals and not from earlier decisions, kept where it serves and changed
-where it does not. This document is that design, the distance from today
+where it does not. This folder is that design, the distance from today
 measured on the live system, and the order of work. Nothing here is built
-yet.
+yet. This page is the overview; each component has its own document with
+its data model, interfaces, invariants and their tests, migration and risks:
+
+| # | Document | Decides |
+|---|---|---|
+| 01 | [Verification](01-verification.md) | No `verified` without an observation that it works |
+| 02 | [Sandbox](02-sandbox.md) | A computer per task, isolated, with the project's toolchains |
+| 03 | [Planning](03-planning.md) | Every task carries checks a machine can run and the capabilities it needs |
+| 04 | [Agent runtime](04-agent-runtime.md) | One agent with a shell, a token budget, condensed history, its trajectory recorded |
+| 05 | [Acceptance](05-acceptance.md) | Done is decided by evidence; the model reviewer advises |
+| 06 | [Evidence store](06-evidence-store.md) | Postgres only, every chain anchored, lineage as a query |
+| 07 | [Learning](07-learning.md) | One knowledge store, learning at done, one loop on measured metrics |
+| 08 | [Platform](08-platform.md) | Five containers, removals, optional modules, observability |
+| 09 | [Migration](09-migration.md) | The order of work, phase by phase, with exit criteria |
+| 10 | [Threats](10-threats.md) | STRIDE over the boundaries that change |
 
 ## 0. The finding that frames it
 
@@ -16,6 +30,12 @@ deployment had `DELIVERY_TESTS_ENABLED=false` (also the default,
 `backend/app/config.py:62`), `DELIVERY_SANDBOX=host` and
 `DELIVERY_SANDBOX_IMAGE=python:3.12-slim`, an image without Poetry, Node or
 git, which cannot run this repository's suites.
+
+The mechanism is an omission: with tests off the delivery writes no
+`test_run`, the Verifier adds `tests_run` only when `test_run` is present
+(`services/evidence/verification.py:404`), and the verdict is computed over
+the checks present (`:374-380`), so a missing check reads as a passed one
+([01](01-verification.md)).
 
 So "verified" meant "the files exist and the imports resolve", and what moved
 a task to done was QA's `APPROVED:`: one model call, capped at 600 tokens
@@ -79,7 +99,8 @@ Seven responsibilities, each with one owner:
 
 ### 3.1 Spec & plan: checks first (from Kiro, Copilot agent)
 
-- A specification's requirements carry EARS criteria (built). New: **each
+- A specification's requirements carry Given/When/Then criteria (built,
+  `models/specification.py`). New: **each
   task the planner emits names its checks**: an acceptance test to write
   first, a command whose exit status decides, or a measurable threshold for
   non-code work (a metric on a held-out set for ML, a link check for docs).
@@ -192,7 +213,7 @@ and a feedback loop against reality beats a chain of personas.
 ### Keep (it serves the target as built)
 
 Evidence store and hash chain, Verifier and its deterministic checks, risk
-tier, protected paths, specifications with EARS criteria, contexts and the
+tier, protected paths, specifications with Given/When/Then criteria, contexts and the
 dependency rule, workspace daemon and NATS, llm-proxy, Git workflow and
 local landing, integration review, board notes, outbox and webhooks,
 console producers, SSO and access reviews (enterprise requirements),
@@ -240,7 +261,8 @@ packs (13,000 lines, the largest non-core subsystem); bench as a dev tool
 
 ## 5. Order of work
 
-Each step is a small pull request with its tests.
+The full plan, with every step and each phase's exit criterion, is
+[09](09-migration.md). In short, each step is a small pull request with its tests.
 
 **Phase 0: no silent "verified" (before sprint 3 resumes)**
 1. Land `fix/qa-reviews-task-branch`.
@@ -277,8 +299,8 @@ Each step is a small pull request with its tests.
 
 ## 6. What was taken, and from where
 
-- **Kiro**: requirements with EARS criteria, design and tasks before code;
-  here, checks named per task.
+- **Kiro**: requirements with acceptance criteria, design and tasks before
+  code; here, checks named per task and validated before the sprint starts.
 - **GitHub Copilot coding agent**: CI as the evidence of a run; here, the
   platform's own run of the checks decides.
 - **OpenAI Codex cloud**: a sandboxed run with the commands and logs cited;
