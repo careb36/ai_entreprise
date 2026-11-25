@@ -582,6 +582,7 @@ check "the unit tests still decided the greeting's criteria" test "$(web_check c
 . "$REPO/scripts/e2e/self_host_step.sh"
 . "$REPO/scripts/e2e/invented_package_step.sh"  # 9e (issue #549)
 . "$REPO/scripts/e2e/wiki_step.sh"  # 9f (issue #445)
+. "$REPO/scripts/e2e/broker_outage_step.sh"  # 9g (issue #736)
 
 echo "10. every task's history, read independently"
 # app/history_check.py imports none of the production readers it checks.

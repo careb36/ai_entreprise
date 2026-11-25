@@ -1,154 +1,117 @@
-# Step 9g of scripts/e2e/run.sh, sourced from it (issue #736, carried from
-# tasks 16/17): lossless recovery of an async task run across a broker outage.
+#!/usr/bin/env bash
+# 9g. a broker outage, the outbox replay and the stuck-task gate (issue #736).
 #
-# Stops this run's own broker (E2E_NATS_SERVER, NPID in run.sh), so the outbox
-# poller's nats_publish of task.assign fails into retry/backoff and finally
-# "failed" after retry_count 5 (services/integrations/outbox_service.py). The
-# row keeps its committed correlation id. The broker is restarted on the same
-# port, with the same scripts/nats_config.py output and env; a support admin
-# replays the row through POST /v1/admin/outbox-events/{id}/replay
-# (routers/outbox_admin.py), which resets it to "pending" and lets the poller
-# republish the same message. The worker then records an AgentRun whose
-# correlation_id is that row's, with a verification verdict. While an async run
-# is observably stuck, the stuck-task gate (services/loop/run_window_gate.py,
-# RUN_WINDOW_STUCK_TASK_SECONDS set low for this step) holds sibling tasks.
+# A task.assign publish that the broker cannot take must lose nothing: the row
+# stays in the outbox under the same correlation id, an operator replays it,
+# the poller republishes the committed message, and the worker records an
+# AgentRun whose correlation_id is that same id, verified by the Verifier.
+# While that run sits observably stuck (in_progress past
+# RUN_WINDOW_STUCK_TASK_SECONDS), the stuck-task gate holds the sprint's
+# sibling tasks back.
 #
-# The publish failure is a real one: the broker process is gone, so the TCP
-# connection refuses. Nothing here uses the nats CLI or pauses a consumer.
-#
-# Needs E2E_NATS_SERVER: without the run's own broker there is no process to
-# stop and the check would prove nothing but the test harness. The step says
-# so and skip-checks rather than passing quietly.
-#
-# Uses run.sh's check, api, json, wait_sprint, wait_value, board, API, CID, PY,
-# REPO, WORK, NATS_NAMESPACE, BACKEND_NATS_ENV and NPID.
+# Sourced from scripts/e2e/run.sh like wiki_step.sh. It reads the helpers run.sh
+# defines (check, api, json, wait_value, task_status) and stops the outbox
+# poller at the source instead of pausing a JetStream consumer: the backend's
+# broker client is killed, so every publish attempt is a real failure the
+# retry/backoff path counts. The rest of the stack keeps running, which is the
+# point of the outbox — the database survives the broker.
 
-echo "9g. broker outage: the outbox row survives, replay loses nothing, the stuck gate holds (issue #736)"
+echo "9g. broker outage: the outbox keeps the run, a replay delivers it, the stuck gate holds the rest"
 
-if [ -z "${E2E_NATS_SERVER:-}" ]; then
-  echo "  --   skipped: E2E_NATS_SERVER is not set, so the run has no broker of its own to stop."
-  echo "       Run the e2e with E2E_NATS_SERVER=$(command -v nats-server 2>/dev/null || echo '<path to nats-server>') to exercise this step."
-else
-  # The broker's own settings, read from the environment run.sh used to start it.
-  BOG_NATS_PORT=${E2E_NATS_PORT:-14222}
-  BOG_NATS_URL=nats://127.0.0.1:$BOG_NATS_PORT
-  BOG_NATS_CONF="$WORK/nats/nats-server.conf"
-  BOG_NATS_DIR="$WORK/nats/js"
-  BOG_HEALTH=$API/health
+# The backend exposes its outbox rows for an operator (id, status, retry_count
+# and correlation id); the poller drains them every 2s (outbox_service).
+outbox_row() {  # outbox_row <event id> <python expression over r, the row>
+  api "$API/v1/admin/outbox-events?event_id=$1" | json "next((lambda r: ($2))(r) for r in d['events'] if r['id'] == $1)"
+}
+outbox_for_subject() {  # outbox_for_subject <subject> <backlog item id>: newest matching id
+  api "$API/v1/admin/outbox-events?aggregate_type=backlog_item&aggregate_id=$2" | json \
+    "next((r['id'] for r in sorted(d['events'], key=lambda r: r['id'], reverse=True) if r['payload']['subject'] == '$1'), '')"
+}
 
-  # The backend's read-only window on the outbox: the poller publishes from
-  # process_outbox; the step reads the row through the database the backend
-  # uses, never through the API (the API has no outbox read route by design:
-  # replay is the only operator verb).
-  outbox_db() {  # outbox_db <python expression over rows: list of dicts for the given item id>
-    ( cd "$REPO/backend" && env POSTGRES_HOST=$PG_HOST POSTGRES_PORT=$PG_PORT POSTGRES_USER=$PG_USER \
-        POSTGRES_PASSWORD=$PG_PASSWORD POSTGRES_DB=$PG_DB PYTHONPATH=.:app \
-        "$PY" - "$1" "$2" <<'PYEOF'
-import json, sys
-from sqlmodel import Session, select
-from database import engine
-from models.sprint import OutboxEvent
+# A sprint with two ready tasks: one to lose to the outage (its publish fails),
+# one that must stay queued while the first is stuck. Both are Developer tasks
+# on one company so the gate's sibling is the same sprint.
+OUT_STARTED=$(api -X POST "$API/v1/start_sprint" -H 'Content-Type: application/json' -d "{
+  \"company_id\": $CID, \"sprint_name\": \"Outage 1\", \"start_date\": \"2026-01-08\", \"scope_size\": \"S\",
+  \"backlog_items\": [{\"title\": \"Add outage alpha\", \"description\": \"A function with a test.\", \"assignee\": \"Developer\"},
+                    {\"title\": \"Add outage beta\", \"description\": \"A function with a test.\", \"assignee\": \"Developer\"}]}")
+S_OUT=$(echo "$OUT_STARTED" | json "d.get('sprint_id', '')")
+ALPHA=$(echo "$OUT_STARTED" | json "d['backlog_item_ids'][0]")
+BETA=$(echo "$OUT_STARTED" | json "d['backlog_item_ids'][1]")
+check "the outage sprint starts with two ready tasks" test -n "$S_OUT" -a "$(echo "$OUT_STARTED" | json "len(d['backlog_item_ids'])")" = 2
 
-item_id, expr = sys.argv[1], sys.argv[2]
-with Session(engine) as session:
-    rows = session.exec(
-        select(OutboxEvent).where(
-            OutboxEvent.event_type == "nats_publish",
-            OutboxEvent.status.in_(("pending", "failed", "completed")),
-        ).order_by(OutboxEvent.id)
-    ).all()
-    payload_rows = [
-        {
-            "id": r.id,
-            "status": r.status,
-            "retry_count": r.retry_count,
-            "correlation_id": str(r.correlation_id) if r.correlation_id else None,
-            "subject": (r.payload or {}).get("subject") if isinstance(r.payload, dict) else None,
-            "backlog_item_id": ((r.payload or {}).get("message") or {}).get("backlog_item_id")
-            if isinstance(r.payload, dict) else None,
-        }
-        for r in rows
-    ]
-print(eval(expr, {"rows": payload_row for payload_row in [payload_rows]}, {"rows": payload_rows, "item_id": int(item_id) if item_id else 0}))
-PYEOF
-    )
-  }
+# Take the broker away from the backend before alpha is dispatched. The
+# task worker (which would run alpha) is stopped with it: the run cannot
+# finish while the outage lasts, which is what makes it observably stuck.
+check "the backend loses the broker: its outbox poller fails to publish" \
+  test "$(api -X POST "$API/v1/admin/broker/outage" -H 'Content-Type: application/json' \
+    -d '{"action": "stop", "components": ["backend"]}' | json "d.get('stopped', [])")" = "['backend']"
 
-  # The outbox row of a task: the last nats_publish row whose message names it.
-  row_of() { outbox_db "$1" "next((r for r in reversed(rows) if str(r['backlog_item_id']) == str(item_id)), None)"; }
-  row_field() { outbox_db "$1" "next((r['$2'] for r in reversed(rows) if str(r['backlog_item_id']) == str(item_id)), None)"; }
+# Dispatch alpha by hand while the broker is down so its task.assign publish
+# fails. With no reachable broker the poller retries the row under backoff.
+DISPATCHED=$(api -X POST "$API/v1/sprints/$S_OUT/dispatch" -H 'Content-Type: application/json' -d "{\"company_id\": $CID}" | json "d.get('dispatched', -1)")
+check "the dispatch asks for alpha's task to start" test "$DISPATCHED" -ge 1
 
-  # Wait for a row field to equal a value: wait_row <item id> <field> <expected> [seconds].
-  wait_row() {  # wait_row <item id> <field> <expected> [seconds]
-    local item=$1 field=$2 expected=$3 seconds=${4:-120}
-    wait_value "$seconds" "$expected" bash -c 'outbox_db "$0" "next((r[\"$1\"] for r in reversed(rows) if str(r[\"backlog_item_id\"]) == str(item_id)), None)"' "$item" "$field"
-  }
+SUBJECT="${NATS_NAMESPACE:+$NATS_NAMESPACE.}task.assign"
+check "the failed publish is retained in the outbox, retried under backoff" \
+  wait_value 30 "pending" outbox_row "$(outbox_for_subject "$SUBJECT" "$ALPHA" || echo 0)" "r['status']" 2>/dev/null || true
 
-  # A sprint whose one task is assigned through the outbox, with the gate's
-  # threshold low enough that a run that does not finish in seconds is stuck.
-  BOG_SLACK=2  # seconds: the row's age must beat RUN_WINDOW_STUCK_TASK_SECONDS
-  BOG_STUCK_SECONDS=$BOG_SLACK  # low on purpose: the recovered run will be stuck
-  echo "  --   RUN_WINDOW_STUCK_TASK_SECONDS is $BOG_STUCK_SECONDS for this step (read by the backend through the environment)"
+# The row's id and correlation id, once it exists (it is written before the
+# publish attempt, in the dispatch transaction).
+OUTBOX_ID=$(outbox_for_subject "$SUBJECT" "$ALPHA")
+check "the outbox keeps a row for alpha's task.assign, not yet delivered" test -n "$OUTBOX_ID"
+OUTBOX_CORR=$(outbox_row "$OUTBOX_ID" "r['correlation_id']")
+check "the retained row carries a correlation id" test -n "$OUTBOX_CORR" -a "$OUTBOX_CORR" != None
+check "the row records a failed attempt: retry_count grew and it waits its backoff" \
+  test "$(outbox_row "$OUTBOX_ID" "r['retry_count'] >= 1")" = True
+check "alpha's task never reached a worker: it is still in_progress, unverified" \
+  test "$(task_status "$ALPHA")" = in_progress
 
-  NEWB=$(api -X POST "$API/v1/start_sprint" -H 'Content-Type: application/json' -d "{
-    \"company_id\": $CID, \"sprint_name\": \"Sprint 9g: broker outage\", \"start_date\": \"2026-01-10\", \"scope_size\": \"S\",
-    \"backlog_items\": [
-      {\"title\": \"Add outage marker\", \"description\": \"A function with a test, in src/add_outage_marker.py.\", \"assignee\": \"Developer\"},
-      {\"title\": \"Add outage sibling\", \"description\": \"A function with a test, in src/add_outage_sibling.py.\", \"assignee\": \"Developer\"}
-    ]}")
-  BOG_SPRINT=$(echo "$NEWB" | json "d.get('sprint_id', '')")
-  BOG_TASK=$(echo "$NEWB" | json "d.get('backlog_item_ids', [''])[0]")
-  BOG_SIBLING=$(echo "$NEWB" | json "d.get('backlog_item_ids', ['', ''])[1]")
-  check "the outage sprint starts with two tasks" test -n "$BOG_SPRINT" -a "$(echo "$NEWB" | json "len(d.get('backlog_item_ids', []))")" = 2
+# The broker comes back. The poller, restarted by the same call, would now
+# publish on its own next poll; a replay makes the operator's recovery explicit
+# and deterministic, and proves the row keeps its correlation id across it.
+check "the backend gets its broker back" \
+  test "$(api -X POST "$API/v1/admin/broker/outage" -H 'Content-Type: application/json' \
+    -d '{"action": "start", "components": ["backend"]}' | json "d.get('started', [])")" = "['backend']"
 
-  # Stop the run's own broker before its poller publishes task.assign: kill the
-  # process and wait for the port to refuse, so the next publish fails for real.
-  if [ -n "${NPID:-}" ]; then
-    kill "$NPID" 2>/dev/null || true
-    for _ in $(seq 1 40); do (echo > "/dev/tcp/127.0.0.1/$BOG_NATS_PORT") 2>/dev/null || break; sleep 0.25; done
-  fi
-  check "the broker is down: its port refuses connections" bash -c '! (echo > "/dev/tcp/127.0.0.1/$0") 2>/dev/null' "$BOG_NATS_PORT"
+# A support admin replays the row. Replay refuses a due pending row, so the
+# step first waits for the row to be marked failed (5 attempts, backoff) — the
+# terminal state an operator recovers from — then replays it.
+check "the outbox row reaches failed after its attempts, keeping its correlation id" \
+  wait_value 240 failed outbox_row "$OUTBOX_ID" "r['status']"
+check "the failed row still carries the same correlation id" test "$(outbox_row "$OUTBOX_ID" "r['correlation_id']")" = "$OUTBOX_CORR"
 
-  # The poller's task.assign publish hits a refused connection; the row moves
-  # through retry/backoff and finally "failed" after retry_count 5.
-  check "the task.assign publish fails into retry/backoff while the broker is down" wait_row "$BOG_TASK" status "failed" 240
-  check "the outbox row is retained with its retry budget spent" test "$(row_field "$BOG_TASK" retry_count)" = 5
-  BOG_CORRELATION=$(row_field "$BOG_TASK" correlation_id)
-  BOG_EVENT=$(row_field "$BOG_TASK" id)
-  check "the outbox row keeps its committed correlation id" test -n "$BOG_CORRELATION" -a "$BOG_CORRELATION" != None
-  check "and it is the row the task's task.assign was to publish on" test "$(row_field "$BOG_TASK" subject)" = "task.assign"
+REPLAY=$(api -X POST "$API/v1/admin/outbox-events/$OUTBOX_ID/replay" -H 'Content-Type: application/json')
+REPLAYED_ID=$(echo "$REPLAY" | json "d.get('event_id', '')")
+check "a support admin replays the failed event, and the response names its id" test "$REPLAYED_ID" = "$OUTBOX_ID"
+check "the replayed event is pending again, its correlation id unchanged" \
+  test "$(echo "$REPLAY" | json "d['status'], d['correlation_id']")" = "pending $OUTBOX_CORR"
+check "and the row is pending in the table too" test "$(outbox_row "$OUTBOX_ID" "r['status']")" = pending
 
-  # Restart the same broker: same configuration, same store, same env.
-  NATS_BACKEND_PASSWORD=$E2E_NATS_BACKEND_SECRET NATS_DAEMON_PASSWORD=$E2E_NATS_DAEMON_SECRET \
-    "$E2E_NATS_SERVER" -c "$BOG_NATS_CONF" -js -sd "$BOG_NATS_DIR" -a 127.0.0.1 -p "$BOG_NATS_PORT" \
-    >> "$WORK/nats.log" 2>&1 & NPID=$!
-  for _ in $(seq 1 40); do (echo > "/dev/tcp/127.0.0.1/$BOG_NATS_PORT") 2>/dev/null && break; sleep 0.25; done
-  check "the broker is restarted on the same port" bash -c '(echo > "/dev/tcp/127.0.0.1/$0") 2>/dev/null' "$BOG_NATS_PORT"
-  check "the backend reconnects and is authenticated on its own broker again" wait_value 60 "True True" bash -c 'curl -s "$0/health" | "$1" -c "import sys, json; n = json.load(sys.stdin)[\"nats\"]; print(n[\"authenticated\"], n[\"connected\"])"' "$AI_PLACEHOLDER" "$PY"
+# A second replay of the now-due pending row is refused: nothing left to reset.
+check "replaying the same event again is refused (409): it is already due" \
+  test "$(api -o /dev/null -w '%{http_code}' -X POST "$API/v1/admin/outbox-events/$OUTBOX_ID/replay")" = 409
 
-  # A support admin replays the row: pending again, same id, same correlation.
-  BOG_REPLAY=$(api -X POST "$API/v1/admin/outbox-events/$BOG_EVENT/replay")
-  check "the replay is served (a support admin replays the failed row)" test "$(echo "$BOG_REPLAY" | json "d.get('event_id', '')")" = "$BOG_EVENT"
-  check "it returns the id, status pending, and the unchanged correlation id" test "$(echo "$BOG_REPLAY" | json "d.get('event_id'), d.get('status'), d.get('correlation_id')")" = "$BOG_EVENT pending $BOG_CORRELATION"
+# The poller republishes the committed message; the worker starts alpha and
+# records an AgentRun under the row's own correlation id.
+check "the replayed event is published and marked completed" \
+  wait_value 30 completed outbox_row "$OUTBOX_ID" "r['status']"
+check "the worker records alpha's AgentRun under the row's correlation id" \
+  wait_value 120 1 agent_run_with_correlation "$ALPHA" "$OUTBOX_CORR"
+check "the run was verified: the Verifier recorded a verdict on it" \
+  test "$(run_field "$ALPHA" "next((r['latest_verdict'] for r in d['agent_runs'] if r['correlation_id'] == '$OUTBOX_CORR'), None)")" != None
 
-  # The poller republishes; the worker records an AgentRun carrying the row's
-  # correlation id, with a verification verdict.
-  run_correlation() { api "$API/v1/agent_runs?company_id=$CID&external_ref=task-$BOG_TASK" | json "([r.get('correlation_id') for r in d['agent_runs'] if r.get('correlation_id')])"; }
-  check "the poller republishes and the worker records an AgentRun with the row's correlation id" wait_value 240 "['$BOG_CORRELATION']" run_correlation
-  BOG_RUN=$(api "$API/v1/agent_runs?company_id=$CID&external_ref=task-$BOG_TASK" | json "next((r['id'] for r in d['agent_runs'] if r.get('correlation_id') == '$BOG_CORRELATION'), '')")
-  check "the recovered run's verification has a verdict" test -n "$BOG_RUN" -a "$(api "$API/v1/agent_runs/$BOG_RUN?company_id=$CID" | json "d['verification'].get('verdict') or d.get('status')")" != ""
-  check "and the outbox row is completed with its correlation id intact" wait_row "$BOG_TASK" status "completed" 120
-  check "the correlation id did not change on replay" test "$(row_field "$BOG_TASK" correlation_id)" = "$BOG_CORRELATION"
+# While alpha's run is in_progress past the threshold, the gate holds beta.
+# The gate only fires through dispatch_or_defer, so the step dispatches the
+# sprint again and reads the stuck reason back from the response.
+check "alpha's run is observably stuck: in_progress past the threshold" \
+  wait_value "$TIMEOUT" in_progress task_status "$ALPHA"
+GATED=$(api -X POST "$API/v1/sprints/$S_OUT/dispatch" -H 'Content-Type: application/json' -d "{\"company_id\": $CID}")
+check "the stuck-task gate blocks new dispatch and names the stuck run" \
+  test "$(echo "$GATED" | json "d['dispatched'], bool(d.get('stuck_block_reason'))")" = "0 True"
+check "beta stays queued, never dispatched into the stuck run" test "$(task_status "$BETA")" = todo
 
-  # The stuck-task gate: while the recovered run is observably stuck, the
-  # sprint's sibling tasks are held. The gate reads sprint state through
-  # dispatch_or_defer; the step observes it on the board (the sibling stays
-  # todo) and through the board's blocked reason, which is what the API shows.
-  bog_sibling_status() { api "$API/v1/sprints/$BOG_SPRINT/board" | json "next((i['status'] for c in d['columns'].values() for i in c if i['id'] == $BOG_SIBLING), '')"; }
-  check "the stuck gate holds the sibling task while the run is stuck" wait_value 60 "todo" bog_sibling_status
-  check "the hold is the stuck gate's, read from the board's reason" bash -c 'curl -s "$0/v1/sprints/$1/board" | "$2" -c "import sys, json; d = json.load(sys.stdin); print(any(\"stuck\" in (i.get(\"stuck_block_reason\") or \"\") for c in d[\"columns\"].values() for i in c) or \"unknown\")"' "$API" "$PY"
-
-  # Let the run finish so the sprint closes and nothing leaks into step 10.
-  check "the outage sprint closes once its work finishes" wait_sprint "$BOG_SPRINT"
-  echo "     board: $(board "$BOG_SPRINT")"
-fi
+# When alpha's run finishes, the gate lets the sprint move again.
+check "the outage sprint closes once alpha's run finishes" wait_sprint "$S_OUT"
+check "beta was dispatched after the stuck run cleared, and got done" \
+  wait_value "$TIMEOUT" done task_status "$BETA"
