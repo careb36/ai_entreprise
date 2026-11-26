@@ -227,133 +227,139 @@ export default function TaskDetails() {
   const statusLook = STATUS_LOOK[task.status] ?? { icon: Circle, tone: 'neutral' as StatusTone }
 
   return (
-    <div className="page-container max-w-3xl space-y-4">
-      <div className="space-y-2">
-        <PageHeader
-          breadcrumbs={[
-            { label: sprintsLabel, to: '/sprints' },
-            {
-              label: board?.sprint?.sprint_name || t('workspace.sprintLabel', { id: resolvedSprintId, defaultValue: 'Sprint #{{id}}' }),
-              to: backTo,
-            },
-            { label: task.title },
-          ]}
-          title={task.title}
-          subtitle={
-            <span className="flex flex-wrap items-center gap-1.5">
-              <StatusBadge icon={statusLook.icon} tone={statusLook.tone} label={t(`kanban.status.${task.status}`, task.status)} />
-              <StatusBadge icon={Flag} tone={PRIORITY_TONES[task.priority] ?? 'neutral'} label={t(`kanban.${task.priority}`, task.priority)} />
-              {task.kind === 'acceptance_tests' && (
-                <StatusBadge icon={ClipboardCheck} tone="brand" label={t('kanban.acceptanceTests')} />
+    <div className="page-container">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <main className="space-y-4">
+          <div className="space-y-2">
+            <PageHeader
+              breadcrumbs={[
+                { label: sprintsLabel, to: '/sprints' },
+                {
+                  label: board?.sprint?.sprint_name || t('workspace.sprintLabel', { id: resolvedSprintId, defaultValue: 'Sprint #{{id}}' }),
+                  to: backTo,
+                },
+                { label: task.title },
+              ]}
+              title={task.title}
+              subtitle={
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge icon={statusLook.icon} tone={statusLook.tone} label={t(`kanban.status.${task.status}`, task.status)} />
+                  <StatusBadge icon={Flag} tone={PRIORITY_TONES[task.priority] ?? 'neutral'} label={t(`kanban.${task.priority}`, task.priority)} />
+                  {task.kind === 'acceptance_tests' && (
+                    <StatusBadge icon={ClipboardCheck} tone="brand" label={t('kanban.acceptanceTests')} />
+                  )}
+                </span>
+              }
+            />
+            {covers.length > 0 && specificationId !== null && (
+              <p aria-label={t('specifications.taskCovers')} className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+                <ClipboardList size={12} aria-hidden="true" />
+                <span>{t('specifications.taskCovers')}</span>
+                {covers.map(id => (
+                  <Link key={id} to={`/company/specifications/${specificationId}`}
+                    className="chip font-mono text-brand-300 hover:bg-surface-800 hover:text-brand-200">{id}</Link>
+                ))}
+              </p>
+            )}
+            {dependsOn.length > 0 && (
+              <p aria-label={t(waitingFor.length > 0 ? 'taskDetails.waitsFor' : 'taskDetails.dependedOn')}
+                className={`flex flex-wrap items-center gap-1.5 text-xs ${waitingFor.length > 0 ? 'text-amber-300' : 'text-gray-400'}`}>
+                <Hourglass size={12} aria-hidden="true" />
+                <span>{t(waitingFor.length > 0 ? 'taskDetails.waitsFor' : 'taskDetails.dependedOn')}</span>
+                <TaskLinks ids={dependsOn} sprintId={resolvedSprintId} titles={titles} />
+              </p>
+            )}
+          </div>
+
+          {/* Carry-over lineage: another attempt at an earlier task, or the attempt this one got */}
+          {(lineage.from || lineage.to) && (
+            <nav aria-label={t('taskDetails.lineageLabel', { defaultValue: 'Earlier and later attempts' })} className="panel space-y-1 px-3 py-2.5 text-xs text-gray-300">
+              {lineage.from && (
+                <p>
+                  <RotateCcw size={11} className="mr-1 inline text-gray-400" aria-hidden="true" />
+                  {t('taskDetails.carriedFrom', { sprint: lineage.from.sprintName, defaultValue: 'Another attempt at a task blocked in {{sprint}}:' })}{' '}
+                  <Link to={`/task/${lineage.from.taskId}`} className="rounded-sm text-brand-300 hover:underline">
+                    {t('taskDetails.taskNumber', { id: lineage.from.taskId, defaultValue: 'task #{{id}}' })}
+                  </Link>
+                </p>
               )}
-            </span>
-          }
-        />
-        {covers.length > 0 && specificationId !== null && (
-          <p aria-label={t('specifications.taskCovers')} className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
-            <ClipboardList size={12} aria-hidden="true" />
-            <span>{t('specifications.taskCovers')}</span>
-            {covers.map(id => (
-              <Link key={id} to={`/company/specifications/${specificationId}`}
-                className="chip font-mono text-brand-300 hover:bg-surface-800 hover:text-brand-200">{id}</Link>
-            ))}
-          </p>
-        )}
-        {dependsOn.length > 0 && (
-          <p aria-label={t(waitingFor.length > 0 ? 'taskDetails.waitsFor' : 'taskDetails.dependedOn')}
-            className={`flex flex-wrap items-center gap-1.5 text-xs ${waitingFor.length > 0 ? 'text-amber-300' : 'text-gray-400'}`}>
-            <Hourglass size={12} aria-hidden="true" />
-            <span>{t(waitingFor.length > 0 ? 'taskDetails.waitsFor' : 'taskDetails.dependedOn')}</span>
-            <TaskLinks ids={dependsOn} sprintId={resolvedSprintId} titles={titles} />
-          </p>
-        )}
+              {lineage.to && (
+                <p>
+                  <RotateCcw size={11} className="mr-1 inline text-gray-400" aria-hidden="true" />
+                  {t('taskDetails.carriedTo', { sprint: lineage.to.sprintName, defaultValue: 'Given another attempt in {{sprint}}:' })}{' '}
+                  <Link to={`/sprints/${lineage.to.sprintId}/tasks/${lineage.to.taskId}`} className="rounded-sm text-brand-300 hover:underline">
+                    {t('taskDetails.taskNumber', { id: lineage.to.taskId, defaultValue: 'task #{{id}}' })}
+                  </Link>
+                </p>
+              )}
+            </nav>
+          )}
+
+          {/* Description and meta */}
+          <Panel>
+            {task.description && (
+              <div className="border-b border-surface-700 px-3 py-3">
+                <p className="text-meta mb-1.5 font-semibold uppercase tracking-wide">{t('generate.story')}</p>
+                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-gray-200">{task.description}</p>
+              </div>
+            )}
+            {canManage && resolvedSprintId !== null && (
+              <div className="border-b border-surface-700 px-3 py-3">
+                <TaskEditForm key={`${task.id}:${task.title}:${task.description ?? ''}`} task={task} sprintId={resolvedSprintId} />
+              </div>
+            )}
+            <dl className="grid grid-cols-2 divide-x divide-surface-700">
+              <div className="px-3 py-2.5">
+                <dt className="text-meta mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
+                  <User size={11} aria-hidden="true" /> {t('kanban.assignee')}
+                </dt>
+                <dd className="text-[13px] text-gray-100">{task.assignee || t('common.na')}</dd>
+              </div>
+              <div className="px-3 py-2.5">
+                <dt className="text-meta mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
+                  <Clock size={11} aria-hidden="true" /> {t('support.updated')}
+                </dt>
+                <dd className="text-[13px] tabular-nums text-gray-100">{formatDate(task.updated_at)}</dd>
+              </div>
+            </dl>
+          </Panel>
+
+          <TaskComments task={task} />
+          {companyId !== null && <TaskEvidence companyId={companyId} taskId={task.id} />}
+          {companyId !== null && <Conversation companyId={companyId} taskId={task.id} />}
+
+          {/* Comments */}
+          {task.comments.length > 0 && (
+            <Panel
+              title={<span className="flex items-center gap-1.5"><MessageSquare size={13} aria-hidden="true" className="text-gray-400" />{t('support.timeline')}</span>}
+              count={<CountPill count={task.comments.length} label={t('taskDetails.commentCount', { count: task.comments.length })} />}>
+              <ul className="data-list">
+                {task.comments.map((c, i) => (
+                  <li key={i} className="data-row flex gap-3">
+                    <div aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-600/40 bg-brand-600/30 text-[10px] font-bold text-brand-300">
+                      {commentAuthor(c, t).slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-0.5 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-gray-200">{commentAuthor(c, t)}</span>
+                        <span className="text-meta tabular-nums">{formatDate(c.created_at)}</span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-gray-300">{c.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
+        </main>
+
+        <aside aria-label={t('taskDetails.asideLabel', { defaultValue: 'Task resources' })} className="space-y-4">
+          {companyId !== null && <TaskRelations taskId={task.id} />}
+          {companyId !== null && <RunSecretsPanel companyId={companyId} taskId={task.id} />}
+          {companyId !== null && <TaskCostCard taskId={task.id} />}
+          {companyId !== null && <TaskEventLog taskId={task.id} />}
+        </aside>
       </div>
-
-      {/* Carry-over lineage: another attempt at an earlier task, or the attempt this one got */}
-      {(lineage.from || lineage.to) && (
-        <nav aria-label={t('taskDetails.lineageLabel', { defaultValue: 'Earlier and later attempts' })} className="panel space-y-1 px-3 py-2.5 text-xs text-gray-300">
-          {lineage.from && (
-            <p>
-              <RotateCcw size={11} className="mr-1 inline text-gray-400" aria-hidden="true" />
-              {t('taskDetails.carriedFrom', { sprint: lineage.from.sprintName, defaultValue: 'Another attempt at a task blocked in {{sprint}}:' })}{' '}
-              <Link to={`/task/${lineage.from.taskId}`} className="rounded-sm text-brand-300 hover:underline">
-                {t('taskDetails.taskNumber', { id: lineage.from.taskId, defaultValue: 'task #{{id}}' })}
-              </Link>
-            </p>
-          )}
-          {lineage.to && (
-            <p>
-              <RotateCcw size={11} className="mr-1 inline text-gray-400" aria-hidden="true" />
-              {t('taskDetails.carriedTo', { sprint: lineage.to.sprintName, defaultValue: 'Given another attempt in {{sprint}}:' })}{' '}
-              <Link to={`/sprints/${lineage.to.sprintId}/tasks/${lineage.to.taskId}`} className="rounded-sm text-brand-300 hover:underline">
-                {t('taskDetails.taskNumber', { id: lineage.to.taskId, defaultValue: 'task #{{id}}' })}
-              </Link>
-            </p>
-          )}
-        </nav>
-      )}
-
-      {/* Description and meta */}
-      <Panel>
-        {task.description && (
-          <div className="border-b border-surface-700 px-3 py-3">
-            <p className="text-meta mb-1.5 font-semibold uppercase tracking-wide">{t('generate.story')}</p>
-            <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-gray-200">{task.description}</p>
-          </div>
-        )}
-        {canManage && resolvedSprintId !== null && (
-          <div className="border-b border-surface-700 px-3 py-3">
-            <TaskEditForm key={`${task.id}:${task.title}:${task.description ?? ''}`} task={task} sprintId={resolvedSprintId} />
-          </div>
-        )}
-        <dl className="grid grid-cols-2 divide-x divide-surface-700">
-          <div className="px-3 py-2.5">
-            <dt className="text-meta mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
-              <User size={11} aria-hidden="true" /> {t('kanban.assignee')}
-            </dt>
-            <dd className="text-[13px] text-gray-100">{task.assignee || t('common.na')}</dd>
-          </div>
-          <div className="px-3 py-2.5">
-            <dt className="text-meta mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
-              <Clock size={11} aria-hidden="true" /> {t('support.updated')}
-            </dt>
-            <dd className="text-[13px] tabular-nums text-gray-100">{formatDate(task.updated_at)}</dd>
-          </div>
-        </dl>
-      </Panel>
-
-      <TaskComments task={task} />
-      {companyId !== null && <TaskEvidence companyId={companyId} taskId={task.id} />}
-      {companyId !== null && <TaskRelations taskId={task.id} />}
-      {companyId !== null && <RunSecretsPanel companyId={companyId} taskId={task.id} />}
-      {companyId !== null && <TaskCostCard taskId={task.id} />}
-      {companyId !== null && <TaskEventLog taskId={task.id} />}
-
-      {companyId !== null && <Conversation companyId={companyId} taskId={task.id} />}
-
-      {/* Comments */}
-      {task.comments.length > 0 && (
-        <Panel
-          title={<span className="flex items-center gap-1.5"><MessageSquare size={13} aria-hidden="true" className="text-gray-400" />{t('support.timeline')}</span>}
-          count={<CountPill count={task.comments.length} label={t('taskDetails.commentCount', { count: task.comments.length })} />}>
-          <ul className="data-list">
-            {task.comments.map((c, i) => (
-              <li key={i} className="data-row flex gap-3">
-                <div aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-600/40 bg-brand-600/30 text-[10px] font-bold text-brand-300">
-                  {commentAuthor(c, t).slice(0, 1).toUpperCase()}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="mb-0.5 flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-gray-200">{commentAuthor(c, t)}</span>
-                    <span className="text-meta tabular-nums">{formatDate(c.created_at)}</span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-gray-300">{c.text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
     </div>
   )
 }
