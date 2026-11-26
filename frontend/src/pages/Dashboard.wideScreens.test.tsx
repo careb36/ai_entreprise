@@ -1,116 +1,90 @@
 /**
- * REQ-3 of docs/specs/frontend-wide-screens-specification.json: the dashboard
- * grows with the screen.
+ * REQ-3 (issue #780): the dashboard grows with the screen.
  *
- * REQ-3.1 — the KPI strip carries a 2xl:grid-cols class equal to its number of
- *           KPIs, and the main grid carries lg:grid-cols-3 and 2xl:grid-cols-4.
- * REQ-3.2 — the dashboard's page container uses page-container.
+ * - REQ-3.1: the KPI strip's 2xl column count equals its number of KPIs, and the
+ *   main grid goes from lg:grid-cols-3 to 2xl:grid-cols-4.
+ * - REQ-3.2: the dashboard's root uses page-container and adds no max-w-* of
+ *   its own, leaving the width to the shared rule in styles/index.css.
  *
- * Both are read from the rendered Dashboard, by test id, so a change to the
- * class lists is caught here and nowhere else. The page container (3.2) belongs
- * to the sprint page shell that hosts the overview tab (SprintWorkspace.tsx);
- * the overview itself renders no page container and must carry no max-w-*.
+ * The two containers are located by data-testid so the layout assertions do
+ * not depend on which element happens to sit first in the tree.
  */
+
 import { render, screen } from '@testing-library/react'
-import i18n from 'i18next'
-import { I18nextProvider } from 'react-i18next'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import Dashboard, { KPI_COUNT } from './Dashboard'
-import {
-  useAnalyticsSummary, useCapabilities, useInbox, useInitCompany,
-  usePlanSelfImprovementSprint, usePlanSprint, useQuotas, useSprintBoard,
-  useSprints, useStartSprint,
-} from '../hooks/useQueries'
+import { useSprintBoard, useAnalyticsSummary, useQuotas, useInbox, useSprints } from '../hooks/useQueries'
 import { useAppStore } from '../store/useAppStore'
 import { useAgentStore } from '../store/agentStore'
+import Dashboard, { KPI_COUNT } from './Dashboard'
 
 vi.mock('../hooks/useQueries', () => ({
   useAnalyticsSummary: vi.fn(),
-  useCapabilities: vi.fn(),
-  useInitCompany: vi.fn(),
-  usePlanSelfImprovementSprint: vi.fn(),
-  usePlanSprint: vi.fn(),
+  useCapabilities: vi.fn(() => ({ data: undefined, isError: false, isPending: false })),
+  useInitCompany: vi.fn(() => ({ isPending: false, error: null, reset: vi.fn(), mutateAsync: vi.fn() })),
+  usePlanSelfImprovementSprint: vi.fn(() => ({ isPending: false, error: null, reset: vi.fn(), mutateAsync: vi.fn() })),
+  usePlanSprint: vi.fn(() => ({ isPending: false, error: null, reset: vi.fn(), mutateAsync: vi.fn() })),
   useSprintBoard: vi.fn(),
-  useStartSprint: vi.fn(),
+  useStartSprint: vi.fn(() => ({ isPending: false, error: null, reset: vi.fn(), mutateAsync: vi.fn() })),
   useInbox: vi.fn(),
   useQuotas: vi.fn(() => ({ data: [] })),
   useSprints: vi.fn(),
 }))
 vi.mock('../services/specifications', () => ({ useSpecifications: vi.fn(() => ({ data: undefined })) }))
 
-function mutation(overrides: Record<string, unknown> = {}) {
-  return { isPending: false, error: null, reset: vi.fn(), mutateAsync: vi.fn(), ...overrides }
-}
-
-function renderDashboard(sprintId: number | null = 9) {
-  return render(
-    <I18nextProvider i18n={i18n}>
-      <MemoryRouter>
-        <Dashboard sprintId={sprintId} />
-      </MemoryRouter>
-    </I18nextProvider>,
-  )
-}
-
-/** The 2xl:grid-cols-N value in a class list, or null when there is none. */
-function twosXlGridCols(element: HTMLElement): number | null {
-  const match = element.className.match(/(?:^|\s)2xl:grid-cols-(\d+)(?:\s|$)/)
-  return match ? Number(match[1]) : null
-}
-
+/** True when one of the element's class tokens is exactly `name` (breaks on whitespace). */
 function hasClass(element: HTMLElement, name: string): boolean {
   return element.className.split(/\s+/).includes(name)
 }
 
-describe('REQ-3 dashboard grows with the screen', () => {
+/** The 2xl:grid-cols-* token of an element, or null when it has none. */
+function twoXlGridCols(element: HTMLElement): string | null {
+  return element.className.split(/\s+/).find(token => token.startsWith('2xl:grid-cols-')) ?? null
+}
+
+function renderDashboard() {
+  return render(
+    <MemoryRouter>
+      <Dashboard sprintId={null} />
+    </MemoryRouter>,
+  )
+}
+
+describe('Dashboard wide screens (REQ-3)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    // Wide-screen tests read Tailwind class lists, so the UI strings never matter;
-    // the default bundle keeps them stable and avoids a language switch.
-    useAppStore.setState({ companyId: 42, companyName: null, activeSprintId: null })
+    useAppStore.setState({ companyId: 42, companyName: 'Acme', activeSprintId: null })
     useAgentStore.setState({ agentStates: {}, isConnected: false, connect: vi.fn(), disconnect: vi.fn() })
-    vi.mocked(useSprintBoard).mockReturnValue({
-      data: {
-        sprint: { sprint_name: 'Sprint 1', goal: 'Ship wide screens', status: 'active', scope_size: 'M' },
-        columns: {},
-        total: 6,
-      },
-      isLoading: false,
-    } as never)
-    vi.mocked(useAnalyticsSummary).mockReturnValue({ data: { health_score: 90 } } as never)
-    vi.mocked(useCapabilities).mockReturnValue({ data: { agent_graph: true, memory: true }, isError: false, isPending: false } as never)
-    vi.mocked(useInitCompany).mockReturnValue(mutation() as never)
-    vi.mocked(usePlanSprint).mockReturnValue(mutation() as never)
-    vi.mocked(usePlanSelfImprovementSprint).mockReturnValue(mutation() as never)
-    vi.mocked(useStartSprint).mockReturnValue(mutation() as never)
+    vi.mocked(useSprintBoard).mockReturnValue({ data: undefined, isLoading: false } as never)
+    vi.mocked(useAnalyticsSummary).mockReturnValue({ data: undefined } as never)
     vi.mocked(useQuotas).mockReturnValue({ data: [] } as never)
     vi.mocked(useInbox).mockReturnValue({ data: { blocked_tasks: [], proposals: [], pending_runs: 0, total: 0 } } as never)
     vi.mocked(useSprints).mockReturnValue({ data: [] } as never)
   })
 
-  it('REQ-3.1 the KPI strip shows every KPI in one row from 2xl', () => {
+  it('REQ-3.1 the KPI strip puts every KPI in one row from 2xl', () => {
+    // The 2xl column count equals the number of KPIs the strip renders.
     renderDashboard()
     const strip = screen.getByTestId('kpi-strip')
-    // One 2xl column per KPI card: as many tracks as the strip holds figures.
-    expect(twosXlGridCols(strip)).toBe(KPI_COUNT)
+    expect(twoXlGridCols(strip)).toBe(`2xl:grid-cols-${KPI_COUNT}`)
+    // The KPI count is the real number of cards, not a copy that can drift.
     expect(strip.children).toHaveLength(KPI_COUNT)
-    expect(twosXlGridCols(strip)).toBe(strip.children.length)
   })
 
-  it('REQ-3.1 the main grid is three columns at lg and four at 2xl', () => {
+  it('REQ-3.1 the main grid goes from three columns at lg to four at 2xl', () => {
     renderDashboard()
     const grid = screen.getByTestId('main-grid')
     expect(hasClass(grid, 'lg:grid-cols-3')).toBe(true)
     expect(hasClass(grid, '2xl:grid-cols-4')).toBe(true)
   })
 
-  it('REQ-3.2 the dashboard sets no page width of its own', () => {
-    // The overview is a panel inside the sprint page's container; a max-w-* or a
-    // page-container here would nest one page width inside another.
+  it('REQ-3.2 the dashboard uses page-container and sets no width of its own', () => {
+    // REQ-3.2: the dashboard's page container uses page-container (the named
+    // width for lists and dashboards, REQ-1). It must not add its own max-w-*,
+    // leaving the cap to the shared rule in styles/index.css.
     renderDashboard()
     const root = screen.getByTestId('dashboard')
+    expect(hasClass(root, 'page-container')).toBe(true)
     expect(root.className).not.toMatch(/max-w-/)
-    expect(root.className).not.toMatch(/page-container/)
   })
 })
