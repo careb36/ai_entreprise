@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Ban, CheckCircle2, Copy, Loader2, ShieldCheck, XCircle } from 'lucide-react'
+import { copyText } from '../../lib/copyText'
 import type { OwnerActionRun } from '../../services/api'
 import { SodNotice, sodOf } from './SodNotice'
 
@@ -64,17 +65,10 @@ export function RunPanel({ run, canCancel, cancelling, onCancel }: {
   onCancel: () => void
 }) {
   const { t } = useTranslation()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<boolean | null>(null)
   const ids = recordedIds(run)
   const text = ids.map(([k, v]) => `${t(`ownerActions.ids.${k}`)}: ${v}`).join('\n')
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-    }
-  }
+  const copy = async () => { setCopied(await copyText(text)) }
   const steps = run.observations.steps_done ?? []
   const sandbox = run.observations.sandbox
   const sod = run.reason === 'blocked_by_sod' ? sodOf(run.observations.sod) : null
@@ -108,7 +102,7 @@ export function RunPanel({ run, canCancel, cancelling, onCancel }: {
               <ShieldCheck size={12} aria-hidden="true" /> {t('ownerActions.run.observed')}
             </h3>
             <button type="button" className="btn-ghost btn-sm" onClick={copy}>
-              <Copy size={13} aria-hidden="true" /> {copied ? t('ownerActions.run.copied') : t('ownerActions.run.copy')}
+              <Copy size={13} aria-hidden="true" /> {copied === true ? t('ownerActions.run.copied') : copied === false ? t('common.copyFailed') : t('ownerActions.run.copy')}
             </button>
           </div>
           <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs text-gray-200">

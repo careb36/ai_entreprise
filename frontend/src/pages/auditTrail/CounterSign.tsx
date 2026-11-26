@@ -4,6 +4,7 @@ import { Copy, FileSignature, PenLine } from 'lucide-react'
 import { errorDetail } from '../../services/api'
 import { useHeadStatement, useSubmitSignature } from '../../services/auditTrail'
 import { useAppStore } from '../../store/useAppStore'
+import { copyText, selectField } from '../../lib/copyText'
 import { FormActions, Panel, SavedNote, Spinner } from '../../components/ui'
 
 /** Base64, as `openssl … | base64 -w0` writes it; the backend decides whether it verifies. */
@@ -26,7 +27,7 @@ export function CounterSign() {
   const submit = useSubmitSignature(companyId)
   const ids = { statement: useId(), signature: useId(), hint: useId() }
   const [signature, setSignature] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<boolean | null>(null)
   const head = statement.data
   const trimmed = signature.trim()
   const shapeOk = trimmed === '' || BASE64.test(trimmed)
@@ -36,7 +37,7 @@ export function CounterSign() {
       <div className="space-y-3 p-3">
         <p className="text-xs text-gray-400">{t('auditTrail.signIntro')}</p>
         <button type="button" className="btn-tool border border-surface-700" disabled={statement.isPending || companyId === null}
-          onClick={() => { setCopied(false); submit.reset(); statement.mutate() }}>
+          onClick={() => { setCopied(null); submit.reset(); statement.mutate() }}>
           {statement.isPending ? <Spinner size={13} /> : <PenLine size={13} aria-hidden="true" />}
           {head ? t('auditTrail.refreshStatement') : t('auditTrail.getStatement')}
         </button>
@@ -53,10 +54,11 @@ export function CounterSign() {
                 <textarea id={ids.statement} readOnly rows={3} value={head.statement} spellCheck={false}
                   className="input min-w-0 flex-1 font-mono text-xs" />
                 <button type="button" className="btn-tool self-start border border-surface-700"
-                  onClick={() => { void navigator.clipboard?.writeText(head.statement).then(() => setCopied(true), () => setCopied(false)) }}>
+                  onClick={() => { void copyText(head.statement).then(ok => { setCopied(ok); if (!ok) selectField(ids.statement) }) }}>
                   <Copy size={13} aria-hidden="true" />{t('auditTrail.copyStatement')}
                 </button>
-                {copied && <SavedNote>{t('auditTrail.copied')}</SavedNote>}
+                {copied === true && <SavedNote>{t('auditTrail.copied')}</SavedNote>}
+                {copied === false && <p role="alert" className="w-full text-xs text-amber-300">{t('common.copyFailed')}</p>}
               </div>
               <p className="text-meta mt-1">{t('auditTrail.signHow')}</p>
               <code className="mt-1 block break-all rounded-md bg-surface-950 p-2 font-mono text-[11px] text-gray-300">

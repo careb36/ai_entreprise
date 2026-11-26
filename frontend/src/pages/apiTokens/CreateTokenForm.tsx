@@ -4,6 +4,7 @@ import { Copy, KeyRound, TriangleAlert, X } from 'lucide-react'
 import { ApiError, errorDetail, type CompanyRole } from '../../services/api'
 import { useCreateApiToken, type CreatedApiToken, type TokenRole } from '../../services/apiTokens'
 import { useAppStore } from '../../store/useAppStore'
+import { copyText, selectField } from '../../lib/copyText'
 import { FormActions, Panel, SavedNote, Spinner } from '../../components/ui'
 
 /**
@@ -86,7 +87,7 @@ export function CreateTokenForm({ ownRole, onCreated }: { ownRole: CompanyRole; 
 export function NewTokenNotice({ token, onDismiss }: { token: CreatedApiToken; onDismiss: () => void }) {
   const { t } = useTranslation()
   const fieldId = useId()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<boolean | null>(null)
 
   return (
     <section aria-labelledby={`${fieldId}-title`} className="panel border-amber-700/60 p-3">
@@ -100,10 +101,11 @@ export function NewTokenNotice({ token, onDismiss }: { token: CreatedApiToken; o
             <input id={fieldId} readOnly value={token.token} autoComplete="off" spellCheck={false}
               onFocus={event => event.currentTarget.select()} className="input min-w-0 flex-1 font-mono" />
             <button type="button" className="btn-tool border border-surface-700"
-              onClick={() => { void navigator.clipboard?.writeText(token.token).then(() => setCopied(true), () => setCopied(false)) }}>
+              onClick={() => { void copyText(token.token).then(ok => { setCopied(ok); if (!ok) selectField(fieldId) }) }}>
               <Copy size={13} aria-hidden="true" />{t('apiTokens.copy')}
             </button>
-            {copied && <SavedNote>{t('apiTokens.copied')}</SavedNote>}
+            {copied === true && <SavedNote>{t('apiTokens.copied')}</SavedNote>}
+            {copied === false && <p role="alert" className="w-full text-xs text-amber-300">{t('common.copyFailed')}</p>}
           </div>
         </div>
         <button type="button" className="btn-tool" onClick={onDismiss} aria-label={t('apiTokens.dismiss')}>

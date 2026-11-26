@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../store/useAppStore'
+import { copyText } from '../lib/copyText'
 import { useGenerate } from '../hooks/useQueries'
 import { Building2, Code2, Loader2, ArrowRight, CheckCircle2, Copy, Check } from 'lucide-react'
 import { PageHeader, Panel } from '../components/ui'
@@ -21,6 +22,7 @@ export default function Generate() {
   const [constraints, setConstraints] = useState('')
   const [result, setResult] = useState<GenerateResult | null>(null)
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
 
   const generateMutation = useGenerate()
 
@@ -45,9 +47,10 @@ export default function Generate() {
   }
 
   async function copyId(text: string) {
-    await navigator.clipboard.writeText(text).catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    const ok = await copyText(text)
+    setCopied(ok)
+    setCopyFailed(!ok)
+    if (ok) setTimeout(() => setCopied(false), 2000)
   }
 
   return (
@@ -83,8 +86,8 @@ export default function Generate() {
                   type="button"
                   onClick={() => copyId(result.interaction_id)}
                   className="btn-tool flex-shrink-0"
-                  title={t('common.copyId', 'Copy ID')}
-                  aria-label={t('common.copyId', 'Copy ID')}
+                  title={copyFailed ? t('common.copyFailed') : t('common.copyId', 'Copy ID')}
+                  aria-label={copyFailed ? t('common.copyFailed') : t('common.copyId', 'Copy ID')}
                 >
                   {copied ? <Check size={13} aria-hidden="true" className="text-emerald-300" /> : <Copy size={13} aria-hidden="true" />}
                 </button>
