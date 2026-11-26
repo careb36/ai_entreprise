@@ -4,8 +4,8 @@
  * Layout: KPI strip → alert banner → main grid (sprint card + agent roster) → quick launch.
  * It grows with the screen (issue #780, REQ-3): the KPI strip shows every figure in
  * one row from Tailwind's 2xl (1536px), and the main grid goes from three columns at
- * lg to four at 2xl. It owns no page width of its own — it renders inside the sprint
- * page's container (SprintWorkspace), so it must never set a max-w-* on its root.
+ * lg to four at 2xl. Its root is the page container (page-container, REQ-3.2): it sets
+ * no max-w-* of its own, leaving the named width to the shared .page-container rule.
  * Scope: read-only overview + sprint launch. Heavy state lives in stores/queries.
  * Navigation (tabs, breadcrumb, shell status) belongs to the sprint page and the
  * app shell, so nothing here repeats it. Styled with the design system
@@ -253,7 +253,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
   const hasAgents         = visibleAgents.length > 0
 
   return (
-    <div data-testid="dashboard" className="min-w-0 space-y-4">
+    <div data-testid="dashboard" className="page-container min-w-0 space-y-4">
 
       {/* ── Overview header ───────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-2">
