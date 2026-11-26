@@ -87,6 +87,24 @@ describe('ApiTokens', () => {
     expect(screen.queryByDisplayValue('fab_once_only_value')).not.toBeInTheDocument()
   })
 
+  it('says so and selects the token when it cannot be copied', async () => {
+    vi.stubGlobal('fetch', routed())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
+    const execCommand = document.execCommand
+    document.execCommand = vi.fn(() => false)
+    try {
+      renderAs('Manager')
+      fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'ci-release' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Create token' }))
+      const field = await screen.findByDisplayValue('fab_once_only_value')
+      fireEvent.click(screen.getByRole('button', { name: /Copy/ }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not copy. Select the text and copy it by hand.')
+      expect(document.activeElement).toBe(field)
+    } finally {
+      document.execCommand = execCommand
+    }
+  })
+
   it('never offers a token without expiry', async () => {
     vi.stubGlobal('fetch', routed())
     renderAs('Owner')

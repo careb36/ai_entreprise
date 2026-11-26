@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AgentMessage } from '../../store/agentStore'
+import { copyText } from '../../lib/copyText'
 import {
   AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Eye, Loader2, SplitSquareVertical,
 } from 'lucide-react'
@@ -47,19 +48,19 @@ export function StateBadge({ state }: { state: GroupState }) {
 
 export function CopyBtn({ text }: { text: string }) {
   const { t } = useTranslation()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<boolean | null>(null)
   const copy = async () => {
-    await navigator.clipboard.writeText(text).catch(() => {})
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    const ok = await copyText(text)
+    setCopied(ok)
+    if (ok) setTimeout(() => setCopied(null), 1500)
   }
   return (
     <button
       onClick={copy}
       className="opacity-0 group-hover/msg:opacity-100 transition-opacity p-1 rounded hover:bg-white/10"
-      title={t('glassroom.copy')}
+      title={copied === false ? t('common.copyFailed') : t('glassroom.copy')}
     >
-      {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-gray-500" />}
+      {copied === true ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-gray-500" />}
     </button>
   )
 }

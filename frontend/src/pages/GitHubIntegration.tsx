@@ -10,6 +10,7 @@ import {
   type GitHubInclusionRule,
 } from '../services/api'
 import { useAppStore } from '../store/useAppStore'
+import { copyText } from '../lib/copyText'
 import { AccessNotice, PageHeader, Panel, Spinner } from '../components/ui'
 
 const INCLUSION_RULES: GitHubInclusionRule[] = ['all', 'bots_only', 'non_bots']
@@ -161,14 +162,15 @@ function WebhookInstructions({ binding, secret }: { binding: GitHubBinding; secr
 
 function CopyValue({ value }: { value: string }) {
   const { t } = useTranslation()
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<boolean | null>(null)
+  const label = copied === true ? t('glassroom.copied') : copied === false ? t('common.copyFailed') : t('glassroom.copy')
   return (
     <span className="inline-flex max-w-full items-center gap-1 align-middle">
       <code className="break-all rounded bg-surface-950/60 px-1.5 py-0.5 font-mono text-xs text-gray-200">{value}</code>
       <button type="button" className="btn-ghost btn-icon p-1.5"
-        title={copied ? t('glassroom.copied') : t('glassroom.copy')}
-        aria-label={copied ? t('glassroom.copied') : t('glassroom.copy')}
-        onClick={() => { void navigator.clipboard?.writeText(value).then(() => setCopied(true)) }}>
+        title={label}
+        aria-label={label}
+        onClick={() => { void copyText(value).then(setCopied) }}>
         <Copy size={12} aria-hidden="true" />
       </button>
     </span>

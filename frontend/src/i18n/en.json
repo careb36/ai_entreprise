@@ -1494,6 +1494,7 @@
     "no": "No",
     "na": "N/A",
     "copyId": "Copy ID",
+    "copyFailed": "Could not copy. Select the text and copy it by hand.",
     "learnMore": "Learn more",
     "dismiss": "Dismiss",
     "optional": "(optional)"
