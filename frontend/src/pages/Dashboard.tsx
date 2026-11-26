@@ -2,6 +2,10 @@
  * Sprint Overview — the default tab of a sprint page (`/sprints/:id`).
  *
  * Layout: KPI strip → alert banner → main grid (sprint card + agent roster) → quick launch.
+ * It grows with the screen (issue #780, REQ-3): the KPI strip shows every figure in
+ * one row from Tailwind's 2xl (1536px), and the main grid goes from three columns at
+ * lg to four at 2xl. It owns no page width of its own — it renders inside the sprint
+ * page's container (SprintWorkspace), so it must never set a max-w-* on its root.
  * Scope: read-only overview + sprint launch. Heavy state lives in stores/queries.
  * Navigation (tabs, breadcrumb, shell status) belongs to the sprint page and the
  * app shell, so nothing here repeats it. Styled with the design system
@@ -22,6 +26,10 @@ import { useSprintBoard, useAnalyticsSummary, useQuotas } from '../hooks/useQuer
 import { QuickLaunch, ROLE_DISPLAY, SCOPE_META } from '../components/QuickLaunch'
 import { SprintHealthChart } from '../components/SprintHealthChart'
 import { CountPill, EmptyState, Panel, SprintStatusBadge, StatusBadge } from '../components/ui'
+
+// The number of KPI cards the strip renders; its 2xl column count is kept equal
+// to this so every figure sits in one row on a wide screen (REQ-3).
+export const KPI_COUNT = 5
 
 // ── Atoms ─────────────────────────────────────────────────────────────────────
 
@@ -245,7 +253,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
   const hasAgents         = visibleAgents.length > 0
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div data-testid="dashboard" className="min-w-0 space-y-4">
 
       {/* ── Overview header ───────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -272,8 +280,10 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
         </div>
       )}
 
-      {/* ── KPI strip ─────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+      {/* ── KPI strip ───────────────────────────────────────────────
+          Two columns on a phone, five from lg, and every figure in one row
+          from 2xl: its 2xl column count equals the number of KPI cards. */}
+      <div data-testid="kpi-strip" className="grid grid-cols-2 gap-2 lg:grid-cols-5 2xl:grid-cols-5">
         <KpiCard
           icon={Target}
           label={t('dashboard.sprintTasks', { defaultValue: 'Sprint Tasks' })}
@@ -318,8 +328,10 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
         <NeedsSplitAlert sprintId={sprintId} sprintName={sprint.sprint_name} />
       )}
 
-      {/* ── Main grid ─────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      {/* ── Main grid ───────────────────────────────────────────────
+          One column on a phone, three from lg, four from 2xl. The sprint
+          card keeps two of them and the roster column takes the rest. */}
+      <div data-testid="main-grid" className="grid grid-cols-1 gap-4 lg:grid-cols-3 2xl:grid-cols-4">
 
         {/* Sprint card — takes 2 cols */}
         <div className="space-y-4 lg:col-span-2">

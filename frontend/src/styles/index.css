@@ -137,9 +137,23 @@
     @apply text-xs text-gray-500;
   }
 
-  /* Page layout (components/ui/PageHeader renders the header) */
+  /* Page layout (components/ui/PageHeader renders the header).
+     A page picks one named width (REQ-1 of the wide-screens spec): reading for a
+     form or a document, the default for a list, a table or a dashboard, full for
+     the sprint board and workspaces. The horizontal padding is the same in all. */
+  .page-container,
+  .page-container-reading,
+  .page-container-full {
+    @apply mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24;
+  }
   .page-container {
-    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24;
+    @apply max-w-[112rem];
+  }
+  .page-container-reading {
+    @apply max-w-[56rem];
+  }
+  .page-container-full {
+    @apply max-w-none;
   }
   .page-header {
     @apply mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3;
