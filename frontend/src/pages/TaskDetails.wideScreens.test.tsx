@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TaskDetails from './TaskDetails'
 import { useAgentRuns, useCapabilities, useSprintBoard } from '../hooks/useQueries'
-import { useTaskCost } from '../services/cost'
 import { useAppStore } from '../store/useAppStore'
 
 // The aside panels keep their own tests (components/TaskRelations.test.tsx,
