@@ -1712,6 +1712,10 @@
         "planning",
         "tools"
       ],
+      "test_truncated_file_block.py": [
+        "contracts",
+        "loop"
+      ],
       "test_trusted_proxies.py": [
         "platform"
       ],
