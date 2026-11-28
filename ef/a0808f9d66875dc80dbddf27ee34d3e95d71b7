@@ -1,0 +1,134 @@
+{
+  "account": {
+    "git_user_name": "Carolina Pereira",
+    "user": "caro"
+  },
+  "branch": {
+    "head": "fc8b3570136a586fa43b63a89bef4aaa52fb3d15",
+    "name": "feat/782-typecheck-gate"
+  },
+  "command": "scripts/check.sh full",
+  "commit": "efa0808f9d66875dc80dbddf27ee34d3e95d71b7",
+  "duration_seconds": 153.0,
+  "exit_code": 0,
+  "finished_at": "2026-11-28T22:23:28Z",
+  "host": {
+    "name": "caro-HP-EliteBook-830-G7-Notebook-PC",
+    "system": "Linux 7.0.0-44-generic x86_64"
+  },
+  "log": {
+    "path": "fabrique/logs/efa0808f9d66875dc80dbddf27ee34d3e95d71b7.20261128T222055Z.log",
+    "sha256": "c9890a2371b8b31d9e49b7fd5b381902fe7ad6ace9ec07ea7685999528b89df0"
+  },
+  "main_before": "884100b60d3c7e5d02fe369aa3988778ea4d9f94",
+  "mode": "land",
+  "nature": "claim",
+  "owner_override": false,
+  "parents": [
+    "884100b60d3c7e5d02fe369aa3988778ea4d9f94",
+    "fc8b3570136a586fa43b63a89bef4aaa52fb3d15"
+  ],
+  "protected_paths": [],
+  "schema": "la-fabrique/verification-record/v1",
+  "script_blob": "6d008938b8feed1fca74aad30ec28bb227d8e0ef",
+  "started_at": "2026-11-28T22:20:55Z",
+  "statement": "The host and account below report that they ran the command on this commit with this result. It is a claim by that machine, not an independent observation, and it is not signed: confirm it with scripts/land.sh --verify on another machine, or with CI.",
+  "status": "passed",
+  "steps": [
+    {
+      "name": "backend environment",
+      "seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "name": "backend tests (-n auto)",
+      "seconds": 92.0,
+      "status": "ok"
+    },
+    {
+      "name": "ruff check",
+      "seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "name": "ruff format",
+      "seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "name": "llm-proxy environment",
+      "seconds": 1.0,
+      "status": "ok"
+    },
+    {
+      "name": "llm-proxy tests",
+      "seconds": 2.0,
+      "status": "ok"
+    },
+    {
+      "name": "frontend dependencies",
+      "seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "name": "tsc",
+      "seconds": 14.0,
+      "status": "ok"
+    },
+    {
+      "name": "eslint",
+      "seconds": 2.0,
+      "status": "ok"
+    },
+    {
+      "name": "frontend tests",
+      "seconds": 25.0,
+      "status": "ok"
+    },
+    {
+      "name": "frontend build",
+      "seconds": 13.0,
+      "status": "ok"
+    },
+    {
+      "name": "actionlint",
+      "seconds": 0.0,
+      "status": "skipped: not installed"
+    },
+    {
+      "name": "backend dependency rule",
+      "seconds": 2.0,
+      "status": "ok"
+    },
+    {
+      "name": "frontend layer rule",
+      "seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "name": "file sizes",
+      "seconds": 1.0,
+      "status": "ok"
+    },
+    {
+      "name": "configuration in one place",
+      "seconds": 1.0,
+      "status": "ok"
+    },
+    {
+      "name": "changelog fragments",
+      "seconds": 0.0,
+      "status": "ok"
+    }
+  ],
+  "tools": {
+    "bash": "GNU bash, version 5.3.9(1)-release (x86_64-pc-linux-gnu)",
+    "git": "git version 2.53.0",
+    "node": "v24.17.0",
+    "npm": "12.0.2",
+    "poetry": "Poetry (version 2.5.1)",
+    "python3": "Python 3.14.4",
+    "ruff": "ruff 0.17.1"
+  },
+  "tree": "52a980a56a168d1262fb599854f78a20cd666e84"
+}
