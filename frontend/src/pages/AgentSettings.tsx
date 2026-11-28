@@ -78,7 +78,7 @@ export default function AgentSettings() {
   const filtered = Boolean(activeRoleFilter || searchQuery)
 
   return (
-    <div className="page-container max-w-6xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader
         title={t('agentsConfig.title')}
         subtitle={companyName ? t('agentsConfig.subtitleWithCompany', { company: companyName }) : t('agentsConfig.subtitle')}
