@@ -137,7 +137,10 @@ written.
 ### Delivery and run shapes
 
 - `manifest.py` (`parse_file_manifest`), `edit_blocks.py` (SEARCH/REPLACE):
-  step 3 of [the sprint loop](../SPRINT_LOOP.md).
+  step 3 of [the sprint loop](../SPRINT_LOOP.md). `close_unterminated_block`
+  settles a fence the reply left open: a file block the reply was cut off in
+  is dropped with a note naming the file, never closed and written as the
+  whole file; any other open fence is closed.
 - `verdicts.py`, `tool_calls.py`, `sandbox_report.py`,
   `task_dependencies.py`: shared shapes of a run and a task.
 - `tool_demand.py`: the sprint's tool demand counted from tool-call

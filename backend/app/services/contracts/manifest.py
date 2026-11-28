@@ -113,3 +113,37 @@ def parse_file_manifest(deliverable: str) -> list[dict[str, str]]:
 def expected_hashes(targets: list[dict[str, Any]]) -> dict[str, str]:
     """The sha256 of what was sent; none for an edit, whose result only the daemon knows."""
     return {t["path"]: _sha256_text(t["content"]) for t in targets if "edits" not in t}
+
+
+# A fence line: three backticks at the start of a line, with its info string.
+_FENCE_LINE = re.compile(r"^```(?P<info>[^\n`]*)$", flags=re.MULTILINE)
+
+TRUNCATED_BLOCK_NOTE = (
+    "[The reply was cut off inside the block for {path}; that file was not "
+    "written. Deliver it again with edit blocks, or in a shorter reply.]"
+)
+
+
+def close_unterminated_block(text: str) -> tuple[str, str | None]:
+    """The reply with a fence left open at its end settled, and the path of a
+    file block that was cut off (``None`` when none was).
+
+    A reply cut off inside a file block (``path=``) loses that block: closing
+    it would write the file's first lines as the whole file. In the #780
+    rerun a Developer retyped a 409-line test file, its reply stopped at line
+    58, and the closed block replaced the file. The block is dropped and a
+    note says which file was not written. A fence left open outside a file
+    block (prose, an example) is closed, as before.
+    """
+    opened: re.Match[str] | None = None
+    for fence in _FENCE_LINE.finditer(text):
+        opened = None if opened is not None else fence
+    if opened is None:
+        return text, None
+    path = _MANIFEST_PATH.search(opened.group("info"))
+    if not path:
+        return f"{text}\n```", None
+    cut = next(g for g in path.groups() if g)
+    head = text[: opened.start()].rstrip()
+    note = TRUNCATED_BLOCK_NOTE.format(path=cut)
+    return (f"{head}\n\n{note}" if head else note), cut

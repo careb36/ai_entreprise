@@ -22,6 +22,7 @@ from nats_client import NATSClient
 from sqlmodel import Session, select
 
 from services.contracts import tool_calls
+from services.contracts.manifest import close_unterminated_block
 from services.learning import procedures
 from services.learning.architect import track_record as architect_track_record
 from services.learning.architect import track_record_context as architect_record_context
@@ -591,7 +592,6 @@ def _sanitize_deliverable_text(deliverable: str) -> str:
     if not text:
         return ""
 
-    if text.count("```") % 2 != 0:
-        text = f"{text}\n```"
-
-    return text
+    # A fence left open is closed, unless it opened a file block the reply
+    # was cut off in: that block is dropped, never written as the whole file.
+    return close_unterminated_block(text)[0]
