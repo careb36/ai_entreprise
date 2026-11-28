@@ -18,6 +18,7 @@ that machine's files.  The backend reaches it over NATS:
 - workspace.git.read_at:  files at the default branch's head commit, never the checkout's: a company's standards and guards (git_read_at.py); workspace.self_host.checkout: the self-hosting snapshot under this machine's root (self_host_checkout.py); workspace.self_host.git / land / push: land and mirror that source (self_host_git.py)
 - workspace.app.check:    start the application in the sandbox, probe it, stop it (app_run.py); workspace.sandbox.reset: reset a project's dependency cache volume (sandbox_cache.py)
 - workspace.git.integrate: a sprint's task branches merged in a worktree (sprint_integration.py)
+- workspace.git.commit:   named files committed as they are on disk on a task branch: the platform's autofix (git_commit.py)
 - workspace.deliver:      (JetStream) files queued while offline; result on workspace.delivered
 
 The wire, versioned, with a schema per subject: protocol/PROTOCOL.md.
@@ -44,6 +45,7 @@ from delivery import deliver as _deliver
 import file_diff
 import file_edits
 import file_hash
+import git_commit
 import git_base, git_sync, git_workspace  # noqa: E401 - one line: this file may only shrink.
 from git_workspace import git_info, remote_web_url  # noqa: F401 - re-exported for callers of daemon.py
 import host_folders
@@ -405,7 +407,7 @@ def subscriptions(nc, jetstream=lambda: False):
         ("workspace.hash", bound(file_hash.handle_hash, _reply, _request_body, _resolve_target_path)),
         ("workspace.undo", bound(delivery_snapshot.handle_undo, _reply, _request_body, _resolve_target_path)),
         *((subject, bound(handler, _reply, _request_body, _resolve_target_path)) for subject, handler in (*workspace_read.HANDLERS, *workspace_edit.HANDLERS, *repo_map.HANDLERS, *signatures.HANDLERS, *code_graph.HANDLERS, *console_run.HANDLERS, *sandbox_cache.HANDLERS, *stack_image.HANDLERS)),
-        *((subject, bound(handler, _reply, _request_body)) for subject, handler in (*host_folders.HANDLERS, *git_sync.HANDLERS, *git_read_at.HANDLERS, *self_host_checkout.HANDLERS, *self_host_git.HANDLERS, ("workspace.git.publish", git_workspace.handle_publish), ("workspace.git.merge", local_merge.handle_merge_local), ("workspace.git.diff", git_diff.handle_diff), ("workspace.git.base_status", git_base.handle_status))),
+        *((subject, bound(handler, _reply, _request_body)) for subject, handler in (*host_folders.HANDLERS, *git_sync.HANDLERS, *git_commit.HANDLERS, *git_read_at.HANDLERS, *self_host_checkout.HANDLERS, *self_host_git.HANDLERS, ("workspace.git.publish", git_workspace.handle_publish), ("workspace.git.merge", local_merge.handle_merge_local), ("workspace.git.diff", git_diff.handle_diff), ("workspace.git.base_status", git_base.handle_status))),
         ("workspace.git.reviews", bound(platform_reviews.handle_reviews, _reply, _request_body)),
         ("workspace.app.check", bound(app_run.handle_app_check, _reply, _request_body)),
         ("workspace.git.integrate", bound(sprint_integration.handle_integrate, _reply, _request_body)),

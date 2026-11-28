@@ -135,7 +135,9 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   abilities), `host_folders.py` (folder picker and `workspace.inspect`).
 - Delivery: `delivery.py`, `file_edits.py` (SEARCH/REPLACE edits, syntax check
   before writing), `file_diff.py`, `file_hash.py` (`workspace.hash`),
-  `delivery_snapshot.py` (snapshots and `workspace.undo`), `delivery_journal.py`
+  `delivery_snapshot.py` (snapshots and `workspace.undo`), `git_commit.py`
+  (`workspace.git.commit`: named files committed as they are on disk on a
+  `fabrique/task-<id>` branch, the platform's autofix, #782), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `sandbox.py`,
   `sandbox_image.py` (which image ran, by content ID), `sandbox_cache.py`

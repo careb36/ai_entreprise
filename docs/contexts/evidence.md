@@ -43,7 +43,8 @@ observations recorded at delivery.
 - `verification.py`: the Verifier's checks and verdict.
 - `required_checks.py`: what a delivery must show, decided before reading what
   it showed. A code change requires a test observation and (policy `v2`) a
-  run of each lint and type check `static_expected` lists; `verdict_policy` on
+  run of each lint and type check `static_expected` lists, and a platform
+  autofix left uncommitted on disk is unverifiable (`autofix_committed`); `verdict_policy` on
   the evidence lets the verdict be recomputed from the row.
 - `risk.py`: `classify` gives `low`, `medium` or `high` from paths alone; the
   tier is the highest any path reaches, so adding files never lowers it.

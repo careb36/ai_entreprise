@@ -746,6 +746,11 @@
       "test_deepseek_thinking.py": [
         "loop"
       ],
+      "test_delivery_autofix.py": [
+        "evidence",
+        "loop",
+        "workspace"
+      ],
       "test_delivery_tests.py": [
         "evidence",
         "loop"
@@ -799,6 +804,9 @@
         "contracts",
         "loop",
         "tools"
+      ],
+      "test_git_commit_autofix.py": [
+        "workspace"
       ],
       "test_outbox_replay.py": [
         "integrations"

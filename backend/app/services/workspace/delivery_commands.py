@@ -166,6 +166,41 @@ def folder_of(path: str, folders: list[dict[str, Any]]) -> str | None:
     return stack_roots.folder_of(path, folders)
 
 
+async def hash_files(ctx: Context, paths: list[str]) -> dict[str, str]:
+    """The sha256 the daemon reads from disk for each present file
+    (``workspace.hash``), in the delivery's folder; a file it did not
+    report present is left out."""
+    reply = await workspace_daemon.daemon_request(
+        ctx.nats,
+        "workspace.hash",
+        {"workspace_root": ctx.evidence.get("workspace_root"), "paths": paths},
+        settings.WORKSPACE_WRITE_TIMEOUT_SECONDS,
+    )
+    return {
+        f["path"]: f["sha256"]
+        for f in reply.get("files") or []
+        if isinstance(f, dict) and f.get("status") == "present" and f.get("sha256")
+    }
+
+
+async def commit_paths(ctx: Context, paths: list[str], message: str) -> dict[str, Any]:
+    """Commit *paths* as they are on disk on the delivery's task branch
+    (``workspace.git.commit``, ``vscode-daemon/git_commit.py``): the daemon's
+    reply, or ``{"error": ...}``."""
+    git = ctx.evidence.get("git") or {}
+    return await workspace_daemon.daemon_request(
+        ctx.nats,
+        "workspace.git.commit",
+        {
+            "workspace_root": git.get("repository"),
+            "branch": git.get("branch"),
+            "paths": paths,
+            "message": message,
+        },
+        settings.WORKSPACE_WRITE_TIMEOUT_SECONDS,
+    )
+
+
 async def sandbox_box(ctx: Context) -> tuple[dict[str, Any] | None, str | None]:
     """The company's sandbox for the delivery's commands, or ``None`` and why."""
     return await folder_commands.sandbox_box(ctx)

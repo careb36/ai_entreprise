@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fabrique:daemon-protocol:v1:workspace.git.commit",
+  "title": "workspace.git.commit",
+  "description": "Named files committed as they are on disk on a task branch La Fabrique made: the platform's autofix (git_commit.py, issue #782).",
+  "x-protocol-version": 1,
+  "x-subject": "workspace.git.commit",
+  "x-kind": "request",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "workspace_root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The repository's folder on the daemon's machine."
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^fabrique/task-[0-9]{1,12}$"
+        },
+        "paths": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_root",
+        "branch",
+        "paths"
+      ]
+    },
+    "ok": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {},
+              "status": {
+                "enum": [
+                  "committed",
+                  "unchanged",
+                  "rejected"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "status"
+            ]
+          }
+        }
+      },
+      "required": [
+        "branch",
+        "commit",
+        "files"
+      ]
+    },
+    "refusal": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "reply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/refusal"
+        },
+        {
+          "$ref": "#/$defs/ok"
+        }
+      ]
+    }
+  }
+}
