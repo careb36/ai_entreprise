@@ -64,7 +64,7 @@ from services.evidence import (
 from services.evidence.acceptance import test_sources_of
 from services.evidence.criteria_tests import ACCEPTANCE_KIND
 from services.evidence.verification import check_tests_run
-from services.loop import delivery_static, delivery_suites
+from services.loop import delivery_autofix, delivery_static, delivery_suites
 from services.workspace import (
     daemon_liveness,
     delivery_commands,
@@ -92,6 +92,8 @@ async def run_delivery_tests(
     # The project's sandbox image first, on its own timeout (issue #766).
     await delivery_commands.prepare_stack_image(ctx)
     await delivery_commands.install_dependencies(ctx)
+    # What the project's own linter fixes by itself, committed apart (#782).
+    await delivery_autofix.run(ctx)
     await _run_tests(nats_client, sprint, evidence, engine, ctx)
     # The suites of the folders the delivery wrote in and the company's
     # every-delivery commands (``delivery_suites``); the root's run above.

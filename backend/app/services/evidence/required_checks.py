@@ -25,7 +25,10 @@ recorded the lint and type-check runs it had to make
 (``evidence["static_expected"]``, written from the stack profile before any
 of them ran, ``loop/delivery_static.py``), each one missing from
 ``command_runs`` is unverifiable. How a run ended is ``required_commands``'s
-to judge; this only says that it ran.
+to judge; this only says that it ran. A platform autofix whose changes
+stayed on disk without a commit (``evidence["autofix"]["not_committed"]``,
+``loop/delivery_autofix.py``) is unverifiable too (``autofix_committed``):
+the tests judged files the task's branch does not hold.
 
 Pure: no database, no I/O. ``policy`` returns what was required, so the
 verification row says which rule produced its verdict.
@@ -41,6 +44,7 @@ from services.contracts.verdicts import VERDICT_UNVERIFIABLE
 POLICY_VERSION = "v2"
 TESTS_RUN = "tests_run"
 STATIC_CHECKS = "static_checks"
+AUTOFIX_COMMITTED = "autofix_committed"
 DOC_SUFFIXES = frozenset({".md", ".markdown", ".rst", ".txt", ".adoc"})
 DOC_NAMES = frozenset({"LICENSE", "NOTICE", "AUTHORS", "CODEOWNERS"})
 SHOWN_PATHS = 5
@@ -148,6 +152,22 @@ def missing(
                 "name": STATIC_CHECKS,
                 "outcome": VERDICT_UNVERIFIABLE,
                 "observation": f"not run: {', '.join(gone[:SHOWN_PATHS])}",
+                "required": True,
+            }
+        )
+    autofix = (
+        evidence.get("autofix") if isinstance(evidence.get("autofix"), dict) else {}
+    )
+    if autofix.get("not_committed"):
+        added.append(
+            {
+                "name": AUTOFIX_COMMITTED,
+                "outcome": VERDICT_UNVERIFIABLE,
+                "observation": (
+                    "the platform's autofix changed files it could not commit "
+                    f"({autofix['not_committed']}): the tests judged files the "
+                    f"branch does not hold ({', '.join((autofix.get('fixed') or [])[:SHOWN_PATHS])})"
+                ),
                 "required": True,
             }
         )

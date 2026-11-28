@@ -29,6 +29,7 @@ from services.evidence import acceptance
 from services.evidence.verification import evaluate_workspace_writes
 from services.loop import (
     changelog_observe,
+    delivery_autofix,
     delivery_checks,
     docs_checks,
     folder_baseline,
@@ -85,6 +86,7 @@ def _delivery_comment(
 ) -> str:
     run_note = f" — evidence run #{recorded[0]} ({recorded[1]})" if recorded else ""
     run_note += git_workflow.skipped_note(evidence)
+    run_note += delivery_autofix.note(evidence)
     outcome, observation = evaluate_workspace_writes(
         [target["path"] for target in targets], evidence
     )

@@ -42,6 +42,7 @@ SUBJECTS = (
     "workspace.find",
     "workspace.generate",
     "workspace.git.base_status",
+    "workspace.git.commit",
     "workspace.git.diff",
     "workspace.git.integrate",
     "workspace.git.merge",

@@ -141,7 +141,10 @@ the LangGraph graph is only an optional kickoff conversation.
    them and reports on `workspace.delivered`, and the run is re-verified against
    the hashes the backend recorded (`_on_delivery_result`).
 4. Optionally (`DELIVERY_TESTS_ENABLED`) the daemon runs the project's tests via
-   `workspace.execute` and returns the exit status. In a repository with a
+   `workspace.execute` and returns the exit status. Before them, the project's
+   own fixer (ESLint or Ruff, when the project declares it) runs on the files
+   the delivery wrote, and what it changed is committed apart as the
+   platform's commit (`services/loop/delivery_autofix.py`). In a repository with a
    profile per folder it also runs the suites of the folders the daemon saw
    the delivery write in and the company's every-delivery commands
    (`services/loop/delivery_suites.py`), then the lint and type check of each
