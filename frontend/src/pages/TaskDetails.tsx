@@ -199,7 +199,7 @@ export default function TaskDetails() {
       : isError ? sprintNotFound ? 'taskDetails.sprintNotFound' : 'taskDetails.loadError'
       : 'taskDetails.notFound'
     return (
-      <div className="page-container max-w-3xl">
+      <div className="page-container">
         <EmptyState icon={SearchX} dashed
           title={<span role="alert">{t(message, { id: paramSprintId, taskId, sprintId: resolvedSprintId })}</span>}
           actions={<>

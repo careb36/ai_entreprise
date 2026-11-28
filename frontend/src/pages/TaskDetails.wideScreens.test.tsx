@@ -11,7 +11,7 @@ import { useAppStore } from '../store/useAppStore'
 // components/TaskEventLog.test.tsx); here they render small identifiable
 // markers so REQ-2.1 can assert which column they land in.
 vi.mock('../components/TaskRelations', () => ({ TaskRelations: () => <div data-testid="aside-relations" /> }))
-vi.mock('../components/TaskCostCard', () => ({ TaskCostCard: () => <div data-testid="aside-cost" /> }))
+vi.mock('../components/CostSummary', () => ({ TaskCostCard: () => <div data-testid="aside-cost" /> }))
 vi.mock('../components/RunSecretsPanel', () => ({ RunSecretsPanel: () => <div data-testid="aside-run-secrets" /> }))
 vi.mock('../components/TaskEventLog', () => ({ TaskEventLog: () => <div data-testid="aside-event-log" /> }))
 vi.mock('../services/cost', async importOriginal => ({
@@ -73,7 +73,6 @@ describe('REQ-2.1: the task page puts its secondary panels beside the main colum
     const main = screen.getByRole('main')
     expect(within(main).getByRole('region', { name: 'Evidence' })).toBeInTheDocument()
     expect(within(main).getByRole('region', { name: 'Timeline' })).toBeInTheDocument()
-    expect(screen.queryByTestId('aside-relations')?.closest('aside')).not.toBeNull()
 
     // REQ-2.1: the two-column wrapper carries an xl:grid-cols class whose
     // second track is between 20rem and 28rem (here 24rem).

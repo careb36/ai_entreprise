@@ -564,6 +564,7 @@
     "notEditable": "Una tarea solo se puede editar en Por hacer o Bloqueada."
   },
   "taskDetails": {
+    "asideLabel": "Recursos de la tarea",
     "lineageLabel": "Intentos anterior y posterior",
     "carriedFrom": "Otro intento de una tarea bloqueada en {{sprint}}:",
     "carriedTo": "Tiene otro intento en {{sprint}}:",
