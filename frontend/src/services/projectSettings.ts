@@ -9,7 +9,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 
-export const COMMAND_FIELDS = ['install', 'test', 'lint', 'start', 'e2e'] as const
+export const COMMAND_FIELDS = ['install', 'test', 'lint', 'typecheck', 'start', 'e2e'] as const
 export type CommandField = typeof COMMAND_FIELDS[number]
 
 /** The company's overrides; `folders`, `every_delivery` and `programs` are kept as they are when the root is edited. */
@@ -18,6 +18,7 @@ export interface StackOverrides {
   install?: string
   test?: string
   lint?: string
+  typecheck?: string
   start?: string
   e2e?: string
   port?: number

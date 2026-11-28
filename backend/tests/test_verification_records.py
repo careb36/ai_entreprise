@@ -59,7 +59,7 @@ def test_reverification_appends_history_and_returns_oldest_first(
     assert sqlite_session.get(Verification, second_response.json()["id"]).evidence == {
         "ci": {"conclusion": "success", "source": "github-check-run", "ref": "run/125"},
         # The policy the verdict was computed under (issue #766).
-        "verdict_policy": {"version": "v1", "required": []},
+        "verdict_policy": {"version": "v2", "required": []},
     }
     assert {
         column.name: getattr(sqlite_session.get(Verification, first_id), column.name)

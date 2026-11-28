@@ -64,7 +64,7 @@ from services.evidence import (
 from services.evidence.acceptance import test_sources_of
 from services.evidence.criteria_tests import ACCEPTANCE_KIND
 from services.evidence.verification import check_tests_run
-from services.loop import delivery_suites
+from services.loop import delivery_static, delivery_suites
 from services.workspace import (
     daemon_liveness,
     delivery_commands,
@@ -96,6 +96,8 @@ async def run_delivery_tests(
     # The suites of the folders the delivery wrote in and the company's
     # every-delivery commands (``delivery_suites``); the root's run above.
     await delivery_suites.run(ctx, (evidence.get("test_run") or {}).get("command"))
+    # The lint and the type check of the places it wrote in (issue #782).
+    await delivery_static.run(ctx)
     if application:
         await check_application(ctx)
 

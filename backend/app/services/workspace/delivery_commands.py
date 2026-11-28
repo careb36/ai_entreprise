@@ -155,6 +155,17 @@ async def folders_to_run(
     )
 
 
+def changed_paths(evidence: dict[str, Any]) -> list[str] | None:
+    """The files the daemon saw the delivery write, or ``None`` without a
+    report (``stack_roots.changed_paths``)."""
+    return stack_roots.changed_paths(evidence)
+
+
+def folder_of(path: str, folders: list[dict[str, Any]]) -> str | None:
+    """The deepest folder holding *path*, or ``None`` (``stack_roots.folder_of``)."""
+    return stack_roots.folder_of(path, folders)
+
+
 async def sandbox_box(ctx: Context) -> tuple[dict[str, Any] | None, str | None]:
     """The company's sandbox for the delivery's commands, or ``None`` and why."""
     return await folder_commands.sandbox_box(ctx)

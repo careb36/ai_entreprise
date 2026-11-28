@@ -42,8 +42,9 @@ observations recorded at delivery.
 
 - `verification.py`: the Verifier's checks and verdict.
 - `required_checks.py`: what a delivery must show, decided before reading what
-  it showed. A code change requires a test observation; `verdict_policy` on the
-  evidence lets the verdict be recomputed from the row.
+  it showed. A code change requires a test observation and (policy `v2`) a
+  run of each lint and type check `static_expected` lists; `verdict_policy` on
+  the evidence lets the verdict be recomputed from the row.
 - `risk.py`: `classify` gives `low`, `medium` or `high` from paths alone; the
   tier is the highest any path reaches, so adding files never lowers it.
 - `delivery_gate.py`: `gate` says why the latest delivery must not reach QA,
@@ -108,6 +109,12 @@ implementation task is judged on the same tests with no such excuse.
   whatever it exited: a check the delivery rewrote is not evidence about it.
   Before a delivery, the same rule keeps `workspace__run_tests` from running a
   check script the task changed (`services/tools/check_scripts.py`).
+  A static check (kind `static`: a folder's lint or type check, issue #782)
+  is judged on the files the delivery changed, like reviewdog's
+  `-filter-mode=file`: an error naming one of them refutes with those lines,
+  errors only in other files pass with a note, and a failure that names no
+  source file at all is unverifiable. `static_reading` computes this over the
+  daemon's output.
 - `app_check.py`: the `dependencies_installed`, `application_started` and
   `e2e_run` checks, from the daemon's install and application run.
 - `security_probe.py`: the running application's answers to the daemon's probe

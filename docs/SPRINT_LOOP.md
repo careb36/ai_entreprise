@@ -144,7 +144,9 @@ the LangGraph graph is only an optional kickoff conversation.
    `workspace.execute` and returns the exit status. In a repository with a
    profile per folder it also runs the suites of the folders the daemon saw
    the delivery write in and the company's every-delivery commands
-   (`services/loop/delivery_suites.py`), each judged by `required_commands`. In a sprint planned from a
+   (`services/loop/delivery_suites.py`), then the lint and type check of each
+   place the delivery wrote in (`services/loop/delivery_static.py`, judged only
+   on the files it changed), each judged by `required_commands`. In a sprint planned from a
    specification, the plan puts a **test-writing task per requirement**
    (`BacklogItem.kind == "acceptance_tests"`, assigned to QA) before the
    implementation tasks, which depend on it: one test per acceptance criterion,

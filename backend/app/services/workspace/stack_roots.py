@@ -3,8 +3,8 @@
 A repository may hold several projects: La Fabrique has ``backend/``
 (Poetry), ``frontend/`` (npm) and ``llm-proxy/`` (Poetry), and no manifest
 at its root. A **folder** (a root of its own) is a sub-folder with its own
-manifest, up to ``MAX_DEPTH`` folders deep, each with its own install and
-test commands (``stack_profiles.detect`` run in that folder). Taken from
+manifest, up to ``MAX_DEPTH`` folders deep, each with its own install,
+test, lint and type-check commands (``stack_profiles.detect`` run in that folder). Taken from
 GitHub Copilot coding agent and OpenHands, which run each workspace's own CI
 and checks, and from Factory and OpenAI Codex cloud, which cite every command
 they ran (design only, no code).
@@ -41,7 +41,7 @@ from services.workspace import stack_profiles
 # The keys of a stored profile that are not the root's own fields.
 EXTENSION_KEYS = stack_profiles.EXTENSION_KEYS
 # What a folder's profile carries, and what a company may override in it.
-FOLDER_COMMANDS = ("install", "test")
+FOLDER_COMMANDS = ("install", "test", "lint", "typecheck")
 FOLDER_FIELDS = ("stack", *FOLDER_COMMANDS)
 MAX_DEPTH = 2
 MAX_FOLDERS = 20
@@ -203,7 +203,7 @@ def resolve_folders(
 ) -> list[dict[str, Any]]:
     """The folders a delivery may run, sorted: detected ones when the root
     has no stack of its own, and every folder the company names, each with
-    ``install``, ``test``, ``manifests`` and where each came from
+    ``install``, ``test``, ``lint``, ``typecheck``, ``manifests`` and where each came from
     (``source``). The deployment's ``DELIVERY_*`` settings are the root's."""
     try:
         named = validate_overrides(company_overrides).get("folders") or {}
@@ -229,6 +229,9 @@ def resolve_folders(
         }
         for field in FOLDER_COMMANDS:
             resolved[field] = profile.get(field) or None
+        if resolved.get("lint") and source.get("lint") == "detected":
+            # What ``npm run lint`` runs, so a lint that rewrites files is refused.
+            resolved["lint_script"] = profile.get("lint_script")
         resolved["source"] = {k: v for k, v in source.items() if resolved.get(k)}
         folders.append(resolved)
     return folders

@@ -26,11 +26,14 @@ from config import settings
 from services.contracts.programs import valid_or_empty
 
 # The fields a profile carries, and the ones a company may override.
-COMMAND_FIELDS = ("install", "test", "lint", "start", "e2e", "docs_build")
+COMMAND_FIELDS = ("install", "test", "lint", "typecheck", "start", "e2e", "docs_build")
 FIELDS = ("stack", *COMMAND_FIELDS, "port", "probe_path", "web")
 # The keys of a stored profile beyond the root's own fields (``stack_roots``).
 # ``programs``: the entry points a Manager declared (``contracts/programs``).
 EXTENSION_KEYS = ("folders", "every_delivery", "programs")
+
+# A package script that type-checks, by the names projects give it.
+TYPECHECK_SCRIPTS = ("typecheck", "type-check", "check-types", "tsc")
 
 # Detected in this order: the first stack whose marker files exist wins.
 # ``manifests`` are the files whose change calls for an install (exact names
@@ -307,6 +310,7 @@ def _refine(profile: dict[str, Any], root: str, names: list[str]) -> dict[str, A
             profile["test"] = None
         if not str(scripts.get("start") or "").strip():
             profile["start"] = None
+        profile["typecheck"] = _node_typecheck(scripts, names)
         if not str(scripts.get("lint") or "").strip():
             profile["lint"] = None
         else:  # What `npm run lint` runs, with the pre/post scripts npm
@@ -347,6 +351,8 @@ def _refine(profile: dict[str, Any], root: str, names: list[str]) -> dict[str, A
             else None
         )
         profile["lint"] = f"{runner}python -m ruff check ."
+        if _uses_mypy(root, names, pyproject):
+            profile["typecheck"] = f"{runner}python -m mypy ."
         if "manage.py" in names:
             profile["start"] = (
                 f"{runner}python manage.py runserver 0.0.0.0:$PORT --noreload"
@@ -376,6 +382,24 @@ def _refine(profile: dict[str, Any], root: str, names: list[str]) -> dict[str, A
     return profile
 
 
+def _node_typecheck(scripts: dict[str, Any], names: list[str]) -> str | None:
+    """The project's own type-check script, else ``tsc`` when it has a
+    ``tsconfig.json`` (issue #782: Vitest and most bundlers strip types
+    without checking them, so a delivery passed its tests with a TS error)."""
+    for name in TYPECHECK_SCRIPTS:
+        if str(scripts.get(name) or "").strip():
+            return f"npm run {name} --silent"
+    return "npx --no-install tsc --noEmit" if "tsconfig.json" in names else None
+
+
+def _uses_mypy(root: str, names: list[str], pyproject: str) -> bool:
+    """mypy configured in the project: ``mypy.ini``, ``[tool.mypy]`` or a
+    ``[mypy]`` section of ``setup.cfg``."""
+    if "mypy.ini" in names or ".mypy.ini" in names or "[tool.mypy" in pyproject:
+        return True
+    return "setup.cfg" in names and "[mypy" in _read(root, "setup.cfg")
+
+
 def _has_pytest_suite(root: str, names: list[str], pyproject: str) -> bool:
     """pytest configuration, or a ``tests/`` folder with ``test_*.py`` files:
     without either, ``pytest`` finds nothing and exits 5."""
@@ -400,6 +424,7 @@ def detect(root: str) -> dict[str, Any] | None:
             profile["manifests"] = list(template["manifests"])
             profile["probe_path"] = "/"
             profile["web"] = serves_pages(root, names)
+            profile.setdefault("typecheck", None)
             return _refine(profile, root, names)
     return None
 
