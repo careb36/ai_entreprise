@@ -143,6 +143,7 @@
 /backend/tests/test_sandbox_cache.py             @careb36
 /backend/tests/test_security_probe.py            @careb36
 /backend/tests/test_stack_roots.py               @careb36
+/backend/tests/test_static_checks.py             @careb36
 /backend/tests/test_standards.py                 @careb36
 /backend/tests/test_task_delivery.py             @careb36
 /backend/tests/test_task_text.py                 @careb36

@@ -229,6 +229,7 @@ def resolve_folders(
         }
         for field in FOLDER_COMMANDS:
             resolved[field] = profile.get(field) or None
+        resolved["declared"] = list(profile.get("declared") or [])
         if resolved.get("lint") and source.get("lint") == "detected":
             # What ``npm run lint`` runs, so a lint that rewrites files is refused.
             resolved["lint_script"] = profile.get("lint_script")

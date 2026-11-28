@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 from services.evidence import command_runs, required_checks
+from services.loop import delivery_static
 from services.workspace import stack_profiles, stack_roots
 from test_stack_roots import (  # noqa: F401 - _clean_env is an autouse fixture
     PY,
@@ -221,3 +222,30 @@ def test_an_expected_static_check_that_never_ran_is_unverifiable():
     assert policy == {"version": "v2", "required": ["tests_run", "static_checks"]}
     # Documentation alone requires nothing, static or not.
     assert required_checks.missing(["README.md"], evidence, checks) == []
+
+
+def test_only_the_checks_the_project_declares_run_not_the_stack_s_defaults(tmp_path):
+    """A Python project without ruff configured: its stack's default lint
+    (``python -m ruff check .``) may not be installed in the sandbox."""
+    bare = _files(tmp_path / "a", {"requirements.txt": "requests\n"})
+    profile = stack_profiles.detect(str(bare))
+    assert profile["lint"] and profile["declared"] == []
+    configured = _files(
+        tmp_path / "b", {"pyproject.toml": "[project]\nname='b'\n[tool.ruff]\n"}
+    )
+    assert stack_profiles.detect(str(configured))["declared"] == ["lint"]
+    typescript = _files(
+        tmp_path / "c",
+        {
+            "package.json": json.dumps({"scripts": {"lint": "eslint src"}}),
+            "tsconfig.json": "{}",
+        },
+    )
+    assert sorted(stack_profiles.detect(str(typescript))["declared"]) == [
+        "lint",
+        "typecheck",
+    ]
+    default = {"lint": "python -m ruff check .", "source": {"lint": "detected"}}
+    assert not delivery_static.runs(default, "lint")
+    assert delivery_static.runs({**default, "declared": ["lint"]}, "lint")
+    assert delivery_static.runs({**default, "source": {"lint": "company"}}, "lint")

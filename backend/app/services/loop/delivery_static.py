@@ -8,7 +8,8 @@ reviewdog's ``-filter-mode=file``, which reports a linter's findings only in
 the files a change touched (design only, no code).
 
 After the tests (``delivery_suites``), for each place the delivery wrote in,
-the stack profile's ``lint`` and ``typecheck`` commands run in the sandbox:
+the stack profile's ``lint`` and ``typecheck`` commands run in the sandbox,
+when the company set them or the project's own files declare them (``runs``):
 
 - each folder (``workspace/stack_roots``) that holds a file the daemon saw it write,
   with that folder's commands;
@@ -57,7 +58,21 @@ def targets(
             found.append({"folder": name, "profile": folder, "files": files})
     if None in owners:
         found.append({"folder": "", "profile": root, "files": owners[None]})
-    return [t for t in found if any(t["profile"].get(c) for c in CHECKS)]
+    return [t for t in found if any(runs(t["profile"], c) for c in CHECKS)]
+
+
+def runs(profile: dict[str, Any], check: str) -> bool:
+    """Whether *check* runs as a static check of this profile: a command the
+    company or the deployment set, or one the project's own files declare
+    (``stack_profiles``: its lint script, a ``tsconfig.json``, ruff or mypy
+    configured). A stack's default command is not one: its tool may well
+    not be installed."""
+    if not profile.get(check):
+        return False
+    source = (profile.get("source") or {}).get(check)
+    return source in ("company", "deployment") or check in (
+        profile.get("declared") or []
+    )
 
 
 def _refused(target: dict[str, Any], check: str, command: str, why: str) -> dict:
@@ -84,7 +99,7 @@ async def run(ctx: Context) -> None:
         (place, check, place["profile"][check])
         for place in places
         for check in CHECKS
-        if place["profile"].get(check)
+        if runs(place["profile"], check)
     ]
     if not planned:
         return

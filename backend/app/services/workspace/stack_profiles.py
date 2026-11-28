@@ -301,8 +301,15 @@ def serves_pages(root: str, names: list[str]) -> bool:
 
 
 def _refine(profile: dict[str, Any], root: str, names: list[str]) -> dict[str, Any]:
-    """What the project's own files say beyond the stack's defaults."""
+    """What the project's own files say beyond the stack's defaults.
+    ``declared`` lists the static checks the project itself sets up (its lint
+    script, a ``tsconfig.json``, ruff or mypy configured), as opposed to the
+    stack's default commands: only those run as a delivery's static checks
+    (``loop/delivery_static``), so a sandbox without the stack's default
+    linter does not leave every delivery unverifiable."""
     stack = profile["stack"]
+    declared: list[str] = []
+    profile["declared"] = declared
     if stack == "node":
         scripts = _package_scripts(root)
         test = str(scripts.get("test") or "").strip()
@@ -311,10 +318,13 @@ def _refine(profile: dict[str, Any], root: str, names: list[str]) -> dict[str, A
         if not str(scripts.get("start") or "").strip():
             profile["start"] = None
         profile["typecheck"] = _node_typecheck(scripts, names)
+        if profile["typecheck"]:
+            declared.append("typecheck")
         if not str(scripts.get("lint") or "").strip():
             profile["lint"] = None
         else:  # What `npm run lint` runs, with the pre/post scripts npm
             # runs around it: the lint after an edit never writes.
+            declared.append("lint")
             profile["lint_script"] = "\n".join(
                 str(scripts[name]).strip()
                 for name in ("prelint", "lint", "postlint")
@@ -351,8 +361,11 @@ def _refine(profile: dict[str, Any], root: str, names: list[str]) -> dict[str, A
             else None
         )
         profile["lint"] = f"{runner}python -m ruff check ."
+        if "[tool.ruff" in pyproject or {"ruff.toml", ".ruff.toml"} & set(names):
+            declared.append("lint")
         if _uses_mypy(root, names, pyproject):
             profile["typecheck"] = f"{runner}python -m mypy ."
+            declared.append("typecheck")
         if "manage.py" in names:
             profile["start"] = (
                 f"{runner}python manage.py runserver 0.0.0.0:$PORT --noreload"
