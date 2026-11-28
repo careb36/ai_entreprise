@@ -564,7 +564,7 @@ def verify_agent_run(
     checks.extend(required_checks.missing(changed, evidence, checks))
     verdict = aggregate_verdict(checks)
     recorded = dict(evidence) if evidence else {}
-    recorded["verdict_policy"] = required_checks.policy(changed)
+    recorded["verdict_policy"] = required_checks.policy(changed, evidence)
     verification = Verification(
         company_id=run.company_id,
         agent_run_id=run.id,

@@ -2981,6 +2981,7 @@
         "install": "Install",
         "test": "Test",
         "lint": "Lint",
+        "typecheck": "Type check",
         "start": "Start",
         "e2e": "End-to-end"
       },

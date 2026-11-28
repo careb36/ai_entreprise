@@ -210,7 +210,7 @@ def test_the_worker_delivers_the_tool_edits_and_the_daemon_sees_a_modified_file(
     assert tests_run["outcome"] == "unverifiable"
     assert "tests are disabled" in tests_run["observation"]
     assert verification.evidence["verdict_policy"] == {
-        "version": "v1",
+        "version": "v2",
         "required": ["tests_run"],
     }
 

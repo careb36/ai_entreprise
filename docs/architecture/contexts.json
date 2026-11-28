@@ -150,6 +150,7 @@
         "code_graph",
         "code_level",
         "developer_tools",
+        "edit_lint",
         "mcp_tools",
         "registry_lookup",
         "research_tools",
@@ -1617,6 +1618,11 @@
       ],
       "test_tests_removed.py": [
         "evidence",
+        "workspace"
+      ],
+      "test_static_checks.py": [
+        "evidence",
+        "loop",
         "workspace"
       ],
       "test_stack_roots.py": [

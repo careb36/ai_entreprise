@@ -20,6 +20,13 @@ documentation) requires an observation of tests: the platform's own run
 none (``suites_ran``), or an independent CI conclusion (``evidence["ci"]``). An
 agent's report of its own test run is a claim and never satisfies it.
 
+Policy ``v2`` (issue #782) adds ``static_checks``: when the delivery
+recorded the lint and type-check runs it had to make
+(``evidence["static_expected"]``, written from the stack profile before any
+of them ran, ``loop/delivery_static.py``), each one missing from
+``command_runs`` is unverifiable. How a run ended is ``required_commands``'s
+to judge; this only says that it ran.
+
 Pure: no database, no I/O. ``policy`` returns what was required, so the
 verification row says which rule produced its verdict.
 """
@@ -31,8 +38,9 @@ from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
 
-POLICY_VERSION = "v1"
+POLICY_VERSION = "v2"
 TESTS_RUN = "tests_run"
+STATIC_CHECKS = "static_checks"
 DOC_SUFFIXES = frozenset({".md", ".markdown", ".rst", ".txt", ".adoc"})
 DOC_NAMES = frozenset({"LICENSE", "NOTICE", "AUTHORS", "CODEOWNERS"})
 SHOWN_PATHS = 5
@@ -74,9 +82,34 @@ def suites_ran(evidence: dict[str, Any] | None) -> bool:
     return False
 
 
-def required(paths: list[str]) -> list[str]:
+def _static_expected(evidence: dict[str, Any] | None) -> list[dict[str, Any]]:
+    expected = (evidence or {}).get("static_expected")
+    return (
+        [e for e in expected if isinstance(e, dict)]
+        if isinstance(expected, list)
+        else []
+    )
+
+
+def static_not_run(evidence: dict[str, Any] | None) -> list[str]:
+    """Each expected static check with no recorded run, as ``check in folder/``."""
+    ran = {
+        (record.get("folder") or "", record.get("check"))
+        for record in (evidence or {}).get("command_runs") or []
+        if isinstance(record, dict) and record.get("kind") == "static"
+    }
+    return [
+        f"{e.get('check')} in {e.get('folder') or '.'}/"
+        for e in _static_expected(evidence)
+        if (e.get("folder") or "", e.get("check")) not in ran
+    ]
+
+
+def required(paths: list[str], evidence: dict[str, Any] | None = None) -> list[str]:
     """The checks a delivery that changes *paths* requires."""
-    return [TESTS_RUN] if code_paths(paths) else []
+    if not code_paths(paths):
+        return []
+    return [TESTS_RUN] + ([STATIC_CHECKS] if _static_expected(evidence) else [])
 
 
 def missing(
@@ -107,9 +140,20 @@ def missing(
                 "required": True,
             }
         )
+    if STATIC_CHECKS in required(paths, evidence) and (
+        gone := static_not_run(evidence)
+    ):
+        added.append(
+            {
+                "name": STATIC_CHECKS,
+                "outcome": VERDICT_UNVERIFIABLE,
+                "observation": f"not run: {', '.join(gone[:SHOWN_PATHS])}",
+                "required": True,
+            }
+        )
     return added
 
 
-def policy(paths: list[str]) -> dict[str, Any]:
+def policy(paths: list[str], evidence: dict[str, Any] | None = None) -> dict[str, Any]:
     """What was required of this delivery, for the verification row."""
-    return {"version": POLICY_VERSION, "required": required(paths)}
+    return {"version": POLICY_VERSION, "required": required(paths, evidence)}

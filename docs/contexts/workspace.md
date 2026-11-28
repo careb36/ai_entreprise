@@ -89,8 +89,10 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
 - `delivery_commands.py`: the one entry point for install, tests, folder
   commands and the application check. It composes requests and returns
   replies; the loop chooses the commands.
-- `stack_profiles.py`, `project_profile.py`: how to install, test, lint and
-  start a project, and build its documentation, detected from the daemon's
+- `stack_profiles.py`, `project_profile.py`: how to install, test, lint,
+  type-check (`typecheck`: the package's type-check script or `tsc --noEmit`
+  with a `tsconfig.json`; mypy when the project configures it) and start a
+  project, and build its documentation, detected from the daemon's
   snapshot and overridden by the deployment and the company. Configuration,
   never evidence. `docs_build` is detected with or without a stack
   (`stack_profiles.docs_build`): `mkdocs.yml`, a Sphinx `conf.py` under

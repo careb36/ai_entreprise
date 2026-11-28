@@ -21,7 +21,13 @@ claim, and it is not read here.
   measure). On 2026-11-23 a QA task in sprint 4 rewrote
   ``scripts/check_file_sizes.py`` and ``scripts/check_architecture.py``, the
   two checks that judged it. The changed paths are the daemon's report of
-  what it wrote (``protected_check.observed_paths``), never the agent's.
+  what it wrote (``protected_check.observed_paths``), never the agent's;
+- a static check (the folder's lint or type check, kind ``static``, issue
+  #782) is judged on the files the delivery changed, as reviewdog's
+  ``-filter-mode=file`` does: an error that names one of them refutes, with
+  those lines; errors only in other files (a repository that already had
+  them) pass with a note; a non-zero exit whose output names no source file
+  at all (a configuration error) leaves the delivery unverifiable.
 """
 
 from __future__ import annotations
@@ -44,8 +50,21 @@ _UNAVAILABLE = (
     # ``python -m pytest`` without pytest; an import error inside a test is
     # ``ModuleNotFoundError: No module named 'x'``, with the quotes.
     re.compile(r"^\S*python[\d.]*(?:\.exe)?: No module named [\w.]+\s*$", re.MULTILINE),
+    # ``npx --no-install tsc`` without TypeScript; ``npm run x`` without the script.
+    re.compile(r"could not determine executable to run", re.IGNORECASE),
+    re.compile(r"npm (?:ERR!|error) Missing script", re.IGNORECASE),
 )
-_KINDS = {"install": "install", "suite": "suite", "every_delivery": "check"}
+_KINDS = {
+    "install": "install",
+    "suite": "suite",
+    "every_delivery": "check",
+    "static": "static check",
+}
+# A source file named in a linter's or type checker's output.
+_SOURCE = re.compile(
+    r"[\w./\\-]+\.(?:[cm]?[jt]sx?|py|pyi|go|rs|rb|php|java|kt|cs|vue|svelte)\b"
+)
+ERROR_LINES = 20
 # The files a command runs, by how they are named on its command line.
 _SCRIPT_SUFFIXES = (".py", ".sh", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".ps1")
 
@@ -86,6 +105,53 @@ def rewritten_by_delivery(
         )
         if path in changed
     ]
+
+
+def _named(path: str) -> re.Pattern[str]:
+    # The path as a whole token or as the end of a longer one (ESLint prints
+    # absolute paths, tsc and ruff relative ones; Windows separators too).
+    tail = re.escape(path).replace("/", r"[/\\]")
+    return re.compile(rf"(?:^|[\s/\\'\"(]){tail}(?=$|[\s:(,'\"])", re.MULTILINE)
+
+
+def static_reading(output: str, files: list[str]) -> dict[str, Any]:
+    """What a static check's *output* says about *files* (paths relative to
+    the folder it ran in): the ones it names, its lines that name them, and
+    whether it names any source file at all. Computed by the backend over
+    the bytes the daemon sent."""
+    patterns = {path: _named(path) for path in files}
+    named = [path for path, pattern in patterns.items() if pattern.search(output)]
+    lines = [
+        line.rstrip()[:300]
+        for line in output.splitlines()
+        if any(patterns[path].search(line) for path in named)
+    ]
+    return {
+        "judged_files": list(files),
+        "errors_in": named[:50],
+        "error_lines": lines[:ERROR_LINES],
+        "names_files": bool(_SOURCE.search(output)),
+    }
+
+
+def _static_outcome(record: dict[str, Any], target: str, code: int) -> tuple[str, str]:
+    errors = record.get("errors_in") or []
+    if errors:
+        lines = "; ".join(record.get("error_lines") or [])[:600]
+        return VERDICT_REFUTED, (
+            f"{target} exited {code} with errors in files this delivery changed "
+            f"({', '.join(errors[:5])})" + (f": {lines}" if lines else "")
+        )
+    if not record.get("names_files"):
+        first = (record.get("output_tail") or "").strip()[-300:]
+        return VERDICT_UNVERIFIABLE, (
+            f"{target} exited {code} without naming a source file "
+            f"(a configuration problem?)" + (f": {first}" if first else "")
+        )
+    return "pass", (
+        f"{target} exited {code}, with errors only in files this delivery did "
+        "not change (not judged here)"
+    )
 
 
 def unavailable(record: dict[str, Any]) -> bool:
@@ -136,6 +202,8 @@ def outcome_of(
             VERDICT_UNVERIFIABLE,
             f"{target} could not run (exit {code}): {first or 'not installed'}",
         )
+    if record.get("kind") == "static" and isinstance(record.get("judged_files"), list):
+        return _static_outcome(record, target, code)
     if record.get("kind") == "suite" and (why := test_collection.no_tests(record)):
         # Configuration, not code: the suite's command found nothing to run.
         return VERDICT_UNVERIFIABLE, f"{target}: {why}"
