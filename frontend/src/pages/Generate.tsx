@@ -54,7 +54,7 @@ export default function Generate() {
   }
 
   return (
-    <div className="page-container max-w-3xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader
         title={t('generate.title', 'Generate')}
         subtitle={t('generate.subtitle', 'Describe a feature and let the AI team build it')}

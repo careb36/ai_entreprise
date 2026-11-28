@@ -163,7 +163,7 @@ export const SprintWorkspace: React.FC = () => {
       ? t('workspace.invalidId', { id, defaultValue: 'Invalid sprint ID: {{id}}.' })
       : terminalMessage ?? t('workspace.loadError', { id, defaultValue: 'Failed to load sprint #{{id}}.' })
     return (
-      <div className="page-container max-w-6xl space-y-3">
+      <div className="page-container-full space-y-3">
         <div role="alert" className="alert-error">
           {message}
         </div>

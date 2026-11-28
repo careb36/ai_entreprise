@@ -179,7 +179,7 @@ export default function TaskDetails() {
 
   if (isLoading) {
     return (
-      <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="page-container max-w-3xl space-y-4">
+      <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="page-container space-y-4">
         <SkeletonLine className="h-4 w-32 motion-reduce:animate-none" />
         <SkeletonBlock className="h-8 w-3/4 motion-reduce:animate-none" />
         <SkeletonBlock className="h-24 motion-reduce:animate-none" />

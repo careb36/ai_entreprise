@@ -28,7 +28,7 @@ export default function Wiki() {
   const page = useWikiPage(companyId, slug)
 
   return (
-    <div className="page-container max-w-6xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('wiki.title')} subtitle={t('wiki.subtitle')} />
 
       {query.isLoading ? (

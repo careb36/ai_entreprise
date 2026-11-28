@@ -55,7 +55,7 @@ export default function CompanyMembers() {
   const invitations = pending.data?.invitations ?? []
 
   return (
-    <div className="page-container max-w-3xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('members.title')} subtitle={t('members.subtitle', { company: companyName || companyId })} />
 
       {!canInvite ? (

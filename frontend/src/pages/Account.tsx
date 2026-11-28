@@ -7,7 +7,7 @@ import { PageHeader } from '../components/ui'
 export default function Account() {
   const { t } = useTranslation()
   return (
-    <div className="page-container max-w-2xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('account.title')} subtitle={t('account.subtitle')} />
       <ChangePassword />
       <SsoIdentities />

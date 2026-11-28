@@ -29,7 +29,7 @@ export default function CompanyDuties() {
 
   if (other !== null) {
     return (
-      <div className="page-container max-w-5xl">
+      <div className="page-container-reading">
         <PageHeader title={t('duties.title')} subtitle={t('duties.otherCompany', { company: other })} />
         {/* The backend decides: only an Owner of that company reads or sets its policy. */}
         <SodPolicyPanel companyId={other} />
@@ -38,7 +38,7 @@ export default function CompanyDuties() {
   }
 
   return (
-    <div className="page-container max-w-5xl">
+    <div className="page-container-reading">
       <PageHeader title={t('duties.title')} subtitle={t('duties.subtitle')} />
       {role !== 'Owner' ? (
         <AccessNotice>{t('duties.ownerOnly', { role: role ?? '—' })}</AccessNotice>

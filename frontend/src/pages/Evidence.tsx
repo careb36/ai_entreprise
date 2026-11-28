@@ -157,7 +157,7 @@ export default function Evidence() {
   const companyId = useAppStore(state => state.companyId)
 
   return (
-    <div className="page-container max-w-6xl">
+    <div className="page-container">
       <PageHeader title={t('evidence.title')} subtitle={t('evidence.subtitle')} />
       {companyId === null
         ? <EmptyState icon={FileSearch} title={t('evidence.selectCompany')} dashed />

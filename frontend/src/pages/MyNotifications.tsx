@@ -7,7 +7,7 @@ import { PageHeader } from '../components/ui'
 export default function MyNotifications() {
   const { t } = useTranslation()
   return (
-    <div className="page-container max-w-3xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('personalNotifications.title')} subtitle={t('personalNotifications.subtitle')} />
       <NotificationList />
       <NotificationPreferences />

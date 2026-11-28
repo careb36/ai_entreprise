@@ -36,7 +36,7 @@ export default function McpServers() {
   const rows = servers.data?.servers ?? []
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('mcp.title')} subtitle={t('mcp.subtitle')} />
       <Panel title={t('mcp.listTitle')} count={rows.length > 0 ? <CountPill count={rows.length} label={t('mcp.count', { count: rows.length })} /> : undefined}>
         {servers.isLoading ? (

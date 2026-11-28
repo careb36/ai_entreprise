@@ -104,7 +104,7 @@ export default function Specifications() {
   const ready = companyId !== null && !query.isLoading && !query.isError
 
   return (
-    <div className="page-container max-w-5xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('specifications.title')} subtitle={t('specifications.subtitle')}
         actions={ready && canWrite && !writing ? (
           <button type="button" onClick={() => setWriting(true)} className="btn-tool">
