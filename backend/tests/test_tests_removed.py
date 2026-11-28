@@ -15,6 +15,7 @@ real against ``tmp_path``.
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 
 import file_diff  # the daemon's modules, on sys.path via conftest
 import workspace_move
@@ -156,3 +157,108 @@ def test_the_verifier_holds_a_delivery_that_lost_tests(
     assert checks["tests_removed"]["held"] is True
     assert checks["risk_tier"]["tier"] == "high"
     assert any("tests: tests removed" in r for r in checks["risk_tier"]["reasons"])
+
+
+# ── A test the task wrote itself (task 21 of the #780 rerun) ─────────────────
+
+FIRST = (
+    "it('REQ-3.1 the KPI strip shows every KPI in one row from 2xl', () => {})\n"
+    "it('REQ-3.2 the dashboard sets no page width of its own', () => {})\n"
+)
+REWORDED = (
+    "it('REQ-3.1 the KPI strip puts every KPI in one row from 2xl', () => {})\n"
+    "it('REQ-3.2 the dashboard uses page-container and no width of its own', "
+    "() => {})\n"
+)
+WIDE = "frontend/src/pages/Dashboard.wideScreens.test.tsx"
+
+
+def test_names_the_task_added_earlier_are_not_lost_when_reworded():
+    born = tests_removed.diff_tests(WIDE, _written(WIDE, None, FIRST)["diff"])[1]
+    result = tests_removed.check(
+        {"workspace_writes": [_written(WIDE, FIRST, REWORDED)]},
+        Counter(born),
+    )
+
+    assert result["held"] is False
+    assert result["removed"] == []
+    assert result["task_born"] == sorted(born)
+    assert "the task's earlier attempts added" in result["observation"]
+    assert tests_removed.hold_reason(result) is None
+
+
+def test_a_project_test_is_lost_even_when_the_task_wrote_others():
+    born = Counter({"REQ-3.1 the KPI strip shows every KPI": 1})
+    result = tests_removed.check(
+        {"workspace_writes": [_written("backend/tests/test_image.py", OLD, "")]},
+        born,
+    )
+
+    assert result["held"] is True
+    assert len(result["removed"]) == 4
+    assert result["task_born"] == []
+
+
+def _deliver(test_client, monkeypatch, tmp_path, company_id, artifact, write):
+    payload = _payload(company_id, external_ref="task-21", artifact=artifact)
+    run = _ingest(test_client, monkeypatch, tmp_path, payload).json()
+    return _verify(
+        test_client, run["id"], company_id, {"workspace_writes": [write]}
+    ).json()
+
+
+def test_the_verifier_reads_the_earlier_attempts_of_the_same_task(
+    sqlite_session, test_client, monkeypatch, tmp_path
+):
+    company_id = _make_company(sqlite_session)
+    _deliver(
+        test_client,
+        monkeypatch,
+        tmp_path,
+        company_id,
+        "first",
+        _written(WIDE, None, FIRST),
+    )
+
+    body = _deliver(
+        test_client,
+        monkeypatch,
+        tmp_path,
+        company_id,
+        "fourth",
+        _written(WIDE, FIRST, REWORDED),
+    )
+
+    checks = {c["name"]: c for c in body["checks"]}
+    assert checks["tests_removed"]["held"] is False
+    assert len(checks["tests_removed"]["task_born"]) == 2
+    assert not any(
+        "tests: tests removed" in r for r in checks["risk_tier"].get("reasons", [])
+    )
+
+
+def test_another_tasks_earlier_tests_do_not_count(
+    sqlite_session, test_client, monkeypatch, tmp_path
+):
+    company_id = _make_company(sqlite_session)
+    other = _payload(company_id, external_ref="task-7", artifact="first")
+    run = _ingest(test_client, monkeypatch, tmp_path, other).json()
+    _verify(
+        test_client,
+        run["id"],
+        company_id,
+        {"workspace_writes": [_written(WIDE, None, FIRST)]},
+    )
+
+    body = _deliver(
+        test_client,
+        monkeypatch,
+        tmp_path,
+        company_id,
+        "only",
+        _written(WIDE, FIRST, REWORDED),
+    )
+
+    checks = {c["name"]: c for c in body["checks"]}
+    assert checks["tests_removed"]["held"] is True
+    assert checks["risk_tier"]["tier"] == "high"

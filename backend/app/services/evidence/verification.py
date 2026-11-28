@@ -543,7 +543,7 @@ def verify_agent_run(
         checks.append(guard)
     # Test definitions the delivery removed and added back nowhere, counted
     # from the daemon's diffs (``tests_removed``): a person decides.
-    lost_tests = tests_removed.check(evidence)
+    lost_tests = tests_removed.check(evidence, tests_removed.born_in_task(session, run))
     if lost_tests:
         checks.append(lost_tests)
     tier_check = check_risk_tier(run, evidence, protected)

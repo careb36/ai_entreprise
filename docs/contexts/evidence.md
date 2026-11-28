@@ -257,7 +257,11 @@ the names in `removed` and raises the `risk_tier` check to `high` (area
 `tests`), so a person decides, as for a protected path: a test may be removed
 on purpose. A test moved to another file of the same delivery is not lost. A
 test file modified or deleted with no diff in the report is `unverifiable`.
-A hollowed-out test that keeps its name is not caught. Design:
+A name the task's own earlier attempts added (on balance, over the daemon's
+diffs recorded for the earlier versions of the same run, `born_in_task`) is
+not lost when a later attempt renames or drops it; it is listed in
+`task_born`. A test of the project stays counted however many tests the task
+wrote. A hollowed-out test that keeps its name is not caught. Design:
 [`move-and-delete-files.md`](../design/move-and-delete-files.md).
 
 ### Keep, revert or unmeasured: the fitness decision
