@@ -98,7 +98,11 @@ def test_a_card_moved_to_todo_in_a_completed_sprint_reopens_it_and_is_queued(
     assert _history(db, item) == []
 
 
-def test_a_persons_own_comment_is_kept_instead_of_the_send_back_note(test_client, db):
+def test_a_persons_comment_follows_the_send_back_note_and_the_budget_restarts(
+    test_client, db
+):
+    # A comment used to replace the note: the move was a plain "moved", the
+    # spent budget stayed, and the task blocked on its first rework (#780 rerun).
     sprint = _sprint(db, _company(db), status="active")
     item = _item(db, sprint)
 
@@ -110,8 +114,24 @@ def test_a_persons_own_comment_is_kept_instead_of_the_send_back_note(test_client
         "active",
     )
     db.expire_all()
-    assert db.get(BacklogItem, item.id).comments[-1]["text"] == "Try a smaller change"
+    item = db.get(BacklogItem, item.id)
+    assert item.comments[-1]["text"] == (
+        "Sent back to work by a person (moved to To do on the board): "
+        "Try a smaller change"
+    )
+    assert is_send_back(item.comments[-1])
+    assert rework_requests_by(item.comments, "Quality gate") == 0
+    events = db.exec(select(TaskEvent).where(TaskEvent.task_id == item.id)).all()
+    assert events[-1].event_type == "sent_back"
     assert _reopen_rows(db, sprint.id) == []
+
+
+def test_a_send_back_or_review_the_person_wrote_is_kept_as_written():
+    review = "NEEDS WORK: the side column is missing"
+    own = "Sent back to work by a person: smaller change"
+    assert board_moves.send_back_note(review) == review
+    assert board_moves.send_back_note(own) == own
+    assert board_moves.send_back_note("   ") == board_moves.SENT_BACK_ON_BOARD
 
 
 def test_a_cancelled_sprint_is_reopened_by_a_move_to_todo(test_client, db):

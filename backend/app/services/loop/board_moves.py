@@ -4,10 +4,12 @@
 back to To do from another column now starts, the way the inbox's "Send back
 to work" does:
 
-- **Send-back.** Without a comment of the person's, the move is recorded as a
-  send-back (``SENT_BACK_ON_BOARD``, which starts with
-  ``board.SEND_BACK_MARKER``), so the task's rework budgets restart; a blocked
-  task that kept its spent budgets would block again on its first rework.
+- **Send-back.** The move is recorded as a send-back (``SENT_BACK_ON_BOARD``,
+  which starts with ``board.SEND_BACK_MARKER``), so the task's rework budgets
+  restart; a blocked task that kept its spent budgets would block again on its
+  first rework. The person's comment follows the note after a colon; one that
+  already is a send-back or a review (``NEEDS WORK:``) is kept as written. A
+  comment used to replace the note, and the task blocked on its first rework.
 - **Reopening.** A ``completed`` sprint (closed by the worker once every task
   settled) and a ``cancelled`` one (stopped by a Manager) are reopened to
   ``active``: the person is asking for work. An archived sprint is refused
@@ -98,7 +100,8 @@ def prepare(
     sprint: Sprint | None, item: BacklogItem, status: str | None, comment: str | None
 ) -> tuple[bool, str]:
     """Whether the change is a move to To do that starts the task, and the
-    comment to record: the person's, or the send-back note for a bare move.
+    comment to record: for a move to To do, the send-back note with the
+    person's comment after it (``send_back_note``); otherwise the comment.
 
     Refuses (409) a move to To do in an archived sprint, before anything is
     written. A move to Discarded needs the person's reason as the comment
@@ -117,9 +120,20 @@ def prepare(
         raise BoardMoveError(
             409, "The sprint is archived: unarchive it before moving its tasks"
         )
-    if comment or not moves_to_todo(item, status):
+    if not moves_to_todo(item, status):
         return starts, comment or ""
-    return starts, SENT_BACK_ON_BOARD
+    return starts, send_back_note(comment)
+
+
+def send_back_note(comment: str | None) -> str:
+    """A move to To do is always a send-back: the note, then the person's
+    words; a send-back or a review the person wrote is kept as written."""
+    text = (comment or "").strip()
+    if not text:
+        return SENT_BACK_ON_BOARD
+    if text.startswith(SEND_BACK_MARKER) or text.upper().startswith("NEEDS WORK:"):
+        return text
+    return f"{SENT_BACK_ON_BOARD.removesuffix('.')}: {text}"
 
 
 def _halted_reason(status: str) -> str:

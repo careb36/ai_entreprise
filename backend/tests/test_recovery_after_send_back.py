@@ -133,6 +133,35 @@ def test_the_dispatcher_does_not_send_an_old_delivery_back_to_review(db):  # noq
     assert "recovered" not in kinds
 
 
+def test_a_board_move_with_the_persons_comment_does_not_recover_the_old_delivery(
+    db,  # noqa: F811
+):
+    """Task 20 of the #780 rerun: moved to To do with a comment, it was a
+    plain "moved", so the dispatcher sent the old delivery to review."""
+    from services.loop import board_moves
+    from services.loop.worker import intake
+
+    item = _blocked_with_a_delivery(db)
+    _starts, comment = board_moves.prepare(None, item, "todo", "Rerun after the fix")
+    task_events.record(
+        db,
+        item,
+        task_events.person_kind("todo", comment),
+        task_events.PERSON,
+        status="todo",
+        text=comment,
+    )
+    db.commit()
+
+    asyncio.run(intake._dispatch_todo_items(_FakeNATS()))
+
+    db.expire_all()
+    kinds = [e.event_type for e in task_events.for_task(db, item.id)]
+    assert "sent_back" in kinds
+    assert "recovered" not in kinds
+    assert db.get(BacklogItem, item.id).status != "in_review"
+
+
 def test_a_delivery_after_the_send_back_still_goes_to_review(db):  # noqa: F811
     """A worker that stopped after delivering the new attempt: its delivery
     is reviewed, as before."""
