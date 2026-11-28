@@ -62,7 +62,7 @@ describe('REQ-2.1: the task page puts its secondary panels beside the main colum
   it('keeps the aside panels together, with evidence and comments outside', () => {
     setup()
 
-    // REQ-2.1: a complementary landmark contains relations, cost and event log.
+    // REQ-2.1: a complementary landmark contains relations, cost, run secrets and event log.
     const aside = screen.getByRole('complementary', { name: 'Task resources' })
     expect(within(aside).getByTestId('aside-relations')).toBeInTheDocument()
     expect(within(aside).getByTestId('aside-cost')).toBeInTheDocument()
