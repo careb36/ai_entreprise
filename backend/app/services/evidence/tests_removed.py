@@ -27,9 +27,18 @@ A test file the delivery modified or deleted without a diff in the report
 (too large, cut for the reply's size, binary, an older daemon) cannot be
 counted: the check is ``unverifiable`` and names it.
 
+**A test the task wrote itself.** A name the task's own earlier attempts
+added (on balance: added minus removed, over the diffs the daemon observed for
+the earlier versions of the same run, ``born_in_task``) is not lost when a
+later attempt renames or drops it: it never was the project's. In the #780
+rerun, task 21 created ``Dashboard.wideScreens.test.tsx`` in its first attempt
+and reworded its three tests in the fourth, and the rewording held an approved
+delivery for a person. Those names are listed as ``task_born`` in the check.
+
 Not caught: a test whose body was hollowed out under the same name, a test
 added under a removed test's name, tests written by a console producer (its
-report has no diffs) and test files outside these name patterns.
+report has no diffs), test files outside these name patterns, and a test an
+earlier refuted attempt removed that the delivery does not touch again.
 """
 
 from __future__ import annotations
@@ -38,6 +47,9 @@ import re
 from collections import Counter
 from pathlib import PurePosixPath
 from typing import Any
+
+from models.agent_run import AgentRun, Verification
+from sqlmodel import Session, select
 
 CHECK_NAME = "tests_removed"
 HOLD_AREA = "tests"
@@ -98,11 +110,8 @@ def _uncounted_reason(write: dict[str, Any]) -> str | None:
     return f"no diff ({omitted})" if omitted else "no diff in the daemon's report"
 
 
-def check(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The test names the delivery removed and did not add back anywhere in it.
-
-    ``None`` when the daemon reported no write or deletion of a test file.
-    """
+def _test_writes(evidence: dict[str, Any] | None) -> list[dict[str, Any]] | None:
+    """The daemon's reports of written or deleted test files, ``None`` with none."""
     writes = (evidence or {}).get("workspace_writes")
     if not isinstance(writes, list):
         return None
@@ -114,6 +123,49 @@ def check(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
         and isinstance(w.get("path"), str)
         and is_test_file(w["path"])
     ]
+    return files or None
+
+
+def born_in_task(session: Session, run: AgentRun) -> Counter[str]:
+    """The test names the earlier versions of *run* added, on balance.
+
+    Read from the evidence recorded for those versions (the daemon's diffs,
+    never the producer's account). A name an earlier attempt removed as often
+    as it added is not counted, so a test of the project that an attempt
+    deleted and wrote back stays the project's.
+    """
+    earlier = session.exec(
+        select(Verification.evidence)
+        .join(AgentRun, Verification.agent_run_id == AgentRun.id)
+        .where(
+            AgentRun.company_id == run.company_id,
+            AgentRun.external_ref == run.external_ref,
+            AgentRun.version < run.version,
+        )
+    ).all()
+    added: Counter[str] = Counter()
+    removed: Counter[str] = Counter()
+    for evidence in earlier:
+        for write in (
+            _test_writes(evidence if isinstance(evidence, dict) else None) or []
+        ):
+            if _uncounted_reason(write):
+                continue
+            gone, new = diff_tests(write["path"], write.get("diff") or "")
+            removed.update(gone)
+            added.update(new)
+    return added - removed
+
+
+def check(
+    evidence: dict[str, Any] | None, born: Counter[str] | None = None
+) -> dict[str, Any] | None:
+    """The test names the delivery removed and did not add back anywhere in it,
+    less those the task's earlier attempts added (*born*, ``born_in_task``).
+
+    ``None`` when the daemon reported no write or deletion of a test file.
+    """
+    files = _test_writes(evidence)
     if not files:
         return None
     removed: Counter[str] = Counter()
@@ -131,7 +183,10 @@ def check(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
         added.update(new)
         for name in gone:
             removed_from.setdefault(name, path)
-    lost = removed - added
+    gross = removed - added
+    own = gross & (born or Counter())
+    lost = gross - own
+    task_born = sorted(own)
     listed = [
         {"name": name, "path": removed_from[name], "count": count}
         for name, count in sorted(
@@ -152,6 +207,12 @@ def check(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
             f"{sum(removed.values())} definition(s) removed, "
             f"{sum(added.values())} added"
         )
+    if task_born:
+        shown = ", ".join(task_born[:_QUOTED])
+        parts.append(
+            f"{sum(own.values())} test definition(s) the task's earlier attempts "
+            f"added, not counted as lost: {shown}"
+        )
     if uncounted:
         parts.append(
             "not counted: "
@@ -162,6 +223,7 @@ def check(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
         "outcome": "unverifiable" if uncounted else "pass",
         "observation": "; ".join(parts),
         "removed": listed,
+        "task_born": task_born,
         "uncounted": uncounted,
         "held": bool(listed),
     }

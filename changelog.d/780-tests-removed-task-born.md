@@ -1,0 +1,3 @@
+Fixed
+
+* **A test the task wrote itself no longer holds its delivery when a later attempt renames it.** The `tests_removed` check compared each test file with what was on disk just before the delivery, which after a rework is the task's own previous attempt. Task 21 of the #780 rerun created `Dashboard.wideScreens.test.tsx`, reworded its three tests in a later attempt, and an approved delivery waited for a person for "tests removed" that never were the project's. A name the task's earlier attempts added, counted from the daemon's diffs recorded for those attempts, is now listed as `task_born` and not counted as lost; a test of the project is still held.
