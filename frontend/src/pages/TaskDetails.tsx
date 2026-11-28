@@ -355,8 +355,8 @@ export default function TaskDetails() {
 
         <aside aria-label={t('taskDetails.asideLabel', { defaultValue: 'Task resources' })} className="space-y-4">
           {companyId !== null && <TaskRelations taskId={task.id} />}
-          {companyId !== null && <RunSecretsPanel companyId={companyId} taskId={task.id} />}
           {companyId !== null && <TaskCostCard taskId={task.id} />}
+          {companyId !== null && <RunSecretsPanel companyId={companyId} taskId={task.id} />}
           {companyId !== null && <TaskEventLog taskId={task.id} />}
         </aside>
       </div>

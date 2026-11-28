@@ -227,4 +227,183 @@ describe('the criteria a task covers', () => {
   })
 
   it('links each covered criterion to the specification the sprint was planned from', () => {
-    boardQuery.mockReturnValue(board({ specification_id: 5 }, ['REQ-1.1', 'REQ-1.2']) as
+    boardQuery.mockReturnValue(board({ specification_id: 5 }, ['REQ-1.1', 'REQ-1.2']) as never)
+    setup('/sprints/9/tasks/12')
+    const covers = screen.getByLabelText('Covers')
+    expect(within(covers).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['REQ-1.1', '/company/specifications/5'],
+      ['REQ-1.2', '/company/specifications/5'],
+    ])
+  })
+
+  it.each([
+    ['no specification', { specification_id: null }, ['REQ-1.1']],
+    ['no criteria', { specification_id: 5 }, []],
+    ['an older board without the field', {}, undefined],
+  ])('shows nothing with %s', (_, sprint, covers) => {
+    boardQuery.mockReturnValue(board(sprint, covers) as never)
+    setup('/sprints/9/tasks/12')
+    expect(screen.queryByLabelText('Covers')).not.toBeInTheDocument()
+  })
+})
+
+describe('the tasks a task waits for', () => {
+  function board(task: Record<string, unknown>) {
+    const base = { sprint_id: 9, description: '', priority: 'high', assignee: 'Developer', comments: [], created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-02T00:00:00Z' }
+    return {
+      data: {
+        sprint: { id: 9, sprint_name: 'Hardening' },
+        columns: {
+          done: [{ ...base, id: 10, title: 'Store', status: 'done' }],
+          todo: [{ ...base, id: 12, title: 'Checkout', status: 'todo', ...task }],
+        },
+      },
+      isLoading: false,
+      isError: false,
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAppStore.setState({ companyId: 42, activeSprintId: 9 })
+    capabilitiesQuery.mockReturnValue({ data: { memory: false } } as never)
+    runsQuery.mockReturnValue({ data: { agent_runs: [] }, isLoading: false, isError: false } as never)
+  })
+
+  it('links each task still waited for, with its title when the board has it', () => {
+    boardQuery.mockReturnValue(board({ depends_on: [10, 11], waiting_for: [10, 11] }) as never)
+    setup('/sprints/9/tasks/12')
+    const waits = screen.getByLabelText('Waits for')
+    expect(within(waits).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['task #10: Store', '/sprints/9/tasks/10'],
+      ['task #11', '/sprints/9/tasks/11'],
+    ])
+    expect(screen.queryByLabelText('Depended on')).not.toBeInTheDocument()
+  })
+
+  it('shows the dependencies more quietly once none is waited for', () => {
+    boardQuery.mockReturnValue(board({ depends_on: [10], waiting_for: [] }) as never)
+    setup('/sprints/9/tasks/12')
+    const depended = screen.getByLabelText('Depended on')
+    expect(within(depended).getByRole('link', { name: 'task #10: Store' })).toHaveAttribute('href', '/sprints/9/tasks/10')
+    expect(screen.queryByLabelText('Waits for')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['no dependencies', { depends_on: [], waiting_for: [] }],
+    ['an older board without the fields', {}],
+  ])('shows nothing with %s', (_, task) => {
+    boardQuery.mockReturnValue(board(task) as never)
+    setup('/sprints/9/tasks/12')
+    expect(screen.queryByLabelText('Waits for')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Depended on')).not.toBeInTheDocument()
+  })
+})
+
+describe('task delivery evidence', () => {
+  const boardWithTask = {
+    data: {
+      sprint: { id: 9, sprint_name: 'Hardening' },
+      columns: { in_review: [{
+        id: 12, sprint_id: 9, title: 'Encrypt credentials', description: '',
+        status: 'in_review', priority: 'high', assignee: 'Developer', comments: [],
+        created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-02T00:00:00Z',
+      }] },
+    },
+    isLoading: false,
+    isError: false,
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAppStore.setState({ companyId: 42, activeSprintId: 9 })
+    boardQuery.mockReturnValue(boardWithTask as never)
+    capabilitiesQuery.mockReturnValue({ data: { memory: false } } as never)
+  })
+
+  it('links each claimed file to its lineage when the knowledge graph is connected', () => {
+    capabilitiesQuery.mockReturnValue({ data: { memory: true, memory_graph: true } } as never)
+    runsQuery.mockReturnValue({
+      data: { agent_runs: [{ id: 31, version: 1, status: 'verified', claims: { files: ['src/a b.py'] } }] },
+      isLoading: false,
+      isError: false,
+    } as never)
+    setup('/sprints/9/tasks/12')
+
+    const evidence = screen.getByRole('region', { name: 'Evidence' })
+    expect(within(evidence).getByRole('link', { name: 'src/a b.py' }))
+      .toHaveAttribute('href', '/lineage?file=src%2Fa+b.py')
+  })
+
+  it("shows the latest run's verdict, version, claimed files and a link to its evidence", () => {
+    runsQuery.mockReturnValue({
+      data: { agent_runs: [{
+        id: 31, company_id: 42, external_ref: 'task-12', version: 3, producer: 'le-fabrique-task-worker',
+        model: null, agent_role: 'Developer', subject: { sprint_id: 9, backlog_item_id: 12 },
+        claims: { files: ['backend/app/crypto.py', 'backend/tests/test_crypto.py'], summary: 'done' },
+        artifact_digest: 'd', artifact_size: 10, status: 'verified', started_at: null, finished_at: null,
+        ingested_at: '2026-10-02T00:00:00Z',
+      }] },
+      isLoading: false,
+      isError: false,
+    } as never)
+    setup('/sprints/9/tasks/12')
+
+    const evidence = screen.getByRole('region', { name: 'Evidence' })
+    expect(evidence).toHaveTextContent('Verified')
+    expect(evidence).toHaveTextContent('Version 3')
+    expect(within(evidence).getByRole('link', { name: 'backend/app/crypto.py' })).toHaveAttribute('href', '/lineage?file=backend%2Fapp%2Fcrypto.py')
+    expect(within(evidence).getByRole('link', { name: 'backend/tests/test_crypto.py' })).toHaveAttribute('href', '/lineage?file=backend%2Ftests%2Ftest_crypto.py')
+    expect(within(evidence).getByRole('link', { name: 'View evidence' }))
+      .toHaveAttribute('href', '/company/tasks/12/evidence')
+  })
+
+  it('shows a quiet empty state when the task has no recorded runs', () => {
+    runsQuery.mockReturnValue({ data: { agent_runs: [] }, isLoading: false, isError: true, error: new ApiError(404, 'missing') } as never)
+    setup('/sprints/9/tasks/12')
+    const evidence = screen.getByRole('region', { name: 'Evidence' })
+    expect(evidence).toHaveTextContent('Failed to load the evidence for this task.')
+  })
+})
+
+describe('task comments', () => {
+  function boardWith(comments: Array<{ author: string; text: string; created_at: string }>) {
+    return {
+      data: {
+        sprint: { id: 9, sprint_name: 'Hardening' },
+        columns: { done: [{
+          id: 12, sprint_id: 9, title: 'Encrypt credentials', description: '', status: 'done',
+          priority: 'high', assignee: 'Developer', comments,
+          created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-02T00:00:00Z',
+        }] },
+      },
+      isLoading: false,
+      isError: false,
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAppStore.setState({ companyId: 42, activeSprintId: 9 })
+    capabilitiesQuery.mockReturnValue({ data: { memory: false } } as never)
+    runsQuery.mockReturnValue({ data: { agent_runs: [] }, isLoading: false, isError: false } as never)
+  })
+
+  it('shows one row per comment with its author and date', () => {
+    boardQuery.mockReturnValue(boardWith([
+      { author: 'Dev', text: 'Done.', created_at: '2026-10-02T00:00:00Z' },
+      { author: 'Ana', text: 'Reviewed.', created_at: '2026-10-03T00:00:00Z' },
+    ]) as never)
+    setup('/sprints/9/tasks/12')
+    const timeline = screen.getByRole('region', { name: 'Timeline' })
+    expect(within(timeline).getAllByText(/Dev|Ana/)).not.toHaveLength(0)
+    expect(timeline).toHaveTextContent('Done.')
+    expect(timeline).toHaveTextContent('Reviewed.')
+  })
+
+  it('shows no comments panel when there are none', () => {
+    boardQuery.mockReturnValue(boardWith([]) as never)
+    setup('/sprints/9/tasks/12')
+    expect(screen.queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
+  })
+})
