@@ -34,7 +34,7 @@ export default function GitHubIntegration() {
   const canManage = role === 'Owner' || role === 'Manager'
 
   return (
-    <div className="page-container max-w-3xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader
         title={t('github.title', { defaultValue: 'GitHub integration' })}
         subtitle={t('github.subtitle', { defaultValue: "Record each pull request of a repository as an agent run, verified like any other evidence." })}

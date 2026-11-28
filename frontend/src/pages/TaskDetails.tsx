@@ -227,7 +227,7 @@ export default function TaskDetails() {
   const statusLook = STATUS_LOOK[task.status] ?? { icon: Circle, tone: 'neutral' as StatusTone }
 
   return (
-    <div className="page-container max-w-3xl space-y-4">
+    <div className="page-container space-y-4">
       <div className="space-y-2">
         <PageHeader
           breadcrumbs={[

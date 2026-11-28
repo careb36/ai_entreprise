@@ -38,7 +38,7 @@ export default function ApiTokens() {
   const rows = tokens.data?.tokens ?? []
 
   return (
-    <div className="page-container max-w-5xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('apiTokens.title')} subtitle={t('apiTokens.subtitle')} />
       {created && <NewTokenNotice token={created} onDismiss={() => setCreated(null)} />}
       {canManage && role && <CreateTokenForm ownRole={role} onCreated={setCreated} />}

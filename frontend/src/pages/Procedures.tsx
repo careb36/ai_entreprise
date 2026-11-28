@@ -39,7 +39,7 @@ export default function Procedures() {
   const history = all.filter(p => p.status === 'rejected' || p.status === 'retired')
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader
         title={t('procedures.title', { defaultValue: 'Procedures' })}
         subtitle={t('procedures.subtitle', { defaultValue: 'The rules each role follows. The ScrumMaster proposes them after a sprint with rework; the board\'s numbers keep or revert them.' })}

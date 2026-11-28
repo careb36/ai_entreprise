@@ -34,7 +34,7 @@ export default function Invitations() {
       : t('invitations.respondError', { message: errorDetail(byToken.error) })
 
   return (
-    <div className="page-container max-w-2xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('invitations.title')} subtitle={t('invitations.subtitle')} />
       {byToken.isSuccess && (
         <p role="status" className="alert-success items-center text-sm">

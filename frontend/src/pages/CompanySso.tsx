@@ -29,7 +29,7 @@ export default function CompanySso() {
   const remove = useDeleteSso(companyId)
 
   return (
-    <div className="page-container max-w-3xl">
+    <div className="page-container-reading">
       <PageHeader
         title={t('sso.title', { defaultValue: 'Single sign-on' })}
         subtitle={t('sso.subtitle', { defaultValue: 'Let members sign in with your identity provider (OpenID Connect).' })}
