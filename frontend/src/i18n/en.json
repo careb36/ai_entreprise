@@ -564,6 +564,7 @@
     "notEditable": "A task can be edited only in To do or Blocked."
   },
   "taskDetails": {
+    "asideLabel": "Task resources",
     "lineageLabel": "Earlier and later attempts",
     "carriedFrom": "Another attempt at a task blocked in {{sprint}}:",
     "carriedTo": "Given another attempt in {{sprint}}:",
