@@ -1,0 +1,3 @@
+Added
+
+* **Merge conflicts between a sprint's tasks are caught early, in the plan and after each delivery.** When two tasks of a plan name the same file, the later one now waits for the earlier one, so it starts from the earlier one's branch instead of racing it; the task says which files caused the order (`overlap`), and no cycle is ever made. During the sprint, after a delivery lands on its task branch, the daemon's new `workspace.git.overlap` checks with `git merge-tree` (no worktree touched) whether that branch would conflict with each other task branch, and each conflict is recorded on both tasks' timelines as an observation, not a verdict. In sprint 5, tasks 19 and 20 both edited `TaskDetails.tsx` and nothing said so until the sprint's integration (#781).

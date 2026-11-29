@@ -46,6 +46,7 @@ SUBJECTS = (
     "workspace.git.diff",
     "workspace.git.integrate",
     "workspace.git.merge",
+    "workspace.git.overlap",
     "workspace.git.publish",
     "workspace.git.read_at",
     "workspace.git.resolve",

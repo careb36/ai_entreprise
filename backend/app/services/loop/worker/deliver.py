@@ -28,6 +28,7 @@ from services.contracts.manifest import expected_hashes, parse_file_manifest
 from services.evidence import acceptance
 from services.evidence.verification import evaluate_workspace_writes
 from services.loop import (
+    branch_overlap,
     changelog_observe,
     delivery_autofix,
     delivery_checks,
@@ -326,6 +327,7 @@ async def _on_delivery_result(nats_client: NATSClient, data: dict[str, Any]) -> 
         "verified",
         run_id=recorded[0] if recorded else None,
     )
+    branch_overlap.schedule(nats_client, engine, sprint_id, item_id, evidence)
     if sprint_id is not None:
         await publish_glassroom(
             nats_client,
@@ -528,6 +530,8 @@ async def _deliver_artifacts(
             kind="verified",
             run_id=recorded[0] if recorded else None,
         )
+        # Would its branch conflict with another task's? Observed, in the background (#781).
+        branch_overlap.schedule(nats_client, engine, sprint["id"], item["id"], evidence)
         await publish_glassroom(
             nats_client,
             sprint["id"],
