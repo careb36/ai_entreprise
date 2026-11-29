@@ -40,6 +40,11 @@ lines joined, none lost).
 It imports only the contracts config (the daemon's diff parsing helpers it
 shares with ``tests_removed``) and the platform context (the risk tier), and
 nothing that calls the daemon, the loop, the tools or a producer.
+
+The ``check`` helper takes ``(evidence, session, run)``: the task's subject
+(exclusion by intent) and the paths its earlier versions created (exclusion by
+ownership) are read from the run's recorded evidence and the backlog item's
+title, never from the producer's claims.
 """
 
 from __future__ import annotations
@@ -48,13 +53,14 @@ import re
 from pathlib import PurePosixPath
 from typing import Any
 
+from models import BacklogItem
 from models.agent_run import AgentRun, Verification
 from sqlmodel import Session, select
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 
 CHECK_NAME = "file_shrink"
-HOLD_AREA = "shrink"
+HOLD_AREA = "files"
 
 # The two limits of one rule: a loss past both is held for a person.
 SHRINK_RATIO = 0.30
@@ -228,7 +234,25 @@ def _released(path: str, released: set[str]) -> bool:
     return name in released or (bool(stem) and stem in released)
 
 
-def created_in_task(session: Session, run: AgentRun) -> set[str]:
+def _task_subject(session: Session, run: AgentRun) -> str | None:
+    """The task's title+description for this run, read from the backlog item.
+
+    ``shrunk_by_task`` reads the intent from this text: a file the task names
+    with an action verb (split/remove/shrink) is excluded from the flag.
+    """
+    row = session.exec(
+        select(BacklogItem.title, BacklogItem.description).where(
+            BacklogItem.external_ref == run.external_ref,
+        )
+    ).first()
+    if row is None:
+        return None
+    title, description = row
+    parts = [p for p in (title, description) if isinstance(p, str) and p]
+    return " ".join(parts) if parts else None
+
+
+def _created_in_task(session: Session, run: AgentRun) -> set[str]:
     """The paths the earlier versions of *run* created, read from their evidence.
 
     A file the task added itself never held the project's lines, so a later
@@ -287,15 +311,16 @@ def _is_shrink(counts: tuple[int, int]) -> bool:
 
 def check(
     evidence: dict[str, Any] | None,
-    released: set[str] | None = None,
-    created: set[str] | None = None,
+    session: Session,
+    run: AgentRun,
 ) -> dict[str, Any] | None:
     """The whole-file writes that removed most of a file the delivery did not create.
 
-    ``released`` are the files the task asks to lose lines from
-    (``shrunk_by_task``); ``created`` are the files the task added earlier in
-    the run (``created_in_task``); both only ever narrow the flag. ``None`` when
-    the daemon reported no whole-file rewrite of an existing file.
+    Reads the task's subject (``shrunk_by_task``) and the paths its earlier
+    versions created (``_created_in_task``) from the session and the run;
+    both only ever narrow the flag and come from recorded evidence and the
+    backlog item's text, never from the producer's claims. ``None`` when the
+    daemon reported no whole-file rewrite of an existing file.
 
     A rewrite of an existing file with no diff to count is ``unverifiable`` and
     named; a shrink past both limits refutes with the shrinks in ``shrinks``
@@ -306,8 +331,8 @@ def check(
     writes = (evidence or {}).get("workspace_writes")
     if not isinstance(writes, list):
         return None
-    released = released or set()
-    created = created or set()
+    released = shrunk_by_task(_task_subject(session, run))
+    created = _created_in_task(session, run)
     edited = edit_tool_paths(evidence)
 
     rewrites = [w for w in writes if isinstance(w, dict) and _is_whole_file_rewrite(w)]
@@ -386,7 +411,8 @@ def hold_reason(result: dict[str, Any] | None) -> str | None:
     A shrink is a reason for a person, not a refutation on its own: the
     delivery may be a genuine refactor. Setting the reason holds it at every
     autonomy level through ``risk.held_for_a_person`` (the caller passes the
-    tier check).
+    tier check). The reason carries the send-back hint for the Developer:
+    deliver large files with edit blocks, not whole-file writes.
     """
     if not result or not result.get("held"):
         return None
@@ -396,6 +422,7 @@ def hold_reason(result: dict[str, Any] | None) -> str | None:
         "whole-file rewrites that removed most of a file: "
         + ", ".join(names[:5])
         + (f" (and {len(names) - 5} more)" if len(names) > 5 else "")
+        + " — deliver large files with edit blocks, not whole-file writes"
     )
 
 
@@ -405,7 +432,6 @@ __all__ = [
     "SHRINK_MIN_LINES",
     "SHRINK_RATIO",
     "check",
-    "created_in_task",
     "edit_tool_paths",
     "hold_reason",
     "shrunk_by_task",
