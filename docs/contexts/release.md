@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `auto_publish`, `base_sync`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
+- **Modules:** `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
 
 ## How it works
 
@@ -90,6 +90,13 @@ the daemon observed.
   `observed`); anything but a commit leaves the conflict to a person. At most
   `MAX_PER_SPRINT` attempts per sprint. Design and threat model:
   [`design/merge-conflict-resolution.md`](../design/merge-conflict-resolution.md).
+- `conflict_metrics.py`: a company's conflict metrics, read from its
+  integration rows only (`GET /v1/companies/{id}/integration/conflict_metrics`):
+  conflicts per sprint (distinct task branches git could not merge), the share
+  resolved without a person (a committed DevOps resolution or a deterministic
+  one in `details["resolved"]`), and committed resolutions `held` (the
+  sprint's next settled integration waits for a person), `kept` or
+  `awaiting`. Reverts are `unmeasured`: ancestry is not recorded.
 - `integration_jobs.py`: the job that survives a restart; after a closed
   sprint's integration, `resolve_and_retry` integrates again while DevOps's
   resolution is committed; `retry_loop` retries

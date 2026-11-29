@@ -37,6 +37,19 @@ Reference implementations: CodeRabbit's merge-conflict resolution (all or
 nothing per merge, checks before committing) and GitHub's conflict editor
 (the person sees base, ours and theirs per region).
 
+## Seeing it and measuring it
+
+The sprint integration panel lists each attempt (`details["resolutions"]`,
+returned with the plan's `history`): the resolver, the status, the reason it
+gave, and the daemon's checks per file and commit, the agent's answer marked
+as a claim. `services/release/conflict_metrics.py` measures, per company and
+from the integration rows only, conflicts per sprint, the share resolved
+without a person (a committed DevOps resolution, or a deterministic one in
+`details["resolved"]`) and the committed resolutions held (the sprint's next
+settled integration waits for a person). Reverts are `unmeasured`: whether a
+resolution commit stays an ancestor of later integration commits is not
+recorded, and it is never guessed (#781 point 7).
+
 ## Threat model (STRIDE, the resolver as the adversary)
 
 The resolution is agent-produced code written into the sprint branch, so the
@@ -83,5 +96,4 @@ prevents textual conflicts only).
 - Giving a file to one task instead of ordering the tasks, and rebasing (by
   merge) the later task on the earlier one's branch on purpose when an
   overlap is observed: today the overlap is only recorded (point 1).
-- A queue that merges tasks as they finish (point 6), and the metrics
-  (point 7).
+- A queue that merges tasks as they finish (point 6).

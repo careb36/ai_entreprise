@@ -31,6 +31,8 @@ export interface SprintIntegrationPlan {
   latest: IntegrationRow | null
   /** The latest integration's reviews (`services/release/integration_review.py`). */
   review?: IntegrationReviewState
+  /** The latest integration and the earlier ones, newest first. */
+  history?: IntegrationHistoryEntry[]
 }
 
 /** Where the latest integration was published (`integration_publish.record_publication`). */
@@ -52,6 +54,41 @@ export interface IntegrationLocalMerge {
   merged_at: string
   commit?: string
   base?: string
+}
+
+/** What the daemon observed when it put a DevOps resolution in place (`conflict_resolution.resolve`). */
+export interface ResolutionObserved {
+  commit: string | null
+  problems: string[]
+  file_checks: { path: string | null; ok: boolean | null; problems: string[] | null }[]
+}
+
+export const RESOLUTION_STATUSES = ['committed', 'refused', 'unusable', 'failed', 'checks_failed'] as const
+
+/**
+ * One DevOps attempt at an integration's conflict (issue #781,
+ * `details["resolutions"]`). The resolver's answer (and a refusal's reason) is
+ * a claim; `observed` is what the daemon checked, and only `committed` means
+ * the daemon committed it.
+ */
+export interface ConflictResolution {
+  resolver: string
+  branch: string | null
+  task_id: number | null
+  files: string[] | null
+  status: string
+  reason?: string
+  observed?: ResolutionObserved
+}
+
+/** An earlier integration in the plan's history, newest first. */
+export interface IntegrationHistoryEntry {
+  id: number
+  status: string
+  trigger: string
+  commit: string | null
+  created_at: string
+  resolutions?: ConflictResolution[]
 }
 
 /** One integration as the backend stored it; the fields the page reads. */
