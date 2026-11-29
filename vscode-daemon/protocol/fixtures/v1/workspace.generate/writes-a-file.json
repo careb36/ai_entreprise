@@ -30,7 +30,9 @@
         "additions": 3,
         "deletions": 0,
         "diff": "diff --git a/src/greeting.py b/src/greeting.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/greeting.py\n@@ -0,0 +1,3 @@\n+def greet(name):\n+    \"\"\"Say hello.\"\"\"\n+    return f\"Hello, {name}\"\n",
-        "diff_omitted": null
+        "diff_omitted": null,
+        "lines_before": 0,
+        "lines_after": 3
       }
     ],
     "snapshot": {
