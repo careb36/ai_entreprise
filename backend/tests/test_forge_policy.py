@@ -433,3 +433,22 @@ def test_existing_companies_read_publish_after_the_migration_and_a_new_one_none(
             text("SELECT forge_policy FROM companies WHERE company_name = 'Raw'")
         ).scalar_one()
     assert raw == "none"  # the column's own default, for a row written in SQL
+
+
+def test_an_integration_run_on_the_host_under_git_says_where_it_ran(sqlite_session):
+    """Issue #782: the daemon's ``workdir_under_git_dir`` reaches the
+    integration's pull request body; a sandboxed run does not carry it."""
+    company = _company(sqlite_session, forge="publish")
+    sprint = Sprint(company_id=company.id, sprint_name="S", status="completed")
+    sqlite_session.add(sprint)
+    sqlite_session.commit()
+    row = _integration_row(company, sprint)
+    run = {"command": "npm test", "exit_code": 1}
+    row.test_run = {**run, "sandbox": {"mode": "host", "workdir_under_git_dir": True}}
+    sqlite_session.add(row)
+    sqlite_session.commit()
+    body = integration_publish.publish_spec(sqlite_session, row)["body"]
+    assert "Ran on the host from a folder under `.git`" in body
+    row.test_run = {**run, "sandbox": {"mode": "container", "isolated": True}}
+    body = integration_publish.publish_spec(sqlite_session, row)["body"]
+    assert "under `.git`" not in body and "(in a sandbox)" in body

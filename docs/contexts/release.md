@@ -79,6 +79,9 @@ the daemon observed.
   through the daemon's verified `workspace.git.resolve`, #781). Running it again
   only moves forward. One integration of a sprint runs at a time across
   replicas, and the suite runs in a worktree pinned to the integrated commit.
+  That worktree is under `.git/fabrique-worktrees/`; the sandbox mounts it at
+  `/workspace`, and a host run says it ran under `.git`, where Vite and Vitest
+  refuse the project's files (issue #782, [workspace](workspace.md)).
 - `integration_jobs.py`: the job that survives a restart; `retry_loop` retries
   `pending` integrations.
 - `integration_publish.py`: publishes the integration as one request, pinned to

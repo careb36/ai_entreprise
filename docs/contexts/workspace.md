@@ -37,6 +37,13 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
 - A delivery never touches the person's checkout when the Git workflow is on:
   it commits on `fabrique/task-<id>` in a worktree. A folder that is not a
   repository is delivered with a snapshot that can be undone.
+- Task and sprint worktrees live under the repository's git directory
+  (`<git dir>/fabrique-worktrees/`). Some tools refuse files under a `.git`
+  folder: Vite's default `server.fs.deny` has `**/.git/**`, so Vitest with
+  jsdom fails every file there (issue #782). A `container` or `bwrap` run
+  mounts the worktree at `/workspace` and is not affected; a `host` run is,
+  and its report carries `workdir_under_git_dir: true`, which the Verifier's
+  `sandbox` record and the integration's pull request body repeat.
 - Forge contact follows the company's `forge_policy` (`none` by default:
   nothing fetched or pushed). Publishing and reading reviews need `publish`.
   The daemon's own `FORGE_POLICY_MAX` caps whatever the backend asks for.

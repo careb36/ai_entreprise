@@ -404,6 +404,11 @@ ran: never the host. Without a floor nothing changes: the host, and **no
 `sandbox` in the reply of a request that did not ask**, so a backend from
 before this change reads the same replies. The report appears whenever the
 command left the host, because then the evidence must say where it ran.
+A host run whose folder, links resolved, is under a `.git` directory (a task
+or sprint worktree) adds `workdir_under_git_dir: true` to that report: tools
+such as Vite refuse files there (`server.fs.deny`, issue #782). A container
+or bwrap run mounts the folder at `/workspace` and never carries it. Additive:
+protocol version 1.
 `sandbox.purpose` takes `test`, `install`, `check`, `program` (§5.12) or `assistant` (a console
 assistant's consultation, sent by backends before issue #750 with the
 company's sandbox, its network setting and the names in `sandbox_env` and
