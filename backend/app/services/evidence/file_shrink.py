@@ -36,9 +36,9 @@ Not caught: a file shrunk by a series of small edits, a file shrunk under a
 new name (a delete plus an add), and a file whose lines were reflowed (many
 lines joined, none lost).
 
-It imports the contracts context (the verdict names, the daemon's diff parsing
-helpers it shares with ``tests_removed``) and the platform context (the risk
-tier), and nothing that calls the daemon, the loop, the tools or a producer.
+It imports the contracts context (the daemon's diff parsing helpers it shares
+with ``tests_removed``) and the platform context (the risk tier), and nothing
+that calls the daemon, the loop, the tools or a producer.
 """
 
 from __future__ import annotations
@@ -47,11 +47,11 @@ import re
 from pathlib import PurePosixPath
 from typing import Any
 
-from contracts_placeholder import AgentRun, Verification  # noqa: F401  (see below)
+from models.agent_run import AgentRun, Verification
 from sqlmodel import Session, select
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
-from services.platform import risk
+from services.evidence import risk
 
 CHECK_NAME = "file_shrink"
 HOLD_AREA = "shrink"

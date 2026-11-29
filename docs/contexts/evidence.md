@@ -193,6 +193,20 @@ documentation (`loop/docs_checks.py`):
   (unannounced, no answer, a partial reply) makes the check `unverifiable`.
   At most 30 names. Snippets are never run.
 
+### Whole-file rewrites that lost most of a file
+
+- `file_shrink.py`, `file_shrink`: the whole-file writes (``workspace_writes``
+  with ``change == "modified"`` and a ``previous_sha256``) whose diff removed
+  more than both ``SHRINK_RATIO`` (30%) of the file's lines and
+  ``SHRINK_MIN_LINES`` (50) lines. A write with no diff or line counts to
+  measure (cut for the reply's size, binary, an older daemon) is
+  ``unverifiable`` and named. Edit-block edits (``workspace__edit``), files the
+  task created earlier in the run (`created_in_task`) and files its title or
+  description asks to delete or shrink (`shrunk_by_task`, a verb of loss near a
+  path) are excluded. A shrink passes with the paths in ``shrinks`` and the
+  ``risk_tier`` check rises to ``high`` (area ``shrink``), so a person decides
+  (`hold_reason`).
+
 ### Changelog fragments against the diff
 
 `changelog_diff.py`: the `changelog_matches_diff` check, on a delivery the
