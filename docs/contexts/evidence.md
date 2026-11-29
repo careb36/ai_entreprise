@@ -223,10 +223,8 @@ so a person decides. QA's review lists the check first and whole.
 `metric_matches.py`: the `metric_matches` and `metric_threshold` checks
 ([`project-programs-and-screenshots.md`](../design/project-programs-and-screenshots.md),
 slice 1). A metric the agent states (`claimed-metric:` lines, kept in the
-run's claims as `metrics` by `loop/worker/record.py`) is a claim. A metric a
-declared program printed and the backend parsed from bytes it hashed is an
-observation: `observed_metrics` on the call's `program_run`
-(`services/tools/program_runs.py`). The two never share a field.
+claim) is judged against the observed value the platform recorded.
+
 `metric_matches` compares each claim with the latest observed metric of the
 same name and split: a difference above the tolerance a person set in the
 program's declaration refutes; no observed value is `unverifiable`; a match
