@@ -28,7 +28,10 @@ for a person. A line a resolution drops on purpose is still a failure here:
 dropping either side's work is a person's decision.
 
 ``conflict_stages`` gives the base, ours and theirs of each conflicted file
-(git's index stages 1, 2 and 3): the input a resolver needs.
+(git's index stages 1, 2 and 3) and its conflict ``regions`` (diff3 style,
+with a few lines around each): the input a resolver needs. A resolution
+names, per file, either its whole ``content`` or the text of each region in
+order (``regions``); the rest of the file is then git's merge, byte for byte.
 """
 
 import ast
@@ -84,6 +87,48 @@ def _stage(worktree: Path, number: int, path: str) -> Optional[str]:
     return result.stdout if result.returncode == 0 else None
 
 
+# One conflict region in diff3 style: ours, the merge base, theirs.
+_REGION = re.compile(
+    r"^<{7}[^\n]*\n(?P<ours>.*?)^\|{7}[^\n]*\n(?P<base>.*?)^={7}\n(?P<theirs>.*?)^>{7}[^\n]*(?:\n|\Z)",
+    re.S | re.M,
+)
+CONTEXT_LINES = 3
+MAX_REGIONS = 40
+
+
+def _diff3(worktree: Path, path: str) -> Optional[str]:
+    """The conflicted file with diff3 markers (``ours``, base, ``theirs``), or ``None``."""
+    if run_git(["checkout", "--conflict=diff3", "--", path], worktree, check=False).returncode != 0:
+        return None
+    try:
+        return (worktree / path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def regions_of(text: str) -> List[Dict[str, str]]:
+    """Each conflict region of a diff3-marked *text*, with a few lines around it."""
+    out = []
+    for m in _REGION.finditer(text):
+        before = text[: m.start()].splitlines()[-CONTEXT_LINES:]
+        after = text[m.end():].splitlines()[:CONTEXT_LINES]
+        out.append({"ours": m.group("ours"), "base": m.group("base"), "theirs": m.group("theirs"),
+                    "before": "\n".join(before), "after": "\n".join(after)})
+    return out
+
+
+def apply_regions(text: str, replacements: List[str]) -> Optional[str]:
+    """*text* with its i-th conflict region replaced by ``replacements[i]``; ``None`` on a count mismatch."""
+    found = list(_REGION.finditer(text))
+    if len(found) != len(replacements) or not all(isinstance(r, str) for r in replacements):
+        return None
+    parts, last = [], 0
+    for m, new in zip(found, replacements):
+        parts += [text[last:m.start()], new if not new or new.endswith("\n") else new + "\n"]
+        last = m.end()
+    return "".join(parts) + text[last:]
+
+
 def conflict_stages(worktree: Path, files: List[str]) -> List[Dict[str, Any]]:
     """Base, ours and theirs of each conflicted file, each cut to
     ``MAX_STAGE_CHARS`` and all of them to ``MAX_STAGES_TOTAL``; a file past
@@ -97,6 +142,9 @@ def conflict_stages(worktree: Path, files: List[str]) -> List[Dict[str, Any]]:
             if text is not None and len(text) > MAX_STAGE_CHARS:
                 text, entry["truncated"] = text[:MAX_STAGE_CHARS], True
             entry[name] = text
+        marked = _diff3(worktree, path)
+        # The regions a resolver answers one by one (``regions`` in a resolution).
+        entry["regions"] = regions_of(marked)[:MAX_REGIONS] if marked else None
         size = sum(len(entry[n] or "") for n in ("base", "ours", "theirs"))
         if used + size > MAX_STAGES_TOTAL:
             entry = {"path": path, "left_out": True}
@@ -185,6 +233,13 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
     for entry in files[:MAX_FILES] if isinstance(files, list) else []:
         path = _inside(entry.get("path")) if isinstance(entry, dict) else None
         content = entry.get("content") if isinstance(entry, dict) else None
+        if path in conflicted and content is None and isinstance(entry.get("regions"), list):
+            # The text of each conflict region, in order: the rest is git's merge, unchanged.
+            marked = _diff3(worktree, path)
+            content = apply_regions(marked, entry["regions"]) if marked else None
+            if content is None:
+                report["problems"].append(f"{path}: the regions do not match the file's conflicts")
+                continue
         if not path or not isinstance(content, str) or len(content.encode()) > MAX_FILE_BYTES:
             report["problems"].append(f"refused: {entry.get('path') if isinstance(entry, dict) else entry!r}")
             continue
