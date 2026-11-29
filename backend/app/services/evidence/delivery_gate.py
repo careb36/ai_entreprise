@@ -18,6 +18,7 @@ from sqlmodel import Session, select
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 from services.evidence import (
+    agent_run_service,
     app_check,
     changelog_diff,
     command_runs,
@@ -60,7 +61,10 @@ _GATE_PROBLEMS = {
 # configuration, not the delivery. The loop holds the task for a person and
 # spends no rework on it (``services/loop/platform_hold.py``).
 TESTS_NOT_FOUND = "test command found no tests"
-PLATFORM_PROBLEMS = frozenset({TESTS_NOT_FOUND})
+# The Verifier itself raised (``agent_run_service.record_verification_failure``):
+# the platform's bug, held for a person with no rework spent.
+VERIFIER_FAILED = "the verifier failed"
+PLATFORM_PROBLEMS = frozenset({TESTS_NOT_FOUND, VERIFIER_FAILED})
 
 # The problems the code itself caused: the Developer fixes the code.
 CODE_PROBLEMS = frozenset(
@@ -102,6 +106,8 @@ def gate(engine: Engine, company_id: int, item_id: int) -> tuple[str, str] | Non
         return DELIVERY_QUEUED, (verification.evidence or {}).get("reason") or ""
     checks = list(verification.checks or [])
     for check in checks:
+        if check.get("cause") == agent_run_service.VERIFIER_ERROR:
+            return VERIFIER_FAILED, check.get("observation", "")
         # Before any other reason: no rework helps while no test can run.
         if (
             check.get("name") == "tests_run"

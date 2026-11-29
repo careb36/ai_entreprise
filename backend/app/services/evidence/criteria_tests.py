@@ -201,6 +201,9 @@ def failure_summary(test_run: dict[str, Any]) -> str:
     parts = ["failing tests: " + ", ".join(quoted)]
     if more:
         parts[0] += f" (and {more} more)"
+    logged = [m for m in test_run.get("logged_errors") or [] if isinstance(m, str)]
+    if logged:
+        parts.append("the tests logged: " + " | ".join(logged))
     criteria = test_run.get("criteria")
     if isinstance(criteria, dict) and criteria:
         results = ", ".join(
@@ -251,6 +254,33 @@ def failure_reasons(output: str) -> dict[str, str]:
     return reasons
 
 
+# pytest's captured log: ``WARNING  logger:record.py:161 AgentRun recording
+# failed for item=1: external_ref``. An error the code under test caught and
+# logged is often the cause the assertion lines only show as a symptom.
+_LOGGED_LINE = re.compile(
+    r"^(ERROR|CRITICAL|WARNING)\s+[\w.\-]+:[\w./\-]+\.py:\d+\s+(.+)$",
+    re.MULTILINE,
+)
+_FAILURE_WORDS = re.compile(r"fail|error|exception|traceback", re.IGNORECASE)
+LOGGED_QUOTED = 5
+
+
+def logged_errors(output: str) -> list[str]:
+    """The distinct errors the tests' captured logs show (``ERROR`` and
+    ``CRITICAL`` lines, and ``WARNING`` lines that report a failure), at most
+    ``LOGGED_QUOTED``, each cut to 200 characters, in the order seen."""
+    found: list[str] = []
+    for level, message in _LOGGED_LINE.findall(output or ""):
+        if level == "WARNING" and not _FAILURE_WORDS.search(message):
+            continue
+        message = message.strip()[:200]
+        if message not in found:
+            found.append(message)
+        if len(found) >= LOGGED_QUOTED:
+            break
+    return found
+
+
 def record_results(evidence: dict[str, Any], output: str) -> None:
     """Add to ``evidence["test_run"]`` what the runner's output says per
     criterion (``criteria``), which tests failed (``failing_tests``, at most
@@ -269,6 +299,7 @@ def record_results(evidence: dict[str, Any], output: str) -> None:
     test_run["failing_tests"] = names[:50]
     test_run["failing_count"] = len(names)
     test_run["failure_reasons"] = failure_reasons(output)
+    test_run["logged_errors"] = logged_errors(output)
     acceptance = evidence.get("acceptance")
     if acceptance:
         test_run["criteria"] = results_from_output(output, acceptance.get("all") or [])

@@ -117,9 +117,12 @@ the incident once per pause, and the Glassroom shows
 ### A test command that found no tests holds the task
 
 `platform_hold.py`: when the delivery gate names a platform problem
-(`delivery_gate.PLATFORM_PROBLEMS`, today `TESTS_NOT_FOUND`: the Verifier's
-`tests_run` check is unverifiable with `cause: "no_tests"`, read from the
-daemon's exit status and output), the review stage does not send the task
+(`delivery_gate.PLATFORM_PROBLEMS`: `TESTS_NOT_FOUND`, the Verifier's
+`tests_run` check unverifiable with `cause: "no_tests"`, read from the
+daemon's exit status and output; and `VERIFIER_FAILED`, the Verifier itself
+raised and `worker/record` recorded the run unverifiable with the error,
+`agent_run_service.record_verification_failure`, instead of leaving it with
+no verification for the gate to let through), the review stage does not send the task
 back. It blocks it with the gate's observation and "blocked for manual
 triage": no `NEEDS WORK:`, no rework counted, nothing the worker retries or
 reviews again, and no ScrumMaster triage. When every task of the sprint that

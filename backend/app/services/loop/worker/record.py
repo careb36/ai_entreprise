@@ -151,14 +151,35 @@ def _record_task_run(
             agent.get("tool_calls"),
             agent["edit_format"],
         )
+    run_id = None
     try:
         with Session(engine) as session:
             run, _created = agent_run_service.ingest_agent_run(session, payload)
             session.commit()
+            run_id = run.id
             verification = verify_agent_run(session, run, evidence)
             return run.id, verification.verdict
-    except Exception as e:  # noqa: BLE001 - Evidence recording must not block delivery.
-        logger.warning("AgentRun recording failed for item=%s: %s", item.get("id"), e)
+    except Exception as e:  # Evidence recording must not block delivery.
+        logger.exception("AgentRun recording failed for item=%s", item.get("id"))
+        return _verifier_failed(run_id, evidence, e)
+
+
+def _verifier_failed(
+    run_id: int | None, evidence: Any, error: Exception
+) -> tuple[int, str] | None:
+    """The run recorded ``unverifiable`` with the Verifier's error, so the
+    delivery gate holds it instead of finding no verification and letting the
+    delivery through (``agent_run_service.record_verification_failure``)."""
+    if run_id is None:
+        return None
+    try:
+        with Session(engine) as session:
+            failed = agent_run_service.record_verification_failure(
+                session, run_id, evidence, error
+            )
+            return (run_id, failed.verdict) if failed else None
+    except Exception:  # Logged; nothing more to record.
+        logger.exception("Recording the Verifier's failure failed for run=%s", run_id)
         return None
 
 
@@ -168,6 +189,6 @@ def _reverify_run(run_id: int, evidence: dict[str, Any]) -> tuple[int, str] | No
             run = session.get(AgentRun, run_id)
             verification = verify_agent_run(session, run, evidence)
             return run.id, verification.verdict
-    except Exception as e:  # noqa: BLE001 - Evidence recording must not stop the consumer.
-        logger.warning("Re-verification failed for run=%s: %s", run_id, e)
-        return None
+    except Exception as e:  # Evidence recording must not stop the consumer.
+        logger.exception("Re-verification failed for run=%s", run_id)
+        return _verifier_failed(run_id, evidence, e)
