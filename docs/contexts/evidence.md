@@ -277,6 +277,20 @@ not lost when a later attempt renames or drops it; it is listed in
 wrote. A hollowed-out test that keeps its name is not caught. Design:
 [`move-and-delete-files.md`](../design/move-and-delete-files.md).
 
+One case is sent back instead of held (issue #782, point 4): a lost name
+every one of whose removals came from a whole-file rewrite of an existing
+test file (`file_shrink.is_whole_file_rewrite`, no `edits_applied` from an
+edit block, a path the edit tool never touched) is a test rewritten from
+memory. The check is `refuted` with those names in `sent_back`, the delivery
+gate names the problem `tests lost in a whole-file rewrite`
+(`delivery_gate.TESTS_LOST`) and the Developer gets the names (at most 20
+quoted) with the instruction to restore them and change test files with edit
+blocks. When the task's title or description asks to remove tests
+(`asks_to_remove_tests`: a verb of removal and a word naming tests, read
+from the backlog item; a claim of intent that only ever keeps the hold), or
+a name was lost through an edit block, the edit tool or a deleted file, it
+stays held for a person (`held`, `hold_reason`).
+
 `file_shrink.py`: the `file_shrink` check (issue #782). A whole-file write
 that removes more than both `SHRINK_RATIO` of an existing file's lines and
 `SHRINK_MIN_LINES` lines, counted from the daemon's diff of the bytes before

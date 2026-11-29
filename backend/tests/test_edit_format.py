@@ -82,6 +82,13 @@ def test_each_format_has_its_instructions_and_auto_is_the_old_one():
     assert "<<<<<<< SEARCH" in edits and "new file in full" in edits
 
 
+def test_formats_with_edit_blocks_ask_for_small_edits_not_whole_files():
+    # Issue #782, point 6: long replies were where deliveries were cut off.
+    assert prompt.SMALL_EDITS in prompt.file_instructions("auto")
+    assert prompt.SMALL_EDITS in prompt.file_instructions("search_replace")
+    assert prompt.SMALL_EDITS not in prompt.file_instructions("whole")
+
+
 # ---------------------------------------------------------------------------
 # The observation
 # ---------------------------------------------------------------------------

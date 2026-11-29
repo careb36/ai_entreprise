@@ -13,6 +13,18 @@ worktree under the repository's git directory
 checked-out branch are never touched. The answer is what git itself says:
 the branch, the commit and its parent. A branch is reviewed like a pull
 request, and merged by a person or by the platform it is pushed to.
+
+Why under the git directory, although some tools skip any path with a
+``.git`` folder in it (Vite's default ``server.fs.deny`` has ``**/.git/**``:
+Vitest with jsdom fails every file there, issue #782): the tests the
+platform runs, a delivery's and an integration's, run in a container or
+bwrap that mounts the worktree at ``/workspace``, where no tool sees the
+host path. Only a host-mode run sees it, and its sandbox report says so
+(``workdir_under_git_dir``, ``shell_exec.under_git_dir``). Inside the
+repository's folder the person's own suites, linters and searches would
+pick up every worktree; beside it, a moved project would lose them; and
+``admin_dir`` finds the common dir from the path, never from the worktree's
+own ``.git``.
 """
 
 from __future__ import annotations

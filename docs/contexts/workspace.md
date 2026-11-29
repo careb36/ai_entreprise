@@ -37,6 +37,13 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
 - A delivery never touches the person's checkout when the Git workflow is on:
   it commits on `fabrique/task-<id>` in a worktree. A folder that is not a
   repository is delivered with a snapshot that can be undone.
+- Task and sprint worktrees live under the repository's git directory
+  (`<git dir>/fabrique-worktrees/`). Some tools refuse files under a `.git`
+  folder: Vite's default `server.fs.deny` has `**/.git/**`, so Vitest with
+  jsdom fails every file there (issue #782). A `container` or `bwrap` run
+  mounts the worktree at `/workspace` and is not affected; a `host` run is,
+  and its report carries `workdir_under_git_dir: true`, which the Verifier's
+  `sandbox` record and the integration's pull request body repeat.
 - Forge contact follows the company's `forge_policy` (`none` by default:
   nothing fetched or pushed). Publishing and reading reviews need `publish`.
   The daemon's own `FORGE_POLICY_MAX` caps whatever the backend asks for.
@@ -140,7 +147,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   before writing), `file_diff.py`, `file_hash.py` (`workspace.hash`),
   `delivery_snapshot.py` (snapshots and `workspace.undo`), `git_commit.py`
   (`workspace.git.commit`: named files committed as they are on disk on a
-  `fabrique/task-<id>` branch, the platform's autofix, #782), `delivery_journal.py`
+  `fabrique/task-<id>` branch, the platform's autofix, #782), `git_resolve.py`
+  (`workspace.git.resolve`: a sprint merge conflict resolved with the whole
+  text of each conflicted file, committed only when no marker is left, each
+  file parses and every line both branches added is kept; otherwise aborted
+  and nothing written, #781; `conflict_stages` gives base, ours and theirs,
+  which the integration's conflict report carries as `stages`), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `sandbox.py`,
   `sandbox_image.py` (which image ran, by content ID), `sandbox_cache.py`

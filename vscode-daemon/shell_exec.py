@@ -51,6 +51,20 @@ def bounded_timeout(requested: Any) -> int:
     return min(max(seconds, 1), MAX_COMMAND_TIMEOUT_SECONDS)
 
 
+def under_git_dir(cwd: str) -> bool:
+    """Whether *cwd*, symlinks resolved, lies inside a folder named ``.git``.
+
+    Task and sprint worktrees live under the repository's git directory
+    (``git_workspace.WORKTREES_DIR``). In a container or bwrap the worktree
+    is mounted at ``/workspace``, so no tool sees that path; on the host it
+    is the real path, and tools that skip ``.git`` refuse the project's own
+    files there: Vite's default ``server.fs.deny`` has ``**/.git/**``, so
+    Vitest with a jsdom environment fails every file with "Cannot find
+    module '/src/test/setup.ts'" (issue #782)."""
+    parts = Path(os.path.realpath(cwd)).parts
+    return any(part.lower() == ".git" for part in parts)
+
+
 def build_command_env() -> dict[str, str]:
     """Provide a stable host-like environment for assistant CLI execution."""
     env = os.environ.copy()
@@ -191,6 +205,9 @@ def execute_shell_command(
         # that did not gets the reply it always got. A run the floor moved
         # off the host always carries its report (``run_sandboxed``).
         result["sandbox"] = sandbox_runner.report(box)
+        if under_git_dir(cwd):
+            # Observed by the daemon: a failure may come from where it ran.
+            result["sandbox"]["workdir_under_git_dir"] = True
     return result
 
 

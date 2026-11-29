@@ -2,9 +2,12 @@
 
 ``tests_removed`` counts test definitions a delivery lost; ``file_shrink``
 counts whole-file rewrites that removed most of a file. Both records are
-reasons for a person, not refutations by themselves: their checks carry the
-evidence for review and their ``hold_reason`` raises the ``risk_tier`` check
-to ``high`` (``risk.held_for_a_person``). This module pairs the two so the
+reasons for a person: their checks carry the evidence for review and their
+``hold_reason`` raises the ``risk_tier`` check to ``high``
+(``risk.held_for_a_person``). One case is the Developer's mistake instead:
+tests lost only by a whole-file rewrite of a test file, in a task whose text
+does not ask to remove tests, refute ``tests_removed`` and the delivery gate
+sends the delivery back with their names (``tests_removed``, ``sent_back``). This module pairs the two so the
 Verifier's body stays under its line limit and neither guard is forgotten
 when the other changes.
 
@@ -29,14 +32,22 @@ def checks_and_holds(
 
     Each check reads only the daemon's recorded evidence and the run's backlog
     item: ``tests_removed`` uses ``born_in_task`` to excuse test names the
-    task's earlier versions added, ``file_shrink`` reads the task's subject and
+    task's earlier versions added and the task's subject to tell a test the
+    task asks to remove from one rewritten from memory, ``file_shrink`` reads the task's subject and
     the paths those earlier versions created. A ``None`` check becomes no
     entry; a check whose ``hold_reason`` is empty contributes no hold. The
     hold reasons travel as ``(reason, area)`` pairs for ``risk.held_for_a_person``,
     so a shrink holds with area ``files`` and a lost test with area ``tests``.
     """
-    lost_tests = tests_removed.check(evidence, tests_removed.born_in_task(session, run))
-    shrunk_files = file_shrink.check(evidence, *file_shrink.task_context(session, run))
+    subject = file_shrink.task_subject(session, run)
+    lost_tests = tests_removed.check(
+        evidence, tests_removed.born_in_task(session, run), subject
+    )
+    shrunk_files = file_shrink.check(
+        evidence,
+        file_shrink.shrunk_by_task(subject),
+        file_shrink.created_in_task(session, run),
+    )
 
     checks = [c for c in (lost_tests, shrunk_files) if c]
     holds: list[tuple[str, str]] = []

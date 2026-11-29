@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fabrique:daemon-protocol:v1:workspace.git.resolve",
+  "title": "workspace.git.resolve",
+  "description": "A sprint merge conflict resolved and verified (no markers, parses, both sides kept), committed all or nothing (git_resolve.py, issue #781).",
+  "x-protocol-version": 1,
+  "x-subject": "workspace.git.resolve",
+  "x-kind": "request",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "workspace_root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The repository's folder on the daemon's machine."
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^fabrique/sprint-[0-9]{1,12}$"
+        },
+        "merge": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The task branch whose merge conflicted."
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ]
+          }
+        },
+        "resolver": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_root",
+        "branch",
+        "merge",
+        "files"
+      ]
+    },
+    "ok": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "merged": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "conflicted": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "problems": {
+                "type": "array"
+              },
+              "lost": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "path",
+              "ok",
+              "problems"
+            ]
+          }
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "branch",
+        "commit",
+        "files",
+        "problems"
+      ]
+    },
+    "refusal": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "reply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/refusal"
+        },
+        {
+          "$ref": "#/$defs/ok"
+        }
+      ]
+    }
+  }
+}
