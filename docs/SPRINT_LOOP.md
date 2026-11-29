@@ -306,7 +306,8 @@ the LangGraph graph is only an optional kickoff conversation.
    (`agent_messages`), the company's conversation:
    - the Developer's question to the Architect and its answer (the Architect
      is told how tasks went after its earlier briefs, counted from the boards);
-   - the handoff to QA, listing the declared files;
+   - the handoff to QA, listing the declared files (none when the delivery
+     gate, run at handoff, sends a refuted delivery straight back);
    - QA's decision or rework request, and the Verifier's;
    - escalations to the ScrumMaster when a task is blocked;
    - the ScrumMaster's retrospective to the team when a sprint closes, with

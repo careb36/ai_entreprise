@@ -1262,6 +1262,9 @@
       "test_quality_gate.py": [
         "loop"
       ],
+      "test_refuted_at_handoff.py": [
+        "loop"
+      ],
       "test_refuted_undo.py": [
         "loop"
       ],

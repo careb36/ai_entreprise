@@ -41,6 +41,7 @@ from services.loop.worker import (
     messages,
     prompt,
     quality_gate,
+    review,
     wiki_section,
 )
 from services.models import model_routing
@@ -174,7 +175,9 @@ async def _run_claimed_task(
     if not await _passes_quality_gate(nats_client, item, agent, sprint, deliverable):
         return
 
-    await _hand_to_qa(nats_client, item, agent, sprint, deliverable)
+    if not await _hand_to_qa(nats_client, item, agent, sprint, deliverable):
+        logger.info("Delivery sent back at handoff: item=%s", item["id"])
+        return
 
     logger.info(
         "Task completed: item=%s by %s (%s) — %d chars",
@@ -457,8 +460,9 @@ async def _hand_to_qa(
     agent: dict[str, Any],
     sprint: dict[str, Any],
     deliverable: str,
-) -> None:
-    """Deliver the artifacts, move the task to ``in_review`` and tell QA."""
+) -> bool:
+    """Deliver the artifacts, move the task to ``in_review`` and tell QA;
+    ``False`` when the delivery gate sent it straight back instead."""
     review_payload = await deliver._deliver_artifacts(
         nats_client, item, agent, sprint, deliverable
     )
@@ -477,6 +481,9 @@ async def _hand_to_qa(
         kind="delivered",
         actor=agent["role"],
     )
+    # Evidence before review: a refuted delivery goes back now.
+    if await review.gate_delivered(nats_client, item["id"]):
+        return False
     await asyncio.to_thread(
         messages._post_message,
         company_id=sprint["company_id"],
@@ -531,3 +538,4 @@ async def _hand_to_qa(
             "preview": deliverable[:200] if deliverable else "",
         },
     )
+    return True

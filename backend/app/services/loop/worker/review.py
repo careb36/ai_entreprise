@@ -193,6 +193,38 @@ async def _review_task(
         )
 
 
+async def gate_delivered(nats_client: NATSClient, item_id: int) -> bool:
+    """The delivery gate at handoff: a delivery the evidence refuted goes back
+    now, never waiting in ``in_review`` for the review cycle, which skips a
+    paused sprint (sprint 6, task 22: a refuted delivery sat in review while
+    the sprint was paused). ``True`` when it was sent back or blocked. A
+    queued delivery or a platform problem is left to the cycle, as is a task
+    while another replica holds the review cycle (no double send-back)."""
+    with locks.held(engine, locks.REVIEW_CYCLE) as mine:
+        if not mine:
+            return False
+        with Session(engine) as session:
+            item = session.get(BacklogItem, item_id)
+            sprint = session.get(Sprint, item.sprint_id) if item else None
+            if item is None or sprint is None or item.status != "in_review":
+                return False
+            gate = await asyncio.to_thread(
+                record._delivery_gate, sprint.company_id, item.id
+            )
+            if (
+                gate is None
+                or gate[0] == delivery_gate.DELIVERY_QUEUED
+                or platform_hold.is_platform_problem(gate[0])
+            ):
+                return False
+            histories = task_projection.histories_for(session, [item])
+            task_record = task_projection.record_of(session, item, histories)
+            await _send_back_from_delivery_gate(
+                session, nats_client, item, sprint, task_record, gate, set()
+            )
+            return True
+
+
 def _reviewer_role(session: Session, sprint: Sprint, item: BacklogItem | None) -> str:
     """QA, or the Architect when QA wrote the task: no role reviews its own work.
 
