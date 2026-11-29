@@ -66,6 +66,7 @@ TEXTS: dict[str, str] = {
     "transition.state.refused": "rama rechazada",
     "transition.state.conflict": "detenida por un conflicto",
     "transition.state.not_attempted": "no intentada",
+    "transition.state.skipped": "omitida: depende de una tarea detenida en un conflicto",
     "transition.errors_heading": "## Errores conocidos",
     "transition.errors_note": "Lo que cada entrega dejó como errores conocidos al salir de la fábrica: las entregas que incluye y que el Verificador leyó como refutadas, no verificables o de riesgo alto en la integración, y las retenciones abiertas en su sprint en ese momento (una tarea todavía bloqueada, o una escalada sin decisión, que la entrega no incluye y que la plataforma no había trasladado a otro sprint). La solución provisional, si la hay, la indica una persona en el traspaso.",
     "transition.errors_header": "| Sprint | Tarea | Error conocido | Desde | Fuentes |",

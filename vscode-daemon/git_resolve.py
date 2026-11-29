@@ -1,8 +1,8 @@
 """``workspace.git.resolve``: a merge conflict resolved and verified, all or nothing (issue #781).
 
-The sprint integration (``sprint_integration.integrate``) stops at the first
-task branch git cannot merge on its own and reports the conflicted files.
-This applies a proposed resolution to that same merge and commits it only
+The sprint integration (``sprint_integration.integrate``) reports each task
+branch git cannot merge on its own, and its deterministic resolvers cannot
+(``git_auto_resolve``), with the conflicted files. This applies a proposed resolution to that same merge and commits it only
 when what the platform observes holds; the resolver's "resolved" is a claim.
 
 Per request: the sprint branch (``fabrique/sprint-<id>``, in the worktree La
@@ -16,7 +16,8 @@ whole text of every conflicted file. The merge is started again
   at the start of a line);
 - each file that has a parser here parses (``.json``, ``.py``);
 - **both sides kept**: every line either branch added relative to the merge
-  base is still in the file, counted as a multiset (sprint 5: a
+  base is still in the file, counted as a multiset (in JSON a trailing comma
+  is not compared: it is syntax, and the file must parse; sprint 5: a
   ``git checkout --ours`` took one side's whole file and silently dropped a
   hunk of the other's that had merged cleanly).
 
@@ -154,22 +155,31 @@ def conflict_stages(worktree: Path, files: List[str]) -> List[Dict[str, Any]]:
     return out
 
 
-def added_lines(base: str, side: str) -> Counter:
+def _same_line(path: str):
+    """How two lines compare: in JSON a trailing comma is syntax, not a side's work."""
+    if path.endswith(".json"):
+        return lambda line: line.rstrip().rstrip(",")
+    return lambda line: line
+
+
+def added_lines(base: str, side: str, path: str = "") -> Counter:
     """The lines *side* added relative to *base* (blank lines left out), as a multiset."""
     old, new = base.splitlines(), side.splitlines()
+    key = _same_line(path)
     added: Counter = Counter()
     for tag, _i1, _i2, j1, j2 in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
         if tag in ("insert", "replace"):
-            added.update(line for line in new[j1:j2] if line.strip())
+            added.update(key(line) for line in new[j1:j2] if line.strip())
     return added
 
 
-def lost_lines(base: str, ours: str, theirs: str, resolved: str) -> Dict[str, List[str]]:
+def lost_lines(base: str, ours: str, theirs: str, resolved: str, path: str = "") -> Dict[str, List[str]]:
     """Per side, the lines it added that *resolved* no longer has."""
-    have = Counter(resolved.splitlines())
+    key = _same_line(path)
+    have = Counter(key(line) for line in resolved.splitlines())
     lost: Dict[str, List[str]] = {}
     for name, side in (("ours", ours), ("theirs", theirs)):
-        missing = added_lines(base, side) - have
+        missing = added_lines(base, side, path) - have
         if missing:
             lost[name] = sorted(missing.elements())
     return lost
@@ -196,7 +206,7 @@ def _check_file(worktree: Path, path: str, resolved: str) -> Dict[str, Any]:
     error = parse_error(path, resolved)
     if error:
         problems.append(f"does not parse: {error}")
-    lost = lost_lines(base or "", ours or "", theirs or "", resolved)
+    lost = lost_lines(base or "", ours or "", theirs or "", resolved, path)
     for side, lines in lost.items():
         shown = " | ".join(lines[:SHOWN_LINES])
         problems.append(f"drops {len(lines)} line(s) {side} added: {shown}")

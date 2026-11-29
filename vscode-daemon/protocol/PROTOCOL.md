@@ -229,7 +229,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.git.reviews` | request | `platform_reviews.py` | `workspace_root`, `url`, `provider`, `forge_policy`? (§5.3) | `ok`, `url`, `comments`, `truncated` |
 | `workspace.git.read_at` | request | `git_read_at.py` | `workspace_root`, `base`?, `commit`?, `paths`?, `folders`?, `list`? | `ok`, `commit`, `base`, `files` (per path `status` and `content_b64`), `folders` (every file under each, sorted), `tree`?, `sandbox_required` (§5.5) |
 | `workspace.app.check` | request | `app_run.py`, `browser_probe.py`, `security_probe.py`, `run_logs.py` | `workspace_root`, `start_command`, `port`, `probe_path`?, `e2e_command`?, `sandbox`?, `browser_probe`?, `security_probe`?, `full_log`? | `listening`, probes, the e2e run, `browser_probe`?, `security_probe`?, `full_log`?, or `error` |
-| `workspace.git.integrate` | request | `sprint_integration.py` | `workspace_root`, `branch`, `merge`, `forge_policy`? (§5.3) | `ok`, the integration branch and its merges, or the conflict, `forge_policy`, `remote_contacted` |
+| `workspace.git.integrate` | request | `sprint_integration.py`, `git_auto_resolve.py` | `workspace_root`, `branch`, `merge`, `depends_on`? (§5.13), `forge_policy`? (§5.3) | `ok`, the integration branch and its merges, `conflict` (the first) and `conflicts`, `skipped`, `resolved` (§5.13), `forge_policy`, `remote_contacted` |
 | `workspace.deliver` | JetStream, consumed | `daemon.py` | — | A delivery queued while the daemon was offline: `job_id`, `workspace_root`, `files`, `git`? |
 | `workspace.delivered` | JetStream, published | `daemon.py` | — | The `workspace.generate` reply with `job_id`, `company_id`, `sprint_id`, `item_id`, `host` |
 | `glassroom.*` | published | `daemon.py` | — | A status line on `glassroom.<sprint_id>` |
@@ -744,6 +744,34 @@ the cap. Fixtures: `workspace.execute/program-refused-in-host.json` and
 `program-refused-in-bwrap.json`; the container runs are covered by
 `vscode-daemon/tests/test_program_run.py` (a fake runtime) and
 `test_program_run_container.py` (a real one, skipped without it).
+
+### 5.13 The integration queue and the deterministic resolvers (additive, issue #781)
+
+`workspace.git.integrate` takes `depends_on`, an object mapping each task
+branch to the branches it builds on. A merge that conflicts is aborted and
+skipped, and the branches after it are still merged, except those that build
+on it, transitively; they are listed in `skipped` (`branch`, `after`: the
+conflicted branches they wait for). Always a merge, never a rebase. Passes
+repeat while one merges something, so every conflict report describes the
+branch as it ends. `conflicts` lists every conflict; `conflict` stays the
+first, the only one with `stages` (the others carry shorter `hunks`). A
+conflict of the base's merge into an older sprint branch still stops the
+request (`not_attempted` names every task branch).
+
+Before a conflict is reported, `git_auto_resolve.py` tries the shapes it
+resolves by rule: `identical` (every region the same on both sides),
+`union-lines` (a file under `changelog.d/` whose sides only added lines) and
+`union-json` (a JSON file whose sides merge key by key; a key changed
+differently on both sides is a real conflict; the file keeps its layout, or
+is written as `json.dumps` writes it when both sides were). Only when every
+conflicted file of that merge resolves, and passes `workspace.git.resolve`'s
+checks (no marker, it parses, every line either side added kept; in JSON a
+trailing comma is not compared), is the merge committed, with a message
+naming each file's method; `resolved` lists it (`branch`, `commit`, `files`
+with `path` and `method`) and the merge's entry in `merged` carries
+`resolved`. A daemon from before this ignores `depends_on`, stops at the
+first conflict and sends neither list; the backend reads `conflict` alone
+then.
 
 ## 6. Conformance fixtures
 

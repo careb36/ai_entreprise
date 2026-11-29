@@ -152,7 +152,11 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   text of each conflicted file, committed only when no marker is left, each
   file parses and every line both branches added is kept; otherwise aborted
   and nothing written, #781; `conflict_stages` gives base, ours and theirs,
-  which the integration's conflict report carries as `stages`), `delivery_journal.py`
+  which the integration's conflict report carries as `stages`), `git_auto_resolve.py`
+  (the deterministic resolvers the sprint integration tries before reporting a
+  conflict: identical sides, union of `changelog.d/` lines, JSON merged key by
+  key; committed only when every conflicted file of the merge resolves and
+  passes `git_resolve`'s checks, PROTOCOL.md §5.13), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `sandbox.py`,
   `sandbox_image.py` (which image ran, by content ID), `sandbox_cache.py`

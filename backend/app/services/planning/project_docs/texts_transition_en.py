@@ -66,6 +66,7 @@ TEXTS: dict[str, str] = {
     "transition.state.refused": "branch refused",
     "transition.state.conflict": "stopped at a conflict",
     "transition.state.not_attempted": "not attempted",
+    "transition.state.skipped": "skipped: builds on a task stopped at a conflict",
     "transition.errors_heading": "## Known errors",
     "transition.errors_note": "What each release left as known errors when it left the factory: the deliveries it carries that the Verifier read as refuted, unverifiable or high risk at integration, and the holds open in its sprint then (a task still blocked, or an escalation with no decision, that the release does not deliver and the platform had not carried to another sprint). A workaround, if any, is for a person to state in the handover.",
     "transition.errors_header": "| Sprint | Task | Known error | Since | Sources |",

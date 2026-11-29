@@ -169,3 +169,42 @@ def test_regions_that_do_not_match_the_conflicts_are_refused(repo):
     )
     assert result["ok"] is False and result["commit"] is None
     assert any("do not match" in p for p in result["problems"])
+
+
+def test_a_resolution_after_the_queue_lets_its_skipped_dependents_merge(repo):
+    # Task 4 merges after task 2's conflict and edits the same file: the
+    # conflict is reported against the branch as it stands, so the resolution
+    # applies to it; integrating again merges task 3, which builds on task 2.
+    tail = "\n\n\nend\n"
+    (repo / "page.py").write_text(BASE + tail)
+    git(repo, "add", "page.py")
+    git(repo, "commit", "-q", "-m", "base")
+    _deliver(repo, 1, {"page.py": ONE + tail})
+    _deliver(repo, 2, {"page.py": TWO + tail})
+    _deliver(repo, 3, {"c.py": "c = 3\n"}, ["fabrique/task-2"])
+    _deliver(repo, 4, {"page.py": BASE + "\n\n\nend = True\n"})
+    spec = {
+        "branch": "fabrique/sprint-11",
+        "merge": [f"fabrique/task-{n}" for n in (1, 2, 3, 4)],
+        "depends_on": {"fabrique/task-3": ["fabrique/task-2"]},
+    }
+    reply = sprint_integration.integrate(str(repo), spec)
+    merged = [m["branch"] for m in reply["merged"]]
+    assert merged == ["fabrique/task-1", "fabrique/task-4"]
+    (stage,) = reply["conflict"]["stages"]
+    assert "end = True" in stage["ours"]
+    texts = [r["ours"] + r["theirs"] for r in stage["regions"]]
+    result = git_resolve.resolve(
+        str(repo),
+        "fabrique/sprint-11",
+        "fabrique/task-2",
+        [{"path": "page.py", "regions": texts}],
+        "test",
+    )
+    assert result["ok"] is True, result
+
+    again = sprint_integration.integrate(str(repo), spec)
+
+    assert again["ok"] is True and again["skipped"] == []
+    assert [m["branch"] for m in again["merged"]] == ["fabrique/task-3"]
+    assert (Path(again["worktree"]) / "c.py").exists()
