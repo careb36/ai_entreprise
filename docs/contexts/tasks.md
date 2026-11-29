@@ -75,7 +75,10 @@ from events when they cover the whole thread (`covers`) and falls back to
 
 `board.py`: pure readers shared by the worker, the inbox and carry-over (the
 deliverable to review, the `NEEDS WORK:` requests, `block_reason`,
-`blocked_item_next_step`). No engine, no I/O.
+`blocked_item_next_step`). No engine, no I/O. The System's notes on branches
+(`INTEGRATION_PREFIX`, and `OVERLAP_PREFIX` for a conflict between task
+branches seen after a delivery, #781) are never read as a verdict
+(`is_integration_note`).
 
 ### Dependencies between a sprint's tasks
 

@@ -292,7 +292,13 @@ def _plan_with_po(
     answered usably, else ``{"reason", "detail"}`` as the backend observed it
     (``no_model``, ``model_error``, ``unparseable``, ``too_few_tasks``,
     ``unexpected_error``)."""
-    from services.planning import already_done, planning_reads, sprint_team, task_size
+    from services.planning import (
+        already_done,
+        file_overlap,
+        planning_reads,
+        sprint_team,
+        task_size,
+    )
 
     everyone = _ensure_execution_team(agents)
     po = _find_po_agent(everyone)
@@ -307,8 +313,10 @@ def _plan_with_po(
     claim: list[dict[str, Any]] = []  # What the PO says is already done: a claim.
 
     def finish(plan: dict[str, Any]) -> dict[str, Any]:
-        plan["tasks"] = task_size.split_large(
-            sprint_team.fit_tasks(plan["tasks"], available_roles), item_limit
+        plan["tasks"] = file_overlap.ordered(
+            task_size.split_large(
+                sprint_team.fit_tasks(plan["tasks"], available_roles), item_limit
+            )
         )
         suggested, reasons = sprint_team.suggested(parsed, team or hired, plan["tasks"])
         return {
