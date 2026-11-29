@@ -212,3 +212,37 @@ def test_a_failure_with_no_test_name_falls_back_to_the_output_tail():
         "`npm test` exited 1: error: Cannot find module './app'"
     )
     assert "failing tests" not in check["observation"]
+
+
+def test_an_ordinary_task_s_send_back_names_each_failing_test_and_its_reason():
+    """Sprint 6, task 22 (issue #782): a ``pytest -q`` run of a task with no
+    acceptance tests was sent back with its last 400 characters, the middle
+    of an assertion's list; its summary line said what to run, and the
+    Developer spent its reworks guessing."""
+    output = (
+        "....F....\n"
+        "E   AssertionError: assert ['bench/**', 'backend/tests/x.py'] == ['bench/**']\n"
+        + "  'backend/tests/test_padding.py',\n"
+        * 40
+        + "=========================== short test summary info ===========================\n"
+        "FAILED tests/test_protected_paths_review.py::test_the_shipped_list_is_the_test_map_s"
+        " - AssertionError: run: python3 scripts/protected_paths_data.py\n"
+        "1 failed, 7662 passed in 162.61s\n"
+    )
+    evidence = {
+        "test_run": {
+            "command": "cd backend && poetry run python -m pytest -q",
+            "exit_code": 1,
+            "output_tail": output[-2000:],
+        }
+    }
+    criteria_tests.record_results(evidence, output)
+
+    observation = check_tests_run(evidence)["observation"]
+
+    assert observation.startswith(
+        "`cd backend && poetry run python -m pytest -q` exited 1: failing tests: "
+        "tests/test_protected_paths_review.py::test_the_shipped_list_is_the_test_map_s"
+        " (AssertionError: run: python3 scripts/protected_paths_data.py)"
+    )
+    assert "criteria" not in evidence["test_run"]
