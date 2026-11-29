@@ -23,7 +23,10 @@ run and has the Verifier judge it. The run's claims keep the metrics the
 answer states (`claimed-metric:` lines, `contracts/program_metrics.parse_claims`)
 under `metrics`, apart from the metrics a declared program printed, which are
 observations on the tool calls (`evidence/metric_matches`). `worker/review` runs the review cycle (one
-replica at a time) that sends delivered tasks to QA, and `worker/close`
+replica at a time) that sends delivered tasks to QA; the delivery gate also
+runs at handoff (`worker/review.gate_delivered`), so a delivery the evidence
+refuted goes back at once and never waits in `in_review`, even while its
+sprint is paused. `worker/close`
 finalises a sprint once its tasks settle. The step-by-step flow is
 [the sprint loop](../SPRINT_LOOP.md).
 
