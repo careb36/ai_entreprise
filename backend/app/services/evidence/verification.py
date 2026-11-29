@@ -20,6 +20,7 @@ from services.evidence import (
     criteria_tests,
     doc_build,
     doc_links,
+    file_loss,
     grounding,
     metric_matches,
     protected_check,
@@ -31,7 +32,6 @@ from services.evidence import (
     standards,
     test_baseline,
     test_collection,
-    tests_removed,
     unwritten_code,
     wstg_tests,
 )
@@ -541,16 +541,15 @@ def verify_agent_run(
         except protected_check.ProtectedListUnavailable as exc:
             guard = protected_check.unavailable(str(exc))
         checks.append(guard)
-    # Test definitions the delivery removed and added back nowhere, counted
-    # from the daemon's diffs (``tests_removed``): a person decides.
-    lost_tests = tests_removed.check(evidence, tests_removed.born_in_task(session, run))
-    if lost_tests:
-        checks.append(lost_tests)
+    # Test definitions removed and whole-file shrinks, counted together by the
+    # daemon's diffs (``tests_removed``, ``file_shrink``): a person decides.
+    loss_checks, loss_holds = file_loss.checks_and_holds(session, run, evidence)
+    checks.extend(loss_checks)
     tier_check = check_risk_tier(run, evidence, protected)
     if guard is not None and guard["outcome"] == VERDICT_UNVERIFIABLE:
         tier_check = risk.held_for_a_person(tier_check, protected_check.UNAVAILABLE)
-    if reason := tests_removed.hold_reason(lost_tests):
-        tier_check = risk.held_for_a_person(tier_check, reason, tests_removed.HOLD_AREA)
+    for reason, area in loss_holds:
+        tier_check = risk.held_for_a_person(tier_check, reason, area)
     if reason := changelog_diff.hold_reason(chlog):
         tier_check = risk.held_for_a_person(
             tier_check, reason, changelog_diff.HOLD_AREA

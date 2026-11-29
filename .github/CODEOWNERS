@@ -90,6 +90,8 @@
 /vscode-daemon/run_logs.py                       @careb36
 /rsi/cycles/                                     @careb36
 /backend/app/services/evidence/                  @careb36
+/backend/tests/test_file_loss.py                 @careb36
+/backend/tests/test_file_shrink.py               @careb36
 /backend/tests/test_verificador_benchmark.py     @careb36
 /backend/tests/test_bench_*.py                   @careb36
 /backend/tests/test_secops_checks.py             @careb36
