@@ -11,8 +11,8 @@ What is counted comes from the daemon's report of each whole-file write
 which the daemon computed from the disk (``vscode-daemon/file_diff.py``), never
 the producer's account. A write removes more than both ``SHRINK_RATIO`` of the
 file's lines and ``SHRINK_MIN_LINES`` lines, on a file that already existed
-(``change == "modified"``, ``previous_sha256`` set). A loss that small is left
-to the person reviewing the diff.
+(``change == "modified"``, a non-empty ``previous_sha256``). A loss that small
+is left to the person reviewing the diff.
 
 Excluded, because the loss is intended or not the delivery's:
   * files the task asks to delete or shrink, named in the task's title or
@@ -23,22 +23,23 @@ Excluded, because the loss is intended or not the delivery's:
     which change a window, not the whole file; a path the edit tool touched is
     never a whole-file shrink.
 
-A shrink is a reason for a person, not a fault, as a lost test is: a whole-file
-rewrite may be a genuine refactor. The check passes with the shrinks in
-``shrinks`` and the observation, and the ``risk_tier`` check rises to ``high``
-(``risk.held_for_a_person``), so the task waits for a person.
+A shrink is a reason for a person, not a fault by itself: a whole-file rewrite
+may be a genuine refactor. The check refutes the delivery and sets ``held``,
+and the ``risk_tier`` check rises to ``high`` (``risk.held_for_a_person``), so
+the task always waits for a person.
 
-A whole-file rewrite of an existing text file with no diff (too large, cut for
-the reply's size, binary, an older daemon) cannot be counted: the check is
-``unverifiable`` and names it, so a silent truncation is never read as a pass.
+A whole-file rewrite of an existing text file with no diff to count (too
+large, cut for the reply's size, binary, an older daemon) cannot be counted:
+the check is ``unverifiable`` and names it, so a silent truncation is never
+read as a pass.
 
 Not caught: a file shrunk by a series of small edits, a file shrunk under a
 new name (a delete plus an add), and a file whose lines were reflowed (many
 lines joined, none lost).
 
-It imports the contracts context (the daemon's diff parsing helpers it shares
-with ``tests_removed``) and the platform context (the risk tier), and nothing
-that calls the daemon, the loop, the tools or a producer.
+It imports only the contracts config (the daemon's diff parsing helpers it
+shares with ``tests_removed``) and the platform context (the risk tier), and
+nothing that calls the daemon, the loop, the tools or a producer.
 """
 
 from __future__ import annotations
@@ -56,7 +57,7 @@ from services.evidence import risk
 CHECK_NAME = "file_shrink"
 HOLD_AREA = "shrink"
 
-# The two limits of one rule: a loss smaller than both is left to the reviewer.
+# The two limits of one rule: a loss past both is held for a person.
 SHRINK_RATIO = 0.30
 SHRINK_MIN_LINES = 50
 
@@ -119,9 +120,10 @@ def _line_counts(write: dict[str, Any]) -> tuple[int, int] | None:
 def _counts_from_diff(diff: str) -> tuple[int, int] | None:
     """The before/after sizes from a unified diff's hunk headers.
 
-    A hunk ``@@ -a,b +c,d @@`` means the old file had ``b`` lines in that
-    window and the new ``d``; the file's size is the last hunk's start plus its
-    count on each side. ``None`` when the diff has no hunk header.
+    A hunk ``@@ -a,b +c,d @@`` means the old file had ``b`` lines starting at
+    ``a`` (difflib's 1-based rows), so its size is ``a + b - 1`` at the last
+    hunk; likewise the new file's is ``c + d - 1``. ``None`` when the diff has
+    no hunk header.
     """
     before_end = after_end = None
     for line in diff.split("\n"):
@@ -132,8 +134,10 @@ def _counts_from_diff(diff: str) -> tuple[int, int] | None:
         new_start, new_count = int(match.group(3)), match.group(4)
         old_lines = 1 if old_count is None else int(old_count)
         new_lines = 1 if new_count is None else int(new_count)
-        before_end = old_start + old_lines if old_lines else old_start
-        after_end = new_start + new_lines if new_lines else new_start
+        # A hunk's start is 1-based; the file's length is start + count - 1,
+        # so a single hunk ``@@ -1,200 +1,80 @@`` is 200 old and 80 new lines.
+        before_end = old_start + old_lines - 1
+        after_end = new_start + new_lines - 1
     if before_end is None or after_end is None:
         return None
     return before_end, after_end
@@ -146,9 +150,10 @@ def _is_count(value: Any) -> bool:
 def _is_whole_file_rewrite(write: dict[str, Any]) -> bool:
     """A write that replaced a file that already existed, wholly.
 
-    ``added`` (a new file), ``unchanged`` (nothing to lose) and ``deleted`` (a
-    removal, not a shrink) are no rewrite; neither is a write of a file that
-    held nothing (an empty ``previous_sha256``).
+    ``added`` (a new file), ``unchanged`` (nothing to lose), ``deleted`` (a
+    removal, not a shrink) and every status other than ``written`` are no
+    rewrite; neither is a write of a file that held nothing (an empty or
+    missing ``previous_sha256``).
     """
     if write.get("status") != "written":
         return False
@@ -157,8 +162,7 @@ def _is_whole_file_rewrite(write: dict[str, Any]) -> bool:
     previous = write.get("previous_sha256")
     if not isinstance(previous, str) or previous == _EMPTY_SHA256:
         return False
-    # An older daemon may report the file as written but not its prior size.
-    return bool(previous)
+    return True
 
 
 def _path(write: dict[str, Any]) -> str | None:
@@ -171,7 +175,9 @@ def edit_tool_paths(evidence: dict[str, Any] | None) -> set[str]:
 
     Read from the run's tool observations: ``tool_calls`` naming the edit tool,
     and the edited files the daemon kept apart (``tool_edit_files``). A path
-    here is never a whole-file shrink, however its diff reads.
+    here is never a whole-file shrink, however its diff reads. This is a
+    boundary against the edit tool's writes, so a path edited in a window is
+    excluded even when the diff shows the whole file rewritten.
     """
     evidence = evidence or {}
     paths: set[str] = set()
@@ -208,7 +214,7 @@ def shrunk_by_task(subject: str | None) -> set[str]:
         if word not in _SHRINK_VERBS:
             continue
         # The verb's object: the next word that looks like a file or folder.
-        for later in words[index + 1: index + 4]:
+        for later in words[index + 1 : index + 4]:
             token = PurePosixPath(later.replace("\\", "/")).name
             if "." in token or "/" in later:
                 released.add(token)
@@ -293,8 +299,8 @@ def check(
     the daemon reported no whole-file rewrite of an existing file.
 
     A rewrite of an existing file with no diff to count is ``unverifiable`` and
-    named; a shrink past both limits is ``refuted`` with the shrinks in
-    ``shrinks`` and ``held`` set, and the ``risk_tier`` check rises to ``high``
+    named; a shrink past both limits refutes with the shrinks in ``shrinks``
+    and ``held`` set, and the ``risk_tier`` check rises to ``high``
     (``hold_reason``). The observation carries each shrink's path, its lines
     before and after, in one place for review.
     """
@@ -378,9 +384,10 @@ def check(
 def hold_reason(result: dict[str, Any] | None) -> str | None:
     """The reason the ``risk_tier`` check rises to ``high``, or ``None``.
 
-    A shrink is a reason for a person, not a refutation on its own: the delivery
-    may be a genuine refactor. Setting the reason holds it at every autonomy
-    level through ``risk.held_for_a_person`` (the caller passes the tier check).
+    A shrink is a reason for a person, not a refutation on its own: the
+    delivery may be a genuine refactor. Setting the reason holds it at every
+    autonomy level through ``risk.held_for_a_person`` (the caller passes the
+    tier check).
     """
     if not result or not result.get("held"):
         return None
