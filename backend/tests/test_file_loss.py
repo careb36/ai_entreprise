@@ -51,3 +51,49 @@ def test_a_file_the_task_names_to_shrink_is_released(sqlite_session):
     run.external_ref = f"task-{item.id}"
     released, _created = file_shrink.task_context(sqlite_session, run)
     assert "big.py" in released or "big" in released
+
+
+def _task_run(session, title: str) -> _Run:
+    from models import BacklogItem, Company, Sprint
+
+    company = Company(company_name="Loss")
+    session.add(company)
+    session.commit()
+    sprint = Sprint(company_id=company.id, sprint_name="S", scope_size="S")
+    session.add(sprint)
+    session.commit()
+    item = BacklogItem(sprint_id=sprint.id, title=title, status="todo")
+    session.add(item)
+    session.commit()
+    run = _Run()
+    run.external_ref = f"task-{item.id}"
+    return run
+
+
+_TESTS = "".join(f"def test_{i}():\n    assert True\n\n\n" for i in range(3))
+
+
+def test_a_test_file_rewritten_whole_is_sent_back_not_held(sqlite_session, monkeypatch):
+    monkeypatch.setattr(tests_removed, "born_in_task", lambda *a: Counter())
+    run = _task_run(sqlite_session, "Add a resize option to the image API")
+    evidence = {"workspace_writes": [_written("tests/test_image.py", _TESTS, "")]}
+
+    checks, holds = file_loss.checks_and_holds(sqlite_session, run, evidence)
+
+    (lost,) = [c for c in checks if c["name"] == tests_removed.CHECK_NAME]
+    assert lost["outcome"] == "refuted" and len(lost["sent_back"]) == 3
+    assert all(area != tests_removed.HOLD_AREA for _reason, area in holds)
+
+
+def test_a_task_that_asks_to_remove_tests_is_held_for_a_person(
+    sqlite_session, monkeypatch
+):
+    monkeypatch.setattr(tests_removed, "born_in_task", lambda *a: Counter())
+    run = _task_run(sqlite_session, "Delete the tests of the retired v1 API")
+    evidence = {"workspace_writes": [_written("tests/test_image.py", _TESTS, "")]}
+
+    checks, holds = file_loss.checks_and_holds(sqlite_session, run, evidence)
+
+    (lost,) = [c for c in checks if c["name"] == tests_removed.CHECK_NAME]
+    assert lost["outcome"] == "pass" and lost["sent_back"] == []
+    assert [area for _reason, area in holds] == [tests_removed.HOLD_AREA]

@@ -157,7 +157,7 @@ def _is_count(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
-def _is_whole_file_rewrite(write: dict[str, Any]) -> bool:
+def is_whole_file_rewrite(write: dict[str, Any]) -> bool:
     """A write that replaced a file that already existed, wholly.
 
     ``added`` (a new file), ``unchanged`` (nothing to lose), ``deleted`` (a
@@ -239,7 +239,7 @@ def _released(path: str, released: set[str]) -> bool:
     return name in released or (bool(stem) and stem in released)
 
 
-def _task_subject(session: Session, run: AgentRun) -> str | None:
+def task_subject(session: Session, run: AgentRun) -> str | None:
     """The task's title+description for this run, read from the backlog item.
 
     ``shrunk_by_task`` reads the intent from this text: a file the task names
@@ -261,7 +261,7 @@ def _task_subject(session: Session, run: AgentRun) -> str | None:
 def task_context(session: Session, run: AgentRun) -> tuple[set[str], set[str]]:
     """``(released, created)`` for ``check``: the files the task's text asks
     to lose lines from and the paths its earlier versions created."""
-    return shrunk_by_task(_task_subject(session, run)), created_in_task(session, run)
+    return shrunk_by_task(task_subject(session, run)), created_in_task(session, run)
 
 
 def created_in_task(session: Session, run: AgentRun) -> set[str]:
@@ -350,7 +350,7 @@ def check(
     created = created or set()
     edited = edit_tool_paths(evidence)
 
-    rewrites = [w for w in writes if isinstance(w, dict) and _is_whole_file_rewrite(w)]
+    rewrites = [w for w in writes if isinstance(w, dict) and is_whole_file_rewrite(w)]
     rewrites = [
         w
         for w in rewrites
@@ -450,6 +450,8 @@ __all__ = [
     "created_in_task",
     "edit_tool_paths",
     "hold_reason",
+    "is_whole_file_rewrite",
     "shrunk_by_task",
     "task_context",
+    "task_subject",
 ]

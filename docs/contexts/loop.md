@@ -26,7 +26,10 @@ observations on the tool calls (`evidence/metric_matches`). `worker/review` runs
 replica at a time) that sends delivered tasks to QA; the delivery gate also
 runs at handoff (`worker/review.gate_delivered`), so a delivery the evidence
 refuted goes back at once and never waits in `in_review`, even while its
-sprint is paused. `worker/close`
+sprint is paused. Tests lost to a whole-file rewrite of a test file the task
+did not ask to remove (`delivery_gate.TESTS_LOST`, issue #782) go back this
+way too, with the lost test names, instead of waiting for a person.
+`worker/close`
 finalises a sprint once its tasks settle. The step-by-step flow is
 [the sprint loop](../SPRINT_LOOP.md).
 
