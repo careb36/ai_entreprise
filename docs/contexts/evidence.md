@@ -8,7 +8,7 @@ module's docstring has the detail.
 - **Folder:** `backend/app/services/evidence/`
 - **May import:** [contracts](contracts.md), [platform](platform.md). Nothing else: it reads the daemon's reply as data and never calls the daemon, the loop, the tools or a producer.
 - **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `fitness`, `manifests`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `touched`, `verification`, `wstg_tests`.
-- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_links`, `doc_snippets`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verification`, `wstg_tests`.
+- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_links`, `doc_snippets`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verification`, `wstg_tests`.
 
 ## How it works
 
@@ -279,7 +279,11 @@ and after (never the producer's account), refutes the delivery with `held`,
 and the `risk_tier` check rises to `high`, so a person decides: a rewrite may
 be a genuine refactor. Files the task names for deletion or shrinking, files
 the run created, and edit-block edits are excluded. A whole-file rewrite with
-no diff to count is `unverifiable`.
+no diff to count is `unverifiable`. `file_loss.py` pairs it with `tests_removed`
+for `verification.verify_agent_run`: both checks and their hold reasons, so a
+shrink holds the delivery for a person with area `files` and a lost test with
+area `tests`; the hold reason tells the Developer to deliver large files with
+edit blocks.
 
 ### Keep, revert or unmeasured: the fitness decision
 
