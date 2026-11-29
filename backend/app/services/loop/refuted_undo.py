@@ -47,7 +47,9 @@ UNDONE_PREFIX = "Refuted delivery undone"
 # earlier attempt is no longer in the folder, so it delivers in full.
 UNDONE_INSTRUCTION = (
     "Your last attempt was refuted and undone: the files are as they were "
-    "before it. Deliver every file this task needs, in full, each as a path= block."
+    "before it. Deliver again every change this task needs: a new file in full, "
+    "as a path= block; a change to an existing file as edit blocks, never by "
+    "rewriting the whole file."
 )
 KEPT_PREFIX = "The refuted delivery stays in the folder"
 
