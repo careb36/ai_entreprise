@@ -62,6 +62,13 @@ black = ">=24.3,<27.0"
 isort = "^9.0.2"
 mypy = ">=1.9,<3.0"
 pytest-xdist = "^3.8"
+ruff = "0.17.1"
+
+[tool.ruff]
+# The rules CI runs (`ruff check app tests`, ruff==0.17.1, pinned in the dev
+# group too): Ruff's defaults. Declared so La Fabrique's own deliveries get
+# the platform's static check and autofix on Python (issue #782). No option
+# here: any (even `src`) would change what CI reports.
 
 [build-system]
 requires = ["poetry-core"]
