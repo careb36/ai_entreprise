@@ -54,7 +54,12 @@ def test_a_file_truncated_past_both_limits_is_held_for_a_person():
         }
     ]
     assert "Dashboard.test.tsx (200 -> 80 lines, -120)" in result["observation"]
-    assert "Dashboard.test.tsx (200->80)" in file_shrink.hold_reason(result)
+    reason = file_shrink.hold_reason(result)
+    # The reason carries the path and the lines before and after, each on its
+    # own, so the person reviewing the hold can see what and how much shrank.
+    assert "Dashboard.test.tsx" in reason
+    assert "200" in reason and "80" in reason
+    assert "Dashboard.test.tsx (200->80)" in reason
 
 
 def test_a_loss_under_fifty_lines_is_left_to_the_reviewer():
