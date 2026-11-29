@@ -588,6 +588,9 @@
       "test_board_tools.py": [
         "tools"
       ],
+      "test_branch_overlap.py": [
+        "loop"
+      ],
       "test_brief_mail.py": [
         "management"
       ],
@@ -703,6 +706,9 @@
         "planning",
         "workspace"
       ],
+      "test_conflict_metrics.py": [
+        "release"
+      ],
       "test_conflict_resolution.py": [
         "release"
       ],
@@ -815,6 +821,9 @@
       "test_file_loss.py": [
         "evidence"
       ],
+      "test_file_overlap.py": [
+        "planning"
+      ],
       "test_git_commit_autofix.py": [
         "workspace"
       ],
@@ -909,6 +918,9 @@
         "release"
       ],
       "test_git_never_prompts.py": [
+        "workspace"
+      ],
+      "test_git_overlap.py": [
         "workspace"
       ],
       "test_git_publish.py": [

@@ -29,7 +29,7 @@ export default function AuditTrail() {
   const verify = useVerifyChain(companyId)
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('auditTrail.title')} subtitle={t('auditTrail.subtitle')} />
       <Panel
         title={t('auditTrail.chainTitle')}

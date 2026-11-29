@@ -22,7 +22,7 @@ export default function CompanySelect() {
   }
 
   return (
-    <div className="page-container max-w-2xl">
+    <div className="page-container-reading">
       <PageHeader
         title={t('auth.selectCompany', { defaultValue: 'Select a company' })}
         subtitle={t('auth.selectCompanySubtitle')}

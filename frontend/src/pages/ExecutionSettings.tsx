@@ -32,7 +32,7 @@ export default function ExecutionSettings() {
   const research = useResearch(companyId)
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('execution.title')} subtitle={t('execution.subtitle')} />
       {sandbox.isLoading ? <LoadingRows rows={1} label={t('execution.sandbox.loading')} />
         : sandbox.isError ? <LoadError onRetry={() => sandbox.refetch()}>{errorDetail(sandbox.error)}</LoadError>

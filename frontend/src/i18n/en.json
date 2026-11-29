@@ -564,6 +564,7 @@
     "notEditable": "A task can be edited only in To do or Blocked."
   },
   "taskDetails": {
+    "asideLabel": "Task resources",
     "lineageLabel": "Earlier and later attempts",
     "carriedFrom": "Another attempt at a task blocked in {{sprint}}:",
     "carriedTo": "Given another attempt in {{sprint}}:",
@@ -5422,5 +5423,43 @@
       "sprint_running": "A sprint is running: wait for it to finish or stop it first.",
       "owner_action_running": "An owner action is running: wait for it to finish or cancel it first."
     }
+  },
+  "conflictResolution": {
+    "title": "Conflict resolutions by DevOps",
+    "claimNote": "The DevOps agent's answer, and a refusal's reason, is a claim. The checks and the commit are what the workspace daemon observed; only a committed resolution was written to the sprint branch, and a person still merges it.",
+    "onIntegration": "On integration #{{id}} ({{status}})",
+    "files": "Files",
+    "reason": "Reason given:",
+    "observedTitle": "Observed by the daemon",
+    "commit": "commit",
+    "problems": "Problems the daemon observed",
+    "fileChecks": "Checks per file",
+    "checkPassed": "checks passed",
+    "checkFailed": "checks failed",
+    "notChecked": "The daemon did not check this answer: nothing was written.",
+    "status": {
+      "committed": "committed",
+      "refused": "refused, a person decides",
+      "unusable": "answer unusable",
+      "failed": "call failed",
+      "checks_failed": "checks failed"
+    }
+  },
+  "conflictMetrics": {
+    "title": "Merge conflicts",
+    "count_one": "{{count}} conflict",
+    "count_other": "{{count}} conflicts",
+    "observed": "Observed: read from the integrations the platform recorded (git's merges and the daemon's checks), never from an agent's report.",
+    "noIntegrations": "No sprint has been integrated yet.",
+    "none": "—",
+    "perSprint": "Conflicts per sprint",
+    "perSprintHint": "{{conflicts}} over {{sprints}} integrated sprints",
+    "resolvedWithoutPerson": "Resolved without a person",
+    "resolvedHint": "{{resolved}} resolved; {{deterministic}} by a deterministic resolver",
+    "held": "Agent resolutions held",
+    "heldHint": "{{held}} held, {{kept}} kept, {{awaiting}} awaiting the next integration",
+    "reverted": "Agent resolutions reverted",
+    "unmeasured": "not measured",
+    "unmeasuredHint": "Whether a resolution commit stayed in later integrations is not recorded."
   }
 }

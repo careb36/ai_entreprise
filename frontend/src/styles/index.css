@@ -137,10 +137,30 @@
     @apply text-xs text-gray-500;
   }
 
-  /* Page layout (components/ui/PageHeader renders the header) */
-  .page-container {
-    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24;
+  /* ── Page layout (components/ui/PageHeader renders the header) ──────────────
+     A page picks one named width (REQ-1): a form or a document stays readable
+     in page-container-reading; a list, a table or a dashboard grows with the
+     screen in page-container; a board or a workspace takes every pixel in
+     page-container-full. A page never sets its own max-w-* on its container —
+     that is how 45 pages ended up at a width each. The padding is shared so
+     wide and reading pages line their content up on the same gutter. */
+  .page-container,
+  .page-container-reading,
+  .page-container-full {
+    @apply mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24;
   }
+  .page-container {
+    @apply max-w-[112rem];
+  }
+  .page-container-reading {
+    @apply max-w-[56rem];
+  }
+  /* page-container-full deliberately carries no max-w: the sprint board and
+     the workspaces use the whole width of the screen. */
+  .page-container-full {
+    @apply w-full;
+  }
+
   .page-header {
     @apply mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3;
   }

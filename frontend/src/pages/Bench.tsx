@@ -25,7 +25,7 @@ export default function Bench() {
   const latest = valid[0]
 
   return (
-    <div className="page-container max-w-6xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('bench.title')} subtitle={t('bench.subtitle')} />
       {query.isPending ? (
         <LoadingLine>{t('bench.loading')}</LoadingLine>

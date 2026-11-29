@@ -63,7 +63,7 @@ export default function Usage() {
   }
 
   return (
-    <div className="page-container max-w-6xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('usage.title')} subtitle={t('usage.subtitle')} />
       {!canRead ? (
         <div role="status">

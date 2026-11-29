@@ -25,6 +25,7 @@ import { ManagerRecordCard } from '../components/ManagerRecordCard'
 import { RoutingRecord } from '../components/RoutingRecord'
 import { GateRefutations } from '../components/GateRefutations'
 import { MissingModuleMentions } from '../components/MissingModuleMentions'
+import { ConflictMetrics } from '../components/ConflictMetrics'
 import { CountPill, EmptyState, PageHeader, Panel, StatusBadge, type StatusTone } from '../components/ui'
 
 /** Each status as an icon, a word and a tone: never the colour alone. */
@@ -111,7 +112,7 @@ export default function Sprints() {
   const bench = useBenchScorecards()
 
   return (
-    <div className="page-container max-w-6xl space-y-6">
+    <div className="page-container space-y-6">
       <PageHeader
         title={t('nav.sprints', { defaultValue: 'Sprints' })}
         subtitle={t('sprints.subtitle', { defaultValue: 'Every sprint of this company, active ones first.' })}
@@ -152,6 +153,7 @@ export default function Sprints() {
           <RoutingRecord companyId={companyId} />
           <GateRefutations companyId={companyId} />
           <MissingModuleMentions companyId={companyId} />
+          <ConflictMetrics companyId={companyId} />
           <ManagerRecordCard companyId={companyId} />
           <Panel title={t('sprints.listTitle')}
             count={<CountPill count={sprints.length} label={t('sprints.count', { count: sprints.length })} />}>

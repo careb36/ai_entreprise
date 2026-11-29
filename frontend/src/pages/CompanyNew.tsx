@@ -229,7 +229,7 @@ export default function CompanyNew() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="page-container max-w-6xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('companyNew.newFactory')} subtitle={t('companyNew.wizardDescription')} />
 
       {/* Invited to a company already? Join it instead of creating one. */}

@@ -378,7 +378,7 @@ function NewArchitecture({ specification }: { specification: Specification }) {
   const navigate = useNavigate()
   const create = useCreateArchitecture()
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader
         breadcrumbs={[
           { label: t('specifications.title'), to: '/company/specifications' },
@@ -415,15 +415,15 @@ export default function ArchitectureDetail() {
   const canWrite = (role === 'Owner' || role === 'Manager') && specification?.company_id === companyId
   const invalidId = specificationId === null || (!isNew && architectureId === null)
   if (invalidId) {
-    return <div className="page-container max-w-4xl"><p role="alert" className="alert-error">{t('architectures.invalidId', { id: id ?? specId })}</p></div>
+    return <div className="page-container-reading"><p role="alert" className="alert-error">{t('architectures.invalidId', { id: id ?? specId })}</p></div>
   }
   if (specQuery.isLoading || (!isNew && query.isLoading)) {
-    return <div className="page-container max-w-4xl"><LoadingLine>{t('architectures.loadingOne')}</LoadingLine></div>
+    return <div className="page-container-reading"><LoadingLine>{t('architectures.loadingOne')}</LoadingLine></div>
   }
   const failed = specQuery.isError ? specQuery : query.isError ? query : null
   if (failed || !specification || (!isNew && !architecture)) {
     return (
-      <div className="page-container max-w-4xl space-y-3">
+      <div className="page-container-reading space-y-3">
         <LoadError onRetry={() => { specQuery.refetch(); query.refetch() }}>
           {t('architectures.loadOneError', { message: failed?.error ? errorDetail(failed.error) : '' })}
         </LoadError>
@@ -432,12 +432,12 @@ export default function ArchitectureDetail() {
     )
   }
   if (isNew || !architecture) {
-    if (!canWrite) return <div className="page-container max-w-4xl"><p role="alert" className="alert-error">{t('architectures.managerOnly')}</p></div>
+    if (!canWrite) return <div className="page-container-reading"><p role="alert" className="alert-error">{t('architectures.managerOnly')}</p></div>
     return <NewArchitecture specification={specification} />
   }
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader
         breadcrumbs={[
           { label: t('specifications.title'), to: '/company/specifications' },

@@ -64,7 +64,7 @@ export default function MemorySearch() {
   }
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('memorySearch.title')} subtitle={t('memorySearch.subtitle')} />
 
       <form onSubmit={handleSearch}>

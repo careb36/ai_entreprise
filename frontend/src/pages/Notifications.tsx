@@ -35,7 +35,7 @@ export default function Notifications() {
   const query = useWebhook(companyId)
 
   return (
-    <div className="page-container max-w-3xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('webhook.title')} subtitle={t('webhook.subtitle')} />
       {query.isLoading ? <LoadingRows rows={1} label={t('webhook.loading')} />
         : query.isError ? <LoadError onRetry={() => query.refetch()}>{t('webhook.loadError', { message: errorDetail(query.error) })}</LoadError>

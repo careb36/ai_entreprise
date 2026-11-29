@@ -67,6 +67,19 @@ Reference implementations: CodeRabbit's merge-conflict resolution (all or
 nothing per merge, checks before committing) and GitHub's conflict editor
 (the person sees base, ours and theirs per region).
 
+## Seeing it and measuring it
+
+The sprint integration panel lists each attempt (`details["resolutions"]`,
+returned with the plan's `history`): the resolver, the status, the reason it
+gave, and the daemon's checks per file and commit, the agent's answer marked
+as a claim. `services/release/conflict_metrics.py` measures, per company and
+from the integration rows only, conflicts per sprint, the share resolved
+without a person (a committed DevOps resolution, or a deterministic one in
+`details["resolved"]`) and the committed resolutions held (the sprint's next
+settled integration waits for a person). Reverts are `unmeasured`: whether a
+resolution commit stays an ancestor of later integration commits is not
+recorded, and it is never guessed (#781 point 7).
+
 ## Threat model (STRIDE, the resolver as the adversary)
 
 The resolution is agent-produced code written into the sprint branch, so the
@@ -84,11 +97,35 @@ resolver, and anything in the branches it reads, is untrusted.
 | Denial of service | A huge answer, or a loop of failed resolutions | Capped prompt and answer sizes, file and region limits in the daemon, three attempts per sprint. |
 | Information disclosure | Conflicted file contents sent to the model provider | The same provider already reads these files during the tasks. |
 
+## Detecting early (point 1)
+
+- **In the plan** (`services/planning/file_overlap.py`): after
+  `task_size.split_large`, two tasks naming a common file are ordered, the
+  later waiting for the earlier, so its worktree starts from the earlier
+  one's branch. No cycle is ever made; acceptance-test and changelog tasks
+  keep their own order; the task carries `overlap` (with which task, which
+  files) and a note. The planner's text is a forecast, not an observation.
+- **During the sprint** (`services/loop/branch_overlap.py`,
+  `vscode-daemon/git_overlap.py`): after a delivery lands on its task
+  branch, `workspace.git.overlap` runs `git merge-tree --write-tree` between
+  that branch and each other task branch of the sprint, in git's object store
+  alone (no worktree, ref or checkout touched; git 2.38 or later, else
+  `unverifiable`). Each conflict is the System's `integration` event on both
+  tasks with the files and both commits: an observation, never a verdict,
+  written once per pair and files. In the background, only when every
+  daemon announces the subject; it never fails or delays the delivery.
+
+Reference: the agent-PR studies and Mergify's merge-queue notes cited in the
+issue (`git merge-tree` after each write catches overlap early; ownership
+prevents textual conflicts only).
+
 ## Not built
 
 - Deterministic resolvers for other shapes: lock files, generated files,
   `git rerere`, a structured (AST) merge (point 2 covers identical sides,
   changelog fragments and JSON keys only).
-- Detecting conflicts early, while tasks run (point 1).
+- Giving a file to one task instead of ordering the tasks, and rebasing (by
+  merge) the later task on the earlier one's branch on purpose when an
+  overlap is observed: today the overlap is only recorded (point 1).
 - Merging each task as it finishes rather than when the sprint closes (the
-  queue of point 6 runs at integration), and the metrics (point 7).
+  queue of point 6 runs at integration).

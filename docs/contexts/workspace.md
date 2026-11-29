@@ -152,7 +152,11 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   text of each conflicted file, committed only when no marker is left, each
   file parses and every line both branches added is kept; otherwise aborted
   and nothing written, #781; `conflict_stages` gives base, ours and theirs,
-  which the integration's conflict report carries as `stages`), `git_auto_resolve.py`
+  which the integration's conflict report carries as `stages`), `git_overlap.py`
+  (`workspace.git.overlap`: per other task branch, whether merging it with a
+  task branch would conflict and in which files, and the files both changed,
+  by `git merge-tree --write-tree` with no worktree, ref or checkout touched;
+  `unverifiable` with a git older than 2.38, #781), `git_auto_resolve.py`
   (the deterministic resolvers the sprint integration tries before reporting a
   conflict: identical sides, union of `changelog.d/` lines, JSON merged key by
   key; committed only when every conflicted file of the merge resolves and

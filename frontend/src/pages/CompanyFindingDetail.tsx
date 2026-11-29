@@ -32,7 +32,7 @@ export default function CompanyFindingDetail() {
   const crumb = finding?.title ?? t('findings.detail.crumb', { id: id ?? '' })
 
   return (
-    <div className="page-container max-w-5xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader
         breadcrumbs={[{ label: t('findings.title'), to: '/company/findings' }, { label: crumb }]}
         title={crumb}

@@ -160,7 +160,7 @@ export default function Documentation() {
   const pack = usePack(selected)
 
   return (
-    <div className="page-container max-w-5xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('documentation.title')} subtitle={t('documentation.subtitle')} />
 
       {canManage && companyId !== null && (

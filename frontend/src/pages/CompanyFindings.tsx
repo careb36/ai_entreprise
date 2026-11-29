@@ -53,7 +53,7 @@ export default function CompanyFindings() {
   const findings = query.data?.findings ?? []
 
   return (
-    <div className="page-container max-w-5xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('findings.title')} subtitle={t('findings.subtitle')} />
 
       {companyId === null ? (

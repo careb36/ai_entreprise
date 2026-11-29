@@ -295,6 +295,9 @@
     "GET /v1/companies/{company_id}/intake-record": {
       "access": "Viewer"
     },
+    "GET /v1/companies/{company_id}/integration/conflict_metrics": {
+      "access": "Viewer"
+    },
     "GET /v1/companies/{company_id}/integration_review": {
       "access": "Viewer"
     },

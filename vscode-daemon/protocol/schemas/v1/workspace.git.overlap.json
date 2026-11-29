@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fabrique:daemon-protocol:v1:workspace.git.overlap",
+  "title": "workspace.git.overlap",
+  "description": "Whether a task branch would conflict with each other task branch of the sprint, computed by git merge-tree --write-tree without touching a worktree (git_overlap.py, issue #781).",
+  "x-protocol-version": 1,
+  "x-subject": "workspace.git.overlap",
+  "x-kind": "request",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "workspace_root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The repository's folder on the daemon's machine."
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^fabrique/task-[0-9]{1,12}$"
+        },
+        "others": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string"
+          },
+          "description": "The other task branches of the sprint."
+        }
+      },
+      "required": [
+        "workspace_root",
+        "branch",
+        "others"
+      ]
+    },
+    "ok": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "git_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unverifiable": {
+          "type": "string",
+          "description": "Why nothing was checked: git older than 2.38."
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "branch": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "clean",
+                  "conflict",
+                  "missing",
+                  "unverifiable",
+                  "error"
+                ]
+              },
+              "commit": {
+                "type": "string"
+              },
+              "merge_base": {
+                "type": "string"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "shared": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "branch",
+              "state"
+            ]
+          }
+        }
+      },
+      "required": [
+        "branch",
+        "commit",
+        "results"
+      ]
+    },
+    "refusal": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "reply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/refusal"
+        },
+        {
+          "$ref": "#/$defs/ok"
+        }
+      ]
+    }
+  }
+}

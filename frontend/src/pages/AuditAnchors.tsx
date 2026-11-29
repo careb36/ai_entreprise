@@ -56,7 +56,7 @@ export default function AuditAnchors() {
   const anchorNow = useAnchorNow(companyId)
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader
         title={t('auditAnchors.title')}
         subtitle={t('auditAnchors.subtitle')}

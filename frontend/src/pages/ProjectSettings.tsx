@@ -55,7 +55,7 @@ export default function ProjectSettings() {
   const stack = useStackProfile(companyId)
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('projectSettings.title')} subtitle={t('projectSettings.subtitle')} />
       <TeamSelectionPanel canManage={canManage} />
       {stack.isLoading ? <LoadingRows rows={2} label={t('projectSettings.stack.loading')} />

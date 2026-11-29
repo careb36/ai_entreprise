@@ -73,6 +73,10 @@ RISK_HOLD_PREFIX = (
 # (services/release/integration_events.py): what happened to its branch, never a
 # verdict on the task.
 INTEGRATION_PREFIX = "Integration #"
+# The System's note that a task's branch would conflict with another task's
+# (services/loop/branch_overlap.py, issue #781): an observation on branches,
+# never a verdict, read like an integration note.
+OVERLAP_PREFIX = "Branch overlap observed: "
 
 
 def comment_list(comments: Any) -> list[dict[str, Any]]:
@@ -118,7 +122,7 @@ def is_console_advice_note(comment: dict[str, Any]) -> bool:
 def is_integration_note(comment: dict[str, Any]) -> bool:
     """The System's integration note: it moves branches, not the task."""
     return _author(comment) == "system" and _text(comment).startswith(
-        INTEGRATION_PREFIX
+        (INTEGRATION_PREFIX, OVERLAP_PREFIX)
     )
 
 

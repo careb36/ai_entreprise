@@ -400,14 +400,14 @@ export default function EvidenceDetail() {
   const runId = parseRouteId(rawRunId)
 
   if (companyId === null) {
-    return <div className="page-container max-w-6xl"><EmptyState icon={FileSearch} title={t('evidence.selectCompany')} dashed /></div>
+    return <div className="page-container-reading"><EmptyState icon={FileSearch} title={t('evidence.selectCompany')} dashed /></div>
   }
   if (runId === null) {
-    return <div className="page-container max-w-6xl space-y-3">
+    return <div className="page-container-reading space-y-3">
       <p role="alert" className="alert-error">{t('evidence.invalidId', { id: rawRunId })}</p>
       <Link to="/evidence" className="btn-tool">{t('evidence.backToRuns')}</Link>
     </div>
   }
 
-  return <div className="page-container max-w-6xl"><RunDetail companyId={companyId} runId={runId} /></div>
+  return <div className="page-container-reading"><RunDetail companyId={companyId} runId={runId} /></div>
 }
