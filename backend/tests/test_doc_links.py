@@ -173,3 +173,43 @@ def test_the_verifier_refutes_a_delivery_with_a_broken_link(
     assert checks["docs_links"]["outcome"] == "refuted", checks["docs_links"]
     assert "docs/missing.md" in checks["docs_links"]["observation"]
     assert body["verdict"] == "refuted"
+
+
+def _with_diff(files, diffs):
+    evidence, declared = _delivery(files)
+    for write in evidence["workspace_writes"]:
+        write["diff"] = diffs.get(write["path"])
+    return {c["name"]: c for c in doc_links.checks(evidence, declared)}
+
+
+def test_only_the_lines_the_delivery_added_are_judged():
+    """Sprint 6, task 25 (issue #782): an anchor on a line nobody touched,
+    into a document the delivery never read, made the check unverifiable."""
+    old = "See [the plan](../plan.md#step-5) and `src/gone.py`.\n"
+    new = "The entry point is `src/app.py`, see [code](../src/app.py).\n"
+    text = "# Guide\n\n" + old + new
+    diff = f"@@ -1,3 +1,4 @@\n # Guide\n \n {old}+{new}"
+    checks = _with_diff({"docs/guide.md": text}, {"docs/guide.md": diff})
+    links, paths = checks["docs_links"], checks["docs_code_paths"]
+    assert links["outcome"] == "pass" and links["checked"] == 1, links
+    assert paths["outcome"] == "pass" and paths["checked"] == 1, paths
+
+
+def test_an_untouched_link_into_a_changed_document_is_still_judged():
+    guide = "# Guide\n\nSee [the API](api/index.md#endpoints).\n"
+    api = "# API\n\n## Routes\n"
+    checks = _with_diff(
+        {"docs/guide.md": guide, "docs/api/index.md": api},
+        {
+            "docs/guide.md": "@@ -1 +1,4 @@\n # Guide\n+\n+x\n",
+            "docs/api/index.md": "@@ -1,3 +1,3 @@\n # API\n \n-## Endpoints\n+## Routes\n",
+        },
+    )
+    assert checks["docs_links"]["outcome"] == "refuted"
+    assert "no such heading" in checks["docs_links"]["observation"]
+
+
+def test_a_document_with_a_write_lacking_a_diff_is_judged_whole():
+    text = "# Guide\n\nSee [gone](missing.md).\n"
+    checks = _with_diff({"docs/guide.md": text}, {})
+    assert checks["docs_links"]["outcome"] == "refuted"

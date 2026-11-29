@@ -166,7 +166,12 @@ paths`). A cut or missing listing, a target in a folder the listing skips or
 outside the project, an anchor into a document not read back, or a document
 whose text was not read back is `unverifiable`. A bare file name not found is
 a finding. Fenced code and absolute URLs are not followed. The risk tier is
-unchanged (prose is `low`) and the checks are not required checks.
+unchanged (prose is `low`) and the checks are not required checks. Only the
+delivery's lines are judged when the daemon's report has a diff for every
+write of a document: a reference on a line no diff added is left alone,
+unless it points into a document the delivery changed (`added_lines`, by the
+line's text, since successive edits shift numbers); a document with a write
+lacking a diff is judged whole (issue #782).
 
 Two more checks read what the loop observed for a delivery that writes
 documentation (`loop/docs_checks.py`):

@@ -32,6 +32,15 @@ when the listing was cut. A bare file name not found (``config.yaml``) is a
 finding only: it may be a file the reader is told to create. Absolute URLs
 are not followed: verification never touches the network.
 
+Only what the delivery wrote is judged (issue #782): when the daemon's
+report has a diff for every write of a document, a reference on a line the
+delivery did not add is left alone, unless it points into a document the
+delivery changed (a heading renamed there can break it). A line counts as
+added when its text is on a ``+`` line of one of those diffs: by content, not
+number, since successive edits shift line numbers. In sprint 6 an anchor on
+an untouched line into a document the delivery never read made the check
+``unverifiable``. A document with any write lacking a diff is judged whole.
+
 Pure: no database, no I/O.
 """
 
@@ -116,6 +125,36 @@ def read_back_texts(
     return texts, unread
 
 
+def added_lines(evidence: dict[str, Any]) -> dict[str, set[str]]:
+    """Per document whose every write carries the daemon's diff, the text of
+    the lines those diffs added (stripped); a document with a write lacking
+    a diff is left out, so it is judged whole."""
+    added: dict[str, set[str]] = {}
+    whole: set[str] = set()
+    for write in evidence.get("workspace_writes") or []:
+        if not isinstance(write, dict) or not isinstance(write.get("path"), str):
+            continue
+        path, diff = write["path"], write.get("diff")
+        if not isinstance(diff, str) or not diff:
+            whole.add(path)
+            continue
+        lines = added.setdefault(path, set())
+        for line in diff.split("\n"):
+            if line.startswith("+") and not line.startswith("+++"):
+                lines.add(line[1:].strip())
+    return {p: lines for p, lines in added.items() if p not in whole}
+
+
+def _judged(
+    document: str, number: int, lines: list[str], added: dict[str, set[str]]
+) -> bool:
+    """Whether the reference on line *number* of *document* is the delivery's."""
+    if document not in added:
+        return True
+    text = lines[number - 1].strip() if 0 < number <= len(lines) else ""
+    return text in added[document]
+
+
 def _listing(evidence: dict[str, Any]) -> tuple[set[str], bool] | None:
     listing = evidence.get("project_files")
     if isinstance(listing, dict) and isinstance(listing.get("files"), list):
@@ -159,23 +198,30 @@ def _resolve(document: str, target: str) -> str | None:
 
 
 def _links(
-    texts: dict[str, str], documents: list[str], tree: _Tree
+    texts: dict[str, str],
+    documents: list[str],
+    tree: _Tree,
+    added: dict[str, set[str]] | None = None,
 ) -> tuple[list[str], list[str], int]:
     broken: list[str] = []
     unchecked: list[str] = []
     count = 0
+    added = added or {}
     for document in documents:
+        lines = texts[document].split("\n")
         for line, target in markdown_refs.links(texts[document]):
             if _SCHEME.match(target) or target.startswith("//"):
                 continue  # An absolute URL: never followed.
-            count += 1
-            where = f"{document}:{line} → {target}"
             path_part, _, anchor = target.partition("#")
             path = (
                 _resolve(document, unquote(path_part.split("?", 1)[0]))
                 if path_part
                 else document  # "#anchor": this document.
             )
+            if path not in added and not _judged(document, line, lines, added):
+                continue  # Not the delivery's line, nor into a changed document.
+            count += 1
+            where = f"{document}:{line} → {target}"
             if path is None or _unlisted(path or ""):
                 unchecked.append(f"{where} (outside the listing)")
                 continue
@@ -203,16 +249,21 @@ def _is_path_token(token: str) -> bool:
 
 
 def _code_paths(
-    texts: dict[str, str], documents: list[str], tree: _Tree
+    texts: dict[str, str],
+    documents: list[str],
+    tree: _Tree,
+    added: dict[str, set[str]] | None = None,
 ) -> tuple[list[str], list[str], list[str], int]:
     broken: list[str] = []
     unchecked: list[str] = []
     findings: list[str] = []
     count = 0
+    added = added or {}
     for document in documents:
         folder = posixpath.dirname(document)
+        lines = texts[document].split("\n")
         for line, token in markdown_refs.code_spans(texts[document]):
-            if not _is_path_token(token):
+            if not _is_path_token(token) or not _judged(document, line, lines, added):
                 continue
             count += 1
             path = posixpath.normpath(token.rstrip("/"))
@@ -293,8 +344,11 @@ def checks(
         ]
     tree = _Tree(*listing, texts)
     not_read = [f"{p} (its text was not read back from disk)" for p in unread]
-    broken, unchecked, count = _links(texts, documents, tree)
-    paths_broken, paths_unchecked, findings, paths = _code_paths(texts, documents, tree)
+    added = added_lines(evidence)
+    broken, unchecked, count = _links(texts, documents, tree, added)
+    paths_broken, paths_unchecked, findings, paths = _code_paths(
+        texts, documents, tree, added
+    )
     return [
         _result(CHECK_LINKS, "link(s)", count, broken, not_read + unchecked, documents),
         _result(
