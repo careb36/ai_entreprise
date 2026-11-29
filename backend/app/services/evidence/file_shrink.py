@@ -44,7 +44,10 @@ nothing that calls the daemon, the loop, the tools or a producer.
 The ``check`` helper takes ``(evidence, session, run)``: the task's subject
 (exclusion by intent) and the paths its earlier versions created (exclusion by
 ownership) are read from the run's recorded evidence and the backlog item's
-title, never from the producer's claims.
+title, never from the producer's claims. When the run has no ``external_ref``
+or ``company_id`` (a benchmark, an unsaved run), the task context is empty:
+no file is released and none is created, so every whole-file rewrite is
+counted.
 """
 
 from __future__ import annotations
@@ -238,8 +241,12 @@ def _task_subject(session: Session, run: AgentRun) -> str | None:
     """The task's title+description for this run, read from the backlog item.
 
     ``shrunk_by_task`` reads the intent from this text: a file the task names
-    with an action verb (split/remove/shrink) is excluded from the flag.
+    with an action verb (split/remove/shrink) is excluded from the flag. A run
+    with no ``external_ref`` (a benchmark, an unsaved run) has no task context:
+    nothing is released.
     """
+    if run.external_ref is None:
+        return None
     row = session.exec(
         select(BacklogItem.title, BacklogItem.description).where(
             BacklogItem.external_ref == run.external_ref,
@@ -258,8 +265,12 @@ def _created_in_task(session: Session, run: AgentRun) -> set[str]:
     A file the task added itself never held the project's lines, so a later
     attempt rewriting it short loses only its own lines. A path an earlier
     attempt added and a later one modified stays the task's the whole way; an
-    empty ``previous_sha256`` counts as created too.
+    empty ``previous_sha256`` counts as created too. A run with no
+    ``company_id`` or ``external_ref`` has no earlier versions: nothing is
+    created.
     """
+    if run.company_id is None or run.external_ref is None:
+        return set()
     created: set[str] = set()
     earlier = session.exec(
         select(Verification.evidence)
