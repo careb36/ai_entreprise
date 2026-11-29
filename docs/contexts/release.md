@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
+- **Modules:** `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
 
 ## How it works
 
@@ -74,10 +74,17 @@ the daemon observed.
 ### A sprint's integration
 
 - `integration.py`: orders the task branches by dependency and integrates them
-  with real git on the daemon, stopping at the first conflict (its report
-  carries each conflicted file's base, ours and theirs; a resolution goes
-  through the daemon's verified `workspace.git.resolve`, #781). Running it again
-  only moves forward. One integration of a sprint runs at a time across
+  with real git on the daemon, as a queue (`integration_queue.py`, #781): a
+  branch that conflicts is skipped and the rest still merged, except the
+  branches that build on it (the request's `depends_on`, transitively); a
+  conflict the daemon resolves by rule (identical sides, union of changelog
+  fragments and JSON keys) is committed and kept in `details["resolved"]`.
+  The first conflict stays the row's `conflict` (its report carries each
+  conflicted file's base, ours and theirs; a resolution goes through the
+  daemon's verified `workspace.git.resolve`); every conflict is in
+  `details["conflicts"]` and the skipped branches in `details["skipped"]`
+  (task state `skipped`). Running it again only moves forward and picks the
+  skipped branches up. One integration of a sprint runs at a time across
   replicas, and the suite runs in a worktree pinned to the integrated commit.
   That worktree is under `.git/fabrique-worktrees/`; the sandbox mounts it at
   `/workspace`, and a host run says it ran under `.git`, where Vite and Vitest

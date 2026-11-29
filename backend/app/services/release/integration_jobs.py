@@ -151,7 +151,10 @@ async def resolve_and_retry(
 ) -> SprintIntegration | None:
     """While the integration stops at a conflict DevOps resolves and the daemon
     commits (``conflict_resolution``), integrate again; bounded by
-    ``conflict_resolution.MAX_PER_SPRINT``. The caller holds the sprint's lock."""
+    ``conflict_resolution.MAX_PER_SPRINT``. Each attempt resolves the first
+    conflict; integrating again merges the branches skipped because they build
+    on it, and the next conflict, if any, becomes the first (#781). The caller
+    holds the sprint's lock."""
     while row is not None and row.status == "conflict":
         note = await conflict_resolution.resolve(nats_client, engine, row.id)
         if not note or note.get("status") != "committed":

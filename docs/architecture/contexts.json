@@ -827,6 +827,9 @@
       "test_git_commit_autofix.py": [
         "workspace"
       ],
+      "test_git_auto_resolve.py": [
+        "workspace"
+      ],
       "test_git_resolve.py": [
         "workspace"
       ],
@@ -988,6 +991,9 @@
       ],
       "test_integration_flows.py": [
         "management"
+      ],
+      "test_integration_queue.py": [
+        "release"
       ],
       "test_integration_review.py": [
         "release"

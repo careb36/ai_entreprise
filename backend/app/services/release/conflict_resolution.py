@@ -1,7 +1,9 @@
 """A sprint conflict resolved by the DevOps agent, verified by the daemon (issue #781).
 
-When a sprint's integration stops at a conflict, the team's DevOps agent is
-asked to resolve it, region by region: for each conflict region of each
+When a sprint's integration records a conflict the daemon could not resolve
+by rule, the team's DevOps agent is asked to resolve the first one (the row's
+``conflict``; the others are in ``details["conflicts"]`` and come first in
+turn once it is merged), region by region: for each conflict region of each
 conflicted file it reads ours (what the sprint branch holds), the merge base
 and theirs (the task branch being merged), with a few lines around it, and
 answers with the text that region becomes, or refuses. Its answer is a claim.

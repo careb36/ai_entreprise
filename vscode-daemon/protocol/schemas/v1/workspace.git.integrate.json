@@ -27,6 +27,16 @@
         "base": {
           "type": "string"
         },
+        "depends_on": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "Each task branch and the branches it builds on (issue #781). A branch that conflicts is skipped and the rest still merged, except its dependents, transitively; an older daemon ignores it and stops at the first conflict."
+        },
         "forge_policy": {
           "type": "string",
           "enum": [
@@ -47,6 +57,34 @@
       "properties": {
         "ok": {
           "type": "boolean"
+        },
+        "conflict": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The first conflict, with its stages; null when every merge was made."
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Every conflict (issue #781); the first is conflict, the others without stages."
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Branches not merged because one they build on conflicted: branch, after (the conflicted branches)."
+        },
+        "resolved": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Conflicts resolved by rule and committed: branch, commit, files (path, method: identical, union-lines, union-json)."
         }
       },
       "required": [

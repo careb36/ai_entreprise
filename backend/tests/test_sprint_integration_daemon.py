@@ -84,16 +84,59 @@ def test_a_conflict_is_observed_with_its_files_and_the_merge_aborted(repo):
         },
     )
 
-    assert reply["ok"] is False
-    [first] = reply["merged"]
-    assert first["branch"] == "fabrique/task-1"
+    assert reply["ok"] is False and reply["complete"] is False
+    # The conflicted branch is skipped; the one after it is still merged (#781).
+    first, third = reply["merged"]
+    assert (first["branch"], third["branch"]) == ("fabrique/task-1", "fabrique/task-3")
     conflict = reply["conflict"]
     assert (conflict["branch"], conflict["files"]) == ("fabrique/task-2", ["app.py"])
     assert "<<<<<<<" in conflict["hunks"] and "x = 2" in conflict["hunks"]
-    assert reply["not_attempted"] == ["fabrique/task-3"]
+    assert reply["conflicts"] == [conflict] and reply["skipped"] == []
+    assert reply["not_attempted"] == [] and reply["test_worktree"] is None
     # The branch stays at the last clean merge, the worktree clean.
-    assert reply["commit"] == first["commit"]
+    assert reply["commit"] == third["commit"]
     assert git(Path(reply["worktree"]), "status", "--porcelain") == ""
+
+
+def test_the_dependents_of_a_conflicted_branch_are_skipped_and_reported(repo):
+    _deliver(repo, 1, {"app.py": "x = 1\n"})
+    _deliver(repo, 2, {"app.py": "x = 2\n"})
+    _deliver(repo, 3, {"c.py": "c = 3\n"}, ["fabrique/task-2"])
+    _deliver(repo, 4, {"d.py": "d = 4\n"})
+    _deliver(repo, 5, {"e.py": "e = 5\n"})
+    _deliver(repo, 6, {"app.py": "x = 6\n"})
+
+    reply = sprint_integration.integrate(
+        str(repo),
+        {
+            "branch": "fabrique/sprint-7",
+            "merge": [f"fabrique/task-{n}" for n in range(1, 7)],
+            # Task 4 builds on task 3, which builds on task 2: both wait for it.
+            "depends_on": {
+                "fabrique/task-3": ["fabrique/task-2"],
+                "fabrique/task-4": ["fabrique/task-3"],
+            },
+        },
+    )
+
+    assert [m["branch"] for m in reply["merged"]] == [
+        "fabrique/task-1",
+        "fabrique/task-5",
+    ]
+    assert reply["skipped"] == [
+        {"branch": "fabrique/task-3", "after": ["fabrique/task-2"]},
+        {"branch": "fabrique/task-4", "after": ["fabrique/task-2"]},
+    ]
+    # Every conflict is reported; the first carries the stages a resolver reads.
+    assert [c["branch"] for c in reply["conflicts"]] == [
+        "fabrique/task-2",
+        "fabrique/task-6",
+    ]
+    assert reply["conflict"] == reply["conflicts"][0]
+    assert reply["conflict"]["stages"] and reply["conflicts"][1]["stages"] is None
+    worktree = Path(reply["worktree"])
+    assert not (worktree / "d.py").exists() and (worktree / "e.py").exists()
+    assert git(worktree, "status", "--porcelain") == ""
 
 
 def test_only_a_sprint_branch_is_integrated(repo):

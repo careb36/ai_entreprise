@@ -12,7 +12,8 @@ under the company's forge policy, recorded on the row), and, with
 ``DELIVERY_TESTS_ENABLED``, runs the project's tests on the integrated worktree
 as a delivery's run (``delivery_checks.run_delivery_tests``); the backend never
 shells out. The answer is kept as a ``SprintIntegration`` (the merges, the first
-conflict's files and hunks, the test run); a conflict or a failing suite waits
+conflict's files and hunks, every conflict and the branches skipped after one,
+``integration_queue``, the test run); a conflict or a failing suite waits
 for a person (``GET /v1/inbox``); ``integration_publish.py`` publishes it.
 """
 
@@ -37,7 +38,7 @@ from services.loop import delivery_checks
 from services.planning.spec_planning import acceptance_summaries
 from services.platform import forge_policy_setting, locks
 from services.platform.agent_service import AgentService
-from services.release import integration_events
+from services.release import integration_events, integration_queue
 from services.workspace import workspace_daemon
 
 BRANCH_PREFIX = "fabrique/task-"
@@ -267,6 +268,8 @@ def integration_spec(
         "base": company.git_base_branch or "",
         # Dependencies first: a task's branch already holds the ones it built on.
         "merge": [t["branch"] for t in done],
+        # A conflicted branch's dependents are skipped, the rest still merged (#781).
+        "depends_on": integration_queue.depends_on(session, sprint_id),
         "forge_policy": forge_policy_setting.effective(session, company.id),
         # This attempt's own snapshot worktree on the daemon; a retry gets another.
         "attempt": secrets.token_hex(8),
@@ -344,37 +347,6 @@ def status_of(
     return "tests_passed" if exit_code == 0 else "untested"
 
 
-def _task_states(
-    context: dict[str, Any], reply: dict[str, Any], conflict: dict | None
-) -> list[dict[str, Any]]:
-    merged = {
-        m.get("branch"): m.get("commit")
-        for m in reply.get("merged") or []
-        if isinstance(m, dict)
-    }
-    state_of = {b: "merged" for b in merged}
-    for key, state in (
-        ("already_merged", "already_merged"),
-        ("missing", "missing"),
-        ("refused", "refused"),
-        ("not_attempted", "not_attempted"),
-    ):
-        state_of.update({b: state for b in reply.get(key) or [] if isinstance(b, str)})
-    if conflict:
-        state_of[conflict.get("branch")] = "conflict"
-    sources = reply.get("sources") if isinstance(reply.get("sources"), dict) else {}
-    return [
-        {
-            **task,
-            # Not named by the daemon: the request ended before it.
-            "state": state_of.get(task["branch"], "not_attempted"),
-            "source_commit": sources.get(task["branch"]),
-            "merge_commit": merged.get(task["branch"]),
-        }
-        for task in context["tasks"]
-    ]
-
-
 def record(
     session: Session,
     spec: dict[str, Any],
@@ -436,10 +408,11 @@ def record(
         "conflict": conflict,
         "test_run": test_run,
         "tested_commit": (test_run or {}).get("commit"),
-        "tasks": _task_states(context, reply, conflict),
+        "tasks": integration_queue.task_states(context, reply),
         "forge_policy": reply.get("forge_policy") or spec.get("forge_policy"),
         # Where the base stood against its remote (git_base): an observation.
         "details": details
+        | integration_queue.details(reply, task_of)
         | {"left_out": context["left_out"]}
         | {k: reply[k] for k in ("base_status", "base_merge") if reply.get(k)},
     }

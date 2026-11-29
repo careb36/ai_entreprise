@@ -1,6 +1,6 @@
 # Merge conflict resolution (issue #781)
 
-A sprint's integration (`services/release/integration.py`) stops at the first
+A sprint's integration (`services/release/integration.py`) used to stop at the first
 task branch git cannot merge on its own. Until now a person resolved every
 conflict. In sprint 5 a hand resolution with `git checkout --ours` took one
 side's whole file and silently dropped another task's change that had merged
@@ -29,6 +29,36 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    person, with what happened in `details["resolutions"]`. After a commit the
    integration runs again, the whole suite included. A pull request still
    needs a person to merge.
+
+5. **A queue, not a stop (point 6).** A branch that conflicts is aborted and
+   skipped, and the branches after it are still merged, except those that
+   build on it: the backend sends each branch's dependencies (`depends_on`,
+   from the backlog, `services/release/integration_queue.py`) and the daemon
+   skips their dependents transitively (`skipped`). Always a merge, never a
+   rebase. Passes repeat while one merges something, so every conflict
+   report describes the branch as it ends, and a resolution of the first
+   applies to it. Every conflict is reported (`conflicts`; the first stays
+   `conflict`, the one DevOps resolves) and kept in `details["conflicts"]`;
+   the status stays `conflict` while any branch conflicts. After a committed
+   resolution, integrating again merges the skipped branches, and the next
+   conflict becomes the first.
+6. **Deterministic resolvers before the agent (point 2).** Before a conflict
+   is reported, `vscode-daemon/git_auto_resolve.py` tries: `identical` (every
+   region the same on both sides); `union-lines` (a file under `changelog.d/`
+   whose sides only added lines: ours, then what theirs added);
+   `union-json` (a JSON file whose sides merge key by key: a key added,
+   changed or removed on one side only, a list both sides only appended to;
+   a key changed differently on both sides is a real conflict). The JSON text
+   keeps the file's layout (each region becomes our lines plus theirs' new
+   entries, commas put right) and must parse, without duplicate keys, to
+   exactly the merged document; a file both sides wrote as `json.dumps`
+   writes it may be written again that way. This covers the i18n catalogues
+   and `contexts.json`. All or nothing per merge: only when every conflicted
+   file resolves and passes the checks of point 3 (in JSON a trailing comma
+   is not compared, the file must parse) is the merge committed, "Conflicts
+   resolved by La Fabrique (deterministic: union-json …)"; it is recorded in
+   `details["resolved"]` (per merge, each file and its method). No new
+   dependency (no Mergiraf); `git rerere` is not used.
 
 At most three resolutions are attempted per sprint
 (`conflict_resolution.MAX_PER_SPRINT`).
@@ -91,9 +121,11 @@ prevents textual conflicts only).
 
 ## Not built
 
-- Deterministic resolvers for known shapes (lock files, changelog lists,
-  generated files) before the agent is asked (#781 point 2).
+- Deterministic resolvers for other shapes: lock files, generated files,
+  `git rerere`, a structured (AST) merge (point 2 covers identical sides,
+  changelog fragments and JSON keys only).
 - Giving a file to one task instead of ordering the tasks, and rebasing (by
   merge) the later task on the earlier one's branch on purpose when an
   overlap is observed: today the overlap is only recorded (point 1).
-- A queue that merges tasks as they finish (point 6).
+- Merging each task as it finishes rather than when the sprint closes (the
+  queue of point 6 runs at integration).

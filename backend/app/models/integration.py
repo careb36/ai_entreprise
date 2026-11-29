@@ -67,7 +67,8 @@ class SprintIntegration(SQLModel, table=True):
     # source_commit, merge_commit, run_id, verification_id}. The request's
     # description is built from these, never from a run recorded later.
     tasks: list | None = Field(default=None, sa_column=Column(JSON))
-    # already_merged, missing, refused, not_attempted, left_out (tasks not done).
+    # already_merged, missing, refused, not_attempted, left_out (tasks not done);
+    # conflicts, skipped, resolved (the queue and its deterministic resolutions, #781).
     details: dict | None = Field(default=None, sa_column=Column(JSON))
     publication: dict | None = Field(default=None, sa_column=Column(JSON))
     # The company's forge policy this integration ran under (issue #727,

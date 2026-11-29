@@ -57,6 +57,7 @@ STATE_LABELS = {
     "missing": "No branch",
     "refused": "Not a task branch",
     "not_attempted": "Not attempted",
+    "skipped": "Skipped: builds on a conflicted task",
 }
 
 

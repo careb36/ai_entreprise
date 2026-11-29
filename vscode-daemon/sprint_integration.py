@@ -12,12 +12,18 @@ order the backend names (their dependencies first). The person's checkout,
 index and branch are never touched; nothing is pushed.
 
 The answer is what git observed: the merges made, the branches already in
-or missing, and, at the first merge git could not make on its own, the
-conflicted files and the conflict hunks as git printed them. That merge is
-aborted, the branches after it are not attempted (one may build on the
-conflicted one), and the branch stays at the last clean merge. Running the
-same request again picks up where it stopped: a branch already merged is
-skipped, so a published integration branch only ever moves forward.
+or missing, and every merge git could not make on its own, with the
+conflicted files and the conflict hunks as git printed them (issue #781).
+Before a conflict is reported, the deterministic resolvers try it
+(``git_auto_resolve``: identical sides, union of changelog fragments and of
+JSON keys); a merge they resolve whole is committed and named in
+``resolved``. A conflicted merge is aborted and skipped, and the branches
+after it are still merged, except those that build on it (the request's
+``depends_on``, transitively: ``skipped``); always a merge, never a rebase.
+``conflict`` is the first conflict, with the stages a resolver reads, and
+``conflicts`` every one. Running the same request again picks up where it
+stopped: a branch already merged is skipped, so a published integration
+branch only ever moves forward.
 
 ``sources`` names the commit each task branch pointed at when it was read
 (once: that commit is the one checked and merged),
@@ -37,6 +43,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 import forge_gate
+import git_auto_resolve
 import git_base
 import git_resolve
 from git_workspace import GitError, merge_one, run_git, valid_branch, worktree_for
@@ -45,6 +52,8 @@ SPRINT_BRANCH_PREFIX = "fabrique/sprint-"
 TASK_BRANCH_PREFIX = "fabrique/task-"
 # The conflict hunks a person reads to decide; the files are always listed in full.
 MAX_HUNKS_CHARS = 20_000
+# The hunks of each conflict after the first, which a resolver reads only once it is first.
+MAX_OTHER_HUNKS_CHARS = 4_000
 MAX_BRANCHES = 200
 # Detached worktrees kept per sprint branch, the newest first.
 KEEP_SNAPSHOTS = 3
@@ -143,19 +152,85 @@ def _head(worktree: Path) -> str:
     return run_git(["rev-parse", "HEAD"], worktree).stdout.strip()
 
 
-def _conflict(worktree: Path, ref: str, result) -> Dict[str, Any]:
+def _conflict(worktree: Path, ref: str, result, full: bool = True) -> Dict[str, Any]:
+    """What git observed at a merge it could not make; *full* adds each file's stages."""
     files = [f for f in run_git(["diff", "--name-only", "--diff-filter=U"], worktree, check=False).stdout.splitlines() if f]
     hunks = run_git(["diff"], worktree, check=False).stdout if files else ""
+    limit = MAX_HUNKS_CHARS if full else MAX_OTHER_HUNKS_CHARS
     return {
         "branch": ref,
         "files": files,
-        "hunks": hunks[:MAX_HUNKS_CHARS],
-        "hunks_truncated": len(hunks) > MAX_HUNKS_CHARS,
+        "hunks": hunks[:limit],
+        "hunks_truncated": len(hunks) > limit,
         # Base, ours and theirs of each file: what a resolver reads (git_resolve, #781).
-        "stages": git_resolve.conflict_stages(worktree, files),
+        "stages": git_resolve.conflict_stages(worktree, files) if full else None,
         # git's own words: a conflict, or another reason it refused (an untracked file in the way).
         "message": ((result.stderr or "") + (result.stdout or "")).strip()[-2000:],
     }
+
+
+def _merge(worktree: Path, tip: str, ref: str, branch: str, full: bool):
+    """``(commit, resolved, conflict)``: the merge of *tip* made by git or by a
+    deterministic resolver (``git_auto_resolve``), or the conflict, aborted."""
+    result = merge_one(worktree, tip, f"Merge {ref} into {branch}")
+    if result.returncode == 0:
+        return _head(worktree), None, None
+    report = _conflict(worktree, ref, result, full)
+    resolved = git_auto_resolve.resolve_merge(worktree, ref, branch)
+    if resolved:
+        return _head(worktree), resolved, None
+    run_git(["merge", "--abort"], worktree, check=False)
+    return None, None, report
+
+
+def _depends(spec: Dict[str, Any]) -> Dict[str, set]:
+    """Each branch's dependencies, transitively, from the request's ``depends_on``."""
+    direct = spec.get("depends_on") if isinstance(spec.get("depends_on"), dict) else {}
+    graph = {str(k): {str(d) for d in v} for k, v in direct.items() if isinstance(v, list)}
+    closed: Dict[str, set] = {}
+    for start in graph:
+        seen, todo = set(), list(graph[start])
+        while todo:
+            dep = todo.pop()
+            if dep not in seen and dep != start:
+                seen.add(dep)
+                todo.extend(graph.get(dep, ()))
+        closed[start] = seen
+    return closed
+
+
+def _queue(worktree: Path, branch: str, todo: list, depends: Dict[str, set]):
+    """Merge each ``(ref, tip)`` of *todo*; a conflicted branch is skipped and
+    the next ones still merged, except its dependents (``skipped``).
+
+    Passes repeat while one merges something: a dependent skipped before is
+    tried once what it builds on is in. The last pass merged nothing, so its
+    conflict reports are against the branch as it stands (the first carries
+    the stages a resolver reads)."""
+    merged, resolved, conflicts, skipped = [], [], [], []
+    while todo:
+        blocked: Dict[str, list] = {}
+        conflicts, skipped, still = [], [], []
+        for ref, tip in todo:
+            after = sorted({root for dep in depends.get(ref, ()) for root in blocked.get(dep, ())})
+            if after:
+                blocked[ref] = after
+                skipped.append({"branch": ref, "after": after})
+                still.append((ref, tip))
+                continue
+            commit, how, report = _merge(worktree, tip, ref, branch, full=not conflicts)
+            if report is not None:
+                blocked[ref] = [ref]
+                conflicts.append(report)
+                still.append((ref, tip))
+                continue
+            merged.append({"branch": ref, "source": tip, "commit": commit, **({"resolved": how} if how else {})})
+            if how:
+                resolved.append({"branch": ref, "commit": commit, "files": how})
+        if len(still) == len(todo):
+            break
+        todo = still
+    return merged, resolved, conflicts, skipped
 
 
 def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
@@ -163,8 +238,8 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
 
     *spec*: ``branch`` (``fabrique/sprint-<id>``), ``base`` (where it starts
     when it does not exist yet: a branch or a commit; empty for what the
-    repository has checked out) and ``merge`` (the task branches in the order
-    to merge them).
+    repository has checked out), ``merge`` (the task branches in the order
+    to merge them) and ``depends_on`` (branch -> the branches it builds on).
     """
     branch = str(spec.get("branch") or "")
     if not (valid_branch(branch) and branch.startswith(SPRINT_BRANCH_PREFIX)):
@@ -180,40 +255,41 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
     base_commit, base_status = git_base.start_point(root, base, policy)
     worktree = worktree_for(root, branch, base_commit)
     start = _head(worktree)
-    merged, already, missing, refused = [], [], [], []
+    already, missing, refused = [], [], []
+    merged, resolved, conflicts, skipped = [], [], [], []
     sources: Dict[str, str] = {}
-    conflict, base_merge = None, None
+    base_merge = None
     not_attempted: list = []
     if run_git(["merge-base", "--is-ancestor", base_commit, "HEAD"], worktree, check=False).returncode != 0:
         # A branch started earlier lacks what the base gained since: merged in
         # first, as a pull request's "update branch" does, so it only moves forward.
         ref = str(base_status.get("started_from") or base)
-        result = merge_one(worktree, base_commit, f"Merge {ref} into {branch}")
-        if result.returncode != 0:
-            conflict = _conflict(worktree, ref, result)
-            run_git(["merge", "--abort"], worktree, check=False)
+        commit, how, report = _merge(worktree, base_commit, ref, branch, full=True)
+        if report is not None:
+            # Every task branch builds on the base: none is attempted.
+            conflicts.append(report)
             not_attempted, refs = list(refs), []
         else:
-            base_merge = {"branch": ref, "source": base_commit, "commit": _head(worktree)}
-    for index, ref in enumerate(refs):
+            base_merge = {"branch": ref, "source": base_commit, "commit": commit, **({"resolved": how} if how else {})}
+            if how:
+                resolved.append({"branch": ref, "commit": commit, "files": how})
+    todo = []
+    for ref in refs:
         state, tip = _resolve(root, worktree, ref)
         if state == "skip":
             refused.append(ref)
-            continue
-        if state == "missing":
+        elif state == "missing":
             missing.append(ref)
-            continue
-        sources[ref] = tip
-        if state == "already":
-            already.append(ref)
-            continue
-        result = merge_one(worktree, tip, f"Merge {ref} into {branch}")
-        if result.returncode != 0:
-            conflict = _conflict(worktree, ref, result)
-            run_git(["merge", "--abort"], worktree, check=False)
-            not_attempted = refs[index + 1 :]
-            break
-        merged.append({"branch": ref, "source": sources[ref], "commit": _head(worktree)})
+        else:
+            sources[ref] = tip
+            if state == "already":
+                already.append(ref)
+            else:
+                todo.append((ref, tip))
+    if todo:
+        merged, done, conflicts, skipped = _queue(worktree, branch, todo, _depends(spec))
+        resolved += done
+    conflict = conflicts[0] if conflicts else None
     commit = _head(worktree)
     return {
         "ok": conflict is None,
@@ -232,7 +308,13 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
         "already_merged": already,
         "missing": missing,
         "refused": refused,
+        # The first conflict (with its stages), and every one (issue #781).
         "conflict": conflict,
+        "conflicts": conflicts,
+        # Branches left out because one they build on stopped at a conflict.
+        "skipped": skipped,
+        # Conflicts resolved by rule and committed (git_auto_resolve): per merge, each file's method.
+        "resolved": resolved,
         "not_attempted": not_attempted,
         # Where the base stood here and at its remote, and its merge into an older branch.
         "base_status": base_status,
