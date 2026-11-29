@@ -132,8 +132,11 @@ def born_in_task(session: Session, run: AgentRun) -> Counter[str]:
     Read from the evidence recorded for those versions (the daemon's diffs,
     never the producer's account). A name an earlier attempt removed as often
     as it added is not counted, so a test of the project that an attempt
-    deleted and wrote back stays the project's.
+    deleted and wrote back stays the project's. A run with no ``company_id``
+    or ``external_ref`` has no earlier versions: nothing was born in the task.
     """
+    if run.company_id is None or run.external_ref is None:
+        return Counter()
     earlier = session.exec(
         select(Verification.evidence)
         .join(AgentRun, Verification.agent_run_id == AgentRun.id)
