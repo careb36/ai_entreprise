@@ -67,3 +67,23 @@ def test_what_the_task_asks_for_or_moves_is_in_scope():
         )
         is None
     )
+
+
+def test_the_verifier_gets_the_check_and_a_scope_hold(monkeypatch):
+    from collections import Counter
+
+    from services.evidence import file_loss, file_shrink, tests_removed
+
+    class _Run:
+        external_ref = None
+        company_id = None
+
+    monkeypatch.setattr(tests_removed, "born_in_task", lambda *a: Counter())
+    monkeypatch.setattr(file_shrink, "task_subject", lambda *a: TASK)
+    evidence = {"workspace_writes": [_write("src/index.css", RBC)]}
+    checks, holds = file_loss.checks_and_holds(None, _Run(), evidence)
+    assert out_of_scope.CHECK_NAME in {c["name"] for c in checks}
+    assert (
+        "deletions the task does not mention: src/index.css (-48)",
+        "scope",
+    ) in holds

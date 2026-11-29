@@ -818,6 +818,9 @@
       "test_git_resolve.py": [
         "workspace"
       ],
+      "test_out_of_scope.py": [
+        "evidence"
+      ],
       "test_outbox_replay.py": [
         "integrations"
       ],
