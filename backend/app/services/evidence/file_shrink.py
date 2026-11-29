@@ -41,10 +41,10 @@ It imports only the contracts config (the daemon's diff parsing helpers it
 shares with ``tests_removed``) and the platform context (the risk tier), and
 nothing that calls the daemon, the loop, the tools or a producer.
 
-The ``check`` helper takes ``(evidence, session, run)``: the task's subject
-(exclusion by intent) and the paths its earlier versions created (exclusion by
-ownership) are read from the run's recorded evidence and the backlog item's
-title, never from the producer's claims. When the run has no ``external_ref``
+``task_context(session, run)`` reads what ``check`` excludes: the task's
+subject (exclusion by intent) and the paths its earlier versions created
+(exclusion by ownership), from the run's recorded evidence and the backlog
+item's text, never from the producer's claims. When the run has no ``external_ref``
 or ``company_id`` (a benchmark, an unsaved run), the task context is empty:
 no file is released and none is created, so every whole-file rewrite is
 counted.
@@ -64,6 +64,8 @@ from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 
 CHECK_NAME = "file_shrink"
 HOLD_AREA = "files"
+# The worker's runs name their task ``task-<backlog item id>`` (``touched``).
+TASK_REF = "task-"
 
 # The two limits of one rule: a loss past both is held for a person.
 SHRINK_RATIO = 0.30
@@ -245,21 +247,24 @@ def _task_subject(session: Session, run: AgentRun) -> str | None:
     with no ``external_ref`` (a benchmark, an unsaved run) has no task context:
     nothing is released.
     """
-    if run.external_ref is None:
+    ref = run.external_ref or ""
+    if not ref.startswith(TASK_REF) or not ref[len(TASK_REF) :].isdigit():
         return None
-    row = session.exec(
-        select(BacklogItem.title, BacklogItem.description).where(
-            BacklogItem.external_ref == run.external_ref,
-        )
-    ).first()
-    if row is None:
+    item = session.get(BacklogItem, int(ref[len(TASK_REF) :]))
+    if item is None:
         return None
-    title, description = row
+    title, description = item.title, item.description
     parts = [p for p in (title, description) if isinstance(p, str) and p]
     return " ".join(parts) if parts else None
 
 
-def _created_in_task(session: Session, run: AgentRun) -> set[str]:
+def task_context(session: Session, run: AgentRun) -> tuple[set[str], set[str]]:
+    """``(released, created)`` for ``check``: the files the task's text asks
+    to lose lines from and the paths its earlier versions created."""
+    return shrunk_by_task(_task_subject(session, run)), created_in_task(session, run)
+
+
+def created_in_task(session: Session, run: AgentRun) -> set[str]:
     """The paths the earlier versions of *run* created, read from their evidence.
 
     A file the task added itself never held the project's lines, so a later
@@ -322,16 +327,15 @@ def _is_shrink(counts: tuple[int, int]) -> bool:
 
 def check(
     evidence: dict[str, Any] | None,
-    session: Session,
-    run: AgentRun,
+    released: set[str] | None = None,
+    created: set[str] | None = None,
 ) -> dict[str, Any] | None:
     """The whole-file writes that removed most of a file the delivery did not create.
 
-    Reads the task's subject (``shrunk_by_task``) and the paths its earlier
-    versions created (``_created_in_task``) from the session and the run;
-    both only ever narrow the flag and come from recorded evidence and the
-    backlog item's text, never from the producer's claims. ``None`` when the
-    daemon reported no whole-file rewrite of an existing file.
+    ``released`` are the files the task asks to lose lines from and
+    ``created`` the files the task added earlier in the run (``task_context``
+    reads both); both only ever narrow the flag. ``None`` when the daemon
+    reported no whole-file rewrite of an existing file.
 
     A rewrite of an existing file with no diff to count is ``unverifiable`` and
     named; a shrink past both limits refutes with the shrinks in ``shrinks``
@@ -342,8 +346,8 @@ def check(
     writes = (evidence or {}).get("workspace_writes")
     if not isinstance(writes, list):
         return None
-    released = shrunk_by_task(_task_subject(session, run))
-    created = _created_in_task(session, run)
+    released = released or set()
+    created = created or set()
     edited = edit_tool_paths(evidence)
 
     rewrites = [w for w in writes if isinstance(w, dict) and _is_whole_file_rewrite(w)]
@@ -443,7 +447,9 @@ __all__ = [
     "SHRINK_MIN_LINES",
     "SHRINK_RATIO",
     "check",
+    "created_in_task",
     "edit_tool_paths",
     "hold_reason",
     "shrunk_by_task",
+    "task_context",
 ]

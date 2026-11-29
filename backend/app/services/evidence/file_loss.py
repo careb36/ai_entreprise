@@ -36,7 +36,7 @@ def checks_and_holds(
     so a shrink holds with area ``files`` and a lost test with area ``tests``.
     """
     lost_tests = tests_removed.check(evidence, tests_removed.born_in_task(session, run))
-    shrunk_files = file_shrink.check(evidence, session, run)
+    shrunk_files = file_shrink.check(evidence, *file_shrink.task_context(session, run))
 
     checks = [c for c in (lost_tests, shrunk_files) if c]
     holds: list[tuple[str, str]] = []
