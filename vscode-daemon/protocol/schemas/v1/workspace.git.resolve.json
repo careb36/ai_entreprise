@@ -35,11 +35,17 @@
               },
               "content": {
                 "type": "string"
+              },
+              "regions": {
+                "type": "array",
+                "maxItems": 40,
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
-              "path",
-              "content"
+              "path"
             ]
           }
         },

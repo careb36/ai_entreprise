@@ -27,7 +27,7 @@ from models.integration import SprintIntegration
 from sqlmodel import Session, select
 
 from services.platform import hooks
-from services.release import auto_publish, integration
+from services.release import auto_publish, conflict_resolution, integration
 from services.release.integration import (
     IntegrationRefused,
     _audit,
@@ -117,7 +117,7 @@ async def _after_close(nats_client: Any, engine: Any, sprint_id: int) -> bool:
                 return False
             session.expunge(job)
         try:
-            await attempt(
+            row = await attempt(
                 nats_client,
                 engine,
                 sprint_id,
@@ -125,6 +125,7 @@ async def _after_close(nats_client: Any, engine: Any, sprint_id: int) -> bool:
                 requested_by="task_worker",
                 job=job,
             )
+            await resolve_and_retry(nats_client, engine, sprint_id, row)
         except IntegrationRefused as refused:
             _hold(engine, job.id, "error", refused.detail)
         except workspace_daemon.DaemonUnavailable as exc:
@@ -143,6 +144,26 @@ async def _after_close(nats_client: Any, engine: Any, sprint_id: int) -> bool:
     except Exception as exc:  # noqa: BLE001 - Publishing never holds an integration back.
         logger.warning("Draft request of sprint %s failed: %s", sprint_id, exc)
     return True
+
+
+async def resolve_and_retry(
+    nats_client: Any, engine: Any, sprint_id: int, row: SprintIntegration | None
+) -> SprintIntegration | None:
+    """While the integration stops at a conflict DevOps resolves and the daemon
+    commits (``conflict_resolution``), integrate again; bounded by
+    ``conflict_resolution.MAX_PER_SPRINT``. The caller holds the sprint's lock."""
+    while row is not None and row.status == "conflict":
+        note = await conflict_resolution.resolve(nats_client, engine, row.id)
+        if not note or note.get("status") != "committed":
+            break
+        row = await attempt(
+            nats_client,
+            engine,
+            sprint_id,
+            trigger="sprint_closed",
+            requested_by=conflict_resolution.REQUESTED_BY,
+        )
+    return row
 
 
 def schedule_after_close(nats_client: Any, engine: Any, sprint_id: int) -> None:

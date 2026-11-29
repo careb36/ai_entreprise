@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `auto_publish`, `base_sync`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
+- **Modules:** `auto_publish`, `base_sync`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
 
 ## How it works
 
@@ -82,7 +82,17 @@ the daemon observed.
   That worktree is under `.git/fabrique-worktrees/`; the sandbox mounts it at
   `/workspace`, and a host run says it ran under `.git`, where Vite and Vitest
   refuse the project's files (issue #782, [workspace](workspace.md)).
-- `integration_jobs.py`: the job that survives a restart; `retry_loop` retries
+- `conflict_resolution.py`: when an integration stops at a conflict, asks the
+  DevOps agent for the text of each conflict region (or a refusal) and hands
+  it to the daemon's `workspace.git.resolve`, which commits only when no
+  marker is left, each file parses and both sides' added lines are kept.
+  Each attempt is kept in `details["resolutions"]` (the daemon's report as
+  `observed`); anything but a commit leaves the conflict to a person. At most
+  `MAX_PER_SPRINT` attempts per sprint. Design and threat model:
+  [`design/merge-conflict-resolution.md`](../design/merge-conflict-resolution.md).
+- `integration_jobs.py`: the job that survives a restart; after a closed
+  sprint's integration, `resolve_and_retry` integrates again while DevOps's
+  resolution is committed; `retry_loop` retries
   `pending` integrations.
 - `integration_publish.py`: publishes the integration as one request, pinned to
   its commit and refused when the remote base has commits the branch lacks.

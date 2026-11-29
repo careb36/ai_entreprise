@@ -130,3 +130,42 @@ def test_only_the_conflicted_files_and_only_a_sprint_branch(repo):
     assert any("git merged on its own" in p for p in result["problems"])
     with pytest.raises(git_workspace.GitError, match="not a sprint branch"):
         git_resolve.resolve(str(repo), "main", "fabrique/task-2", [], "t")
+
+
+def test_a_resolver_answers_region_by_region_and_the_rest_is_gits_merge(repo):
+    reply = _conflicted(repo)
+    (stage,) = reply["conflict"]["stages"]
+    (region,) = stage["regions"]
+    assert (region["ours"], region["base"], region["theirs"]) == (
+        "side = True\n",
+        "",
+        "wide = True\n",
+    )
+    assert region["before"].endswith("body")
+    result = git_resolve.resolve(
+        str(repo),
+        "fabrique/sprint-9",
+        "fabrique/task-2",
+        [{"path": "page.py", "regions": ["side = True\nwide = True"]}],
+        "DevOps",
+    )
+    assert result["ok"] is True, result
+    text = (Path(reply["worktree"]) / "page.py").read_text()
+    # Task 1's clean hunk (max-w-3xl) is git's, untouched by the resolver.
+    assert (
+        text
+        == "header\nloading = 'max-w-3xl'\nbody\nside = True\nwide = True\nfooter\n"
+    )
+
+
+def test_regions_that_do_not_match_the_conflicts_are_refused(repo):
+    _conflicted(repo)
+    result = git_resolve.resolve(
+        str(repo),
+        "fabrique/sprint-9",
+        "fabrique/task-2",
+        [{"path": "page.py", "regions": ["a\n", "b\n"]}],
+        "t",
+    )
+    assert result["ok"] is False and result["commit"] is None
+    assert any("do not match" in p for p in result["problems"])

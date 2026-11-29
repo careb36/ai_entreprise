@@ -703,6 +703,9 @@
         "planning",
         "workspace"
       ],
+      "test_conflict_resolution.py": [
+        "release"
+      ],
       "test_console_producers_command.py": [
         "loop"
       ],
