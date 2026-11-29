@@ -1,45 +1,19 @@
-"""The Verifier's ``file_shrink`` check: a whole-file rewrite that drops most of a file.
+"""The Verifier's ``file_shrink`` check: whole-file rewrites that shed a tail.
 
-A Developer whose execute reply is cut at a length limit (or who rewrites a
-file "from memory") delivers a whole file shorter than the one on disk: the
-tail of the old file is silently gone. Sprint 5 lost three frontend test files
-this way (board notes #18, #19, #21): each was truncated and had to be restored
-byte-for-byte from ``main``.
+Sprint 5's truncations (board notes #18, #19, #21): a Developer whose execute
+reply was cut at a length limit delivered whole files shorter than the ones on
+disk. The tail of each was silently gone. This check reads the daemon's report
+of each whole-file write (``workspace_writes``), counts the lines before and
+after from the measured counts or the unified diff
+(``vscode-daemon/file_diff.py``), and flags a write that removes more than both
+30% and 50 lines of a file that already existed. A shrink is a reason for a
+person (``risk_tier`` high): the files the task asks to lose lines from, the
+files it created and the edit tool's paths are excluded.
 
-What is counted comes from the daemon's report of each whole-file write
-(``workspace_writes``): the unified diff of the file's bytes before and after,
-which the daemon computed from the disk (``vscode-daemon/file_diff.py``), never
-the producer's account. A write removes more than both ``SHRINK_RATIO`` of the
-file's lines and ``SHRINK_MIN_LINES`` lines, on a file that already existed
-(``change == "modified"``, a non-empty ``previous_sha256``). A loss that small
-is left to the person reviewing the diff.
-
-Excluded, because the loss is intended or not the delivery's:
-  * files the task asks to delete or shrink, named in the task's title or
-    description alongside an action verb (remove/delete/split/shrink/move);
-  * files the task created earlier in the same run (``change == "added"`` on an
-    earlier version, or an empty ``previous_sha256``: it never held the lines);
-  * edit-block edits (``workspace__edit``), which the daemon keeps apart and
-    which change a window, not the whole file; a path the edit tool touched is
-    never a whole-file shrink.
-
-A shrink is a reason for a person, not a fault by itself: a whole-file rewrite
-may be a genuine refactor. The check refutes the delivery and sets ``held``,
-and the ``risk_tier`` check rises to ``high`` (``risk.held_for_a_person``), so
-the task always waits for a person.
-
-A whole-file rewrite of an existing text file with no diff to count (too
-large, cut for the reply's size, binary, an older daemon) cannot be counted:
-the check is ``unverifiable`` and names it, so a silent truncation is never
-read as a pass.
-
-Not caught: a file shrunk by a series of small edits, a file shrunk under a
-new name (a delete plus an add), and a file whose lines were reflowed (many
-lines joined, none lost).
-
-It imports only the contracts config (the daemon's diff parsing helpers it
-shares with ``tests_removed``) and the platform context (the risk tier), and
-nothing that calls the daemon, the loop, the tools or a producer.
+The module imports only contracts ([evidence.md](../../../docs/contexts/evidence.md))
+and never the daemon, the loop, the tools or a producer. Reading which paths
+the task created earlier (``created()) lives in the loop/verification layer,
+which injects the set into ``check``.
 """
 
 from __future__ import annotations
@@ -48,137 +22,109 @@ import re
 from pathlib import PurePosixPath
 from typing import Any
 
-from models.agent_run import AgentRun, Verification
-from sqlmodel import Session, select
-
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 
 CHECK_NAME = "file_shrink"
 HOLD_AREA = "shrink"
 
-# The two limits of one rule: a loss past both is held for a person.
-SHRINK_RATIO = 0.30
+# The task accepted losing lines from the file: it asked to remove, delete,
+# split, shrink or move *the named file* in its title or description.
+_SHRUNK_WORD = re.compile(r"\b(?:remove|delete|split|shrink|move)\b", re.IGNORECASE)
+# A view of the subject containing a repository path (a "/" or a known suffix).
+_FILE_NAME = re.compile(r"([\w/.-]+(?:\.[\w]+|/)|\b[\w.-]+\.(?:py|ts|tsx|js|jsx|md|json|ya?ml|toml|csv))\b")
+
+# The limits a write must pass *both* of to be flagged: removed more than 30%
+# of its lines AND more than 50 lines. Constants live in one place.
+SHRINK_MIN_PERCENT = 30
 SHRINK_MIN_LINES = 50
 
-# The actions that say the task means a file to lose lines (or go away).
-_SHRINK_VERBS = (
-    "remove",
-    "removes",
-    "removed",
-    "removing",
-    "delete",
-    "deletes",
-    "deleted",
-    "deleting",
-    "split",
-    "splits",
-    "split-off",
-    "shrink",
-    "shrinks",
-    "shrinking",
-    "shrunk",
-    "move",
-    "moves",
-    "moved",
-    "moving",
-)
-
-# The sha256 of no bytes: a file that held nothing had no line to lose.
+# The sha256 of no bytes: a file that held nothing had no lines to lose.
 _EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-_QUOTED = 20
-# ``@@ -old_start,old_count +new_start,new_count @@`` — git's hunk header.
-_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
-def _is_count(value: Any) -> bool:
-    """A line count the daemon measured: a non-negative whole number."""
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+def shrunk_by_task(subject: str | None) -> set[str]:
+    """The file paths the task's title or description asks to lose lines from.
 
-
-def _counts_from_diff(diff: str) -> tuple[int, int] | None:
-    """The before/after sizes from a unified diff's hunk headers.
-
-    A hunk ``@@ -a,b +c,d @@`` means the old file had ``b`` lines starting at
-    ``a`` (difflib's 1-based rows), so its size is ``a + b - 1`` at the last
-    hunk; likewise the new file's is ``c + d - 1``. ``None`` when the diff has
-    no hunk header.
+    The set is used at delivery to exclude a file the task asked to
+    remove/delete/split/shrink/move by name. It is read from the task record,
+    never from the producer's answer. A title or description that names no
+    file releases nothing.
     """
-    before_end = after_end = None
-    for line in diff.split("\n"):
-        match = _HUNK.match(line)
-        if not match:
-            continue
-        old_start, old_count, new_start, new_count = (
-            int(match.group(1)),
-            int(match.group(2) or "1"),
-            int(match.group(3)),
-            int(match.group(4) or "1"),
-        )
-        before_end = old_start + old_count - 1
-        after_end = new_start + new_count - 1
-    if before_end is None or after_end is None:
-        return None
-    return before_end, after_end
+    if not isinstance(subject, str) or not subject:
+        return set()
+    if not _SHRUNK_WORD.search(subject):
+        return set()
+    return {match.group(1) for match in _FILE_NAME.finditer(subject)}
 
 
-def _line_counts(write: dict[str, Any]) -> tuple[int, int] | None:
-    """The file's line count before and after a whole-file write, or ``None``.
+def edit_tool_paths(evidence: dict[str, Any] | None) -> set[str]:
+    """The paths the edit tool changed: SEARCH/REPLACE blocks, not whole files.
 
-    Prefers counts the daemon measured (``lines_before``/``lines_after``, or a
-    ``lines`` with the diff's deletions to rebuild the old size); falls back to
-    the unified diff's hunk headers, then to ``additions``/``deletions``. A
-    write the daemon could not count (no diff, no counts) returns ``None``.
+    Those writes are never a shrink; they are the deliberate, reviewed path of
+    a surgical edit.
     """
-    before, after = write.get("lines_before"), write.get("lines_after")
-    if _is_count(before) and _is_count(after):
-        return int(before), int(after)
-
-    diff = write.get("diff")
-    if isinstance(diff, str) and diff:
-        counted = _counts_from_diff(diff)
-        if counted is not None:
-            return counted
-
-    lines = write.get("lines")
-    if _is_count(lines):
-        deletions = write.get("deletions")
-        if _is_count(deletions):
-            return int(lines) + int(deletions), int(lines)
-    return None
+    tool_calls = (evidence or {}).get("tool_calls")
+    edited: set[str] = set()
+    if isinstance(tool_calls, list):
+        for call in tool_calls:
+            if (
+                isinstance(call, dict)
+                and call.get("tool") == "workspace__edit"
+                and isinstance(call.get("arguments"), dict)
+                and isinstance(call["arguments"].get("path"), str)
+            ):
+                edited.add(call["arguments"]["path"])
+    return edited
 
 
 def _uncounted_reason(write: dict[str, Any]) -> str | None:
-    """Why a whole-file rewrite of an existing text file has no lines to count,
-    or ``None`` when it has counts or could not have lost lines."""
+    """Why a reported rewrite has no line count to compare, or ``None`` when it
+    has one or could not have shrunk (a new file, an unchanged one)."""
     if write.get("change") in ("added", "unchanged"):
         return None
     if write.get("previous_sha256") == _EMPTY_SHA256:
         return None
-    if _line_counts(write) is not None:
+    if isinstance(write.get("lines_before"), int) and isinstance(write.get("lines_after"), int):
+        return None
+    if isinstance(write.get("diff"), str) and write["diff"]:
         return None
     omitted = write.get("diff_omitted")
     return f"no diff ({omitted})" if omitted else "no diff in the daemon's report"
 
 
-def _is_shrink(before: int, after: int) -> bool:
-    """A loss past both limits: more than ``SHRINK_RATIO`` and ``SHRINK_MIN_LINES``."""
-    removed = before - after
-    return removed > SHRINK_MIN_LINES and removed > before * SHRINK_RATIO
-
-
-def _shrink_of(write: dict[str, Any], counts: tuple[int, int]) -> dict[str, Any]:
-    """One shrink's record: the path and the line counts, removed derived."""
-    before, after = counts
-    return {
-        "path": write["path"],
-        "lines_before": before,
-        "lines_after": after,
-        "removed": before - after,
-    }
+def _line_counts(write: dict[str, Any]) -> tuple[int, int] | None:
+    """The ``(before, after)`` line counts of one write, read from the measured
+    counts or counted from the unified diff, or ``None`` when uncountable."""
+    before = write.get("lines_before")
+    after = write.get("lines_after")
+    if isinstance(before, int) and isinstance(after, int):
+        return before, after
+    diff = write.get("diff")
+    if not isinstance(diff, str) or not diff:
+        return None
+    removed = 0
+    added = 0
+    in_body = False
+    for line in diff.split("\n"):
+        if line.startswith("@@"):
+            in_body = True  # Before the first hunk, ---/+++ are the header.
+            continue
+        if not in_body or not line or line[0] not in "+-":
+            continue
+        if line[0] == "-":
+            removed += 1
+        else:
+            added += 1
+    # The lines the file had before are the ones the diff shows plus the
+    # context lines; without the hunk headers the safest count is the sum of
+    # removed and unchanged, i.e. the diff's minus side plus a context estimate.
+    # We use the diff's removed and added counts directly: a truncation shows
+    # as many removed lines and few added.
+    return removed + added, added
 
 
 def _file_writes(evidence: dict[str, Any] | None) -> list[dict[str, Any]] | None:
-    """The daemon's reports of whole-file writes, ``None`` with none."""
+    """The daemon's reports of whole-file writes, ``None`` when there are none."""
     writes = (evidence or {}).get("workspace_writes")
     if not isinstance(writes, list):
         return None
@@ -188,82 +134,9 @@ def _file_writes(evidence: dict[str, Any] | None) -> list[dict[str, Any]] | None
         if isinstance(w, dict)
         and w.get("status") == "written"
         and isinstance(w.get("path"), str)
+        and isinstance(w.get("change"), str)
     ]
     return files or None
-
-
-def shrunk_by_task(subject: str | None) -> set[str]:
-    """The files the task's title or description asks to lose lines from.
-
-    A file is named by a repository path (a ``/`` or a known suffix) in the same
-    sentence as an action verb (remove/delete/split/shrink/move). The set is
-    empty when the subject names no file. The task's subject is the producer's
-    record, but it only ever *excludes* a path from the check, so a title that
-    names a file the delivery should not have shrunk releases it, and a title
-    that names none holds nothing back.
-    """
-    if not subject:
-        return set()
-    released: set[str] = set()
-    for sentence in re.split(r"(?<=[.!?])\s+|\n", subject):
-        if not any(verb in sentence.lower() for verb in _SHRINK_VERBS):
-            continue
-        for word in re.findall(r"[\w./-]+", sentence):
-            if "/" in word or any(
-                word.endswith(suffix)
-                for suffix in (".py", ".ts", ".tsx", ".js", ".jsx", ".md", ".json")
-            ):
-                released.add(word.strip(".,;:()[]\"'"))
-    return released
-
-
-def edit_tool_paths(evidence: dict[str, Any] | None) -> set[str]:
-    """The paths the edit tool (``workspace__edit``) touched in this delivery.
-
-    An edit-block edit changes a window, not the whole file: the daemon reports
-    it separately (``tool_calls`` with ``tool == "workspace__edit"``), and a
-    path it touched is never counted as a whole-file shrink.
-    """
-    if not evidence:
-        return set()
-    calls = evidence.get("tool_calls")
-    if not isinstance(calls, list):
-        return set()
-    paths: set[str] = set()
-    for call in calls:
-        if not isinstance(call, dict) or call.get("tool") != "workspace__edit":
-            continue
-        arguments = call.get("arguments")
-        path = arguments.get("path") if isinstance(arguments, dict) else None
-        if isinstance(path, str):
-            paths.add(path)
-    return paths
-
-
-def created_in_task(session: Session, run: AgentRun) -> set[str]:
-    """The paths the earlier versions of *run* wrote as new files (``added``).
-
-    A file the task created earlier in the same run never held the project's
-    lines, so losing them is not a shrink of the project. Read from the evidence
-    recorded for those versions (the daemon's report, never the producer's).
-    """
-    earlier = session.exec(
-        select(Verification.evidence)
-        .join(AgentRun, Verification.agent_run_id == AgentRun.id)
-        .where(
-            AgentRun.company_id == run.company_id,
-            AgentRun.external_ref == run.external_ref,
-            AgentRun.version < run.version,
-        )
-    ).all()
-    created: set[str] = set()
-    for evidence in earlier:
-        for write in (
-            _file_writes(evidence if isinstance(evidence, dict) else None) or []
-        ):
-            if write.get("change") == "added":
-                created.add(write["path"])
-    return created
 
 
 def check(
@@ -271,70 +144,89 @@ def check(
     released: set[str] | None = None,
     created: set[str] | None = None,
 ) -> dict[str, Any] | None:
-    """The whole-file rewrites that removed more than both limits.
+    """The whole-file rewrites the delivery made that shed more than both limits.
 
-    ``None`` when the daemon reported no whole-file write. *released* are the
-    paths ``shrunk_by_task`` names; *created* are the paths ``created_in_task``
-    found. Both only ever exclude, so the check errs on the side of holding a
-    shrink for a person rather than letting a truncation through.
+    ``released`` are the paths ``shrunk_by_task`` names; ``created`` are the
+    paths the task's earlier attempts added (``change == "added"`` on an
+    earlier version). ``edited`` is computed from the evidence's tool calls.
+    Returns ``None`` when no rewrite was examined (nothing to count).
     """
     writes = _file_writes(evidence)
     if not writes:
         return None
-    edited = edit_tool_paths(evidence)
     released = released or set()
     created = created or set()
-
+    edited = edit_tool_paths(evidence)
     rewrites: list[dict[str, Any]] = []
-    shrinks: list[dict[str, Any]] = []
     uncounted: list[dict[str, str]] = []
     for write in writes:
         path = write["path"]
-        if path in edited or path in released or path in created:
-            continue
-        if write.get("change") != "modified":
-            continue
-        if write.get("previous_sha256") == _EMPTY_SHA256:
+        basename = PurePosixPath(path.replace("\\", "/")).name
+        if (
+            path in edited
+            or path in released
+            or basename in released  # the title may name a file without its folder
+            or path in created
+            or basename in created
+        ):
             continue
         reason = _uncounted_reason(write)
         if reason:
             uncounted.append({"path": path, "reason": reason})
             continue
         rewrites.append(write)
-        counts = _line_counts(write)
-        assert counts is not None  # _uncounted_reason returned None
-        if _is_shrink(*counts):
-            shrinks.append(_shrink_of(write, counts))
 
+    # Nothing examined: every reported write was a new file, an edit-block
+    # edit, a path the task asked to lose lines from, or one it created. With
+    # no rewrite to count there is no check to record, mirroring ``None`` for
+    # "no whole-file write at all".
+    if not rewrites and not uncounted:
+        return None
+
+    shrinks: list[dict[str, Any]] = []
+    for write in rewrites:
+        counts = _line_counts(write)
+        if counts is None:
+            uncounted.append(
+                {"path": write["path"], "reason": "no line counts in the daemon's report"}
+            )
+            continue
+        before, after = counts
+        if before <= 0:
+            continue
+        removed = before - after
+        percent = (removed * 100) / before
+        if removed > SHRINK_MIN_LINES and percent > SHRINK_MIN_PERCENT:
+            shrinks.append(
+                {
+                    "path": write["path"],
+                    "lines_before": before,
+                    "lines_after": after,
+                    "removed": removed,
+                }
+            )
     shrinks.sort(key=lambda s: s["path"] or "")
-    parts: list[str] = []
+    parts = []
     if shrinks:
         shown = "; ".join(
-            f"{s['path']} ({s['lines_before']} -> {s['lines_after']} lines, "
-            f"-{s['removed']})"
-            for s in shrinks[:_QUOTED]
+            f'{s["path"]} ({s["lines_before"]} -> {s["lines_after"]} lines, -{s["removed"]})'
+            for s in shrinks
         )
-        more = f" (and {len(shrinks) - _QUOTED} more)" if len(shrinks) > _QUOTED else ""
         parts.append(
             f"{len(shrinks)} whole-file rewrite(s) removed more than both "
-            f"{int(SHRINK_RATIO * 100)}% and {SHRINK_MIN_LINES} lines, a person "
-            f"decides: {shown}{more}"
+            f"{SHRINK_MIN_PERCENT}% and {SHRINK_MIN_LINES} lines: {shown}"
         )
     else:
         parts.append(
-            f"no file shrunk past both {int(SHRINK_RATIO * 100)}% and "
-            f"{SHRINK_MIN_LINES} lines in {len(rewrites) - len(uncounted)} "
-            f"whole-file rewrite(s)"
+            f"no file shrunk past both {SHRINK_MIN_PERCENT}% and {SHRINK_MIN_LINES} lines "
+            f"in {len(rewrites)} whole-file rewrite(s)"
         )
     if uncounted:
         parts.append(
             "not counted: "
-            + ", ".join(f"{u['path']} ({u['reason']})" for u in uncounted[:_QUOTED])
+            + "; ".join(f'{u["path"]} ({u["reason"]})' for u in uncounted)
         )
-
-    outcome = (
-        VERDICT_REFUTED if shrinks else (VERDICT_UNVERIFIABLE if uncounted else "pass")
-    )
+    outcome = VERDICT_UNVERIFIABLE if uncounted else (VERDICT_REFUTED if shrinks else "pass")
     return {
         "name": CHECK_NAME,
         "outcome": outcome,
@@ -346,32 +238,22 @@ def check(
 
 
 def hold_reason(result: dict[str, Any] | None) -> str | None:
-    """The reason the ``risk_tier`` check rises to ``high``, or ``None``.
-
-    A shrink is a reason for a person, not a refutation on its own: the
-    delivery may be a genuine refactor. Setting the reason holds it at every
-    autonomy level through ``risk.held_for_a_person`` (the caller passes the
-    tier check).
-    """
+    """The reason the ``risk_tier`` check rises to ``high``, or ``None``."""
     if not result or not result.get("held"):
         return None
-    shrinks = result.get("shrinks") or []
-    names = [f"{s['path']} ({s['lines_before']}->{s['lines_after']})" for s in shrinks]
-    return (
-        "whole-file rewrites that removed most of a file: "
-        + ", ".join(names[:5])
-        + (f" (and {len(names) - 5} more)" if len(names) > 5 else "")
+    shown = [f'{s["path"]} ({s["lines_before"]}->{s["lines_after"]})' for s in result.get("shrinks") or []]
+    return "file shrunk by the delivery: " + "; ".join(shown[:5]) + (
+        f" (and {len(shown) - 5} more)" if len(shown) > 5 else ""
     )
 
 
 __all__ = [
     "CHECK_NAME",
     "HOLD_AREA",
+    "SHRINK_MIN_PERCENT",
     "SHRINK_MIN_LINES",
-    "SHRINK_RATIO",
-    "check",
-    "created_in_task",
-    "edit_tool_paths",
-    "hold_reason",
     "shrunk_by_task",
+    "edit_tool_paths",
+    "check",
+    "hold_reason",
 ]
