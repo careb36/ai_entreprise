@@ -111,7 +111,7 @@ export default function Sprints() {
   const bench = useBenchScorecards()
 
   return (
-    <div className="page-container max-w-6xl space-y-6">
+    <div className="page-container space-y-6">
       <PageHeader
         title={t('nav.sprints', { defaultValue: 'Sprints' })}
         subtitle={t('sprints.subtitle', { defaultValue: 'Every sprint of this company, active ones first.' })}

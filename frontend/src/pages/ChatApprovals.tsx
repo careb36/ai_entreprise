@@ -21,7 +21,7 @@ export default function ChatApprovals() {
   const settings = useChatSettings(companyId, role === 'Owner')
 
   return (
-    <div className="page-container max-w-3xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('chat.title')} subtitle={t('chat.subtitle')} />
       {companyId === null && <EmptyState icon={MessageSquare} title={t('chat.selectCompany')} dashed />}
       {companyId !== null && <ChatLinksPanel companyId={companyId} />}

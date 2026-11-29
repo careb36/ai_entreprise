@@ -37,7 +37,7 @@ export default function Models() {
   const validated = connections.filter(c => c.validation_ok === true).length
 
   return (
-    <div className="page-container max-w-5xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('models.title')} subtitle={t('models.subtitle')} />
       {companyId === null ? (
         <EmptyState icon={Boxes} title={t('models.noCompany')} dashed />

@@ -39,7 +39,7 @@ export default function SecurityTests() {
   const shown = filter === 'all' ? rows : rows.filter(row => row.status === filter)
 
   return (
-    <div className="page-container max-w-6xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('securityTests.title')} subtitle={t('securityTests.subtitle')} />
       {plan.isLoading ? (
         <LoadingRows rows={3} label={t('securityTests.loading')} />

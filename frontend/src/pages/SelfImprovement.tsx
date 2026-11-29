@@ -41,7 +41,7 @@ export default function SelfImprovement() {
   const query = useRsiCycles(companyId)
 
   return (
-    <div className="page-container max-w-5xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('rsi.title')} subtitle={t('rsi.subtitle')} />
       {query.isLoading ? (
         <LoadingRows rows={2} label={t('rsi.loading')} />

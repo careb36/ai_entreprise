@@ -35,7 +35,7 @@ export default function ModelCatalog() {
   const models = (entry.data?.models ?? []).filter(m => !filter.trim() || `${m.id} ${m.name ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase()))
 
   return (
-    <div className="page-container max-w-6xl space-y-4">
+    <div className="page-container space-y-4">
       <PageHeader title={t('modelCatalog.title')} subtitle={t('modelCatalog.subtitle')} />
       {providers.isLoading ? <LoadingRows rows={1} label={t('modelCatalog.loading')} />
         : providers.isError ? <LoadError onRetry={() => providers.refetch()}>{t('modelCatalog.loadError', { message: errorDetail(providers.error) })}</LoadError>

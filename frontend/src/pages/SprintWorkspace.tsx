@@ -163,7 +163,7 @@ export const SprintWorkspace: React.FC = () => {
       ? t('workspace.invalidId', { id, defaultValue: 'Invalid sprint ID: {{id}}.' })
       : terminalMessage ?? t('workspace.loadError', { id, defaultValue: 'Failed to load sprint #{{id}}.' })
     return (
-      <div className="page-container max-w-6xl space-y-3">
+      <div className="page-container-full space-y-3">
         <div role="alert" className="alert-error">
           {message}
         </div>
@@ -186,7 +186,8 @@ export const SprintWorkspace: React.FC = () => {
 
   const board = boardQuery.data
   const sprintName = board?.sprint.sprint_name || t('workspace.sprintLabel', { id: sprintId, defaultValue: 'Sprint #{{id}}' })
-  const wide = tab === 'board' || tab === 'live'
+  // The overview's own page-container caps it (REQ-3.2), so its shell is wide too.
+  const wide = tab === 'board' || tab === 'live' || tab === 'overview'
 
   return (
     <div className="bg-surface-950 px-4 pb-24 pt-4 text-white lg:px-6">
