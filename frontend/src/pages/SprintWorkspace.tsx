@@ -186,7 +186,8 @@ export const SprintWorkspace: React.FC = () => {
 
   const board = boardQuery.data
   const sprintName = board?.sprint.sprint_name || t('workspace.sprintLabel', { id: sprintId, defaultValue: 'Sprint #{{id}}' })
-  const wide = tab === 'board' || tab === 'live'
+  // The overview's own page-container caps it (REQ-3.2), so its shell is wide too.
+  const wide = tab === 'board' || tab === 'live' || tab === 'overview'
 
   return (
     <div className="bg-surface-950 px-4 pb-24 pt-4 text-white lg:px-6">
