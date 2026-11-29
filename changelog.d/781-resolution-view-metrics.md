@@ -1,0 +1,3 @@
+Added
+
+* **DevOps's conflict resolutions and the company's conflict metrics are shown.** The sprint integration panel lists each DevOps attempt at a merge conflict: the resolver, its status, the reason it gave, and what the daemon observed (the checks per file and the commit); the agent's answer is labelled a claim. The Sprints page shows the company's merge conflicts per sprint, the share resolved without a person and the share of committed agent resolutions later held for a person, read only from the recorded integrations (`GET /v1/companies/{id}/integration/conflict_metrics`). Reverted resolutions are reported as not measured, since git's ancestry is not recorded (#781).

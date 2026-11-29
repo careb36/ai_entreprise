@@ -4,12 +4,16 @@
 in which order) beside the latest integration and the earlier ones, and the
 state of the latest one's reviews (``review``: the latest review, whether it
 is approved and whether the company requires that before a merge;
-``routers/integration_reviews.py``).
+``routers/integration_reviews.py``). Each earlier one carries its DevOps
+conflict resolutions (``details["resolutions"]``).
 ``POST /v1/sprints/{id}/integrate`` (Manager) integrates now; the task worker
 does it on its own when a sprint closes (``services/release/integration.py``).
 ``POST /v1/sprints/{id}/integration/publish`` (Manager) pushes the
 integration branch and opens one pull or merge request for the sprint
 (``services/release/integration_publish.py``).
+``GET /v1/companies/{id}/integration/conflict_metrics`` (Viewer) is the
+company's merge-conflict metrics, measured from its recorded integrations
+(``services/release/conflict_metrics.py``, issue #781).
 """
 
 from auth_policy import current_user_if_required, require_company_role
@@ -19,7 +23,7 @@ from models import Sprint, User
 from models.integration import SprintIntegration
 from services.loop import sod_requesters
 from services.platform import sod
-from services.release import integration, integration_review
+from services.release import conflict_metrics, integration, integration_review
 from services.release.git_publish import PublishRefused
 from services.release.integration_publish import publish_spec, record_publication
 from services.release.local_merge import (
@@ -84,10 +88,24 @@ async def sprint_integration(
                 "trigger": row.trigger,
                 "commit": row.commit,
                 "created_at": row.created_at,
+                # DevOps's attempts at this integration's conflict (#781):
+                # the resolver's answer is a claim, ``observed`` the daemon's.
+                "resolutions": (row.details or {}).get("resolutions") or [],
             }
             for row in history
         ],
     }
+
+
+@router.get("/companies/{company_id}/integration/conflict_metrics")
+async def company_conflict_metrics(
+    company_id: int,
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
+    """Conflicts per sprint, the share resolved without a person, and how agent resolutions fared."""
+    require_company_role(session, user, company_id, "Viewer")
+    return conflict_metrics.for_company(session, company_id)
 
 
 def _refused(exc: Exception) -> HTTPException:

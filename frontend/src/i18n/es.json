@@ -5422,5 +5422,43 @@
       "sprint_running": "Hay un sprint en curso: esperá a que termine o detenelo primero.",
       "owner_action_running": "Hay una acción de owner en curso: esperá a que termine o cancelala primero."
     }
+  },
+  "conflictResolution": {
+    "title": "Resoluciones de conflictos de DevOps",
+    "claimNote": "La respuesta del agente DevOps, y el motivo de un rechazo, es una afirmación. Las comprobaciones y el commit son lo que observó el daemon del espacio de trabajo; solo una resolución confirmada se escribió en la rama del sprint, y una persona sigue fusionándola.",
+    "onIntegration": "En la integración #{{id}} ({{status}})",
+    "files": "Archivos",
+    "reason": "Motivo dado:",
+    "observedTitle": "Observado por el daemon",
+    "commit": "commit",
+    "problems": "Problemas que observó el daemon",
+    "fileChecks": "Comprobaciones por archivo",
+    "checkPassed": "comprobaciones superadas",
+    "checkFailed": "comprobaciones fallidas",
+    "notChecked": "El daemon no comprobó esta respuesta: no se escribió nada.",
+    "status": {
+      "committed": "confirmada",
+      "refused": "rechazada, decide una persona",
+      "unusable": "respuesta inutilizable",
+      "failed": "la llamada falló",
+      "checks_failed": "comprobaciones fallidas"
+    }
+  },
+  "conflictMetrics": {
+    "title": "Conflictos de fusión",
+    "count_one": "{{count}} conflicto",
+    "count_other": "{{count}} conflictos",
+    "observed": "Observado: leído de las integraciones que registró la plataforma (las fusiones de git y las comprobaciones del daemon), nunca del informe de un agente.",
+    "noIntegrations": "Todavía no se ha integrado ningún sprint.",
+    "none": "—",
+    "perSprint": "Conflictos por sprint",
+    "perSprintHint": "{{conflicts}} en {{sprints}} sprints integrados",
+    "resolvedWithoutPerson": "Resueltos sin una persona",
+    "resolvedHint": "{{resolved}} resueltos; {{deterministic}} por un resolutor determinista",
+    "held": "Resoluciones del agente retenidas",
+    "heldHint": "{{held}} retenidas, {{kept}} conservadas, {{awaiting}} esperan la siguiente integración",
+    "reverted": "Resoluciones del agente revertidas",
+    "unmeasured": "no medido",
+    "unmeasuredHint": "No se registra si el commit de una resolución siguió en integraciones posteriores."
   }
 }
