@@ -809,6 +809,9 @@
         "loop",
         "tools"
       ],
+      "test_file_loss.py": [
+        "evidence"
+      ],
       "test_git_commit_autofix.py": [
         "workspace"
       ],

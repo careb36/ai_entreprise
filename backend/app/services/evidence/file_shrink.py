@@ -40,6 +40,14 @@ lines joined, none lost).
 It imports only the contracts config (the daemon's diff parsing helpers it
 shares with ``tests_removed``) and the platform context (the risk tier), and
 nothing that calls the daemon, the loop, the tools or a producer.
+
+``task_context(session, run)`` reads what ``check`` excludes: the task's
+subject (exclusion by intent) and the paths its earlier versions created
+(exclusion by ownership), from the run's recorded evidence and the backlog
+item's text, never from the producer's claims. When the run has no ``external_ref``
+or ``company_id`` (a benchmark, an unsaved run), the task context is empty:
+no file is released and none is created, so every whole-file rewrite is
+counted.
 """
 
 from __future__ import annotations
@@ -48,13 +56,16 @@ import re
 from pathlib import PurePosixPath
 from typing import Any
 
+from models import BacklogItem
 from models.agent_run import AgentRun, Verification
 from sqlmodel import Session, select
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 
 CHECK_NAME = "file_shrink"
-HOLD_AREA = "shrink"
+HOLD_AREA = "files"
+# The worker's runs name their task ``task-<backlog item id>`` (``touched``).
+TASK_REF = "task-"
 
 # The two limits of one rule: a loss past both is held for a person.
 SHRINK_RATIO = 0.30
@@ -228,14 +239,43 @@ def _released(path: str, released: set[str]) -> bool:
     return name in released or (bool(stem) and stem in released)
 
 
+def _task_subject(session: Session, run: AgentRun) -> str | None:
+    """The task's title+description for this run, read from the backlog item.
+
+    ``shrunk_by_task`` reads the intent from this text: a file the task names
+    with an action verb (split/remove/shrink) is excluded from the flag. A run
+    with no ``external_ref`` (a benchmark, an unsaved run) has no task context:
+    nothing is released.
+    """
+    ref = run.external_ref or ""
+    if not ref.startswith(TASK_REF) or not ref[len(TASK_REF) :].isdigit():
+        return None
+    item = session.get(BacklogItem, int(ref[len(TASK_REF) :]))
+    if item is None:
+        return None
+    title, description = item.title, item.description
+    parts = [p for p in (title, description) if isinstance(p, str) and p]
+    return " ".join(parts) if parts else None
+
+
+def task_context(session: Session, run: AgentRun) -> tuple[set[str], set[str]]:
+    """``(released, created)`` for ``check``: the files the task's text asks
+    to lose lines from and the paths its earlier versions created."""
+    return shrunk_by_task(_task_subject(session, run)), created_in_task(session, run)
+
+
 def created_in_task(session: Session, run: AgentRun) -> set[str]:
     """The paths the earlier versions of *run* created, read from their evidence.
 
     A file the task added itself never held the project's lines, so a later
     attempt rewriting it short loses only its own lines. A path an earlier
     attempt added and a later one modified stays the task's the whole way; an
-    empty ``previous_sha256`` counts as created too.
+    empty ``previous_sha256`` counts as created too. A run with no
+    ``company_id`` or ``external_ref`` has no earlier versions: nothing is
+    created.
     """
+    if run.company_id is None or run.external_ref is None:
+        return set()
     created: set[str] = set()
     earlier = session.exec(
         select(Verification.evidence)
@@ -292,10 +332,10 @@ def check(
 ) -> dict[str, Any] | None:
     """The whole-file writes that removed most of a file the delivery did not create.
 
-    ``released`` are the files the task asks to lose lines from
-    (``shrunk_by_task``); ``created`` are the files the task added earlier in
-    the run (``created_in_task``); both only ever narrow the flag. ``None`` when
-    the daemon reported no whole-file rewrite of an existing file.
+    ``released`` are the files the task asks to lose lines from and
+    ``created`` the files the task added earlier in the run (``task_context``
+    reads both); both only ever narrow the flag. ``None`` when the daemon
+    reported no whole-file rewrite of an existing file.
 
     A rewrite of an existing file with no diff to count is ``unverifiable`` and
     named; a shrink past both limits refutes with the shrinks in ``shrinks``
@@ -386,7 +426,8 @@ def hold_reason(result: dict[str, Any] | None) -> str | None:
     A shrink is a reason for a person, not a refutation on its own: the
     delivery may be a genuine refactor. Setting the reason holds it at every
     autonomy level through ``risk.held_for_a_person`` (the caller passes the
-    tier check).
+    tier check). The reason carries the send-back hint for the Developer:
+    deliver large files with edit blocks, not whole-file writes.
     """
     if not result or not result.get("held"):
         return None
@@ -396,6 +437,7 @@ def hold_reason(result: dict[str, Any] | None) -> str | None:
         "whole-file rewrites that removed most of a file: "
         + ", ".join(names[:5])
         + (f" (and {len(names) - 5} more)" if len(names) > 5 else "")
+        + " — deliver large files with edit blocks, not whole-file writes"
     )
 
 
@@ -409,4 +451,5 @@ __all__ = [
     "edit_tool_paths",
     "hold_reason",
     "shrunk_by_task",
+    "task_context",
 ]
