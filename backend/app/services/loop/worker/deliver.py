@@ -546,5 +546,9 @@ async def _deliver_artifacts(
                 "message": f"🧱 {comment}",
             },
         )
+        # The index's sizes as the daemon measured the files (issue #782).
+        review_payload = review_digest.measured(
+            review_payload, evidence.get("workspace_writes")
+        )
 
     return review_payload

@@ -351,6 +351,10 @@ instead, stays readable by id, and an Owner may unarchive it.
   sees: every file within a fixed size, the agent's message labelled as a
   claim, the platform's observations marked as ones a review does not settle.
   The `changelog_matches_diff` check is listed first and whole.
+  The index's sizes are the daemon's measurement of each file on disk after
+  the write (`review_digest.measured`: lines, bytes, lines added and removed,
+  from `file_diff.describe_change`'s `lines_after`), never the size of the
+  edit block the answer sent (issue #782).
 - `worker/qa_review`: the verdict (only `APPROVED:` or `NEEDS WORK:`) and the
   one rework budget per task (`MAX_REWORKS`, or the company's `max_reworks`).
   A task assigned to QA is reviewed by the Architect, so no role reviews its

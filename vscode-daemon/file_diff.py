@@ -64,6 +64,11 @@ def describe_change(
 ) -> dict[str, Any]:
     """``change``, line counts and the diff of one write.
 
+    ``lines_before`` and ``lines_after`` are the file's own line counts,
+    measured here from the bytes on disk (issue #782: a delivery summary
+    reported an edit block's six lines for a 400-line file); ``None`` when
+    the text could not be read (binary, too large, unreadable).
+
     ``change`` is ``added``, ``modified`` or ``unchanged``; ``diff_omitted``
     says why a changed file has no diff (``binary``, ``too_large`` or
     ``unreadable``).
@@ -80,7 +85,17 @@ def describe_change(
         "deletions": 0,
         "diff": None,
         "diff_omitted": None,
+        "lines_before": None,
+        "lines_after": None,
     }
+    if len(after) <= MAX_DIFF_SOURCE_BYTES:
+        counted = _text(after)
+        if counted is not None:
+            report["lines_after"] = len(counted.splitlines())
+            if change == "unchanged":
+                report["lines_before"] = report["lines_after"]
+    if previous is None:
+        report["lines_before"] = 0
     if change == "unchanged":
         return report
     if previous is not None and previous.data is None:
@@ -91,6 +106,8 @@ def describe_change(
         return report
     old_text = "" if previous is None else _text(previous.data or b"")
     new_text = _text(after)
+    if old_text is not None:
+        report["lines_before"] = len(old_text.splitlines())
     if old_text is None or new_text is None:
         report["diff_omitted"] = "binary"
         return report

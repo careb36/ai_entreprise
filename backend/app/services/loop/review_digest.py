@@ -44,7 +44,9 @@ NOTE = (
 EDIT_NOTE = (
     "(delivered as SEARCH/REPLACE edits to the existing file, applied and verified)"
 )
-_INDEX_LINE = re.compile(r"^- (\S+) \(\d+ lines, \d+ bytes\)$", re.MULTILINE)
+_INDEX_LINE = re.compile(
+    r"^- (\S+) \(\d+ lines, \d+ bytes(?:; [^)]*)?\)$", re.MULTILINE
+)
 
 
 def is_digest(text: str) -> bool:
@@ -102,6 +104,37 @@ def build(
         sections.append(heading + excerpt)
         used += len(heading) + len(excerpt) + 2
     return "\n\n".join(sections)
+
+
+def measured(digest: str, writes: list[dict] | None) -> str:
+    """*digest* with each index line's sizes replaced by the daemon's
+    measurement of the file on disk: its lines and bytes after the write and
+    the lines the write added and removed (issue #782: an edit block's six
+    lines were reported for a 400-line file). A file the daemon did not
+    measure keeps the sizes of what the answer sent."""
+    if not is_digest(digest) or not isinstance(writes, list):
+        return digest
+    by_path = {
+        w["path"]: w
+        for w in writes
+        if isinstance(w, dict) and isinstance(w.get("path"), str)
+    }
+
+    def line(match: re.Match[str]) -> str:
+        write = by_path.get(match.group(1)) or {}
+        lines, size = write.get("lines_after"), write.get("bytes")
+        if not isinstance(lines, int) or not isinstance(size, int):
+            return match.group(0)
+        added, removed = write.get("additions"), write.get("deletions")
+        change = (
+            f"; +{added} -{removed}"
+            if isinstance(added, int) and isinstance(removed, int)
+            else ""
+        )
+        return f"- {match.group(1)} ({lines} lines, {size} bytes{change})"
+
+    head, sep, rest = digest.partition("\n\n")
+    return _INDEX_LINE.sub(line, head) + sep + rest
 
 
 def for_review(
