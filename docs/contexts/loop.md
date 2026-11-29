@@ -236,7 +236,12 @@ instead, stays readable by id, and an Owner may unarchive it.
 ### The Developer's prompt
 
 - `worker/prompt`: the read-only context (memory, lessons, done tasks,
-  standards, procedures); a failing reader leaves its section out.
+  standards, procedures); a failing reader leaves its section out. Its
+  output format sections (`file_instructions`, per edit format) end with
+  `SMALL_EDITS` wherever edit blocks are offered (`auto`, `search_replace`;
+  not `whole`): a large change as several small edit blocks or
+  `workspace__edit` calls, short replies, never a whole-file rewrite, since
+  a long reply can be cut off (issue #782, point 6).
 - `worker/prompt_budget`: the prompt as named sections in cache order. Over
   `PROMPT_BUDGET` whole sections go, least important first, named under
   `## Left out of this prompt`; priority 0 (format, task, brief, review

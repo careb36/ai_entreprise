@@ -292,7 +292,7 @@ def _plan_with_po(
     answered usably, else ``{"reason", "detail"}`` as the backend observed it
     (``no_model``, ``model_error``, ``unparseable``, ``too_few_tasks``,
     ``unexpected_error``)."""
-    from services.planning import already_done, planning_reads, sprint_team
+    from services.planning import already_done, planning_reads, sprint_team, task_size
 
     everyone = _ensure_execution_team(agents)
     po = _find_po_agent(everyone)
@@ -307,7 +307,9 @@ def _plan_with_po(
     claim: list[dict[str, Any]] = []  # What the PO says is already done: a claim.
 
     def finish(plan: dict[str, Any]) -> dict[str, Any]:
-        plan["tasks"] = sprint_team.fit_tasks(plan["tasks"], available_roles)
+        plan["tasks"] = task_size.split_large(
+            sprint_team.fit_tasks(plan["tasks"], available_roles), item_limit
+        )
         suggested, reasons = sprint_team.suggested(parsed, team or hired, plan["tasks"])
         return {
             **plan,
@@ -349,6 +351,7 @@ def _plan_with_po(
         else (_list_root_files(project_path) if project_path else "(no project path)"),
         available_roles=", ".join(available_roles),
     ) + sprint_team.prompt_section(hired, team)
+    prompt += task_size.NOTE  # A task's size (issue #782).
     logger.info(
         "PO planning %s sprint with model=%s scope=%s",
         label,
