@@ -1628,6 +1628,10 @@
         "evidence",
         "workspace"
       ],
+      "test_file_shrink.py": [
+        "evidence",
+        "workspace"
+      ],
       "test_static_checks.py": [
         "evidence",
         "loop",
