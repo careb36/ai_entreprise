@@ -102,6 +102,9 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   points for `workspace__run_program`) come only from the company's stored
   profile, never from detection or a file in the repository; `resolve`
   carries those that still pass `contracts/programs.validate_programs`.
+  A company may add `autofix_commands`: commands that regenerate files from
+  the repository, each with the files it writes, run by the platform's
+  autofix of a delivery (`loop/delivery_autofix`, issue #782).
 - `stack_roots.py`, `folder_commands.py`: a profile per folder in a repository
   with several projects. Which suites run is decided from the daemon's write
   report, never the agent's list. `validate_overrides` also checks the

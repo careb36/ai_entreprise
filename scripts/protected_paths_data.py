@@ -10,7 +10,16 @@ The backend image is built from ``backend/`` alone, so it has no
 map disagree; run this script and commit the result, which is itself a
 protected path (a person reviews it).
 
-Usage: python3 scripts/protected_paths_data.py [--check]
+It also adds to ``.github/CODEOWNERS`` a line for each protected file (a path
+without wildcards) that no line covers, with the owners of the other
+``/backend/tests/`` lines; it never removes or changes a line, and patterns
+with wildcards stay a person's to add.
+
+``--grow-only`` (the platform's autofix of a delivery, issue #782): when the
+new list would drop a pattern the current one has, nothing is written and it
+exits 3, saying which: protection only grows without a person.
+
+Usage: python3 scripts/protected_paths_data.py [--check | --grow-only]
 """
 
 from __future__ import annotations
@@ -18,11 +27,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 TEST_MAP = REPO / "docs/architecture/contexts.json"
 OUT = REPO / "backend/app/services/evidence/protected_list.json"
+CODEOWNERS = REPO / ".github/CODEOWNERS"
+OWNED_BLOCK = "/backend/tests/"
+SHRANK = 3
 
 sys.path.insert(0, str(REPO / "backend/app"))
 from services.contracts import protected_paths  # noqa: E402
@@ -41,11 +54,63 @@ def render() -> str:
     return json.dumps(data, indent=2) + "\n"
 
 
+def _covered(path: str, lines: list[str]) -> bool:
+    for line in lines:
+        words = line.split()
+        if len(words) < 2 or not words[0].startswith("/"):
+            continue
+        rule = words[0][1:]
+        if rule == path or (rule.endswith("/") and path.startswith(rule)):
+            return True
+    return False
+
+
+def codeowners_with(patterns: list[str], text: str) -> str:
+    """*text* with a line for each wildcard-free pattern no line covers,
+    inserted in order among the ``/backend/tests/`` lines (or at the end),
+    owned as those lines are. Never removes or changes a line."""
+    lines = text.splitlines()
+    block = [i for i, line in enumerate(lines) if line.startswith(OWNED_BLOCK)]
+    owners = (
+        Counter(" ".join(lines[i].split()[1:]) for i in block).most_common(1)[0][0]
+        if block
+        else None
+    )
+    missing = [
+        p for p in patterns if not any(c in p for c in "*?[") and not _covered(p, lines)
+    ]
+    if not missing or not owners:
+        return text
+    for path in sorted(missing):
+        entry = f"/{path:<47} {owners}"
+        rows = [i for i, line in enumerate(lines) if line.startswith(OWNED_BLOCK)]
+        after = [i for i in rows if lines[i].split()[0] > f"/{path}"]
+        at = after[0] if after else (rows[-1] + 1 if rows else len(lines))
+        lines.insert(at, entry)
+    return "\n".join(lines) + "\n"
+
+
+def _current_patterns() -> list[str]:
+    try:
+        return list(json.loads(OUT.read_text(encoding="utf-8"))["patterns"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="fail if out of date")
+    parser.add_argument(
+        "--grow-only", action="store_true", help="write nothing if a pattern would go"
+    )
     args = parser.parse_args()
     text = render()
+    patterns = json.loads(text)["patterns"]
+    if args.grow_only:
+        dropped = sorted(set(_current_patterns()) - set(patterns))
+        if dropped:
+            print(f"not written: it would drop {', '.join(dropped)}; a person decides")
+            return SHRANK
     if args.check:
         current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if current != text:
@@ -55,6 +120,12 @@ def main() -> int:
         return 0
     OUT.write_text(text, encoding="utf-8")
     print(f"wrote {OUT.relative_to(REPO)}")
+    if CODEOWNERS.exists():
+        owned = CODEOWNERS.read_text(encoding="utf-8")
+        updated = codeowners_with(patterns, owned)
+        if updated != owned:
+            CODEOWNERS.write_text(updated, encoding="utf-8")
+            print(f"added to {CODEOWNERS.relative_to(REPO)}")
     return 0
 
 

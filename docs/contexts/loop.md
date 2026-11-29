@@ -323,7 +323,10 @@ instead, stays readable by id, and an Owner may unarchive it.
   sha256 before and after) is committed apart on the task branch
   (`workspace.git.commit`) as the platform's commit, which becomes
   `git.commit`. Never QA's tests, only under the Git workflow and with every
-  daemon announcing the subject. Issue #782.
+  daemon announcing the subject. The company's `autofix_commands` (command and
+  the files it regenerates) run there too, for a delivery that changed code:
+  La Fabrique's regenerates the protected-path list and its CODEOWNERS lines
+  (`scripts/protected_paths_data.py --grow-only`). Issue #782.
 - `delivery_static.py`: runs the stack profile's `lint` and `typecheck` in each
   folder the delivery wrote in (the root's for a file in no folder), records
   what had to run in `static_expected`, and refuses a lint that may rewrite

@@ -30,7 +30,7 @@ COMMAND_FIELDS = ("install", "test", "lint", "typecheck", "start", "e2e", "docs_
 FIELDS = ("stack", *COMMAND_FIELDS, "port", "probe_path", "web")
 # The keys of a stored profile beyond the root's own fields (``stack_roots``).
 # ``programs``: the entry points a Manager declared (``contracts/programs``).
-EXTENSION_KEYS = ("folders", "every_delivery", "programs")
+EXTENSION_KEYS = ("folders", "every_delivery", "programs", "autofix_commands")
 
 # A package script that type-checks, by the names projects give it.
 TYPECHECK_SCRIPTS = ("typecheck", "type-check", "check-types", "tsc")

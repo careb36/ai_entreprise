@@ -512,6 +512,10 @@
       "test_auth_limits.py": [
         "platform"
       ],
+      "test_autofix_regenerate.py": [
+        "loop",
+        "workspace"
+      ],
       "test_backlog_comments.py": [
         "loop"
       ],
