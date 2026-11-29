@@ -8,7 +8,7 @@ module's docstring has the detail.
 - **Folder:** `backend/app/services/evidence/`
 - **May import:** [contracts](contracts.md), [platform](platform.md). Nothing else: it reads the daemon's reply as data and never calls the daemon, the loop, the tools or a producer.
 - **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `fitness`, `manifests`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `touched`, `verification`, `wstg_tests`.
-- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_links`, `doc_snippets`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verification`, `wstg_tests`.
+- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_links`, `doc_snippets`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verification`, `wstg_tests`.
 
 ## How it works
 
@@ -303,6 +303,17 @@ for `verification.verify_agent_run`: both checks and their hold reasons, so a
 shrink holds the delivery for a person with area `files` and a lost test with
 area `tests`; the hold reason tells the Developer to deliver large files with
 edit blocks.
+
+`out_of_scope.py`: the `out_of_scope` check (issue #782). In the daemon's
+diff, a hunk that only removes lines (at least `MIN_LINES`) whose names
+appear neither in the task's title and description nor in a line the
+delivery added elsewhere (code moved) is a deletion the task never asked
+for. Skipped when the task asks to remove or clean up, or names the file.
+The check passes and lists each block for QA; a block of `HOLD_LINES` lines
+or more holds the delivery for a person with area `scope`. Sprint 5, task
+19: asked to apply page widths, a delivery also deleted 48 lines of styles.
+`file_loss.py` runs it after `file_shrink` and leaves out the files already
+held as shrunk.
 
 ### Keep, revert or unmeasured: the fitness decision
 

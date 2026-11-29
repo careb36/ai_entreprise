@@ -11,7 +11,7 @@ sends the delivery back with their names (``tests_removed``, ``sent_back``). Thi
 Verifier's body stays under its line limit and neither guard is forgotten
 when the other changes.
 
-It imports only ``tests_removed`` and ``file_shrink`` and nothing that calls
+It imports only ``tests_removed``, ``file_shrink`` and ``out_of_scope`` and nothing that calls
 the daemon, the loop, the tools or a producer.
 """
 
@@ -22,7 +22,7 @@ from typing import Any
 from models.agent_run import AgentRun
 from sqlmodel import Session
 
-from services.evidence import file_shrink, tests_removed
+from services.evidence import file_shrink, out_of_scope, tests_removed
 
 
 def checks_and_holds(
@@ -37,7 +37,8 @@ def checks_and_holds(
     the paths those earlier versions created. A ``None`` check becomes no
     entry; a check whose ``hold_reason`` is empty contributes no hold. The
     hold reasons travel as ``(reason, area)`` pairs for ``risk.held_for_a_person``,
-    so a shrink holds with area ``files`` and a lost test with area ``tests``.
+    so a shrink holds with area ``files``, a lost test with area ``tests`` and a
+    large deletion the task does not mention (``out_of_scope``) with area ``scope``.
     """
     subject = file_shrink.task_subject(session, run)
     lost_tests = tests_removed.check(
@@ -49,12 +50,26 @@ def checks_and_holds(
         file_shrink.created_in_task(session, run),
     )
 
-    checks = [c for c in (lost_tests, shrunk_files) if c]
+    # A file already held as shrunk is not judged again for its deletions.
+    shrunk = {s.get("path") for s in (shrunk_files or {}).get("shrinks") or []}
+    rest = {
+        **(evidence or {}),
+        "workspace_writes": [
+            w
+            for w in (evidence or {}).get("workspace_writes") or []
+            if not (isinstance(w, dict) and w.get("path") in shrunk)
+        ],
+    }
+    unasked = out_of_scope.check(rest, subject)
+
+    checks = [c for c in (lost_tests, shrunk_files, unasked) if c]
     holds: list[tuple[str, str]] = []
     if reason := tests_removed.hold_reason(lost_tests):
         holds.append((reason, tests_removed.HOLD_AREA))
     if reason := file_shrink.hold_reason(shrunk_files):
         holds.append((reason, file_shrink.HOLD_AREA))
+    if reason := out_of_scope.hold_reason(unasked):
+        holds.append((reason, out_of_scope.HOLD_AREA))
     return checks, holds
 
 
