@@ -26,16 +26,29 @@ from services.tasks.board import DELIVERY_GATE_AUTHOR, completed_tasks_context
 
 logger = setup_logger("fabrique-task-worker")
 
+# Issue #782, point 6: the long replies of a large task were where the
+# deliveries were cut off. Said with every format that offers edit blocks.
+SMALL_EDITS = (
+    "\n\nPrefer small edits to whole files: for a large change, send several "
+    "small edit blocks (one per place that changes, or workspace__edit where it "
+    "is offered) rather than rewriting a whole file, and keep each reply short. "
+    "A long reply can be cut off, and a file cut off is not written."
+)
+
 FILE_MANIFEST_INSTRUCTIONS = (
-    "\n\n## Output format for files\n"
-    "When your deliverable creates or changes files, write each file in full as its own "
-    "fenced code block whose opening line carries the path relative to the project root, "
-    "for example:\n\n"
-    "```python path=src/example/module.py\n<entire file content>\n```\n\n"
-    "Use one block per file, give the complete content (not a diff or an excerpt), and "
-    "keep explanations outside the blocks. Files are written to the project exactly as "
-    "given."
-) + edit_blocks.INSTRUCTIONS
+    (
+        "\n\n## Output format for files\n"
+        "When your deliverable creates or changes files, write each file in full as its own "
+        "fenced code block whose opening line carries the path relative to the project root, "
+        "for example:\n\n"
+        "```python path=src/example/module.py\n<entire file content>\n```\n\n"
+        "Use one block per file, give the complete content (not a diff or an excerpt), and "
+        "keep explanations outside the blocks. Files are written to the project exactly as "
+        "given."
+    )
+    + edit_blocks.INSTRUCTIONS
+    + SMALL_EDITS
+)
 
 _WHOLE_FILES_ONLY = (
     "\n\n## Output format for files\n"
@@ -60,7 +73,7 @@ _SEARCH_REPLACE = (
     "Each SEARCH text must match the current file exactly once (include enough "
     "surrounding lines), and the edited file must still parse. Write a new file in "
     "full, as a block with its path and no `edit`. Keep explanations outside the blocks."
-)
+) + SMALL_EDITS
 
 
 def file_instructions(edit_format: str | None) -> str:

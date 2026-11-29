@@ -33,6 +33,7 @@ from services.planning import (
     spec_author,
     spec_check,
     sprint_team,
+    task_size,
 )
 from services.planning.sprint_planner import (
     _build_team_roster,
@@ -298,6 +299,7 @@ def prepare_plan(
             note,
         )
         + sprint_team.prompt_section(hired, sprint_roles)
+        + task_size.NOTE
         + arch_author.planning_context(session, spec.id)
         + standards.prompt_section(spec_author.PO_ROLE),
         "bu_id": spec_author.business_unit_id(session, spec.company_id),
@@ -367,6 +369,8 @@ def plan_from(request: dict[str, Any]) -> dict[str, Any]:
             "tasks": tasks,
             "uncovered": uncovered(content, tasks),
         }
+    # A task naming more files than one delivery should change, split by area.
+    plan["tasks"] = task_size.split_large(plan["tasks"], item_limit)
     team, reasons = sprint_team.suggested(
         parsed,
         request.get("team") or request.get("hired") or request["roles"],

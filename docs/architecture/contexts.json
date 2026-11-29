@@ -1695,6 +1695,9 @@
       "test_task_relations.py": [
         "loop"
       ],
+      "test_task_size.py": [
+        "planning"
+      ],
       "test_task_text.py": [
         "contracts",
         "evidence",

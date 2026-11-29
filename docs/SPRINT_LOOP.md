@@ -38,6 +38,11 @@ the LangGraph graph is only an optional kickoff conversation.
    demand, and, for a Manager, "Retry planning", which opens the planner
    with the objective. A `plan_id` the backend did not record (or another
    company's) records nothing.
+   Every plan's last step is `services/planning/task_size.py` (issue #782):
+   a task whose title and description name more than 8 file paths is split
+   by folder into parts that each name their own files, the dependencies
+   remapped, within the scope's task limit; without room it is kept whole
+   with `oversized`.
 1. `POST /v1/start_sprint` writes the sprint with its team (`services/planning/sprint_team.py`; or `POST /v1/init_company` Sprint 0, which with `start_now: false` stays `planned` until `POST /v1/sprints/{id}/start`, and which a folder the daemon observes to be a repository with code does not get at all unless the request asks — `services/loop/foundation_setup.py`, retrospective F8), one `BacklogItem` per task and one
    outbox event per task on `task.assign`; the outbox processor stores them in the
    JetStream stream `FABRIQUE_TASKS` (an outbox row completes only once stored).
