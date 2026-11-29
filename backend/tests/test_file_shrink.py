@@ -98,7 +98,9 @@ def test_a_path_the_edit_tool_changed_is_excluded():
     write = _written("app/big.py", _BEFORE, _AFTER)
     evidence = {
         "workspace_writes": [write],
-        "tool_calls": [{"tool": "workspace__edit", "arguments": {"path": "app/big.py"}}],
+        "tool_calls": [
+            {"tool": "workspace__edit", "arguments": {"path": "app/big.py"}}
+        ],
     }
 
     assert file_shrink.check(evidence) is None
@@ -107,11 +109,15 @@ def test_a_path_the_edit_tool_changed_is_excluded():
 def test_a_path_the_task_created_earlier_is_excluded():
     write = _written("app/big.py", _BEFORE, _AFTER)
 
-    assert file_shrink.check({"workspace_writes": [write]}, created={"app/big.py"}) is None
+    assert (
+        file_shrink.check({"workspace_writes": [write]}, created={"app/big.py"}) is None
+    )
 
 
 def test_a_file_the_task_asks_to_shrink_is_excluded():
-    released = file_shrink.shrunk_by_task("Split task_projection.py into smaller modules")
+    released = file_shrink.shrunk_by_task(
+        "Split task_projection.py into smaller modules"
+    )
     write = _written("backend/app/services/tasks/task_projection.py", _BEFORE, _AFTER)
 
     assert released

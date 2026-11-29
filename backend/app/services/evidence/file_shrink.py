@@ -52,7 +52,6 @@ from models.agent_run import AgentRun, Verification
 from sqlmodel import Session, select
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
-from services.evidence import risk
 
 CHECK_NAME = "file_shrink"
 HOLD_AREA = "shrink"
@@ -160,9 +159,7 @@ def _is_whole_file_rewrite(write: dict[str, Any]) -> bool:
     if write.get("change") != "modified":
         return False
     previous = write.get("previous_sha256")
-    if not isinstance(previous, str) or previous == _EMPTY_SHA256:
-        return False
-    return True
+    return isinstance(previous, str) and previous != _EMPTY_SHA256
 
 
 def _path(write: dict[str, Any]) -> str | None:
@@ -250,7 +247,11 @@ def created_in_task(session: Session, run: AgentRun) -> set[str]:
         )
     ).all()
     for evidence in earlier:
-        writes = (evidence or {}).get("workspace_writes") if isinstance(evidence, dict) else None
+        writes = (
+            (evidence or {}).get("workspace_writes")
+            if isinstance(evidence, dict)
+            else None
+        )
         for write in writes or []:
             if not isinstance(write, dict):
                 continue
@@ -264,9 +265,7 @@ def created_in_task(session: Session, run: AgentRun) -> set[str]:
     return created
 
 
-def _shrink_of(
-    write: dict[str, Any], counts: tuple[int, int]
-) -> dict[str, Any]:
+def _shrink_of(write: dict[str, Any], counts: tuple[int, int]) -> dict[str, Any]:
     """One flagged shrink: the path, the lines before and after, and the loss."""
     before, after = counts
     return {
@@ -368,8 +367,8 @@ def check(
             + ", ".join(f"{u['path']} ({u['reason']})" for u in uncounted[:_QUOTED])
         )
 
-    outcome = VERDICT_REFUTED if shrinks else (
-        VERDICT_UNVERIFIABLE if uncounted else "pass"
+    outcome = (
+        VERDICT_REFUTED if shrinks else (VERDICT_UNVERIFIABLE if uncounted else "pass")
     )
     return {
         "name": CHECK_NAME,
