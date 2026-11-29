@@ -168,6 +168,8 @@ def failing_tests(output: str) -> list[str]:
 # How many failing tests a refuted run's observation quotes. A suite that broke
 # broadly still says how many it left out, but the first names come first.
 FAILING_TESTS_QUOTED = 20
+# How many of them are quoted with the reason their summary line gives.
+REASONS_QUOTED = 10
 
 
 def failure_summary(test_run: dict[str, Any]) -> str:
@@ -188,7 +190,15 @@ def failure_summary(test_run: dict[str, Any]) -> str:
         count if isinstance(count, int) and not isinstance(count, bool) else len(names)
     )
     more = max(total - len(shown), 0)
-    parts = ["failing tests: " + ", ".join(shown)]
+    reasons = test_run.get("failure_reasons")
+    reasons = reasons if isinstance(reasons, dict) else {}
+    quoted = [
+        f"{name} ({reasons[name]})"
+        if i < REASONS_QUOTED and reasons.get(name)
+        else name
+        for i, name in enumerate(shown)
+    ]
+    parts = ["failing tests: " + ", ".join(quoted)]
     if more:
         parts[0] += f" (and {more} more)"
     criteria = test_run.get("criteria")
@@ -245,16 +255,23 @@ def record_results(evidence: dict[str, Any], output: str) -> None:
     """Add to ``evidence["test_run"]`` what the runner's output says per
     criterion (``criteria``), which tests failed (``failing_tests``, at most
     50), how many did (``failing_count``, uncapped) and why, per its summary
-    line (``failure_reasons``)."""
-    acceptance = evidence.get("acceptance")
+    line (``failure_reasons``).
+
+    The failing tests and their reasons are kept for every run, not only an
+    acceptance task's: they are what a send-back leads with
+    (``failure_summary``). In sprint 6 (issue #782) a ``pytest -q`` run's
+    observation was its last 400 characters, the middle of an assertion's
+    list, while its summary line said exactly what to run."""
     test_run = evidence.get("test_run")
-    if not acceptance or not isinstance(test_run, dict):
+    if not isinstance(test_run, dict):
         return
-    test_run["criteria"] = results_from_output(output, acceptance.get("all") or [])
     names = failing_tests(output)
     test_run["failing_tests"] = names[:50]
     test_run["failing_count"] = len(names)
     test_run["failure_reasons"] = failure_reasons(output)
+    acceptance = evidence.get("acceptance")
+    if acceptance:
+        test_run["criteria"] = results_from_output(output, acceptance.get("all") or [])
 
 
 def excused_failures(evidence: dict[str, Any]) -> tuple[bool, list[str]]:
