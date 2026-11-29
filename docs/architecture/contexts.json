@@ -815,6 +815,9 @@
       "test_git_commit_autofix.py": [
         "workspace"
       ],
+      "test_git_resolve.py": [
+        "workspace"
+      ],
       "test_outbox_replay.py": [
         "integrations"
       ],

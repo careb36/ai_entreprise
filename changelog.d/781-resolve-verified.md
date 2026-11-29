@@ -1,0 +1,3 @@
+Added
+
+* **A sprint merge conflict can be resolved through the daemon, verified and all or nothing.** `workspace.git.resolve` takes the whole text of every conflicted file, starts the merge again and commits it only when no conflict marker is left, each file parses (JSON, Python) and every line both task branches added relative to the merge base is still there; otherwise the merge is aborted and nothing is written, with what failed per file. The integration's conflict report now carries each conflicted file's base, ours and theirs (`stages`), the input a resolver needs. In sprint 5 a hand resolution with `git checkout --ours` silently dropped one task's change; this check refuses it (#781).

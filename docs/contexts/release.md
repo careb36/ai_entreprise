@@ -74,7 +74,9 @@ the daemon observed.
 ### A sprint's integration
 
 - `integration.py`: orders the task branches by dependency and integrates them
-  with real git on the daemon, stopping at the first conflict. Running it again
+  with real git on the daemon, stopping at the first conflict (its report
+  carries each conflicted file's base, ours and theirs; a resolution goes
+  through the daemon's verified `workspace.git.resolve`, #781). Running it again
   only moves forward. One integration of a sprint runs at a time across
   replicas, and the suite runs in a worktree pinned to the integrated commit.
 - `integration_jobs.py`: the job that survives a restart; `retry_loop` retries

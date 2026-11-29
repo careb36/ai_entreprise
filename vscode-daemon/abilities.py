@@ -48,6 +48,7 @@ SUBJECTS = (
     "workspace.git.merge",
     "workspace.git.publish",
     "workspace.git.read_at",
+    "workspace.git.resolve",
     "workspace.git.reviews",
     "workspace.git.sync_base",
     "workspace.graph",
