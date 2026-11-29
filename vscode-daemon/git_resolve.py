@@ -1,0 +1,235 @@
+"""``workspace.git.resolve``: a merge conflict resolved and verified, all or nothing (issue #781).
+
+The sprint integration (``sprint_integration.integrate``) stops at the first
+task branch git cannot merge on its own and reports the conflicted files.
+This applies a proposed resolution to that same merge and commits it only
+when what the platform observes holds; the resolver's "resolved" is a claim.
+
+Per request: the sprint branch (``fabrique/sprint-<id>``, in the worktree La
+Fabrique made for it), the task branch to merge, and the resolution: the
+whole text of every conflicted file. The merge is started again
+(``--no-commit``), the files written, and checked:
+
+- every conflicted file is resolved, and only those are written (a file git
+  merged on its own stays byte-identical to git's merge);
+- no conflict marker is left (``<<<<<<<``, ``=======``, ``>>>>>>>``, ``|||||||``
+  at the start of a line);
+- each file that has a parser here parses (``.json``, ``.py``);
+- **both sides kept**: every line either branch added relative to the merge
+  base is still in the file, counted as a multiset (sprint 5: a
+  ``git checkout --ours`` took one side's whole file and silently dropped a
+  hunk of the other's that had merged cleanly).
+
+Only when every check passes is the merge committed, as La Fabrique, with a
+message naming the resolver. Otherwise it is aborted and nothing is written
+to the branch, not even the files that passed (CodeRabbit's all-or-nothing):
+the reply lists what failed, per file, for the backend to send back or hold
+for a person. A line a resolution drops on purpose is still a failure here:
+dropping either side's work is a person's decision.
+
+``conflict_stages`` gives the base, ours and theirs of each conflicted file
+(git's index stages 1, 2 and 3): the input a resolver needs.
+"""
+
+import ast
+import asyncio
+import json
+import re
+from collections import Counter
+from difflib import SequenceMatcher
+from pathlib import Path, PurePosixPath
+from typing import Any, Dict, List, Optional
+
+from git_workspace import COMMITTER, WORKTREES_DIR, GitError, _out, admin_dir, run_git, valid_branch
+
+_SPRINT_BRANCH = re.compile(r"^fabrique/sprint-\d{1,12}$")
+_MARKER = re.compile(r"^(<{7}|={7}|>{7}|\|{7})( |$)", re.MULTILINE)
+MAX_FILES = 50
+MAX_FILE_BYTES = 1_000_000
+MAX_STAGE_CHARS = 60_000
+# What one conflict report carries of the stages, all files together.
+MAX_STAGES_TOTAL = 200_000
+SHOWN_LINES = 20
+
+
+def _worktree(workspace_root: str, branch: str) -> Path:
+    if not _SPRINT_BRANCH.match(branch):
+        raise GitError(f"not a sprint branch La Fabrique made: {branch!r}")
+    folder = Path(workspace_root).expanduser()
+    if not folder.is_dir():
+        raise GitError(f"no such folder: {workspace_root}")
+    common = Path(_out(["rev-parse", "--git-common-dir"], folder))
+    common = common if common.is_absolute() else (folder / common).resolve()
+    path = common / WORKTREES_DIR / branch.replace("/", "__")
+    if not (path / ".git").exists():
+        raise GitError(f"the sprint's worktree is not here: {branch}")
+    admin_dir(path)  # Raises unless git recorded it as La Fabrique's worktree.
+    if _out(["rev-parse", "--abbrev-ref", "HEAD"], path) != branch:
+        raise GitError(f"the worktree does not have {branch} checked out")
+    return path
+
+
+def _inside(requested: Any) -> Optional[str]:
+    if not isinstance(requested, str) or not requested or "\\" in requested:
+        return None
+    pure = PurePosixPath(requested)
+    if pure.is_absolute() or ".." in pure.parts or pure.parts[:1] == (".git",):
+        return None
+    return pure.as_posix()
+
+
+def _stage(worktree: Path, number: int, path: str) -> Optional[str]:
+    """The file at index stage *number* (1 base, 2 ours, 3 theirs), or ``None``."""
+    result = run_git(["show", f":{number}:{path}"], worktree, check=False)
+    return result.stdout if result.returncode == 0 else None
+
+
+def conflict_stages(worktree: Path, files: List[str]) -> List[Dict[str, Any]]:
+    """Base, ours and theirs of each conflicted file, each cut to
+    ``MAX_STAGE_CHARS`` and all of them to ``MAX_STAGES_TOTAL``; a file past
+    the total is listed with ``left_out``."""
+    out = []
+    used = 0
+    for path in files[:MAX_FILES]:
+        entry: Dict[str, Any] = {"path": path, "truncated": False}
+        for number, name in ((1, "base"), (2, "ours"), (3, "theirs")):
+            text = _stage(worktree, number, path)
+            if text is not None and len(text) > MAX_STAGE_CHARS:
+                text, entry["truncated"] = text[:MAX_STAGE_CHARS], True
+            entry[name] = text
+        size = sum(len(entry[n] or "") for n in ("base", "ours", "theirs"))
+        if used + size > MAX_STAGES_TOTAL:
+            entry = {"path": path, "left_out": True}
+        else:
+            used += size
+        out.append(entry)
+    return out
+
+
+def added_lines(base: str, side: str) -> Counter:
+    """The lines *side* added relative to *base* (blank lines left out), as a multiset."""
+    old, new = base.splitlines(), side.splitlines()
+    added: Counter = Counter()
+    for tag, _i1, _i2, j1, j2 in SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag in ("insert", "replace"):
+            added.update(line for line in new[j1:j2] if line.strip())
+    return added
+
+
+def lost_lines(base: str, ours: str, theirs: str, resolved: str) -> Dict[str, List[str]]:
+    """Per side, the lines it added that *resolved* no longer has."""
+    have = Counter(resolved.splitlines())
+    lost: Dict[str, List[str]] = {}
+    for name, side in (("ours", ours), ("theirs", theirs)):
+        missing = added_lines(base, side) - have
+        if missing:
+            lost[name] = sorted(missing.elements())
+    return lost
+
+
+def parse_error(path: str, text: str) -> Optional[str]:
+    """Why *text* does not parse as *path*'s language, or ``None`` (also when no parser applies)."""
+    try:
+        if path.endswith(".json"):
+            json.loads(text)
+        elif path.endswith(".py"):
+            ast.parse(text)
+    except (ValueError, SyntaxError) as e:
+        return f"{type(e).__name__}: {e}"[:300]
+    return None
+
+
+def _check_file(worktree: Path, path: str, resolved: str) -> Dict[str, Any]:
+    base, ours, theirs = (_stage(worktree, n, path) for n in (1, 2, 3))
+    problems = []
+    markers = len(_MARKER.findall(resolved))
+    if markers:
+        problems.append(f"{markers} conflict marker line(s) left")
+    error = parse_error(path, resolved)
+    if error:
+        problems.append(f"does not parse: {error}")
+    lost = lost_lines(base or "", ours or "", theirs or "", resolved)
+    for side, lines in lost.items():
+        shown = " | ".join(lines[:SHOWN_LINES])
+        problems.append(f"drops {len(lines)} line(s) {side} added: {shown}")
+    return {"path": path, "ok": not problems, "problems": problems, "lost": lost}
+
+
+def _abort(worktree: Path) -> None:
+    run_git(["merge", "--abort"], worktree, check=False)
+
+
+def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: str) -> Dict[str, Any]:
+    """Merge *ref* into *branch* with *files* as the resolution; commit only when every check holds."""
+    worktree = _worktree(workspace_root, branch)
+    if not valid_branch(ref):
+        raise GitError(f"not a branch name: {ref!r}")
+    if run_git(["status", "--porcelain"], worktree, check=False).stdout.strip():
+        raise GitError("the sprint's worktree has uncommitted changes")
+    parent = _out(["rev-parse", "HEAD"], worktree)
+    tip = _out(["rev-parse", "--verify", f"{ref}^{{commit}}"], worktree)
+    name, email = COMMITTER
+    merge = run_git(
+        ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
+         "merge", "--no-ff", "--no-commit", "--no-verify", tip],
+        worktree, check=False,
+    )
+    conflicted = [f for f in _out(["diff", "--name-only", "--diff-filter=U"], worktree).splitlines() if f]
+    report: Dict[str, Any] = {"branch": branch, "merged": ref, "source": tip, "parent": parent,
+                              "conflicted": conflicted, "commit": None, "files": [], "problems": []}
+    if merge.returncode == 0 or not conflicted:
+        _abort(worktree)
+        report["problems"].append("no conflict to resolve: integrate merges this branch on its own")
+        return report
+    proposed: Dict[str, str] = {}
+    for entry in files[:MAX_FILES] if isinstance(files, list) else []:
+        path = _inside(entry.get("path")) if isinstance(entry, dict) else None
+        content = entry.get("content") if isinstance(entry, dict) else None
+        if not path or not isinstance(content, str) or len(content.encode()) > MAX_FILE_BYTES:
+            report["problems"].append(f"refused: {entry.get('path') if isinstance(entry, dict) else entry!r}")
+            continue
+        proposed[path] = content
+    extra = sorted(set(proposed) - set(conflicted))
+    missing = sorted(set(conflicted) - set(proposed))
+    if extra:
+        report["problems"].append(f"writes files git merged on its own: {', '.join(extra)}")
+    if missing:
+        report["problems"].append(f"leaves conflicted files unresolved: {', '.join(missing)}")
+    for path in conflicted:
+        if path in proposed:
+            report["files"].append(_check_file(worktree, path, proposed[path]))
+    if report["problems"] or not all(f["ok"] for f in report["files"]):
+        _abort(worktree)
+        report["ok"] = False
+        return report
+    for path, content in proposed.items():
+        (worktree / path).write_text(content, encoding="utf-8")
+    run_git(["add", "--", *sorted(proposed)], worktree)
+    run_git(
+        ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
+         "commit", "--no-verify", "-m",
+         f"Merge {ref} into {branch}\n\nConflicts resolved by {resolver or 'a resolver'}; "
+         "verified by La Fabrique (markers, parse, both sides kept).\n\nFabrique-Resolution: "
+         f"{', '.join(sorted(proposed))}"],
+        worktree,
+    )
+    report["commit"] = _out(["rev-parse", "HEAD"], worktree)
+    report["ok"] = True
+    return report
+
+
+async def handle_resolve(nc, msg, reply, request_body) -> None:
+    """``workspace.git.resolve`` → the verified merge, or what failed; ``{"error": …}`` when refused."""
+    data = request_body(msg)
+    root, branch, ref, files = (data.get(k) for k in ("workspace_root", "branch", "merge", "files"))
+    if not all(isinstance(v, str) for v in (root, branch, ref)) or not isinstance(files, list):
+        body = {"error": {"status": 400, "message": "workspace_root, branch, merge and files are required."}}
+    else:
+        try:
+            body = await asyncio.to_thread(resolve, root, branch, ref, files, str(data.get("resolver") or ""))
+        except GitError as e:
+            body = {"error": {"status": 409, "message": str(e)}}
+    await reply(nc, msg, body)
+
+
+HANDLERS = (("workspace.git.resolve", handle_resolve),)

@@ -140,7 +140,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   before writing), `file_diff.py`, `file_hash.py` (`workspace.hash`),
   `delivery_snapshot.py` (snapshots and `workspace.undo`), `git_commit.py`
   (`workspace.git.commit`: named files committed as they are on disk on a
-  `fabrique/task-<id>` branch, the platform's autofix, #782), `delivery_journal.py`
+  `fabrique/task-<id>` branch, the platform's autofix, #782), `git_resolve.py`
+  (`workspace.git.resolve`: a sprint merge conflict resolved with the whole
+  text of each conflicted file, committed only when no marker is left, each
+  file parses and every line both branches added is kept; otherwise aborted
+  and nothing written, #781; `conflict_stages` gives base, ours and theirs,
+  which the integration's conflict report carries as `stages`), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `sandbox.py`,
   `sandbox_image.py` (which image ran, by content ID), `sandbox_cache.py`

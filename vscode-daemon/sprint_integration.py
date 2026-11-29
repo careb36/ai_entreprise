@@ -38,6 +38,7 @@ from typing import Any, Dict
 
 import forge_gate
 import git_base
+import git_resolve
 from git_workspace import GitError, merge_one, run_git, valid_branch, worktree_for
 
 SPRINT_BRANCH_PREFIX = "fabrique/sprint-"
@@ -150,6 +151,8 @@ def _conflict(worktree: Path, ref: str, result) -> Dict[str, Any]:
         "files": files,
         "hunks": hunks[:MAX_HUNKS_CHARS],
         "hunks_truncated": len(hunks) > MAX_HUNKS_CHARS,
+        # Base, ours and theirs of each file: what a resolver reads (git_resolve, #781).
+        "stages": git_resolve.conflict_stages(worktree, files),
         # git's own words: a conflict, or another reason it refused (an untracked file in the way).
         "message": ((result.stderr or "") + (result.stdout or "")).strip()[-2000:],
     }
