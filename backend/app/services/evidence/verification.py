@@ -20,6 +20,7 @@ from services.evidence import (
     criteria_tests,
     doc_build,
     doc_links,
+    file_loss,
     grounding,
     metric_matches,
     protected_check,
@@ -31,7 +32,6 @@ from services.evidence import (
     standards,
     test_baseline,
     test_collection,
-    tests_removed,
     unwritten_code,
     wstg_tests,
 )
