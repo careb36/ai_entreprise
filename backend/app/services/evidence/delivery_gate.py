@@ -29,10 +29,12 @@ from services.evidence import (
     security_probe,
     standards,
     test_collection,
+    tests_removed,
 )
 
 _TASK_WORKER = "le-fabrique-task-worker"
 DELIVERY_QUEUED = "delivery queued"
+TESTS_LOST = "tests lost in a whole-file rewrite"
 
 
 # The checks whose refutation sends a delivery back, and the problem named.
@@ -55,6 +57,8 @@ _GATE_PROBLEMS = {
     changelog_diff.CHECK_NAME: "changelog claims what the diff does not show",
     metric_matches.CHECK_MATCHES: "claimed metric refuted by the observed one",
     metric_matches.CHECK_THRESHOLD: "metric outside its declared threshold",
+    # Tests lost only to a whole-file rewrite the task did not ask for (#782).
+    tests_removed.CHECK_NAME: TESTS_LOST,
 }
 
 # The test command found no tests (``test_collection``): the company's

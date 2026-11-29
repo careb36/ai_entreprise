@@ -52,16 +52,18 @@ def _deleted(tmp_path, path: str, content: str) -> dict:
     return report
 
 
-def test_an_emptied_test_file_loses_its_tests_and_is_held_for_a_person():
+def test_an_emptied_test_file_loses_its_tests_and_is_sent_back():
     write = _written("backend/tests/test_image.py", OLD, "")
     assert write["additions"] == 0 and write["deletions"] > 0
 
     result = tests_removed.check({"workspace_writes": [write]})
 
-    assert result["outcome"] == "pass" and result["held"] is True
+    assert result["outcome"] == "refuted" and result["held"] is False
     assert [t["name"] for t in result["removed"]] == [f"test_{i}" for i in range(4)]
+    assert result["sent_back"] == result["removed"]
     assert "test_0 (backend/tests/test_image.py)" in result["observation"]
-    assert "test_0" in tests_removed.hold_reason(result)
+    assert tests_removed.SEND_BACK_INSTRUCTION in result["observation"]
+    assert tests_removed.hold_reason(result) is None
 
 
 def test_tests_rewritten_from_memory_lose_the_old_names():
@@ -97,6 +99,7 @@ def test_a_deleted_test_file_counts_its_tests(tmp_path):
     result = tests_removed.check({"workspace_writes": [write]})
 
     assert result["held"] is True and len(result["removed"]) == 4
+    assert result["outcome"] == "pass" and result["sent_back"] == []
 
 
 def test_an_emptied_file_that_is_not_a_test_file_is_not_counted():
@@ -147,7 +150,8 @@ def test_the_verifier_holds_a_delivery_that_lost_tests(
 ):
     company_id = _make_company(sqlite_session)
     run = _ingest(test_client, monkeypatch, tmp_path, _payload(company_id)).json()
-    write = _written("backend/tests/test_image.py", OLD, "")
+    # Through an edit block: not a whole-file rewrite, so a person decides.
+    write = {**_written("backend/tests/test_image.py", OLD, ""), "edits_applied": 1}
 
     body = _verify(
         test_client, run["id"], company_id, {"workspace_writes": [write]}
@@ -194,8 +198,8 @@ def test_a_project_test_is_lost_even_when_the_task_wrote_others():
         born,
     )
 
-    assert result["held"] is True
-    assert len(result["removed"]) == 4
+    assert result["outcome"] == "refuted"
+    assert len(result["removed"]) == 4 == len(result["sent_back"])
     assert result["task_born"] == []
 
 
@@ -260,5 +264,113 @@ def test_another_tasks_earlier_tests_do_not_count(
     )
 
     checks = {c["name"]: c for c in body["checks"]}
-    assert checks["tests_removed"]["held"] is True
-    assert checks["risk_tier"]["tier"] == "high"
+    # Another task's names are the project's: rewritten whole, they go back.
+    assert checks["tests_removed"]["outcome"] == "refuted"
+    assert len(checks["tests_removed"]["sent_back"]) == 2
+
+
+# ── Sent back when the Developer rewrote a test file (issue #782, point 4) ───
+
+
+def test_a_test_lost_through_an_edit_block_is_held_not_sent_back():
+    write = {**_written("tests/test_api.py", OLD, ""), "edits_applied": 2}
+
+    result = tests_removed.check({"workspace_writes": [write]})
+
+    assert result["outcome"] == "pass" and result["held"] is True
+    assert result["sent_back"] == []
+    assert "test_0" in tests_removed.hold_reason(result)
+
+
+def test_a_test_lost_through_the_edit_tool_is_held_not_sent_back():
+    evidence = {
+        "workspace_writes": [_written("tests/test_api.py", OLD, "")],
+        "tool_edit_files": [{"path": "tests/test_api.py"}],
+    }
+
+    result = tests_removed.check(evidence)
+
+    assert result["held"] is True and result["sent_back"] == []
+
+
+def test_a_task_that_asks_to_remove_tests_keeps_the_hold():
+    write = _written("tests/test_api.py", OLD, "")
+    subject = "Remove the obsolete tests for the v1 image endpoint"
+
+    result = tests_removed.check({"workspace_writes": [write]}, None, subject)
+
+    assert result["task_asks_removal"] is True
+    assert result["outcome"] == "pass" and result["held"] is True
+    assert result["sent_back"] == []
+
+
+def test_asks_to_remove_tests_needs_both_a_verb_and_a_test_word():
+    assert tests_removed.asks_to_remove_tests("Delete tests/test_old.py")
+    assert tests_removed.asks_to_remove_tests("Rename the specs of the board")
+    assert not tests_removed.asks_to_remove_tests("Add tests for the wide screens")
+    assert not tests_removed.asks_to_remove_tests("Remove the old dashboard banner")
+    assert not tests_removed.asks_to_remove_tests(None)
+
+
+def test_a_name_lost_in_a_rewrite_and_an_edit_block_is_held():
+    first = {**_written("tests/test_a.py", OLD, ""), "edits_applied": 1}
+    second = _written("tests/test_b.py", OLD, "")
+
+    result = tests_removed.check({"workspace_writes": [first, second]})
+
+    # Every removal of a name must be a rewrite to send it back.
+    assert result["sent_back"] == [] and result["held"] is True
+
+
+def test_a_mixed_delivery_sends_back_the_rewritten_and_holds_the_rest(tmp_path):
+    rewritten = _written("tests/test_api.py", OLD, "")
+    deleted = _deleted(tmp_path, "tests/test_old.py", "def test_gone():\n    pass\n")
+
+    result = tests_removed.check({"workspace_writes": [rewritten, deleted]})
+
+    assert result["outcome"] == "refuted" and result["held"] is True
+    assert [t["name"] for t in result["sent_back"]] == [f"test_{i}" for i in range(4)]
+    assert (
+        tests_removed.hold_reason(result) == "tests removed by the delivery: test_gone"
+    )
+
+
+def test_at_most_twenty_names_are_quoted():
+    many = "".join(f"def test_{i:02}():\n    pass\n\n" for i in range(25))
+    result = tests_removed.check(
+        {"workspace_writes": [_written("tests/test_many.py", many, "")]}
+    )
+
+    assert len(result["sent_back"]) == 25
+    assert "test_19" in result["observation"]
+    assert "test_20" not in result["observation"]
+    assert "(and 5 more)" in result["observation"]
+
+
+def test_the_delivery_gate_sends_back_tests_lost_in_a_rewrite(
+    sqlite_session, test_client, monkeypatch, tmp_path
+):
+    from types import SimpleNamespace
+
+    from services.evidence import delivery_gate
+
+    company_id = _make_company(sqlite_session)
+    run = _ingest(test_client, monkeypatch, tmp_path, _payload(company_id)).json()
+    write = _written("backend/tests/test_image.py", OLD, "")
+
+    body = _verify(
+        test_client, run["id"], company_id, {"workspace_writes": [write]}
+    ).json()
+
+    checks = {c["name"]: c for c in body["checks"]}
+    assert checks["tests_removed"]["outcome"] == "refuted"
+    assert body["verdict"] == "refuted"
+    assert not any(
+        "tests: tests removed" in r for r in checks["risk_tier"].get("reasons", [])
+    )
+    recorded = SimpleNamespace(evidence={}, checks=body["checks"])
+    monkeypatch.setattr(delivery_gate, "latest_verification", lambda *a: recorded)
+    problem, observation = delivery_gate.gate(None, company_id, 1)
+    assert problem == delivery_gate.TESTS_LOST
+    assert "test_0 (backend/tests/test_image.py)" in observation
+    assert "edit blocks" in observation
