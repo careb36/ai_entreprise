@@ -18,6 +18,14 @@ import re
 from typing import Any
 
 _CONTENT_ID = re.compile(r"sha256:[0-9a-f]{64}")
+# The daemon's ``workdir_under_git_dir`` (issue #782): a host run from a
+# worktree under the repository's git directory, where tools that skip
+# ``.git`` (Vite's ``server.fs.deny``) refuse the project's own files.
+GIT_DIR_NOTE = (
+    "; its folder is under a .git directory, where tools such as Vite and "
+    "Vitest refuse to load the project's files, so a failure may come from "
+    "where it ran (a sandbox mounts the folder at /workspace)"
+)
 
 
 def check_sandbox(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -56,6 +64,7 @@ def check_sandbox(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
             "observation": (
                 "ran on the host, unisolated: the agent-written code had the "
                 "daemon's user, files, network and environment"
+                + (GIT_DIR_NOTE if applied.get("workdir_under_git_dir") else "")
             ),
         }
     parts = [f"ran in {mode}{forced}"]

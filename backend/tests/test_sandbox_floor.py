@@ -164,3 +164,41 @@ def test_nothing_else_in_the_daemon_reaches_the_host_shell():
     assert on_host <= {"app_run.py"}
     host_path = app.split("def _run_host(", 1)[1].split("\ndef ", 1)[0]
     assert "browser_probe.on_host(" in host_path or not on_host
+
+
+def test_a_worktree_under_git_is_mounted_at_workspace_and_a_host_run_says_so(
+    tmp_path, monkeypatch
+):
+    """Issue #782: a sprint worktree lives under ``.git/fabrique-worktrees``,
+    where Vite's default ``server.fs.deny`` (``**/.git/**``) makes Vitest with
+    jsdom fail every file. A container or bwrap mounts it at ``/workspace``,
+    so the platform's sandboxed runs never see that path; a host run does,
+    and its report says so for the evidence."""
+    from services.workspace.sandbox import check_sandbox
+
+    monkeypatch.delenv("FABRIQUE_SANDBOX_REQUIRED", raising=False)
+    tree = tmp_path / "repo" / ".git" / "fabrique-worktrees" / "fabrique__sprint-5"
+    tree.mkdir(parents=True)
+    box = daemon_sandbox.normalize({"mode": "container"})
+    args = daemon_sandbox.container_command("docker", box, "npm test", str(tree), "n")
+    assert args[args.index("-v") + 1] == f"{tree}:/workspace:rw"
+    assert args[args.index("-w") + 1] == "/workspace"
+    monkeypatch.setattr(daemon_sandbox.shutil, "which", lambda name: f"/usr/bin/{name}")
+    bwrap = daemon_sandbox.bwrap_command(box, "npm test", str(tree))
+    bind = bwrap.index("--bind")
+    assert bwrap[bind + 1 : bind + 3] == [str(tree), "/workspace"]
+
+    host = shell_exec.execute_shell_command("echo hi", str(tree), {"mode": "host"})
+    assert host["success"] and host["sandbox"]["workdir_under_git_dir"] is True
+    # A link to it from elsewhere is still the same folder.
+    (tmp_path / "link").symlink_to(tree)
+    assert shell_exec.under_git_dir(str(tmp_path / "link"))
+    plain = shell_exec.execute_shell_command("echo hi", str(tmp_path), {"mode": "host"})
+    assert "workdir_under_git_dir" not in plain["sandbox"]
+    # The Verifier's record names it; a host run elsewhere reads as before.
+    run = {"command": "npm test", "exit_code": 1}
+    record = check_sandbox({"test_run": {**run, "sandbox": host["sandbox"]}})
+    assert record["finding"] is True
+    assert "under a .git directory" in record["observation"]
+    record = check_sandbox({"test_run": {**run, "sandbox": plain["sandbox"]}})
+    assert ".git" not in record["observation"]

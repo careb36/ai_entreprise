@@ -135,6 +135,12 @@ def _integration_lines(row: SprintIntegration) -> list[str]:
                 else ""
             )
         )
+        if (test_run.get("sandbox") or {}).get("workdir_under_git_dir"):
+            lines.append(
+                "Ran on the host from a folder under `.git`, where tools such as"
+                " Vite and Vitest refuse to load the project's files: a failure"
+                " may come from where it ran."
+            )
         failing = test_run.get("failing_tests") or []
         if failing:
             lines.append("Failing: " + ", ".join(f"`{_cell(t)}`" for t in failing[:30]))
