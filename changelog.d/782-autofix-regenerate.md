@@ -1,0 +1,3 @@
+Added
+
+* **The platform's autofix regenerates the protected-path list and its CODEOWNERS lines.** A company may name `autofix_commands` in its stack profile: commands that regenerate files from the repository, each with the files it writes. The autofix of a delivery that changed code runs them in the sandbox and commits the files they changed in its own commit. La Fabrique's runs `scripts/protected_paths_data.py --grow-only`, which now also adds the missing CODEOWNERS line for each protected file and, with `--grow-only`, writes nothing when protection would shrink, so a person decides that. In sprint 6 (#782) a new test that imports the evidence cost a task its three reworks on that bookkeeping.

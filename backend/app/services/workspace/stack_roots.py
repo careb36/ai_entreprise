@@ -46,6 +46,8 @@ FOLDER_FIELDS = ("stack", *FOLDER_COMMANDS)
 MAX_DEPTH = 2
 MAX_FOLDERS = 20
 MAX_EVERY_DELIVERY = 10
+MAX_AUTOFIX = 5
+MAX_AUTOFIX_FILES = 20
 # Folders never searched for a project: dependencies, build output, caches,
 # and the sample projects a repository keeps for its own tests.
 SKIP_DIRS = frozenset(
@@ -139,11 +141,60 @@ def validate_overrides(raw: Any) -> dict[str, Any]:
             listed.append(item)
         if listed:
             out["every_delivery"] = listed
+    fixes = _autofix_commands(raw.get("autofix_commands"))
+    if fixes:
+        out["autofix_commands"] = fixes
     # The project's programs, typed and bounded (``contracts/programs``).
     programs = programs_contract.validate_programs(raw.get("programs"))
     if programs:
         out["programs"] = programs
     return out
+
+
+def _repo_path(raw: Any) -> str:
+    path = str(raw or "").strip().replace("\\", "/")
+    parts = path.split("/")
+    if not path or path.startswith("/") or ".." in parts or parts[0] == ".git":
+        raise ValueError(f"autofix_commands files are repository paths: {raw!r}")
+    return path
+
+
+def _autofix_commands(raw: Any) -> list[dict[str, Any]]:
+    """``autofix_commands``: commands that regenerate files from the
+    repository (``{"command", "files"}``), run by the platform's autofix of a
+    delivery (``loop/delivery_autofix``, issue #782); only the *files* they
+    change are committed."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_AUTOFIX:
+        raise ValueError(
+            f"autofix_commands must be a list of at most {MAX_AUTOFIX} commands"
+        )
+    listed = []
+    for entry in raw:
+        if not isinstance(entry, dict) or set(entry) - {"command", "files"}:
+            raise ValueError("autofix_commands holds objects with command and files")
+        files = entry.get("files")
+        if not isinstance(files, list) or not files or len(files) > MAX_AUTOFIX_FILES:
+            raise ValueError(
+                f"each autofix command names 1 to {MAX_AUTOFIX_FILES} files it writes"
+            )
+        listed.append(
+            {
+                "command": _command(entry.get("command"), "autofix_commands"),
+                "files": [_repo_path(f) for f in files],
+            }
+        )
+    return listed
+
+
+def autofix_commands(raw: Any) -> list[dict[str, Any]]:
+    """The company's autofix commands; a row that no longer passes the check
+    runs none rather than stopping the delivery."""
+    try:
+        return list(validate_overrides(raw).get("autofix_commands") or [])
+    except (TypeError, ValueError):
+        return []
 
 
 def root_overrides(raw: Any) -> dict[str, Any]:

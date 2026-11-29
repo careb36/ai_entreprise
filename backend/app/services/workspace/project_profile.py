@@ -89,6 +89,10 @@ class Context:
         """The commands the company runs on every delivery."""
         return stack_roots.every_delivery(self.company().get("overrides"))
 
+    def autofix_commands(self) -> list[dict[str, Any]]:
+        """The commands that regenerate files, run by the platform's autofix."""
+        return stack_roots.autofix_commands(self.company().get("overrides"))
+
     async def test_command(self) -> tuple[str | None, str]:
         """The delivery's test command and, without one, why.
 
