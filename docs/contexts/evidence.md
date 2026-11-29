@@ -303,7 +303,13 @@ Design: [`rsi-loop.md`](../design/rsi-loop.md) §2.4–2.6.
   diffs, a pull request or, labelled `artifact`, the producer's diff. Declared
   files come back apart as `declared_not_observed`.
 - `agent_run_service.py`: stores an outside producer's run. The backend hashes
-  the artifact itself and refuses one over 2 MiB.
+  the artifact itself and refuses one over 2 MiB. `record_verification_failure`
+  records a run the Verifier raised on as `unverifiable`, with the error in a
+  `verification` check (`cause: "verifier_error"`), so the delivery gate holds
+  it (`VERIFIER_FAILED`) and never reads it as unjudged. A failed test run's
+  send-back also quotes the errors the tests' captured logs show
+  (`criteria_tests.logged_errors`): a caught and logged exception is often the
+  cause an assertion only shows as a symptom.
 - `context_read.py`, `sources.py`, `console_run.py`: the checks over what the
   Developer read, what research calls consulted, and a console producer's run.
 

@@ -2,7 +2,7 @@ import hashlib
 import json
 from uuid import UUID
 
-from models.agent_run import AgentRun
+from models.agent_run import AgentRun, Verification
 from schemas import AgentRunCreate
 from sqlmodel import Session, select
 
@@ -102,3 +102,45 @@ def ingest_agent_run(
     session.commit()
     session.refresh(run)
     return run, True
+
+
+# The Verifier's own failure (sprint 6, issue #782): a check that raised left
+# the run with no verification, and the delivery gate, finding none, let the
+# delivery through to review. The run is recorded unverifiable instead, with
+# the error, and the gate holds the task as a platform problem.
+VERIFIER_CHECK = "verification"
+VERIFIER_ERROR = "verifier_error"
+
+
+def record_verification_failure(
+    session: Session, run_id: int, evidence: dict | None, error: BaseException
+) -> Verification | None:
+    """An ``unverifiable`` verification of *run_id* naming *error*, so a run
+    the Verifier could not judge is never read as unjudged. ``None`` when the
+    run is gone."""
+    run = session.get(AgentRun, run_id)
+    if run is None:
+        return None
+    observation = (
+        f"the Verifier raised {type(error).__name__}: {error}"[:500]
+        + " (a platform error, not the delivery's)"
+    )
+    check = {
+        "name": VERIFIER_CHECK,
+        "outcome": "unverifiable",
+        "cause": VERIFIER_ERROR,
+        "observation": observation,
+    }
+    verification = Verification(
+        company_id=run.company_id,
+        agent_run_id=run.id,
+        verdict="unverifiable",
+        checks=[check],
+        evidence=dict(evidence) if isinstance(evidence, dict) else {},
+    )
+    run.status = "unverifiable"
+    session.add(verification)
+    session.add(run)
+    session.commit()
+    session.refresh(verification)
+    return verification
