@@ -1759,6 +1759,10 @@
       "test_verification_records.py": [
         "management"
       ],
+      "test_verifier_error.py": [
+        "evidence",
+        "loop"
+      ],
       "test_webhooks.py": [
         "integrations"
       ],
