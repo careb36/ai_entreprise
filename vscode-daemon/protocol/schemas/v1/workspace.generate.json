@@ -143,6 +143,22 @@
               "sha256_before": {
                 "type": "string",
                 "pattern": "^[0-9a-f]{64}$"
+              },
+              "lines_before": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "The file's line count before the write, measured by the daemon (issue #782)."
+              },
+              "lines_after": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "The file's line count after the write, measured by the daemon (issue #782)."
               }
             },
             "required": [

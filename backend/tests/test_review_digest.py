@@ -153,3 +153,32 @@ def test_qa_keeps_the_board_digest_when_the_artifact_misses_a_listed_file():
     assert (
         review_digest.for_review("plain answer", _artifact(targets)) == "plain answer"
     )
+
+
+def test_the_index_shows_the_file_as_the_daemon_measured_it():
+    """Issue #782: an edit block's six lines were reported for a 400-line file."""
+    import file_diff  # the daemon's module, on sys.path via conftest
+
+    before = "".join(f"line {i}\n" for i in range(400))
+    after = before.replace("line 7\n", "line seven\nline 7b\n")
+    report = file_diff.describe_change(
+        "src/big.py",
+        file_diff.Previous(sha256="x", data=before.encode()),
+        after.encode(),
+    )
+    assert report["lines_before"] == 400 and report["lines_after"] == 401
+    write = {"path": "src/big.py", "bytes": len(after.encode()), **report}
+    digest = review_digest.build(
+        [{"path": "src/big.py", "content": "<<<<<<< SEARCH\nline 7\n=======\n"}]
+    )
+    assert "- src/big.py (3 lines," in digest
+    shown = review_digest.measured(digest, [write])
+    assert f"- src/big.py (401 lines, {len(after.encode())} bytes; +2 -1)" in shown
+    assert review_digest.measured(digest, [{"path": "other.py"}]) == digest
+
+
+def test_a_new_file_counts_from_zero_lines():
+    import file_diff
+
+    report = file_diff.describe_change("a.md", None, b"one\ntwo\n")
+    assert (report["lines_before"], report["lines_after"]) == (0, 2)
