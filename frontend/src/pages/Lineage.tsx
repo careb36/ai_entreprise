@@ -34,7 +34,7 @@ export default function Lineage() {
   }
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader
         title={t('lineage.title', { defaultValue: 'File lineage' })}
         subtitle={t('lineage.subtitle', { defaultValue: 'The agent decisions recorded on a file, newest first (up to 10).' })}

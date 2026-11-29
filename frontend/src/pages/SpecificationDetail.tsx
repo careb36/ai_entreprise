@@ -310,14 +310,14 @@ export default function SpecificationDetail() {
   const specification = query.data
   const canWrite = (role === 'Owner' || role === 'Manager') && specification?.company_id === companyId
   if (specificationId === null) {
-    return <div className="page-container max-w-4xl"><p role="alert" className="alert-error">{t('specifications.invalidId', { id })}</p></div>
+    return <div className="page-container-reading"><p role="alert" className="alert-error">{t('specifications.invalidId', { id })}</p></div>
   }
   if (query.isLoading) {
-    return <div className="page-container max-w-4xl"><LoadingLine>{t('specifications.loadingOne')}</LoadingLine></div>
+    return <div className="page-container-reading"><LoadingLine>{t('specifications.loadingOne')}</LoadingLine></div>
   }
   if (query.isError || !specification) {
     return (
-      <div className="page-container max-w-4xl space-y-3">
+      <div className="page-container-reading space-y-3">
         <LoadError onRetry={() => query.refetch()}>{t('specifications.loadOneError', { message: query.error ? errorDetail(query.error) : '' })}</LoadError>
         <Link to="/company/specifications" className="btn-tool">{t('specifications.back')}</Link>
       </div>
@@ -325,7 +325,7 @@ export default function SpecificationDetail() {
   }
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader
         breadcrumbs={[{ label: t('specifications.title'), to: '/company/specifications' }, { label: specification.title }]}
         title={specification.title}

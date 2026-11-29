@@ -67,9 +67,33 @@ resolver, and anything in the branches it reads, is untrusted.
 | Denial of service | A huge answer, or a loop of failed resolutions | Capped prompt and answer sizes, file and region limits in the daemon, three attempts per sprint. |
 | Information disclosure | Conflicted file contents sent to the model provider | The same provider already reads these files during the tasks. |
 
+## Detecting early (point 1)
+
+- **In the plan** (`services/planning/file_overlap.py`): after
+  `task_size.split_large`, two tasks naming a common file are ordered, the
+  later waiting for the earlier, so its worktree starts from the earlier
+  one's branch. No cycle is ever made; acceptance-test and changelog tasks
+  keep their own order; the task carries `overlap` (with which task, which
+  files) and a note. The planner's text is a forecast, not an observation.
+- **During the sprint** (`services/loop/branch_overlap.py`,
+  `vscode-daemon/git_overlap.py`): after a delivery lands on its task
+  branch, `workspace.git.overlap` runs `git merge-tree --write-tree` between
+  that branch and each other task branch of the sprint, in git's object store
+  alone (no worktree, ref or checkout touched; git 2.38 or later, else
+  `unverifiable`). Each conflict is the System's `integration` event on both
+  tasks with the files and both commits: an observation, never a verdict,
+  written once per pair and files. In the background, only when every
+  daemon announces the subject; it never fails or delays the delivery.
+
+Reference: the agent-PR studies and Mergify's merge-queue notes cited in the
+issue (`git merge-tree` after each write catches overlap early; ownership
+prevents textual conflicts only).
+
 ## Not built
 
 - Deterministic resolvers for known shapes (lock files, changelog lists,
   generated files) before the agent is asked (#781 point 2).
-- Detecting conflicts early, while tasks run (point 1).
+- Giving a file to one task instead of ordering the tasks, and rebasing (by
+  merge) the later task on the earlier one's branch on purpose when an
+  overlap is observed: today the overlap is only recorded (point 1).
 - A queue that merges tasks as they finish (point 6).

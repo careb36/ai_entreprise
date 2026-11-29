@@ -29,6 +29,7 @@ from services.evidence import acceptance, standards
 from services.planning import (
     already_done,
     changelog_order,
+    file_overlap,
     planning_reads,
     spec_author,
     spec_check,
@@ -371,6 +372,8 @@ def plan_from(request: dict[str, Any]) -> dict[str, Any]:
         }
     # A task naming more files than one delivery should change, split by area.
     plan["tasks"] = task_size.split_large(plan["tasks"], item_limit)
+    # Tasks naming a common file wait for one another (#781).
+    plan["tasks"] = file_overlap.ordered(plan["tasks"])
     team, reasons = sprint_team.suggested(
         parsed,
         request.get("team") or request.get("hired") or request["roles"],

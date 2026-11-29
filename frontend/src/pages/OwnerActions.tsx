@@ -22,7 +22,7 @@ export default function OwnerActions() {
   const query = useOwnerActions(isOwner ? companyId : null)
 
   return (
-    <div className="page-container max-w-4xl space-y-4">
+    <div className="page-container-reading space-y-4">
       <PageHeader title={t('ownerActions.title')} subtitle={t('ownerActions.subtitle')} />
       {companyId === null ? (
         <EmptyState icon={Building2} title={t('ownerActions.noCompany')} dashed />

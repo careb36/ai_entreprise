@@ -1,0 +1,3 @@
+Changed
+
+* **A page picks one of three named widths (#780).** `frontend/src/styles/index.css` defines them once instead of each page choosing its own `max-w-*`: `page-container-reading` (at most 56rem, for forms and documents), `page-container` (at most 112rem, for lists, tables and dashboards; it was capped at 1280px) and `page-container-full` (no cap, for the sprint board and workspaces), all with `mx-auto` and the same padding. `frontend/src/pages/pageWidths.test.ts` fails on a page container that sets its own `max-w-*` or carries two named widths. The sprint overview grows with the screen: every KPI in one row from 2xl and a four-column grid.
