@@ -52,18 +52,18 @@ export function RoutineRow({ routine, roles, readOnly, busy, handlers }: {
     <li className="rounded-xl border border-surface-700 bg-surface-900/40">
       <div className="flex flex-wrap items-start justify-between gap-2 p-3 text-xs">
         <div className="min-w-0 space-y-0.5">
-          <p className="text-sm font-medium text-gray-100">
+          <p className="text-sm font-medium text-fg">
             {routine.title}
-            {!routine.enabled && <span className="ml-2 text-gray-400">{t('routines.disabled')}</span>}
+            {!routine.enabled && <span className="ml-2 text-fg-muted">{t('routines.disabled')}</span>}
           </p>
-          <p className="text-gray-300">{t('routines.assignedTo', { role: routine.assignee })} · {scheduleText(routine, t)}</p>
-          <p className="text-gray-400">
+          <p className="text-fg">{t('routines.assignedTo', { role: routine.assignee })} · {scheduleText(routine, t)}</p>
+          <p className="text-fg-muted">
             {routine.next_run_at
               ? t('routines.nextRun', { at: localTime(routine.next_run_at) })
               : t('routines.noNextRun')}
             {' · '}{t('routines.revisionShort', { number: routine.revision })}
             {routine.last_sprint_id !== null && (
-              <> · <Link className="text-brand-300 hover:underline" to={`/sprints/${routine.last_sprint_id}`}>
+              <> · <Link className="text-accent hover:underline" to={`/sprints/${routine.last_sprint_id}`}>
                 {t('routines.lastSprint', { id: routine.last_sprint_id })}
               </Link></>
             )}
@@ -96,7 +96,7 @@ export function RoutineRow({ routine, roles, readOnly, busy, handlers }: {
         </div>
       </div>
       {outcome && (
-        <p role="status" className="px-3 pb-2 text-xs text-gray-300">
+        <p role="status" className="px-3 pb-2 text-xs text-fg">
           {outcome.skipped
             ? t('routines.skipped', { reason: outcome.skipped })
             : t('routines.ran', { id: outcome.sprint_id, revision: outcome.revision })}
@@ -106,7 +106,7 @@ export function RoutineRow({ routine, roles, readOnly, busy, handlers }: {
         <div className="space-y-2 border-t border-surface-700 p-3 text-xs">
           {routine.variables.map(v => (
             <label key={v.name} className="block space-y-1">
-              <span className="font-mono text-gray-300">{v.label || v.name}{v.required ? ' *' : ''}</span>
+              <span className="font-mono text-fg">{v.label || v.name}{v.required ? ' *' : ''}</span>
               {v.options.length ? (
                 <select className="select w-full" value={values[v.name] ?? v.default ?? ''}
                   onChange={e => setValues(vs => ({ ...vs, [v.name]: e.target.value }))}>

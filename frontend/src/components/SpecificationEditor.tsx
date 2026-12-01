@@ -48,7 +48,7 @@ function clean(body: SpecificationBody): SpecificationBody {
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className="btn btn-ghost btn-sm shrink-0 text-gray-400 hover:text-red-300">
+    <button type="button" onClick={onClick} aria-label={label} title={label} className="btn btn-ghost btn-sm shrink-0 text-fg-muted hover:text-danger">
       <X size={14} aria-hidden="true" />
     </button>
   )
@@ -91,7 +91,7 @@ function RequirementCard({ index, requirement, onChange, onRemove }: {
   return (
     <li className="rounded-lg border border-surface-700 bg-surface-900/60 p-3 space-y-3">
       <div className="flex items-start gap-2">
-        <h4 className="flex-1 text-xs font-semibold uppercase tracking-wider text-gray-400">{t('specifications.editor.requirement', { n })}</h4>
+        <h4 className="flex-1 text-xs font-semibold text-fg-muted">{t('specifications.editor.requirement', { n })}</h4>
         {onRemove && <RemoveButton label={t('specifications.editor.removeRequirement', { n })} onClick={onRemove} />}
       </div>
       <label className="block">
@@ -105,7 +105,7 @@ function RequirementCard({ index, requirement, onChange, onRemove }: {
           aria-label={t('specifications.editor.descriptionOf', { n })} />
       </label>
       <div className="space-y-2">
-        <p className="text-xs font-semibold text-gray-300">{t('specifications.requirements.criteria')}</p>
+        <p className="text-xs font-semibold text-fg">{t('specifications.requirements.criteria')}</p>
         <ul className="space-y-2">
           {requirement.criteria.map((criterion, i) => (
             <CriterionRow key={i} index={i} requirementIndex={index} criterion={criterion}
@@ -137,7 +137,7 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
   return (
     <form aria-label={t('specifications.editor.formLabel')} onSubmit={e => { e.preventDefault(); if (complete) onSave(clean(body)) }}
       className="panel p-4 space-y-4">
-      <p className="text-xs text-gray-400">{t('specifications.editor.idsNote')}</p>
+      <p className="text-xs text-fg-muted">{t('specifications.editor.idsNote')}</p>
       <label className="block">
         <span className="input-label">{t('specifications.editor.title')}</span>
         <input value={body.title} onChange={e => setBody({ ...body, title: e.target.value })} required maxLength={200} className="input w-full" />
@@ -148,7 +148,7 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
       </label>
 
       <section aria-label={t('specifications.editor.requirements')} className="space-y-2">
-        <h3 className="text-base font-semibold text-white">{t('specifications.editor.requirements')}</h3>
+        <h3 className="text-base font-semibold text-fg">{t('specifications.editor.requirements')}</h3>
         <ul className="space-y-2">
           {body.requirements.map((requirement, i) => (
             <RequirementCard key={i} index={i} requirement={requirement}
@@ -163,7 +163,7 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
       </section>
 
       <section aria-label={t('specifications.editor.quality')} className="space-y-2">
-        <h3 className="text-base font-semibold text-white">{t('specifications.editor.quality')}</h3>
+        <h3 className="text-base font-semibold text-fg">{t('specifications.editor.quality')}</h3>
         <p className="text-xs text-fg-subtle">{t('specifications.editor.qualityHint')}</p>
         <ul className="space-y-2">
           {body.quality.map((quality, i) => (
@@ -190,7 +190,7 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
       </section>
 
       <section aria-label={t('specifications.editor.constraints')} className="space-y-2">
-        <h3 className="text-base font-semibold text-white">{t('specifications.editor.constraints')}</h3>
+        <h3 className="text-base font-semibold text-fg">{t('specifications.editor.constraints')}</h3>
         <ul className="space-y-2">
           {body.constraints.map((constraint, i) => (
             <li key={i} className="flex items-center gap-2">
@@ -212,7 +212,7 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className="btn btn-ghost">{t('common.cancel')}</button>
         {!complete && <span className="text-xs text-fg-subtle">{t('specifications.editor.incomplete')}</span>}
-        {error && <span role="alert" className="text-base text-red-300">{error}</span>}
+        {error && <span role="alert" className="text-base text-danger">{error}</span>}
       </div>
     </form>
   )

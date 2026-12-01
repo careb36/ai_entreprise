@@ -22,7 +22,7 @@ export function MeasureValue<T>({ measure, format }: {
   if (measure.measured) return <span className="tabular-nums">{format(measure.value)}</span>
   const reason = reasonText(measure.reason)
   return (
-    <span className="status-badge border-surface-700 bg-surface-800 text-gray-300" title={reason} data-measured="false">
+    <span className="status-badge border-surface-700 bg-surface-800 text-fg" title={reason} data-measured="false">
       <CircleSlash size={11} aria-hidden="true" className="flex-shrink-0" />
       {t('bench.notMeasured')}
       <span className="sr-only">{t('bench.notMeasuredBecause', { reason })}</span>

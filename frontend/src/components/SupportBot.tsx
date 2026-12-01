@@ -16,7 +16,7 @@ type TicketSummary = SupportTicket
 const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const
 
 // A field's label in the bug form: small, never below gray-400 on the dark panel.
-const LABEL = 'mb-1 block text-xs font-medium text-gray-400'
+const LABEL = 'mb-1 block text-xs font-medium text-fg-muted'
 
 // The reporter's email from an earlier report; blocked storage only forgets it.
 function storedEmail(): string {
@@ -241,9 +241,9 @@ export const SupportBot: React.FC = () => {
                   <ChevronRight size={16} className="rotate-180" aria-hidden="true" />
                 </button>
               )}
-              <HeaderIcon size={15} aria-hidden="true" className="shrink-0 text-brand-300" />
+              <HeaderIcon size={15} aria-hidden="true" className="shrink-0 text-accent" />
               <div className="min-w-0">
-                <h3 className="truncate text-sm font-semibold text-gray-100">{headerTitle()}</h3>
+                <h3 className="truncate text-sm font-semibold text-fg">{headerTitle()}</h3>
                 <p className="text-meta">{t('support.online')}</p>
               </div>
             </div>
@@ -268,12 +268,12 @@ export const SupportBot: React.FC = () => {
                 <div key={m.id}
                   className={`max-w-[90%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm leading-snug ${
                     m.role === 'bot'
-                      ? 'self-start rounded-tl-none border border-surface-700 bg-surface-800 text-gray-100'
-                      : 'self-end rounded-tr-none bg-brand-600 text-white'
+                      ? 'self-start rounded-tl-none border border-surface-700 bg-surface-800 text-fg'
+                      : 'self-end rounded-tr-none bg-accent-emphasis text-fg-on-emphasis'
                   }`}>{m.text}</div>
               ))}
               {isSending && (
-                <div role="status" className="flex items-center gap-2 self-start rounded-xl rounded-tl-none border border-surface-700 bg-surface-800 px-3 py-2 text-gray-300">
+                <div role="status" className="flex items-center gap-2 self-start rounded-xl rounded-tl-none border border-surface-700 bg-surface-800 px-3 py-2 text-fg">
                   <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /><span className="text-xs">{t('support.thinking')}</span>
                 </div>
               )}
@@ -298,7 +298,7 @@ export const SupportBot: React.FC = () => {
           {view === 'bug-form' && (
             <div className="flex flex-col overflow-y-auto">
               <div className="space-y-3 p-3">
-                <p className="text-xs text-gray-400">{t('support.form.hint')}</p>
+                <p className="text-xs text-fg-muted">{t('support.form.hint')}</p>
 
                 <label className="block">
                   <span className={LABEL}>{t('support.form.title')} *</span>
@@ -366,7 +366,7 @@ export const SupportBot: React.FC = () => {
 
               <div className="data-list flex-1 overflow-y-auto">
                 {!loadingTickets && tickets.length === 0 && (
-                  <p className="mt-10 px-4 text-center text-xs text-gray-400">
+                  <p className="mt-10 px-4 text-center text-xs text-fg-muted">
                     {ticketsForbidden
                       ? t('support.ownTicketsOnly', { email: accountEmail ?? '', defaultValue: 'You can only see the tickets reported with your account email ({{email}}).' })
                       : t('support.noTickets')}
@@ -376,10 +376,10 @@ export const SupportBot: React.FC = () => {
                   <button type="button" key={tk.ticket_num} onClick={() => loadTicketDetail(tk.ticket_num)}
                     className="data-row-link w-full text-left">
                     <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-brand-300">{tk.ticket_num}</span>
+                      <span className="font-mono text-xs font-semibold text-accent">{tk.ticket_num}</span>
                       <StatusBadge status={tk.status} />
                     </div>
-                    <p className="truncate text-sm text-gray-100">{tk.title}</p>
+                    <p className="truncate text-sm text-fg">{tk.title}</p>
                     <p className="text-meta mt-0.5 tabular-nums">
                       {relativeDate(tk.updated_at)}
                     </p>
@@ -396,19 +396,19 @@ export const SupportBot: React.FC = () => {
 
                 {/* Status — front and centre */}
                 <div className="rounded-lg border border-surface-700 bg-surface-950/60 p-3 text-center">
-                  <p className="text-meta mb-1 font-medium uppercase tracking-wide">{t('support.currentStatus')}</p>
+                  <p className="text-meta mb-1 font-medium">{t('support.currentStatus')}</p>
                   <div className="flex justify-center"><StatusBadge status={selectedTicket.status} /></div>
                   {selectedTicket.status === 'resolved' && selectedTicket.resolution && (
-                    <div className="mt-2 rounded-md border border-emerald-800/50 bg-emerald-950/40 p-2 text-left">
-                      <p className="text-xs font-medium uppercase tracking-wide text-emerald-300">{t('support.resolution')}</p>
-                      <p className="mt-0.5 text-xs text-emerald-100">{selectedTicket.resolution}</p>
+                    <div className="mt-2 rounded-md border border-success/40 bg-success-subtle p-2 text-left">
+                      <p className="text-xs font-medium text-success">{t('support.resolution')}</p>
+                      <p className="mt-0.5 text-xs text-success">{selectedTicket.resolution}</p>
                     </div>
                   )}
                 </div>
 
                 {/* Ticket info */}
                 <div>
-                  <p className="text-sm font-semibold text-gray-100">{selectedTicket.title}</p>
+                  <p className="text-sm font-semibold text-fg">{selectedTicket.title}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     {selectedTicket.severity && <span className="chip">{selectedTicket.severity}</span>}
                     {selectedTicket.category && <span className="chip">{selectedTicket.category}</span>}
@@ -420,34 +420,34 @@ export const SupportBot: React.FC = () => {
                   </div>
                 </div>
 
-                <p className="text-xs leading-relaxed text-gray-300">{selectedTicket.description}</p>
+                <p className="text-xs leading-relaxed text-fg">{selectedTicket.description}</p>
 
                 {selectedTicket.agent_reply && (
                   // The agent's reply is a claim: dashed, as the board's reported signals are.
                   <div className="rounded-lg border border-dashed border-surface-700 p-3">
-                    <p className="text-xs font-medium uppercase tracking-wide text-gray-400">{t('support.agentReply', { defaultValue: 'Reply from the Support agent' })}</p>
-                    <p className="mt-0.5 whitespace-pre-wrap text-xs text-gray-200">{selectedTicket.agent_reply}</p>
+                    <p className="text-xs font-medium text-fg-muted">{t('support.agentReply', { defaultValue: 'Reply from the Support agent' })}</p>
+                    <p className="mt-0.5 whitespace-pre-wrap text-xs text-fg">{selectedTicket.agent_reply}</p>
                   </div>
                 )}
 
                 {/* Timeline */}
                 <div className="space-y-2 border-t border-surface-700 pt-3">
-                  <p className="text-xs font-medium uppercase tracking-wide text-gray-400">{t('support.timeline')}</p>
+                  <p className="text-xs font-medium text-fg-muted">{t('support.timeline')}</p>
                   <div className="text-meta space-y-1.5">
                     <div className="flex items-start gap-2">
-                      <Circle size={10} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-300" />
-                      <span>{t('support.created')}: <span className="text-gray-200">{relativeDate(selectedTicket.created_at)}</span></span>
+                      <Circle size={10} aria-hidden="true" className="mt-0.5 shrink-0 text-accent" />
+                      <span>{t('support.created')}: <span className="text-fg">{relativeDate(selectedTicket.created_at)}</span></span>
                     </div>
                     {selectedTicket.updated_at !== selectedTicket.created_at && (
                       <div className="flex items-start gap-2">
-                        <Clock size={10} aria-hidden="true" className="mt-0.5 shrink-0 text-amber-300" />
-                        <span>{t('support.updated')}: <span className="text-gray-200">{relativeDate(selectedTicket.updated_at)}</span></span>
+                        <Clock size={10} aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />
+                        <span>{t('support.updated')}: <span className="text-fg">{relativeDate(selectedTicket.updated_at)}</span></span>
                       </div>
                     )}
                     {selectedTicket.resolved_at && (
                       <div className="flex items-start gap-2">
-                        <CheckCircle2 size={10} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-300" />
-                        <span>{t('support.resolved')}: <span className="text-gray-200">{new Date(selectedTicket.resolved_at).toLocaleString()}</span></span>
+                        <CheckCircle2 size={10} aria-hidden="true" className="mt-0.5 shrink-0 text-success" />
+                        <span>{t('support.resolved')}: <span className="text-fg">{new Date(selectedTicket.resolved_at).toLocaleString()}</span></span>
                       </div>
                     )}
                   </div>

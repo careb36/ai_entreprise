@@ -119,6 +119,16 @@ describe('IntakeQueue', () => {
     expect(call.decision.until).toBe(new Date('2026-12-01').toISOString())
   })
 
+  it('never snoozes to the earlier date while the field holds no date', () => {
+    renderQueue()
+    fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'snooze' } })
+    const until = screen.getByLabelText('Snooze until')
+    fireEvent.change(until, { target: { value: '2026-12-01' } })
+    fireEvent.change(until, { target: { value: '31/31/2026' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Record the decision' }))
+    expect(decide).not.toHaveBeenCalled()
+  })
+
   it('shows a Viewer no decision, but lets them send a request', () => {
     renderQueue(false)
     expect(screen.queryByRole('button', { name: 'Record the decision' })).toBeNull()

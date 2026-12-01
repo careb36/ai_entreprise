@@ -122,7 +122,7 @@ export function DraftFields({
             type="button"
             onClick={handleGeneratePrompt}
             disabled={generatePrompt.isPending || !draft.role.trim()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-500/30 bg-brand-500/10 px-2.5 py-1 text-xs font-semibold text-brand-200 disabled:opacity-50 hover:bg-brand-500/20 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-accent/40 bg-accent-subtle px-2.5 py-1 text-xs font-semibold text-accent disabled:opacity-50 hover:bg-accent-subtle transition-colors"
           >
             {generatePrompt.isPending
               ? <><Loader2 size={11} className="animate-spin motion-reduce:animate-none" />{t('agentsConfig.generatingPrompt')}</>
@@ -139,7 +139,7 @@ export function DraftFields({
           placeholder={t('agentsConfig.systemPromptPlaceholder')}
         />
         {generatePrompt.isError && (
-          <p className="mt-1 text-xs text-red-400">{t('agentsConfig.generatePromptError')}</p>
+          <p className="mt-1 text-xs text-danger">{t('agentsConfig.generatePromptError')}</p>
         )}
       </div>
 
@@ -152,11 +152,11 @@ export function DraftFields({
             min={100000}
             max={5000000}
             step={100000}
-            className="flex-1 accent-brand-500"
+            className="flex-1 accent-accent-emphasis"
             value={draft.token_budget}
             onChange={e => setDraft(prev => ({ ...prev, token_budget: Number(e.target.value) }))}
           />
-          <span className="w-24 text-right text-xs font-mono text-brand-300">{Math.round(draft.token_budget / 1000)}K</span>
+          <span className="w-24 text-right text-xs font-mono text-accent">{Math.round(draft.token_budget / 1000)}K</span>
         </div>
       </div>
     </div>

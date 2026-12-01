@@ -1,9 +1,9 @@
 /**
  * GlassRoom — enterprise agents room.
  *
- * Three-column layout: agent sidebar → message feed → detail panel.
- * Slack-style message grouping with rich type differentiation.
- * Handles needs_split events as first-class citizens.
+ * Three columns: the agents, the message feed, the sprint's live state. The
+ * room uses the design system's tokens like every other page; the feed scrolls
+ * inside the page, never a page scroll around it.
  *
  * The parts live in ./glassroom/: the columns, the panels, the atoms, and the
  * hooks that derive the feed and the sprint's state from the stream.
@@ -24,6 +24,7 @@ import { TopBar } from './glassroom/TopBar'
 import { LeftSidebar } from './glassroom/LeftSidebar'
 import { MessageFeed } from './glassroom/MessageFeed'
 import { RightPanel } from './glassroom/RightPanel'
+import { Button } from './ui'
 
 export default function GlassRoom({ sprintId: propSprintId }: { sprintId: string }) {
   const { t } = useTranslation()
@@ -64,18 +65,20 @@ export default function GlassRoom({ sprintId: propSprintId }: { sprintId: string
   const autonomyTree = useAutonomyTree(messages, sprintTasks, t)
 
   return (
-    <div className="flex flex-col min-h-full xl:h-full bg-surface-900">
+    <div className="flex flex-col min-h-full lg:h-full bg-surface">
       {/* Typing animation */}
       <style>{`
         @keyframes typingBounce {
           0%, 60%, 100% { transform: translateY(0) }
           30% { transform: translateY(-4px) }
         }
+        @media (prefers-reduced-motion: reduce) { .typing-dot { animation: none !important } }
       `}</style>
 
       {/* ── Top bar ───────────────────────────────────────────────── */}
       <TopBar
         sprintId={propSprintId}
+        sprintName={sprint?.sprint_name}
         scopeSize={sprint?.scope_size}
         isConnected={isConnected}
         filters={filters}
@@ -85,16 +88,11 @@ export default function GlassRoom({ sprintId: propSprintId }: { sprintId: string
 
       {/* ── Connection error ───────────────────────────────────────── */}
       {connectionError && (
-        <div className="mx-3 mt-2 p-2 bg-red-950/30 border border-red-800/40 rounded-lg shrink-0 flex items-center gap-2">
-          <ZapOff size={12} className="text-red-400 shrink-0" />
-          <p className="text-red-400 text-xs flex-1">{connectionError}</p>
+        <div role="alert" className="mx-3 mt-2 flex shrink-0 items-center gap-2 rounded-md border border-danger/40 bg-danger-subtle px-3 py-2">
+          <ZapOff size={14} aria-hidden="true" className="shrink-0 text-danger" />
+          <p className="flex-1 text-sm text-danger">{connectionError}</p>
           {propSprintId && (
-            <button
-              onClick={() => connect(propSprintId)}
-              className="text-xs text-red-300 hover:text-white font-medium shrink-0 underline underline-offset-2"
-            >
-              {t('glassroom.retryConnection')}
-            </button>
+            <Button size="sm" onClick={() => connect(propSprintId)}>{t('glassroom.retryConnection')}</Button>
           )}
         </div>
       )}
@@ -135,8 +133,6 @@ export default function GlassRoom({ sprintId: propSprintId }: { sprintId: string
           sprintId={propSprintId}
           agentStates={agentStates}
           activeAgents={activeAgents}
-          messageCount={messages.length}
-          isConnected={isConnected}
           sprintTasks={sprintTasks}
           healthEntries={healthEntries}
           autonomyTree={autonomyTree}

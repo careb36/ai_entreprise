@@ -8,7 +8,10 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BarChart3 } from 'lucide-react'
+import { readHealth } from '../lib/sprintHealth'
 import { EmptyState, Panel } from './ui'
+
+const HEALTH_TEXT = { warn: 'text-warning', accent: 'text-success', neutral: 'text-fg-muted' } as const
 
 interface SprintHealthChartProps {
   total: number
@@ -37,12 +40,10 @@ export function SprintHealthChart({
     }
   }, [total, done, inProgress, blocked])
 
-  const healthColor = useMemo(() => {
-    if (healthScore === null) return 'text-gray-400'
-    if (healthScore >= 80) return 'text-emerald-400'
-    if (healthScore >= 60) return 'text-amber-400'
-    return 'text-red-400'
-  }, [healthScore])
+  // The colour follows what the board shows, never the number alone: a
+  // blocked task keeps the score amber however high it is.
+  const reading = readHealth({ total, done, blocked })
+  const healthColor = healthScore === null ? 'text-fg-muted' : HEALTH_TEXT[reading.tone]
 
   if (total === 0) {
     return (
@@ -66,7 +67,7 @@ export function SprintHealthChart({
         <div className="flex h-2.5 overflow-hidden rounded-full bg-surface-700">
           {percentages.done > 0 && (
             <div
-              className="bg-emerald-500 transition-all duration-500 motion-reduce:transition-none"
+              className="bg-success transition-all duration-500 motion-reduce:transition-none"
               style={{ width: `${percentages.done}%` }}
               title={t('dashboard.chartTooltip', {
                 defaultValue: '{{label}}: {{percent}}%',
@@ -77,7 +78,7 @@ export function SprintHealthChart({
           )}
           {percentages.inProgress > 0 && (
             <div
-              className="bg-brand-500 transition-all duration-500 motion-reduce:transition-none"
+              className="bg-accent-emphasis transition-all duration-500 motion-reduce:transition-none"
               style={{ width: `${percentages.inProgress}%` }}
               title={t('dashboard.chartTooltip', {
                 defaultValue: '{{label}}: {{percent}}%',
@@ -88,7 +89,7 @@ export function SprintHealthChart({
           )}
           {percentages.blocked > 0 && (
             <div
-              className="bg-red-500 transition-all duration-500 motion-reduce:transition-none"
+              className="bg-danger transition-all duration-500 motion-reduce:transition-none"
               style={{ width: `${percentages.blocked}%` }}
               title={t('dashboard.chartTooltip', {
                 defaultValue: '{{label}}: {{percent}}%',
@@ -114,15 +115,15 @@ export function SprintHealthChart({
         <div className="text-meta flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <span className="flex items-center gap-1">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-success" />
               <span className="tabular-nums">{t('dashboard.done', { defaultValue: 'Done' })} ({done})</span>
             </span>
             <span className="flex items-center gap-1">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-brand-500" />
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-accent-emphasis" />
               <span className="tabular-nums">{t('dashboard.inProgress', { defaultValue: 'In Progress' })} ({inProgress})</span>
             </span>
             <span className="flex items-center gap-1">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-red-500" />
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-danger" />
               <span className="tabular-nums">{t('dashboard.blocked', { defaultValue: 'Blocked' })} ({blocked})</span>
             </span>
           </div>
@@ -134,23 +135,13 @@ export function SprintHealthChart({
 
       {/* Health score indicator */}
       {healthScore !== null && (
-        <div className="space-y-1">
-          <div className="text-meta flex justify-between">
-            <span>{t('dashboard.healthScore', { defaultValue: 'Health Score' })}</span>
-            <span className="tabular-nums">{healthScore}/100</span>
+        <div className="space-y-1 border-t border-border pt-3">
+          <div className="flex flex-wrap justify-between gap-2 text-xs">
+            <span className={`font-medium ${HEALTH_TEXT[reading.tone]}`}>{t(`dashboard.health.${reading.state}`, { count: blocked, total })}</span>
+            <span className="tabular-nums text-fg-muted">{t('dashboard.health.score', { score: healthScore })}</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
-            <div
-              className={`h-full rounded-full transition-all duration-500 motion-reduce:transition-none ${
-                healthScore >= 80
-                  ? 'bg-emerald-500'
-                  : healthScore >= 60
-                    ? 'bg-amber-500'
-                    : 'bg-red-500'
-              }`}
-              style={{ width: `${healthScore}%` }}
-            />
-          </div>
+          {/* The score's inputs, so the number is never read alone. */}
+          <p className="text-xs text-fg-muted">{t('dashboard.health.inputs', { blocked, total, done })}</p>
         </div>
       )}
     </div>

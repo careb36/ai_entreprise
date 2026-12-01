@@ -5,18 +5,18 @@
  * and the constraints. A Manager edits a draft, asks the PO to revise it or
  * approves it; an approved one gets a new draft version with Revise.
  */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  Ban, CalendarClock, Check, CheckCircle, CircleCheck, CircleDashed, FlaskConical, Pencil, Send, ShieldCheck, ShieldX, Sparkles,
+  ArrowLeft, Ban, CalendarClock, Check, CheckCircle, CircleCheck, CircleDashed, FlaskConical, Pencil, Send, ShieldCheck, ShieldX, Sparkles,
   type LucideIcon,
 } from 'lucide-react'
 import { ArchitectureSummary } from '../components/ArchitectureSummary'
 import { FindingList, Where } from '../components/Findings'
 import { SourcesConsulted } from '../components/SourcesConsulted'
 import { SpecificationEditor } from '../components/SpecificationEditor'
-import { CountPill, LoadError, LoadingLine, PageHeader, Panel, READABLE_TEXT, Spinner, StatusBadge as Badge, type StatusTone } from '../components/ui'
+import { ButtonLink, CountPill, LoadError, LoadingLine, PageHeader, Panel, READABLE_TEXT, Spinner, StatusBadge as Badge, type StatusTone } from '../components/ui'
 import { useCurrentRole } from '../hooks/useQueries'
 import { parseRouteId } from '../lib/routeId'
 import { errorDetail } from '../services/api'
@@ -62,7 +62,7 @@ function CheckPanel({ specification }: { specification: Specification }) {
     <Panel title={t('specifications.check.title')}>
       <div className="space-y-3 p-3">
         {check.ok && (
-          <p className="flex items-center gap-2 text-sm text-emerald-300">
+          <p className="flex items-center gap-2 text-sm text-success">
             <CheckCircle size={14} aria-hidden="true" /> {t('specifications.check.ok')}
           </p>
         )}
@@ -87,7 +87,7 @@ function QuestionRow({ specification, index, canAnswer }: { specification: Speci
 
   return (
     <li className="data-row space-y-1.5">
-      <p className="text-sm text-gray-100"><Where where={`Q${n}`} /> {question.question}</p>
+      <p className="text-sm text-fg"><Where where={`Q${n}`} /> {question.question}</p>
       {editing ? (
         <form onSubmit={e => { e.preventDefault(); save() }} className="flex flex-wrap items-center gap-2">
           <input value={draft} onChange={e => setDraft(e.target.value)} className="input control-sm flex-1" aria-label={t('specifications.questions.answerLabel', { n })} />
@@ -96,13 +96,13 @@ function QuestionRow({ specification, index, canAnswer }: { specification: Speci
             {t('specifications.questions.save')}
           </button>
           <button type="button" onClick={() => { setEditing(false); setDraft(question.answer ?? '') }} className="btn-tool">{t('common.cancel')}</button>
-          {answer.isError && <span role="alert" className="text-xs text-red-300">{t('specifications.questions.error', { message: errorDetail(answer.error) })}</span>}
+          {answer.isError && <span role="alert" className="text-xs text-danger">{t('specifications.questions.error', { message: errorDetail(answer.error) })}</span>}
         </form>
       ) : (
         <p className="flex flex-wrap items-center gap-2 text-xs">
           {question.answer
-            ? <span className="text-gray-300">{t('specifications.questions.answered', { answer: question.answer })}</span>
-            : <span className="text-amber-300">{t('specifications.questions.unanswered')}</span>}
+            ? <span className="text-fg">{t('specifications.questions.answered', { answer: question.answer })}</span>
+            : <span className="text-warning">{t('specifications.questions.unanswered')}</span>}
           {canAnswer && (
             <button type="button" onClick={() => setEditing(true)} className="btn-tool h-7">
               <Pencil size={12} aria-hidden="true" /> {question.answer ? t('specifications.questions.edit') : t('specifications.questions.answer')}
@@ -131,8 +131,8 @@ function TestBadge({ criterion }: { criterion: CoverageCriterion }) {
   if (!criterion.last_result && tests.length === 0) return null
   const result = criterion.last_result
   const tone = criterion.verified
-    ? 'border-emerald-700/50 bg-emerald-950/50 text-emerald-300'
-    : result === 'fail' ? 'border-red-700/50 bg-red-950/50 text-red-300' : 'border-surface-700 bg-surface-800 text-gray-300'
+    ? 'border-success/40 bg-success-subtle text-success'
+    : result === 'fail' ? 'border-danger/40 bg-danger-subtle text-danger' : 'border-surface-700 bg-surface-800 text-fg'
   const Icon = criterion.verified ? ShieldCheck : result === 'fail' ? ShieldX : FlaskConical
   const label = criterion.verified
     ? t('specifications.coverage.verified')
@@ -145,7 +145,7 @@ function TestBadge({ criterion }: { criterion: CoverageCriterion }) {
         <Icon size={11} aria-hidden="true" className="flex-shrink-0" />{label}
       </span>
       {tests.map(task => (
-        <Link key={task.id} to={`/sprints/${task.sprint_id}/tasks/${task.id}`} className="text-brand-300 hover:underline" title={task.title}>
+        <Link key={task.id} to={`/sprints/${task.sprint_id}/tasks/${task.id}`} className="text-accent hover:underline" title={task.title}>
           {t('specifications.coverage.testTask', { id: task.id })}
         </Link>
       ))}
@@ -166,31 +166,31 @@ function Requirements({ specification, coverage }: { specification: Specificatio
           {t('specifications.coverage.verifiedSummary', { verified: coverage.verified ?? 0, total: coverage.total })}
         </p>
       )}>
-      {specification.requirements.length === 0 && <p className="px-3 py-2.5 text-sm text-gray-400">{t('specifications.requirements.none')}</p>}
+      {specification.requirements.length === 0 && <p className="px-3 py-2.5 text-sm text-fg-muted">{t('specifications.requirements.none')}</p>}
       <ul className="data-list">
         {specification.requirements.map(requirement => (
           <li key={requirement.id} className="data-row space-y-2 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <Where where={requirement.id} />
-              <h3 className="text-sm font-semibold text-gray-100">{requirement.title}</h3>
+              <h3 className="text-sm font-semibold text-fg">{requirement.title}</h3>
             </div>
             {requirement.description && <p className={READABLE_TEXT}>{requirement.description}</p>}
             <ul aria-label={t('specifications.requirements.criteriaOf', { id: requirement.id })} className="space-y-2 border-l border-surface-700 pl-3">
               {requirement.criteria.map(criterion => {
                 const covered = byCriterion.get(criterion.id)
                 return (
-                  <li key={criterion.id} className="flex flex-wrap items-start gap-2 text-xs text-gray-300">
+                  <li key={criterion.id} className="flex flex-wrap items-start gap-2 text-xs text-fg">
                     <Where where={criterion.id} />
                     <span className="min-w-0 max-w-prose flex-1 leading-relaxed">
-                      <span className="font-medium text-gray-400">{t('specifications.requirements.given')}</span> {criterion.given}
-                      {' · '}<span className="font-medium text-gray-400">{t('specifications.requirements.when')}</span> {criterion.when}
-                      {' · '}<span className="font-medium text-gray-400">{t('specifications.requirements.then')}</span> {criterion.then}
+                      <span className="font-medium text-fg-muted">{t('specifications.requirements.given')}</span> {criterion.given}
+                      {' · '}<span className="font-medium text-fg-muted">{t('specifications.requirements.when')}</span> {criterion.when}
+                      {' · '}<span className="font-medium text-fg-muted">{t('specifications.requirements.then')}</span> {criterion.then}
                     </span>
                     {covered && (
                       <span className="flex flex-wrap items-center gap-1.5">
                         <CoverageBadge status={covered.status} />
                         {covered.tasks.map(task => (
-                          <Link key={task.id} to={`/sprints/${task.sprint_id}/tasks/${task.id}`} className="text-brand-300 hover:underline" title={task.title}>
+                          <Link key={task.id} to={`/sprints/${task.sprint_id}/tasks/${task.id}`} className="text-accent hover:underline" title={task.title}>
                             {t('specifications.coverage.task', { id: task.id })}
                           </Link>
                         ))}
@@ -236,9 +236,9 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
           {revise.isPending ? <Spinner /> : <Pencil size={13} aria-hidden="true" />}
           {t('specifications.actions.revise')}
         </button>
-        <span className="text-xs text-gray-400">{t('specifications.actions.reviseHint')}</span>
+        <span className="text-xs text-fg-muted">{t('specifications.actions.reviseHint')}</span>
         {revise.isError && !(revise.error instanceof SpecificationConflict && revise.error.specificationId !== null) && (
-          <span role="alert" className="text-sm text-red-300">{t('specifications.actions.reviseError', { message: errorDetail(revise.error) })}</span>
+          <span role="alert" className="text-sm text-danger">{t('specifications.actions.reviseError', { message: errorDetail(revise.error) })}</span>
         )}
       </section>
     )
@@ -257,9 +257,9 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
           {approve.isPending ? <Spinner /> : <Check size={14} aria-hidden="true" />}
           {t('specifications.actions.approve')}
         </button>
-        {!specification.check.ok && <span className="text-xs text-gray-400">{t('specifications.actions.approveBlocked')}</span>}
+        {!specification.check.ok && <span className="text-xs text-fg-muted">{t('specifications.actions.approveBlocked')}</span>}
         {approve.isError && (
-          <span role="alert" className="text-sm text-red-300">{t('specifications.actions.approveError', { message: errorDetail(approve.error) })}</span>
+          <span role="alert" className="text-sm text-danger">{t('specifications.actions.approveError', { message: errorDetail(approve.error) })}</span>
         )}
       </div>
       {conflictFindings.length > 0 && (
@@ -271,7 +271,7 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
       {asking && (
         <form onSubmit={e => { e.preventDefault(); redraft.mutate({ company_id: specification.company_id, brief: brief.trim(), specification_id: specification.id }, { onSuccess: () => { setAsking(false); setBrief('') } }) }}
           className="space-y-2 border-t border-surface-700 pt-3">
-          {unanswered > 0 && <p className="text-xs text-amber-300">{t('specifications.actions.answerFirst', { count: unanswered })}</p>}
+          {unanswered > 0 && <p className="text-xs text-warning">{t('specifications.actions.answerFirst', { count: unanswered })}</p>}
           <label className="block">
             <span className="input-label">{t('specifications.actions.reviseBrief')}</span>
             <textarea value={brief} onChange={e => setBrief(e.target.value)} rows={3} maxLength={4000} className="input w-full" />
@@ -281,7 +281,7 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
               {redraft.isPending ? <Spinner /> : <Send size={13} aria-hidden="true" />}
               {redraft.isPending ? t('specifications.drafting') : t('specifications.actions.sendToPO')}
             </button>
-            {redraft.isError && <span role="alert" className="text-sm text-red-300">{t('specifications.draftError', { message: errorDetail(redraft.error) })}</span>}
+            {redraft.isError && <span role="alert" className="text-sm text-danger">{t('specifications.draftError', { message: errorDetail(redraft.error) })}</span>}
           </div>
         </form>
       )}
@@ -293,8 +293,25 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
 function ListPanel({ title, empty, count, children }: { title: string; empty: string; count: number; children: React.ReactNode }) {
   return (
     <Panel title={title}>
-      {count === 0 ? <p className="px-3 py-2.5 text-sm text-gray-400">{empty}</p> : children}
+      {count === 0 ? <p className="px-3 py-2.5 text-sm text-fg-muted">{empty}</p> : children}
     </Panel>
+  )
+}
+
+/**
+ * A specification that cannot be shown (an id that is not a number, one the
+ * backend did not find): still a page, with its place in the trail, the
+ * reason and the way back, instead of a single line.
+ */
+function Unavailable({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <div className="page-container-reading space-y-4">
+      <PageHeader breadcrumbs={[{ label: t('specifications.title'), to: '/company/specifications' }]}
+        title={t('specifications.unavailable')} />
+      {children}
+      <ButtonLink to="/company/specifications" variant="primary" icon={ArrowLeft}>{t('specifications.back')}</ButtonLink>
+    </div>
   )
 }
 
@@ -310,17 +327,20 @@ export default function SpecificationDetail() {
   const specification = query.data
   const canWrite = (role === 'Owner' || role === 'Manager') && specification?.company_id === companyId
   if (specificationId === null) {
-    return <div className="page-container-reading"><p role="alert" className="alert-error">{t('specifications.invalidId', { id })}</p></div>
+    return (
+      <Unavailable>
+        <p role="alert" className="alert-error">{t('specifications.invalidId', { id })}</p>
+      </Unavailable>
+    )
   }
   if (query.isLoading) {
     return <div className="page-container-reading"><LoadingLine>{t('specifications.loadingOne')}</LoadingLine></div>
   }
   if (query.isError || !specification) {
     return (
-      <div className="page-container-reading space-y-3">
+      <Unavailable>
         <LoadError onRetry={() => query.refetch()}>{t('specifications.loadOneError', { message: query.error ? errorDetail(query.error) : '' })}</LoadError>
-        <Link to="/company/specifications" className="btn-tool">{t('specifications.back')}</Link>
-      </div>
+      </Unavailable>
     )
   }
 
@@ -331,14 +351,14 @@ export default function SpecificationDetail() {
         title={specification.title}
         subtitle={(
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-            <span className="tabular-nums text-gray-300">{t('specifications.version', { version: specification.version })}</span>
+            <span className="tabular-nums text-fg">{t('specifications.version', { version: specification.version })}</span>
             <StatusBadge status={specification.status} />
             {specification.drafted_by && <span>{t('specifications.draftedBy', { who: specification.drafted_by })}</span>}
             {specification.approved_by && specification.approved_at && (
               <span>{t('specifications.approvedBy', { who: specification.approved_by, date: formatDate(specification.approved_at) })}</span>
             )}
             {specification.supersedes_id !== null && (
-              <Link to={specificationPath(specification.supersedes_id)} className="text-brand-300 hover:underline">
+              <Link to={specificationPath(specification.supersedes_id)} className="text-accent hover:underline">
                 {t('specifications.supersedes', { id: specification.supersedes_id })}
               </Link>
             )}
@@ -370,7 +390,7 @@ export default function SpecificationDetail() {
               ? <CountPill count={specification.questions.length} label={t('specifications.questions.countLabel', { count: specification.questions.length })} />
               : undefined}>
             {specification.questions.length === 0 ? (
-              <p className="px-3 py-2.5 text-sm text-gray-400">{t('specifications.questions.none')}</p>
+              <p className="px-3 py-2.5 text-sm text-fg-muted">{t('specifications.questions.none')}</p>
             ) : (
               <ul className="data-list">
                 {specification.questions.map((_, index) => (
@@ -384,15 +404,15 @@ export default function SpecificationDetail() {
           <ListPanel title={t('specifications.quality.title')} empty={t('specifications.quality.none')} count={specification.quality.length}>
             <ul className="data-list">
               {specification.quality.map(quality => (
-                <li key={quality.id} className="data-row flex flex-wrap items-center gap-2 py-2 text-sm text-gray-200">
+                <li key={quality.id} className="data-row flex flex-wrap items-center gap-2 py-2 text-sm text-fg">
                   <Where where={quality.id} /><span>{quality.attribute}</span>
-                  <span className="text-xs text-gray-400">{t('specifications.quality.targetIs', { target: quality.target })}</span>
+                  <span className="text-xs text-fg-muted">{t('specifications.quality.targetIs', { target: quality.target })}</span>
                 </li>
               ))}
             </ul>
           </ListPanel>
           <ListPanel title={t('specifications.constraints.title')} empty={t('specifications.constraints.none')} count={specification.constraints.length}>
-            <ul className="max-w-prose list-disc space-y-1 py-2.5 pl-8 pr-3 text-sm leading-relaxed text-gray-200">
+            <ul className="max-w-prose list-disc space-y-1 py-2.5 pl-8 pr-3 text-sm leading-relaxed text-fg">
               {specification.constraints.map((constraint, i) => <li key={i}>{constraint}</li>)}
             </ul>
           </ListPanel>

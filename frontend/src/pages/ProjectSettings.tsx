@@ -74,7 +74,7 @@ function TeamSelectionPanel({ canManage }: { canManage: boolean }) {
   const current = query.data?.team_selection
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><Users size={13} aria-hidden="true" className="text-gray-400" />{t('projectSettings.team.title')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><Users size={13} aria-hidden="true" className="text-fg-muted" />{t('projectSettings.team.title')}</span>}>
       <div className="space-y-2 p-3">
         {query.isLoading && <LoadingRows rows={1} label={t('projectSettings.team.loading')} />}
         {query.isError && <LoadError onRetry={() => query.refetch()}>{errorDetail(query.error)}</LoadError>}
@@ -82,17 +82,17 @@ function TeamSelectionPanel({ canManage }: { canManage: boolean }) {
           <fieldset className="space-y-2">
             <legend className="sr-only">{t('projectSettings.team.title')}</legend>
             {TEAM_SELECTIONS.map(value => (
-              <label key={value} className="flex items-start gap-2 text-xs text-gray-200">
-                <input type="radio" name="team-selection" className="mt-0.5 accent-brand-500" checked={current === value} disabled={save.isPending}
+              <label key={value} className="flex items-start gap-2 text-xs text-fg">
+                <input type="radio" name="team-selection" className="mt-0.5 accent-accent-emphasis" checked={current === value} disabled={save.isPending}
                   onChange={() => save.mutate(value as TeamSelection)} />
-                <span><span className="font-medium">{t(`projectSettings.team.${value}.label`)}</span><span className="block text-gray-400">{t(`projectSettings.team.${value}.hint`)}</span></span>
+                <span><span className="font-medium">{t(`projectSettings.team.${value}.label`)}</span><span className="block text-fg-muted">{t(`projectSettings.team.${value}.hint`)}</span></span>
               </label>
             ))}
             {save.isSuccess && <SavedNote>{t('projectSettings.saved')}</SavedNote>}
-            {save.isError && <p role="alert" className="text-xs text-red-300">{errorDetail(save.error)}</p>}
+            {save.isError && <p role="alert" className="text-xs text-danger">{errorDetail(save.error)}</p>}
           </fieldset>
         ) : (
-          <p className="text-xs text-gray-300">{t(`projectSettings.team.${current}.label`)} — {t(`projectSettings.team.${current}.hint`)}</p>
+          <p className="text-xs text-fg">{t(`projectSettings.team.${current}.label`)} — {t(`projectSettings.team.${current}.hint`)}</p>
         ))}
       </div>
     </Panel>
@@ -117,14 +117,14 @@ function StackPanel({ setting, canManage }: { setting: StackProfileSetting; canM
   const folders = Object.keys(stored.folders ?? {})
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><Layers size={13} aria-hidden="true" className="text-gray-400" />{t('projectSettings.stack.title')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><Layers size={13} aria-hidden="true" className="text-fg-muted" />{t('projectSettings.stack.title')}</span>}>
       <form className="space-y-3 p-3" aria-label={t('projectSettings.stack.title')}
         onSubmit={event => {
           event.preventDefault()
           if (portBad || probeBad) return
           save.mutate(overridesFrom(stored, { stack, port, probePath, web, commands }))
         }}>
-        <p className="text-xs text-gray-400">{t('projectSettings.stack.hint')}</p>
+        <p className="text-xs text-fg-muted">{t('projectSettings.stack.hint')}</p>
         <fieldset disabled={!canManage} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-4">
             <div>
@@ -153,7 +153,7 @@ function StackPanel({ setting, canManage }: { setting: StackProfileSetting; canM
               </select>
             </div>
           </div>
-          {(portBad || probeBad) && <p role="alert" className="text-xs text-red-300">{portBad ? t('projectSettings.stack.portBad') : t('projectSettings.stack.probeBad')}</p>}
+          {(portBad || probeBad) && <p role="alert" className="text-xs text-danger">{portBad ? t('projectSettings.stack.portBad') : t('projectSettings.stack.probeBad')}</p>}
           <div className="space-y-2">
             {COMMAND_FIELDS.map(field => (
               <CommandRow key={field} field={field} choice={commands[field]}
@@ -171,7 +171,7 @@ function StackPanel({ setting, canManage }: { setting: StackProfileSetting; canM
               {save.isPending && <Spinner size={13} />}{t('common.save')}
             </button>
             {save.isSuccess && <SavedNote>{t('projectSettings.saved')}</SavedNote>}
-            {save.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(save.error)}</span>}
+            {save.isError && <span role="alert" className="text-xs text-danger">{errorDetail(save.error)}</span>}
           </FormActions>
         ) : <p className="text-meta">{t('projectSettings.managersChange')}</p>}
       </form>
@@ -184,7 +184,7 @@ function CommandRow({ field, choice, onChange }: { field: CommandField; choice: 
   const ids = { mode: useId(), value: useId() }
   return (
     <div className="grid items-end gap-2 sm:grid-cols-[8rem_10rem_1fr]">
-      <span className="text-xs font-medium text-gray-200">{t(`projectSettings.stack.commands.${field}`)}</span>
+      <span className="text-xs font-medium text-fg">{t(`projectSettings.stack.commands.${field}`)}</span>
       <div>
         <label htmlFor={ids.mode} className="sr-only">{t('projectSettings.stack.modeFor', { step: t(`projectSettings.stack.commands.${field}`) })}</label>
         <select id={ids.mode} value={choice.mode} onChange={event => onChange({ ...choice, mode: event.target.value as CommandChoice['mode'] })} className="select control-sm w-full">

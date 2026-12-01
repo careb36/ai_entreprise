@@ -20,13 +20,14 @@ import { TaskEventLog } from '../components/TaskEventLog'
 import { TaskComments } from '../components/TaskComments'
 import { TaskEditForm } from '../components/TaskEditForm'
 import { TASK_WORKER_PRODUCER, taskExternalRef } from '../lib/taskEvidence'
-import { Badge, Button, ButtonLink, CountPill, EmptyState, PageHeader, Panel, StatusLabel } from '../components/ui'
-import { commentAuthor } from '../lib/commentAuthor'
+import { Badge, Button, ButtonLink, EmptyState, PageHeader, Panel, StatusLabel } from '../components/ui'
+import { UnblockActions, UnblockPanel, useTaskUnblock } from '../components/TaskUnblock'
+import type { Crumb } from '../components/Breadcrumbs'
 import { lineagePath } from './Lineage'
 
-function formatDate(iso: string) {
+function formatDate(iso: string, language?: string) {
   try {
-    return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    return new Date(iso).toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   } catch {
     return iso
   }
@@ -120,6 +121,33 @@ function TaskEvidence({ companyId, taskId }: { companyId: number; taskId: number
   )
 }
 
+/**
+ * The task's title, status and the one action its state calls for: a blocked
+ * task can be sent back to work (or a high-risk delivery accepted) from the
+ * top of its page, with why it waits written under the header.
+ */
+function TaskHeader({ task, canManage, breadcrumbs }: { task: BacklogItem; canManage: boolean; breadcrumbs: Crumb[] }) {
+  const { t } = useTranslation()
+  const unblock = useTaskUnblock(task, canManage)
+  return (
+    <>
+      <PageHeader
+        breadcrumbs={breadcrumbs}
+        title={task.title}
+        meta={<>
+          <StatusLabel vocabulary="task" value={task.status} />
+          <StatusLabel vocabulary="priority" value={task.priority} />
+          {task.kind === 'acceptance_tests' && (
+            <Badge tone="accent" icon={ClipboardCheck}>{t('kanban.acceptanceTests')}</Badge>
+          )}
+        </>}
+        actions={unblock.available ? <UnblockActions unblock={unblock} /> : undefined}
+      />
+      <UnblockPanel unblock={unblock} />
+    </>
+  )
+}
+
 /** Links to other tasks of the sprint, by id and, when the board has them, by title. */
 function TaskLinks({ ids, sprintId, titles }: { ids: number[]; sprintId: number; titles: Map<number, string> }) {
   const { t } = useTranslation()
@@ -138,7 +166,7 @@ function TaskLinks({ ids, sprintId, titles }: { ids: number[]; sprintId: number;
 }
 
 export default function TaskDetails() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { taskId, sprintId: paramSprintId } = useParams<{ taskId: string; sprintId: string }>()
   const { activeSprintId, companyId } = useAppStore()
   const role = useCurrentRole()
@@ -207,7 +235,8 @@ export default function TaskDetails() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <main className="space-y-4">
           <div className="space-y-2">
-            <PageHeader
+            {/* Keyed by task: a send-back draft for one task never carries over to the next one opened. */}
+            <TaskHeader key={task.id} task={task} canManage={canManage}
               breadcrumbs={[
                 { label: sprintsLabel, to: '/sprints' },
                 {
@@ -215,16 +244,7 @@ export default function TaskDetails() {
                   to: backTo,
                 },
                 { label: task.title },
-              ]}
-              title={task.title}
-              meta={<>
-                <StatusLabel vocabulary="task" value={task.status} />
-                <StatusLabel vocabulary="priority" value={task.priority} />
-                {task.kind === 'acceptance_tests' && (
-                  <Badge tone="accent" icon={ClipboardCheck}>{t('kanban.acceptanceTests')}</Badge>
-                )}
-              </>}
-            />
+              ]} />
             {covers.length > 0 && specificationId !== null && (
               <p aria-label={t('specifications.taskCovers')} className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
                 <ClipboardList size={12} aria-hidden="true" />
@@ -293,38 +313,15 @@ export default function TaskDetails() {
                 <dt className="mb-0.5 flex items-center gap-1 text-xs font-semibold text-fg-muted">
                   <Clock size={12} aria-hidden="true" /> {t('support.updated')}
                 </dt>
-                <dd className="text-sm tabular-nums text-gray-100">{formatDate(task.updated_at)}</dd>
+                <dd className="text-sm tabular-nums text-gray-100">{formatDate(task.updated_at, i18n.language)}</dd>
               </div>
             </dl>
           </Panel>
 
           {companyId !== null && <TaskEvidence companyId={companyId} taskId={task.id} />}
           <TaskComments task={task} />
-          {companyId !== null && <Conversation companyId={companyId} taskId={task.id} />}
+          {companyId !== null && <Conversation companyId={companyId} taskId={task.id} comments={task.comments} />}
 
-          {/* Comments */}
-          {task.comments.length > 0 && (
-            <Panel
-              title={<span className="flex items-center gap-1.5"><MessageSquare size={13} aria-hidden="true" className="text-gray-400" />{t('support.timeline')}</span>}
-              count={<CountPill count={task.comments.length} label={t('taskDetails.commentCount', { count: task.comments.length })} />}>
-              <ul className="data-list">
-                {task.comments.map((c, i) => (
-                  <li key={i} className="data-row flex gap-3">
-                    <div aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-600/40 bg-brand-600/30 text-xs font-bold text-brand-300">
-                      {commentAuthor(c, t).slice(0, 1).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-0.5 flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-medium text-gray-200">{commentAuthor(c, t)}</span>
-                        <span className="text-meta tabular-nums">{formatDate(c.created_at)}</span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-gray-300">{c.text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
         </main>
 
         <aside aria-label={t('taskDetails.asideLabel', { defaultValue: 'Task resources' })} className="space-y-4">

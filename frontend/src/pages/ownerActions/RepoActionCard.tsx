@@ -41,22 +41,22 @@ export function RepoActionCard({ companyId, action }: { companyId: number; actio
   return (
     <section className="card space-y-4 p-4" aria-labelledby={`${formId}-title`}>
       <header className="space-y-1">
-        <h2 id={`${formId}-title`} className="flex items-center gap-2 text-base font-semibold text-white">
+        <h2 id={`${formId}-title`} className="flex items-center gap-2 text-base font-semibold text-fg">
           <GitBranch size={14} aria-hidden="true" />
           {t(`ownerActions.actions.${action.name}.title`)}
           <span className="text-xs font-normal text-fg-subtle">{t('ownerActions.issue', { issue: action.issue })}</span>
         </h2>
-        <p className="text-xs text-gray-400">{t(`ownerActions.actions.${action.name}.description`)}</p>
+        <p className="text-xs text-fg-muted">{t(`ownerActions.actions.${action.name}.description`)}</p>
         {!action.available && (
-          <p role="status" className="text-xs text-amber-300">{t(`ownerActions.unavailable.${action.reason ?? 'unknown'}`)}</p>
+          <p role="status" className="text-xs text-warning">{t(`ownerActions.unavailable.${action.reason ?? 'unknown'}`)}</p>
         )}
       </header>
       <form className="space-y-3" onSubmit={event => { event.preventDefault(); review(params) }}>
-        {picks && options.isPending && action.available && <p className="text-xs text-gray-400">{t('ownerActions.form.loadingOptions')}</p>}
+        {picks && options.isPending && action.available && <p className="text-xs text-fg-muted">{t('ownerActions.form.loadingOptions')}</p>}
         {options.isError && <p role="alert" className="alert-error text-xs">{t('ownerActions.form.optionsError', { message: errorDetail(options.error) })}</p>}
         {action.name === 'land_branch' && options.isSuccess && (
-          branches.length === 0 ? <p className="text-xs text-gray-400">{t('ownerActions.form.noBranches')}</p> : (
-            <label className="block space-y-1 text-xs text-gray-300">
+          branches.length === 0 ? <p className="text-xs text-fg-muted">{t('ownerActions.form.noBranches')}</p> : (
+            <label className="block space-y-1 text-xs text-fg">
               <span>{t('ownerActions.form.branch')}</span>
               <select className="input w-full" value={branch} onChange={e => setBranch(e.target.value)}>
                 <option value="">{t('ownerActions.form.branchPlaceholder')}</option>
@@ -66,8 +66,8 @@ export function RepoActionCard({ companyId, action }: { companyId: number; actio
           )
         )}
         {action.name === 'close_issue' && options.isSuccess && (
-          issues.length === 0 ? <p className="text-xs text-gray-400">{t('ownerActions.form.noIssues')}</p> : (
-            <label className="block space-y-1 text-xs text-gray-300">
+          issues.length === 0 ? <p className="text-xs text-fg-muted">{t('ownerActions.form.noIssues')}</p> : (
+            <label className="block space-y-1 text-xs text-fg">
               <span>{t('ownerActions.form.issue')}</span>
               <select className="input w-full" value={issue} onChange={e => setIssue(e.target.value)}>
                 <option value="">{t('ownerActions.form.issuePlaceholder')}</option>
@@ -76,7 +76,7 @@ export function RepoActionCard({ companyId, action }: { companyId: number; actio
             </label>
           )
         )}
-        {action.name === 'push_main' && <p className="text-xs text-gray-400">{t('ownerActions.form.pushHint')}</p>}
+        {action.name === 'push_main' && <p className="text-xs text-fg-muted">{t('ownerActions.form.pushHint')}</p>}
         {mutations.preview.isError && !preview && <p role="alert" className="alert-error text-xs">{errorDetail(mutations.preview.error)}</p>}
         <button type="submit" className="btn-primary btn-sm" disabled={!action.available || running || !ready || mutations.preview.isPending}>
           {running ? t('ownerActions.form.oneAtATime') : t('ownerActions.form.review')}

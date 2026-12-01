@@ -26,7 +26,7 @@ export function SprintEventLog({ sprintId }: { sprintId: number }) {
 
   return (
     <Panel headingLevel={3}
-      title={<span className="flex items-center gap-1.5"><ScrollText size={13} aria-hidden="true" className="text-gray-400" />{t('sprintEvents.title')}</span>}
+      title={<span className="flex items-center gap-1.5"><ScrollText size={13} aria-hidden="true" className="text-fg-muted" />{t('sprintEvents.title')}</span>}
       count={query.data ? <CountPill count={shown.length} total={events.length} label={t('sprintEvents.count', { count: shown.length })} /> : undefined}
       actions={(
         <button type="button" className="btn-tool" aria-expanded={open} aria-controls={ids.region} onClick={() => setOpen(value => !value)}>
@@ -40,12 +40,12 @@ export function SprintEventLog({ sprintId }: { sprintId: number }) {
         ) : query.isError ? (
           <div className="p-3"><LoadError onRetry={() => query.refetch()}>{t('sprintEvents.loadError', { message: errorDetail(query.error) })}</LoadError></div>
         ) : events.length === 0 ? (
-          <p className="px-3 py-3 text-xs text-gray-400">{t('sprintEvents.empty')}</p>
+          <p className="px-3 py-3 text-xs text-fg-muted">{t('sprintEvents.empty')}</p>
         ) : (
           <>
             <div className="border-b border-surface-700 px-3 py-2">
               <Toolbar label={t('sprintEvents.filters')}>
-                <label htmlFor={ids.type} className="text-xs text-gray-300">{t('sprintEvents.type')}</label>
+                <label htmlFor={ids.type} className="text-xs text-fg">{t('sprintEvents.type')}</label>
                 <select id={ids.type} value={type} onChange={event => setType(event.target.value)} className="select control-sm">
                   <option value="">{t('sprintEvents.allTypes')}</option>
                   {types.map(value => <option key={value} value={value}>{value}</option>)}
@@ -70,16 +70,16 @@ function EventRow({ event, sprintId }: { event: SprintEvent; sprintId: number })
       <div className="flex flex-wrap items-center gap-2">
         <code className="chip font-mono">{event.event_type}</code>
         {event.task_id !== null && (
-          <Link to={`/sprints/${sprintId}/tasks/${event.task_id}`} className="text-brand-300 hover:underline">{t('taskRelations.task', { id: event.task_id })}</Link>
+          <Link to={`/sprints/${sprintId}/tasks/${event.task_id}`} className="text-accent hover:underline">{t('taskRelations.task', { id: event.task_id })}</Link>
         )}
-        <time dateTime={event.created_at ?? undefined} className="ml-auto tabular-nums text-gray-400">
+        <time dateTime={event.created_at ?? undefined} className="ml-auto tabular-nums text-fg-muted">
           {event.created_at ? new Intl.DateTimeFormat(i18n.language, WHEN).format(new Date(event.created_at)) : '—'}
         </time>
       </div>
       {payload && (
         <details>
-          <summary className="cursor-pointer text-gray-400">{t('sprintEvents.payload')}</summary>
-          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-950 p-2 font-mono text-xs text-gray-300">
+          <summary className="cursor-pointer text-fg-muted">{t('sprintEvents.payload')}</summary>
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-950 p-2 font-mono text-xs text-fg">
             {JSON.stringify(payload, null, 2)}
           </pre>
         </details>

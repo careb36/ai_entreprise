@@ -61,7 +61,7 @@ export default function Lineage() {
       </form>
 
       {!file ? null : lineage.isLoading ? (
-        <div role="status" className="panel flex items-center gap-2 p-4 text-xs text-gray-400">
+        <div role="status" className="panel flex items-center gap-2 p-4 text-xs text-fg-muted">
           <Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('lineage.loading', { defaultValue: 'Loading decisions…' })}
         </div>
       ) : lineage.isError ? (
@@ -80,7 +80,7 @@ export default function Lineage() {
         </Panel>
       ) : (
         <Panel
-          title={<span className="flex min-w-0 items-center gap-1.5"><GitBranch size={13} aria-hidden="true" className="flex-shrink-0 text-gray-400" /><span className="truncate font-mono">{file}</span></span>}
+          title={<span className="flex min-w-0 items-center gap-1.5"><GitBranch size={13} aria-hidden="true" className="flex-shrink-0 text-fg-muted" /><span className="truncate font-mono">{file}</span></span>}
           count={<CountPill count={entries.length} label={t('lineage.count', { count: entries.length })} />}>
           {entries.length === 0 ? (
             <EmptyState icon={FileSearch} title={t('lineage.empty', { file, defaultValue: 'No decisions recorded for {{file}}.' })} />
@@ -97,7 +97,7 @@ export default function Lineage() {
                       </span>
                     )}
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-sm text-gray-200">
+                  <p className="whitespace-pre-wrap break-words text-sm text-fg">
                     {entry.decision || t('lineage.noSummary', { defaultValue: 'No summary recorded.' })}
                   </p>
                 </li>

@@ -71,7 +71,9 @@ describe('REQ-2.1: the task page puts its secondary panels beside the main colum
     // Evidence and comments sit in the main column, outside the aside.
     const main = screen.getByRole('main')
     expect(within(main).getByRole('region', { name: 'Evidence' })).toBeInTheDocument()
-    expect(within(main).getByRole('region', { name: 'Timeline' })).toBeInTheDocument()
+    expect(within(main).getByRole('region', { name: 'Comments' })).toBeInTheDocument()
+    // One conversation: the board's comments join it instead of a Timeline that repeated it.
+    expect(within(main).queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
 
     // REQ-2.1: the two-column wrapper carries an xl:grid-cols class whose
     // second track is between 20rem and 28rem (here 24rem).

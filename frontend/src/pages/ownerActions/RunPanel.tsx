@@ -47,7 +47,7 @@ function StatusLine({ run }: { run: OwnerActionRun }) {
     : run.status === 'succeeded' ? <CheckCircle2 size={13} aria-hidden="true" />
       : run.status === 'cancelled' ? <Ban size={13} aria-hidden="true" /> : <XCircle size={13} aria-hidden="true" />
   return (
-    <p className="flex items-center gap-1.5 text-base font-semibold text-gray-200">
+    <p className="flex items-center gap-1.5 text-base font-semibold text-fg">
       {icon}
       {t(`ownerActions.status.${run.status}`)}
       {run.cancel_requested_at && run.status === 'running' && ` · ${t('ownerActions.run.stopping')}`}
@@ -83,14 +83,14 @@ export function RunPanel({ run, canCancel, cancelling, onCancel }: {
           </button>
         )}
       </div>
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-fg-muted">
         {t('ownerActions.run.started', { at: run.started_at ?? '' })}
         {run.finished_at && ` · ${t('ownerActions.run.finished', { at: run.finished_at })}`}
       </p>
       {sod && <SodNotice sod={sod} stopped />}
-      {steps.length > 0 && <p className="text-xs text-gray-400">{t('ownerActions.run.steps', { steps: steps.join(' → ') })}</p>}
+      {steps.length > 0 && <p className="text-xs text-fg-muted">{t('ownerActions.run.steps', { steps: steps.join(' → ') })}</p>}
       {sandbox && (
-        <p className="text-xs text-gray-300">
+        <p className="text-xs text-fg">
           {t('ownerActions.run.sandbox', { asked: sandbox.asked ?? '—', observed: sandbox.observed })}
           {sandbox.note && ` ${sandbox.note}`}
         </p>
@@ -98,17 +98,17 @@ export function RunPanel({ run, canCancel, cancelling, onCancel }: {
       {ids.length > 0 && (
         <section className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold text-fg-muted">
               <ShieldCheck size={12} aria-hidden="true" /> {t('ownerActions.run.observed')}
             </h3>
             <button type="button" className="btn-ghost btn-sm" onClick={copy}>
               <Copy size={13} aria-hidden="true" /> {copied === true ? t('ownerActions.run.copied') : copied === false ? t('common.copyFailed') : t('ownerActions.run.copy')}
             </button>
           </div>
-          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs text-gray-200">
+          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs text-fg">
             {ids.map(([k, v]) => (
               <div key={k} className="contents">
-                <dt className="text-gray-400">{t(`ownerActions.ids.${k}`)}</dt>
+                <dt className="text-fg-muted">{t(`ownerActions.ids.${k}`)}</dt>
                 <dd className="break-all font-mono">{v}</dd>
               </div>
             ))}

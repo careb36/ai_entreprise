@@ -76,7 +76,7 @@ export default function HelpDesk() {
 }
 
 /** A field's label in the help desk's forms and filters: small, never below gray-400. */
-const FIELD_LABEL = 'mb-1 block text-xs font-medium text-gray-400'
+const FIELD_LABEL = 'mb-1 block text-xs font-medium text-fg-muted'
 
 /** A load or save that failed, with its retry. */
 function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -85,7 +85,7 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
     <div role="alert" className="alert-error flex-wrap items-center gap-2 p-3 text-sm">
       <CircleAlert size={15} aria-hidden="true" className="flex-shrink-0" />
       <span className="min-w-0 flex-1 break-words">{message}</span>
-      <button type="button" onClick={onRetry} className="btn-tool text-red-200">{t('common.retry')}</button>
+      <button type="button" onClick={onRetry} className="btn-tool text-danger">{t('common.retry')}</button>
     </div>
   )
 }
@@ -93,7 +93,7 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
 /** A spinner and its words, for a list or a ticket on its way. */
 function Loading({ label }: { label: string }) {
   return (
-    <div role="status" className="flex items-center gap-2 px-3 py-6 text-sm text-gray-400">
+    <div role="status" className="flex items-center gap-2 px-3 py-6 text-sm text-fg-muted">
       <Loader2 size={15} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {label}
     </div>
   )
@@ -156,9 +156,9 @@ function TicketList({ filters, onFilters, selected, onSelect }: {
             <li key={ticket.ticket_num}>
               <button type="button" onClick={() => onSelect(ticket.ticket_num)}
                 aria-current={selected === ticket.ticket_num ? 'true' : undefined}
-                className={`data-row-link w-full text-left ${selected === ticket.ticket_num ? 'bg-surface-800 shadow-[inset_2px_0_0] shadow-brand-500' : ''}`}>
+                className={`data-row-link w-full text-left ${selected === ticket.ticket_num ? 'bg-surface-800 shadow-[inset_2px_0_0] shadow-accent' : ''}`}>
                 <span className="flex flex-wrap items-center gap-2 text-meta">
-                  <span className="font-mono text-gray-300">{ticket.ticket_num}</span>
+                  <span className="font-mono text-fg">{ticket.ticket_num}</span>
                   <TicketStatusBadge status={ticket.status} />
                   {/* The impact a support admin decided, else the reporter's choice, marked as such: what the Impact filter reads. */}
                   <span>{ticket.decided_severity
@@ -168,7 +168,7 @@ function TicketList({ filters, onFilters, selected, onSelect }: {
                       : '—'}</span>
                   <span className="ml-auto tabular-nums">{formatDate(ticket.created_at)}</span>
                 </span>
-                <span className="mt-1 block truncate text-sm font-semibold text-gray-100">{ticket.title}</span>
+                <span className="mt-1 block truncate text-sm font-semibold text-fg">{ticket.title}</span>
                 {ticket.reporter_email && <span className="text-meta block truncate">{ticket.reporter_email}</span>}
               </button>
             </li>
@@ -223,21 +223,21 @@ function TicketDetail({ ticket }: { ticket: SupportTicketDetail }) {
         <dl className="space-y-3">
           {fields.filter(field => field.value).map(field => (
             <div key={field.key}>
-              <dt className="text-xs font-medium text-gray-400">{field.label}</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-gray-200">{field.value}</dd>
+              <dt className="text-xs font-medium text-fg-muted">{field.label}</dt>
+              <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-fg">{field.value}</dd>
             </div>
           ))}
         </dl>
         {ticket.triaged_by && (
           // The agent's triage is a claim: dashed, as the board's reported signals are.
           <div className="rounded-lg border border-dashed border-surface-700 p-3 text-sm" aria-label={t('helpDesk.triage', { defaultValue: 'Triage' })}>
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-gray-400">
+            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-fg-muted">
               <Bot size={12} aria-hidden="true" className="flex-shrink-0" />
               {t('helpDesk.triagedBy', { who: ticket.triaged_by, defaultValue: 'Triage by {{who}} (suggestions; the reporter chose the severity)' })}
             </p>
             {ticket.suggested_severity ? (
               <>
-                <p className="text-xs text-gray-300">
+                <p className="text-xs text-fg">
                   {t('helpDesk.suggested', {
                     severity: t(`helpDesk.severities.${ticket.suggested_severity}`, { defaultValue: ticket.suggested_severity }),
                     category: ticket.suggested_category ?? '—',
@@ -247,19 +247,19 @@ function TicketDetail({ ticket }: { ticket: SupportTicketDetail }) {
                 </p>
                 {ticket.agent_reply && (
                   <>
-                    <p className="mt-2 text-xs font-medium text-gray-400">{t('helpDesk.agentReply', { defaultValue: 'First reply sent to the reporter' })}</p>
-                    <p className="whitespace-pre-wrap break-words text-gray-200">{ticket.agent_reply}</p>
+                    <p className="mt-2 text-xs font-medium text-fg-muted">{t('helpDesk.agentReply', { defaultValue: 'First reply sent to the reporter' })}</p>
+                    <p className="whitespace-pre-wrap break-words text-fg">{ticket.agent_reply}</p>
                   </>
                 )}
               </>
             ) : (
-              <p className="text-xs text-gray-400">{t('helpDesk.untriaged', { defaultValue: 'The agent could not triage this ticket; it is left to people.' })}</p>
+              <p className="text-xs text-fg-muted">{t('helpDesk.untriaged', { defaultValue: 'The agent could not triage this ticket; it is left to people.' })}</p>
             )}
           </div>
         )}
         {ticket.decided_by && (
-          <p className="flex items-start gap-1.5 text-xs text-gray-300">
-            <UserCheck size={13} aria-hidden="true" className="mt-px flex-shrink-0 text-gray-400" />
+          <p className="flex items-start gap-1.5 text-xs text-fg">
+            <UserCheck size={13} aria-hidden="true" className="mt-px flex-shrink-0 text-fg-muted" />
             {t('helpDesk.decided', {
               severity: ticket.decided_severity ? t(`helpDesk.severities.${ticket.decided_severity}`, { defaultValue: ticket.decided_severity }) : '—',
               category: ticket.decided_category ? t(`helpDesk.categories.${ticket.decided_category}`, { defaultValue: ticket.decided_category }) : '—',
@@ -369,7 +369,7 @@ function UpdateForm({ ticket }: { ticket: SupportTicketDetail }) {
           aria-invalid={needsResolution || undefined} />
       </label>
       {needsResolution && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-300">
+        <p className="flex items-start gap-1.5 text-xs text-warning">
           <TriangleAlert size={13} aria-hidden="true" className="mt-px flex-shrink-0" />
           {t('helpDesk.resolutionRequired', { defaultValue: 'Write the resolution before resolving or closing the ticket.' })}
         </p>
@@ -382,7 +382,7 @@ function UpdateForm({ ticket }: { ticket: SupportTicketDetail }) {
           {update.isPending ? t('helpDesk.saving', { defaultValue: 'Saving…' }) : t('helpDesk.save', { defaultValue: 'Save' })}
         </button>
         {update.isSuccess && (
-          <span role="status" className="flex items-center gap-1.5 text-sm text-emerald-300">
+          <span role="status" className="flex items-center gap-1.5 text-sm text-success">
             <CircleCheck size={14} aria-hidden="true" />
             {t('helpDesk.saved', { defaultValue: 'Ticket updated' })}
           </span>
@@ -406,7 +406,7 @@ function AgentRecord() {
   const record = useSupportAgentRecord(true)
   if (!record.data || (record.data.severity.decided === 0 && record.data.category.decided === 0)) return null
   const line = (key: typeof RECORD_FIELDS[number], field: AgentRecordField) => field.decided > 0 && (
-    <p key={key} className="text-xs text-gray-300">
+    <p key={key} className="text-xs text-fg">
       {t(`helpDesk.record.${key}`, {
         agent: field.agent_agreed,
         total: field.decided,
@@ -471,10 +471,10 @@ function LogsDownload() {
         {t('helpDesk.downloadLogs', { defaultValue: 'Download logs' })}
       </button>
       {state === 'missing' && (
-        <p role="status" className="text-xs text-gray-400">{t('helpDesk.noLogs', { defaultValue: 'No logs have been written yet.' })}</p>
+        <p role="status" className="text-xs text-fg-muted">{t('helpDesk.noLogs', { defaultValue: 'No logs have been written yet.' })}</p>
       )}
       {state === 'error' && (
-        <p role="alert" className="text-xs text-red-300">
+        <p role="alert" className="text-xs text-danger">
           {t('helpDesk.logsError', { message, defaultValue: 'Could not download the logs: {{message}}' })}
         </p>
       )}

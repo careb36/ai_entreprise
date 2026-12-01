@@ -13,8 +13,8 @@ interface LoadingSkeletonProps {
 export function LoadingSkeleton({ message, className = '' }: LoadingSkeletonProps) {
   return (
     <div role="status" className={`empty-state ${className}`}>
-      <Loader2 size={22} aria-hidden="true" className="animate-spin text-brand-400 motion-reduce:animate-none" />
-      {message && <p className="text-sm text-gray-400">{message}</p>}
+      <Loader2 size={22} aria-hidden="true" className="animate-spin text-accent motion-reduce:animate-none" />
+      {message && <p className="text-sm text-fg-muted">{message}</p>}
     </div>
   )
 }

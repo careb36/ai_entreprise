@@ -12,8 +12,8 @@ function Capability({ on, label }: { on: boolean | undefined; label: string }) {
   const { t } = useTranslation()
   if (on === undefined) return <span className="text-fg-subtle">—<span className="sr-only">{t('modelCatalog.unknown', { capability: label })}</span></span>
   return on
-    ? <span className="text-emerald-300"><Check size={13} aria-hidden="true" /><span className="sr-only">{t('modelCatalog.yes', { capability: label })}</span></span>
-    : <span className="text-gray-400"><Minus size={13} aria-hidden="true" /><span className="sr-only">{t('modelCatalog.no', { capability: label })}</span></span>
+    ? <span className="text-success"><Check size={13} aria-hidden="true" /><span className="sr-only">{t('modelCatalog.yes', { capability: label })}</span></span>
+    : <span className="text-fg-muted"><Minus size={13} aria-hidden="true" /><span className="sr-only">{t('modelCatalog.no', { capability: label })}</span></span>
 }
 
 /**
@@ -41,14 +41,14 @@ export default function ModelCatalog() {
         : providers.isError ? <LoadError onRetry={() => providers.refetch()}>{t('modelCatalog.loadError', { message: errorDetail(providers.error) })}</LoadError>
           : providers.data && (
             <Toolbar label={t('modelCatalog.choose')}>
-              <label htmlFor={ids.provider} className="text-xs text-gray-300">{t('modelCatalog.provider')}</label>
+              <label htmlFor={ids.provider} className="text-xs text-fg">{t('modelCatalog.provider')}</label>
               <select id={ids.provider} value={providerId ?? ''} onChange={event => setProviderId(event.target.value || null)} className="select control-sm">
                 <option value="">{t('modelCatalog.pick')}</option>
                 {providers.data.providers.map(p => <option key={p.id} value={p.id}>{t('modelCatalog.providerOption', { name: p.name, count: p.model_count })}</option>)}
               </select>
               {providerId && (
                 <>
-                  <label htmlFor={ids.filter} className="text-xs text-gray-300">{t('modelCatalog.filter')}</label>
+                  <label htmlFor={ids.filter} className="text-xs text-fg">{t('modelCatalog.filter')}</label>
                   <input id={ids.filter} value={filter} onChange={event => setFilter(event.target.value)} className="input control-sm w-48" />
                 </>
               )}
@@ -60,7 +60,7 @@ export default function ModelCatalog() {
         : entry.isError ? <LoadError onRetry={() => entry.refetch()}>{errorDetail(entry.error)}</LoadError>
           : entry.data && (
             <Panel title={entry.data.name}>
-              <p className="border-b border-surface-700 px-3 py-2 text-xs text-gray-400">
+              <p className="border-b border-surface-700 px-3 py-2 text-xs text-fg-muted">
                 {entry.data.base_url ? t('modelCatalog.baseUrl', { url: entry.data.base_url }) : t('modelCatalog.noBaseUrl')}
               </p>
               {models.length === 0 ? <EmptyState title={t('modelCatalog.noModels')} /> : (
@@ -79,7 +79,7 @@ export default function ModelCatalog() {
                       {models.map((m: CatalogModel) => (
                         <tr key={m.id} className={TR}>
                           <td className={TD}>
-                            <div className="text-gray-100">{m.name ?? m.id}</div>
+                            <div className="text-fg">{m.name ?? m.id}</div>
                             <code className="text-meta font-mono">{m.id}</code>
                           </td>
                           {CAPABILITIES.map(c => <td key={c} className={`${TD} text-center`}><Capability on={m[c]} label={t(`modelCatalog.capabilities.${c}`)} /></td>)}

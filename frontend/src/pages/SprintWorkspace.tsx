@@ -13,9 +13,8 @@ import React, { useEffect } from 'react'
 import { SprintEventLog } from '../components/SprintEventLog'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { MonitorPlay, Radio, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
-import { useAgentStore } from '../store/agentStore'
 import GlassRoom from '../components/GlassRoom'
 import { SprintTaskViews } from '../components/SprintTaskViews'
 import { AnalyticsDashboard } from '../components/AnalyticsDashboard'
@@ -32,7 +31,7 @@ import { SprintRelations } from '../components/SprintRelations'
 import { SprintIntegration } from '../components/SprintIntegration'
 import { SprintProgress } from '../components/SprintProgress'
 import { parseRouteId } from '../lib/routeId'
-import { CountPill, PageHeader, SprintStatusBadge } from '../components/ui'
+import { PageHeader, SprintStatusBadge } from '../components/ui'
 
 export const SPRINT_TABS = ['overview', 'board', 'live', 'conversation', 'notes', 'analytics'] as const
 export type SprintTab = typeof SPRINT_TABS[number]
@@ -75,10 +74,10 @@ function SprintTabs({ sprintId, selected }: { sprintId: number; selected: Sprint
         return (
           <Link key={tab} id={`sprint-tab-${tab}`} role="tab" to={sprintPath(sprintId, tab)}
             aria-selected={isSelected} aria-controls="sprint-panel" tabIndex={isSelected ? 0 : -1}
-            className={`whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 motion-reduce:transition-none ${
+            className={`whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none ${
               isSelected
-                ? 'border-brand-500 text-white'
-                : 'border-transparent text-gray-400 hover:bg-surface-800/60 hover:text-white'
+                ? 'border-accent text-fg'
+                : 'border-transparent text-fg-muted hover:bg-surface-800/60 hover:text-fg'
             }`}>
             {t(TAB_LABELS[tab].key, { defaultValue: TAB_LABELS[tab].defaultValue })}
           </Link>
@@ -88,28 +87,14 @@ function SprintTabs({ sprintId, selected }: { sprintId: number; selected: Sprint
   )
 }
 
+/**
+ * The Live tab: the room on one surface. Its own top bar names the sprint and
+ * says whether the stream is connected, and its status bar counts the events;
+ * no second header repeats them (nor claims agents are active on a closed sprint).
+ */
 function LivePanel({ sprintId }: { sprintId: number }) {
-  const { t } = useTranslation()
-  const isSSEConnected = useAgentStore(s => s.isConnected)
-  const messageCount = useAgentStore(s => s.messages.length)
   return (
-    <div className="panel flex min-h-[32rem] flex-col overflow-visible xl:h-[calc(100vh-14rem)] xl:overflow-hidden">
-      <div className="panel-header">
-        <MonitorPlay size={14} className="text-brand-400" aria-hidden="true" />
-        <span aria-hidden="true"
-          className={`h-1.5 w-1.5 rounded-full ${isSSEConnected ? 'animate-pulse bg-green-400 motion-reduce:animate-none' : 'bg-red-500'}`} />
-        <span className="text-xs text-gray-300">
-          {isSSEConnected
-            ? t('sprint.streamConnected', { defaultValue: 'Stream connected' })
-            : t('sprint.streamDisconnected', { defaultValue: 'Stream disconnected' })}
-        </span>
-        {messageCount > 0 && (
-          <CountPill count={messageCount} label={t('sprint.messageCount', { count: messageCount, defaultValue: '{{count}} messages' })} />
-        )}
-        <span className="text-meta ml-auto hidden items-center gap-1 sm:flex">
-          <Radio size={11} aria-hidden="true" /> {t('workspace.aiAgentsActive', { defaultValue: 'AI Agents Active' })}
-        </span>
-      </div>
+    <div className="panel flex min-h-[32rem] flex-col overflow-visible lg:h-full lg:min-h-[28rem] lg:overflow-hidden">
       <div className="min-h-0 flex-1">
         <GlassRoom sprintId={String(sprintId)} />
       </div>
@@ -188,10 +173,13 @@ export const SprintWorkspace: React.FC = () => {
   const sprintName = board?.sprint.sprint_name || t('workspace.sprintLabel', { id: sprintId, defaultValue: 'Sprint #{{id}}' })
   // The overview's own page-container caps it (REQ-3.2), so its shell is wide too.
   const wide = tab === 'board' || tab === 'live' || tab === 'overview'
+  const fill = tab === 'live'
 
   return (
-    <div className="bg-surface-950 px-4 pb-24 pt-4 text-white lg:px-6">
-      <div className={`mx-auto min-w-0 space-y-4 ${wide ? 'max-w-[1920px]' : 'max-w-6xl'}`}>
+    // On the Live tab the page fills <main> and stops there: the feed and the
+    // side columns scroll inside it, never a page scroll around a feed scroll.
+    <div className={`bg-surface-950 px-4 pb-24 pt-4 text-fg lg:px-6 ${fill ? 'lg:flex lg:h-full lg:flex-col lg:pb-4' : ''}`}>
+      <div className={`mx-auto min-w-0 space-y-4 ${wide ? 'max-w-[1920px]' : 'max-w-6xl'} ${fill ? 'lg:flex lg:min-h-0 lg:w-full lg:flex-1 lg:flex-col' : ''}`}>
         <PageHeader
           breadcrumbs={[{ label: sprintsLabel, to: '/sprints' }, { label: sprintName }]}
           title={<span className="block truncate">{sprintName}</span>}
@@ -227,7 +215,7 @@ export const SprintWorkspace: React.FC = () => {
             </div>
           )}
         </div>
-        <div id="sprint-panel" role="tabpanel" aria-labelledby={`sprint-tab-${tab}`} className="min-w-0">
+        <div id="sprint-panel" role="tabpanel" aria-labelledby={`sprint-tab-${tab}`} className={`min-w-0 ${fill ? 'lg:min-h-0 lg:flex-1' : ''}`}>
           {!board ? (
             <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="space-y-2">
               {[0, 1, 2].map(index => <div key={index} className="skeleton h-14 rounded-xl motion-reduce:animate-none" />)}

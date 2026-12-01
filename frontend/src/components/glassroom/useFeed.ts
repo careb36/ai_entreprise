@@ -14,6 +14,15 @@ export function useClockTick() {
   return clockTick
 }
 
+/**
+ * Scrolls the feed itself to its newest message, never the page around it
+ * (`scrollIntoView` also scrolled `<main>`, so the Live page opened halfway
+ * down). Where the feed does not scroll on its own (a phone), nothing moves.
+ */
+export function pinToBottom(feed: HTMLElement | null) {
+  if (feed && feed.scrollHeight > feed.clientHeight) feed.scrollTop = feed.scrollHeight
+}
+
 /** Keeps the feed pinned to its newest message while the reader is at the bottom. */
 export function useAutoScroll(messages: AgentMessage[]) {
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -28,9 +37,7 @@ export function useAutoScroll(messages: AgentMessage[]) {
 
   useEffect(() => {
     if (isAtBottom) {
-      requestAnimationFrame(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-      })
+      requestAnimationFrame(() => pinToBottom(containerRef.current))
     }
   }, [messages, isAtBottom])
 

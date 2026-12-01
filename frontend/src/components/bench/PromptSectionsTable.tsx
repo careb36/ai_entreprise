@@ -13,7 +13,7 @@ export function PromptSectionsTable({ sections }: { sections: BenchPromptSection
   const locale = i18n.language
   return (
     <Panel title={t('bench.sections.title')}>
-      <p className="px-3 pt-2 text-xs text-gray-400">{t('bench.sections.note')}</p>
+      <p className="px-3 pt-2 text-xs text-fg-muted">{t('bench.sections.note')}</p>
       <div className="overflow-x-auto">
         <table className={TABLE}>
           <caption className="sr-only">{t('bench.sections.caption')}</caption>

@@ -66,12 +66,12 @@ export function RoutineForm({ initial, roles, saving, submitLabel, onSubmit, onC
     <form onSubmit={submit} className="space-y-3 p-3 text-xs">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1">
-          <span className="text-gray-300">{t('routines.field.title')}</span>
+          <span className="text-fg">{t('routines.field.title')}</span>
           <input className="input w-full" required maxLength={200} value={draft.title}
             onChange={e => setDraft(d => ({ ...d, title: e.target.value }))} />
         </label>
         <label className="space-y-1">
-          <span className="text-gray-300">{t('routines.field.assignee')}</span>
+          <span className="text-fg">{t('routines.field.assignee')}</span>
           <select className="select w-full" value={draft.assignee}
             onChange={e => setDraft(d => ({ ...d, assignee: e.target.value }))}>
             {roles.map(role => <option key={role} value={role}>{role}</option>)}
@@ -79,15 +79,15 @@ export function RoutineForm({ initial, roles, saving, submitLabel, onSubmit, onC
         </label>
       </div>
       <label className="block space-y-1">
-        <span className="text-gray-300">{t('routines.field.description')}</span>
+        <span className="text-fg">{t('routines.field.description')}</span>
         <textarea className="input min-h-[80px] w-full" maxLength={10000} value={draft.description}
           onChange={e => setDraft(d => ({ ...d, description: e.target.value }))} />
-        <span className="text-gray-400">{t('routines.field.descriptionHint', { placeholder: '{{name}}' })}</span>
+        <span className="text-fg-muted">{t('routines.field.descriptionHint', { placeholder: '{{name}}' })}</span>
       </label>
       <fieldset className="grid gap-3 sm:grid-cols-4">
-        <legend className="mb-1 text-gray-300">{t('routines.field.schedule')}</legend>
+        <legend className="mb-1 text-fg">{t('routines.field.schedule')}</legend>
         <label className="space-y-1">
-          <span className="text-gray-400">{t('routines.field.every')}</span>
+          <span className="text-fg-muted">{t('routines.field.every')}</span>
           <select className="select w-full" value={schedule.every}
             onChange={e => setSchedule({ every: e.target.value as 'day' | 'week' })}>
             <option value="day">{t('routines.every.day')}</option>
@@ -96,7 +96,7 @@ export function RoutineForm({ initial, roles, saving, submitLabel, onSubmit, onC
         </label>
         {schedule.every === 'week' && (
           <label className="space-y-1">
-            <span className="text-gray-400">{t('routines.field.weekday')}</span>
+            <span className="text-fg-muted">{t('routines.field.weekday')}</span>
             <select className="select w-full" value={schedule.weekday ?? 0}
               onChange={e => setSchedule({ weekday: Number(e.target.value) })}>
               {WEEKDAYS.map(day => <option key={day} value={day}>{t(`routines.weekday.${day}`)}</option>)}
@@ -104,36 +104,36 @@ export function RoutineForm({ initial, roles, saving, submitLabel, onSubmit, onC
           </label>
         )}
         <label className="space-y-1">
-          <span className="text-gray-400">{t('routines.field.at')}</span>
+          <span className="text-fg-muted">{t('routines.field.at')}</span>
           <input type="time" className="input w-full" required value={schedule.at}
             onChange={e => setSchedule({ at: e.target.value })} />
         </label>
         <label className="space-y-1">
-          <span className="text-gray-400">{t('routines.field.timezone')}</span>
+          <span className="text-fg-muted">{t('routines.field.timezone')}</span>
           <input className="input w-full" required value={schedule.timezone}
             onChange={e => setSchedule({ timezone: e.target.value })} />
         </label>
       </fieldset>
       <fieldset className="space-y-2">
-        <legend className="text-gray-300">{t('routines.field.variables')}</legend>
+        <legend className="text-fg">{t('routines.field.variables')}</legend>
         {variables.map((v, index) => (
           <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto_auto]">
             <label className="space-y-1">
-              <span className="text-gray-400">{t('routines.variable.name')}</span>
+              <span className="text-fg-muted">{t('routines.variable.name')}</span>
               <input className="input w-full font-mono" value={v.name} maxLength={40}
                 onChange={e => setVariables(vs => vs.map((x, i) => i === index ? { ...x, name: e.target.value } : x))} />
             </label>
             <label className="space-y-1">
-              <span className="text-gray-400">{t('routines.variable.default')}</span>
+              <span className="text-fg-muted">{t('routines.variable.default')}</span>
               <input className="input w-full" value={v.default} maxLength={500}
                 onChange={e => setVariables(vs => vs.map((x, i) => i === index ? { ...x, default: e.target.value } : x))} />
             </label>
             <label className="space-y-1">
-              <span className="text-gray-400">{t('routines.variable.options')}</span>
+              <span className="text-fg-muted">{t('routines.variable.options')}</span>
               <input className="input w-full" value={v.options}
                 onChange={e => setVariables(vs => vs.map((x, i) => i === index ? { ...x, options: e.target.value } : x))} />
             </label>
-            <label className="flex items-center gap-1 pb-2 text-gray-300">
+            <label className="flex items-center gap-1 pb-2 text-fg">
               <input type="checkbox" checked={v.required}
                 onChange={e => setVariables(vs => vs.map((x, i) => i === index ? { ...x, required: e.target.checked } : x))} />
               {t('routines.variable.required')}

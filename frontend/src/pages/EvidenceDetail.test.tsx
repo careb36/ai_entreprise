@@ -15,6 +15,7 @@ import { useAppStore } from '../store/useAppStore'
 import { ApiError } from '../services/api'
 import { useRunChanges } from '../services/reviewChanges'
 import { useRunCost } from '../services/cost'
+import es from '../i18n/es.json'
 
 vi.mock('../services/reviewChanges', () => ({
   useRunChanges: vi.fn(() => ({ data: undefined, isLoading: false, isError: false })),
@@ -175,7 +176,9 @@ describe('Evidence detail', () => {
     const observedPanel = screen.getByRole('region', { name: i18n.t('evidence.observed') })
     expect(within(observedPanel).getByText('claims present but artifact is empty (0 bytes)')).toBeInTheDocument()
     expect(within(observedPanel).queryByText('Adds backend/app/crypto.py with Fernet encryption')).not.toBeInTheDocument()
-    expect(screen.getByText('artifact_nonempty')).toBeInTheDocument()
+    // A check reads in words, its name beside it as code.
+    expect(within(observedPanel).getByText('Delivery is not empty')).toBeInTheDocument()
+    expect(within(observedPanel).getByText('artifact_nonempty').tagName).toBe('CODE')
   })
 
   it("shows the run's tokens and cost, and the estimate apart", () => {
@@ -243,6 +246,30 @@ describe('Evidence detail', () => {
     expect(within(breadcrumb).queryByRole('link', { name: 'Run #7' })).not.toBeInTheDocument()
     expect(document.querySelector('[aria-current]')).toBeNull()
     expect(screen.queryByRole('link', { name: 'Back to evidence' })).not.toBeInTheDocument()
+  })
+
+  it('names the audit actions in the chosen language, the raw action beside, and words an unknown one by rule', async () => {
+    mockedUseAuditVerification.mockReturnValue({
+      data: {
+        interaction_id: 'agent-run:issue-27-run',
+        summary: { valid: 0, invalid: 0, unsigned: 2, legacy: 0 },
+        rows: [
+          { id: 10, action: 'agent_run_ingested', status: 'unsigned', mode: 'unsigned' },
+          { id: 12, action: 'agent_run_archived', status: 'unsigned', mode: 'unsigned' },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as never)
+    i18n.addResourceBundle('es', 'translation', es)
+    await i18n.changeLanguage('es')
+    setup()
+    expect(screen.getByText('Ejecución registrada')).toBeInTheDocument()
+    expect(screen.queryByText('Agent run ingested')).not.toBeInTheDocument()
+    expect(screen.getByText('agent_run_ingested').tagName).toBe('CODE')
+    // An action no map names yet still reads in words, never as a raw key.
+    expect(screen.getByText('Agent run archived')).toBeInTheDocument()
   })
 
   it('renders unsigned and legacy audit rows without the valid style', () => {
@@ -314,6 +341,23 @@ describe('Evidence detail', () => {
     expect(document.querySelector('a[href^="/sprints/"]')).toBeNull()
   })
 
+  it('keeps the review draft across a visit to the Files tab', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.approverName')), { target: { value: 'Grace' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.decision')), { target: { value: 'rejected' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.feedbackRequiredLabel')), { target: { value: 'Missing tests' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.rejectionCategory')), { target: { value: 'quality' } })
+
+    fireEvent.click(screen.getByRole('tab', { name: i18n.t('review.tabs.files') }))
+    expect(screen.queryByLabelText(i18n.t('evidence.decision'))).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: i18n.t('review.tabs.overview') }))
+
+    expect(screen.getByLabelText(i18n.t('evidence.approverName'))).toHaveValue('Grace')
+    expect(screen.getByLabelText(i18n.t('evidence.decision'))).toHaveValue('rejected')
+    expect(screen.getByLabelText(i18n.t('evidence.feedbackRequiredLabel'))).toHaveValue('Missing tests')
+    expect(screen.getByLabelText(i18n.t('evidence.rejectionCategory'))).toHaveValue('quality')
+  })
+
   it('opens the files changed as a tab with their count, and back to the overview', () => {
     vi.mocked(useRunChanges).mockReturnValue({
       data: {
@@ -341,7 +385,7 @@ describe('Evidence detail', () => {
     setup()
     fireEvent.change(screen.getByLabelText(i18n.t('evidence.approverName')), { target: { value: ' Reviewer ' } })
     fireEvent.change(screen.getByLabelText(i18n.t('evidence.decision')), { target: { value: 'rejected' } })
-    fireEvent.change(screen.getByLabelText(`${i18n.t('evidence.feedback')} *`), { target: { value: '  Missing artifact  ' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.feedbackRequiredLabel')), { target: { value: '  Missing artifact  ' } })
     fireEvent.change(screen.getByLabelText(i18n.t('evidence.rejectionCategory')), { target: { value: 'security' } })
     fireEvent.click(screen.getByRole('button', { name: i18n.t('evidence.submitReview') }))
 

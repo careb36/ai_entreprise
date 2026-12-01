@@ -17,16 +17,16 @@ export function StepIndicator({ current, steps }: { current: number; steps: stri
           <li key={i} aria-current={now ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-1.5 last:flex-none">
             <span className="flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap">
               <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums
-                ${done ? 'bg-brand-600 text-white' : now ? 'bg-brand-500 text-white ring-2 ring-brand-400/40' : 'border border-surface-600 text-gray-400'}`}>
+                ${done ? 'bg-accent-emphasis text-fg-on-emphasis' : now ? 'bg-accent-emphasis text-fg-on-emphasis ring-2 ring-accent/40' : 'border border-surface-600 text-fg-muted'}`}>
                 {done ? <Check size={12} aria-hidden="true" /> : i + 1}
               </span>
-              <span className={`text-xs ${now ? 'font-semibold text-gray-50' : done ? 'text-gray-300' : 'text-gray-400'}`}>
+              <span className={`text-xs ${now ? 'font-semibold text-fg' : done ? 'text-fg' : 'text-fg-muted'}`}>
                 {label}
               </span>
               {done && <span className="sr-only">{t('companyNew.stepDone')}</span>}
             </span>
             {i < steps.length - 1 && (
-              <span aria-hidden="true" className={`h-px min-w-[0.75rem] flex-1 ${done ? 'bg-brand-600' : 'bg-surface-700'}`} />
+              <span aria-hidden="true" className={`h-px min-w-[0.75rem] flex-1 ${done ? 'bg-accent-emphasis' : 'bg-surface-700'}`} />
             )}
           </li>
         )

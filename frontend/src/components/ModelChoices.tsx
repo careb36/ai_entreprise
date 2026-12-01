@@ -51,7 +51,7 @@ export default function ModelChoices({ companyId, canManage }: { companyId: numb
     return settings.isError ? (
       <div role="alert" className="alert-error text-base">{errorDetail(settings.error)}</div>
     ) : (
-      <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
+      <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-fg-muted">
         <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('common.loading')}
       </div>
     )
@@ -85,8 +85,8 @@ export default function ModelChoices({ companyId, canManage }: { companyId: numb
         </button>
       )}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('models.choices.subtitle')}</p>
-        {options.length === 0 && <p className="text-xs text-amber-300">{t('models.choices.noConnections')}</p>}
+        <p className="text-xs text-fg-muted">{t('models.choices.subtitle')}</p>
+        {options.length === 0 && <p className="text-xs text-warning">{t('models.choices.noConnections')}</p>}
         <div className="max-w-md">
           <ModelSelect id="model-default" label={t('models.choices.default')} value={draft.default_model}
             emptyLabel={t('models.choices.deploymentDefault')} options={options} disabled={locked}
@@ -109,18 +109,18 @@ export default function ModelChoices({ companyId, canManage }: { companyId: numb
               const effective = data.effective[role]
               return (
                 <tr key={role} className={`${TR} align-top`}>
-                  <td className={`${TD} text-sm font-medium text-gray-100`}>{role}</td>
+                  <td className={`${TD} text-sm font-medium text-fg`}>{role}</td>
                   <td className={TD}>
                     <ModelSelect id={`model-role-${role}`} label={role} hideLabel value={draft.role_models[role] ?? ''}
                       emptyLabel={t('models.choices.companyDefault')} options={options} suggestion={suggestion}
                       disabled={locked} onChange={value => change(role, value)} />
                     {suggestion && (
-                      <div className="mt-1 text-xs text-gray-400" title={suggestion.reason}>
+                      <div className="mt-1 text-xs text-fg-muted" title={suggestion.reason}>
                         {t('models.choices.suggested', { model: `${suggestion.connection} · ${suggestion.name}` })}
                       </div>
                     )}
                     {suggestion?.measured && (
-                      <div className="text-xs text-gray-400">
+                      <div className="text-xs text-fg-muted">
                         {t('models.choices.measured', {
                           tasks: suggestion.measured.tasks,
                           done: suggestion.measured.done,
@@ -129,8 +129,8 @@ export default function ModelChoices({ companyId, canManage }: { companyId: numb
                       </div>
                     )}
                   </td>
-                  <td className={`${TD} text-gray-400`}>
-                    <div className="break-all font-mono text-gray-200">{effective?.model}</div>
+                  <td className={`${TD} text-fg-muted`}>
+                    <div className="break-all font-mono text-fg">{effective?.model}</div>
                     {effective && <div className="text-meta mt-0.5">{t(`models.choices.source.${effective.source}`)}</div>}
                   </td>
                 </tr>
@@ -146,11 +146,11 @@ export default function ModelChoices({ companyId, canManage }: { companyId: numb
             {t('common.save')}
           </button>
           {saved && (
-            <span role="status" className="inline-flex items-center gap-1 text-xs text-emerald-300">
+            <span role="status" className="inline-flex items-center gap-1 text-xs text-success">
               <CircleCheck size={13} aria-hidden="true" />{t('models.choices.saved')}
             </span>
           )}
-          {save.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(save.error)}</span>}
+          {save.isError && <span role="alert" className="text-xs text-danger">{errorDetail(save.error)}</span>}
         </div>
       )}
     </Panel>

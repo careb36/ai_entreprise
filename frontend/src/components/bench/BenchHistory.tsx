@@ -63,7 +63,7 @@ export function BenchCardsTable({ cards }: { cards: BenchCard[] }) {
                   </>
                 ) : (
                   <td colSpan={3} className={TD}>
-                    <ul className="list-disc space-y-0.5 pl-4 text-gray-300">
+                    <ul className="list-disc space-y-0.5 pl-4 text-fg">
                       {card.problems.map(problem => <li key={problem}><code className="break-words">{problem}</code></li>)}
                     </ul>
                   </td>

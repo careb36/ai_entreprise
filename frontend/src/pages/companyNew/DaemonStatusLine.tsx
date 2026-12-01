@@ -20,8 +20,8 @@ export function DaemonStatusLine({ host, connected, state, reason, isPending, er
   if (isPending) return null
   if (connected && host) {
     return (
-      <p role="status" className="flex items-center gap-2 text-xs text-green-300">
-        <span className="status-dot bg-green-500" aria-hidden="true" />
+      <p role="status" className="flex items-center gap-2 text-xs text-success">
+        <span className="status-dot bg-success" aria-hidden="true" />
         {t('workspaceDaemon.connected', { hostname: host.hostname, platform: platformName(t, host.platform) })}
       </p>
     )
@@ -29,8 +29,8 @@ export function DaemonStatusLine({ host, connected, state, reason, isPending, er
   // Incompatible is not absent either: it runs, but speaks another protocol version.
   if (state === 'incompatible') {
     return (
-      <p role="status" className="flex items-center gap-2 text-xs text-amber-300">
-        <span className="status-dot bg-amber-500" aria-hidden="true" />
+      <p role="status" className="flex items-center gap-2 text-xs text-warning">
+        <span className="status-dot bg-warning" aria-hidden="true" />
         {t('workspaceDaemon.incompatible', { hostname: host?.hostname ?? '', reason: reason ?? '' })}
       </p>
     )
@@ -38,8 +38,8 @@ export function DaemonStatusLine({ host, connected, state, reason, isPending, er
   // Unknown is not absent: the backend could not tell, so no "start it" instructions.
   if (state === 'unknown') {
     return (
-      <p role="status" className="flex items-center gap-2 text-xs text-amber-300">
-        <span className="status-dot bg-amber-500" aria-hidden="true" />
+      <p role="status" className="flex items-center gap-2 text-xs text-warning">
+        <span className="status-dot bg-warning" aria-hidden="true" />
         {t('workspaceDaemon.unknown', { reason: reason ?? '' })}
       </p>
     )
@@ -47,7 +47,7 @@ export function DaemonStatusLine({ host, connected, state, reason, isPending, er
   if (connected === false) return <WorkspaceDaemonHelp role="status" platform={fallbackPlatform} />
   if (error) {
     return (
-      <p role="status" className="text-xs text-gray-400">
+      <p role="status" className="text-xs text-fg-muted">
         {t('workspaceDaemon.statusError', { message: errorDetail(error) })}
       </p>
     )

@@ -209,7 +209,17 @@
       "waiting": "En espera",
       "idle": "Sin actividad"
     },
-    "sprintNotRunning": "El sprint no está en marcha"
+    "sprintNotRunning": "El sprint no está en marcha",
+    "health": {
+      "noTasks": "Aún no hay tareas",
+      "blocked": "Requiere atención: {{count}} de {{total}} tareas bloqueadas",
+      "nothingDone": "Aún no hay tareas terminadas",
+      "onTrack": "En curso: ninguna tarea bloqueada",
+      "score": "Puntuación {{score}}/100",
+      "inputs": "Según el tablero: {{blocked}} de {{total}} tareas bloqueadas, {{done}} terminadas. Las tareas bloqueadas bajan la puntuación hasta 40 puntos, y un sprint sin nada terminado, 10.",
+      "blockedShort": "{{count}} de {{total}} bloqueadas",
+      "onTrackShort": "Ninguna tarea bloqueada"
+    }
   },
   "companyNew": {
     "title": "Inicializar Fábrica",
@@ -696,7 +706,9 @@
       "updated": "Actualizada {{time}}",
       "messages_one": "{{count}} mensaje",
       "messages_other": "{{count}} mensajes",
-      "moved": "\"{{title}}\" pasó a {{column}}."
+      "moved": "\"{{title}}\" pasó a {{column}}.",
+      "actions": "Acciones de {{title}}",
+      "moveTo": "Mover a"
     },
     "area": {
       "grader": "Área del evaluador",
@@ -803,8 +815,8 @@
     "subtitle": "Interacciones en vivo de los agentes",
     "today": "Hoy",
     "yesterday": "Ayer",
-    "waiting": "Esperando mensajes de los agentes...",
-    "emptyState": "Los eventos aparecerán aquí en tiempo real una vez iniciado el sprint.",
+    "waiting": "Esperando mensajes de los agentes…",
+    "emptyState": "Los mensajes aparecen aquí a medida que llegan, una vez iniciado el sprint.",
     "connected": "Conectado",
     "disconnected": "Desconectado",
     "reconnecting": "Reconectando...",
@@ -828,14 +840,14 @@
     "filterByAgent": "Por agente",
     "allAgents": "Todos los agentes",
     "agentsTitle": "Agentes",
-    "waitingAgents": "Esperando agentes...",
+    "waitingAgents": "Esperando a los agentes…",
     "eventsLabel": "Eventos",
     "notAvailable": "n/d",
     "agoWithValue": "hace {{value}}",
     "noCompanySetup": "Ninguna fábrica inicializada",
     "healthTitle": "Salud operativa",
-    "quotaTitle": "Telemetría de cuota",
-    "quotaUsed": "Usado",
+    "quotaTitle": "Cuota",
+    "quotaUsed": "Usada",
     "quotaRemaining": "Disponible",
     "autonomyTreeTitle": "Árbol de autonomía",
     "liveStateTitle": "Estado en vivo",
@@ -883,7 +895,7 @@
       "done": "Terminado"
     },
     "retroTitle": "Retrospectiva de este sprint",
-    "retroCompletion": "Completitud",
+    "retroCompletion": "Completado",
     "retroDone": "Terminadas",
     "retroBlocked": "Bloqueadas",
     "retroRework": "Ciclos de rework",
@@ -912,11 +924,11 @@
       "unknown": "Desconocida"
     },
     "taskSummaryTitle": "Tareas del sprint",
-    "taskSummarySubtitle": "Estado vivo del tablero para este sprint.",
+    "taskSummarySubtitle": "Las tareas del tablero para este sprint, tal como están registradas.",
     "taskOwner": "Responsable",
     "taskPriority": "Prioridad",
     "unassigned": "Sin asignar",
-    "reworksCount": "{{n}} reworks",
+    "reworksCount": "{{n}} retrabajos",
     "qaReviewsCount": "{{n}} revisiones QA",
     "reviewsCount": "{{n}} revisiones",
     "cyclesCount": "{{n}} ciclo(s)",
@@ -989,7 +1001,14 @@
     },
     "agentReviewing": "revisando la entrega",
     "lastActivity": "Última actividad: {{text}}",
-    "afterClose": "Después del cierre del sprint"
+    "afterClose": "Después del cierre del sprint",
+    "scopeTitle": "El alcance del sprint, según lo dimensionó el planificador",
+    "scopeValue": "Alcance {{size}}",
+    "presentAgents": "Agentes que escribieron en este sprint: {{count}}",
+    "sprintStatusTitle": "Estado del sprint",
+    "quotaPercent": "{{percent}} % de la cuota usado",
+    "eventCount": "{{value}} eventos",
+    "agentActivityTitle": "Actividad de los agentes"
   },
   "governance": {
     "title": "Gobernanza",
@@ -1078,7 +1097,6 @@
     "ingestedBefore": "Incorporado antes de",
     "ingestedAt": "Incorporado",
     "latestApproval": "Última decisión",
-    "viewDetails": "Ver evidencia",
     "runsTitle": "Ejecuciones de agentes",
     "detailTitle": "Evidencia de la ejecución",
     "backToRuns": "Volver a la evidencia",
@@ -1154,7 +1172,35 @@
     "claimedHint": "Lo que el productor informó sobre su propia ejecución: una afirmación, no una comprobación.",
     "observedHint": "Lo que el Verificador observó por sí mismo, a partir de lo que entregó la ejecución.",
     "chooseDecision": "Elegí una decisión…",
-    "decisionRequired": "Elegí si aprobás o rechazás esta corrida."
+    "decisionRequired": "Elegí si aprobás o rechazás esta corrida.",
+    "claimEmpty": "Nada declarado",
+    "claimEmptyList": "Una lista vacía",
+    "claimPaths_one": "{{count}} ruta declarada",
+    "claimPaths_other": "{{count}} rutas declaradas",
+    "verdictSummary": "Veredicto",
+    "noChecksYet": "Todavía no hay chequeos registrados.",
+    "observedBy": "Observado por el Verificador el {{when}}",
+    "notVerifiedYet": "El Verificador todavía no revisó esta ejecución.",
+    "outcomeCount": {
+      "refuted_one": "{{count}} refutado",
+      "refuted_other": "{{count}} refutados",
+      "unverifiable_one": "{{count}} no verificable",
+      "unverifiable_other": "{{count}} no verificables",
+      "pass_one": "{{count}} aprobado",
+      "pass_other": "{{count}} aprobados"
+    },
+    "history": {
+      "became": "pasó a",
+      "added": "chequeo nuevo",
+      "removed": "ya no se chequea",
+      "first_one": "{{count}} chequeo:",
+      "first_other": "{{count}} chequeos:",
+      "unchanged": "Los mismos resultados que en #{{n}}.",
+      "changedSince_one": "{{count}} cambio desde #{{n}}",
+      "changedSince_other": "{{count}} cambios desde #{{n}}"
+    },
+    "approverFromSession": "Completado con tu sesión. El nombre se registra tal como está escrito.",
+    "feedbackRequiredLabel": "Comentario (obligatorio para rechazar)"
   },
   "analytics": {
     "title": "Analíticas",
@@ -1346,7 +1392,7 @@
     "productName": "La Fabrique"
   },
   "agentsConfig": {
-    "title": "Registro de Agentes",
+    "title": "Agentes",
     "subtitle": "Actualiza agentes, modelos e instrucciones mientras la fábrica sigue funcionando.",
     "subtitleWithCompany": "Actualiza agentes, modelos e instrucciones de {{company}} mientras la fábrica sigue funcionando.",
     "factory": "Fábrica",
@@ -1380,9 +1426,9 @@
     "discard": "Descartar",
     "save": "Guardar cambios",
     "saving": "Guardando…",
-    "noActivity": "Sin actividad todavía",
-    "taskSingular": "tarea",
-    "taskPlural": "tareas",
+    "noActivity": "Todavía no hay ejecuciones de tareas registradas",
+    "taskSingular": "ejecución de tarea",
+    "taskPlural": "ejecuciones de tareas",
     "never": "nunca",
     "timeJustNow": "hace un momento",
     "timeMinutesAgo": "hace {{n}} min",
@@ -1845,7 +1891,8 @@
       "escalation": "Escalamiento",
       "retrospective": "Retrospectiva",
       "proposal": "Procedimiento"
-    }
+    },
+    "note": "Nota"
   },
   "specifications": {
     "title": "Especificaciones",
@@ -1996,7 +2043,8 @@
     },
     "listTitle": "Todas las especificaciones",
     "countLabel_one": "{{count}} especificación",
-    "countLabel_other": "{{count}} especificaciones"
+    "countLabel_other": "{{count}} especificaciones",
+    "unavailable": "Especificación no disponible"
   },
   "architectures": {
     "title": "Arquitectura",
@@ -2133,7 +2181,8 @@
       "approvedOn": "aprobada el {{date}}",
       "countLabel_one": "{{count}} versión",
       "countLabel_other": "{{count}} versiones"
-    }
+    },
+    "unavailable": "Arquitectura no disponible"
   },
   "architectureFiles": {
     "revise": "Revisar la arquitectura de la empresa (versión {{version}}) para esta especificación",
@@ -3401,7 +3450,7 @@
     "title": "Documentación",
     "subtitle": "Los documentos de gestión del proyecto y sus diagramas de arquitectura, compilados a partir de lo que La Fabrique registró. Cada afirmación cita su fuente; la prosa que escribió un modelo se marca como afirmación sin verificar.",
     "compile": "Compilar desde los registros",
-    "prose": "Pedir al TechWriter los antecedentes del acta (una afirmación sin verificar)",
+    "prose": "Pedir al TechWriter los antecedentes del acta",
     "compileError": "No se pudo compilar el paquete: {{message}}",
     "loading": "Cargando la documentación…",
     "loadError": "No se pudo cargar la documentación: {{message}}",
@@ -3625,7 +3674,10 @@
       "manifestHint": "El manifiesto firmado de la exportación: el sha256 del archivo junto a los del paquete",
       "unavailable": "No disponible en este servidor: {{reason}}",
       "error": "No se pudo exportar el paquete: {{message}}"
-    }
+    },
+    "proseHint": "Lo que escriba queda marcado como afirmación del TechWriter, aparte de lo que muestran los registros.",
+    "emptyHint": "Compilá el primer paquete a partir de lo que registró La Fabrique.",
+    "emptyViewer": "Lo compila un Manager o el Owner a partir de los registros."
   },
   "chat": {
     "title": "Aprobaciones por chat",
@@ -4134,7 +4186,7 @@
     "subtitle": "Lo que el proyecto sabe: páginas que los agentes compilan a partir de ejecuciones verificadas, retrospectivas y el tablero del sprint, cada afirmación con sus fuentes. Una página desactualizada queda fuera de los prompts hasta que se revise.",
     "loading": "Cargando la wiki…",
     "loadError": "No se pudo cargar la wiki: {{message}}",
-    "empty": "Todavía no hay páginas. Se compilan al cerrar un sprint, o las escribe un Manager.",
+    "empty": "Todavía no hay páginas",
     "pages": "Páginas de la wiki",
     "kinds": {
       "module": "Módulo",
@@ -4205,7 +4257,9 @@
     "lintDone_other": "{{count}} páginas marcadas como desactualizadas.",
     "version": "v{{number}}",
     "countLabel_one": "{{count}} página",
-    "countLabel_other": "{{count}} páginas"
+    "countLabel_other": "{{count}} páginas",
+    "emptyHint": "Las páginas se compilan al cerrar un sprint; también podés escribir la primera ahora.",
+    "emptyViewer": "Las páginas se compilan al cerrar un sprint, o las escribe un Manager."
   },
   "duties": {
     "title": "Funciones y accesos",
@@ -4623,7 +4677,7 @@
     "subtitle": "Lo que la plataforma observó y hay que arreglar, el chequeo que debería pasar cuando esté arreglado y lo que decidió cada ciclo de automejora. Solo lectura: los resultados los registra la plataforma.",
     "loading": "Cargando hallazgos…",
     "loadError": "No se pudieron cargar los hallazgos: {{message}}",
-    "empty": "Todavía no hay hallazgos. Van a aparecer acá cuando una retrospectiva o un ciclo registre uno.",
+    "empty": "Aparecen aquí cuando una retrospectiva o un ciclo de automejora registra uno.",
     "noCompany": "Elegí una empresa para ver sus hallazgos.",
     "source": "Origen",
     "noSource": "Sin registrar",
@@ -4671,7 +4725,9 @@
     },
     "listTitle": "Todos los hallazgos",
     "countLabel_one": "{{count}} hallazgo",
-    "countLabel_other": "{{count}} hallazgos"
+    "countLabel_other": "{{count}} hallazgos",
+    "emptyTitle": "Todavía no hay hallazgos",
+    "emptyAction": "Configuración de automejora"
   },
   "rsi": {
     "title": "Automejora",
@@ -5139,7 +5195,8 @@
     "discardNeedsReason": "Escribí el motivo primero",
     "discardHelp": "Para descartar hace falta el motivo de arriba. Una tarea descartada no se ejecuta ni pasa a otro sprint; reabrila para que vuelva a empezar.",
     "discardedNote": "Descartada por una persona: no se ejecuta ni pasa a otro sprint. El motivo está en los comentarios.",
-    "reopen": "Reabrir (mover a Por hacer)"
+    "reopen": "Reabrir (mover a Por hacer)",
+    "openFormDiscardable": "Agregar un comentario o descartar la tarea"
   },
   "agentHistory": {
     "title": "Historial de cambios",
@@ -5625,5 +5682,79 @@
         "description": "Lo que pasa aquí no se puede deshacer. Cada acción te pide escribir antes el nombre de la compañía."
       }
     }
+  },
+  "dateInput": {
+    "placeholder": "dd/mm/aaaa",
+    "calendar": "Abrir el calendario",
+    "invalid": "Escribe una fecha real, como 30/11/2026.",
+    "outOfRange": "Esta fecha está fuera del rango permitido aquí."
+  },
+  "machineNames": {
+    "check": {
+      "artifact_nonempty": "La entrega no está vacía",
+      "claimed_files_present": "Los archivos declarados existen",
+      "claimed_tests_evidenced": "Las pruebas declaradas tienen evidencia",
+      "files_written": "Archivos escritos según lo declarado",
+      "risk_tier": "Nivel de riesgo",
+      "tests_run": "Pruebas ejecutadas",
+      "tests_removed": "No se quitaron pruebas",
+      "acceptance_tests": "Pruebas de aceptación",
+      "acceptance_tests_untouched": "Pruebas de aceptación sin cambios",
+      "application_started": "La aplicación arranca",
+      "changelog_matches_diff": "El changelog coincide con el diff",
+      "docs_build": "La documentación se construye",
+      "docs_links": "Los enlaces de la documentación resuelven",
+      "docs_code_paths": "Las rutas de código documentadas existen",
+      "docs_snippet_names": "Los nombres documentados existen",
+      "file_shrink": "Ningún archivo recortado",
+      "out_of_scope": "Dentro del alcance",
+      "protected_paths": "Rutas protegidas sin tocar",
+      "required_commands": "Los comandos requeridos pasan",
+      "security_probe": "Sonda de seguridad",
+      "static_checks": "Chequeos estáticos",
+      "criteria_tests": "Criterios de aceptación probados",
+      "dependencies_installed": "Las dependencias se instalan",
+      "metric_matches": "La métrica informada coincide",
+      "metric_threshold": "La métrica alcanza su umbral",
+      "company_standards": "Estándares de la compañía",
+      "grounded": "Los paquetes existen en su registro",
+      "verifier_error": "Error del verificador",
+      "wstg_tests": "Pruebas de seguridad web",
+      "smoke": "Prueba de humo",
+      "console_run": "Comando de consola ejecutado",
+      "context_read": "Archivos leídos antes de editar",
+      "sources": "Fuentes chequeadas",
+      "tools_used": "Herramientas usadas",
+      "secops": "Chequeos de operaciones de seguridad",
+      "standards": "Estándares",
+      "verification": "Verificación",
+      "sandbox": "Dónde corrió el código"
+    },
+    "auditAction": {
+      "agent_run_ingested": "Ejecución registrada",
+      "agent_run_verified": "Ejecución verificada",
+      "agent_run_approved": "Ejecución aprobada",
+      "agent_run_rejected": "Ejecución rechazada"
+    },
+    "claimKey": {
+      "files": "Archivos",
+      "summary": "Resumen",
+      "title": "Título",
+      "description": "Descripción",
+      "metrics": "Métricas",
+      "name": "Nombre",
+      "value": "Valor",
+      "split": "Partición de datos",
+      "tests": "Pruebas",
+      "risk": "Riesgo"
+    }
+  },
+  "taskUnblock": {
+    "label": "Por qué espera esta tarea",
+    "blocked": "Bloqueada",
+    "waitsForPerson": "Bloqueada hasta que una persona actúe",
+    "riskHold": "Aprobada por QA, pero de alto riesgo: una persona la acepta o la devuelve",
+    "frozen": "Congelada por un operador: solo el operador la libera",
+    "formLabel": "Devolver al trabajo"
   }
 }

@@ -22,8 +22,8 @@ export function ClientRequestBox({ companyId }: { companyId: number }) {
 
   return (
     <section aria-label={title} className="card space-y-2 p-4 text-base">
-      <h2 className="font-semibold text-gray-200">{title}</h2>
-      <p className="text-xs text-gray-400">
+      <h2 className="font-semibold text-fg">{title}</h2>
+      <p className="text-xs text-fg-muted">
         {t('manager.requestHint', { defaultValue: 'Say it in plain words. The PO writes a draft specification from it, and approving it stays yours.' })}
       </p>
       <form
@@ -50,12 +50,12 @@ export function ClientRequestBox({ companyId }: { companyId: number }) {
         </button>
       </form>
       {draft.isError && (
-        <p role="alert" className="text-xs text-red-400">
+        <p role="alert" className="text-xs text-danger">
           {t('manager.requestError', { message: errorDetail(draft.error), defaultValue: 'Could not draft it: {{message}}' })}
         </p>
       )}
       {draft.data && (
-        <p role="status" className="text-xs text-emerald-300">
+        <p role="status" className="text-xs text-success">
           <Link to={`/company/specifications/${draft.data.id}`} className="underline">
             {t('manager.requestDone', { title: draft.data.title, defaultValue: 'Read and approve the draft: {{title}}' })}
           </Link>

@@ -1,0 +1,67 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { UnblockActions, UnblockPanel, useTaskUnblock } from './TaskUnblock'
+import { useUpdateBacklogItem } from '../hooks/useQueries'
+import { SEND_BACK_PREFIX, ACCEPT_COMMENT } from '../lib/sendBack'
+import type { BacklogItem, TaskHold } from '../services/api'
+
+vi.mock('../hooks/useQueries', () => ({ useUpdateBacklogItem: vi.fn() }))
+const mutate = vi.fn()
+
+function task(status: BacklogItem['status'], hold: TaskHold | null = null): BacklogItem {
+  return {
+    id: 5, sprint_id: 3, title: 'Docs', status, priority: 'high', comments: [],
+    created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+    observed: { run_id: null, verdict: null, risk_tier: null, risk_areas: [], protected_paths: [], waits_for_person: hold !== null, hold },
+  }
+}
+
+function Harness({ item, canManage = true }: { item: BacklogItem; canManage?: boolean }) {
+  const unblock = useTaskUnblock(item, canManage)
+  return <><header><UnblockActions unblock={unblock} /></header><UnblockPanel unblock={unblock} /></>
+}
+
+describe('unblocking a task from its header (issue #793, phase 6)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(useUpdateBacklogItem).mockReturnValue({ mutate, isPending: false, isError: false } as never)
+  })
+
+  it('sends a blocked task back to work with the reason the agent reads', () => {
+    render(<Harness item={task('blocked', { kind: 'person', reason: 'Too short (99 words, minimum 180)' })} />)
+    expect(screen.getByRole('region', { name: 'Why this task waits' })).toHaveTextContent('Blocked until a person acts')
+    expect(screen.getByText('Too short (99 words, minimum 180)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Send back to work' }))
+    const reason = screen.getByLabelText(/What should the agent change/)
+    expect(reason).toHaveFocus()
+    const confirm = screen.getByRole('button', { name: 'Send back with this reason' })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(reason, { target: { value: '  Write at least 180 words  ' } })
+    fireEvent.click(confirm)
+    expect(mutate).toHaveBeenCalledWith(
+      { itemId: 5, data: { status: 'todo', comment: `${SEND_BACK_PREFIX}Write at least 180 words` } },
+      expect.anything(),
+    )
+  })
+
+  it('offers Accept for a high-risk delivery QA approved', () => {
+    render(<Harness item={task('blocked', { kind: 'risk_hold' })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(mutate).toHaveBeenCalledWith({ itemId: 5, data: { status: 'done', comment: ACCEPT_COMMENT } })
+  })
+
+  it('offers no action to a viewer, nor on a task an operator froze, but still says why it waits', () => {
+    const { unmount } = render(<Harness item={task('blocked', { kind: 'person' })} canManage={false} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Why this task waits' })).toBeInTheDocument()
+    unmount()
+    render(<Harness item={task('blocked', { kind: 'frozen' })} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Why this task waits' })).toHaveTextContent('Frozen by an operator')
+  })
+
+  it('shows nothing for a task that is not blocked', () => {
+    const { container } = render(<Harness item={task('in_progress')} />)
+    expect(container.textContent).toBe('')
+  })
+})

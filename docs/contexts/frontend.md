@@ -120,7 +120,11 @@ in `backend/tests/test_check_frontend_architecture.py`).
   right-aligned, the empty state inside), `Field` with `Input`, `Select`,
   `Textarea` and `Checkbox` (label, hint and error wired by id), `Disclosure`
   (a form or a block of settings closed until wanted), `EmptyState` (its call
-  to action inside), `PageHeader` (title, status line, actions); and the
+  to action inside), `PageHeader` (title, status line, actions), `DateInput`
+  (a date written the reader's way, `dd/mm/aaaa` in Spanish, whatever the
+  browser's language; the value stays ISO), `MachineName` (a check name, an
+  audit action or an environment variable in words, the raw name beside it as
+  code; labels under `machineNames` in en/es); and the
   earlier `Toolbar`, `SegmentedFilter`, `Panel`, `CountPill`, `StatusBadge`,
   `AccessNotice`, loading and error states, form foot and table classes. Its
   classes in `styles/index.css`; the tokens in `styles/tokens.css`, mapped in
@@ -128,13 +132,56 @@ in `backend/tests/test_check_frontend_architecture.py`).
   only when a second page needs it.
 - **The sprint board:** `components/KanbanBoard.tsx` and `components/board/`;
   saved views and filters in `SprintTaskViews`. A card's signals keep
-  **Observed** and **Reported** apart.
+  **Observed** and **Reported** apart; its status is its column, and its
+  actions menu (`CardMenu`) moves it.
+- **The sprint Overview:** `pages/Dashboard.tsx`. The health score is the
+  backend's (`get_project_health`); its words come from the board's counts
+  (`lib/sprintHealth.ts`), so a sprint with a blocked task is never called
+  healthy, and the score's inputs are written beside it.
+- **A task's conversation:** `components/Conversation.tsx` with `comments`:
+  the board comments no message already says join the messages in time order
+  (`lib/threadNotes.ts`); a person's comments stay in `TaskComments`, whose
+  form stays closed until wanted.
+- **A task's page:** `pages/TaskDetails.tsx`. A blocked task carries its one
+  action in the header (`components/TaskUnblock.tsx`): Send back to work, with
+  the reason the agent reads, or Accept for a high-risk delivery QA approved;
+  under the header, why it waits, from the backend's reading of its record
+  (`observed.hold`). The notes written are the Review inbox's
+  (`lib/sendBack.ts`), so the backend reads both alike. A frozen task offers
+  no action: the operator releases it.
+- **A run's evidence:** `pages/EvidenceDetail.tsx` and `pages/evidenceDetail/`.
+  The verdict first and large, with the checks it rests on counted; then the
+  claim (dashed, `ClaimList`: text, paths as code, rows, never raw JSON; each
+  field named under `machineNames.claimKey`) beside the observation (solid,
+  `CheckList`: refuted first, each check named under `machineNames.check`
+  with its raw name as code); the verification history read as a diff
+  against the previous verification (`lib/verificationDiff.ts`); the human
+  review with no preselected decision and the approver's name started from
+  the session (still a typed claim); the cost and the audit signatures last.
 - **The sprint planner:** `components/QuickLaunch.tsx` (the plan preview),
   with `PlannerFallback` (a plan made without the model) and `AlreadyDoneNote`
   (what the PO says is already done, labelled as its claim, beside the files
   the platform saw it read, a claimed path it did not read flagged "not read").
 - **The live view:** `components/GlassRoom.tsx` and `components/glassroom/`,
-  over SSE (`services/api/stream.ts`).
+  over SSE (`services/api/stream.ts`). From 1024px the Live tab fills `<main>`
+  and stops there: the feed and the side columns scroll inside it, and
+  following the newest message scrolls the feed only (`pinToBottom`). It uses
+  the design system like every page (issue #793, phase 7): its top bar names
+  the sprint by its name (the id only while the board loads), says whether the
+  stream is connected in a word, and holds the filters as `Input` and
+  `Select`; no second header repeats it. Every agent's avatar has the same
+  neutral look (initials and name say who it is; no role borrows a status
+  colour), the live figures are one list of labelled rows instead of a tile
+  per figure, section headings are sentence case, and an absolute path in a
+  message reads as its last two segments with the whole path on hover
+  (`lib/shortPaths.ts`).
+- **Agents, documentation, specifications, wiki, findings** (phase 7): an
+  empty list carries its way to fill it inside the `EmptyState` (Compile from
+  the records, New page, Write one yourself, the self-improvement settings);
+  the Agents page lists one agent per role as one list and groups by role only
+  once a role has two, says "task runs" (what its activity counts) and shows
+  no cost the record does not keep; a specification or architecture that
+  cannot be shown is still a page, with its trail, the reason and the way back.
 - **The desktop app:** `frontend/electron/`, outside the layers. The packaged
   app serves `dist/` on `127.0.0.1` and forwards `/v1/*` to the backend, so the
   page and the API share an origin; the main window stays on that origin and
@@ -161,8 +208,13 @@ them yet.
 - **Spacing** is a multiple of `--spacing` (4px); radii `xs` 2, `sm` 4, `md` 6,
   `lg` 8, `xl` 12; shadows `sm`, `md`, `raised` (menus and dialogs only).
 - **The lint holds it**: `eslint.config.mjs` refuses an arbitrary font size
-  (`text-[11px]`) and `text-gray-500`/`600`/`700` in any string, and
-  `src/uiRules.test.ts` refuses the same in the stylesheets.
+  (`text-[11px]`), `text-gray-500`/`600`/`700` and any Tailwind palette
+  colour (`text-red-300`, `bg-gray-800`, `border-brand-500/40`) in any string,
+  and `src/uiRules.test.ts` refuses the first two in the stylesheets. The
+  evidence and task pages left on the palette are listed in
+  `PALETTE_PENDING`, which only shrinks. The `.btn` classes render the
+  `Button` sizes (32px, `.btn-sm` 28px) for an element that cannot be one;
+  labels are sentence case, never `uppercase`.
 
 Contrast, dark theme (WCAG 2.2 AA: 4.5:1 for text, 3:1 for a control's edge
 and the focus ring):
@@ -211,10 +263,10 @@ the sources; the logic is in `components/glassroom/liveStatus.ts` and
 
 | Status | Source | Definition |
 |---|---|---|
-| column, status select | `status` | The task's status. |
+| column, card actions menu | `status` | The task's status is its column; the card's actions menu (`board/CardMenu.tsx`) moves it to another column, never offering its own. |
 | hold chip | `observed.hold.kind` | `person` waits for a person; `dependency` waits for the tasks listed (`#30`); `retry_pending` and `review_pending` the worker runs on its own; `frozen`; `risk_hold` waits for a person to accept the risk; `run_window` ready, held until the window opens. |
 | Needs a person | `observed.waits_for_person` | Only a person releases the hold (person, risk hold, frozen); a dependency wait is not one. |
-| left edge | `status` and the hold | Red for blocked, amber for blocked by a dependency, sky for a pending retry or review. |
+| left edge | `status` and the hold | Danger for blocked, warning for blocked by a dependency, info for a pending retry or review. |
 | paused banner | `pause_kind`, `pause_reason` | The kind's title and what to do, then the reason as recorded. |
 | `x / y done`, blocked, rework requests (Sprints list) | `GET /v1/sprints` | Done and total tasks, tasks blocked now, and every rework request made over the sprint. |
 

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bot, ChevronRight, Copy, Loader2, PencilLine, Save, Trash2 } from 'lucide-react'
+import { Bot, ChevronRight, Copy, PencilLine, Save, Trash2 } from 'lucide-react'
 import type { ManagedAgent, ModelCatalogEntry } from '../../services/api'
 import { draftFromAgent, isDraftDirty, type AgentDraft } from './drafts'
-import { tierClass } from './display'
 import { ActivityRow } from './ActivityRow'
 import { DraftFields } from './DraftFields'
 import { ConfigHistory } from './ConfigHistory'
+import { Badge, Button } from '../../components/ui'
 
 export function AgentCard({
   agent,
@@ -46,8 +46,8 @@ export function AgentCard({
   const name = agent.name || t('agentsConfig.unnamedAgent')
 
   return (
-    <li className={expanded ? 'bg-surface-950/30' : ''}>
-      <div className="flex items-start gap-2 px-3 py-2.5 transition-colors hover:bg-surface-800/40 motion-reduce:transition-none">
+    <li className={expanded ? 'bg-canvas/40' : ''}>
+      <div className="flex items-start gap-2 px-3 py-2.5 transition-colors hover:bg-surface-hover/40 motion-reduce:transition-none">
         <button
           type="button"
           onClick={onToggleExpand}
@@ -57,49 +57,32 @@ export function AgentCard({
           <ChevronRight
             size={14}
             aria-hidden="true"
-            className={`mt-0.5 flex-shrink-0 text-gray-400 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90 text-brand-300' : ''}`}
+            className={`mt-0.5 flex-shrink-0 text-fg-muted transition-transform motion-reduce:transition-none ${expanded ? 'rotate-90 text-accent' : ''}`}
           />
-          <Bot size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-gray-400" />
+          <Bot size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-fg-muted" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-sm font-semibold text-gray-100">{name}</span>
+              <span className="truncate text-sm font-semibold text-fg">{name}</span>
               <span className="chip">{agent.role || '—'}</span>
               <span className="text-meta">{agent.seniority}</span>
-              <span className="text-gray-400" aria-hidden="true">·</span>
-              <span className="truncate font-mono text-xs text-gray-300">{agent.model || '—'}</span>
-              {modelInfo && (
-                <span className={`rounded-md px-1.5 text-xs leading-5 ${tierClass(modelInfo.tier)}`}>
-                  {modelInfo.tier}
-                </span>
-              )}
-              {dirty && (
-                <span className="status-badge border-amber-700/50 bg-amber-950/50 text-amber-300">
-                  <PencilLine size={11} aria-hidden="true" />{t('agentsConfig.unsaved')}
-                </span>
-              )}
+              <span className="text-fg-muted" aria-hidden="true">·</span>
+              {agent.model
+                ? <span className="truncate font-mono text-xs text-fg">{agent.model}</span>
+                : <span className="text-xs text-fg-muted">{t('agentsConfig.defaultForRole')}</span>}
+              {modelInfo && <Badge>{modelInfo.tier}</Badge>}
+              {dirty && <Badge tone="warning" icon={PencilLine}>{t('agentsConfig.unsaved')}</Badge>}
             </div>
             <ActivityRow activity={agent.activity} className="mt-1" />
           </div>
         </button>
         {!readOnly && (
           <div className="flex flex-shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onDuplicate(agent)}
-              title={t('agentsConfig.duplicateTooltip')}
-              className="btn-tool"
-            >
-              <Copy size={13} aria-hidden="true" />{t('agentsConfig.duplicate')}
-            </button>
-            <button
-              type="button"
-              onClick={() => onDelete(agent.id)}
-              disabled={deleting}
-              className={`btn-tool ${confirmingDelete ? 'bg-red-950/60 text-red-200 ring-1 ring-inset ring-red-700/60' : 'hover:text-red-300'}`}
-            >
-              <Trash2 size={13} aria-hidden="true" />
+            <Button variant="ghost" size="sm" icon={Copy} onClick={() => onDuplicate(agent)} title={t('agentsConfig.duplicateTooltip')}>
+              {t('agentsConfig.duplicate')}
+            </Button>
+            <Button variant={confirmingDelete ? 'danger' : 'ghost'} size="sm" icon={Trash2} onClick={() => onDelete(agent.id)} loading={deleting}>
               {confirmingDelete ? t('agentsConfig.deleteConfirm') : t('agentsConfig.delete')}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -111,30 +94,16 @@ export function AgentCard({
           </fieldset>
 
           {!readOnly && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-700 pt-3">
-            <span className={`text-xs ${dirty ? 'text-amber-300' : 'text-gray-400'}`}>
+            <span className={`text-xs ${dirty ? 'text-warning' : 'text-fg-muted'}`}>
               {dirty ? t('agentsConfig.dirtyHint') : t('agentsConfig.cleanHint')}
             </span>
             <div className="flex items-center gap-2">
               {dirty && (
-                <button
-                  type="button"
-                  onClick={() => setDraft(draftFromAgent(agent))}
-                  className="btn-tool border border-surface-700"
-                >
-                  {t('agentsConfig.discard')}
-                </button>
+                <Button size="sm" onClick={() => setDraft(draftFromAgent(agent))}>{t('agentsConfig.discard')}</Button>
               )}
-              <button
-                type="button"
-                onClick={() => onSave(agent.id, draft)}
-                disabled={saving || !dirty}
-                className="btn-primary btn-sm"
-              >
-                {saving
-                  ? <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-                  : <Save size={13} aria-hidden="true" />}
+              <Button variant="primary" size="sm" icon={Save} loading={saving} disabled={!dirty} onClick={() => onSave(agent.id, draft)}>
                 {saving ? t('agentsConfig.saving') : t('agentsConfig.save')}
-              </button>
+              </Button>
             </div>
           </div>}
 
