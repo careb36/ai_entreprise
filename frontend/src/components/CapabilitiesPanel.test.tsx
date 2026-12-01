@@ -44,10 +44,14 @@ describe('CapabilitiesPanel', () => {
     const panel = await screen.findByRole('region', { name: 'Capabilities' })
     const row = (await within(panel).findByText('llm.embeddings')).closest('tr')!
     expect(within(row).getByText('degraded')).toBeInTheDocument()
-    expect(within(row).getByText(/DeepSeek has no embeddings endpoint/)).toBeInTheDocument()
+    expect(within(row).getAllByText(/DeepSeek has no embeddings endpoint/).length).toBeGreaterThan(0)
     const graph = within(panel).getByText('knowledge_graph').closest('tr')!
     expect(within(graph).getByText('off')).toBeInTheDocument()
-    expect(within(panel).getAllByRole('row').map(r => r.textContent)[1]).toContain('knowledge_graph')
+    // Sorted by the name a person reads; the key stays beside it.
+    expect(within(panel).getAllByRole('row').map(r => r.textContent)[1]).toContain('Embeddings')
+    expect(within(graph).getByText('Knowledge graph')).toBeInTheDocument()
+    // A configuration name in a reason is set apart as code.
+    expect(within(graph).getAllByText('NEO4J_ENABLED=false')[0].tagName).toBe('CODE')
   })
 
   it('says so when the capabilities cannot be read', async () => {

@@ -33,11 +33,7 @@ function formOf(policy: ManagerPolicy): ManagerPolicyUpdate {
  * each off until a Manager ticks it, the limits they read and the switch for
  * publishing. A Viewer reads it. Decisions no policy can hand over are listed.
  */
-/**
- * `embedded`: inside a `Disclosure` that already shows the title, the panel
- * drops its own card and keeps its heading for screen readers only.
- */
-export function ManagerPolicyPanel({ companyId, canManage, embedded = false }: { companyId: number; canManage: boolean; embedded?: boolean }) {
+export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number; canManage: boolean }) {
   const { t } = useTranslation()
   const policy = useManagerPolicy(companyId)
   const save = useSaveManagerPolicy(companyId)
@@ -82,9 +78,9 @@ export function ManagerPolicyPanel({ companyId, canManage, embedded = false }: {
   )
 
   return (
-    <section aria-labelledby="manager-policy" className={embedded ? 'space-y-4' : 'card space-y-4 p-4'}>
-      <div className={embedded ? 'sr-only' : undefined}>
-        <h2 id="manager-policy" className="flex items-center gap-2 text-md font-semibold text-white">
+    <section aria-labelledby="manager-policy" className="card space-y-4 p-4">
+      <div>
+        <h2 id="manager-policy" className="flex items-center gap-2 text-md font-semibold text-fg">
           <ShieldCheck size={16} aria-hidden="true" />
           {t('manager.policy.title', { defaultValue: 'What the Manager agent may decide alone' })}
         </h2>

@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
-  Anchor, BarChart3, Bell, BookOpen, Bot, Boxes, ClipboardCheck, Code2, Cpu, Database, FileText, Fingerprint, Flag,
-  FolderCog, Gauge, GitBranch, KeyRound, KeySquare, LayoutDashboard, Library, LifeBuoy, ListChecks, Mail, Megaphone,
-  MessageSquare, PieChart, Plug, Plus, Repeat, ScrollText, ShieldAlert, ShieldCheck, Sparkles, Timer, UserRound, Users,
-  UsersRound, Wrench, ArrowLeftRight,
+  Anchor, BarChart3, Bell, BookOpen, Bot, ClipboardCheck, Code2, Database, FileText, Fingerprint, Flag,
+  Gauge, KeyRound, LayoutDashboard, Library, LifeBuoy, ListChecks, Mail, PieChart, Plus, Repeat, ScrollText,
+  ShieldCheck, UserRound, Users, UsersRound, Wrench, ArrowLeftRight,
 } from 'lucide-react'
 import { useAuthStore } from '../../store/useAuthStore'
 import { useCapabilities, useCurrentRole } from '../../hooks/useQueries'
+import { useSettingsSections } from './settingsSections'
 
 /** A count shown beside a destination: what waits in Review, unread notifications. */
 export type NavBadge = 'review' | 'notifications'
@@ -29,11 +29,12 @@ export interface NavGroup {
 
 /**
  * Every destination of the app as data (docs/contexts/frontend.md, App shell):
- * the sidebar's groups and the personal pages of the user and company menus.
- * Items a role or the backend's capabilities do not allow are left out, so the
- * sidebar and the command palette offer exactly the same pages.
+ * the sidebar's groups, the personal pages of the user and company menus, and
+ * `palette`: the same groups with every page of the Settings area
+ * (`settingsSections.ts`) instead of its group entries. Items a role or the
+ * backend's capabilities do not allow are left out of all three.
  */
-export function useShellDestinations(): { groups: NavGroup[]; personal: NavItem[] } {
+export function useShellDestinations(): { groups: NavGroup[]; personal: NavItem[]; palette: NavGroup[] } {
   const { t } = useTranslation()
   const role = useCurrentRole()
   const user = useAuthStore(state => state.user)
@@ -46,6 +47,15 @@ export function useShellDestinations(): { groups: NavGroup[]; personal: NavItem[
   const when = <T,>(condition: boolean, item: T): T[] => condition ? [item] : []
   const nav = (key: string, fallback: string) => t(`nav.${key}`, { defaultValue: fallback })
 
+  const settings = useSettingsSections()
+  const dangerPaths = settings.filter(group => group.id === 'danger').flatMap(group => group.items.map(item => item.to))
+  const settingsEntries: NavItem[] = settings.filter(group => group.id !== 'danger').map(group => ({
+    to: group.items[0].to,
+    label: group.label,
+    icon: group.items[0].icon,
+    // The danger zone and /settings itself belong to the company group.
+    match: [...group.items.slice(1).map(item => item.to), ...(group.id === 'company' ? ['/settings', ...dangerPaths] : [])],
+  }))
   const groups: NavGroup[] = [
     { id: 'work', label: t('nav.group.work'), items: [
       { to: '/governance', label: nav('review', 'Review'), icon: ShieldCheck, badge: 'review' },
@@ -79,19 +89,9 @@ export function useShellDestinations(): { groups: NavGroup[]; personal: NavItem[
       ...when(owner, { to: '/company/sso', label: nav('sso', 'Single sign-on'), icon: Fingerprint }),
       ...when(Boolean(user?.support_admin), { to: '/support', label: nav('helpDesk', 'Help desk'), icon: LifeBuoy }),
     ] },
-    { id: 'settings', label: t('nav.group.settings'), items: [
-      { to: '/company/models', label: nav('models', 'Models'), icon: Cpu },
-      { to: '/company/model-catalog', label: nav('modelCatalog', 'Model catalog'), icon: Boxes },
-      { to: '/company/project', label: nav('project', 'Project settings'), icon: FolderCog },
-      { to: '/company/execution', label: nav('execution', 'Execution'), icon: Timer },
-      { to: '/company/mcp', label: nav('mcp', 'MCP servers'), icon: Plug },
-      { to: '/company/self-improvement', label: nav('selfImprovement', 'Self-improvement'), icon: Sparkles },
-      { to: '/company/security-tests', label: nav('securityTests', 'Security tests'), icon: ShieldAlert },
-      { to: '/company/notifications', label: t('nav.notificationChannels'), icon: Megaphone },
-      { to: '/company/chat', label: nav('chatApprovals', 'Chat approvals'), icon: MessageSquare },
-      ...when(canManage, { to: '/company/github', label: nav('github', 'GitHub'), icon: GitBranch }),
-      { to: '/company/api-tokens', label: nav('apiTokens', 'API tokens'), icon: KeySquare },
-    ] },
+    // One entry per group of the Settings area; each opens the group's first
+    // page and stays current on all of them. The palette lists every page.
+    { id: 'settings', label: t('nav.group.settings'), items: settingsEntries },
   ]
   const personal: NavItem[] = [
     { to: '/account', label: nav('account', 'Account'), icon: UserRound },
@@ -99,7 +99,11 @@ export function useShellDestinations(): { groups: NavGroup[]; personal: NavItem[
     ...when(memberships.length > 1, { to: '/companies/select', label: t('auth.switchCompany', { defaultValue: 'Switch company' }), icon: ArrowLeftRight }),
     { to: '/companies/new', label: nav('newCompany', 'New company'), icon: Plus },
   ]
-  return { groups, personal }
+  // The palette offers every settings page by name, not only the groups.
+  const palette: NavGroup[] = groups.map(group => group.id === 'settings'
+    ? { ...group, items: settings.flatMap(g => g.items.map(({ to, label, icon }) => ({ to, label, icon }))) }
+    : group)
+  return { groups, personal, palette }
 }
 
 function normalise(pathname: string): string {

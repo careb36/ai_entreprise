@@ -196,13 +196,14 @@ describe('app shell', () => {
     expect(invitations).toHaveFocus()
   })
 
-  // Members, Usage, Audit anchors and GitHub follow the company's effective role (a team can
+  // Members, Usage and Audit anchors follow the company's effective role (GitHub, in Settings, too:
+  // settings/SettingsRoutes.test.tsx) (a team can
   // raise a Viewer to Manager, never to Owner); the help desk follows the
   // platform's support admin flag, whatever the role.
   it.each([
-    ['Owner', undefined, false, ['Usage', 'Members', 'Teams', 'Duties and access', 'Owner actions', 'Single sign-on', 'GitHub']],
-    ['Manager', undefined, false, ['Usage', 'Members', 'GitHub']],
-    ['Viewer', 'Manager', false, ['Usage', 'Members', 'GitHub']],
+    ['Owner', undefined, false, ['Usage', 'Members', 'Teams', 'Duties and access', 'Owner actions', 'Single sign-on']],
+    ['Manager', undefined, false, ['Usage', 'Members']],
+    ['Viewer', 'Manager', false, ['Usage', 'Members']],
     ['Viewer', undefined, false, []],
     ['Viewer', undefined, true, ['Help desk']],
   ] as const)('offers the admin pages a %s (effective %s, support admin: %s) can use', (role, effective, supportAdmin, expected) => {
@@ -213,7 +214,7 @@ describe('app shell', () => {
       user: { user_id: 1, email: 'person@example.invalid', full_name: 'Person', support_admin: supportAdmin },
     })
     render(<App />)
-    const gated = { Usage: '/company/usage', Members: '/company/members', Teams: '/company/teams', 'Duties and access': '/company/duties', 'Owner actions': '/company/owner-actions', 'Single sign-on': '/company/sso', GitHub: '/company/github', 'Help desk': '/support' } as Record<string, string>
+    const gated = { Usage: '/company/usage', Members: '/company/members', Teams: '/company/teams', 'Duties and access': '/company/duties', 'Owner actions': '/company/owner-actions', 'Single sign-on': '/company/sso', 'Help desk': '/support' } as Record<string, string>
     const shown = within(mainNav()).getAllByRole('link').filter(link => (link.textContent ?? '') in gated)
     expect(shown.map(link => [link.textContent, link.getAttribute('href')])).toEqual(expected.map(name => [name, gated[name]]))
   })
@@ -342,7 +343,8 @@ describe('app shell', () => {
     ['/dashboard', 'Sprints'],
     ['/company/quotas', 'Quotas'],
     ['/company/findings/3', 'Findings'],
-    ['/company/notifications', 'Notification channels'],
+    ['/settings/notifications', 'Integrations'],
+    ['/settings/danger', 'Company'],
     ['/notifications', 'Notifications'],
     ['/account', null],
     ['/companies/new', null],
@@ -353,7 +355,8 @@ describe('app shell', () => {
     vi.spyOn(api, 'getAgentRunApprovals').mockResolvedValue({ approvals: [] } as never)
     window.history.replaceState(null, '', path)
     render(<App />)
-    const current = Array.from(document.querySelectorAll('[aria-current="page"]'))
+    // The sidebar marks one destination; a Settings page's sub-navigation marks its own page apart.
+    const current = Array.from(mainNav().querySelectorAll('[aria-current="page"]'))
     expect(current).toHaveLength(label ? 1 : 0)
     if (label) expect(within(mainNav()).getByRole('link', { name: label })).toBe(current[0])
   })

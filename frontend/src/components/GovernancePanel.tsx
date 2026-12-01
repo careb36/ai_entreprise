@@ -8,10 +8,9 @@ import { useAppStore } from '../store/useAppStore'
 import { ALL_ROLES, errorDetail, type AgentRunListItem, type InboxBlockedTask, type InboxProposal } from '../services/api'
 import type { InboxWithManager, ManagerDecision } from '../services/manager'
 import { ClientBriefCard, ManagerDecisions, ManagerSuggestion } from './ManagerDecisions'
-import { ManagerPolicyPanel } from './ManagerPolicyPanel'
 import { ClientRequestBox } from './ClientRequestBox'
 import { IntakeQueue } from './IntakeQueue'
-import { Badge, Button, ButtonLink, Card, Disclosure, EmptyState, Field, PageHeader, Textarea } from './ui'
+import { Badge, Button, ButtonLink, Card, EmptyState, Field, PageHeader, Textarea } from './ui'
 
 // The note written on the task when a person sends it back to work. Not
 // translated: the backend recognises it (services/tasks/board.py SEND_BACK_MARKER)
@@ -316,11 +315,14 @@ function Inbox({ companyId }: { companyId: number }) {
       <IntakeQueue companyId={companyId} canManage={canManage} />
       <ClientBriefCard companyId={companyId} />
       {canManage && <ClientRequestBox companyId={companyId} />}
-      {/* Configuration, not work: closed until wanted (it moves to Settings in a later phase). */}
-      <Disclosure icon={ShieldCheck} summary={t('manager.policy.title', { defaultValue: 'What the Manager agent may decide alone' })}
-        description={t('governance.policySummary')}>
-        <ManagerPolicyPanel companyId={companyId} canManage={canManage} embedded />
-      </Disclosure>
+      {/* Configuration, not work: the Manager's policy lives in Settings. */}
+      <p className="flex items-center gap-1.5 border-t border-border pt-4 text-xs text-fg-muted">
+        <ShieldCheck size={13} aria-hidden="true" />
+        <Link to="/settings/autonomy" className="text-accent hover:underline">
+          {t('manager.policy.title', { defaultValue: 'What the Manager agent may decide alone' })}
+        </Link>
+        <span>{t('governance.policyInSettings')}</span>
+      </p>
     </div>
   )
 }
