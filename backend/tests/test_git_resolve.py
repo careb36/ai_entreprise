@@ -8,6 +8,7 @@ and every line both branches added is still there (``vscode-daemon/git_resolve.p
 Real git in ``tmp_path``.
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -306,13 +307,125 @@ def test_a_test_either_side_holds_must_remain():
     ours = base + "\n\ndef test_b():\n    pass\n"
     theirs = base + "\n\nclass TestC:\n    def test_c(self):\n        pass\n"
     seen = missing("tests/test_x.py", base, ours, theirs, theirs)
-    assert seen == {"required": 4, "kept": 3, "missing": ["test_b"]}
+    assert seen == {
+        "required": 4,
+        "kept": 3,
+        "missing": ["test_b"],
+        "unverifiable": None,
+    }
     # A side that deleted test_a: dropping it is that side's work.
     assert missing("t.py", base, "x = 1\n", theirs, theirs[23:])["missing"] == []
     js = "describe('page', () => {\n  it('shows the width', () => {})\n})\n"
     both = js.replace("})\n})", '})\n  it("keeps the side", () => {})\n})')
-    assert missing("Page.test.tsx", "", js, both, js)["missing"] == ["keeps the side"]
+    seen = missing("Page.test.tsx", "", js, both, js)
+    assert seen["missing"] == ["page > keeps the side"]
     assert missing("page.tsx", "", js, both, js) is None
+
+
+def test_tests_that_cannot_be_counted_are_unverifiable_and_refused(repo):
+    # Fail closed: a side that does not parse leaves no inventory to trust.
+    seen = git_resolve_checks.missing_tests("a.test.ts", "", "it('x', () => {", "", "")
+    assert seen["unverifiable"] and seen["required"] is None
+    (repo / "page.test.ts").write_text("it('a', () => {})\n")
+    git(repo, "add", "page.test.ts")
+    git(repo, "commit", "-q", "-m", "base")
+    _deliver(repo, 1, {"page.test.ts": "it('a', () => {})\nit('b', () => {})\n"})
+    _deliver(repo, 2, {"page.test.ts": "it('a', () => {})\nit('c', () => {})\n"})
+    spec = {
+        "branch": "fabrique/sprint-9",
+        "merge": ["fabrique/task-1", "fabrique/task-2"],
+    }
+    sprint_integration.integrate(str(repo), spec)
+    # Every added line is kept, but the resolution disables test b in a comment.
+    hidden = "/*\nit('b', () => {})\n*/\nit('c', () => {})\n"
+    result = _resolve(repo, [{"path": "page.test.ts", "regions": [hidden]}])
+    (check,) = result["files"]
+    assert result["ok"] is False and check["tests"]["missing"] == ["b"]
+    assert check["lost"] == {}  # only the test inventory sees it
+    broken = "it('b', () => {})\nit('c, () => {})\n"
+    result = _resolve(repo, [{"path": "page.test.ts", "regions": [broken]}])
+    assert any("could not be counted" in p for p in result["files"][0]["problems"])
+
+
+def test_a_clean_line_cannot_be_kept_inside_another_line(repo):
+    # Copilot's review of #807: `footer` became `# footer`, a suffix match.
+    _conflicted(repo)
+    commented = BOTH.replace("footer\n", "# footer\n")
+    result = _resolve(repo, [{"path": "page.py", "content": commented}])
+    (page,) = result["files"]
+    assert result["ok"] is False and page["outside_unchanged"] is False
+    found = git_resolve_checks.outside_regions
+    text = (
+        "a\n<<<<<<< ours\nx\n||||||| base\n=======\ny\n>>>>>>> theirs\nb\n"
+        "<<<<<<< ours\np\n||||||| base\n=======\nq\n>>>>>>> theirs\nc\n"
+    )
+    pattern = git_resolve._REGION
+    # The middle piece `b` must start a line, and each region ends one.
+    assert found(text, "a\nXb\nP\nc\n", pattern) is None
+    assert found(text, "a\nX\nb\nPc\n", pattern) is None
+    assert found(text, "a\nb\nb\nb\nc\n", pattern) == ["", "b\nb\n"]
+
+
+CRLF_BASE = "header\r\nwidth = 1\r\nbody\r\nfooter\r\n"
+
+
+def _crlf_conflict(repo):
+    (repo / "page.py").write_bytes(CRLF_BASE.encode())
+    git(repo, "add", "page.py")
+    git(repo, "commit", "-q", "-m", "base")
+    _deliver(
+        repo,
+        1,
+        {
+            "page.py": CRLF_BASE.replace("width = 1", "width = 3").replace(
+                "body\r\n", "body\r\nside = True\r\n"
+            )
+        },
+    )
+    _deliver(
+        repo, 2, {"page.py": CRLF_BASE.replace("body\r\n", "body\r\nwide = True\r\n")}
+    )
+    reply = sprint_integration.integrate(
+        str(repo),
+        {
+            "branch": "fabrique/sprint-9",
+            "merge": ["fabrique/task-1", "fabrique/task-2"],
+        },
+    )
+    assert reply["conflict"]["files"] == ["page.py"]
+    return Path(reply["worktree"])
+
+
+CRLF_BOTH = "header\r\nwidth = 3\r\nbody\r\nside = True\r\nwide = True\r\nfooter\r\n"
+
+
+def test_a_whole_crlf_file_is_compared_with_its_own_line_endings(repo):
+    worktree = _crlf_conflict(repo)
+    result = _resolve(repo, [{"path": "page.py", "content": CRLF_BOTH}])
+    assert result["ok"] is True, result
+    assert result["files"][0]["outside_unchanged"] is True
+    assert (worktree / "page.py").read_bytes() == CRLF_BOTH.encode()
+
+
+def test_a_region_of_a_crlf_file_keeps_its_line_endings(repo):
+    worktree = _crlf_conflict(repo)
+    # The regions git reports keep the file's CRLF endings.
+    merge = ["merge", "--no-ff", "--no-commit", "fabrique/task-2"]
+    subprocess.run(["git", *merge], cwd=worktree, capture_output=True, check=False)
+    (region,) = git_resolve.regions_of(git_resolve._diff3(worktree, "page.py") or "")
+    assert region["theirs"] == "wide = True\r\n"
+    git(worktree, "merge", "--abort")
+    # The resolver answers with LF lines; the file stays CRLF throughout.
+    result = _resolve(
+        repo, [{"path": "page.py", "regions": ["side = True\nwide = True"]}]
+    )
+    assert result["ok"] is True, result
+    assert (worktree / "page.py").read_bytes() == CRLF_BOTH.encode()
+    marked = (
+        "x\r\n<<<<<<< ours\r\na\r\n||||||| base\r\n=======\r\nb\r\n>>>>>>> theirs\r\n"
+    )
+    assert git_resolve.apply_regions(marked, ["a\nb"]) == "x\r\na\r\nb\r\n"
+    assert git_resolve._MARKER.search("x\r\n=======\r\ny\r\n")
 
 
 def test_named_drops_are_matched_against_what_was_lost():

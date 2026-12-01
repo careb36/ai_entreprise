@@ -95,6 +95,26 @@ describe('DevOps conflict resolutions on the sprint integration', () => {
     expect(within(seen).getByText('wide = True')).toBeInTheDocument()
   })
 
+  it('says when the daemon could not count the tests', () => {
+    const entry: IntegrationHistoryEntry = {
+      id: 10, status: 'conflict', trigger: 'sprint_closed', commit: null, created_at: '',
+      resolutions: [{
+        resolver: 'DevOps (model-a)', branch: 'fabrique/task-3', task_id: 3, files: ['a.test.ts'],
+        status: 'checks_failed',
+        observed: {
+          commit: null, problems: [],
+          file_checks: [{
+            path: 'a.test.ts', ok: false, problems: ['the tests could not be counted: an unterminated string'],
+            outside_unchanged: true, tests: { required: null, kept: null, missing: [], unverifiable: 'an unterminated string' },
+          }],
+        },
+      }],
+    }
+    render(<IntegrationResolutions history={[entry]} />)
+    expect(screen.getByText(new RegExp(i18n.t('conflictResolution.testsUnverifiable')))).toBeInTheDocument()
+    expect(screen.queryByText(/null/)).not.toBeInTheDocument()
+  })
+
   it('shows nothing without an attempt', () => {
     const { container } = render(<IntegrationResolutions history={[history[0]]} />)
     expect(container).toBeEmptyDOMElement()

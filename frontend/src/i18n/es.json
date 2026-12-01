@@ -5498,6 +5498,7 @@
     "outsideKept": "el resto del archivo es la fusión de git, byte a byte",
     "outsideChanged": "cambia texto que git fusionó por su cuenta",
     "testsKept": "pruebas conservadas: {{kept}} de {{required}}",
+    "testsUnverifiable": "no se pudieron contar las pruebas, así que no se confirmó nada",
     "observedDrops": "Líneas que el daemon observó descartadas",
     "observedDrop": "Descartada, una línea que añadió {{side}}:",
     "held": "Todas las comprobaciones pasaron, pero la resolución descarta líneas que declaró. No se confirmó nada: decide una persona.",

@@ -149,7 +149,7 @@
                   "object",
                   "null"
                 ],
-                "description": "required, kept and missing test names (Python, JS/TS test files); null when not measured."
+                "description": "required, kept and missing tests (Python, JS/TS test files), named with their class or suites and counted; unverifiable names why they could not be counted (the resolution is then refused); null when not a test file."
               },
               "dropped": {
                 "type": "array",

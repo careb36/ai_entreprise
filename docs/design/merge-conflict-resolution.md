@@ -22,12 +22,20 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    starts the merge again, puts the regions in place and commits only when:
    every conflicted file is resolved and no other file is written; no
    conflict marker is left; each file parses (JSON, Python); outside the
-   conflict regions the file is git's merge byte for byte, also when the
-   resolution sends a file whole (`git_resolve_checks.outside_regions`); no
-   test either side holds is lost, unless a side deleted it relative to the
-   merge base (test names read by parsing Python, or `it`/`test`/`describe`
-   in a JS or TS test file); every line either branch added relative to the
-   merge base is still there (a multiset). Otherwise the merge is aborted and
+   conflict regions the file is git's merge byte for byte, each piece on a
+   line boundary, also when the resolution sends a file whole
+   (`git_resolve_checks.outside_regions`: `footer` cannot become
+   `# footer`); line endings are kept as git wrote them (the file is read as
+   bytes, CRLF markers are recognised, a region of a CRLF file is written
+   with CRLF, nothing is translated on write); no test either side holds is
+   lost, unless a side deleted it relative to the merge base (tests read by
+   parsing Python, or in a JS or TS test file by `vscode-daemon/js_test_scan.py`,
+   a scanner that skips comments, strings, templates and regular
+   expressions, reads `.each(...)` arguments with balanced brackets, and
+   names each test by its suites with a count; when it cannot read a file
+   the result is `unverifiable` and the resolution is refused); every line
+   either branch added relative to the merge base is still there (a
+   multiset). Otherwise the merge is aborted and
    nothing is written.
 4. **A person decides the rest.** A refusal, an unusable answer, a failed
    call or a failed check leaves the integration in `conflict`, waiting for a
@@ -102,7 +110,7 @@ resolver, and anything in the branches it reads, is untrusted.
 |---|---|---|
 | Tampering: drop a side's work | Answer each region with OURS only | Every line both sides added must remain (`lost_lines`); the merge is aborted otherwise. |
 | Tampering: change code outside the conflict | Rewrite a function git merged cleanly | Only region texts are accepted; the rest of the file is git's merge. A whole-file `content` must equal git's merge outside the regions byte for byte (`outside_unchanged`), and only conflicted files may be written. |
-| Tampering: drop tests | Keep every added line but delete a test both sides kept | `missing_tests`: every test either side holds must remain unless a side deleted it; otherwise the merge is aborted. |
+| Tampering: drop tests | Keep every added line but delete a test both sides kept, or wrap a suite in `/* */` | `missing_tests`: every test either side holds, by suite and count, must remain unless a side deleted it; comments and strings are not declarations; a file the scanner cannot read is refused (fail closed). Residual: JSX text is not parsed as such, so an apostrophe in it can make a file unverifiable (safe), and a test declared through a helper (`test.extend`) is not counted. |
 | Tampering: excuse a drop | Name every line it drops with a plausible reason | A named drop is never committed by the platform: the attempt waits for a person with the proposal, the reason (a claim) and the lines the daemon saw lost (an observation). |
 | Tampering: hide code in a resolution | Add a backdoor line inside a region | Residual: an added line passes the checks. The full suite runs on the result, the merge commit names the resolver and the files, and a person merges the pull request. |
 | Tampering: write outside the project | Path `../../x` or `.git/hooks/x` | `_inside` refuses `..`, absolute paths and `.git`; only paths git reports as conflicted are written. |

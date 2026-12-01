@@ -837,6 +837,9 @@
       "test_git_resolve.py": [
         "workspace"
       ],
+      "test_js_test_scan.py": [
+        "workspace"
+      ],
       "test_out_of_scope.py": [
         "evidence"
       ],

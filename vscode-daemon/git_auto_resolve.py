@@ -243,7 +243,7 @@ def resolve_merge(worktree: Path, ref: str, branch: str) -> Optional[List[Dict[s
         proposed[path] = content
         resolved.append({"path": path, "method": method})
     for path, content in proposed.items():
-        (worktree / path).write_text(content, encoding="utf-8")
+        git_resolve.write_exact(worktree / path, content)
     run_git(["add", "--", *sorted(proposed)], worktree)
     name, email = COMMITTER
     said = ", ".join(f"{r['method']} {r['path']}" for r in resolved)

@@ -6,15 +6,18 @@ text proposed, so a resolver's report never decides them:
 
 - **Outside the conflicts, git's merge byte for byte** (``outside_regions``):
   whatever a resolution sends (each region's text, or a file whole), the text
-  between the conflict regions must be exactly what git merged on its own. A
-  whole-file answer that keeps every added line but rewrites a hunk git
-  merged cleanly is refused (the ``git checkout --ours`` trap of sprint 5, the
-  other way round).
+  between the conflict regions must be exactly what git merged on its own,
+  each piece starting and ending on a line boundary, as ``apply_regions``
+  writes it (so ``footer`` cannot become ``# footer``). A whole-file answer
+  that keeps every added line but rewrites a hunk git merged cleanly is
+  refused (the ``git checkout --ours`` trap of sprint 5, the other way round).
 - **No test removed** (``missing_tests``): every test either side holds is
   still in the resolution, unless a side deleted it relative to the merge base
-  (then dropping it is that side's work). Test names are read by parsing
-  (Python) or by a call pattern (``it``/``test``/``describe`` in a JS or TS
-  test file), never from the resolver's report.
+  (then dropping it is that side's work). Tests are read by parsing (Python:
+  test functions and classes) or by a scanner that skips comments and strings
+  (``js_test_scan``, a JS or TS test file), named with their class or suites
+  and counted, never from the resolver's report. When they cannot be read,
+  the result is ``unverifiable`` and the resolution is refused.
 - **Named drops** (``match_drops``): a resolver may name a line it drops,
   with a reason. That is a claim. The lines git's stages say were lost are
   matched against it: a lost line the resolver did not name fails the
@@ -26,13 +29,19 @@ text proposed, so a resolver's report never decides them:
 import ast
 import re
 from collections import Counter
-from typing import Any, Callable, Dict, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional
+
+from js_test_scan import Unverifiable, declared_tests
 
 MAX_DROPS = 200
 MAX_DROP_LINE = 2_000
 MAX_DROP_REASON = 500
 _JS_TEST_FILE = re.compile(r"\.(test|spec)\.(m|c)?(j|t)sx?$")
-_JS_TEST = re.compile(r"""\b(?:it|test|describe)(?:\.(?:only|skip|each\([^)]*\)))?\(\s*(['"`])((?:(?!\1).){1,300})\1""")
+
+
+def _line_start(text: str, index: int, floor: int) -> bool:
+    """Whether *index* in *text* starts a line, or nothing lies between *floor* and it."""
+    return index == floor or text[index - 1] == "\n"
 
 
 def outside_regions(marked: str, content: str, region: "re.Pattern[str]") -> Optional[List[str]]:
@@ -40,8 +49,10 @@ def outside_regions(marked: str, content: str, region: "re.Pattern[str]") -> Opt
 
     *marked* is the file with git's diff3 markers; the text between its
     regions (git's own merge) must appear in *content* in order, starting it
-    and ending it. The earliest placement of each piece leaves the most room
-    for the rest, so a left-to-right search decides whether one exists.
+    and ending it. Each region's text is whole lines (empty, or ending with
+    a newline), so every piece after the head starts a line. The earliest
+    such placement of each piece leaves the most room for the rest, so a
+    left-to-right search decides whether one exists.
     """
     found = list(region.finditer(marked))
     if not found:
@@ -58,56 +69,75 @@ def outside_regions(marked: str, content: str, region: "re.Pattern[str]") -> Opt
     texts, at = [], len(head)
     for piece in middle:
         index = content.find(piece, at, end)
+        while index >= 0 and not _line_start(content, index, at):
+            index = content.find(piece, index + 1, end)
         if index < 0:
             return None
         texts.append(content[at:index])
         at = index + len(piece)
+    if end < at or not _line_start(content, end, at):
+        return None
     texts.append(content[at:end])
     return texts
 
 
-def _python_tests(text: str) -> Optional[Set[str]]:
+def _python_tests(text: str) -> Counter:
     try:
         tree = ast.parse(text)
-    except (SyntaxError, ValueError):
-        return None
-    names: Set[str] = set()
+    except (SyntaxError, ValueError) as e:
+        raise Unverifiable(f"does not parse: {type(e).__name__}") from e
+    names: Counter = Counter()
 
     def visit(body: list, prefix: str) -> None:
         for node in body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
-                names.add(prefix + node.name)
+                names[prefix + node.name] += 1
             elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
-                names.add(prefix + node.name)
+                names[prefix + node.name] += 1
                 visit(node.body, f"{prefix}{node.name}.")
 
     visit(tree.body, "")
     return names
 
 
-def defined_tests(path: str, text: Optional[str]) -> Optional[Set[str]]:
-    """The tests *text* defines, or ``None`` when *path* is not a test file read here."""
+def is_test_file(path: str) -> bool:
+    return path.endswith(".py") or bool(_JS_TEST_FILE.search(path))
+
+
+def defined_tests(path: str, text: Optional[str]) -> Counter:
+    """Each test *text* defines, named with its class or suites, and how many times.
+
+    Raises ``Unverifiable`` when the file cannot be read; call it only for
+    ``is_test_file(path)``. A side without the file defines none.
+    """
     if text is None:
-        return set() if path.endswith(".py") or _JS_TEST_FILE.search(path) else None
+        return Counter()
     if path.endswith(".py"):
         return _python_tests(text)
-    if _JS_TEST_FILE.search(path):
-        return {m.group(2) for m in _JS_TEST.finditer(text)}
-    return None
+    return declared_tests(text)
 
 
 def missing_tests(path: str, base: Optional[str], ours: Optional[str], theirs: Optional[str],
                   resolved: str) -> Optional[Dict[str, Any]]:
-    """The tests a side holds that *resolved* lost, with the counts; ``None`` when not measured."""
-    sides = [defined_tests(path, t) for t in (base, ours, theirs)]
-    after = defined_tests(path, resolved)
-    if any(s is None for s in sides) or after is None:
+    """The tests a side holds that *resolved* lost, with the counts; ``None`` when not a test file.
+
+    ``unverifiable`` names why the tests could not be read; the caller then
+    refuses the resolution rather than report them kept.
+    """
+    if not is_test_file(path):
         return None
-    base_names, our_names, their_names = sides
+    try:
+        base_names, our_names, their_names, after = (
+            defined_tests(path, t) for t in (base, ours, theirs, resolved)
+        )
+    except Unverifiable as e:
+        return {"required": None, "kept": None, "missing": [], "unverifiable": str(e)[:300]}
     removed_by_a_side = (base_names - our_names) | (base_names - their_names)
     required = (our_names | their_names) - removed_by_a_side
-    missing = sorted(required - after)
-    return {"required": len(required), "kept": len(required) - len(missing), "missing": missing}
+    missing = required - after
+    total, lost = sum(required.values()), sum(missing.values())
+    return {"required": total, "kept": total - lost, "missing": sorted(missing.elements()),
+            "unverifiable": None}
 
 
 def valid_drops(drops: Any) -> Optional[List[Dict[str, str]]]:

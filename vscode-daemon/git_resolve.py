@@ -55,7 +55,8 @@ from git_resolve_checks import match_drops, missing_tests, outside_regions, vali
 from git_workspace import COMMITTER, WORKTREES_DIR, GitError, _out, admin_dir, run_git, valid_branch
 
 _SPRINT_BRANCH = re.compile(r"^fabrique/sprint-\d{1,12}$")
-_MARKER = re.compile(r"^(<{7}|={7}|>{7}|\|{7})( |$)", re.MULTILINE)
+# A marker line, also with CRLF endings (git writes CRLF markers in a CRLF file).
+_MARKER = re.compile(r"^(<{7}|={7}|>{7}|\|{7})( |\r?$)", re.MULTILINE)
 MAX_FILES = 50
 MAX_FILE_BYTES = 1_000_000
 MAX_STAGE_CHARS = 60_000
@@ -96,23 +97,39 @@ def _stage(worktree: Path, number: int, path: str) -> Optional[str]:
     return result.stdout if result.returncode == 0 else None
 
 
-# One conflict region in diff3 style: ours, the merge base, theirs.
+# One conflict region in diff3 style: ours, the merge base, theirs (LF or CRLF lines).
 _REGION = re.compile(
-    r"^<{7}[^\n]*\n(?P<ours>.*?)^\|{7}[^\n]*\n(?P<base>.*?)^={7}\n(?P<theirs>.*?)^>{7}[^\n]*(?:\n|\Z)",
+    r"^<{7}[^\n]*\n(?P<ours>.*?)^\|{7}[^\n]*\n(?P<base>.*?)^={7}\r?\n(?P<theirs>.*?)^>{7}[^\n]*(?:\n|\Z)",
     re.S | re.M,
 )
+_MARKER_LINE = re.compile(r"^(<{7}|\|{7}|={7}|>{7})[^\n]*\n?", re.M)
 CONTEXT_LINES = 3
 MAX_REGIONS = 40
 
 
 def _diff3(worktree: Path, path: str) -> Optional[str]:
-    """The conflicted file with diff3 markers (``ours``, base, ``theirs``), or ``None``."""
+    """The conflicted file with diff3 markers (``ours``, base, ``theirs``), or ``None``.
+
+    Read as bytes, so its line endings (CRLF included) stay as git wrote them.
+    """
     if run_git(["checkout", "--conflict=diff3", "--", path], worktree, check=False).returncode != 0:
         return None
     try:
-        return (worktree / path).read_text(encoding="utf-8")
+        return (worktree / path).read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError):
         return None
+
+
+def newline_of(text: str) -> str:
+    """``\r\n`` when most of *text*'s lines (marker lines left out) end so, else ``\n``."""
+    body = _MARKER_LINE.sub("", text)
+    crlf = body.count("\r\n")
+    return "\r\n" if crlf and crlf * 2 > body.count("\n") else "\n"
+
+
+def write_exact(path: Path, content: str) -> None:
+    """*content* written as it is: no newline translated, on any platform."""
+    path.write_bytes(content.encode("utf-8"))
 
 
 def regions_of(text: str) -> List[Dict[str, str]]:
@@ -131,9 +148,12 @@ def apply_regions(text: str, replacements: List[str]) -> Optional[str]:
     found = list(_REGION.finditer(text))
     if len(found) != len(replacements) or not all(isinstance(r, str) for r in replacements):
         return None
+    newline = newline_of(text)
     parts, last = [], 0
     for m, new in zip(found, replacements):
-        parts += [text[last:m.start()], new if not new or new.endswith("\n") else new + "\n"]
+        if newline == "\r\n":  # A region of a CRLF file keeps the file's line endings.
+            new = re.sub(r"(?<!\r)\n", "\r\n", new)
+        parts += [text[last:m.start()], new if not new or new.endswith("\n") else new + newline]
         last = m.end()
     return "".join(parts) + text[last:]
 
@@ -230,7 +250,10 @@ def _check_file(worktree: Path, path: str, resolved: str, drops: Optional[List[D
         shown = " | ".join(lines[:SHOWN_LINES])
         problems.append(f"drops {len(lines)} line(s) {side} added: {shown}")
     tests = missing_tests(path, base, ours, theirs, resolved)
-    if tests and tests["missing"]:
+    if tests and tests["unverifiable"]:
+        # Fail closed: tests that cannot be counted are never reported kept.
+        problems.append(f"the tests could not be counted: {tests['unverifiable']}")
+    elif tests and tests["missing"]:
         shown = ", ".join(tests["missing"][:SHOWN_LINES])
         problems.append(f"removes {len(tests['missing'])} test(s) a side holds: {shown}")
     return {"path": path, "ok": not problems, "problems": problems, "lost": lost,
@@ -304,7 +327,7 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
         report["ok"], report["held"] = False, True
         return report
     for path, content in proposed.items():
-        (worktree / path).write_text(content, encoding="utf-8")
+        write_exact(worktree / path, content)
     run_git(["add", "--", *sorted(proposed)], worktree)
     run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",

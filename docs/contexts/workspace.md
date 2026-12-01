@@ -155,7 +155,10 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   is kept; lines the resolver names as dropped, with a reason, are matched
   against what was lost and, when every check else holds, the resolution is
   `held` for a person and nothing is committed; otherwise aborted and nothing
-  written, #781; the checks are in `git_resolve_checks.py`; `conflict_stages`
+  written, #781; the checks are in `git_resolve_checks.py`, the JS and TS
+  test inventory in `js_test_scan.py` (comments and strings skipped, tests
+  named by suite and counted, `unverifiable` refused); line endings are kept
+  as git wrote them; `conflict_stages`
   gives base, ours and theirs, which the integration's conflict report carries
   as `stages`), `git_overlap.py`
   (`workspace.git.overlap`: per other task branch, whether merging it with a

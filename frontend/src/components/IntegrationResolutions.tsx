@@ -61,7 +61,8 @@ function Measured({ check }: { check: ResolutionFileCheck }) {
   const facts: string[] = []
   if (check.outside_unchanged === true) facts.push(t('conflictResolution.outsideKept'))
   if (check.outside_unchanged === false) facts.push(t('conflictResolution.outsideChanged'))
-  if (check.tests) facts.push(t('conflictResolution.testsKept', { kept: check.tests.kept, required: check.tests.required }))
+  if (check.tests?.unverifiable) facts.push(t('conflictResolution.testsUnverifiable'))
+  else if (check.tests) facts.push(t('conflictResolution.testsKept', { kept: check.tests.kept, required: check.tests.required }))
   if (facts.length === 0 && !check.dropped?.length) return null
   return (
     <div className="pl-5 text-gray-400">

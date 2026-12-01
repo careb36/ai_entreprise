@@ -79,8 +79,12 @@ export interface ResolutionFileCheck {
   problems: string[] | null
   /** The text outside the conflict regions is git's merge, byte for byte. */
   outside_unchanged?: boolean | null
-  /** Tests either side holds and how many the resolution kept; null when not a test file. */
-  tests?: { required: number; kept: number; missing: string[] } | null
+  /**
+   * Tests either side holds (named with their suites, counted) and how many the
+   * resolution kept; null when not a test file. `unverifiable` says why they
+   * could not be counted, and the resolution was then refused.
+   */
+  tests?: { required: number | null; kept: number | null; missing: string[]; unverifiable?: string | null } | null
   dropped?: ResolutionDrop[]
 }
 
