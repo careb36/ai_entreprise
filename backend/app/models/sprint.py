@@ -132,6 +132,9 @@ class BacklogItem(SQLModel, table=True):
     company_standard_set_id: int | None = Field(
         default=None, foreign_key="company_standard_sets.id"
     )
+    # When the pin was settled: set with no set id, the task started with none
+    # in force and stays judged by the catalogue alone (migration 0067).
+    company_standards_pinned_at: datetime | None = None
     created_at: datetime | None = Field(default_factory=_utcnow)
     updated_at: datetime | None = Field(default_factory=_utcnow)
 

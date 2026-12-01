@@ -42,6 +42,10 @@
         "list": {
           "type": "boolean",
           "description": "Also list every path at that commit (tree)."
+        },
+        "worktree": {
+          "type": "boolean",
+          "description": "Read the working tree at workspace_root as it is now instead of a commit (worktree_read.py): the guards of a company's command standards right before it runs. The reply then carries worktree: true."
         }
       },
       "required": [
@@ -55,8 +59,12 @@
           "const": true
         },
         "commit": {
-          "type": "string",
-          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+          "description": "The commit read; null for a working-tree read."
         },
         "base": {
           "type": [
@@ -154,6 +162,10 @@
         "sandbox_required": {
           "type": "string",
           "description": "This machine's FABRIQUE_SANDBOX_REQUIRED: the sandbox floor it applies to every command."
+        },
+        "worktree": {
+          "type": "boolean",
+          "description": "True when the files are the working tree's, answering a request with worktree: true."
         }
       },
       "required": [

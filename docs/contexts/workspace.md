@@ -177,7 +177,7 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
 - Git: `git_workspace.py` (worktrees, `run_git`), `git_base.py` (where a branch
   starts), `git_env.py` (never a prompt), `git_local.py`, `git_sync.py`
   (fast-forward the person's base), `git_read_at.py` (files at the base's
-  head), `git_diff.py`, `git_view.py` (the agents' read-only views on
+  head; with `worktree`, `worktree_read.py`: the working tree's bytes), `git_diff.py`, `git_view.py` (the agents' read-only views on
   `workspace.git.diff`: status, changed, one path's diff, log, and blame of
   a line range without names or e-mails; PROTOCOL.md §5.6), `local_merge.py`, `sprint_integration.py`,
   `platform_reviews.py`, `forge_gate.py`.

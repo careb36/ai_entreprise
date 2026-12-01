@@ -79,8 +79,11 @@ class ConsoleHost(Protocol):
         """The worker's database engine, read when used."""
         ...
 
-    def load_procedures_context(self, company_id: int, role: str | None) -> str:
-        """The standards for *role*, then the company's procedures."""
+    def load_procedures_context(
+        self, company_id: int, role: str | None, item_id: int | None = None
+    ) -> str:
+        """The standards for *role*, the company's standards task *item_id*
+        pinned, then the company's procedures."""
         ...
 
     def resolve_workspace_root(self, company_id: int) -> str | None:
@@ -376,7 +379,9 @@ async def produce(
     box = await _sandbox_for(host, nats_client, item, agent, sprint, cli, extra_env)
     if box is None:
         return None
-    procedures = await asyncio.to_thread(host.load_procedures_context, company_id, role)
+    procedures = await asyncio.to_thread(
+        host.load_procedures_context, company_id, role, item.get("id")
+    )
     prompt = build_prompt(
         item,
         agent,
