@@ -54,7 +54,7 @@ from sqlmodel import Session
 from services.contracts import company_standards as schema
 from services.contracts import roles as role_catalogue
 from services.contracts.standards_catalogue import DISCIPLINES
-from services.evidence import claimed_paths, doc_links
+from services.evidence import claimed_paths, context_read
 from services.evidence import company_standards_check as judge
 from services.platform import company_standards_setting as setting
 from services.platform import standard_exceptions
@@ -131,12 +131,35 @@ def _paths(evidence: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
     return written, added, deleted
 
 
+def autofixed(evidence: dict[str, Any]) -> set[str]:
+    """The paths the platform's autofix changed after the delivery wrote them
+    (``loop/delivery_autofix.py``): their write report is no longer the file."""
+    fixed = (evidence.get("autofix") or {}).get("fixed") or []
+    return {p for p in fixed if isinstance(p, str)}
+
+
 def confirmed_texts(
     evidence: dict[str, Any], delivered: list[dict[str, Any]]
 ) -> dict[str, str]:
-    """path → the text the backend sent (or the edit tool read back) and the
-    daemon read back from disk with the same sha256 (``doc_links``)."""
-    return doc_links.read_back_texts(evidence, delivered)[0]
+    """path → a text whose sha256, computed here, equals the sha256 of the
+    daemon's **last** write report for that path: the answer's block or the
+    edit tool's read-back, whichever the disk holds (never the first one by
+    precedence). A path the autofix changed afterwards has none: its bytes
+    are read again (#790)."""
+    final: dict[str, Any] = {}
+    for w in evidence.get("workspace_writes") or []:
+        if isinstance(w, dict) and isinstance(w.get("path"), str):
+            final[w["path"]] = w.get("sha256") if w.get("status") == "written" else None
+    candidates = [*context_read.edited_texts(evidence)]
+    candidates += [f for f in delivered if "edits" not in f]
+    skip, texts = autofixed(evidence), {}
+    for f in candidates:
+        path, text = f.get("path"), f.get("content")
+        if not isinstance(text, str) or path in skip or not final.get(path):
+            continue
+        if schema.sha256_hex(text.encode("utf-8")) == final[path]:
+            texts[path] = text
+    return texts
 
 
 def _files(
@@ -296,6 +319,8 @@ def check(
     row = setting.by_id(session, company_id, record.get("set_id"))
     if row is None:
         reason = "the pinned standards version is not in the platform's record"
+        if record.get("error"):
+            reason = f"the task's standards pin could not be read: {record['error']}"
         unknown = {
             "name": CHECK_NAME,
             "outcome": "unverifiable",
@@ -314,6 +339,7 @@ def check(
     obs = judge.Observation(
         written=written,
         added=added,
+        deleted=deleted,
         declared=list(declared),
         files=_files(record, evidence or {}, delivered),
         baselines=row.baselines or {},
@@ -338,10 +364,13 @@ def check(
                 HOLD_AREA,
             )
         )
-    for e in entries:
-        reason = (e.get("observation") or {}).get("reason")
-        if reason in (GUARD_CHANGED, GUARD_UNREAD):
-            holds.append((f"{e['id']}: {reason}", HOLD_AREA))
+    # Every guard of the set, whether or not its standard applied (#790).
+    seen = record.get("guards") or {}
+    for spec in schema.guard_specs(standards):
+        state = (seen.get(spec["path"]) or {}).get("status")
+        if state != "same":
+            reason = GUARD_CHANGED if state == "changed" else GUARD_UNREAD
+            holds.append((f"guard {spec['path']}: {reason}", HOLD_AREA))
     result["held"] = [r for r, _a in holds]
     return result, holds
 

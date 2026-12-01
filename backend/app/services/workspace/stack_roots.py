@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 from typing import Any
 
 from services.contracts import programs as programs_contract
@@ -317,8 +318,10 @@ def installed_by(folder: dict[str, Any], path: str) -> bool:
 
 def in_folder(command: str, folder: str | None) -> str:
     """The shell command that runs *command* in *folder* (already checked by
-    ``folder_name``): the daemon runs every command in the project's root."""
-    return f"cd {folder} && {command}" if folder else command
+    ``folder_name``): the daemon runs every command in the project's root.
+    The folder is quoted all the same (``shlex.quote``, a no-op for a checked
+    name), so a folder that reached here unchecked is never shell syntax."""
+    return f"cd {shlex.quote(folder)} && {command}" if folder else command
 
 
 def changed_paths(evidence: dict[str, Any]) -> list[str] | None:

@@ -33,8 +33,10 @@ class TaskWorkerHost:
     def engine(self) -> Any:
         return _worker().engine
 
-    def load_procedures_context(self, company_id: int, role: str | None) -> str:
-        return prompt._load_procedures_context(company_id, role)
+    def load_procedures_context(
+        self, company_id: int, role: str | None, item_id: int | None = None
+    ) -> str:
+        return prompt._load_procedures_context(company_id, role, item_id)
 
     def resolve_workspace_root(self, company_id: int) -> str | None:
         return deliver._resolve_workspace_root(company_id)

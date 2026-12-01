@@ -401,7 +401,7 @@ def test_t3_an_edited_guard_is_unverifiable_and_held_for_a_person(sqlite_session
     assert entry["outcome"] == "unverifiable"
     assert entry["observation"]["reason"] == "guard_changed"
     assert check["outcome"] == "unverifiable" and tier["tier"] == "high"
-    assert "company_standard: LF-LINT-1: guard_changed" in tier["reasons"]
+    assert "company_standard: guard scripts/lint: guard_changed" in tier["reasons"]
 
 
 def test_t2_editing_the_standards_file_is_held_and_judged_by_the_activated_set(
@@ -535,3 +535,48 @@ def test_the_prompt_lists_what_binds_the_role_through_its_discipline():
     assert "LF-SEC-1" in text and "LF-LINT-1" in text and "LF-UI-1" not in text
     assert verdict.prompt_section(standards, "QA").count("\n- ") == 1
     assert verdict.prompt_section([], "QA") == ""
+
+
+# --- the review of #790 ---------------------------------------------------------
+
+
+def test_only_the_text_the_last_write_holds_counts_and_never_after_autofix():
+    sha = hashlib.sha256(b"new\n").hexdigest()
+    evidence = {
+        "workspace_writes": [{"path": "a.py", "status": "written", "sha256": sha}],
+        "tool_edit_files": [{"path": "a.py", "content": "old\n"}],
+    }
+    delivered = [{"path": "a.py", "content": "new\n"}]
+    assert verdict.confirmed_texts(evidence, delivered) == {"a.py": "new\n"}
+    evidence["autofix"] = {"fixed": ["a.py"]}
+    assert verdict.confirmed_texts(evidence, delivered) == {}
+
+
+def test_a_deletion_makes_a_scoped_standard_apply_and_is_no_forbidden_write(
+    sqlite_session,
+):
+    company, row = _active_set(sqlite_session)
+    failing = {"LF-LINT-1": {"exit_code": 1, "sandbox": {"mode": "container"}}}
+    gone = [
+        {"path": "backend/a.py", "status": "deleted"},
+        {"path": "app/.env", "status": "deleted"},
+    ]
+    check, _ = _verified(sqlite_session, company, gone, _record(row, runs=failing))
+    assert check["failed"] == ["LF-LINT-1"]
+    assert _entry(check, "LF-SEC-1")["outcome"] == "pass"
+
+
+def test_an_unresolved_pin_is_unverifiable_and_held(sqlite_session):
+    company, _row = _active_set(sqlite_session)
+    record = {"set_id": None, "error": "the pin could not be read (RuntimeError)"}
+    check, tier = _verified(sqlite_session, company, ["a.py"], record)
+    assert check["outcome"] == "unverifiable" and "RuntimeError" in check["observation"]
+    assert tier["tier"] == "high"
+
+
+def test_a_changed_guard_holds_even_when_its_standard_did_not_apply(sqlite_session):
+    company, row = _active_set(sqlite_session)
+    record = _record(row, guards="changed", runs={})
+    check, tier = _verified(sqlite_session, company, ["docs/x.md"], record)
+    assert _entry(check, "LF-LINT-1")["outcome"] == "skipped"
+    assert "company_standard: guard scripts/lint: guard_changed" in tier["reasons"]

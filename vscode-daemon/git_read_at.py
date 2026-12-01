@@ -24,6 +24,9 @@ whatever the forge policy):
   decision 5); ``status`` ``missing`` when nothing is there.
 - ``tree``: with ``list``, every path at that commit (for the import's dry
   run), up to ``MAX_TREE``.
+- with ``worktree: true``, the working tree's bytes at ``workspace_root``
+  instead of a commit's (``worktree_read.py``), the reply marked
+  ``"worktree": true``;
 - ``sandbox_required``: this machine's ``FABRIQUE_SANDBOX_REQUIRED``, the
   floor it applies to every command.
 
@@ -43,6 +46,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import git_base
 import git_env
+import worktree_read
 from git_workspace import GitError, run_git, valid_branch
 
 SUBJECT = "workspace.git.read_at"
@@ -179,7 +183,8 @@ class _Reader:
 
 
 def read_at(workspace_root: str, base: str = "", commit: str = "", paths: Optional[List[Any]] = None,
-            folders: Optional[List[Any]] = None, list_tree: bool = False) -> Dict[str, Any]:
+            folders: Optional[List[Any]] = None, list_tree: bool = False,
+            worktree: bool = False) -> Dict[str, Any]:
     """The answer to ``workspace.git.read_at`` (module docstring); raises ``GitError`` (409) or ValueError (400)."""
     folder = Path(workspace_root).expanduser()
     if not workspace_root or not folder.is_absolute():
@@ -196,6 +201,8 @@ def read_at(workspace_root: str, base: str = "", commit: str = "", paths: Option
     clean_paths, clean_folders = [_relative(p) for p in paths], [_relative(f) for f in folders]
     if None in clean_paths or None in clean_folders:
         raise ValueError("every path is a path inside the repository")
+    if worktree:  # The working tree as it is now (worktree_read.py), no git needed.
+        return worktree_read.read_worktree(folder.resolve(), clean_paths, clean_folders)
     root = git_base.toplevel(folder)
     if root is None:
         raise GitError(f"{workspace_root} is not a git repository")
@@ -230,6 +237,7 @@ async def handle_read_at(nc, msg, reply, request_body) -> None:
             read_at, str(data.get("workspace_root") or ""), str(data.get("base") or ""),
             str(data.get("commit") or ""), data.get("paths") if isinstance(data.get("paths"), list) else [],
             data.get("folders") if isinstance(data.get("folders"), list) else [], bool(data.get("list")),
+            data.get("worktree") is True,
         )
     except ValueError as e:
         body = {"error": {"status": 400, "message": str(e)}}

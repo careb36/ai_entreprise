@@ -178,6 +178,36 @@ def test_the_daemon_reports_a_symbolic_link_and_never_follows_it(repo):
     assert link == {"path": "scripts/lib/link.py", "status": "symlink"}
 
 
+def test_the_daemon_reads_the_working_tree_when_asked_and_says_so(tmp_path):
+    """#790 findings 3 and 4: the bytes on disk now, uncommitted ones too, a
+    link refused along a path and inside a folder; no repository needed."""
+    root = tmp_path / "w"
+    (root / "scripts" / "lib").mkdir(parents=True)
+    (root / "scripts" / "lint").write_bytes(b"edited, not committed\n")
+    (root / "scripts" / "lib" / "a.py").write_bytes(b"a\n")
+    os.symlink("/etc/hostname", root / "scripts" / "lib" / "link.py")
+    os.symlink(root / "scripts", root / "linked")
+    reply = git_read_at.read_at(
+        str(root),
+        paths=["scripts/lint", "linked/lint", "absent"],
+        folders=["scripts/lib", "scripts/lint"],
+        worktree=True,
+    )
+    assert reply["worktree"] is True and reply["commit"] is None
+    lint, linked, absent = reply["files"]
+    assert base64.b64decode(lint["content_b64"]) == b"edited, not committed\n"
+    assert "sha256" not in lint
+    assert linked["status"] == "symlink" and absent["status"] == "missing"
+    lib, single = reply["folders"]
+    assert [(f["path"], f["status"]) for f in lib["files"]] == [
+        ("scripts/lib/a.py", "present"),
+        ("scripts/lib/link.py", "symlink"),
+    ]
+    assert single["files"][0]["path"] == "scripts/lint"
+    with pytest.raises(ValueError):
+        git_read_at.read_at(str(root), paths=["../x"], worktree=True)
+
+
 @pytest.mark.parametrize(
     "kwargs,error",
     [

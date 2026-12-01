@@ -324,22 +324,30 @@ instead, stays readable by id, and an Owner may unarchive it.
   against the merge base, the fragment at that commit and the cited and
   changed files at the merge base (`workspace.git.read_at`, sha256 computed
   here), and the issue the sprint's objective names.
-- `company_standards_delivery.py` (issue #700, part 2): a task pins the
-  company's standards version in force when it starts (its first prompt,
-  else its first delivery; `backlog_items.company_standard_set_id`, migration
-  0066) and every re-attempt keeps it. The prompt gets the pinned set's
-  standards that bind the role under "Company standards", after the
-  catalogue and before the procedures. After a delivery it records
-  `evidence["company_standards"]` for the Verifier: each guard of the set
-  re-hashed here from the bytes the daemon read at the delivery's commit
-  (`workspace.git.read_at`; without a commit, the activated files with the
-  delivery's writes laid over them, a written file hashed from the content
-  the backend sent when the daemon read the same bytes back), the bytes a
-  `forbid_pattern` or `max_lines` standard needs that the backend cannot
-  confirm itself, and each applicable `command` standard run in its folder
-  in the delivery's sandbox (`delivery_commands`). A command never runs when
-  one of its guards changed or could not be re-hashed, outside `container`
-  or `bwrap`, with the delivery tests off or when the files were not
+- `company_standards_delivery.py` (issue #700, part 2 and the review of
+  #790): a task settles its company standards when it starts (its first
+  prompt, the task worker's or a console producer's, else its first
+  delivery): the version in force then, or none
+  (`backlog_items.company_standard_set_id`, migration 0066, and
+  `company_standards_pinned_at`, 0067). Every re-attempt keeps what was
+  settled, so a set activated after a task started with none never judges
+  it. The prompt gets the pinned set's standards that bind the role under
+  "Company standards", after the catalogue and before the procedures. After
+  a delivery it records `evidence["company_standards"]` for the Verifier
+  (a pin it cannot read is recorded as an `error`, unverifiable and held):
+  each guard of the set re-hashed here from bytes the daemon sent, at the
+  delivery's commit when there is one and always from the working tree as
+  the delivery's tests left it (`workspace.git.read_at` with `worktree`;
+  an answer without the flag, from an older daemon, is refused); the bytes
+  a `forbid_pattern` or `max_lines` standard needs that the backend cannot
+  confirm itself (an edit block, a file the autofix changed), read fresh;
+  and each applicable `command` standard (a deletion counts as touching its
+  `paths`) run in its folder in the delivery's sandbox
+  (`delivery_commands`). Right before each run its guards are read from the
+  working tree again, and it runs only when they are the activated bytes.
+  A command never runs outside an isolated sandbox (the company's
+  `container` or `bwrap`, or the daemon's floor), in a folder that is not
+  shell-safe, with the delivery tests off or when the files were not
   written; `not_run` says why.
 - `worker/changelog_prompt`: a task whose title or description names the
   changelog or a fragment gets the `changelog_diff` prompt section: describe

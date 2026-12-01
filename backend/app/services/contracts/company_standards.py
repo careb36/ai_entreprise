@@ -123,6 +123,18 @@ _DENY_TEXT = (
     re.compile(r"<<"),
 )
 _WORD_SPLIT = re.compile(r"[\s;&|()`$<>]+")
+# A folder a command runs in (``cd <folder>``): the shell-safe segments of
+# ``workspace.stack_roots.folder_name``, so it never needs quoting (#790).
+_FOLDER_SEGMENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+
+
+def safe_folder(folder: Any) -> bool:
+    """Pure: *folder* is a repository folder no shell reads specially."""
+    return (
+        isinstance(folder, str)
+        and 0 < len(folder) <= 200
+        and all(_FOLDER_SEGMENT.fullmatch(p) for p in folder.split("/"))
+    )
 
 
 @dataclass
@@ -360,6 +372,10 @@ def _standard(
     out["folder"] = folder
     if folder is None and "folder" in table:
         out["folder"] = r.path("folder", table.get("folder"))
+    if out["folder"] is not None and not safe_folder(out["folder"]):
+        r.refuse(
+            "unsafe_folder", f"folder {out['folder']!r} is not shell-safe", "folder"
+        )
     paths = r.globs("paths", required=False)
     out["paths"] = paths or ([f"{folder}/**"] if folder else [])
 

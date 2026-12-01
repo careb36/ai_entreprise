@@ -43,6 +43,9 @@ class Observation:
 
     written: list[str] = field(default_factory=list)
     added: list[str] = field(default_factory=list)
+    # Deleted paths: they touch ``paths`` and count as changed for
+    # ``require_together``; never read for bytes, never a forbidden write.
+    deleted: list[str] = field(default_factory=list)
     declared: list[str] = field(default_factory=list)
     # path -> bytes read back; None when it could not be read.
     files: dict[str, bytes | None] = field(default_factory=dict)
@@ -76,7 +79,8 @@ def _hits(
 def applies(standard: dict[str, Any], obs: Observation) -> bool:
     """Whether the delivery touched the standard's ``paths`` (none: always)."""
     globs = standard.get("paths") or []
-    return not globs or bool(_hits([*obs.written, *obs.declared], globs))
+    touched = [*obs.written, *obs.deleted, *obs.declared]
+    return not globs or bool(_hits(touched, globs))
 
 
 def lines_of(data: bytes) -> int:
@@ -159,11 +163,13 @@ def _max_lines(standard, obs: Observation, budget: _Budget):
 
 
 def _require_together(standard, obs: Observation):
-    pool = obs.added if standard.get("on") == "added" else [*obs.written, *obs.declared]
+    added = standard.get("on") == "added"
+    pool = obs.added if added else [*obs.written, *obs.deleted, *obs.declared]
     when = _hits(pool, standard.get("when") or [])
     if not when:
         return _entry(standard, "pass", when=[])
-    then = _hits(obs.written, standard.get("then") or [])
+    changed = obs.written if added else [*obs.written, *obs.deleted]
+    then = _hits(changed, standard.get("then") or [])
     if then:
         return _entry(standard, "pass", when=when[:MAX_CITED], then=then[:MAX_CITED])
     return _entry(

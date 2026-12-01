@@ -146,11 +146,17 @@ implementation task is judged on the same tests with no such excuse.
   standard violated`, a code problem, with the ids); `unverifiable` when a
   blocking one could not be judged (a file not read back, a command not run
   or run outside `container`/`bwrap`, a guard changed or not re-hashable);
-  `pass` otherwise, with the findings and the skipped standards. Every
+  `pass` otherwise, with the findings and the skipped standards. A
+  delivered text counts only when its sha256 equals the daemon's last
+  write report for the path, and never for a file the autofix changed; a
+  deletion touches `paths` and counts as a change for `require_together`,
+  never as a forbidden write; an unresolved pin is unverifiable and held.
+  Every
   standard of the set whose `paths` the delivery touched is judged, whatever
   the role; `binds` chooses the prompts (`prompt_section`). A delivery that
   writes or deletes `.fabrique/standards.toml` or a file under a guard, and
-  a guard changed or unread, raise the `risk_tier` check to `high` (area
+  any guard of the set changed or unread (whether or not its standard
+  applied), raise the `risk_tier` check to `high` (area
   `company_standard`). A failure an exception in force covers
   (`platform/standard_exceptions.py`) stays listed, marked `excepted`, and
   does not decide the outcome; the catalogue's `standards` check reads the

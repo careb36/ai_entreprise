@@ -361,9 +361,10 @@ class _RecordingHost(console_host.TaskWorkerHost):
         self.calls.append("engine")
         return super().engine()
 
-    def load_procedures_context(self, company_id, role):
+    def load_procedures_context(self, company_id, role, item_id=None):
         self.calls.append("load_procedures_context")
-        return super().load_procedures_context(company_id, role)
+        self.item_id = item_id
+        return super().load_procedures_context(company_id, role, item_id)
 
     def resolve_workspace_root(self, company_id):
         self.calls.append("resolve_workspace_root")
@@ -398,6 +399,8 @@ def test_the_producer_reaches_the_loop_only_through_the_host_it_is_given(
         "previous_attempt_context",
         "edit_plan_section",
     ]
+    # The task's id reaches the prompt, so its pinned company standards do (#790).
+    assert host.item_id == item["id"]
     # The loop's sections, in the prompt's order: the previous attempt, the plan.
     command = next(p for s, p in nats.requests if s == "workspace.execute")["command"]
     assert command.index("PREVIOUS-ATTEMPT") < command.index("EDIT-PLAN")
