@@ -18,6 +18,18 @@ check.
 Only an Owner sets a template (the router checks the role; an Owner's API
 token is named in the row by ``token_id``); no template is read from the
 repository, a producer or an agent.
+
+- **Serialized writes.** ``set_template`` takes a per-company transaction
+  lock (``locks.in_transaction``, ``pg_advisory_xact_lock`` on Postgres)
+  before it reads the newest version, so two Owners saving at once get
+  versions N+1 and N+2, never two N+1. Versions are read in the chain's
+  order (``chain_seq``), the order the chain lock gives the appends.
+- **A version pins everything an export reads.** The row records the
+  ``{project}`` value (the company's name when the version was set) beside
+  the template, so an export is a function of the pack and the version
+  alone: a later rename or a new version cannot change the bytes of an
+  export named by its version (``by_version``). A rename reaches exports
+  once an Owner saves the template again, which records a new version.
 """
 
 from __future__ import annotations
@@ -29,10 +41,12 @@ from models.audit import AuditLog
 from sqlmodel import Session, select
 
 from services.planning.project_docs import doc_template
+from services.platform import locks
 from services.platform.agent_service import AgentService
 
 AUDIT_ACTION = "documentation_template_set"
 HISTORY_LIMIT = 20
+LOCK = "documentation_template"
 
 
 @dataclass(frozen=True)
@@ -46,6 +60,7 @@ class Version:
     set_at: str | None
     audit_id: int | None
     chain_seq: int | None
+    project: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -56,6 +71,7 @@ class Version:
             "set_at": self.set_at,
             "audit_id": self.audit_id,
             "chain_seq": self.chain_seq,
+            "project": self.project,
         }
 
 
@@ -68,7 +84,10 @@ def _version_of(row: AuditLog) -> Version | None:
     template = details.get("template")
     number = details.get("version")
     stored = details.get("sha256")
+    project = details.get("project", "")
     if not isinstance(number, int) or not isinstance(stored, str):
+        return None
+    if not isinstance(project, str):
         return None
     try:
         checked = doc_template.normalize(template)
@@ -85,6 +104,7 @@ def _version_of(row: AuditLog) -> Version | None:
         set_at=row.created_at.isoformat() if row.created_at else None,
         audit_id=row.id,
         chain_seq=row.chain_seq,
+        project=project,
     )
 
 
@@ -96,10 +116,20 @@ def _rows(session: Session, company_id: int, limit: int) -> list[AuditLog]:
                 AuditLog.company_id == company_id,
                 AuditLog.action == AUDIT_ACTION,
             )
-            .order_by(AuditLog.id.desc())
+            # The chain's order: the order the chain lock appended them in.
+            .order_by(AuditLog.chain_seq.desc(), AuditLog.id.desc())  # type: ignore[union-attr]
             .limit(limit)
         ).all()
     )
+
+
+def by_version(session: Session, company_id: int, version: int) -> Version | None:
+    """The stored *version* of the company's template, or None (absent or unreadable)."""
+    for row in _rows(session, company_id, 10_000):
+        found = _version_of(row)
+        if found is not None and found.version == version:
+            return found
+    return None
 
 
 def current(session: Session, company_id: int | None) -> Version | None:
@@ -133,27 +163,33 @@ def set_template(
     by: str,
     user_id: int | None,
     token_id: int | None,
+    project: str = "",
 ) -> Version:
     """Check *raw*, and record it as the next version (an Owner's call; the router checks).
 
-    Raises ``doc_template.InvalidTemplate``. A template equal to the one in
-    force records nothing and returns that version.
+    *project* is the ``{project}`` value the version pins (the company's name
+    now). Raises ``doc_template.InvalidTemplate``. A template and project
+    equal to the version in force record nothing and return that version.
     """
     template = doc_template.normalize(raw)
     sha256 = doc_template.digest(template)
-    latest = _rows(session, company_id, 1)
-    before = _version_of(latest[0]) if latest else None
-    if before is not None and before.sha256 == sha256:
+    project = project if template is not None else ""
+    # Held until the transaction ends (audit_interaction commits): the read,
+    # the version number and the append are one step per company.
+    locks.in_transaction(session, LOCK, company_id)
+    rows = _rows(session, company_id, 10_000)
+    before = _version_of(rows[0]) if rows else None
+    if before is not None and before.sha256 == sha256 and before.project == project:
         return before
-    if not latest and template is None:
+    if not rows and template is None:
         # Turning off what was never set records nothing.
         return Version(0, None, sha256, "", None, None, None)
-    if latest:
-        details = latest[0].details if isinstance(latest[0].details, dict) else {}
-        previous = details.get("version")
-        number = previous + 1 if isinstance(previous, int) else len(latest) + 1
-    else:
-        number = 1
+    numbers = [
+        r.details.get("version")
+        for r in rows
+        if isinstance(r.details, dict) and isinstance(r.details.get("version"), int)
+    ]
+    number = max(numbers, default=0) + 1
     row = AgentService().audit_interaction(
         session=session,
         company_id=company_id,
@@ -165,6 +201,7 @@ def set_template(
             "version": number,
             "template": template,
             "sha256": sha256,
+            "project": project,
             "user_id": user_id,
             "token_id": token_id,
         },

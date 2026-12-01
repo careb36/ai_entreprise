@@ -30,9 +30,13 @@ router = APIRouter(prefix="/v1", tags=["Company"])
 
 
 class TemplateRequest(RequestModel):
-    """``{"template": {...}}``, or ``{"template": null}`` to turn it off."""
+    """``{"template": {...}}``, or ``{"template": null}`` to turn it off.
 
-    template: dict[str, Any] | None = None
+    The field is required (no default): an empty body or a misspelt key is a
+    422, never a silent ``null`` that turns the company's template off.
+    """
+
+    template: dict[str, Any] | None
 
 
 def _schema() -> dict[str, Any]:
@@ -77,7 +81,8 @@ def put_documentation_template(
 ):
     """Set the company's template, or turn it off with ``null`` (Owner; audited)."""
     require_company_role(session, user, company_id, "Owner")
-    if session.get(Company, company_id) is None:
+    company = session.get(Company, company_id)
+    if company is None:
         raise HTTPException(status_code=404, detail="Company not found")
     actor = sod.actor_of(session, user)
     try:
@@ -88,6 +93,8 @@ def put_documentation_template(
             by=(getattr(actor, "label", "") or "") or "A person",
             user_id=getattr(actor, "user_id", None),
             token_id=getattr(actor, "token_id", None),
+            # Pinned in the version: exports never read the live name.
+            project=company.company_name or "",
         )
     except doc_template.InvalidTemplate as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

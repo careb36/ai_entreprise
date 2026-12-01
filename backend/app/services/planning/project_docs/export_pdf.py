@@ -209,6 +209,11 @@ def template_css(template: dict[str, Any]) -> str:
         f"h1, h2, h3, h4, h5, h6 {{ color: {template['heading_colour']}; }}\n"
         f"th {{ background: {template['table_header_colour']}; }}\n"
         ".cover .organisation { font-size: 13pt; font-weight: bold; }\n"
+        # The heading colour is checked against white: a heading inside a
+        # quote gets a white background, not the quote's grey, so the
+        # contrast the schema checked is the contrast drawn.
+        "blockquote h1, blockquote h2, blockquote h3, blockquote h4, "
+        "blockquote h5, blockquote h6 { background: #FFFFFF; }\n"
     )
 
 

@@ -962,6 +962,15 @@ that follows:
 - **The export** names the template's version and sha256 on its cover and in
   its manifest (`export.template`); without a template the bytes and the
   manifest are what they were before.
+- **Pinned inputs.** A version also records the `{project}` value (the
+  company's name when it was set), so an export depends on the pack and one
+  immutable version only. The download names its version
+  (`X-Template-Version`, 0 for none) and both the download and the manifest
+  take `?template_version=<n>`: a manifest asked for with the download's
+  version signs the downloaded bytes even after a new version or a rename. A
+  rename reaches exports when an Owner saves the template again.
+- **Serialized writes.** Saving takes a per-company transaction lock before
+  reading the newest version; versions are read in chain order.
 
 - **Where it lives.** A row per company (`documentation_templates`: company, a
   version, the template's sha256 computed by the backend, who uploaded it and

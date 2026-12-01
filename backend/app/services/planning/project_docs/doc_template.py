@@ -202,10 +202,12 @@ def normalize(raw: Any) -> dict[str, Any] | None:
     if not organisation:
         raise InvalidTemplate("organisation is required")
     page_size = raw.get("page_size", DEFAULTS["page_size"])
-    if page_size not in PAGE_SIZES:
+    # The type first: a list or an object is unhashable, and a lookup would
+    # raise TypeError (a 500) instead of naming the field.
+    if not isinstance(page_size, str) or page_size not in PAGE_SIZES:
         raise InvalidTemplate(f"page_size must be one of {', '.join(PAGE_SIZES)}")
     font = raw.get("font_family", DEFAULTS["font_family"])
-    if font not in FONTS:
+    if not isinstance(font, str) or font not in FONTS:
         raise InvalidTemplate(f"font_family must be one of {', '.join(FONTS)}")
     return {
         "organisation": organisation,
@@ -246,6 +248,19 @@ def fill(text: str, values: Mapping[str, str]) -> str:
         return values[name]
 
     return _PLACEHOLDER.sub(one, text)
+
+
+def page_parts(text: str, values: Mapping[str, str]) -> tuple[str, ...]:
+    """*text* as the filled runs between its ``{page}`` placeholders.
+
+    The template is split on ``{page}`` before anything is filled in, so a
+    value that holds the characters ``{page}`` (a company named so) stays
+    text and never becomes a page number. The renderer puts a page field
+    between consecutive parts; empty text gives no parts.
+    """
+    if not text:
+        return ()
+    return tuple(fill(part, values) for part in text.split("{page}"))
 
 
 def ordered(keys: list[str], order: list[str]) -> list[str]:

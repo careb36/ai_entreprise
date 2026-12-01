@@ -107,8 +107,9 @@ def build_export(
     a downloaded DOCX or PDF beside the Markdown. ``pack_manifest_sha256`` is
     the digest of the pack's own manifest, the one the audit chain holds.
     *template*, when the export was drawn with an organisation's template, is
-    ``{version, sha256, not_applied}``: the version and the digest the backend
-    computed when it was set, and the fields this format leaves out. Without
+    ``{version, sha256, project, not_applied}``: the version and the digest
+    the backend computed when it was set, the ``{project}`` value it pinned,
+    and the fields this format leaves out. Without
     one the key is absent, so the manifest is the one exports had before.
     """
     built = build(pack)
@@ -132,6 +133,8 @@ def build_export(
         described["template"] = {
             "version": template["version"],
             "sha256": template["sha256"],
+            # The {project} value the version pinned: part of what drew the file.
+            "project": template.get("project", ""),
             "not_applied": sorted(template.get("not_applied") or []),
         }
     return {

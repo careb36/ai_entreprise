@@ -107,11 +107,13 @@ class Document:
     key: str
     title: str
     blocks: list[export_markdown.Block]
-    # From the organisation's template, filled in; ``{page}`` stays for the
-    # renderer. Empty without a template.
+    # From the organisation's template, filled in. The header and footer are
+    # the runs between page numbers (``doc_template.page_parts``), split
+    # before filling so no filled value becomes a page field. Empty without
+    # a template.
     reference: str = ""
-    header: str = ""
-    footer: str = ""
+    header: tuple[str, ...] = ()
+    footer: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -152,8 +154,13 @@ def labels(lang: str) -> dict[str, str]:
     return LABELS[texts.language(lang)]
 
 
-def export_file_name(pack: DocumentationPack, fmt: str) -> str:
-    return f"documentation-pack-{pack.id}-v{pack.version}.{fmt}"
+def export_file_name(
+    pack: DocumentationPack, fmt: str, template: Template | None = None
+) -> str:
+    """The file's name; with a template, its version too (``-t<n>``), so two
+    exports of one pack in different templates never share a name."""
+    suffix = f"-t{template.version}" if template is not None else ""
+    return f"documentation-pack-{pack.id}-v{pack.version}{suffix}.{fmt}"
 
 
 @dataclass(frozen=True)
@@ -163,12 +170,14 @@ class Template:
     version: int
     template: dict[str, Any]
     sha256: str
+    # The ``{project}`` value the version recorded when it was set: an export
+    # depends on no company field that can change after it (issue #694).
+    project: str = ""
 
 
 def _documents(
     pack: DocumentationPack,
     template: Template | None,
-    project: str,
     compiled: str,
 ) -> list[Document]:
     stored = [d for d in pack.documents or [] if isinstance(d, dict)]
@@ -191,7 +200,7 @@ def _documents(
         ref = doc_template.reference(t["reference_scheme"], index, key, pack.version)
         values = {
             "organisation": t["organisation"],
-            "project": project,
+            "project": template.project,
             "document": title,
             "reference": ref,
             "version": str(pack.version),
@@ -203,24 +212,23 @@ def _documents(
                 title,
                 export_markdown.parse(str(doc.get("markdown") or "")),
                 reference=ref,
-                header=doc_template.fill(t["header"], values),
-                footer=doc_template.fill(t["footer"], values),
+                header=doc_template.page_parts(t["header"], values),
+                footer=doc_template.page_parts(t["footer"], values),
             )
         )
     return out
 
 
-def source_of(
-    pack: DocumentationPack, template: Template | None = None, project: str = ""
-) -> Source:
+def source_of(pack: DocumentationPack, template: Template | None = None) -> Source:
     """The stored pack as a renderer reads it: parsed documents and the cover.
 
-    *template* changes presentation only; *project* fills its ``{project}``.
+    *template* changes presentation only. The export is a function of the
+    pack and the template version alone, both immutable once stored.
     """
     lang = texts.language(pack.language)
     tr = labels(lang)
     built = manifests.build(pack)
-    documents = _documents(pack, template, project, built["compiled_at"])
+    documents = _documents(pack, template, built["compiled_at"])
     manifest_sha256 = manifests.digest(built)
     status = str(pack.status or "draft")
     cover = [
@@ -269,7 +277,6 @@ def export(
     pack: DocumentationPack,
     fmt: str,
     template: Template | None = None,
-    project: str = "",
 ) -> Export:
     """Render *pack* as *fmt*; ``ExportUnavailable`` when its renderer is missing."""
     from services.planning.project_docs import export_docx, export_pdf
@@ -280,11 +287,11 @@ def export(
     reason = module.unavailable_reason()
     if reason is not None:
         raise ExportUnavailable(fmt, reason)
-    data = module.render(source_of(pack, template, project))
+    data = module.render(source_of(pack, template))
     return Export(
         format=fmt,
         data=data,
-        file_name=export_file_name(pack, fmt),
+        file_name=export_file_name(pack, fmt, template),
         media_type=MEDIA_TYPES[fmt],
         sha256=hashlib.sha256(data).hexdigest(),
         renderer=module.renderer_name(),

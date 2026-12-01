@@ -241,12 +241,16 @@ def _look(document: Any, template: dict[str, Any]) -> None:
         styles[name].font.color.rgb = colour
 
 
-def _page_text(paragraph: Any, text: str) -> None:
-    """*text* as runs, each ``{page}`` as Word's PAGE field."""
+def _page_text(paragraph: Any, parts: tuple[str, ...]) -> None:
+    """*parts* as runs with Word's PAGE field between each two.
+
+    The parts come split already (``doc_template.page_parts``): the text in
+    them is never searched for a placeholder again.
+    """
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
 
-    for index, part in enumerate(text.split("{page}")):
+    for index, part in enumerate(parts):
         if index:
             field = OxmlElement("w:fldSimple")
             field.set(qn("w:instr"), "PAGE")

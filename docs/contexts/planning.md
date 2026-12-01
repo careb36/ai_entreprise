@@ -301,8 +301,10 @@ the PMBOK Guide (8th edition). Design and threat model:
   with WCAG AA contrast, header and footer with fixed placeholders, document
   order) and computes its sha256; `template_store.py` keeps each version as a
   `documentation_template_set` row in the audit chain (no table), set by an
-  Owner at `PUT /v1/companies/{id}/documentation/template`. The export draws
-  with the version in force and its manifest names it; the PDF leaves out the
+  Owner at `PUT /v1/companies/{id}/documentation/template`, under a
+  per-company lock; a version pins the `{project}` value too. The export
+  draws with the version in force, or the one `?template_version=` names
+  (the download says which in `X-Template-Version`), and its manifest names it; the PDF leaves out the
   header and footer (PDF/UA-1) and says so.
 - **Language.** Fixed strings come from `texts.py` in English and Spanish:
   `texts_en`, `texts_es`, `texts_status_en`, `texts_status_es`,
