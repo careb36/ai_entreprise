@@ -50,7 +50,7 @@ function GroupForm({ companyId, view }: { companyId: number | null; view: GroupM
 
   return (
     <form className="space-y-3 p-3" aria-label={t('sso.groups.title')} onSubmit={e => { e.preventDefault(); submit() }}>
-      <p className="text-xs text-gray-400">{t('sso.groups.intro')}</p>
+      <p className="text-xs text-fg-muted">{t('sso.groups.intro')}</p>
       {!view.groups_available && <div role="note" className="alert-warning text-base">{t('sso.groups.googleUnavailable')}</div>}
       {view.last_overage && (
         <div role="alert" className="alert-warning text-base">
@@ -61,8 +61,8 @@ function GroupForm({ companyId, view }: { companyId: number | null; view: GroupM
         </div>
       )}
       {save.isError && <div role="alert" className="alert-error text-base">{errorDetail(save.error)}</div>}
-      <label className="flex items-center gap-2 text-sm text-gray-200">
-        <input type="checkbox" className="accent-brand-500" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
+      <label className="flex items-center gap-2 text-sm text-fg">
+        <input type="checkbox" className="accent-accent-emphasis" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
         {t('sso.groups.enabled')}
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -70,7 +70,7 @@ function GroupForm({ companyId, view }: { companyId: number | null; view: GroupM
           <span className="input-label">{t('sso.groups.claim')}</span>
           <input className="input w-full font-mono" value={claim} maxLength={64} onChange={e => setClaim(e.target.value)} />
           {claim !== view.proposed_claim && (
-            <span className="mt-1 block text-xs text-gray-400">{t('sso.groups.proposedClaim', { claim: view.proposed_claim })}</span>
+            <span className="mt-1 block text-xs text-fg-muted">{t('sso.groups.proposedClaim', { claim: view.proposed_claim })}</span>
           )}
         </label>
         <label className="block">
@@ -81,13 +81,13 @@ function GroupForm({ companyId, view }: { companyId: number | null; view: GroupM
         </label>
       </div>
       {cap === 'Manager' && (
-        <p role="note" className="flex items-start gap-1.5 text-xs text-amber-300">
+        <p role="note" className="flex items-start gap-1.5 text-xs text-warning">
           <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 flex-shrink-0" />{t('sso.groups.capWarning')}
         </p>
       )}
-      {view.compares_lower && <p className="text-xs text-gray-400">{t('sso.groups.entraGuids')}</p>}
+      {view.compares_lower && <p className="text-xs text-fg-muted">{t('sso.groups.entraGuids')}</p>}
       {teams.length === 0 ? (
-        <p className="text-xs text-gray-400">{t('sso.groups.noSsoTeams')}</p>
+        <p className="text-xs text-fg-muted">{t('sso.groups.noSsoTeams')}</p>
       ) : (
         <ul className="space-y-2" aria-label={t('sso.groups.pairs')}>
           {rows.map((row, index) => (
@@ -137,8 +137,8 @@ function Approvals({ companyId, view }: { companyId: number | null; view: GroupM
   const names = new Map(view.sso_teams.map(team => [team.id, team.name]))
   return (
     <div className="space-y-2 border-t border-surface-700 p-3">
-      <h3 className="text-sm font-medium text-gray-100">{t('sso.groups.pending')}</h3>
-      <p className="text-xs text-gray-400">{t('sso.groups.fourEyes')}</p>
+      <h3 className="text-sm font-medium text-fg">{t('sso.groups.pending')}</h3>
+      <p className="text-xs text-fg-muted">{t('sso.groups.fourEyes')}</p>
       {decide.isError && <div role="alert" className="alert-error text-base">{errorDetail(decide.error)}</div>}
       <ul className="space-y-2">
         {pending.map(approval => (
@@ -162,7 +162,7 @@ function PendingPair({ approval, teamName, mine, decide }: {
   const [reason, setReason] = useState('')
   const id = approval.id
   return (
-    <li className="rounded border border-surface-700 p-2 text-sm text-gray-200" aria-label={approval.group_value}>
+    <li className="rounded border border-surface-700 p-2 text-sm text-fg" aria-label={approval.group_value}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span><code className="font-mono">{approval.group_value}</code> → {teamName}</span>
         <span className="flex gap-2">
@@ -190,7 +190,7 @@ function PendingPair({ approval, teamName, mine, decide }: {
           e.preventDefault()
           decide.mutate({ kind: 'confirmAlone', approvalId: id, confirmation, reason: reason.trim() })
         }}>
-          <p className="text-xs text-amber-300">{t('sso.groups.aloneWarning')}</p>
+          <p className="text-xs text-warning">{t('sso.groups.aloneWarning')}</p>
           <label className="block">
             <span className="input-label">{t('sso.groups.typeTeam', { name: teamName })}</span>
             <input className="input w-full" value={confirmation} onChange={e => setConfirmation(e.target.value)} />

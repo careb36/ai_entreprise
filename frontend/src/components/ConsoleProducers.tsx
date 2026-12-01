@@ -42,7 +42,7 @@ export default function ConsoleProducers({ companyId, canManage }: { companyId: 
     return settings.isError ? (
       <div role="alert" className="alert-error text-base">{errorDetail(settings.error)}</div>
     ) : (
-      <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
+      <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-fg-muted">
         <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('common.loading')}
       </div>
     )
@@ -54,13 +54,13 @@ export default function ConsoleProducers({ companyId, canManage }: { companyId: 
   return (
     <Panel title={t('consoleProducers.title')}>
       <div className="space-y-2 p-3">
-        <p className="text-xs text-gray-400">{t('consoleProducers.subtitle')}</p>
-        {!data.git_workflow && <p className="text-xs text-amber-300">{t('consoleProducers.needsGit')}</p>}
+        <p className="text-xs text-fg-muted">{t('consoleProducers.subtitle')}</p>
+        {!data.git_workflow && <p className="text-xs text-warning">{t('consoleProducers.needsGit')}</p>}
         {(data.warnings ?? []).map(warning => (
-          <p key={warning} role="note" className="text-xs text-amber-300">{t('consoleProducers.sandboxWarning', { reason: warning })}</p>
+          <p key={warning} role="note" className="text-xs text-warning">{t('consoleProducers.sandboxWarning', { reason: warning })}</p>
         ))}
         {cooling.map(cli => (
-          <p key={cli.id} className="text-xs text-amber-300">
+          <p key={cli.id} className="text-xs text-warning">
             {t('consoleProducers.cooldown', { cli: cli.label, until: new Date(cli.cooldown_until as string).toLocaleString() })}
           </p>
         ))}
@@ -75,7 +75,7 @@ export default function ConsoleProducers({ companyId, canManage }: { companyId: 
         <tbody>
           {data.roles.map(role => (
             <tr key={role} className={TR}>
-              <td className={`${TD} text-sm font-medium text-gray-100`}>{role}</td>
+              <td className={`${TD} text-sm font-medium text-fg`}>{role}</td>
               <td className={TD}>
                 <label htmlFor={`console-producer-${role}`} className="sr-only">{role}</label>
                 <select id={`console-producer-${role}`} className="select control-sm w-full" value={draft[role] ?? ''} disabled={locked}
@@ -88,18 +88,18 @@ export default function ConsoleProducers({ companyId, canManage }: { companyId: 
           ))}
         </tbody>
       </table>
-      <p className="border-t border-surface-700 px-3 py-2 text-xs text-gray-400">{t('consoleProducers.evidence')}</p>
+      <p className="border-t border-surface-700 px-3 py-2 text-xs text-fg-muted">{t('consoleProducers.evidence')}</p>
       {canManage && (
         <div className="flex flex-wrap items-center gap-2 border-t border-surface-700 p-3">
           <button type="button" className="btn-primary btn-sm" disabled={locked} onClick={() => save.mutate()}>
             {t('common.save')}
           </button>
           {saved && (
-            <span role="status" className="inline-flex items-center gap-1 text-xs text-emerald-300">
+            <span role="status" className="inline-flex items-center gap-1 text-xs text-success">
               <CircleCheck size={13} aria-hidden="true" />{t('consoleProducers.saved')}
             </span>
           )}
-          {save.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(save.error)}</span>}
+          {save.isError && <span role="alert" className="text-xs text-danger">{errorDetail(save.error)}</span>}
         </div>
       )}
     </Panel>

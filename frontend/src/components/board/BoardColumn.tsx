@@ -14,9 +14,9 @@ import { CountPill } from '../ui/CountPill'
 
 /** Each status's icon and tone: the column's name always says it in words too. */
 const COLUMN_LOOK: Record<BoardStatus, { Icon: typeof Circle; tone: string }> = {
-  todo: { Icon: Circle, tone: 'text-gray-400' },
-  in_progress: { Icon: ArrowRight, tone: 'text-blue-400' },
-  in_review: { Icon: GitPullRequest, tone: 'text-yellow-400' },
+  todo: { Icon: Circle, tone: 'text-fg-muted' },
+  in_progress: { Icon: ArrowRight, tone: 'text-info' },
+  in_review: { Icon: GitPullRequest, tone: 'text-warning' },
   done: { Icon: CheckCircle2, tone: 'text-status-success' },
   blocked: { Icon: AlertTriangle, tone: 'text-status-error' },
   discarded: { Icon: XCircle, tone: 'text-fg-subtle' },
@@ -59,7 +59,7 @@ export function BoardColumn(props: BoardColumnProps) {
   const headingId = `board-column-${id}`
   const attention = items.filter(needsPerson).length
   const attentionLabel = t('kanbanBoard.column.needsPerson', { count: attention })
-  const dropRing = isOver ? 'ring-2 ring-brand-500 ring-offset-0' : ''
+  const dropRing = isOver ? 'ring-2 ring-focus ring-offset-0' : ''
 
   if (collapsed) {
     return (
@@ -71,11 +71,11 @@ export function BoardColumn(props: BoardColumnProps) {
           <ChevronsRight size={14} aria-hidden="true" />
         </button>
         <Icon size={13} className={tone} aria-hidden="true" />
-        <h3 id={headingId} className="select-none text-sm font-semibold text-gray-100 [writing-mode:vertical-rl]">{title}</h3>
+        <h3 id={headingId} className="select-none text-sm font-semibold text-fg [writing-mode:vertical-rl]">{title}</h3>
         <ColumnCount shown={items.length} total={total} filtered={filtered} />
         {attention > 0 && (
           <span role="img" aria-label={attentionLabel} title={attentionLabel}
-            className="inline-flex items-center gap-0.5 text-xs font-semibold text-amber-300">
+            className="inline-flex items-center gap-0.5 text-xs font-semibold text-warning">
             <UserRoundCheck size={10} aria-hidden="true" />{attention}
           </span>
         )}
@@ -98,11 +98,11 @@ export function BoardColumn(props: BoardColumnProps) {
           <ChevronsLeft size={14} aria-hidden="true" />
         </button>
         <Icon size={13} className={`flex-shrink-0 ${tone}`} aria-hidden="true" />
-        <h3 id={headingId} title={title} className="min-w-0 truncate text-sm font-semibold text-gray-100">{title}</h3>
+        <h3 id={headingId} title={title} className="min-w-0 truncate text-sm font-semibold text-fg">{title}</h3>
         <ColumnCount shown={items.length} total={total} filtered={filtered} />
         {attention > 0 && (
           <span role="img" aria-label={attentionLabel} title={attentionLabel}
-            className="ml-auto inline-flex flex-shrink-0 items-center gap-1 rounded-md bg-amber-900/40 px-1.5 text-xs font-semibold leading-5 text-amber-200 ring-1 ring-inset ring-amber-700/50">
+            className="ml-auto inline-flex flex-shrink-0 items-center gap-1 rounded-md bg-warning-subtle px-1.5 text-xs font-semibold leading-5 text-warning ring-1 ring-inset ring-warning/40">
             <UserRoundCheck size={11} aria-hidden="true" />{attention}
           </span>
         )}
@@ -112,10 +112,10 @@ export function BoardColumn(props: BoardColumnProps) {
         <div ref={setNodeRef} className="flex min-h-[7rem] flex-1 flex-col gap-2 p-2">
           {items.length === 0 ? (
             <div className={`flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-6 text-center text-xs transition-colors motion-reduce:transition-none ${
-              isOver ? 'border-brand-500 bg-brand-950/40 text-brand-200' : 'border-surface-700 text-fg-subtle'}`}>
+              isOver ? 'border-accent bg-accent-subtle text-accent' : 'border-surface-700 text-fg-subtle'}`}>
               <Inbox size={16} aria-hidden="true" />
               <span>{filtered ? t('kanbanBoard.column.emptyFiltered') : t('kanban.empty')}</span>
-              {activeItemId !== null && <span className="text-xs text-gray-400">{t('kanbanBoard.column.dropHere')}</span>}
+              {activeItemId !== null && <span className="text-xs text-fg-muted">{t('kanbanBoard.column.dropHere')}</span>}
             </div>
           ) : (
             items.map(item => (

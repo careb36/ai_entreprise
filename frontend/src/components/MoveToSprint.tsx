@@ -70,7 +70,7 @@ export function MoveToSprint({
           {t('kanban.moveCancel')}
         </button>
       </div>
-      {errorText && <p role="alert" className="text-xs text-red-400">{errorText}</p>}
+      {errorText && <p role="alert" className="text-xs text-danger">{errorText}</p>}
     </div>
   )
 }

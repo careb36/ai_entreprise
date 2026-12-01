@@ -815,8 +815,8 @@
     "subtitle": "Live agent interactions",
     "today": "Today",
     "yesterday": "Yesterday",
-    "waiting": "Waiting for agent messages...",
-    "emptyState": "Events will appear here in real-time once the sprint starts.",
+    "waiting": "Waiting for agent messages…",
+    "emptyState": "Messages appear here as they arrive, once the sprint starts.",
     "connected": "Connected",
     "disconnected": "Disconnected",
     "reconnecting": "Reconnecting...",
@@ -840,17 +840,17 @@
     "filterByAgent": "By agent",
     "allAgents": "All agents",
     "agentsTitle": "Agents",
-    "waitingAgents": "Waiting for agents...",
+    "waitingAgents": "Waiting for agents…",
     "eventsLabel": "Events",
     "notAvailable": "n/a",
     "agoWithValue": "{{value}} ago",
     "noCompanySetup": "No factory initialized yet",
-    "healthTitle": "Operational Health",
-    "quotaTitle": "Quota Telemetry",
+    "healthTitle": "Operational health",
+    "quotaTitle": "Quota",
     "quotaUsed": "Used",
     "quotaRemaining": "Remaining",
-    "autonomyTreeTitle": "Autonomy Tree",
-    "liveStateTitle": "Live State",
+    "autonomyTreeTitle": "Autonomy tree",
+    "liveStateTitle": "Live state",
     "noAgentActivity": "No agent activity yet.",
     "healthLabels": {
       "stream": "Stream",
@@ -923,8 +923,8 @@
       "todo_recovery": "Todo recovery",
       "unknown": "Unknown"
     },
-    "taskSummaryTitle": "Sprint Tasks",
-    "taskSummarySubtitle": "Live board state for the current sprint.",
+    "taskSummaryTitle": "Sprint tasks",
+    "taskSummarySubtitle": "The board's tasks for this sprint, as recorded.",
     "taskOwner": "Owner",
     "taskPriority": "Priority",
     "unassigned": "Unassigned",
@@ -1001,7 +1001,14 @@
     },
     "agentReviewing": "reviewing the delivery",
     "lastActivity": "Last activity: {{text}}",
-    "afterClose": "After the sprint closed"
+    "afterClose": "After the sprint closed",
+    "scopeTitle": "The sprint's scope, as the planner sized it",
+    "scopeValue": "Scope {{size}}",
+    "presentAgents": "Agents who wrote in this sprint: {{count}}",
+    "sprintStatusTitle": "Sprint status",
+    "quotaPercent": "{{percent}}% of the quota used",
+    "eventCount": "{{value}} events",
+    "agentActivityTitle": "Agent activity"
   },
   "governance": {
     "title": "Governance",
@@ -1090,7 +1097,6 @@
     "ingestedBefore": "Ingested before",
     "ingestedAt": "Ingested",
     "latestApproval": "Latest decision",
-    "viewDetails": "View evidence",
     "runsTitle": "Agent runs",
     "detailTitle": "Run evidence",
     "backToRuns": "Back to evidence",
@@ -1166,7 +1172,35 @@
     "claimedHint": "What the producer reported about its own run: a claim, not a check.",
     "observedHint": "What the Verifier observed itself, from what the run delivered.",
     "chooseDecision": "Choose a decision…",
-    "decisionRequired": "Choose whether you approve or reject this run."
+    "decisionRequired": "Choose whether you approve or reject this run.",
+    "claimEmpty": "Nothing stated",
+    "claimEmptyList": "An empty list",
+    "claimPaths_one": "{{count}} path claimed",
+    "claimPaths_other": "{{count}} paths claimed",
+    "verdictSummary": "Verdict",
+    "noChecksYet": "No checks recorded yet.",
+    "observedBy": "Observed by the Verifier on {{when}}",
+    "notVerifiedYet": "The Verifier has not looked at this run yet.",
+    "outcomeCount": {
+      "refuted_one": "{{count}} refuted",
+      "refuted_other": "{{count}} refuted",
+      "unverifiable_one": "{{count}} unverifiable",
+      "unverifiable_other": "{{count}} unverifiable",
+      "pass_one": "{{count}} passed",
+      "pass_other": "{{count}} passed"
+    },
+    "history": {
+      "became": "became",
+      "added": "new check",
+      "removed": "no longer checked",
+      "first_one": "{{count}} check:",
+      "first_other": "{{count}} checks:",
+      "unchanged": "Same outcomes as #{{n}}.",
+      "changedSince_one": "{{count}} change since #{{n}}",
+      "changedSince_other": "{{count}} changes since #{{n}}"
+    },
+    "approverFromSession": "Filled in from your session. The name is recorded as typed.",
+    "feedbackRequiredLabel": "Feedback (required to reject)"
   },
   "analytics": {
     "title": "Analytics",
@@ -1358,7 +1392,7 @@
     "productName": "La Fabrique"
   },
   "agentsConfig": {
-    "title": "Agent Registry",
+    "title": "Agents",
     "subtitle": "Update agents, models, and prompts while the factory keeps running.",
     "subtitleWithCompany": "Update agents, models, and prompts for {{company}} while the factory keeps running.",
     "factory": "Factory",
@@ -1392,9 +1426,9 @@
     "discard": "Discard",
     "save": "Save changes",
     "saving": "Saving…",
-    "noActivity": "No activity yet",
-    "taskSingular": "task",
-    "taskPlural": "tasks",
+    "noActivity": "No task run recorded yet",
+    "taskSingular": "task run",
+    "taskPlural": "task runs",
     "never": "never",
     "timeJustNow": "just now",
     "timeMinutesAgo": "{{n}} min ago",
@@ -2009,7 +2043,8 @@
     },
     "listTitle": "All specifications",
     "countLabel_one": "{{count}} specification",
-    "countLabel_other": "{{count}} specifications"
+    "countLabel_other": "{{count}} specifications",
+    "unavailable": "Specification not available"
   },
   "architectures": {
     "title": "Architecture",
@@ -2146,7 +2181,8 @@
       "approvedOn": "approved on {{date}}",
       "countLabel_one": "{{count}} version",
       "countLabel_other": "{{count}} versions"
-    }
+    },
+    "unavailable": "Architecture not available"
   },
   "architectureFiles": {
     "revise": "Revise the company's architecture (version {{version}}) for this specification",
@@ -3414,7 +3450,7 @@
     "title": "Documentation",
     "subtitle": "The project's management documents and architecture diagrams, compiled from what La Fabrique recorded. Every statement cites its source; prose a model wrote is marked as a claim.",
     "compile": "Compile from the records",
-    "prose": "Ask the TechWriter for the charter's background (a claim)",
+    "prose": "Ask the TechWriter for the charter's background",
     "compileError": "Could not compile the pack: {{message}}",
     "loading": "Loading the documentation…",
     "loadError": "Could not load the documentation: {{message}}",
@@ -3606,7 +3642,10 @@
       "manifestHint": "The export's signed manifest: the file's sha256 beside the pack's",
       "unavailable": "Not available on this server: {{reason}}",
       "error": "Could not export the pack: {{message}}"
-    }
+    },
+    "proseHint": "What it writes is marked as the TechWriter's claim, apart from what the records show.",
+    "emptyHint": "Compile the first pack from what La Fabrique recorded.",
+    "emptyViewer": "A Manager or the Owner compiles it from the records."
   },
   "chat": {
     "title": "Chat approvals",
@@ -4115,7 +4154,7 @@
     "subtitle": "What the project knows: pages the agents compile from verified runs, retrospectives and the sprint board, each statement with its sources. A stale page stays out of prompts until it is revised.",
     "loading": "Loading the wiki…",
     "loadError": "Could not load the wiki: {{message}}",
-    "empty": "No pages yet. They are compiled when a sprint closes, or a Manager writes one.",
+    "empty": "No pages yet",
     "pages": "Wiki pages",
     "kinds": {
       "module": "Module",
@@ -4186,7 +4225,9 @@
     "lintDone_other": "{{count}} pages marked stale.",
     "version": "v{{number}}",
     "countLabel_one": "{{count}} page",
-    "countLabel_other": "{{count}} pages"
+    "countLabel_other": "{{count}} pages",
+    "emptyHint": "Pages are compiled when a sprint closes; you can also write the first one now.",
+    "emptyViewer": "Pages are compiled when a sprint closes, or a Manager writes one."
   },
   "duties": {
     "title": "Duties and access",
@@ -4604,7 +4645,7 @@
     "subtitle": "What the platform observed and wants fixed, the check that should pass once it is, and what each self-improvement cycle decided. Read-only: the platform records the outcomes.",
     "loading": "Loading findings…",
     "loadError": "Could not load the findings: {{message}}",
-    "empty": "No findings yet. They appear here once a retrospective or a cycle records one.",
+    "empty": "They appear here once a retrospective or a self-improvement cycle records one.",
     "noCompany": "Choose a company to see its findings.",
     "source": "Source",
     "noSource": "Not recorded",
@@ -4652,7 +4693,9 @@
     },
     "listTitle": "All findings",
     "countLabel_one": "{{count}} finding",
-    "countLabel_other": "{{count}} findings"
+    "countLabel_other": "{{count}} findings",
+    "emptyTitle": "No findings yet",
+    "emptyAction": "Self-improvement settings"
   },
   "rsi": {
     "title": "Self-improvement",
@@ -5120,7 +5163,8 @@
     "discardNeedsReason": "Write the reason first",
     "discardHelp": "Discarding needs the reason above. A discarded task is never run or carried over; reopen it to start it again.",
     "discardedNote": "Discarded by a person: it is not run or carried over. The reason is in the comments.",
-    "reopen": "Reopen (move to To do)"
+    "reopen": "Reopen (move to To do)",
+    "openFormDiscardable": "Add a comment or discard the task"
   },
   "agentHistory": {
     "title": "Change history",
@@ -5657,13 +5701,41 @@
       "grounded": "Packages exist in their registry",
       "verifier_error": "Verifier error",
       "wstg_tests": "Web security tests",
-      "smoke": "Smoke test"
+      "smoke": "Smoke test",
+      "console_run": "Console command ran",
+      "context_read": "Files read before editing",
+      "sources": "Sources checked",
+      "tools_used": "Tools used",
+      "secops": "Security operations checks",
+      "standards": "Standards",
+      "verification": "Verification",
+      "sandbox": "Where the code ran"
     },
     "auditAction": {
       "agent_run_ingested": "Run recorded",
       "agent_run_verified": "Run verified",
       "agent_run_approved": "Run approved",
       "agent_run_rejected": "Run rejected"
+    },
+    "claimKey": {
+      "files": "Files",
+      "summary": "Summary",
+      "title": "Title",
+      "description": "Description",
+      "metrics": "Metrics",
+      "name": "Name",
+      "value": "Value",
+      "split": "Data split",
+      "tests": "Tests",
+      "risk": "Risk"
     }
+  },
+  "taskUnblock": {
+    "label": "Why this task waits",
+    "blocked": "Blocked",
+    "waitsForPerson": "Blocked until a person acts",
+    "riskHold": "Approved by QA, but high risk: a person accepts it or sends it back",
+    "frozen": "Frozen by an operator: only the operator releases it",
+    "formLabel": "Send back to work"
   }
 }

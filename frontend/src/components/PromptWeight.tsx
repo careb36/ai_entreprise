@@ -30,16 +30,16 @@ export function PromptWeightBreakdown({ weight }: { weight: PromptWeight }) {
           const pct = Math.round(section.share * 100)
           return (
             <li key={section.name} className="grid grid-cols-[8rem_minmax(0,1fr)_6rem] items-center gap-2 text-xs">
-              <span className="truncate text-gray-300" title={section.name}>
+              <span className="truncate text-fg" title={section.name}>
                 {t(`promptWeight.section.${section.name}`, { defaultValue: section.name })}
               </span>
               <span className="h-1.5 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
-                <span className="block h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
+                <span className="block h-full rounded-full bg-accent-emphasis" style={{ width: `${pct}%` }} />
               </span>
-              <span className="text-right tabular-nums text-gray-400">
+              <span className="text-right tabular-nums text-fg-muted">
                 {t('promptWeight.tokensShare', { tokens: formatTokens(section.tokens), pct })}
                 {section.cut > 0 && (
-                  <span className="ml-1 text-amber-300" title={t('promptWeight.cutHint')}>
+                  <span className="ml-1 text-warning" title={t('promptWeight.cutHint')}>
                     {t('promptWeight.cut', { count: section.cut })}
                   </span>
                 )}
@@ -62,7 +62,7 @@ export function SprintPromptWeight({ sprintId }: { sprintId: number }) {
     <div className="mt-1">
       <button
         type="button"
-        className="flex items-center gap-1 text-xs text-gray-400 hover:text-brand-300"
+        className="flex items-center gap-1 text-xs text-fg-muted hover:text-accent"
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
       >
@@ -72,7 +72,7 @@ export function SprintPromptWeight({ sprintId }: { sprintId: number }) {
       {open && (
         <div className="mt-1">
           {isLoading && <p className="text-xs text-fg-subtle">{t('promptWeight.loading')}</p>}
-          {isError && <p className="text-xs text-red-300">{t('promptWeight.error')}</p>}
+          {isError && <p className="text-xs text-danger">{t('promptWeight.error')}</p>}
           {data?.prompt_weight && <PromptWeightBreakdown weight={data.prompt_weight} />}
         </div>
       )}

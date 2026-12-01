@@ -44,10 +44,10 @@ export function IntegrationActions({ plan, companyId, canManage }: {
   return (
     <div className="space-y-2">
       {publication && (
-        <p className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
           {t('integrationActions.published', { name: publication.published_by, commit: publication.commit.slice(0, 7), base: publication.base })}
           {publication.url && (
-            <a href={publication.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-brand-300 hover:underline">
+            <a href={publication.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
               {t('integrationActions.openRequest')}<ExternalLink size={12} aria-hidden="true" />
               <span className="sr-only">{t('integrationActions.newTab')}</span>
             </a>
@@ -55,10 +55,10 @@ export function IntegrationActions({ plan, companyId, canManage }: {
         </p>
       )}
       {auto && auto.status !== 'published' && !publication && (
-        <p className="text-xs text-gray-400">{t('integrationActions.autoNotPublished', { reason: auto.reason })}</p>
+        <p className="text-xs text-fg-muted">{t('integrationActions.autoNotPublished', { reason: auto.reason })}</p>
       )}
       {localMerge && (
-        <p className="text-xs text-gray-400">{t('integrationActions.merged', { name: localMerge.merged_by, when: formatWhen(localMerge.merged_at, i18n.language) })}</p>
+        <p className="text-xs text-fg-muted">{t('integrationActions.merged', { name: localMerge.merged_by, when: formatWhen(localMerge.merged_at, i18n.language) })}</p>
       )}
       {canManage && (
         <div className="space-y-2 border-t border-surface-700 pt-2">
@@ -76,8 +76,8 @@ export function IntegrationActions({ plan, companyId, canManage }: {
             )}
             {latest && !localMerge && (confirming ? (
               <span role="group" aria-label={t('integrationActions.confirmLabel')} className="inline-flex flex-wrap items-center gap-1">
-                <span className="text-xs text-amber-300">{t('integrationActions.confirmMerge', { base: latest.base })}</span>
-                <button type="button" className="btn-tool border border-amber-700/60 text-amber-200" disabled={busy}
+                <span className="text-xs text-warning">{t('integrationActions.confirmMerge', { base: latest.base })}</span>
+                <button type="button" className="btn-tool border border-warning/40 text-warning" disabled={busy}
                   onClick={() => merge.mutate(undefined, { onSettled: () => setConfirming(false) })}>
                   {merge.isPending && <Spinner size={13} />}{t('integrationActions.mergeConfirm')}
                 </button>
@@ -97,7 +97,7 @@ export function IntegrationActions({ plan, companyId, canManage }: {
             <p id={`${noteId}-review`} className="text-meta">{t('integrationActions.reviewHolds')}</p>
           )}
           <p className="text-meta">{t('integrationActions.hint', { branch: plan.integration_branch })}</p>
-          {integrate.isSuccess && <p role="status" className="text-xs text-gray-300">{t('integrationActions.integrated')}</p>}
+          {integrate.isSuccess && <p role="status" className="text-xs text-fg">{t('integrationActions.integrated')}</p>}
           {failed && <p role="alert" className="alert-error text-base">{errorDetail(failed.error)}</p>}
         </div>
       )}

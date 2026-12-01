@@ -1,12 +1,18 @@
 import { useTranslation } from 'react-i18next'
-import { Hash, Layers, RotateCcw, Search, X } from 'lucide-react'
+import { Layers, RotateCcw, Search, X } from 'lucide-react'
 import type { AgentIdentity } from './identity'
 import type { getEventTypes } from './format'
 import type { FeedFilters } from './useFeed'
+import { Button, Input, Select } from '../ui'
 
-/** The room's top bar: sprint, scope, connection, the feed's filters and who is present. */
-export function TopBar({ sprintId, scopeSize, isConnected, filters, eventTypes, onlineAgents }: {
+/**
+ * The room's top bar: the sprint by its name (the id only while the board
+ * loads), its scope, the stream's connection as a dot and a word, the feed's
+ * filters and who has written.
+ */
+export function TopBar({ sprintId, sprintName, scopeSize, isConnected, filters, eventTypes, onlineAgents }: {
   sprintId: string
+  sprintName?: string
   scopeSize?: string
   isConnected: boolean
   filters: FeedFilters
@@ -14,94 +20,71 @@ export function TopBar({ sprintId, scopeSize, isConnected, filters, eventTypes, 
   onlineAgents: AgentIdentity[]
 }) {
   const { t } = useTranslation()
+  const connection = isConnected ? t('glassroom.connected') : t('glassroom.disconnected')
   return (
-    <div className="flex items-center gap-2 px-4 py-2 min-h-11 border-b border-surface-700/60 bg-surface-900 shrink-0 flex-wrap overflow-x-auto">
-      <Hash size={13} className="text-fg-subtle" />
-      <span className="text-base font-semibold text-gray-200">{t('glassroom.sprintLabel', { id: sprintId, defaultValue: 'Sprint #{{id}}' })}</span>
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 py-2">
+      <h2 className="min-w-0 truncate text-md font-semibold text-fg">
+        {sprintName || t('glassroom.sprintLabel', { id: sprintId })}
+      </h2>
       {scopeSize && (
-        <span className={`text-xs font-semibold flex items-center gap-0.5 ${
-          scopeSize === 'S' ? 'text-emerald-400' :
-          scopeSize === 'L' ? 'text-amber-400' : 'text-brand-400'
-        }`}>
-          <Layers size={9} />
-          {scopeSize}
+        <span className="inline-flex items-center gap-1 text-xs font-medium text-fg-muted" title={t('glassroom.scopeTitle')}>
+          <Layers size={12} aria-hidden="true" />
+          {t('glassroom.scopeValue', { size: scopeSize })}
         </span>
       )}
-      <span role="img" aria-label={isConnected ? t('glassroom.connected') : t('glassroom.disconnected')} title={isConnected ? t('glassroom.connected') : t('glassroom.disconnected')}
-        className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-red-500'}`} />
+      <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isConnected ? 'text-success' : 'text-danger'}`}>
+        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isConnected ? 'bg-success' : 'bg-danger'}`} />
+        {connection}
+      </span>
 
-      {/* Filters */}
-      <div className="flex items-center gap-1.5 ml-3">
+      <div className="flex flex-wrap items-center gap-1.5 sm:ml-2">
         <div className="relative">
-          <Search size={11} className="absolute left-2 top-1/2 -translate-y-1/2 text-fg-subtle" />
-          <input
-            type="text"
+          <Search size={12} aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-fg-subtle" />
+          <Input
+            size="sm"
+            type="search"
             aria-label={t('glassroom.searchLabel')}
-            placeholder={t('glassroom.searchPlaceholder', { defaultValue: 'Search…' })}
+            placeholder={t('glassroom.searchPlaceholder')}
             value={filters.searchText}
             onChange={e => filters.setSearchText(e.target.value)}
-            className="pl-6 pr-5 py-1 text-xs bg-surface-800 border border-border-strong rounded-md text-gray-300 placeholder-fg-subtle focus:outline-none focus:border-brand-500 w-32 transition-colors"
+            className="w-40 pl-7 pr-6"
           />
           {filters.searchText && (
-            <button type="button" aria-label={t('glassroom.clearSearch')} onClick={() => filters.setSearchText('')} className="absolute right-1.5 top-1/2 -translate-y-1/2">
-              <X size={11} className="text-fg-subtle hover:text-gray-300" aria-hidden="true" />
+            <button type="button" aria-label={t('glassroom.clearSearch')} onClick={() => filters.setSearchText('')}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-sm text-fg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              <X size={12} aria-hidden="true" />
             </button>
           )}
         </div>
-
-        <select
-          aria-label={t('glassroom.filterAgentLabel')}
-          value={filters.filterAgent}
-          onChange={e => filters.setFilterAgent(e.target.value)}
-          className="py-1 px-2 text-xs bg-surface-800 border border-border-strong rounded-md text-gray-300 focus:outline-none focus:border-brand-500"
-        >
-          <option value="">{t('glassroom.allAgents', 'All agents')}</option>
-          {onlineAgents.map(a => (
-            <option key={a.label} value={a.label}>{a.label}</option>
-          ))}
-        </select>
-
-        <select
-          aria-label={t('glassroom.filterTypeLabel')}
-          value={filters.filterType}
-          onChange={e => filters.setFilterType(e.target.value)}
-          className="py-1 px-2 text-xs bg-surface-800 border border-border-strong rounded-md text-gray-300 focus:outline-none focus:border-brand-500"
-        >
-          {eventTypes.map(et => (
-            <option key={et.value} value={et.value}>{et.label}</option>
-          ))}
-        </select>
-
+        <Select size="sm" aria-label={t('glassroom.filterAgentLabel')} value={filters.filterAgent}
+          onChange={e => filters.setFilterAgent(e.target.value)} className="w-auto">
+          <option value="">{t('glassroom.allAgents')}</option>
+          {onlineAgents.map(a => <option key={a.label} value={a.label}>{a.label}</option>)}
+        </Select>
+        <Select size="sm" aria-label={t('glassroom.filterTypeLabel')} value={filters.filterType}
+          onChange={e => filters.setFilterType(e.target.value)} className="w-auto">
+          {eventTypes.map(et => <option key={et.value} value={et.value}>{et.label}</option>)}
+        </Select>
         {filters.isFiltered && (
-          <button
-            onClick={filters.clearFilters}
-            className="p-1 hover:bg-surface-700 rounded text-fg-subtle hover:text-gray-300 transition-colors"
-            title={t('glassroom.clearFilters', { defaultValue: 'Clear filters' })}
-          >
-            <RotateCcw size={11} />
-          </button>
+          <Button variant="ghost" size="sm" icon={RotateCcw} onClick={filters.clearFilters}>
+            {t('glassroom.clearFilters')}
+          </Button>
         )}
       </div>
 
-      {/* Presence avatars */}
       {onlineAgents.length > 0 && (
-        <div className="flex items-center gap-1.5 ml-auto">
-          <div className="flex -space-x-1.5">
-            {onlineAgents.slice(0, 5).map((a, i) => (
-              <div
-                key={`${a.label}-${i}`}
-                title={a.label}
-                className={`w-5 h-5 ${a.bg} rounded-md flex items-center justify-center text-xs font-bold text-white ring-1 ring-surface-900`}
-              >
-                {a.initials}
-              </div>
-            ))}
-            {onlineAgents.length > 5 && (
-              <div className="w-5 h-5 bg-surface-700 rounded-md flex items-center justify-center text-xs font-bold text-gray-400 ring-1 ring-surface-900">
-                +{onlineAgents.length - 5}
-              </div>
-            )}
-          </div>
+        <div className="ml-auto flex gap-1" aria-label={t('glassroom.presentAgents', { count: onlineAgents.length })} role="img">
+          {onlineAgents.slice(0, 5).map((a, i) => (
+            <span key={`${a.label}-${i}`} title={a.label} aria-hidden="true"
+              className={`flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold ring-1 ring-surface ${a.bg} ${a.color}`}>
+              {a.initials}
+            </span>
+          ))}
+          {onlineAgents.length > 5 && (
+            <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-raised text-xs font-semibold text-fg-muted ring-1 ring-surface">
+              +{onlineAgents.length - 5}
+            </span>
+          )}
         </div>
       )}
     </div>

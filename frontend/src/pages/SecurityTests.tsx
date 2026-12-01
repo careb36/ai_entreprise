@@ -94,13 +94,13 @@ function PlanRow({ row }: { row: WstgRow }) {
   return (
     <tr className={`${TR} align-top`}>
       <td className={TD}>
-        <div className="text-sm text-gray-100">{row.name}</div>
+        <div className="text-sm text-fg">{row.name}</div>
         <div className="text-meta"><code className="font-mono">{row.id}</code> · {row.category}</div>
-        {row.claim && <div className="mt-0.5 text-xs text-gray-400">{t('securityTests.claimed')}</div>}
+        {row.claim && <div className="mt-0.5 text-xs text-fg-muted">{t('securityTests.claimed')}</div>}
       </td>
-      <td className={`${TD} text-gray-300`}>{row.mode ? t(`securityTests.mode.${row.mode}`) : '—'}</td>
+      <td className={`${TD} text-fg`}>{row.mode ? t(`securityTests.mode.${row.mode}`) : '—'}</td>
       <td className={TD}><StatusBadge icon={look.icon} tone={look.tone} label={t(`securityTests.status.${row.status}`)} /></td>
-      <td className={`${TD} text-gray-300`}>{row.evidence ? <EvidenceCell evidence={row.evidence} /> : <span className="text-gray-400">{row.reason}</span>}</td>
+      <td className={`${TD} text-fg`}>{row.evidence ? <EvidenceCell evidence={row.evidence} /> : <span className="text-fg-muted">{row.reason}</span>}</td>
     </tr>
   )
 }
@@ -111,15 +111,15 @@ function EvidenceCell({ evidence }: { evidence: WstgEvidence }) {
     return (
       <span>
         {t('securityTests.byVerifier')}{' '}
-        {evidence.run_id != null && <Link to={`/evidence/${evidence.run_id}`} className="text-brand-300 hover:underline">{t('securityTests.run', { id: evidence.run_id })}</Link>}
-        {evidence.observation && <span className="block text-xs text-gray-400">{evidence.observation}</span>}
+        {evidence.run_id != null && <Link to={`/evidence/${evidence.run_id}`} className="text-accent hover:underline">{t('securityTests.run', { id: evidence.run_id })}</Link>}
+        {evidence.observation && <span className="block text-xs text-fg-muted">{evidence.observation}</span>}
       </span>
     )
   }
   return (
     <span>
       {t('securityTests.byReview', { role: evidence.reviewer_role ?? '—', date: evidence.reviewed_on ?? '—' })}
-      {evidence.artifact && <span className="block text-xs text-gray-400">{t('securityTests.artifact', { artifact: evidence.artifact })}</span>}
+      {evidence.artifact && <span className="block text-xs text-fg-muted">{t('securityTests.artifact', { artifact: evidence.artifact })}</span>}
     </span>
   )
 }
@@ -134,17 +134,17 @@ function ReviewsPanel({ reviews }: { reviews: ReturnType<typeof useWstgReviews> 
       ) : reviews.isError ? (
         <div className="p-3"><LoadError onRetry={() => reviews.refetch()}>{errorDetail(reviews.error)}</LoadError></div>
       ) : rows.length === 0 ? (
-        <p className="px-3 py-3 text-xs text-gray-400">{t('securityTests.noReviews')}</p>
+        <p className="px-3 py-3 text-xs text-fg-muted">{t('securityTests.noReviews')}</p>
       ) : (
         <ul className="data-list" aria-label={t('securityTests.reviewsTitle')}>
           {rows.map(review => (
             <li key={review.id} className="data-row space-y-0.5 px-3 py-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <code className="chip font-mono">{review.wstg_id}</code>
-                <span className="text-gray-100">{t(`securityTests.result.${review.result}`)}</span>
-                <span className="text-gray-400">{t('securityTests.reviewedBy', { name: review.reviewer_name, role: review.reviewer_role, date: review.reviewed_on })}</span>
+                <span className="text-fg">{t(`securityTests.result.${review.result}`)}</span>
+                <span className="text-fg-muted">{t('securityTests.reviewedBy', { name: review.reviewer_name, role: review.reviewer_role, date: review.reviewed_on })}</span>
               </div>
-              <div className="text-gray-400">{t('securityTests.artifact', { artifact: review.artifact })}{review.note ? ` · ${review.note}` : ''}</div>
+              <div className="text-fg-muted">{t('securityTests.artifact', { artifact: review.artifact })}{review.note ? ` · ${review.note}` : ''}</div>
               <div className="text-meta break-all font-mono" title={t('securityTests.digest')}>{review.record_sha256}</div>
             </li>
           ))}

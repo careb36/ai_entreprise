@@ -26,7 +26,7 @@ export function CheckSummary({ check }: { check: Specification['check'] }) {
   const { t } = useTranslation()
   if (check.ok && check.warnings === 0) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-emerald-300">
+      <span className="inline-flex items-center gap-1 text-xs text-success">
         <CircleCheck size={12} aria-hidden="true" />{t('specifications.ready')}
       </span>
     )
@@ -34,7 +34,7 @@ export function CheckSummary({ check }: { check: Specification['check'] }) {
   const blocking = check.blocking > 0
   const Icon = blocking ? CircleAlert : TriangleAlert
   return (
-    <span className={`inline-flex items-center gap-1 text-xs tabular-nums ${blocking ? 'text-red-300' : 'text-amber-300'}`}>
+    <span className={`inline-flex items-center gap-1 text-xs tabular-nums ${blocking ? 'text-danger' : 'text-warning'}`}>
       <Icon size={12} aria-hidden="true" />{t('specifications.checkSummary', { blocking: check.blocking, warnings: check.warnings })}
     </span>
   )

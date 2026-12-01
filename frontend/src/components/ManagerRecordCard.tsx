@@ -26,7 +26,7 @@ export function ManagerRecordCard({ companyId }: { companyId: number }) {
 
   return (
     <section aria-label={title} className="card space-y-2 p-4 text-base">
-      <h2 className="flex items-center gap-1.5 font-semibold text-white">
+      <h2 className="flex items-center gap-1.5 font-semibold text-fg">
         <Bot size={14} aria-hidden="true" />
         {title}
       </h2>
@@ -35,15 +35,15 @@ export function ManagerRecordCard({ companyId }: { companyId: number }) {
       </p>
       <ul className="space-y-1">
         {rows.map(([category, counts]) => (
-          <li key={category} className="text-xs text-gray-300">
-            <span className="font-mono text-gray-200">{category}</span>
+          <li key={category} className="text-xs text-fg">
+            <span className="font-mono text-fg">{category}</span>
             {': '}
             {line(counts)}
           </li>
         ))}
       </ul>
       {data.flagged_rules.length > 0 && (
-        <p className="text-xs text-amber-400">
+        <p className="text-xs text-warning">
           {t('manager.recordFlagged', { rules: data.flagged_rules.join(', '), defaultValue: 'Flagged, not applied: {{rules}}' })}
         </p>
       )}

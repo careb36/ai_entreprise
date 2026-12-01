@@ -86,11 +86,11 @@ export default function AgentSettings() {
           <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             <div className="flex items-center gap-1.5">
               <dt className="text-meta flex items-center gap-1"><Building2 size={11} aria-hidden="true" />{t('agentsConfig.factory')}</dt>
-              <dd className="text-gray-200">{companyName || '—'}</dd>
+              <dd className="text-fg">{companyName || '—'}</dd>
             </div>
             <div className="flex items-center gap-1.5">
               <dt className="text-meta flex items-center gap-1"><Cpu size={11} aria-hidden="true" />{t('agentsConfig.orchestrator')}</dt>
-              <dd className="font-mono text-gray-200">{orchestrator || '—'}</dd>
+              <dd className="font-mono text-fg">{orchestrator || '—'}</dd>
             </div>
           </dl>
         }
@@ -101,19 +101,19 @@ export default function AgentSettings() {
       ) : (
         <>
           <Panel>
-            <div className="flex items-start gap-2.5 p-3 text-xs text-gray-300">
-              <Info size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-brand-300" />
+            <div className="flex items-start gap-2.5 p-3 text-xs text-fg">
+              <Info size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-accent" />
               <div>
-                <p className="text-sm font-medium text-gray-100">{t('agentsConfig.runtimeNoteTitle')}</p>
+                <p className="text-sm font-medium text-fg">{t('agentsConfig.runtimeNoteTitle')}</p>
                 <p className="mt-1">{t('agentsConfig.runtimeNote')}</p>
-                <p className="mt-1.5 text-gray-400">{t('agentsConfig.shardingNote')}</p>
+                <p className="mt-1.5 text-fg-muted">{t('agentsConfig.shardingNote')}</p>
               </div>
             </div>
           </Panel>
 
           {readOnly && (
-            <p role="status" className="flex items-center gap-1.5 text-xs text-gray-300">
-              <Eye size={13} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
+            <p role="status" className="flex items-center gap-1.5 text-xs text-fg">
+              <Eye size={13} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />
               {t('agentsConfig.readOnly', { defaultValue: 'You can read the agents. Only a Manager or the Owner changes them.' })}
             </p>
           )}
@@ -152,7 +152,7 @@ export default function AgentSettings() {
           )}
 
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-gray-100">{t('agentsConfig.currentAgents')}</h2>
+            <h2 className="text-sm font-semibold text-fg">{t('agentsConfig.currentAgents')}</h2>
             <CountPill count={visibleAgents.length} total={filtered ? allAgents.length : undefined}
               label={filtered && allAgents.length !== visibleAgents.length
                 ? t('agentsConfig.shownCount', { shown: visibleAgents.length, total: allAgents.length })
@@ -172,6 +172,7 @@ export default function AgentSettings() {
               : <EmptyState icon={Bot} title={t('agentsConfig.emptyNoAgents')} dashed />
           ) : (
             <RoleGroups
+              grouped={[...list.roleCounts.values()].some(count => count > 1)}
               orderedRoles={list.orderedRoles}
               groupedByRole={list.groupedByRole}
               collapsedRoles={list.collapsedRoles}

@@ -21,6 +21,8 @@ import { TaskComments } from '../components/TaskComments'
 import { TaskEditForm } from '../components/TaskEditForm'
 import { TASK_WORKER_PRODUCER, taskExternalRef } from '../lib/taskEvidence'
 import { Badge, Button, ButtonLink, EmptyState, PageHeader, Panel, StatusLabel } from '../components/ui'
+import { UnblockActions, UnblockPanel, useTaskUnblock } from '../components/TaskUnblock'
+import type { Crumb } from '../components/Breadcrumbs'
 import { lineagePath } from './Lineage'
 
 function formatDate(iso: string, language?: string) {
@@ -119,6 +121,33 @@ function TaskEvidence({ companyId, taskId }: { companyId: number; taskId: number
   )
 }
 
+/**
+ * The task's title, status and the one action its state calls for: a blocked
+ * task can be sent back to work (or a high-risk delivery accepted) from the
+ * top of its page, with why it waits written under the header.
+ */
+function TaskHeader({ task, canManage, breadcrumbs }: { task: BacklogItem; canManage: boolean; breadcrumbs: Crumb[] }) {
+  const { t } = useTranslation()
+  const unblock = useTaskUnblock(task, canManage)
+  return (
+    <>
+      <PageHeader
+        breadcrumbs={breadcrumbs}
+        title={task.title}
+        meta={<>
+          <StatusLabel vocabulary="task" value={task.status} />
+          <StatusLabel vocabulary="priority" value={task.priority} />
+          {task.kind === 'acceptance_tests' && (
+            <Badge tone="accent" icon={ClipboardCheck}>{t('kanban.acceptanceTests')}</Badge>
+          )}
+        </>}
+        actions={unblock.available ? <UnblockActions unblock={unblock} /> : undefined}
+      />
+      <UnblockPanel unblock={unblock} />
+    </>
+  )
+}
+
 /** Links to other tasks of the sprint, by id and, when the board has them, by title. */
 function TaskLinks({ ids, sprintId, titles }: { ids: number[]; sprintId: number; titles: Map<number, string> }) {
   const { t } = useTranslation()
@@ -206,7 +235,8 @@ export default function TaskDetails() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <main className="space-y-4">
           <div className="space-y-2">
-            <PageHeader
+            {/* Keyed by task: a send-back draft for one task never carries over to the next one opened. */}
+            <TaskHeader key={task.id} task={task} canManage={canManage}
               breadcrumbs={[
                 { label: sprintsLabel, to: '/sprints' },
                 {
@@ -214,16 +244,7 @@ export default function TaskDetails() {
                   to: backTo,
                 },
                 { label: task.title },
-              ]}
-              title={task.title}
-              meta={<>
-                <StatusLabel vocabulary="task" value={task.status} />
-                <StatusLabel vocabulary="priority" value={task.priority} />
-                {task.kind === 'acceptance_tests' && (
-                  <Badge tone="accent" icon={ClipboardCheck}>{t('kanban.acceptanceTests')}</Badge>
-                )}
-              </>}
-            />
+              ]} />
             {covers.length > 0 && specificationId !== null && (
               <p aria-label={t('specifications.taskCovers')} className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
                 <ClipboardList size={12} aria-hidden="true" />

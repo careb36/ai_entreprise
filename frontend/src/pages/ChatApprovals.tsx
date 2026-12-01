@@ -57,17 +57,17 @@ function ChatLinksPanel({ companyId }: { companyId: number }) {
   if (!data) return null
   return (
     <Panel title={t('chat.linksTitle')}>
-      <p className="px-3 pt-3 text-xs text-gray-400">{t('chat.linksHelp')}</p>
+      <p className="px-3 pt-3 text-xs text-fg-muted">{t('chat.linksHelp')}</p>
       <ul className="data-list mt-2 border-t border-surface-700">
         {PROVIDERS.map(provider => {
           const linked = data.links.find(l => l.provider === provider)
           return (
             <li key={provider} className="data-row flex flex-wrap items-center gap-3">
-              <span className="w-16 text-sm font-semibold text-gray-100">{t(`chat.${provider}.name`)}</span>
+              <span className="w-16 text-sm font-semibold text-fg">{t(`chat.${provider}.name`)}</span>
               {linked ? (
                 <>
-                  <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-xs text-gray-200">
-                    <Link2 size={13} aria-hidden="true" className="flex-shrink-0 text-emerald-300" />
+                  <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-xs text-fg">
+                    <Link2 size={13} aria-hidden="true" className="flex-shrink-0 text-success" />
                     {t('chat.linkedAs', { user: linked.display_name || linked.external_user_id, workspace: linked.workspace_id })}
                   </span>
                   <button type="button" className="btn-tool border border-surface-700" disabled={unlink.isPending} onClick={() => unlink.mutate(provider)}>
@@ -88,10 +88,10 @@ function ChatLinksPanel({ companyId }: { companyId: number }) {
       {(code.data || code.isError) && (
         <div className="border-t border-surface-700 p-3">
           {code.data && (
-            <div role="status" className="text-base text-gray-200">
+            <div role="status" className="text-base text-fg">
               <p>{t('chat.codeIntro')}</p>
-              <code className="my-1 block font-mono text-lg tracking-widest text-gray-50">{code.data.code}</code>
-              <p className="text-xs text-gray-400">{t(`chat.${code.data.provider}.codeHow`, { code: code.data.code })}</p>
+              <code className="my-1 block font-mono text-lg tracking-widest text-fg">{code.data.code}</code>
+              <p className="text-xs text-fg-muted">{t(`chat.${code.data.provider}.codeHow`, { code: code.data.code })}</p>
             </div>
           )}
           {code.isError && <div role="alert" className="alert-error text-base">{errorDetail(code.error)}</div>}

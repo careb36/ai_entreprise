@@ -41,10 +41,10 @@ export default function ModelConnections({ companyId, canManage }: { companyId: 
   return (
     <Panel title={t('models.connections.title')}
       count={query.data && <CountPill count={connections.length} label={t('models.connections.count', { count: connections.length })} />}>
-      <p className="px-3 pt-3 text-xs text-gray-400">{t('models.connections.subtitle')}</p>
+      <p className="px-3 pt-3 text-xs text-fg-muted">{t('models.connections.subtitle')}</p>
       {error && <div className="px-3 pt-3"><div role="alert" className="alert-error text-base">{error}</div></div>}
       {query.isLoading ? (
-        <div role="status" className="flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
+        <div role="status" className="flex items-center gap-2 px-3 py-3 text-xs text-fg-muted">
           <Loader size={13} /> {t('common.loading')}
         </div>
       ) : query.isError ? (
@@ -57,7 +57,7 @@ export default function ModelConnections({ companyId, canManage }: { companyId: 
             <li key={row.id} className="data-row flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-gray-100">{row.name}</span>
+                  <span className="text-sm font-semibold text-fg">{row.name}</span>
                   <span className="chip">{row.provider}</span>
                   {!row.enabled && <StatusBadge icon={CirclePower} label={t('models.connections.off')} />}
                 </div>
@@ -73,7 +73,7 @@ export default function ModelConnections({ companyId, canManage }: { companyId: 
                   <button type="button" className="btn-tool" disabled={toggle.isPending} onClick={() => toggle.mutate(row)}>
                     {row.enabled ? t('models.connections.turnOff') : t('models.connections.turnOn')}
                   </button>
-                  <button type="button" className="btn-tool hover:text-red-300" disabled={remove.isPending}
+                  <button type="button" className="btn-tool hover:text-danger" disabled={remove.isPending}
                     aria-label={t('models.connections.removeNamed', { name: row.name })}
                     title={t('models.connections.removeNamed', { name: row.name })}
                     onClick={() => { if (window.confirm(t('models.connections.confirmRemove', { name: row.name }))) remove.mutate(row.id) }}>
@@ -94,20 +94,20 @@ function ValidationState({ row }: { row: ProviderConnection }) {
   const { t } = useTranslation()
   if (row.validation_ok === true) {
     return (
-      <div className="mt-1 flex items-center gap-1 text-xs text-emerald-300">
+      <div className="mt-1 flex items-center gap-1 text-xs text-success">
         <CircleCheck size={12} aria-hidden="true" /> {t('models.connections.validated', { count: row.listed_models.length })}
       </div>
     )
   }
   if (row.validation_ok === false) {
     return (
-      <div className="mt-1 flex items-center gap-1 text-xs text-red-300">
+      <div className="mt-1 flex items-center gap-1 text-xs text-danger">
         <CircleX size={12} aria-hidden="true" /> {t('models.connections.failed', { detail: row.validation_detail ?? '' })}
       </div>
     )
   }
   return (
-    <div className="mt-1 flex items-center gap-1 text-xs text-gray-400">
+    <div className="mt-1 flex items-center gap-1 text-xs text-fg-muted">
       <CircleDashed size={12} aria-hidden="true" /> {t('models.connections.notValidated')}
     </div>
   )
@@ -137,7 +137,7 @@ function NewConnectionForm({ companyId, onAdded }: { companyId: number; onAdded:
   return (
     <form aria-labelledby="new-connection" className="space-y-3 border-t border-surface-700 p-3"
       onSubmit={event => { event.preventDefault(); if (form.provider.trim()) connect.mutate() }}>
-      <h3 id="new-connection" className="text-sm font-semibold text-gray-100">{t('models.connections.add')}</h3>
+      <h3 id="new-connection" className="text-sm font-semibold text-fg">{t('models.connections.add')}</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="input-label">{t('models.connections.provider')}</span>
@@ -163,7 +163,7 @@ function NewConnectionForm({ companyId, onAdded }: { companyId: number; onAdded:
           <input className="input w-full" type="password" autoComplete="off" value={form.api_key} onChange={set('api_key')} />
         </label>
       </div>
-      <p className="text-xs text-gray-400">{t('models.connections.keyNote')}</p>
+      <p className="text-xs text-fg-muted">{t('models.connections.keyNote')}</p>
       {error && <div role="alert" className="alert-error text-base">{error}</div>}
       <button type="submit" className="btn-primary btn-sm" disabled={connect.isPending || !form.provider.trim()}>
         {t('models.connections.connect')}

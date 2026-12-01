@@ -47,14 +47,14 @@ export function RunLogPieces({ companyId, runId, log, onReadWhole }: {
   const verified = pieces.length === 1 && pieces[0].verified
 
   if (query.isLoading) {
-    return <p role="status" className="flex items-center gap-2 p-3 text-xs text-gray-400"><Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />{t('runLogs.pieces.reading')}</p>
+    return <p role="status" className="flex items-center gap-2 p-3 text-xs text-fg-muted"><Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />{t('runLogs.pieces.reading')}</p>
   }
   if (query.isError && pieces.length === 0) {
     const refused = refusalOf(query.error)
     return (
       <div className="space-y-2 p-3">
         <StatusBadge icon={ShieldQuestion} tone="neutral" label={t(`runLogs.integrity.${refused.integrity}`)} />
-        <p role="alert" className="text-xs text-gray-300">{t('runLogs.pieces.refused')} {refused.reason}</p>
+        <p role="alert" className="text-xs text-fg">{t('runLogs.pieces.refused')} {refused.reason}</p>
         <button type="button" className="btn-tool" onClick={onReadWhole}>{t('runLogs.pieces.readWhole')}</button>
       </div>
     )
@@ -66,12 +66,12 @@ export function RunLogPieces({ companyId, runId, log, onReadWhole }: {
         {verified
           ? <StatusBadge icon={ShieldCheck} tone="success" label={t('runLogs.integrity.matched')} />
           : <StatusBadge icon={ShieldQuestion} tone="warning" label={t('runLogs.integrity.unverified')} />}
-        <span className="text-meta tabular-nums text-gray-400">
+        <span className="text-meta tabular-nums text-fg-muted">
           {t('runLogs.pieces.showing', { start: shown.start, end: shown.end, total })}
         </span>
         <button type="button" className="btn-tool ml-auto" onClick={onReadWhole}>{t('runLogs.pieces.readWhole')}</button>
       </div>
-      {!verified && <p className="text-meta text-gray-400">{t('runLogs.pieces.partialHint')}</p>}
+      {!verified && <p className="text-meta text-fg-muted">{t('runLogs.pieces.partialHint')}</p>}
       {query.hasNextPage && (
         <button type="button" className="btn-tool" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
           {query.isFetchingNextPage
@@ -80,8 +80,8 @@ export function RunLogPieces({ companyId, runId, log, onReadWhole }: {
           {t('runLogs.pieces.earlier', { bytes: Math.min(PIECE_BYTES, shown.start) })}
         </button>
       )}
-      {query.isError && <p role="alert" className="text-xs text-red-300">{t('runLogs.pieces.earlierError')}</p>}
-      <pre data-testid="run-log-piece" className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-all rounded-md border border-surface-700 bg-surface-950 p-2 font-mono text-xs leading-5 text-gray-200">
+      {query.isError && <p role="alert" className="text-xs text-danger">{t('runLogs.pieces.earlierError')}</p>}
+      <pre data-testid="run-log-piece" className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-all rounded-md border border-surface-700 bg-surface-950 p-2 font-mono text-xs leading-5 text-fg">
         {shown.text}
       </pre>
     </div>

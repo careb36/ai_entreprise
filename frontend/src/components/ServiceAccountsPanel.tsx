@@ -18,9 +18,9 @@ export default function ServiceAccountsPanel({ companyId }: { companyId: number 
   if (!accounts.data) return null
   return (
     <Panel title={t('duties.accounts.title')}>
-      <p className="px-3 pt-3 text-xs text-gray-400">{t('duties.accounts.hint')}</p>
+      <p className="px-3 pt-3 text-xs text-fg-muted">{t('duties.accounts.hint')}</p>
       {accounts.data.company.length === 0
-        ? <p className="px-3 py-3 text-xs text-gray-400">{t('duties.accounts.none')}</p>
+        ? <p className="px-3 py-3 text-xs text-fg-muted">{t('duties.accounts.none')}</p>
         : (
           <div className="mt-2 overflow-x-auto">
             <table className={TABLE} aria-label={t('duties.accounts.company')}>
@@ -49,7 +49,7 @@ export default function ServiceAccountsPanel({ companyId }: { companyId: number 
             </table>
           </div>
         )}
-      <ul className="space-y-1 border-t border-surface-700 px-3 py-2 text-xs text-gray-400" aria-label={t('duties.accounts.deployment')}>
+      <ul className="space-y-1 border-t border-surface-700 px-3 py-2 text-xs text-fg-muted" aria-label={t('duties.accounts.deployment')}>
         {accounts.data.deployment.map(row => <li key={row.kind}>{deploymentLine(row, t)}</li>)}
       </ul>
     </Panel>

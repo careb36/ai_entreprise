@@ -12,25 +12,27 @@ export function ActivityRow({
   const { t } = useTranslation()
   if (!activity || activity.total_tasks === 0) {
     return (
-      <div className={`flex items-center gap-2 text-xs text-gray-400 ${className}`}>
-        <span>•</span>
-        <span>{t('agentsConfig.noActivity')}</span>
-      </div>
+      <p className={`text-xs text-fg-muted ${className}`}>{t('agentsConfig.noActivity')}</p>
     )
   }
   return (
-    <div className={`flex items-center gap-3 text-xs text-gray-400 flex-wrap ${className}`}>
-      <span className="font-mono text-gray-300">
+    <div className={`flex items-center gap-3 text-xs text-fg-muted flex-wrap ${className}`}>
+      <span className="tabular-nums text-fg">
         {activity.total_tasks} {activity.total_tasks === 1 ? t('agentsConfig.taskSingular') : t('agentsConfig.taskPlural')}
       </span>
-      <span className="text-gray-400">·</span>
-      <span className="font-mono text-gray-300">{formatCost(activity.total_cost_usd)}</span>
-      <span className="text-gray-400">·</span>
+      {/* The activity record keeps tokens, not money: a cost of 0 means "not tracked", never "free". */}
+      {activity.total_cost_usd ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums text-fg">{formatCost(activity.total_cost_usd)}</span>
+        </>
+      ) : null}
+      <span aria-hidden="true">·</span>
       <span>{formatRelativeTime(activity.last_run_at, t)}</span>
       {activity.last_model && (
         <>
-          <span className="text-gray-400">·</span>
-          <span className="font-mono text-gray-400">{activity.last_model}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono text-fg-muted">{activity.last_model}</span>
         </>
       )}
     </div>

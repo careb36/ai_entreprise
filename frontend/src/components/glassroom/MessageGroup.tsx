@@ -12,8 +12,8 @@ import { groupState, workingKeys, type ActiveAgent } from './liveStatus'
 function MessageRow({ msg }: { msg: AgentMessage }) {
   const isError = msg.type === 'error'
   return (
-    <div className="group/msg flex items-start gap-2 relative hover:bg-surface-800/30 rounded px-1 -mx-1 py-0.5 transition-colors">
-      <span className="opacity-0 group-hover/msg:opacity-100 text-xs text-fg-subtle min-w-[3rem] text-right pt-0.5 transition-opacity select-none shrink-0">
+    <div className="group/msg flex items-start gap-2 relative hover:bg-surface-hover/40 rounded px-1 -mx-1 py-0.5 transition-colors">
+      <span className="opacity-0 group-hover/msg:opacity-100 text-xs text-fg-subtle min-w-12 text-right pt-0.5 transition-opacity select-none shrink-0">
         {formatTime(msg.timestamp)}
       </span>
       <div className="flex-1 min-w-0">
@@ -36,25 +36,25 @@ export function SlackMessageGroup({ group, sprintId, activeAgents = [] }: {
 
   return (
     <div className={`flex gap-3 px-4 py-1.5 animate-fade-in transition-colors ${
-      isError ? 'bg-red-950/20 border-l-2 border-l-red-800/50' : 'hover:bg-surface-800/20'
+      isError ? 'bg-danger-subtle border-l-2 border-l-danger' : 'hover:bg-surface-hover/40'
     }`}>
       <div className="pt-0.5 shrink-0">
         <AgentAvatar identity={identity} />
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-          <span className={`font-bold text-sm ${identity.color}`}>{identity.label}</span>
+          <span className={`font-semibold text-sm ${identity.color}`}>{identity.label}</span>
           {state && <StateBadge state={state} />}
           {firstMsg.task && firstMsg.taskId !== undefined && sprintId ? (
             <Link
               to={taskPath(sprintId, firstMsg.taskId)}
-              className="text-xs text-gray-400 truncate max-w-[180px] hover:text-brand-300 hover:underline"
+              className="text-xs text-fg-muted truncate max-w-44 hover:text-accent hover:underline"
               title={firstMsg.task}
             >
               {firstMsg.task}
             </Link>
           ) : firstMsg.task && (
-            <span className="text-xs text-fg-subtle truncate max-w-[180px]" title={firstMsg.task}>
+            <span className="text-xs text-fg-subtle truncate max-w-44" title={firstMsg.task}>
               {firstMsg.task}
             </span>
           )}

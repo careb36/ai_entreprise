@@ -29,11 +29,11 @@ export function PersonSections({ companyId, document, canWrite }: { companyId: n
   const filled = sections.filter(s => s.statement !== null).length
   return (
     <Panel
-      title={<span className="inline-flex items-center gap-1.5"><MessageSquareQuote size={13} aria-hidden="true" className="text-gray-400" />{t('documentation.personSections.title')}</span>}
+      title={<span className="inline-flex items-center gap-1.5"><MessageSquareQuote size={13} aria-hidden="true" className="text-fg-muted" />{t('documentation.personSections.title')}</span>}
       count={<CountPill count={filled} total={sections.length} label={t('documentation.personSections.filled', { count: filled, total: sections.length })} />}
       className="border-dashed border-surface-600 bg-transparent"
     >
-      <p className="border-b border-surface-700 px-4 py-2 text-xs text-gray-400">
+      <p className="border-b border-surface-700 px-4 py-2 text-xs text-fg-muted">
         {t('documentation.personSections.intro')}{!canWrite && <> {t('documentation.personSections.readOnly')}</>}
       </p>
       <ul className="data-list">

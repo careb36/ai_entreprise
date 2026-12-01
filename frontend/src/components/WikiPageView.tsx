@@ -33,7 +33,7 @@ function Sources({ sources }: { sources: WikiSource[] }) {
     <ul aria-label={t('wiki.sources')} className="flex flex-wrap gap-1">
       {sources.map(source => (
         <li key={`${source.kind}:${source.ref}:${source.sha256 ?? ''}`}
-          className={`chip font-mono text-xs ${source.known ? '' : 'border-red-700/50 text-red-300'}`}
+          className={`chip font-mono text-xs ${source.known ? '' : 'border-danger/40 text-danger'}`}
           title={source.title ?? undefined}>
           {!source.known && <TriangleAlert size={10} aria-hidden="true" className="mr-1" />}
           {sourceLabel(source)}
@@ -53,14 +53,14 @@ export function WikiBlocks({ blocks }: { blocks: WikiBlock[] }) {
       {blocks.map(block => (
         <div key={`${block.line}-${block.kind}`} className="grid gap-2 md:grid-cols-[minmax(0,1fr)_14rem] md:items-start md:gap-4">
           {block.kind === 'fact' || block.kind === 'code' || block.kind === 'row' || block.kind === 'table_header' ? (
-            <pre className="max-w-prose whitespace-pre-wrap break-words rounded-md border border-surface-700 bg-surface-950/60 px-2.5 py-1.5 font-mono text-xs text-gray-200">{block.text}</pre>
+            <pre className="max-w-prose whitespace-pre-wrap break-words rounded-md border border-surface-700 bg-surface-950/60 px-2.5 py-1.5 font-mono text-xs text-fg">{block.text}</pre>
           ) : (
             <WikiMarkdown text={block.text}
-              className="max-w-prose leading-relaxed prose-headings:font-semibold prose-headings:text-gray-50 prose-p:text-gray-300 prose-li:text-gray-300 prose-a:text-brand-300" />
+              className="max-w-prose leading-relaxed prose-headings:font-semibold prose-headings:text-fg prose-p:text-fg prose-li:text-fg prose-a:text-accent" />
           )}
           <div>
             {block.statement && !block.sources.length
-              ? <span className="chip border-dashed border-amber-700/60 text-xs text-amber-300">{t('wiki.noSource')}</span>
+              ? <span className="chip border-dashed border-warning/40 text-xs text-warning">{t('wiki.noSource')}</span>
               : <Sources sources={block.sources} />}
           </div>
         </div>
@@ -72,8 +72,8 @@ export function WikiBlocks({ blocks }: { blocks: WikiBlock[] }) {
 function VersionLine({ version }: { version: WikiVersion }) {
   const { t } = useTranslation()
   return (
-    <li className="data-row py-2 text-xs text-gray-400">
-      <span className="font-semibold tabular-nums text-gray-200">{t('wiki.version', { number: version.number })}</span>{' · '}
+    <li className="data-row py-2 text-xs text-fg-muted">
+      <span className="font-semibold tabular-nums text-fg">{t('wiki.version', { number: version.number })}</span>{' · '}
       {t(`wiki.versionStatus.${version.status}`)}{' · '}
       {version.author_kind === 'person' ? t('wiki.byPerson', { who: version.author }) : t('wiki.byAgent', { who: version.author })}
       {version.sprint_id ? ` · ${t('wiki.sprint', { id: version.sprint_id })}` : ''}
@@ -97,7 +97,7 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
   return (
     <article aria-labelledby="wiki-page-title" className="panel">
       <header className="panel-header gap-y-1.5 px-4 py-3">
-        <h2 id="wiki-page-title" className="text-md font-semibold tracking-tight text-gray-50">{page.title}</h2>
+        <h2 id="wiki-page-title" className="text-md font-semibold tracking-tight text-fg">{page.title}</h2>
         <WikiStatusBadge status={page.status} />
         <span className="chip">{t(`wiki.kinds.${page.kind}`)}</span>
         {page.version > 0 && <span className="text-meta tabular-nums">{t('wiki.version', { number: page.version })}</span>}
@@ -129,13 +129,13 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
             event.preventDefault()
             write.mutate({ slug: page.slug, data: { kind: page.kind, title, body } }, { onSuccess: () => setEditing(false) })
           }}>
-            <label className="block text-xs text-gray-400">{t('wiki.titleLabel')}
+            <label className="block text-xs text-fg-muted">{t('wiki.titleLabel')}
               <input className="input mt-1 w-full" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required />
             </label>
-            <label className="block text-xs text-gray-400">{t('wiki.bodyLabel')}
+            <label className="block text-xs text-fg-muted">{t('wiki.bodyLabel')}
               <textarea className="input mt-1 h-72 w-full font-mono text-xs" value={body} onChange={e => setBody(e.target.value)} maxLength={20000} />
             </label>
-            <p className="text-xs text-gray-400">{t('wiki.syntaxHelp')}</p>
+            <p className="text-xs text-fg-muted">{t('wiki.syntaxHelp')}</p>
             {write.isError && <p role="alert" className="alert-error">{t('wiki.saveError', { message: errorDetail(write.error) })}</p>}
             <div className="flex gap-2">
               <button type="submit" className="btn btn-primary btn-sm" disabled={write.isPending}>
@@ -147,17 +147,17 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
         ) : page.blocks.length ? (
           <WikiBlocks blocks={page.blocks} />
         ) : (
-          <p className="text-sm text-gray-400">{t('wiki.noBody')}</p>
+          <p className="text-sm text-fg-muted">{t('wiki.noBody')}</p>
         )}
 
         {proposal && (
-          <section aria-label={t('wiki.proposalTitle')} className="space-y-2.5 rounded-lg border border-dashed border-sky-700/60 p-3">
-            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-sky-300">
+          <section aria-label={t('wiki.proposalTitle')} className="space-y-2.5 rounded-lg border border-dashed border-info/40 p-3">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-info">
               <CircleDot size={13} aria-hidden="true" />{t('wiki.proposalTitle')}
             </h3>
-            <p className="text-xs text-gray-400">{t('wiki.proposalNote', { who: proposal.author, number: proposal.number })}</p>
+            <p className="text-xs text-fg-muted">{t('wiki.proposalNote', { who: proposal.author, number: proposal.number })}</p>
             {proposal.findings.length > 0 && (
-              <ul className="list-disc pl-5 text-xs text-amber-300">
+              <ul className="list-disc pl-5 text-xs text-warning">
                 {proposal.findings.map(f => <li key={f.line}>{t('wiki.uncitedLine', { line: f.line, excerpt: f.excerpt })}</li>)}
               </ul>
             )}
@@ -185,7 +185,7 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
             <History size={13} aria-hidden="true" /> {t('wiki.history')}
           </button>
           {showHistory && (
-            history.isLoading ? <p role="status" className="text-xs text-gray-400">{t('wiki.loading')}</p> : (
+            history.isLoading ? <p role="status" className="text-xs text-fg-muted">{t('wiki.loading')}</p> : (
               <ul className="data-list rounded-md border border-surface-700">
                 {(history.data?.versions ?? []).map(v => <VersionLine key={v.id} version={v} />)}
               </ul>

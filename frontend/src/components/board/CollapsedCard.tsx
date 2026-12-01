@@ -18,11 +18,11 @@ function signalOf(item: BacklogItem): Signal {
 }
 
 const PRESENTATION: Record<Signal, { className: string; Icon: typeof Circle }> = {
-  held: { className: 'bg-amber-900/60 text-amber-200 ring-amber-600/60', Icon: Lock },
-  blocked: { className: 'bg-red-900/60 text-red-200 ring-red-700/60', Icon: AlertTriangle },
-  refuted: { className: 'bg-red-950/70 text-red-200 ring-red-800/60', Icon: XCircle },
-  verified: { className: 'bg-emerald-950/70 text-emerald-200 ring-emerald-800/60', Icon: CheckCircle2 },
-  none: { className: 'bg-surface-800 text-gray-300 ring-surface-600', Icon: Circle },
+  held: { className: 'bg-warning-subtle text-warning ring-warning/40', Icon: Lock },
+  blocked: { className: 'bg-danger-subtle text-danger ring-danger/40', Icon: AlertTriangle },
+  refuted: { className: 'bg-danger-subtle text-danger ring-danger/40', Icon: XCircle },
+  verified: { className: 'bg-success-subtle text-success ring-success/40', Icon: CheckCircle2 },
+  none: { className: 'bg-surface-800 text-fg ring-surface-600', Icon: Circle },
 }
 
 /**
