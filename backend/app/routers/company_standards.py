@@ -33,6 +33,7 @@ from models import Company, User
 from pydantic import Field
 from schemas import RequestModel
 from services.evidence import standards as catalogue
+from services.learning import company_standards_measure as measure
 from services.learning import procedures
 from services.planning import company_standards_import as importer
 from services.planning import every_delivery_migration as migration
@@ -195,9 +196,12 @@ def activate_standards(
             actor,
             company_sandbox=sandbox.mode_for(company),
             single_owner_reason=payload.single_owner_reason if payload else None,
+            baseline_sprints=procedures.BASELINE_SPRINTS,
         )
     except setting.StandardsRefused as exc:
         raise _refused(exc) from exc
+    # The numbers to beat, kept as they are at activation (decision 2).
+    measure.snapshot_baseline(session, row)
     return setting.serialize(row)
 
 

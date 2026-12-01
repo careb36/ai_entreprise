@@ -5660,6 +5660,10 @@
     "severity": {
       "blocking": "Blocking",
       "finding": "Finding"
-    }
+    },
+    "guards": "Guards (hashed by the platform): {{paths}}",
+    "paths": "Applies when a delivery touches: {{paths}}",
+    "loadingDraft": "Loading the full draft to review…",
+    "draftError": "Could not load the full draft, so it cannot be put in force: {{message}}"
   }
 }

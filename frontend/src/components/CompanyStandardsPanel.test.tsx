@@ -3,7 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CompanyStandardsPanel } from './CompanyStandardsPanel'
 import { queryClient } from '../lib/queryClient'
-import { api, type CompanyStandardsState, type StandardsVersion } from '../services/api'
+import { api, ApiError, type CompanyStandardsState, type StandardsVersion } from '../services/api'
 
 function version(over: Partial<StandardsVersion>): StandardsVersion {
   return {
@@ -34,6 +34,16 @@ const STATE: CompanyStandardsState = {
   every_delivery: { commands: [{ command: 'make check' }], deprecation: 'deprecated', migrated: false },
 }
 const REVERT = version({ version: 3, status: 'draft', origin: 'revert', reverts_version: 2, imported_by: null, proposed_by: 'platform:standards' })
+const MIGRATION = version({ version: 5, status: 'draft', origin: 'every_delivery', imported_by: null, sha256: 'c'.repeat(64) })
+const MIGRATION_FULL = {
+  ...MIGRATION,
+  standards: [{
+    id: 'ED-CMD-1', title: 'Every-delivery command 1', rule: 'Runs on every delivery and exits 0: python3 scripts/check.py',
+    binds: ['*'], kind: 'command' as const, severity: 'blocking' as const, owner: 'Owner',
+    command: 'python3 scripts/check.py', guards: [{ path: 'scripts/check.py', exclude: [] }],
+  }],
+}
+const full = (v: number): StandardsVersion => ({ 3: { ...REVERT, standards: [] }, 4: { ...PROPOSAL, standards: [] }, 5: MIGRATION_FULL } as Record<number, StandardsVersion>)[v]
 const PROPOSAL = version({
   version: 4, status: 'draft', origin: 'agent', imported_by: null, proposed_by: 'agent:ScrumMaster',
   origin_claim: 'Two tasks shipped code without a changelog line.',
@@ -53,6 +63,7 @@ describe('the company standards on the Procedures page', () => {
     queryClient.clear()
     vi.spyOn(api, 'getCompanyStandards').mockResolvedValue(STATE)
     vi.spyOn(api, 'listStandardsVersions').mockResolvedValue({ versions: [PROPOSAL, REVERT, IN_FORCE, version({ status: 'superseded' })] })
+    vi.spyOn(api, 'getStandardsVersion').mockImplementation(async (_company, v) => full(v))
   })
   afterEach(() => {
     queryClient.clear()
@@ -103,5 +114,43 @@ describe('the company standards on the Procedures page', () => {
     fireEvent.change(field, { target: { value: '30' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(set).toHaveBeenCalledWith(4, 0.3))
+  })
+
+  it('shows the full draft, its commands and guards, before an Owner can put it in force', async () => {
+    vi.spyOn(api, 'listStandardsVersions').mockResolvedValue({ versions: [MIGRATION] })
+    let release: (v: StandardsVersion) => void = () => {}
+    vi.spyOn(api, 'getStandardsVersion').mockReturnValue(new Promise(resolve => { release = resolve }))
+    wrap('Owner')
+
+    expect(await screen.findByText('Loading the full draft to review…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Put in force' })).toBeDisabled()
+    release(MIGRATION_FULL)
+    expect(await screen.findByText('Guards (hashed by the platform): scripts/check.py')).toBeInTheDocument()
+    expect(screen.getByText('python3 scripts/check.py')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Put in force' })).toBeEnabled()
+  })
+
+  it('keeps Put in force disabled when the full draft cannot be read', async () => {
+    vi.spyOn(api, 'listStandardsVersions').mockResolvedValue({ versions: [MIGRATION] })
+    vi.spyOn(api, 'getStandardsVersion').mockRejectedValue(new ApiError(404, 'No such standards version'))
+    wrap('Owner')
+
+    expect(await screen.findByText(/Could not load the full draft/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Put in force' })).toBeDisabled()
+  })
+
+  it('shows the saved tolerance again after it goes back to the default', async () => {
+    const overridden = { ...STATE, measuring: { ...STATE.measuring, unverifiable_tolerance: 0.4, company_tolerance: 0.4 } }
+    const get = vi.spyOn(api, 'getCompanyStandards').mockResolvedValue(overridden)
+    vi.spyOn(api, 'setStandardsTolerance').mockImplementation(async () => {
+      get.mockResolvedValue(STATE)
+      return { company_id: 4, measuring: STATE.measuring }
+    })
+    wrap('Owner')
+
+    const field = await screen.findByRole('spinbutton', { name: /Unverifiable deliveries that flag a version/ })
+    expect(field).toHaveValue(40)
+    fireEvent.click(screen.getByRole('button', { name: /Back to the default/ }))
+    await waitFor(() => expect(screen.getByRole('spinbutton', { name: /Unverifiable deliveries that flag a version/ })).toHaveValue(20))
   })
 })

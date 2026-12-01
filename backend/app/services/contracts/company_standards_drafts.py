@@ -31,7 +31,9 @@ the company's every-delivery commands as ``command`` standards
 are the files its command line names (``guard_candidates``) that exist at the
 default branch's head; a command whose guards cannot be found keeps none,
 and the parser refuses it (``command_without_guards``), so the Owner adds
-them in ``.fabrique/standards.toml`` and imports it instead.
+them in ``.fabrique/standards.toml`` and imports it instead. The commands are
+appended to the set in force, so activating the draft removes nothing, and
+an id already taken is never reused.
 """
 
 from __future__ import annotations
@@ -107,6 +109,12 @@ def compose(base: bytes | None, body: str, note: str) -> bytes:
     return f"{head}\n\n# {comment}\n[[standard]]\n{body.strip()}\n".encode()
 
 
+# The comment ``compose`` writes above an agent's standard: the same for every
+# sprint, so the same proposal has the same sha256 (the sprint is recorded in
+# the draft's ``origin_evidence``).
+PROPOSAL_NOTE = "Proposed by the ScrumMaster at a retrospective"
+
+
 def proposal_refusal(parsed: schema.Parsed, base_ids: set[str]) -> str | None:
     """Why a composed proposal is dropped, or None: the file refused, a
     standard refused, no new standard, more than one, or a kind an agent may
@@ -165,23 +173,38 @@ def _string(value: str) -> str:
 
 
 def every_delivery_file(
-    commands: list[dict[str, Any]], guards: list[list[str]]
+    commands: list[dict[str, Any]],
+    guards: list[list[str]],
+    base: bytes | None = None,
+    taken: set[str] | frozenset[str] = frozenset(),
 ) -> bytes:
-    """Pure: the every-delivery *commands* (``{"command", "folder"}``) as a
-    standards file, the *n*-th with ``guards[n]`` (possibly empty)."""
-    lines = [
+    """Pure: the every-delivery *commands* (``{"command", "folder"}``) as
+    command standards, the *n*-th with ``guards[n]`` (possibly empty),
+    appended to *base* (the set in force, so activating the draft keeps
+    every standard already in force). An id already in *taken* is never
+    reused: each command gets the next free ``ED-CMD-<n>``."""
+    head = bytes(base or b"").decode("utf-8").rstrip()
+    lines = [head] if head else [f"format = {schema.FORMAT}"]
+    lines += [
+        "",
         "# Written by La Fabrique from stack_profile.every_delivery (issue #700).",
         "# Review each command and its guards before an Owner activates it.",
-        f"format = {schema.FORMAT}",
     ]
-    for index, entry in enumerate(commands, start=1):
+    used = set(taken)
+    number = 0
+    for index, entry in enumerate(commands):
+        number += 1
+        while f"{EVERY_DELIVERY_PREFIX}-{number}" in used:
+            number += 1
+        standard_id = f"{EVERY_DELIVERY_PREFIX}-{number}"
+        used.add(standard_id)
         command = str(entry.get("command") or "")
         folder = entry.get("folder")
         table = [
             "",
             "[[standard]]",
-            f'id = "{EVERY_DELIVERY_PREFIX}-{index}"',
-            f"title = {_string(f'Every-delivery command {index}')}",
+            f'id = "{standard_id}"',
+            f"title = {_string(f'Every-delivery command {number}')}",
             f"rule = {_string(f'Runs on every delivery and exits 0: {command}')}",
             'binds = ["*"]',
             'kind = "command"',
@@ -189,10 +212,32 @@ def every_delivery_file(
         ]
         if folder:
             table.append(f"folder = {_string(str(folder))}")
-        if index - 1 < len(guards) and guards[index - 1]:
+        if index < len(guards) and guards[index]:
             # Guards are repository paths; the parser joins none of them.
-            listed = ", ".join(_string(g) for g in guards[index - 1])
+            listed = ", ".join(_string(g) for g in guards[index])
             table.append(f"guards = [{listed}]")
         table += ['severity = "blocking"', 'owner = "Owner"']
         lines += table
     return ("\n".join(lines) + "\n").encode()
+
+
+def same_command(standard: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """Pure: *standard* is a ``command`` standard running *entry*'s command
+    in *entry*'s folder."""
+    return (
+        standard.get("kind") == "command"
+        and standard.get("command") == entry.get("command")
+        and (standard.get("folder") or None) == (entry.get("folder") or None)
+    )
+
+
+def replaces_every_delivery(standard: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """Pure: *standard* enforces *entry* at least as an every-delivery
+    command does: the same command and folder, ``blocking``, and applying
+    to every delivery (no ``paths``). Anything less leaves the legacy
+    command running (fail closed)."""
+    return (
+        same_command(standard, entry)
+        and standard.get("severity") == "blocking"
+        and not standard.get("paths")
+    )

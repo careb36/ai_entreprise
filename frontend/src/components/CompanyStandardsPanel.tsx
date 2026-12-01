@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Archive, Bot, Check, CircleCheck, CircleHelp, Download, FileCheck, Flag, Gauge, PenLine, RotateCcw, Undo2, X, type LucideIcon } from 'lucide-react'
-import { useCompanyStandards, useStandardsAction, useStandardsVersions } from '../hooks/useCompanyStandards'
+import { useCompanyStandards, useStandardsAction, useStandardsVersion, useStandardsVersions } from '../hooks/useCompanyStandards'
 import { errorDetail, type CompanyStandard, type StandardsMeasurement, type StandardsVersion } from '../services/api'
 import { LoadError, LoadingLine, Panel, Spinner, StatusBadge, type StatusTone } from './ui'
 
@@ -97,11 +97,14 @@ export function CompanyStandardsPanel({ companyId, role }: { companyId: number; 
           <h3 id="standards-drafts" className="text-xs font-semibold uppercase tracking-wider text-gray-400">{t('companyStandards.drafts')}</h3>
           {versions.data && drafts.length === 0 && <p className="mt-1 text-sm text-gray-400">{t('companyStandards.noDrafts')}</p>}
           <ul className="data-list">
-            {drafts.map(draft => <DraftRow key={draft.version} draft={draft} isOwner={isOwner} action={action} />)}
+            {drafts.map(draft => <DraftRow key={draft.version} companyId={companyId} draft={draft} isOwner={isOwner} action={action} />)}
           </ul>
         </section>
 
-        {isOwner && state.data && <Tolerance measuring={state.data.measuring} action={action} />}
+        {isOwner && state.data && (
+          // Remounted when the company or its saved tolerance changes, so the field never shows a stale value.
+          <Tolerance key={`${companyId}:${state.data.measuring.company_tolerance ?? 'default'}`} measuring={state.data.measuring} action={action} />
+        )}
 
         {history.length > 0 && (
           <section aria-labelledby="standards-history">
@@ -171,16 +174,27 @@ function StandardList({ standards }: { standards: CompanyStandard[] }) {
           </div>
           <p className="mt-1 max-w-prose text-xs leading-relaxed text-gray-400">{standard.rule}</p>
           {standard.command && <p className="mt-0.5 font-mono text-xs text-gray-400">{standard.folder ? `${standard.folder}/ ` : ''}{standard.command}</p>}
+          {(standard.guards ?? []).length > 0 && (
+            <p className="mt-0.5 text-xs text-gray-400">
+              {t('companyStandards.guards', { paths: (standard.guards ?? []).map(g => g.exclude.length ? `${g.path} (−${g.exclude.join(', ')})` : g.path).join(', ') })}
+            </p>
+          )}
+          {(standard.paths ?? []).length > 0 && (
+            <p className="mt-0.5 text-xs text-gray-400">{t('companyStandards.paths', { paths: (standard.paths ?? []).join(', ') })}</p>
+          )}
         </li>
       ))}
     </ul>
   )
 }
 
-function DraftRow({ draft, isOwner, action }: { draft: StandardsVersion; isOwner: boolean; action: ReturnType<typeof useStandardsAction> }) {
+function DraftRow({ companyId, draft, isOwner, action }: { companyId: number; draft: StandardsVersion; isOwner: boolean; action: ReturnType<typeof useStandardsAction> }) {
   const { t } = useTranslation()
   const [reason, setReason] = useState('')
-  const blocked = draft.refusals.length > 0
+  // The full, immutable draft: what an Owner reviews before putting it in force (threat model T1).
+  const full = useStandardsVersion(companyId, draft.version)
+  const reviewed = full.isSuccess && full.data.sha256 === draft.sha256
+  const blocked = draft.refusals.length > 0 || !reviewed
   return (
     <li className="data-row space-y-1.5 py-3">
       <VersionLine version={draft} />
@@ -193,7 +207,10 @@ function DraftRow({ draft, isOwner, action }: { draft: StandardsVersion; isOwner
       {draft.fails_on_source.length > 0 && (
         <p className="text-xs text-amber-300">{t('companyStandards.failsOnSource', { ids: draft.fails_on_source.join(', ') })}</p>
       )}
-      {blocked && (
+      {full.isLoading && <LoadingLine>{t('companyStandards.loadingDraft')}</LoadingLine>}
+      {full.isError && <p role="alert" className="text-xs text-red-300">{t('companyStandards.draftError', { message: errorDetail(full.error) })}</p>}
+      {reviewed && <StandardList standards={full.data.standards ?? []} />}
+      {draft.refusals.length > 0 && (
         <ul className="list-disc pl-5 text-xs text-red-300" aria-label={t('companyStandards.refusals')}>
           {draft.refusals.map((r, i) => <li key={i}>{r.standard ? `${r.standard}: ` : ''}{r.message}</li>)}
         </ul>

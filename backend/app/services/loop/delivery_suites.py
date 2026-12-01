@@ -33,6 +33,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from services.contracts import company_standards_drafts as drafts
 from services.evidence import command_runs, criteria_tests, wstg_tests
 from services.loop import company_standards_delivery
 from services.workspace import delivery_commands, stack_roots
@@ -92,9 +93,12 @@ async def _not_retired(
     ctx: Context, commands: list[dict[str, str]]
 ) -> list[dict[str, str]]:
     """The every-delivery commands the task's pinned company standards do not
-    already run as a ``command`` standard of the same folder (issue #700,
-    decision 6: one mechanism). The ones left out are listed in
-    ``evidence["every_delivery_retired"]`` with the standard that runs them."""
+    already enforce (issue #700, decision 6: one mechanism). A command is
+    retired only when a pinned standard runs the same command in the same
+    folder, is ``blocking`` and applies to every delivery (no ``paths``):
+    anything less, and the legacy command still runs (fail closed). The ones
+    left out are listed in ``evidence["every_delivery_retired"]`` with the
+    standard that runs them."""
     item_id = ctx.sprint.get("item_id")
     if not commands or item_id is None:
         return commands
@@ -108,14 +112,16 @@ async def _not_retired(
     except Exception:  # noqa: BLE001 - Run them all: never fewer checks on a failed read.
         return commands
     standards = (pin or {}).get("standards") or []
-    by_command = {
-        (s.get("command"), s.get("folder") or None): s.get("id")
-        for s in standards
-        if s.get("kind") == "command"
-    }
     kept, retired = [], []
     for entry in commands:
-        standard = by_command.get((entry["command"], entry.get("folder") or None))
+        standard = next(
+            (
+                s.get("id")
+                for s in standards
+                if drafts.replaces_every_delivery(s, entry)
+            ),
+            None,
+        )
         if standard:
             retired.append({**entry, "standard": standard, "set_id": pin.get("set_id")})
         else:

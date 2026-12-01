@@ -6,7 +6,9 @@ decision 6: "one mechanism, one audit trail").
 owner or a hash of their source. ``migrate`` writes them as a standards
 draft (``contracts.company_standards_drafts.every_delivery_file``) for an
 Owner to activate, read at the default branch's head like any import
-(``company_standards_import.draft_from_bytes``): each command's guards are
+(``company_standards_import.draft_from_bytes``), appended to the set in force
+so activating it removes no standard (an id in force is never reused, a
+command the set already runs is not written again): each command's guards are
 the files its command line names that exist there, else its folder's
 manifests that exist there, hashed by the backend; the dry run runs on that
 tree. A command with no guard found is refused by the parser
@@ -29,6 +31,7 @@ from services.contracts import company_standards as schema
 from services.contracts import company_standards_drafts as drafts
 from services.planning import company_standards_import as importer
 from services.platform import company_standards_proposals as proposals
+from services.platform import company_standards_setting as setting
 
 SOURCE = "stack_profile.every_delivery"
 BY = "platform:every_delivery_migration"
@@ -62,11 +65,21 @@ async def migrate(
     by: str = BY,
 ) -> CompanyStandardSet:
     """Write the draft (module docstring). Raises ``ImportUnavailable`` (409)
-    when there is nothing to migrate, the same draft already exists or the
-    daemon cannot read the repository."""
+    when the company was already migrated, there is nothing to migrate, the
+    same draft already exists or the daemon cannot read the repository."""
+    if migrated(session, company.id):
+        raise importer.ImportUnavailable(
+            409, "The every-delivery commands were already migrated once"
+        )
+    current = setting.in_force(session, company.id)
+    in_force = list(((current.parsed or {}).get("standards") or []) if current else [])
+    # A command the set in force already runs is not written twice.
+    commands = [
+        e for e in commands if not any(drafts.same_command(s, e) for s in in_force)
+    ]
     if not commands:
         raise importer.ImportUnavailable(
-            409, "The company names no every-delivery command"
+            409, "No every-delivery command is left to migrate"
         )
     per_command = [
         drafts.guard_candidates(str(e.get("command") or ""), e.get("folder"))
@@ -75,7 +88,15 @@ async def migrate(
     wanted = sorted({p for named, more in per_command for p in [*named, *more]})
     present = set(await importer.present_at_head(session, nats_client, company, wanted))
     guards = [guards_for(named, more, present) for named, more in per_command]
-    raw = drafts.every_delivery_file(commands, guards)
+    # On top of the set in force: activating the draft removes nothing, and
+    # its ids are never reused. Read at the head like an import (guards
+    # hashed, dry run) as one combined set.
+    raw = drafts.every_delivery_file(
+        commands,
+        guards,
+        base=bytes(current.raw) if current is not None else None,
+        taken={str(s.get("id")) for s in in_force},
+    )
     why = proposals.already_decided(session, company.id, schema.sha256_hex(raw))
     if why:
         raise importer.ImportUnavailable(409, f"Not written again: {why}")
@@ -87,7 +108,11 @@ async def migrate(
         origin="every_delivery",
         by=by,
         source_path=SOURCE,
-        origin_evidence={"every_delivery": commands, "guards_found": guards},
+        origin_evidence={
+            "every_delivery": commands,
+            "guards_found": guards,
+            "base_version": current.version if current is not None else None,
+        },
     )
     proposals.announce(session, row)
     return row

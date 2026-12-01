@@ -5660,6 +5660,10 @@
     "severity": {
       "blocking": "Bloqueante",
       "finding": "Observación"
-    }
+    },
+    "guards": "Guardas (con hash de la plataforma): {{paths}}",
+    "paths": "Se aplica cuando una entrega toca: {{paths}}",
+    "loadingDraft": "Cargando el borrador completo para revisarlo…",
+    "draftError": "No se pudo cargar el borrador completo, así que no puede ponerse en vigor: {{message}}"
   }
 }

@@ -294,3 +294,47 @@ def test_only_a_signed_in_owner_sets_the_tolerance_within_its_range(
         url, json={"unverifiable_tolerance": None}, headers=headers
     )
     assert cleared.json()["measuring"]["unverifiable_tolerance"] == 0.2
+
+
+def test_the_baseline_is_fixed_at_activation(sqlite_session, test_client):
+    company = _company(sqlite_session)
+    first, _ = _person(sqlite_session, company.id, "Owner")
+    _second, headers = _person(sqlite_session, company.id, "Owner")
+    sprint = Sprint(company_id=company.id, sprint_name="before", status="completed")
+    sqlite_session.add(sprint)
+    sqlite_session.commit()
+    for status in ("blocked", "done"):
+        sqlite_session.add(BacklogItem(sprint_id=sprint.id, title="t", status=status))
+    sqlite_session.commit()
+    draft = setting.create_draft(
+        sqlite_session,
+        company.id,
+        raw=V1,
+        source_commit="c" * 40,
+        source_base="main",
+        parsed=cs.parse(V1).as_dict(),
+        guard_hashes={},
+        baselines={},
+        import_refusals=[],
+        dry_run={"fails_on_source": []},
+        sandbox_seen="",
+        by=first.email,
+        user_id=first.id,
+    )
+    url = f"/v1/companies/{company.id}/standards/versions/{draft.version}/activate"
+    assert test_client.post(url, headers=headers).status_code == 200
+
+    sqlite_session.expire_all()
+    row = sqlite_session.get(CompanyStandardSet, draft.id)
+    assert row.baseline["sprint_ids"] == [sprint.id]
+    assert row.baseline["tasks"] == 2 and row.baseline["blocked_rate"] == 0.5
+    # The sprint is reopened and its task unblocked: the baseline does not move.
+    sprint.status = "active"
+    for item in sqlite_session.exec(
+        select(BacklogItem).where(BacklogItem.sprint_id == sprint.id)
+    ).all():
+        item.status = "done"
+        sqlite_session.add(item)
+    sqlite_session.add(sprint)
+    sqlite_session.commit()
+    assert measure._baseline(sqlite_session, row)["blocked_rate"] == 0.5

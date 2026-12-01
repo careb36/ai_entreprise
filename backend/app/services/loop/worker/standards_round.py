@@ -121,7 +121,9 @@ async def propose(
             raw = drafts.compose(
                 base,
                 block["body"],
-                f"Proposed by the ScrumMaster after sprint {sprint_id}",
+                # Stable text: the same proposal keeps its sha256 across
+                # sprints; the sprint is in origin_evidence.
+                drafts.PROPOSAL_NOTE,
             )
             why_not = drafts.proposal_refusal(schema.parse(raw), base_ids)
             why_not = why_not or proposals.already_decided(

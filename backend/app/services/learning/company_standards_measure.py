@@ -159,24 +159,32 @@ def pinned_numbers(session: Session, set_id: int, sprint_ids: list[int]) -> dict
 
 
 def _baseline(session: Session, row: CompanyStandardSet) -> dict[str, Any]:
-    """The numbers to beat, computed once from the sprints completed before
-    activation and kept on the version."""
+    """The numbers to beat: the sprints recorded at activation
+    (``baseline["sprint_ids"]``, fixed then, so a sprint reopened later is
+    still one of them) and their numbers, snapshotted at activation
+    (``snapshot_baseline``). Only when that snapshot is missing (it failed, or
+    the version predates it) are they computed here, from the same ids."""
     stored = dict(row.baseline or {})
     if "tasks" in stored:
         return stored
-    if "after_sprint_id" not in stored:
-        # A version activated before the anchor was recorded: from now on.
-        stored["after_sprint_id"] = setting.last_completed_sprint(
-            session, row.company_id
-        )
-    before = [
-        s
-        for s in procedures.completed_sprint_ids(session, row.company_id)
-        if s <= stored["after_sprint_id"]
-    ][-procedures.BASELINE_SPRINTS :]
-    stored.update(procedures.board_metrics(session, before))
+    if "sprint_ids" not in stored:
+        # A version activated before the ids were recorded: from now on.
+        completed = setting.completed_sprints(session, row.company_id)
+        stored.setdefault("after_sprint_id", completed[-1] if completed else 0)
+        stored["sprint_ids"] = [s for s in completed if s <= stored["after_sprint_id"]][
+            -procedures.BASELINE_SPRINTS :
+        ]
+    stored.update(procedures.board_metrics(session, list(stored["sprint_ids"])))
     row.baseline = stored
     session.add(row)
+    return stored
+
+
+def snapshot_baseline(session: Session, row: CompanyStandardSet) -> dict[str, Any]:
+    """Right after activation: the baseline sprints' numbers, kept on the
+    version so later changes to those sprints never move the baseline."""
+    stored = _baseline(session, row)
+    session.commit()
     return stored
 
 

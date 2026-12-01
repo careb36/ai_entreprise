@@ -236,6 +236,10 @@ def test_every_delivery_commands_are_written_once_as_a_draft(
     assert draft.origin == "every_delivery" and draft.status == "draft"
     assert draft.source_path == "stack_profile.every_delivery"
     standards = {s["id"]: s for s in draft.parsed["standards"]}
+    # On top of the set in force: activating the draft removes nothing.
+    assert next(iter(standards)) == "ACME-SEC-1"
+    assert bytes(draft.raw).startswith(IN_FORCE.rstrip())
+    assert draft.origin_evidence["base_version"] == current.version
     assert [g["path"] for g in standards["ED-CMD-1"]["guards"]] == ["scripts/check.py"]
     assert standards["ED-CMD-2"]["folder"] == "web"
     assert set(draft.guard_hashes) == {"scripts/check.py", "web/package.json"}
@@ -247,6 +251,12 @@ def test_every_delivery_commands_are_written_once_as_a_draft(
         asyncio.run(standards_round.migrate_every_delivery(_Nats(), company.id)) is None
     )
     assert test_client.post(url, headers=manager).status_code == 409
+    # Still once when the commands change: the digest differs, the guard holds.
+    company.stack_profile = {"every_delivery": [{"command": "make lint"}]}
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    again = test_client.post(url, headers=manager)
+    assert again.status_code == 409 and "already migrated" in again.text
     listed = test_client.get(
         f"/v1/companies/{company.id}/standards", headers=headers
     ).json()
@@ -275,12 +285,14 @@ def test_a_command_the_pinned_standards_run_is_not_run_twice(monkeypatch):
                 "id": "ED-CMD-1",
                 "kind": "command",
                 "command": "python3 scripts/check.py",
+                "severity": "blocking",
             },
             {
                 "id": "ED-CMD-2",
                 "kind": "command",
                 "command": "npm run lint",
                 "folder": "web",
+                "severity": "blocking",
             },
         ],
     }
@@ -297,3 +309,50 @@ def test_a_command_the_pinned_standards_run_is_not_run_twice(monkeypatch):
     # Without the task (an integration run), every command runs.
     ctx.sprint = {"id": 1}
     assert asyncio.run(delivery_suites._not_retired(ctx, COMMANDS)) == COMMANDS
+
+
+def test_a_command_is_retired_only_by_a_blocking_standard_on_every_delivery(
+    monkeypatch,
+):
+    class _Ctx:
+        def __init__(self):
+            self.sprint = {"id": 1, "item_id": 7}
+            self.engine = None
+            self.evidence: dict = {}
+
+        def company(self):
+            return {"id": 3}
+
+    base = {"kind": "command", "command": "python3 scripts/check.py"}
+    weaker = [
+        # Scoped by paths: a delivery outside them would run neither.
+        {**base, "id": "ACME-RUN-1", "severity": "blocking", "paths": ["src/**"]},
+        # A finding: the legacy command's blocking effect would be lost.
+        {**base, "id": "ACME-RUN-2", "severity": "finding"},
+        # Another folder.
+        {**base, "id": "ACME-RUN-3", "severity": "blocking", "folder": "web"},
+    ]
+    for standard in weaker:
+        pin = {"set_id": 9, "standards": [standard]}
+        monkeypatch.setattr(
+            delivery_suites.company_standards_delivery, "pinned", lambda *a, p=pin: p
+        )
+        ctx = _Ctx()
+        commands = [{"command": "python3 scripts/check.py"}]
+        assert asyncio.run(delivery_suites._not_retired(ctx, commands)) == commands
+        assert "every_delivery_retired" not in ctx.evidence
+
+
+def test_the_same_proposal_is_not_drafted_again_in_a_later_sprint(
+    sqlite_session, world
+):
+    company, _current, sprint, _headers = world
+    later = Sprint(company_id=company.id, sprint_name="S2", status="completed")
+    sqlite_session.add(later)
+    sqlite_session.commit()
+    [version] = _propose(company, sprint, _answer(DOC))
+    assert _propose(company, later, _answer(DOC)) == []
+    assert any("already draft" in t for t in _texts(sqlite_session, company.id))
+    draft = setting.find(sqlite_session, company.id, version)
+    assert draft.origin_evidence["sprint_id"] == sprint.id  # Provenance kept.
+    assert f"sprint {sprint.id}".encode() not in bytes(draft.raw)

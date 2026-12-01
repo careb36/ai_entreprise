@@ -153,3 +153,29 @@ def test_a_command_without_a_guard_found_cannot_be_activated():
     raw = drafts.every_delivery_file([{"command": "make check"}], [[]])
     parsed = cs.parse(raw)
     assert "command_without_guards" in {r["code"] for r in parsed.refusals}
+
+
+def test_migrated_commands_join_the_set_in_force_without_reusing_an_id():
+    base = BASE.replace(b'id = "ACME-SEC-1"', b'id = "ED-CMD-1"')
+    raw = drafts.every_delivery_file(
+        [{"command": "make check"}], [["Makefile"]], base=base, taken={"ED-CMD-1"}
+    )
+    parsed = cs.parse(raw)
+    assert parsed.ok, parsed.refusals
+    assert [s["id"] for s in parsed.standards] == ["ED-CMD-1", "ED-CMD-2"]
+    assert parsed.standards[0]["kind"] == "forbid_path"  # Kept, not replaced.
+
+
+def test_only_an_equivalent_blocking_standard_replaces_an_every_delivery_command():
+    entry = {"command": "make check"}
+    full = {"kind": "command", "command": "make check", "severity": "blocking"}
+    assert drafts.replaces_every_delivery(full, entry)
+    assert not drafts.replaces_every_delivery({**full, "severity": "finding"}, entry)
+    assert not drafts.replaces_every_delivery({**full, "paths": ["src/**"]}, entry)
+    assert not drafts.replaces_every_delivery({**full, "folder": "web"}, entry)
+
+
+def test_a_proposal_has_the_same_bytes_whatever_the_sprint():
+    first = drafts.compose(BASE, PROPOSED, drafts.PROPOSAL_NOTE)
+    assert first == drafts.compose(BASE, PROPOSED, drafts.PROPOSAL_NOTE)
+    assert b"sprint" not in first.split(BASE.rstrip())[1]

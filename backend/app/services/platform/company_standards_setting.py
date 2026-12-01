@@ -256,8 +256,12 @@ def activate(
     *,
     company_sandbox: str,
     single_owner_reason: str | None = None,
+    baseline_sprints: int = 2,
 ) -> CompanyStandardSet:
-    """Put *version* in force (module docstring for every condition)."""
+    """Put *version* in force (module docstring for every condition). The
+    last *baseline_sprints* completed sprints are recorded as its baseline;
+    the learning context snapshots their numbers right after
+    (``company_standards_measure.snapshot_baseline``)."""
     row = find(session, company_id, version)
     if row.status != "draft":
         raise StandardsRefused(409, f"Version {version} is {row.status}, not a draft")
@@ -321,8 +325,13 @@ def activate(
         )
         session.add(previous)
     row.status, row.activated_at = "active", now
-    # The numbers to beat are the sprints completed before activation.
-    row.baseline = {"after_sprint_id": last_completed_sprint(session, company_id)}
+    # The numbers to beat are the sprints completed before activation, fixed
+    # now: a sprint reopened later never changes which ones they are.
+    completed = completed_sprints(session, company_id)
+    row.baseline = {
+        "after_sprint_id": completed[-1] if completed else 0,
+        "sprint_ids": completed[-baseline_sprints:] if baseline_sprints else [],
+    }
     row.activated_by, row.activated_by_user_id = actor.email, actor.id
     row.supersedes_id = previous.id if previous else None
     row.single_owner, row.single_owner_reason = single, clean
@@ -356,6 +365,17 @@ def activate(
     session.commit()
     session.refresh(row)
     return row
+
+
+def completed_sprints(session: Session, company_id: int) -> list[int]:
+    """The company's completed sprint ids, oldest first."""
+    return list(
+        session.exec(
+            select(Sprint.id)
+            .where(Sprint.company_id == company_id, Sprint.status == "completed")
+            .order_by(Sprint.id)
+        ).all()
+    )
 
 
 def last_completed_sprint(session: Session, company_id: int) -> int:
