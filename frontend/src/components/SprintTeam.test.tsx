@@ -210,6 +210,7 @@ describe("the sprint's team in the planner", () => {
     unmount()
     render(<SprintTeamChips team={null} source="all" />)
     expect(screen.getByText('every role the company hired')).toBeInTheDocument()
-    expect(screen.getByText('No team chosen: every role the company hired.')).toBeInTheDocument()
+    // Said once, not again as the source line (issue #793).
+    expect(screen.queryByText('No team chosen: every role the company hired.')).not.toBeInTheDocument()
   })
 })

@@ -136,4 +136,21 @@ describe('SupportBot', () => {
     expect(await screen.findByText('You can only see the tickets reported with your account email (me@example.com).'))
       .toBeInTheDocument()
   })
+
+  // A button in the top bar now, not a floating one over the page (issue #793).
+  it('opens as a panel from its button and gives focus back when closed', () => {
+    render(<SupportBot />)
+    const trigger = screen.getByTitle('Open Support')
+    expect(trigger.closest('.fixed')).toBeNull()
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    const panel = screen.getByRole('dialog', { name: 'La Fabrique Assistant' })
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+    expect(panel).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
 })

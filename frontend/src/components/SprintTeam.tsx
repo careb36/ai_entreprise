@@ -56,17 +56,19 @@ export function SprintTeamPicker({
 export function SprintTeamChips({ team, source }: { team?: string[] | null; source?: string | null }) {
   const { t } = useTranslation()
   const label = useRoleLabel()
+  const hasTeam = Boolean(team && team.length > 0)
   return (
     <div className="space-y-0.5">
       <p className="flex flex-wrap items-center gap-1 text-xs text-gray-400" aria-label={t('sprintTeam.sprintLabel')}>
         <span>{t('sprintTeam.sprintLabel')}</span>
-        {team && team.length > 0
-          ? team.map(role => (
+        {hasTeam
+          ? team!.map(role => (
               <span key={role} className="rounded-full border border-surface-700 bg-surface-900 px-2 py-0.5 text-gray-300">{label(role)}</span>
             ))
           : <span className="text-fg-subtle">{t('sprintTeam.everyRole')}</span>}
       </p>
-      {source && TEAM_SOURCES.includes(source) && (
+      {/* Without a team the line above already says every role: no second line repeating it. */}
+      {source && TEAM_SOURCES.includes(source) && hasTeam && (
         // Who decided the team: evidence, not decoration.
         <p className="text-xs text-fg-subtle">{t(`sprintTeam.source.${source}`)}</p>
       )}

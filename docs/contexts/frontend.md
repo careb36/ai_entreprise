@@ -82,7 +82,21 @@ in `backend/tests/test_check_frontend_architecture.py`).
 
 - **Shell:** `App.tsx` (the router's provider), `app/AppLayout.tsx` (the page
   around every route), `app/AppRoutes.tsx` (routes and legacy redirects),
-  `components/shell/` (navigation bar, health pill, language switcher).
+  `components/shell/`: the app shell (issue #793, phase 3). `navItems.ts`
+  holds every destination as data, in five groups (Work, Plan, Insight,
+  Company, Settings) plus the personal pages, filtered by role and the
+  backend's capabilities, and `activeItem` picks the one destination that
+  carries `aria-current="page"` (longest path prefix). `Sidebar.tsx` (240px,
+  56px collapsed to icons, a drawer below 768px; collapsed state and folded
+  groups kept in `localStorage` under `fabrique-sidebar`, read and written in
+  `try`/`catch`), `CompanySwitcher.tsx` at its top, `Topbar.tsx` (48px: where
+  you are, search, language, the services' health as a dot, notifications,
+  the support assistant, `UserMenu.tsx` with Log out), `CommandPalette.tsx`
+  (⌘K / Ctrl+K: pages, sprints and tasks by name or `#number`; an ARIA
+  combobox over a listbox), and `useMenuButton.ts` (the menu button pattern).
+  A new page gets a line in `navItems.ts`, which puts it in the sidebar and
+  the palette at once. Nothing floats over the page: the support assistant
+  is a top-bar button whose panel drops under it.
 - **Design system:** `components/ui/`: the base components `Button` and
   `ButtonLink` (primary, secondary, ghost, danger; sm 28px, md 32px, lg 40px;
   an icon, a busy state), `Badge` and `StatusLabel` (a stored status as an icon

@@ -10,14 +10,14 @@ export function LanguageSwitcher() {
 
   function toggle() {
     i18n.changeLanguage(next)
-    localStorage.setItem(STORAGE_KEY_LANG, next)
+    try { localStorage.setItem(STORAGE_KEY_LANG, next) } catch { /* the choice lasts this visit */ }
   }
 
   return (
     <button
       onClick={toggle}
       aria-label={t(`language.switchTo.${next}`)}
-      className="btn-tool border border-surface-700"
+      className="btn-tool"
     >
       <Globe size={13} aria-hidden="true" />
       {current.toUpperCase()}

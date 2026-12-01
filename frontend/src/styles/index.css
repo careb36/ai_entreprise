@@ -261,13 +261,17 @@
     @apply text-xs text-fg-muted;
   }
 
-  /* Shell: primary links and menu items. */
-  .nav-link {
-    @apply flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium
-           text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg motion-reduce:transition-none;
+  /* Shell: the sidebar's links and the menus' items. */
+  /* Sidebar (components/shell/Sidebar): one row per destination, 32px. */
+  .sidebar-link {
+    @apply focus-ring flex h-8 items-center gap-2 rounded-md px-2 text-sm text-fg-muted transition-colors
+           hover:bg-surface-hover hover:text-fg motion-reduce:transition-none;
   }
-  .nav-link-current {
-    @apply bg-accent-subtle text-fg ring-1 ring-inset ring-accent/30;
+  .sidebar-link-current {
+    @apply bg-surface-hover font-medium text-fg shadow-[inset_2px_0_0_var(--color-accent)];
+  }
+  .sidebar-count {
+    @apply ml-auto rounded bg-accent-subtle px-1.5 text-xs font-medium leading-5 tabular-nums text-fg;
   }
   .menu-item {
     @apply block w-full rounded-md px-2.5 py-1.5 text-left text-sm text-fg hover:bg-surface-hover hover:text-fg;

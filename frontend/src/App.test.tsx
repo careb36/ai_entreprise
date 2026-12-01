@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
-import App, { LanguageSwitcher, sectionForPath } from './App'
+import App, { LanguageSwitcher, activeItem } from './App'
 import en from './i18n/en.json'
 import { STORAGE_KEY_LANG } from './lib/constants'
 import { api, ApiError } from './services/api'
@@ -128,17 +128,24 @@ describe('app navigation', () => {
   })
 })
 
-describe('sectionForPath', () => {
+describe('activeItem', () => {
+  const items = [
+    { to: '/evidence', match: ['/lineage'] },
+    { to: '/notifications' },
+    { to: '/company/notifications' },
+    { to: '/bench' },
+    { to: '/support' },
+  ]
   it.each([
-    ['/lineage', 'evidence'],
-    ['/company/members', 'company'],
-    ['/company/github', 'company'],
-    ['/support', 'company'],
-    ['/bench', 'company'],
+    ['/lineage', '/evidence'],
+    ['/evidence/12/', '/evidence'],
+    ['/company/notifications', '/company/notifications'],
+    ['/notifications', '/notifications'],
+    ['/Support', '/support'],
     ['/benchmarks', null],
     ['/supported', null],
-  ])('puts %s under %s', (path, section) => {
-    expect(sectionForPath(path)).toBe(section)
+  ])('puts %s under %s', (path, to) => {
+    expect(activeItem(path, items)?.to ?? null).toBe(to)
   })
 })
 
