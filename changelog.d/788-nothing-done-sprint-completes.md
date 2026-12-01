@@ -1,0 +1,3 @@
+Fixed
+
+* **A sprint that settles with nothing done completes again, with its retrospective (issue #788).** Since issue #766 such a sprint paused (`backend/app/services/loop/worker/close.py`), so it posted no retrospective, ran no procedures round, never let the follow-up carry its blocked work and stayed open while its tasks waited for a person; the end-to-end run's foundation sprint and Sprint 3 never closed and the job ran into its timeout. The close now completes it and says so instead: `sprint_close.nothing_done_note` in `backend/app/services/loop/sprint_close.py` puts "No task of this sprint is done and N wait for a person." in the close's result and its Glassroom status. A sprint already paused that way keeps its reason until a person resumes it.
