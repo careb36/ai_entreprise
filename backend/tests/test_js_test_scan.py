@@ -18,8 +18,6 @@ import git_resolve_checks
 import js_test_scan
 from js_test_scan import Unverifiable, declared_tests
 
-FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "src"
-
 
 def test_a_suite_in_a_comment_or_a_string_is_not_counted():
     src = (
@@ -101,18 +99,55 @@ def test_a_file_that_cannot_be_read_is_unverifiable(src):
         declared_tests(src)
 
 
-def test_every_frontend_test_file_is_read():
-    # The project's own test files: none is unverifiable, and every `it(` or
-    # `test(` that starts a line is counted.
-    files = sorted(FRONTEND.rglob("*.test.ts*"))
-    assert files
-    for path in files:
-        src = path.read_text(encoding="utf-8")
-        found = sum(declared_tests(src).values())
-        starts = sum(
-            1
-            for line in src.splitlines()
-            if line.lstrip().startswith(("it(", "it.", "test(", "test."))
-        )
-        assert found >= starts, path
+# The shapes of the project's own frontend test files that a first version of
+# the scanner misread (JSX fragments, `/>` after `}`, templates holding JSX
+# and ternaries, regular expressions with `<` and `>` inside a template), kept
+# here as a fixture so this backend test reads no frontend path.
+FRONTEND_SHAPES = """\
+import { render, screen, within } from '@testing-library/react'
+
+function Harness({ folder, choice }: Props) {
+  return (
+    <>
+      <output data-testid="payload">{JSON.stringify(remoteChoiceFor(folder, choice, 'publish'))}</output>
+      <output>{`${fades.left ? 'left' : ''}|${fades.right ? 'right' : ''}`}</output>
+    </>
+  )
+}
+
+describe('the Settings area', () => {
+  it.each(Object.entries(LEGACY_SETTINGS_ROUTES))('redirects %s to %s', async (from, to) => {
+    open(from)
+    expect(links.filter(link => link.getAttribute('aria-current') === 'page')
+      .map(link => link.getAttribute('href'))).toEqual([to])
+  })
+
+  describe('states', () => {
+    it('shows spinners', () => {
+      const { container } = render(<><Spinner /><Spinner size={13} /><LoadingLine>Loading wiki</LoadingLine></>)
+      expect(container.querySelectorAll('svg')).toHaveLength(2)
+    })
+  })
+
+  it('shows escaped record text as text', () => {
+    render(<PackMarkdown markdown={`Name: ${EVIL.replace(/</g, '&lt;').replace(/>/g, '&gt;')}`} />)
+    expect(screen.getByTestId('pack-markdown')).toHaveTextContent('<script>alert(2)</script>')
+  })
+
+  test.each([[1, 2], [3, 4]])('adds %i and %i', (a, b) => {
+    expect(a / b).toBeLessThan(1)
+  })
+})
+"""
+
+
+def test_the_shapes_of_the_frontend_test_files_are_read():
+    assert declared_tests(FRONTEND_SHAPES) == Counter(
+        {
+            "the Settings area > redirects %s to %s": 1,
+            "the Settings area > states > shows spinners": 1,
+            "the Settings area > shows escaped record text as text": 1,
+            "the Settings area > adds %i and %i": 1,
+        }
+    )
     assert js_test_scan.MAX_NESTING > 0
