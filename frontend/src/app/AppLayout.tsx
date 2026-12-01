@@ -9,6 +9,7 @@ import { PublicTopbar, Topbar } from '../components/shell/Topbar'
 import { CommandPalette, useCommandPaletteShortcut } from '../components/shell/CommandPalette'
 import { useShellDestinations } from '../components/shell/navItems'
 import { readStored, writeStored } from '../components/shell/useMenuButton'
+import { useIsPhone } from '../components/shell/useIsPhone'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ToastContainer } from '../components/Toast'
 import { AppRoutes } from './AppRoutes'
@@ -57,7 +58,7 @@ export function AppLayout() {
     })
   }, [navigate])
 
-  // A destination chosen in the drawer closes it.
+  // A fallback: any other navigation (the native menu, a link in the page) closes the drawer too.
   useEffect(() => setDrawerOpen(false), [location.pathname])
 
   const updatePreference = (change: (current: SidebarPreference) => SidebarPreference) => {
@@ -67,10 +68,19 @@ export function AppLayout() {
       return next
     })
   }
-  const closeDrawer = () => {
+  // Every way of closing the drawer (a link, even to the current page, the
+  // close button, Escape, the backdrop) comes here and gives focus back to
+  // the menu button, once the page behind is no longer inert.
+  const restoreFocus = useRef(false)
+  const closeDrawer = useCallback(() => {
+    restoreFocus.current = true
     setDrawerOpen(false)
+  }, [])
+  useEffect(() => {
+    if (drawerOpen || !restoreFocus.current) return
+    restoreFocus.current = false
     menuButtonRef.current?.focus()
-  }
+  }, [drawerOpen])
   const togglePalette = useCallback(() => {
     if (authenticated) setPaletteOpen(open => !open)
   }, [authenticated])
@@ -125,6 +135,18 @@ function ShellFrame(props: {
   const { t } = useTranslation()
   const { groups, personal } = useShellDestinations()
   const { preference, updatePreference } = props
+  const phone = useIsPhone()
+  const contentRef = useRef<HTMLDivElement>(null)
+  // On a phone the open drawer is modal: the page behind it is inert (no
+  // focus, no clicks, hidden from screen readers). Never on a desktop.
+  // A child's effects run before its parent's, so this lifts `inert` before
+  // AppLayout gives focus back to the menu button.
+  useEffect(() => {
+    const content = contentRef.current
+    if (!content) return
+    if (props.drawerOpen && phone) content.setAttribute('inert', '')
+    else content.removeAttribute('inert')
+  }, [props.drawerOpen, phone])
   const openPalette = () => {
     props.closeDrawer()
     props.setPaletteOpen(true)
@@ -144,7 +166,7 @@ function ShellFrame(props: {
         <button type="button" tabIndex={-1} aria-label={t('nav.closeMenu', { defaultValue: 'Close menu' })} onClick={props.closeDrawer}
           className="fixed inset-0 z-30 bg-canvas/70 md:hidden" />
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div ref={contentRef} data-shell-content className="flex min-w-0 flex-1 flex-col">
         <Topbar ref={props.menuButtonRef} groups={groups} personal={personal} drawerOpen={props.drawerOpen}
           onOpenDrawer={props.openDrawer} onOpenPalette={openPalette} />
         {props.main}

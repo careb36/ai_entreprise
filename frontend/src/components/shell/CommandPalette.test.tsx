@@ -37,7 +37,7 @@ function setUp() {
 }
 
 describe('command palette', () => {
-  it('opens on Ctrl+K as a modal combobox over a listbox, and reads tasks only while open', async () => {
+  it('opens on Ctrl+K as a modal combobox over a listbox', async () => {
     const filter = setUp()
     expect(filter).not.toHaveBeenCalled()
     const input = openPalette()
@@ -48,7 +48,8 @@ describe('command palette', () => {
     expect(input).toHaveAttribute('aria-controls', listbox.id)
     expect(within(listbox).getByRole('group', { name: 'Pages' })).toBeInTheDocument()
     expect(await within(listbox).findByRole('group', { name: 'Sprints' })).toHaveTextContent('Hardening')
-    expect(filter).toHaveBeenCalledWith({ companyId: 1 })
+    // Tasks are searched only once something is typed.
+    expect(filter).not.toHaveBeenCalled()
     const first = within(listbox).getAllByRole('option')[0]
     expect(first).toHaveAttribute('aria-selected', 'true')
     expect(input).toHaveAttribute('aria-activedescendant', first.id)
@@ -67,6 +68,15 @@ describe('command palette', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
     await waitFor(() => expect(window.location.pathname).toBe('/company/audit-trail'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('searches tasks on the server, so one past the first page is found', async () => {
+    const filter = setUp()
+    filter.mockResolvedValue({ count: 1, tasks: [{ id: 4321, sprint_id: 3, title: 'Rotate the signing key', status: 'todo' }] } as never)
+    const input = openPalette()
+    fireEvent.change(input, { target: { value: '#4321' } })
+    expect(await screen.findByRole('option', { name: /Rotate the signing key/ })).toHaveTextContent('#4321 · Hardening')
+    expect(filter).toHaveBeenLastCalledWith({ companyId: 1, text: '#4321', orderBy: '-id', limit: 24 })
   })
 
   it('finds a task by #number and a sprint by name', async () => {

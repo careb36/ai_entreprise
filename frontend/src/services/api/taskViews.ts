@@ -63,6 +63,8 @@ export interface TaskQuery {
   orderBy?: string | null
   groupBy?: GroupField | null
   limit?: number
+  /** A person's search: `#12` or the title's words, applied before the page (issue #793). */
+  text?: string
 }
 
 export interface SavedViewSettings {
@@ -112,6 +114,7 @@ function taskParams(query: TaskQuery): Record<string, string | number> {
   if (query.orderBy) params.order_by = query.orderBy
   if (query.groupBy) params.group_by = query.groupBy
   if (query.limit !== undefined) params.limit = query.limit
+  if (query.text) params.q = query.text
   return params
 }
 

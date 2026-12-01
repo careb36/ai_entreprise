@@ -179,6 +179,23 @@ describe('app shell', () => {
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument()
   })
 
+  it('skips a menu item hidden at this width with the arrow keys, so Log out is reachable', () => {
+    authenticate()
+    // The phone-only language item draws no box on a desktop; the others do.
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: HTMLElement) {
+      return (this.textContent === 'Switch to Spanish' ? [] : [{}]) as unknown as DOMRectList
+    })
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
+    const invitations = screen.getByRole('menuitem', { name: 'Invitations' })
+    invitations.focus()
+    fireEvent.keyDown(invitations, { key: 'ArrowDown' })
+    const logout = screen.getByRole('menuitem', { name: 'Log out' })
+    expect(logout).toHaveFocus()
+    fireEvent.keyDown(logout, { key: 'ArrowUp' })
+    expect(invitations).toHaveFocus()
+  })
+
   // Members, Usage, Audit anchors and GitHub follow the company's effective role (a team can
   // raise a Viewer to Manager, never to Owner); the help desk follows the
   // platform's support admin flag, whatever the role.
@@ -256,6 +273,55 @@ describe('app shell', () => {
       fireEvent.keyDown(within(mainNav('Navegación principal')).getByRole('link', { name: 'Revisión' }), { key: 'Escape' })
       expect(toggle).toHaveAttribute('aria-expanded', 'false')
       expect(toggle).toHaveFocus()
+    })
+
+    it('closes on a link to the current page too, giving focus back to the menu button', async () => {
+      authenticate()
+      window.history.replaceState(null, '', '/evidence')
+      render(<App />)
+      const toggle = screen.getByRole('button', { name: 'Open menu' })
+      fireEvent.click(toggle)
+      fireEvent.click(within(mainNav()).getByRole('link', { name: 'Evidence' }))
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await waitFor(() => expect(toggle).toHaveFocus())
+      fireEvent.click(toggle)
+      fireEvent.click(within(mainNav()).getByRole('link', { name: 'Review' }))
+      await waitFor(() => expect(window.location.pathname).toBe('/governance'))
+      await waitFor(() => expect(toggle).toHaveFocus())
+    })
+
+    it('keeps Tab inside the open drawer and makes the page behind it inert', async () => {
+      authenticate()
+      render(<App />)
+      const toggle = screen.getByRole('button', { name: 'Open menu' })
+      const content = document.querySelector('[data-shell-content]')!
+      expect(content).not.toHaveAttribute('inert')
+      fireEvent.click(toggle)
+      expect(content).toHaveAttribute('inert')
+      const sidebar = screen.getByRole('complementary', { name: 'Sidebar' })
+      const controls = Array.from(sidebar.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
+      const [first, last] = [controls[0], controls[controls.length - 1]]
+      last.focus()
+      fireEvent.keyDown(last, { key: 'Tab' })
+      expect(first).toHaveFocus()
+      fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })
+      expect(last).toHaveFocus()
+      fireEvent.keyDown(last, { key: 'Escape' })
+      expect(content).not.toHaveAttribute('inert')
+      await waitFor(() => expect(toggle).toHaveFocus())
+    })
+
+    it('closes only the company menu on Escape, not the drawer around it', () => {
+      authenticate()
+      render(<App />)
+      const toggle = screen.getByRole('button', { name: 'Open menu' })
+      fireEvent.click(toggle)
+      const company = screen.getByRole('button', { name: 'Example company' })
+      fireEvent.click(company)
+      fireEvent.keyDown(screen.getByRole('menuitem', { name: 'New company' }), { key: 'Escape' })
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      expect(company).toHaveFocus()
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
     })
 
     it('closes after choosing a destination', async () => {

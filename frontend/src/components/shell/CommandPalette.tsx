@@ -24,6 +24,16 @@ interface Section {
 }
 
 const EMPTY_QUERY_SPRINTS = 5
+
+/** The value once it has stopped changing for *ms*. */
+function useDebounced<T>(value: T, ms: number): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms)
+    return () => clearTimeout(timer)
+  }, [value, ms])
+  return settled
+}
 const MAX_PER_SECTION = 8
 
 /** Every word of the query is in the entry, or a `#12` / `12` names its id. */
@@ -53,8 +63,8 @@ export function useCommandPaletteShortcut(toggle: () => void) {
  * Jump anywhere by typing (Linear's and Vercel's ⌘K): every page the sidebar
  * offers, the company's sprints and its tasks, by name or by `#number`. The
  * input is an ARIA combobox over a listbox: arrows move, Enter opens, Escape
- * closes and focus goes back where it was. Sprints and tasks are read only
- * while the palette is open.
+ * closes and focus goes back where it was. Sprints are read while the palette
+ * is open; tasks are searched on the server (`GET /v1/tasks?q=`) as you type.
  */
 export function CommandPalette({ open, onClose, groups, personal }: {
   open: boolean
@@ -71,7 +81,12 @@ export function CommandPalette({ open, onClose, groups, personal }: {
   const returnFocus = useRef<HTMLElement | null>(null)
   const listId = useId()
   const sprints = useSprints(open ? companyId : null)
-  const tasks = useFilteredTasks(open && companyId !== null ? { companyId } : null)
+  // Tasks are searched on the server, before its page is cut, so a company
+  // with thousands of tasks still finds the newest by title or #number.
+  const searched = useDebounced(query.trim(), 200)
+  const tasks = useFilteredTasks(open && companyId !== null && searched !== ''
+    ? { companyId, text: searched, orderBy: '-id', limit: MAX_PER_SECTION * 3 }
+    : null)
 
   useEffect(() => {
     if (!open) return

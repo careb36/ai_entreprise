@@ -4,6 +4,17 @@ import { useLocation } from 'react-router-dom'
 const ITEM = '[role="menuitem"]'
 
 /**
+ * The menu's items a person can see: one hidden at this width (the phone-only
+ * language item, `md:hidden`) draws no box and is skipped by the arrows.
+ * Where nothing has layout (a test's DOM), every item counts.
+ */
+export function shownItems(menu: HTMLElement): HTMLElement[] {
+  const items = Array.from(menu.querySelectorAll<HTMLElement>(ITEM))
+  const shown = items.filter(item => item.getClientRects().length > 0)
+  return shown.length > 0 ? shown : items
+}
+
+/**
  * A button that opens a menu (the WAI-ARIA menu button pattern): ArrowDown on
  * the button opens it on its first item, arrows, Home and End move between
  * items, Escape closes it and gives focus back to the button, and an outside
@@ -19,7 +30,7 @@ export function useMenuButton(id: string) {
 
   useEffect(() => {
     if (!open) return
-    menuRef.current?.querySelector<HTMLElement>(ITEM)?.focus()
+    if (menuRef.current) shownItems(menuRef.current)[0]?.focus()
     const close = (event: PointerEvent) => {
       const target = event.target as Node
       if (!menuRef.current?.contains(target) && !buttonRef.current?.contains(target)) setOpen(false)
@@ -45,7 +56,11 @@ export function useMenuButton(id: string) {
         event.preventDefault()
         setOpen(true)
       }
-      if (event.key === 'Escape' && open) close(true)
+      if (event.key === 'Escape' && open) {
+        // Only the menu closes, not a drawer around it.
+        event.stopPropagation()
+        close(true)
+      }
     },
   }
 
@@ -54,14 +69,20 @@ export function useMenuButton(id: string) {
     id,
     role: 'menu' as const,
     onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === 'Escape' || event.key === 'Tab') {
-        if (event.key === 'Escape') event.preventDefault()
-        close(event.key === 'Escape')
+      if (event.key === 'Escape') {
+        // Only the menu closes, not a drawer around it (the phone sidebar).
+        event.preventDefault()
+        event.stopPropagation()
+        close(true)
+        return
+      }
+      if (event.key === 'Tab') {
+        close(false)
         return
       }
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
       event.preventDefault()
-      const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(ITEM))
+      const items = shownItems(event.currentTarget)
       const current = items.indexOf(document.activeElement as HTMLElement)
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
         : (current + (event.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length

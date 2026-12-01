@@ -6,6 +6,7 @@ import { useAppStore } from '../../store/useAppStore'
 import { useInbox } from '../../hooks/useQueries'
 import { useNotificationCount } from '../../hooks/useNotifications'
 import { CompanySwitcher } from './CompanySwitcher'
+import { trapTab, useIsPhone } from './useIsPhone'
 import { activeItem, type NavBadge, type NavGroup, type NavItem } from './navItems'
 
 const MAC_SHORTCUT = '⌘K'
@@ -31,14 +32,18 @@ function useBadgeCounts(): Record<NavBadge, number> {
   return { review: inbox.data?.total ?? 0, notifications: unread.isError ? 0 : unread.data?.unread ?? 0 }
 }
 
-function SidebarLink({ item, current, collapsed, count }: { item: NavItem; current: boolean; collapsed: boolean; count: number }) {
+function SidebarLink({ item, current, collapsed, count, onChoose }: {
+  item: NavItem; current: boolean; collapsed: boolean; count: number
+  /** In the phone drawer: close it (focus back on the menu button), even for the current page. */
+  onChoose?: () => void
+}) {
   const { t } = useTranslation()
   const Icon = item.icon
   const countLabel = item.badge === 'review'
     ? t('inbox.navCount', { count, defaultValue: '{{count}} waiting for you' })
     : t('personalNotifications.bellUnread', { count })
   return (
-    <Link to={item.to} aria-current={current ? 'page' : undefined} title={collapsed ? item.label : undefined}
+    <Link to={item.to} aria-current={current ? 'page' : undefined} title={collapsed ? item.label : undefined} onClick={onChoose}
       className={`sidebar-link ${current ? 'sidebar-link-current' : ''} ${collapsed ? 'justify-center px-0' : ''}`}>
       <span className="relative flex shrink-0">
         <Icon size={16} aria-hidden="true" />
@@ -67,6 +72,8 @@ export function Sidebar(props: SidebarProps) {
   const location = useLocation()
   const counts = useBadgeCounts()
   const closeRef = useRef<HTMLButtonElement>(null)
+  const asideRef = useRef<HTMLElement>(null)
+  const phone = useIsPhone()
   const items = groups.flatMap(group => group.items)
   const current = activeItem(location.pathname, items)
   // On a phone the drawer is always the full sidebar.
@@ -80,8 +87,12 @@ export function Sidebar(props: SidebarProps) {
   return (
     <aside id="app-sidebar"
       aria-label={t('nav.sidebar')}
+      ref={asideRef}
       onKeyDown={event => {
-        if (event.key === 'Escape' && drawerOpen) props.onCloseDrawer()
+        if (!drawerOpen) return
+        if (event.key === 'Escape') props.onCloseDrawer()
+        // The open drawer is modal on a phone: Tab stays inside it.
+        else if (phone && asideRef.current) trapTab(event, asideRef.current)
       }}
       className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-canvas-subtle transition-transform duration-200 motion-reduce:transition-none
         md:static md:z-auto md:translate-x-0 md:visible ${drawerOpen ? 'translate-x-0 shadow-raised' : '-translate-x-full invisible'}
@@ -128,7 +139,8 @@ export function Sidebar(props: SidebarProps) {
                   {group.items.map(item => (
                     <li key={item.to}>
                       <SidebarLink item={item} current={item === current} collapsed={iconsOnly}
-                        count={item.badge ? counts[item.badge] : 0} />
+                        count={item.badge ? counts[item.badge] : 0}
+                        onChoose={drawerOpen ? props.onCloseDrawer : undefined} />
                     </li>
                   ))}
                 </ul>
