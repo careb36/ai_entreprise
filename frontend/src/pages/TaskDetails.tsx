@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft, Ban, Circle, CircleX, CircleCheck, CirclePlay, ClipboardCheck, ClipboardList, Clock, Eye, Flag, Hourglass,
-  MessageSquare, RefreshCw, RotateCcw, SearchX, ShieldCheck, User, type LucideIcon,
+  ArrowLeft, ClipboardCheck, ClipboardList, Clock, Hourglass, MessageSquare, RefreshCw, RotateCcw, SearchX, ShieldCheck, User,
+  type LucideIcon,
 } from 'lucide-react'
 import { Verdict } from '../components/Verdict'
 import { Conversation } from '../components/Conversation'
@@ -20,26 +20,9 @@ import { TaskEventLog } from '../components/TaskEventLog'
 import { TaskComments } from '../components/TaskComments'
 import { TaskEditForm } from '../components/TaskEditForm'
 import { TASK_WORKER_PRODUCER, taskExternalRef } from '../lib/taskEvidence'
-import { CountPill, EmptyState, PageHeader, Panel, StatusBadge, type StatusTone } from '../components/ui'
+import { Badge, Button, ButtonLink, CountPill, EmptyState, PageHeader, Panel, StatusLabel } from '../components/ui'
 import { commentAuthor } from '../lib/commentAuthor'
 import { lineagePath } from './Lineage'
-
-/** Each status and priority as an icon, a word and a tone: never the colour alone. */
-const STATUS_LOOK: Record<BacklogItem['status'], { icon: LucideIcon; tone: StatusTone }> = {
-  todo: { icon: Circle, tone: 'neutral' },
-  in_progress: { icon: CirclePlay, tone: 'brand' },
-  in_review: { icon: Eye, tone: 'warning' },
-  done: { icon: CircleCheck, tone: 'success' },
-  blocked: { icon: Ban, tone: 'danger' },
-  discarded: { icon: CircleX, tone: 'neutral' },
-}
-
-const PRIORITY_TONES: Record<BacklogItem['priority'], StatusTone> = {
-  critical: 'danger',
-  high: 'warning',
-  medium: 'info',
-  low: 'neutral',
-}
 
 function formatDate(iso: string) {
   try {
@@ -52,8 +35,8 @@ function formatDate(iso: string) {
 /** A small heading inside a panel, for a group of rows (Observed, Reported). */
 function GroupLabel({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
-    <h3 className="text-meta mb-1.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
-      <Icon size={11} aria-hidden="true" /> {children}
+    <h3 className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-fg-muted">
+      <Icon size={12} aria-hidden="true" /> {children}
     </h3>
   )
 }
@@ -81,9 +64,9 @@ function TaskEvidence({ companyId, taskId }: { companyId: number; taskId: number
     <Panel
       title={<span className="flex items-center gap-1.5"><ClipboardCheck size={13} aria-hidden="true" className="text-gray-400" />{t('taskDetails.evidence.title', { defaultValue: 'Evidence' })}</span>}
       actions={run && (
-        <Link to={`/evidence/${run.id}`} className="btn-tool text-brand-300 hover:text-brand-200">
+        <ButtonLink to={`/evidence/${run.id}`} size="sm" variant="ghost">
           {t('taskDetails.evidence.view', { defaultValue: 'View evidence' })}
-        </Link>
+        </ButtonLink>
       )}>
       <div className="p-3">
         {isLoading ? (
@@ -95,9 +78,7 @@ function TaskEvidence({ companyId, taskId }: { companyId: number; taskId: number
             <p role="alert" className="text-xs text-red-300">
               {t('taskDetails.evidence.error', { defaultValue: 'Failed to load the evidence for this task.' })}
             </p>
-            <button type="button" onClick={() => refetch()} className="btn-tool">
-              <RefreshCw size={13} aria-hidden="true" />{t('common.retry')}
-            </button>
+            <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => refetch()}>{t('common.retry')}</Button>
           </div>
         ) : !run ? (
           <p className="text-xs text-gray-400">{t('taskDetails.evidence.empty', { defaultValue: 'No evidence recorded yet.' })}</p>
@@ -204,13 +185,9 @@ export default function TaskDetails() {
           title={<span role="alert">{t(message, { id: paramSprintId, taskId, sprintId: resolvedSprintId })}</span>}
           actions={<>
             {parsedTaskId !== null && resolvedSprintId !== null && isError && !sprintNotFound && (
-              <button type="button" onClick={() => refetch()} className="btn-tool border border-surface-700">
-                <RefreshCw size={13} aria-hidden="true" />{t('common.retry')}
-              </button>
+              <Button size="sm" icon={RefreshCw} onClick={() => refetch()}>{t('common.retry')}</Button>
             )}
-            <Link to={sprintNotFound ? '/sprints' : backTo} className="btn-tool border border-surface-700">
-              <ArrowLeft size={13} aria-hidden="true" /> {t('common.back')}
-            </Link>
+            <ButtonLink to={sprintNotFound ? '/sprints' : backTo} size="sm" icon={ArrowLeft}>{t('common.back')}</ButtonLink>
           </>} />
       </div>
     )
@@ -224,7 +201,6 @@ export default function TaskDetails() {
   const waitingFor = task.waiting_for ?? []
   const dependsOn = waitingFor.length > 0 ? waitingFor : task.depends_on ?? []
   const titles = new Map(Object.values(board?.columns ?? {}).flat().map(item => [item.id, item.title]))
-  const statusLook = STATUS_LOOK[task.status] ?? { icon: Circle, tone: 'neutral' as StatusTone }
 
   return (
     <div className="page-container">
@@ -241,15 +217,13 @@ export default function TaskDetails() {
                 { label: task.title },
               ]}
               title={task.title}
-              subtitle={
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <StatusBadge icon={statusLook.icon} tone={statusLook.tone} label={t(`kanban.status.${task.status}`, task.status)} />
-                  <StatusBadge icon={Flag} tone={PRIORITY_TONES[task.priority] ?? 'neutral'} label={t(`kanban.${task.priority}`, task.priority)} />
-                  {task.kind === 'acceptance_tests' && (
-                    <StatusBadge icon={ClipboardCheck} tone="brand" label={t('kanban.acceptanceTests')} />
-                  )}
-                </span>
-              }
+              meta={<>
+                <StatusLabel vocabulary="task" value={task.status} />
+                <StatusLabel vocabulary="priority" value={task.priority} />
+                {task.kind === 'acceptance_tests' && (
+                  <Badge tone="accent" icon={ClipboardCheck}>{t('kanban.acceptanceTests')}</Badge>
+                )}
+              </>}
             />
             {covers.length > 0 && specificationId !== null && (
               <p aria-label={t('specifications.taskCovers')} className="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
@@ -299,7 +273,7 @@ export default function TaskDetails() {
           <Panel>
             {task.description && (
               <div className="border-b border-surface-700 px-3 py-3">
-                <p className="text-meta mb-1.5 font-semibold uppercase tracking-wide">{t('generate.story')}</p>
+                <p className="mb-1.5 text-xs font-semibold text-fg-muted">{t('generate.story')}</p>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-200">{task.description}</p>
               </div>
             )}
@@ -310,22 +284,22 @@ export default function TaskDetails() {
             )}
             <dl className="grid grid-cols-2 divide-x divide-surface-700">
               <div className="px-3 py-2.5">
-                <dt className="text-meta mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
-                  <User size={11} aria-hidden="true" /> {t('kanban.assignee')}
+                <dt className="mb-0.5 flex items-center gap-1 text-xs font-semibold text-fg-muted">
+                  <User size={12} aria-hidden="true" /> {t('kanban.assignee')}
                 </dt>
                 <dd className="text-sm text-gray-100">{task.assignee || t('common.na')}</dd>
               </div>
               <div className="px-3 py-2.5">
-                <dt className="text-meta mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
-                  <Clock size={11} aria-hidden="true" /> {t('support.updated')}
+                <dt className="mb-0.5 flex items-center gap-1 text-xs font-semibold text-fg-muted">
+                  <Clock size={12} aria-hidden="true" /> {t('support.updated')}
                 </dt>
                 <dd className="text-sm tabular-nums text-gray-100">{formatDate(task.updated_at)}</dd>
               </div>
             </dl>
           </Panel>
 
-          <TaskComments task={task} />
           {companyId !== null && <TaskEvidence companyId={companyId} taskId={task.id} />}
+          <TaskComments task={task} />
           {companyId !== null && <Conversation companyId={companyId} taskId={task.id} />}
 
           {/* Comments */}

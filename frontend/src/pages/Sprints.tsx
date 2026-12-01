@@ -5,7 +5,8 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  Building2, CalendarDays, CircleAlert, CircleCheck, CircleDashed, CirclePause, CirclePlay, CircleX, GitMerge, Layers, RefreshCw, Split,
+  Building2, CalendarDays, CircleAlert, CircleCheck, CircleDashed, CirclePause, CirclePlay, CircleX, GitMerge, Layers, LineChart, Plus,
+  RefreshCw, Split,
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -26,7 +27,7 @@ import { RoutingRecord } from '../components/RoutingRecord'
 import { GateRefutations } from '../components/GateRefutations'
 import { MissingModuleMentions } from '../components/MissingModuleMentions'
 import { ConflictMetrics } from '../components/ConflictMetrics'
-import { CountPill, EmptyState, PageHeader, Panel, StatusBadge, type StatusTone } from '../components/ui'
+import { buttonClasses, Checkbox, CountPill, Disclosure, EmptyState, PageHeader, Panel, StatusBadge, type StatusTone } from '../components/ui'
 
 /** Each status as an icon, a word and a tone: never the colour alone. */
 const STATUS_LOOK: Record<string, { icon: LucideIcon; tone: StatusTone }> = {
@@ -50,9 +51,9 @@ function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint
   const shown = shownSprintStatus(sprint.status, sprint.integration_state)
   const look: { icon: LucideIcon; tone: StatusTone } = STATUS_LOOK[shown] ?? { icon: CircleDashed, tone: 'neutral' }
   return (
-    <li className="data-row grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_12rem_7rem] sm:items-center">
+    <li className="data-row grid gap-x-4 gap-y-2 lg:grid-cols-[minmax(0,1fr)_8rem_14rem_7rem_5rem] lg:items-center">
       <div className="min-w-0">
-        <Link to={sprintPath(sprint.id)} className="block truncate rounded-sm text-sm font-semibold text-gray-100 hover:text-brand-300">
+        <Link to={sprintPath(sprint.id)} className="block truncate rounded-sm text-sm font-semibold text-fg hover:text-accent">
           {sprint.sprint_name}
         </Link>
         {sprint.goal && <p className="mt-0.5 truncate text-xs text-gray-400">{sprint.goal}</p>}
@@ -117,10 +118,16 @@ export default function Sprints() {
         title={t('nav.sprints', { defaultValue: 'Sprints' })}
         subtitle={t('sprints.subtitle', { defaultValue: 'Every sprint of this company, active ones first.' })}
         actions={companyId !== null && (
-          <label className="flex h-8 items-center gap-2 rounded-md border border-surface-700 px-2.5 text-xs text-gray-300 hover:bg-surface-800">
-            <input type="checkbox" className="h-3.5 w-3.5 accent-brand-500" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} />
-            {t('sprintAdmin.showArchived', { defaultValue: 'Show archived sprints' })}
-          </label>
+          <>
+            <Checkbox className="items-center" checked={showArchived} onChange={e => setShowArchived(e.target.checked)}
+              label={t('sprintAdmin.showArchived', { defaultValue: 'Show archived sprints' })} />
+            {/* The page's one primary action, in its header (Vercel); with no sprint yet the empty state carries it. */}
+            {sprints.length > 0 && (
+              <a href="#plan-sprint" className={buttonClasses({ variant: 'primary' })}>
+                <Plus size={14} aria-hidden="true" />{t('sprints.planSprint', { defaultValue: 'Plan a sprint' })}
+              </a>
+            )}
+          </>
         )}
       />
 
@@ -149,12 +156,7 @@ export default function Sprints() {
           </>} />
       ) : (
         <>
-          <LearningTrend sprints={trend} benchCards={bench.data?.cards} />
-          <RoutingRecord companyId={companyId} />
-          <GateRefutations companyId={companyId} />
-          <MissingModuleMentions companyId={companyId} />
-          <ConflictMetrics companyId={companyId} />
-          <ManagerRecordCard companyId={companyId} />
+          {/* What people come here for first: the sprints. The analytics follow, closed until wanted. */}
           <Panel title={t('sprints.listTitle')}
             count={<CountPill count={sprints.length} label={t('sprints.count', { count: sprints.length })} />}>
             <ul className="data-list" aria-label={t('nav.sprints', { defaultValue: 'Sprints' })}>
@@ -163,6 +165,16 @@ export default function Sprints() {
               ))}
             </ul>
           </Panel>
+          <Disclosure icon={LineChart} summary={t('sprints.analyticsTitle')} description={t('sprints.analyticsHint')}>
+            <div className="space-y-6">
+              <LearningTrend sprints={trend} benchCards={bench.data?.cards} />
+              <RoutingRecord companyId={companyId} />
+              <GateRefutations companyId={companyId} />
+              <MissingModuleMentions companyId={companyId} />
+              <ConflictMetrics companyId={companyId} />
+              <ManagerRecordCard companyId={companyId} />
+            </div>
+          </Disclosure>
         </>
       )}
 

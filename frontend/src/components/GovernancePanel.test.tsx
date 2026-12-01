@@ -89,6 +89,14 @@ describe('GovernancePanel', () => {
     expect(screen.getByRole('heading', { name: 'Review' })).toBeInTheDocument()
   })
 
+  it('puts what waits for a person first and keeps the Manager policy closed below it', () => {
+    render(<MemoryRouter><GovernancePanel /></MemoryRouter>)
+    const blocked = screen.getByRole('heading', { name: /Tasks blocked until someone acts/ })
+    const policy = screen.getByRole('button', { name: /What the Manager agent may decide alone/ })
+    expect(policy).toHaveAttribute('aria-expanded', 'false')
+    expect(blocked.compareDocumentPosition(policy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it("shows the Reviewer agent's suggestion beside a run, and its record against the decisions", () => {
     mockedUseAgentRuns.mockReturnValue({
       data: {

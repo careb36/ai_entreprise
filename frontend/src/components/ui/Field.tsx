@@ -37,7 +37,7 @@ export function Field({ label, hint, error, required = false, children, classNam
   return (
     <Context.Provider value={{ id, describedBy, invalid: Boolean(error), required }}>
       <div className={`${inline ? 'flex flex-wrap items-center gap-x-2 gap-y-1' : 'space-y-1.5'} ${className}`.trim()}>
-        <label htmlFor={id} className="block whitespace-nowrap text-sm font-medium text-fg">
+        <label htmlFor={id} className={`block text-sm font-medium text-fg ${inline ? 'whitespace-nowrap' : 'break-words'}`}>
           {label}
           {required && <span aria-hidden="true" className="ml-0.5 text-danger">*</span>}
         </label>
@@ -49,9 +49,14 @@ export function Field({ label, hint, error, required = false, children, classNam
   )
 }
 
-const CONTROL = 'w-full rounded-md border bg-surface-raised text-fg placeholder:text-fg-subtle transition-colors '
+const CONTROL = 'rounded-md border bg-surface-raised text-fg placeholder:text-fg-subtle transition-colors '
   + 'motion-reduce:transition-none focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-50'
 const SIZES = { sm: 'h-7 px-2 text-xs', md: 'h-8 px-2.5 text-base', lg: 'h-10 px-3 text-base' } as const
+
+/** Full width unless the caller gives a width of its own (`w-56`, `w-auto`). */
+function width(className: string) {
+  return /(^|\s)w-/.test(className) ? '' : 'w-full'
+}
 
 function controlState(invalid: boolean) {
   return invalid ? 'border-danger focus:border-danger focus:ring-danger' : 'border-border-strong focus:border-focus focus:ring-focus'
@@ -75,7 +80,7 @@ type ControlSize = keyof typeof SIZES
 export const Input = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & { size?: ControlSize }>(
   function Input({ size = 'md', className = '', ...props }, ref) {
     const { invalid, ...wiring } = useField(props)
-    return <input ref={ref} {...props} {...wiring} className={`${CONTROL} ${SIZES[size]} ${controlState(invalid)} ${className}`.trim()} />
+    return <input ref={ref} {...props} {...wiring} className={`${CONTROL} ${width(className)} ${SIZES[size]} ${controlState(invalid)} ${className}`.trim()} />
   },
 )
 
@@ -85,7 +90,7 @@ export const Select = forwardRef<HTMLSelectElement, Omit<SelectHTMLAttributes<HT
     const { invalid, ...wiring } = useField(props)
     return (
       <select ref={ref} {...props} {...wiring}
-        className={`${CONTROL} ${SIZES[size]} ${controlState(invalid)} cursor-pointer appearance-none pr-8 ui-select-chevron ${className}`.trim()}>
+        className={`${CONTROL} ${width(className)} ${SIZES[size]} ${controlState(invalid)} cursor-pointer appearance-none pr-8 ui-select-chevron ${className}`.trim()}>
         {children}
       </select>
     )
@@ -97,7 +102,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   function Textarea({ className = '', rows = 3, ...props }, ref) {
     const { invalid, ...wiring } = useField(props)
     return <textarea ref={ref} rows={rows} {...props} {...wiring}
-      className={`${CONTROL} px-2.5 py-2 text-base leading-relaxed ${controlState(invalid)} ${className}`.trim()} />
+      className={`${CONTROL} ${width(className)} px-2.5 py-2 text-base leading-relaxed ${controlState(invalid)} ${className}`.trim()} />
   },
 )
 

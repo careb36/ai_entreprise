@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { LayoutGrid, List, Save } from 'lucide-react'
+import { LayoutGrid, List, Save, type LucideIcon } from 'lucide-react'
 import KanbanBoard from './KanbanBoard'
 import { TaskFilterBuilder } from './TaskFilterBuilder'
 import { TaskListView } from './TaskListView'
 import { useFilteredTasks, useSaveView, useSavedViews } from '../hooks/useTaskViews'
 import { errorDetail, type SavedView, type ViewAccess, type ViewLayout } from '../services/api'
 import { DEFAULT_COLUMNS, filterToRows, rowsToFilter, type FilterJoin, type FilterRow } from '../lib/taskFilters'
+import { Button, Disclosure, Field, Input, SegmentedFilter, Select } from './ui'
 
-const LAYOUTS: { value: ViewLayout; Icon: typeof List; labelKey: string }[] = [
+const LAYOUTS: { value: ViewLayout; Icon: LucideIcon; labelKey: string }[] = [
   { value: 'board', Icon: LayoutGrid, labelKey: 'taskViews.layoutBoard' },
   { value: 'list', Icon: List, labelKey: 'taskViews.layoutList' },
 ]
@@ -86,60 +87,54 @@ export function SprintTaskViews({ sprintId, companyId }: { sprintId: number; com
 
   return (
     <div className="flex h-full flex-col">
-      <div className="space-y-2 border-b border-surface-700 px-4 py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label={t('taskViews.layout')} className="flex gap-1">
-            {LAYOUTS.map(({ value, Icon, labelKey }) => (
-              <button key={value} type="button" aria-pressed={layout === value} onClick={() => setLayout(value)}
-                className={`btn-ghost btn-sm inline-flex items-center gap-1 ${layout === value ? 'text-brand-300' : ''}`}>
-                <Icon size={12} aria-hidden="true" />{t(labelKey)}
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-1.5 text-xs text-gray-400">
-            {t('taskViews.savedView')}
-            <select className="select text-xs py-1" value={view ? String(view.id) : ''} onChange={e => choose(e.target.value)}>
+      <div className="space-y-2 border-b border-border px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <SegmentedFilter label={t('taskViews.layout')} value={layout} onChange={setLayout}
+            options={LAYOUTS.map(({ value, Icon, labelKey }) => ({ value, label: t(labelKey), icon: Icon }))} />
+          <Field inline label={t('taskViews.savedView')}>
+            <Select size="sm" className="w-auto min-w-[10rem]" value={view ? String(view.id) : ''} onChange={e => choose(e.target.value)}>
               <option value="">{t('taskViews.noView')}</option>
               {(views.data?.views ?? []).map(v => (
                 <option key={v.id} value={v.id} disabled={!v.valid}>
                   {v.name}{v.access === 'company' ? ` · ${t('taskViews.access.company')}` : ''}{v.locked ? ` · ${t('taskViews.locked')}` : ''}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
+          <TaskFilterBuilder rows={rows} join={join} onChange={(next, nextJoin) => { setRows(next); setJoin(nextJoin) }} />
           {query && tasks.data && (
-            <span className="text-xs text-fg-subtle" role="status">{t('taskViews.count', { count: tasks.data.count })}</span>
+            <span className="text-xs text-fg-muted" role="status">{t('taskViews.count', { count: tasks.data.count })}</span>
           )}
         </div>
-        {view && !view.valid && <p role="alert" className="text-xs text-red-300">{t('taskViews.invalidView')}</p>}
+        {view && !view.valid && <p role="alert" className="text-xs text-danger">{t('taskViews.invalidView')}</p>}
         {nested && <p className="text-xs text-fg-subtle">{t('taskViews.nestedView')}</p>}
-        <TaskFilterBuilder rows={rows} join={join} onChange={(next, nextJoin) => { setRows(next); setJoin(nextJoin) }} />
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-gray-400">
-            {t('taskViews.viewName')}
-            <input className="input text-xs py-1 w-44" value={name} maxLength={120} onChange={e => setName(e.target.value)} />
-          </label>
-          <label className="flex items-center gap-1.5 text-xs text-gray-400">
-            {t('taskViews.accessLabel')}
-            <select className="select text-xs py-1" value={access} onChange={e => setAccess(e.target.value as ViewAccess)}>
-              <option value="private">{t('taskViews.access.private')}</option>
-              <option value="company" disabled={!canShare}>{t('taskViews.access.company')}</option>
-            </select>
-          </label>
-          <button type="button" className="btn-ghost btn-sm inline-flex items-center gap-1"
-            disabled={!name.trim() || companyId === null || save.isPending} onClick={saveView}>
-            <Save size={12} aria-hidden="true" />{t('taskViews.save')}
-          </button>
-        </div>
+        {/* Saving a view is occasional: closed until wanted, so the board starts right under the filters. */}
+        <Disclosure variant="inline" icon={Save} summary={t('taskViews.saveAs')}>
+          <div className="flex flex-wrap items-end gap-3 pl-6">
+            <Field label={t('taskViews.viewName')}>
+              <Input size="sm" className="w-56" value={name} maxLength={120} onChange={e => setName(e.target.value)} />
+            </Field>
+            <Field label={t('taskViews.accessLabel')}>
+              <Select size="sm" className="w-auto" value={access} onChange={e => setAccess(e.target.value as ViewAccess)}>
+                <option value="private">{t('taskViews.access.private')}</option>
+                <option value="company" disabled={!canShare}>{t('taskViews.access.company')}</option>
+              </Select>
+            </Field>
+            <Button size="sm" variant="primary" icon={Save} loading={save.isPending}
+              disabled={!name.trim() || companyId === null} onClick={saveView}>
+              {t('taskViews.save')}
+            </Button>
+          </div>
+        </Disclosure>
         {notice && (
-          <p role={notice.error ? 'alert' : 'status'} className={`text-xs ${notice.error ? 'text-red-300' : 'text-brand-200'}`}>{notice.text}</p>
+          <p role={notice.error ? 'alert' : 'status'} className={`text-xs ${notice.error ? 'text-danger' : 'text-success'}`}>{notice.text}</p>
         )}
       </div>
       <div className="min-h-0 flex-1">
         {!query ? (
           <KanbanBoard sprintId={String(sprintId)} />
         ) : tasks.isError ? (
-          <p role="alert" className="p-4 text-base text-red-300">{errorDetail(tasks.error)}</p>
+          <p role="alert" className="p-4 text-base text-danger">{errorDetail(tasks.error)}</p>
         ) : tasks.data ? (
           <TaskListView tasks={tasks.data.tasks} columns={view?.visible_columns ?? [...DEFAULT_COLUMNS]}
             layout={layout} groupBy={layout === 'list' ? view?.group_by ?? null : null} sprintId={sprintId} />

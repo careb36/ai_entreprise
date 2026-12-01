@@ -198,7 +198,8 @@
       "error": "Con error",
       "waiting": "En espera",
       "idle": "Sin actividad"
-    }
+    },
+    "sprintNotRunning": "El sprint no está en marcha"
   },
   "companyNew": {
     "title": "Inicializar Fábrica",
@@ -1041,7 +1042,8 @@
     "dayTokens": "{{date}}: {{tokens}} tokens",
     "quotaUnits": "Unidades de negocio",
     "quotaUnitCount_one": "{{count}} unidad de negocio",
-    "quotaUnitCount_other": "{{count}} unidades de negocio"
+    "quotaUnitCount_other": "{{count}} unidades de negocio",
+    "policySummary": "La política del agente Manager: qué decisiones toma por su cuenta. Cada regla está apagada hasta que la marques."
   },
   "evidence": {
     "title": "Evidencia",
@@ -1139,7 +1141,9 @@
       "all": "Todas"
     },
     "claimedHint": "Lo que el productor informó sobre su propia ejecución: una afirmación, no una comprobación.",
-    "observedHint": "Lo que el Verificador observó por sí mismo, a partir de lo que entregó la ejecución."
+    "observedHint": "Lo que el Verificador observó por sí mismo, a partir de lo que entregó la ejecución.",
+    "chooseDecision": "Elegí una decisión…",
+    "decisionRequired": "Elegí si aprobás o rechazás esta corrida."
   },
   "analytics": {
     "title": "Analíticas",
@@ -1548,7 +1552,9 @@
     "ofTotal": "{{done}} de {{total}}",
     "secondAttemptsSplit": "Con la consigna del ScrumMaster: {{briefedDone}} de {{briefed}} · sin ella: {{unbriefedDone}} de {{unbriefed}}",
     "architectAdviceTitle": "Tareas completadas con el brief del Architect",
-    "architectAdviceSplit": "{{rework}} pedidos de retrabajo por tarea después del brief · sin él: {{done}} de {{total}} completadas, {{reworkOther}} por tarea"
+    "architectAdviceSplit": "{{rework}} pedidos de retrabajo por tarea después del brief · sin él: {{done}} de {{total}} completadas, {{reworkOther}} por tarea",
+    "analyticsTitle": "Cómo aprende la empresa",
+    "analyticsHint": "Segundos intentos, el modelo por dificultad, las refutaciones del control de calidad, los módulos faltantes, los conflictos y el historial del agente Manager."
   },
   "projectFolder": {
     "label": "Carpeta del proyecto",
@@ -4433,7 +4439,8 @@
     "viewName": "Nombre de la vista",
     "save": "Guardar vista",
     "saved": "Vista «{{name}}» guardada.",
-    "loading": "Cargando tareas…"
+    "loading": "Cargando tareas…",
+    "saveAs": "Guardar como vista"
   },
   "integrationReview": {
     "title": "La revisión de una persona de esta integración",
