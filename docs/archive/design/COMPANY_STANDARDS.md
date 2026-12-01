@@ -6,9 +6,15 @@ Status: decided (§12, 2026-11-19, PR #746); in implementation under issue
 the dry run, the four-eyes Owner activation, `change_standards` in
 `ALWAYS_ESCALATE` (slice 2), the evaluation of the in-backend kinds used by
 the dry run, and the time-boxed exceptions (decision 1) with the access
-review. The Verifier's check, `command` standards on deliveries, the
-measurement and revert proposals, the every-delivery migration, the
-ScrumMaster's drafts and the page come next (slices 3 to 7). · Part of issue #555 (finding F8, "there are no per-company
+review. The second delivers slices 3 and 4: the Verifier's
+`company_standards` check and the gate's reason, the version pinned per task
+(migration `0066`), the prompt section, `command` standards run in the
+delivery's sandbox, the guards hashed again at delivery (an edited guard is
+`unverifiable` and holds the delivery), the hold on a delivery that edits the
+file or a guard, and the exceptions in force applied. The measurement and
+revert proposals (decision 2), the every-delivery migration (decision 6),
+the ScrumMaster's drafts (decision 9), the board's count of findings
+(decision 10), the page and the self-import come next (slices 5 to 7). · Part of issue #555 (finding F8, "there are no per-company
 standards to import") · SDL practice 3: the threat model is §10, written with
 the `threat-model` skill.
 

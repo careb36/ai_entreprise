@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/sprint_notes`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`.
+- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/sprint_notes`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`.
 
 ## How it works
 
@@ -324,6 +324,23 @@ instead, stays readable by id, and an Owner may unarchive it.
   against the merge base, the fragment at that commit and the cited and
   changed files at the merge base (`workspace.git.read_at`, sha256 computed
   here), and the issue the sprint's objective names.
+- `company_standards_delivery.py` (issue #700, part 2): a task pins the
+  company's standards version in force when it starts (its first prompt,
+  else its first delivery; `backlog_items.company_standard_set_id`, migration
+  0066) and every re-attempt keeps it. The prompt gets the pinned set's
+  standards that bind the role under "Company standards", after the
+  catalogue and before the procedures. After a delivery it records
+  `evidence["company_standards"]` for the Verifier: each guard of the set
+  re-hashed here from the bytes the daemon read at the delivery's commit
+  (`workspace.git.read_at`; without a commit, the activated files with the
+  delivery's writes laid over them, a written file hashed from the content
+  the backend sent when the daemon read the same bytes back), the bytes a
+  `forbid_pattern` or `max_lines` standard needs that the backend cannot
+  confirm itself, and each applicable `command` standard run in its folder
+  in the delivery's sandbox (`delivery_commands`). A command never runs when
+  one of its guards changed or could not be re-hashed, outside `container`
+  or `bwrap`, with the delivery tests off or when the files were not
+  written; `not_run` says why.
 - `worker/changelog_prompt`: a task whose title or description names the
   changelog or a fragment gets the `changelog_diff` prompt section: describe
   only what the diff shows, calling `workspace__git` `changed` and `diff`

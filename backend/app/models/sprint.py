@@ -126,6 +126,12 @@ class BacklogItem(SQLModel, table=True):
     # ``acceptance_tests`` for the QA task that writes the acceptance tests of a
     # requirement before its implementation (``services.evidence.acceptance``); else None.
     kind: str | None = None
+    # The company standards set version this task is judged by, pinned when
+    # it starts and kept by every re-attempt (issue #700,
+    # ``services/loop/company_standards_delivery.py``); None: none in force then.
+    company_standard_set_id: int | None = Field(
+        default=None, foreign_key="company_standard_sets.id"
+    )
     created_at: datetime | None = Field(default_factory=_utcnow)
     updated_at: datetime | None = Field(default_factory=_utcnow)
 

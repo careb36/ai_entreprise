@@ -84,6 +84,18 @@ def in_force(session: Session, company_id: int | None) -> CompanyStandardSet | N
     ).first()
 
 
+def by_id(
+    session: Session, company_id: int | None, set_id: int | None
+) -> CompanyStandardSet | None:
+    """The version *set_id* of the company's sets, whatever its status: a
+    task keeps the version it pinned (issue #700, §3.2). None when absent or
+    another company's."""
+    if company_id is None or set_id is None:
+        return None
+    row = session.get(CompanyStandardSet, set_id)
+    return row if row is not None and row.company_id == company_id else None
+
+
 def versions(
     session: Session, company_id: int, limit: int = 50
 ) -> list[CompanyStandardSet]:

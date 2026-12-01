@@ -197,6 +197,20 @@ id, anywhere, is refused whole.
   alone, flagged in the access review). It lapses on its own and is listed in
   the access review, where it can be ended.
 
-The Verifier's `company_standards` check, which judges each delivery against
-the set in force beside the catalogue's `standards` check, comes with the
-next pull request of issue #700.
+- **On every delivery.** A task pins the version in force when it starts and
+  keeps it through every re-attempt; its prompt lists the pinned standards
+  that bind the role, under "Company standards". The Verifier's
+  `company_standards` check judges each delivery against that version, beside
+  the catalogue's `standards` check: a blocking standard that fails sends the
+  task back (`company standard violated`, with the ids); one that cannot be
+  judged leaves the delivery unverifiable, never verified. `command`
+  standards run in the delivery's sandbox (`container` or `bwrap` only), and
+  their guards are hashed again by the platform: a guard the delivery changed
+  makes its standard unverifiable and holds the delivery for a person, as does
+  a delivery that edits the standards file itself. A failure an exception in
+  force covers stays visible, marked excepted, and does not block.
+
+Measuring a version and proposing its revert, the ScrumMaster's proposals,
+the board's count of standard findings, moving the every-delivery commands
+into standards and the Procedures page come in later pull requests of issue
+#700.

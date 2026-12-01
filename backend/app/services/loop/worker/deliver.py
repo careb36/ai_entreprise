@@ -30,6 +30,7 @@ from services.evidence.verification import evaluate_workspace_writes
 from services.loop import (
     branch_overlap,
     changelog_observe,
+    company_standards_delivery,
     delivery_autofix,
     delivery_checks,
     docs_checks,
@@ -305,6 +306,15 @@ async def _on_delivery_result(nats_client: NATSClient, data: dict[str, Any]) -> 
         await _run_delivery_tests(nats_client, {"id": sprint_id}, evidence, engine)
     else:
         _record_tests_not_run(evidence, written)
+    await company_standards_delivery.observe(
+        nats_client,
+        engine,
+        {"id": sprint_id, "company_id": company_id},
+        item_id,
+        evidence,
+        [{"path": p} for p in files],
+        written,
+    )
 
     recorded = await asyncio.to_thread(record._reverify_run, run_id, evidence)
     comment = _delivery_comment([{"path": p} for p in files], evidence, recorded)
@@ -481,6 +491,16 @@ async def _deliver_artifacts(
             await _run_delivery_tests(nats_client, sprint, evidence, engine)
         else:
             _record_tests_not_run(evidence, written)
+        # The task's pinned company standards: guards, bytes, commands (#700).
+        await company_standards_delivery.observe(
+            nats_client,
+            engine,
+            sprint,
+            item["id"],
+            evidence,
+            targets + deleted,
+            written,
+        )
 
     await _observe_dependencies(evidence, targets)
     # A changelog fragment against the task's diff (``changelog_observe``).

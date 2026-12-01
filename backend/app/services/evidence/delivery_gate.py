@@ -22,6 +22,7 @@ from services.evidence import (
     app_check,
     changelog_diff,
     command_runs,
+    company_standards_check,
     criteria_tests,
     doc_build,
     doc_links,
@@ -35,6 +36,7 @@ from services.evidence import (
 _TASK_WORKER = "le-fabrique-task-worker"
 DELIVERY_QUEUED = "delivery queued"
 TESTS_LOST = "tests lost in a whole-file rewrite"
+COMPANY_STANDARD_VIOLATED = "company standard violated"
 
 
 # The checks whose refutation sends a delivery back, and the problem named.
@@ -44,6 +46,8 @@ _GATE_PROBLEMS = {
     criteria_tests.CHECK_CRITERIA: "acceptance tests failed",
     criteria_tests.CHECK_UNTOUCHED: "acceptance test edited",
     standards.CHECK_NAME: "standards violated",
+    # A blocking company standard failed (issue #700): the failing ids.
+    company_standards_check.CHECK_NAME: COMPANY_STANDARD_VIOLATED,
     "secops": "security scan failed",
     "grounded": "invented dependency or import",
     app_check.CHECK_INSTALL: "dependency install failed",
@@ -81,6 +85,7 @@ CODE_PROBLEMS = frozenset(
         "security probe refuted",
         "required command failed",
         "metric outside its declared threshold",
+        COMPANY_STANDARD_VIOLATED,
     }
 )
 
