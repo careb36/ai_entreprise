@@ -855,6 +855,9 @@
       "test_documentation_router.py": [
         "loop"
       ],
+      "test_documentation_template_router.py": [
+        "planning"
+      ],
       "test_duplicate_detection.py": [
         "loop"
       ],
@@ -1236,6 +1239,9 @@
         "planning"
       ],
       "test_project_docs_status.py": [
+        "planning"
+      ],
+      "test_project_docs_template.py": [
         "planning"
       ],
       "test_project_docs_transition.py": [

@@ -16,6 +16,12 @@ escaped, no markup from a record) and lets WeasyPrint lay it out.
   WeasyPrint variant declares one standard only. No page header or footer:
   WeasyPrint leaves margin-box text outside the structure tree, which PDF/UA-1
   does not allow.
+- **An organisation's template** (``doc_template``) sets the page size and
+  margins, the font (an embedded DejaVu family) and its size, the colour of
+  headings and table header rows, the organisation on the cover and each
+  document's reference in the contents. Its page header and footer are not
+  drawn, for the reason above; ``TEMPLATE_NOT_APPLIED`` names them, and the
+  export's manifest says so.
 - **Reproducible**: the dates are the pack's compile time; the table-header
   ids WeasyPrint draws from memory addresses are renumbered in document order
   (``_finish``), and the file identifier is the hash of the content.
@@ -35,10 +41,15 @@ import threading
 from datetime import UTC, datetime
 from typing import Any
 
+from services.planning.project_docs import doc_template
 from services.planning.project_docs import export_markdown as md
 
 RENDERER = "WeasyPrint"
 VARIANT = "pdf/a-3b"
+# WeasyPrint 70 keeps margin-box text out of the structure tree (it would be
+# an Artifact only in PDF 2.0), which PDF/UA-1 refuses: no running header or
+# footer in the PDF.
+TEMPLATE_NOT_APPLIED: tuple[str, ...] = ("header", "footer")
 
 _RENDER_LOCK = threading.Lock()
 _import_error: str | None = None
@@ -180,8 +191,36 @@ def _blocks(blocks: list[md.Block], mermaid_label: str) -> str:
     return "".join(out)
 
 
+def template_css(template: dict[str, Any]) -> str:
+    """The template's page, font and colours as CSS, after ``CSS``.
+
+    Every value is one ``doc_template.normalize`` checked: a size from its
+    list, whole millimetres, a font from ``FONTS``, ``#RRGGBB`` colours.
+    """
+    width, height = doc_template.PAGE_SIZES[template["page_size"]]
+    m = template["margins_mm"]
+    font = template["font_family"]
+    fallback = "serif" if "Serif" in font else "sans-serif"
+    return (
+        f"@page {{ size: {width:g}mm {height:g}mm; "
+        f"margin: {m['top']}mm {m['right']}mm {m['bottom']}mm {m['left']}mm; }}\n"
+        f'html {{ font-family: "{font}", {fallback}; '
+        f"font-size: {template['font_size_pt']:g}pt; }}\n"
+        f"h1, h2, h3, h4, h5, h6 {{ color: {template['heading_colour']}; }}\n"
+        f"th {{ background: {template['table_header_colour']}; }}\n"
+        ".cover .organisation { font-size: 13pt; font-weight: bold; }\n"
+    )
+
+
 def html_of(source: Any) -> str:
     """The pack (``export.Source``) as the HTML WeasyPrint lays out."""
+    template = source.template
+    style = CSS + (template_css(template) if template else "")
+    organisation = (
+        f'<p class="organisation">{_e(template["organisation"])}</p>'
+        if template
+        else ""
+    )
     cover = "".join(
         f'<p><strong>{_e(label)}:</strong> <span class="value">{_e(value)}</span></p>'
         for label, value in source.cover
@@ -197,8 +236,8 @@ def html_of(source: Any) -> str:
         '<meta name="author" content="La Fabrique">'
         f'<meta name="dcterms.created" content="{_e(source.compiled_at)}">'
         f'<meta name="dcterms.modified" content="{_e(source.compiled_at)}">'
-        f"<style>{CSS}</style></head><body>"
-        f'<section class="cover"><h1>{_e(source.title)}</h1>{cover}'
+        f"<style>{style}</style></head><body>"
+        f'<section class="cover">{organisation}<h1>{_e(source.title)}</h1>{cover}'
         f"<p>{_e(source.note)}</p><h2>{_e(source.contents_heading)}</h2>"
         f"<ul>{contents}</ul></section>{documents}</body></html>"
     )
