@@ -5,8 +5,9 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, Hourglass, MessageSquare } from 'lucide-react'
 import type { AgentRunListItem, BacklogItem } from '../../services/api'
-import { MOVE_TARGETS, adjacentStatus, needsPerson, relativeTime, type BoardStatus } from '../../lib/kanban'
+import { adjacentStatus, needsPerson, relativeTime, type BoardStatus } from '../../lib/kanban'
 import type { BoardDensity } from '../../hooks/useBoardPreferences'
+import { CardMenu } from './CardMenu'
 import { ObservedSignals, ReportedSignals } from './CardSignals'
 import { HoldBadge } from './HoldBadge'
 import { RoleAvatar } from './RoleAvatar'
@@ -60,7 +61,7 @@ export function TaskCard({
   const role = item.assignee ? t(`teamRoles.${item.assignee}`, { defaultValue: item.assignee }) : null
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (!event.altKey || updating || (event.target as HTMLElement).tagName === 'SELECT') return
+    if (!event.altKey || updating) return
     const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
     if (!step) return
     event.preventDefault()
@@ -101,6 +102,8 @@ export function TaskCard({
           {item.title}
         </Link>
         <span className="flex-shrink-0 pt-px text-xs tabular-nums text-fg-subtle">#{item.id}</span>
+        <CardMenu taskId={item.id} title={item.title} status={item.status as BoardStatus} disabled={updating}
+          onMove={status => onStatusChange(item.id, status)} />
       </div>
 
       <div className={`space-y-1.5 ${compact ? 'mt-1.5' : 'mt-2'} pl-5`}>
@@ -150,19 +153,6 @@ export function TaskCard({
         </span>
       </div>
 
-      {!compact && (
-        <select
-          value={item.status}
-          disabled={updating}
-          onChange={e => onStatusChange(item.id, e.target.value as BoardStatus)}
-          className="select mt-2 h-7 w-full border-surface-700 bg-surface-900/60 py-0 text-xs text-gray-300 disabled:opacity-50"
-          aria-label={t('kanban.changeStatus')}
-        >
-          {(item.status === 'discarded' ? [...MOVE_TARGETS, item.status] : MOVE_TARGETS).map(s => (
-            <option key={s} value={s}>{t(`kanban.status.${s}`, s)}</option>
-          ))}
-        </select>
-      )}
       {!compact && actions}
     </article>
   )

@@ -6,6 +6,8 @@ import { useAgentMessages } from '../hooks/useQueries'
 import { MESSAGE_KINDS, type AgentMessage, type MessageKind } from '../services/api'
 import { SkeletonBlock } from './Skeleton'
 import { MarkdownText } from './MarkdownText'
+import { commentAuthor } from '../lib/commentAuthor'
+import { notesNotInMessages, type ThreadComment } from '../lib/threadNotes'
 
 const KIND_STYLES: Record<MessageKind, string> = {
   question: 'border-sky-700/60 text-sky-300',
@@ -26,13 +28,19 @@ const REFRESH_MS = 10_000
  * order. Messages are what roles said (claims); the evidence pages show what
  * was verified.
  */
-export function Conversation({ companyId, sprintId, taskId, live = false }: {
+export function Conversation({ companyId, sprintId, taskId, live = false, comments }: {
   companyId: number
   sprintId?: number
   taskId?: number
   live?: boolean
+  /**
+   * A task's board comments: the ones no message already says (a system
+   * note, a carry-over) join the thread in time order, so the task page has
+   * one conversation instead of a Conversation and a Timeline that repeat it.
+   */
+  comments?: ThreadComment[]
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [kind, setKind] = useState<MessageKind | ''>('')
   const query = useAgentMessages(
     companyId,
@@ -45,6 +53,12 @@ export function Conversation({ companyId, sprintId, taskId, live = false }: {
   )
   const messages = query.data?.messages ?? []
   const perTask = taskId !== undefined
+  // A kind filter shows messages of that kind only, never the notes.
+  const notes = comments && !kind ? notesNotInMessages(comments, messages.map(message => message.body)) : []
+  const entries: Entry[] = [
+    ...messages.map(message => ({ type: 'message' as const, at: message.created_at ?? '', message })),
+    ...notes.map(note => ({ type: 'note' as const, at: note.created_at, note })),
+  ].sort((a, b) => a.at.localeCompare(b.at))
 
   return (
     <section aria-labelledby={perTask ? 'task-conversation-title' : 'conversation-title'} className="space-y-3">
@@ -80,7 +94,7 @@ export function Conversation({ companyId, sprintId, taskId, live = false }: {
           <span>{t('conversation.error', { defaultValue: 'Could not load the conversation.' })}</span>
           <button type="button" onClick={() => query.refetch()} className="underline">{t('common.retry')}</button>
         </div>
-      ) : messages.length === 0 ? (
+      ) : entries.length === 0 ? (
         <p className="text-base text-gray-400">
           {kind
             ? t('conversation.emptyKind', { defaultValue: 'No messages of this kind yet.' })
@@ -88,17 +102,38 @@ export function Conversation({ companyId, sprintId, taskId, live = false }: {
         </p>
       ) : (
         <ol className="space-y-2">
-          {messages.map(message => (
-            <MessageItem key={message.id} message={message} showTask={!perTask} />
-          ))}
+          {entries.map((entry, index) => entry.type === 'message'
+            ? <MessageItem key={`m-${entry.message.id}`} message={entry.message} showTask={!perTask} />
+            : <NoteItem key={`n-${index}`} note={entry.note} language={i18n.language} />)}
         </ol>
       )}
     </section>
   )
 }
 
-function MessageItem({ message, showTask }: { message: AgentMessage; showTask: boolean }) {
+type Entry =
+  | { type: 'message'; at: string; message: AgentMessage }
+  | { type: 'note'; at: string; note: ThreadComment }
+
+/** A board comment no message repeats: who wrote it, when, and the text. */
+function NoteItem({ note, language }: { note: ThreadComment; language: string }) {
   const { t } = useTranslation()
+  return (
+    <li className="panel border-dashed p-3">
+      <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        <span className="font-semibold text-fg">{commentAuthor(note, t)}</span>
+        <span className="rounded-full border border-border-strong px-2 py-0.5 text-xs font-semibold text-fg-muted">
+          {t('conversation.note')}
+        </span>
+        <time dateTime={note.created_at} className="ml-auto text-fg-muted">{new Date(note.created_at).toLocaleString(language)}</time>
+      </div>
+      <p className="whitespace-pre-wrap break-words text-base text-fg">{note.text}</p>
+    </li>
+  )
+}
+
+function MessageItem({ message, showTask }: { message: AgentMessage; showTask: boolean }) {
+  const { t, i18n } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const long = message.body.length > LONG_BODY
   const body = long && !expanded ? `${message.body.slice(0, LONG_BODY)}…` : message.body
@@ -116,7 +151,7 @@ function MessageItem({ message, showTask }: { message: AgentMessage; showTask: b
         </span>
         {message.created_at && (
           <time dateTime={message.created_at} className="ml-auto text-gray-400">
-            {new Date(message.created_at).toLocaleString()}
+            {new Date(message.created_at).toLocaleString(i18n.language)}
           </time>
         )}
       </div>

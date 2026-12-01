@@ -25,6 +25,7 @@ import { useAgentStore } from '../store/agentStore'
 import { useSprintBoard, useAnalyticsSummary, useQuotas } from '../hooks/useQueries'
 import { QuickLaunch, ROLE_DISPLAY, SCOPE_META } from '../components/QuickLaunch'
 import { SprintHealthChart } from '../components/SprintHealthChart'
+import { readHealth, type HealthState } from '../lib/sprintHealth'
 import { CountPill, EmptyState, Panel, SprintStatusBadge, StatusBadge } from '../components/ui'
 
 // The number of KPI cards the strip renders; its 2xl column count is kept equal
@@ -40,19 +41,24 @@ const KPI_TONES = {
 }
 
 /** One figure of the KPI strip: a label, the number in tabular figures, and a line saying what it means. */
+/** The health's words in a KPI card, short enough for its one line (the chart says them in full). */
+const KPI_HEALTH_KEY: Record<HealthState, string> = { noTasks: 'noTasks', blocked: 'blockedShort', nothingDone: 'nothingDone', onTrack: 'onTrackShort' }
+
 function KpiCard({
-  icon: Icon, label, value, sub, accent = false, warn = false,
+  icon: Icon, label, value, sub, title, accent = false, warn = false,
 }: {
   icon: typeof Activity
   label: string
   value: string | number
   sub?: string
+  /** What the figure is made of, on hover. */
+  title?: string
   accent?: boolean
   warn?: boolean
 }) {
   const tone = KPI_TONES[warn ? 'warn' : accent ? 'accent' : 'neutral']
   return (
-    <div className={`panel px-3 py-2.5 ${warn ? 'border-amber-700/50' : ''}`}>
+    <div title={title} className={`panel px-3 py-2.5 ${warn ? 'border-amber-700/50' : ''}`}>
       <p className="text-meta flex items-center gap-1.5 font-medium">
         <Icon size={12} aria-hidden="true" className={`flex-shrink-0 ${tone.icon}`} />
         <span className="truncate">{label}</span>
@@ -221,7 +227,7 @@ function QuotaWidget({ companyId }: { companyId: number | null }) {
 
 export default function SprintOverview({ sprintId }: { sprintId: number | null }) {
   const { t } = useTranslation()
-  const { setActiveSprint, companyId, companyName } = useAppStore()
+  const { setActiveSprint, companyId } = useAppStore()
   const { data: board, isLoading: boardLoading } = useSprintBoard(sprintId)
   const { data: analytics } = useAnalyticsSummary(sprintId)
   const { data: quotaData } = useQuotas(companyId)
@@ -246,6 +252,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
   const inProg  = columns.in_progress?.length ?? 0
 
   const healthScore    = analytics?.health_score ?? null
+  const health         = readHealth({ total, done, blocked })
   const needsSplit     = sprint?.status === 'needs_split'
 
   // An agent works only while its sprint runs (docs/contexts/frontend.md, the
@@ -259,18 +266,8 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
     <div data-testid="dashboard" className="page-container min-w-0 space-y-4 px-0 pt-0 pb-0 sm:px-0 lg:px-0">
 
       {/* ── Overview header ───────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-gray-100">
-            {companyName ? `${companyName}` : t('dashboard.title', { defaultValue: 'La Fabrique' })}
-          </h2>
-          <p className="mt-0.5 text-xs text-gray-400">
-            {t('dashboard.commandCenter', { defaultValue: 'AI Sprint command center' })}
-            {sprint && (
-              <> · <span className="text-gray-300">{sprint.sprint_name}</span></>
-            )}
-          </p>
-        </div>
+      {/* The sprint page's header already names the sprint: no second title here. */}
+      <div className="flex justify-end empty:hidden">
         <QuotaWidget companyId={companyId} />
       </div>
 
@@ -320,11 +317,14 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
           icon={Zap}
           label={t('dashboard.healthScore', { defaultValue: 'Health Score' })}
           value={healthScore !== null ? `${healthScore}` : '—'}
+          // The words come from the board's counts, not from the number:
+          // half the tasks blocked still scores 80 (lib/sprintHealth.ts).
           sub={healthScore !== null
-            ? (healthScore >= 80 ? t('dashboard.sprintHealthy', { defaultValue: 'Sprint healthy' }) : t('dashboard.reviewNeeded', { defaultValue: 'Review needed' }))
+            ? t(`dashboard.health.${KPI_HEALTH_KEY[health.state]}`, { count: blocked, total })
             : t('dashboard.noHealthData', { defaultValue: 'No data yet' })}
-          accent={healthScore !== null && healthScore >= 80}
-          warn={healthScore !== null && healthScore < 60}
+          title={healthScore !== null ? t('dashboard.health.inputs', { blocked, total, done }) : undefined}
+          accent={healthScore !== null && health.tone === 'accent'}
+          warn={healthScore !== null && health.tone === 'warn'}
         />
       </div>
 

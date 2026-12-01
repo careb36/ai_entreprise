@@ -11,7 +11,7 @@ import {
 } from '../services/api'
 import { useAppStore } from '../store/useAppStore'
 import { copyText } from '../lib/copyText'
-import { AccessNotice, PageHeader, Panel, Spinner } from '../components/ui'
+import { AccessNotice, DateInput, PageHeader, Panel, Spinner } from '../components/ui'
 
 const INCLUSION_RULES: GitHubInclusionRule[] = ['all', 'bots_only', 'non_bots']
 const WEBHOOK_PATH = '/v1/integrations/github/webhook'
@@ -213,7 +213,7 @@ function BackfillForm({ companyId }: { companyId: number }) {
           <RepoFields owner={owner} repo={repo} onOwner={setOwner} onRepo={setRepo} />
           <label className="block">
             <span className="input-label">{t('github.since', { defaultValue: 'Updated since (optional)' })}</span>
-            <input type="date" value={since} onChange={e => setSince(e.target.value)} className="input w-auto tabular-nums" />
+            <DateInput className="w-40" value={since} onChange={setSince} />
           </label>
           {backfill.isError && (
             <div role="alert" className="alert-error items-center text-base">

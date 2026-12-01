@@ -60,6 +60,12 @@ function cardOf(title: string) {
   return screen.getByRole('link', { name: title }).closest('.card') as HTMLElement
 }
 
+/** Moves a card through its actions menu. */
+function moveCard(title: string, column: string) {
+  fireEvent.click(within(cardOf(title)).getByRole('button', { name: `Actions for ${title}` }))
+  fireEvent.click(within(cardOf(title)).getByRole('menuitem', { name: column }))
+}
+
 describe('Moves on the board', () => {
   const mutate = vi.fn()
 
@@ -82,8 +88,7 @@ describe('Moves on the board', () => {
   function moveToTodo(answer: Record<string, unknown>) {
     mutate.mockImplementation((_vars, options) => options?.onSuccess?.({ ...blocked, status: 'todo', ...answer }))
     renderBoard()
-    fireEvent.change(within(cardOf('Encrypt credentials')).getByRole('combobox', { name: 'Change status' }),
-      { target: { value: 'todo' } })
+    moveCard('Encrypt credentials', 'To Do')
     expect(mutate).toHaveBeenCalledWith({ itemId: 2, data: { status: 'todo' } }, expect.anything())
   }
 
@@ -105,8 +110,7 @@ describe('Moves on the board', () => {
   it('shows the refusal of an archived sprint', () => {
     mutate.mockImplementation((_vars, options) => options?.onError?.(new Error('The sprint is archived')))
     renderBoard()
-    fireEvent.change(within(cardOf('Encrypt credentials')).getByRole('combobox', { name: 'Change status' }),
-      { target: { value: 'todo' } })
+    moveCard('Encrypt credentials', 'To Do')
     expect(screen.getByRole('alert')).toHaveTextContent('The sprint is archived')
   })
 

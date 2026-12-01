@@ -103,4 +103,27 @@ describe('Conversation', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText(/No messages yet/)).toBeInTheDocument()
   })
+
+  it("joins a task's board comments that no message says, in time order, once each", async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, { messages: MESSAGES.slice(0, 2) })))
+    const comments = [
+      { author: 'System', text: 'Carried over from task 3 ("Sprint 1"), which was blocked.', created_at: '2026-10-18T09:00:00Z' },
+      // The worker wrote this one as the handoff message too, behind its marker.
+      { author: 'Dev', text: 'DELIVERED: Delivered "Login form" for review: 1 file(s) declared — src/login.py.', created_at: '2026-10-18T10:00:01Z' },
+      // A person's comment stays in the Comments panel.
+      { author: 'user', text: 'Looks fine to me.', created_at: '2026-10-18T10:02:00Z', by: 'Pat' },
+    ]
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter><Conversation companyId={4} taskId={31} comments={comments} /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const items = await screen.findAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[0]).toHaveTextContent('Carried over from task 3')
+    expect(items[0]).toHaveTextContent('Note')
+    expect(items[1]).toHaveTextContent('Delivered "Login form"')
+    expect(screen.queryByText(/DELIVERED:/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Looks fine to me.')).not.toBeInTheDocument()
+  })
 })

@@ -175,7 +175,9 @@ describe('Evidence detail', () => {
     const observedPanel = screen.getByRole('region', { name: i18n.t('evidence.observed') })
     expect(within(observedPanel).getByText('claims present but artifact is empty (0 bytes)')).toBeInTheDocument()
     expect(within(observedPanel).queryByText('Adds backend/app/crypto.py with Fernet encryption')).not.toBeInTheDocument()
-    expect(screen.getByText('artifact_nonempty')).toBeInTheDocument()
+    // A check reads in words, its name beside it as code.
+    expect(within(observedPanel).getByText('Delivery is not empty')).toBeInTheDocument()
+    expect(within(observedPanel).getByText('artifact_nonempty').tagName).toBe('CODE')
   })
 
   it("shows the run's tokens and cost, and the estimate apart", () => {
