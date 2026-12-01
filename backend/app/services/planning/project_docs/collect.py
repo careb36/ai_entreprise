@@ -6,27 +6,23 @@ data: who approved a document or wrote a draft is reduced to a role ("PO", "a
 person"), and people are counted by their company role, never named.
 
 Keys: ``project``, ``specification`` (the newest approved one), ``specifications``
-(every approved one, oldest first, with the ids of its versions: a pack documents
-them all, ``specs``), ``architecture`` (the company's current version; issue #329,
-F3), ``stack``, ``sprints`` (each with its ``tasks``), ``events`` (the task events
-the issue log, risk register and change log read), ``verifications`` (the Verifier's
-verdict and risk tier per delivery), ``history`` (every version of the
-specifications and architectures), ``roles``, ``members``, ``retrospectives``,
-``procedures``, ``integrations`` (with the commit each task was merged at),
-``wstg_observations`` (the WSTG items the Verifier's checks observed),
-``wstg_reviews`` (a person's recorded reviews, without the reviewer's name),
-``effort`` and ``costs`` (the backend's effort observation per task and each
-sprint's reported model usage, ``collect_status``), ``iteration_plans``, ``carries``
-and ``releases`` (each sprint's scope and team source, the platform's carries, the
-published integrations; ``collect_release``), ``quality_basis`` and
-``communications`` (the backend's quality definitions and the channels'
-configuration; ``collect_plans``), ``stakeholders`` (the teams and approvals by
-role; ``collect_stakeholders``), ``check_basis`` (sprint lengths, intake tasks,
-token quotas; ``collect_checks``), ``transition`` (each release's records, by role;
-``collect_transition``), ``code_graph`` (``collect_code``) and
-``statements_<document>`` (a person's current statement per person section, with the
-author's role and never their address; ``statements``). Each list is bounded
-(``LIMIT``), newest records kept.
+(every approved one, oldest first, with the ids of its versions; ``specs``),
+``architecture`` (the company's current version; #329, F3), ``stack``, ``sprints``
+(each with its ``tasks``), ``events`` (the task events the issue log, risk register
+and change log read), ``verifications`` (the Verifier's verdict and risk tier per
+delivery), ``history`` (every version of the specifications and architectures),
+``roles``, ``members``, ``retrospectives``, ``procedures``, ``integrations`` (with
+the commit each task was merged at), ``wstg_observations`` and ``wstg_reviews`` (the
+WSTG items the Verifier observed; a person's reviews without the reviewer's name),
+``effort`` and ``costs`` (``collect_status``), ``iteration_plans``, ``carries`` and
+``releases`` (``collect_release``), ``quality_basis`` and ``communications``
+(``collect_plans``), ``stakeholders`` (``collect_stakeholders``), ``check_basis``
+(``collect_checks``), ``transition`` (``collect_transition``), ``code_graph``
+(``collect_code``), the audit documents' ``access``, ``sod``, ``audit_chain``,
+``audit_chain_observed``, ``sdlc`` and ``audit_seq`` (``collect_audit``, read last)
+and ``statements_<document>`` (a person's current statement per person section,
+with the author's role and never their address; ``statements``). Each list is
+bounded (``LIMIT``), newest records kept.
 """
 
 from __future__ import annotations
@@ -59,6 +55,7 @@ from sqlmodel import Session, select
 from services.contracts import roles as role_catalogue
 from services.planning import arch_versions
 from services.planning.project_docs import (
+    collect_audit,
     collect_checks,
     collect_code,
     collect_plans,
@@ -562,7 +559,7 @@ def snapshot(session: Session, company: Company) -> dict[str, Any]:
     spec = current_specification(session, company.id)
     sprints = _sprints(session, company.id)
     arch = _architecture(current_architecture(session, company.id))
-    return {
+    out = {
         "project": {"company_id": company.id, "name": company.company_name},
         # Not an input of any document's digest: the lint compares it apart.
         "language": texts.language(company.doc_language),
@@ -598,3 +595,4 @@ def snapshot(session: Session, company: Company) -> dict[str, Any]:
         collect_transition.KEY: collect_transition.releases(session, company.id),
         **_person_statements(session, company.id),
     }
+    return {**out, **collect_audit.entries(session, company.id, out)}
