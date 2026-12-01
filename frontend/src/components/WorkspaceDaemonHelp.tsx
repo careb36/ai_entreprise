@@ -20,12 +20,12 @@ export function WorkspaceDaemonHelp({ platform, detail, children, role = 'alert'
   return (
     <div role={role} className="rounded-lg border border-warning/40 bg-warning-subtle p-3 text-xs text-warning space-y-2">
       <p className="font-semibold">{t('workspaceDaemon.notConnected')}</p>
-      {detail && <p className="text-warning/80">{detail}</p>}
+      {detail && <p className="text-warning">{detail}</p>}
       <p>{t('workspaceDaemon.startHint')}</p>
       <ul className="space-y-1.5">
         {kinds.map(kind => (
           <li key={kind} className="min-w-0">
-            <span className="block text-warning/80">
+            <span className="block text-warning">
               {kind === 'windows' ? t('workspaceDaemon.windowsLabel') : t('workspaceDaemon.unixLabel')}
             </span>
             <code className="block break-all rounded bg-surface-900/80 px-2 py-1 font-mono text-fg">

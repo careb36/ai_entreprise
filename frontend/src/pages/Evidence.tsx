@@ -20,14 +20,14 @@ function RunRow({ run }: { run: AgentRunListItem }) {
           <Verdict status={run.status} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-mono text-sm text-gray-100">{run.external_ref}</p>
+          <p className="truncate font-mono text-sm text-fg">{run.external_ref}</p>
           <p className="text-meta mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="chip">{run.producer}</span>
             {run.agent_role && <span>{run.agent_role}</span>}
             <span className="tabular-nums">{t('evidence.ingestedAt')}: {new Date(run.ingested_at).toLocaleString(i18n.language)}</span>
           </p>
           {run.latest_approval && (
-            <p className="mt-1 text-xs text-gray-300">
+            <p className="mt-1 text-xs text-fg-muted">
               {t('evidence.latestApproval')}: {t(`evidence.approval.${run.latest_approval.decision}`)}
               {' · '}{run.latest_approval.approver_name}
               {run.latest_approval.feedback ? ` — ${run.latest_approval.feedback}` : ''}
@@ -110,7 +110,7 @@ function EvidenceRuns({ companyId }: { companyId: number }) {
             testIdPrefix="summary"
             onChange={value => setStatus(value === 'all' || value === status ? '' : value)} />
         )}
-        <label className="flex items-center gap-1.5 text-xs text-gray-400">
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           <ListFilter size={13} aria-hidden="true" />
           <span className="sr-only">{t('evidence.producer')}</span>
           <select className="select control-sm w-auto pr-7" value={producer} onChange={event => setProducer(event.target.value)}>
@@ -118,11 +118,11 @@ function EvidenceRuns({ companyId }: { companyId: number }) {
             {producers.map(value => <option key={value} value={value}>{value}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-gray-400">
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           {t('evidence.ingestedAfter')}
           <DateInput size="sm" className="w-36" value={from} onChange={setFrom} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-gray-400">
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           {t('evidence.ingestedBefore')}
           <DateInput size="sm" className="w-36" value={until} onChange={setUntil} />
         </label>
@@ -131,7 +131,7 @@ function EvidenceRuns({ companyId }: { companyId: number }) {
       <Panel title={t('evidence.runsTitle')}
         actions={<>
           {runs.length > 0 && (
-            <span className="text-xs tabular-nums text-gray-400">{t('evidence.showing', { shown: filteredRuns.length, total: runs.length })}</span>
+            <span className="text-xs tabular-nums text-fg-muted">{t('evidence.showing', { shown: filteredRuns.length, total: runs.length })}</span>
           )}
           {hasFilters && (
             <button type="button" onClick={clearFilters} className="btn-tool">

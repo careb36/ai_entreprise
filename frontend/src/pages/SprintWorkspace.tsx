@@ -77,7 +77,7 @@ function SprintTabs({ sprintId, selected }: { sprintId: number; selected: Sprint
             className={`whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none ${
               isSelected
                 ? 'border-accent text-fg'
-                : 'border-transparent text-fg-muted hover:bg-surface-800/60 hover:text-fg'
+                : 'border-transparent text-fg-muted hover:bg-surface-hover/60 hover:text-fg'
             }`}>
             {t(TAB_LABELS[tab].key, { defaultValue: TAB_LABELS[tab].defaultValue })}
           </Link>

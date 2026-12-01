@@ -13,10 +13,10 @@ import { PromptWeightBreakdown } from './PromptWeight'
 function CostValue({ cost }: { cost: Cost }) {
   const { t, i18n } = useTranslation()
   const money = formatCostCents(cost.cost_cents, i18n.language)
-  if (money !== null) return <span className="font-medium text-white tabular-nums">{money}</span>
+  if (money !== null) return <span className="font-medium text-fg tabular-nums">{money}</span>
   const reason = cost.reason ?? 'price_unknown'
   return (
-    <span className="text-amber-300" title={cost.unpriced_models.join(', ') || undefined}>
+    <span className="text-warning" title={cost.unpriced_models.join(', ') || undefined}>
       {t(`cost.reason.${reason}`, { defaultValue: t('cost.priceUnknown') })}
     </span>
   )
@@ -26,7 +26,7 @@ function CostValue({ cost }: { cost: Cost }) {
 export function CostLine({ cost }: { cost: Cost }) {
   const { t } = useTranslation()
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-400" data-testid="cost-line">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-fg-muted" data-testid="cost-line">
       <Coins size={12} className="shrink-0" aria-hidden="true" />
       <CostValue cost={cost} />
       {cost.reported_turns > 0 && (
@@ -63,7 +63,7 @@ export function CostCard({ cost, title, weight }: { cost: Cost; title: string; w
       )}
       {weight && weight.calls > 0 && (
         <details className="pt-1">
-          <summary className="cursor-pointer text-xs text-gray-400">{t('cost.weightTitle')}</summary>
+          <summary className="cursor-pointer text-xs text-fg-muted">{t('cost.weightTitle')}</summary>
           <div className="mt-1"><PromptWeightBreakdown weight={weight} /></div>
         </details>
       )}

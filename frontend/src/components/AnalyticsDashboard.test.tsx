@@ -137,8 +137,8 @@ describe('AnalyticsDashboard orchestration health', () => {
 
     expect(screen.getByText(`(${i18n.t('analytics.orchestration_health.anchor_date')}: 2026-04-01)`)).toBeInTheDocument()
 
-    expect(container.querySelectorAll('rect[fill="#818cf8"]')).toHaveLength(1)
-    expect(container.querySelectorAll('rect[fill="#22d3ee"]')).toHaveLength(2)
+    expect(container.querySelectorAll('rect[data-post-batch="false"].fill-chart-1')).toHaveLength(1)
+    expect(container.querySelectorAll('rect[data-post-batch="true"].fill-chart-2')).toHaveLength(2)
   })
 
   it('says how many Developer turns had no reported token count, and only when some did', () => {
@@ -172,7 +172,7 @@ describe('AnalyticsDashboard orchestration health', () => {
 
     expect(screen.getByText(i18n.t('analytics.orchestration_health.empty'))).toBeInTheDocument()
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
-    expect(container.querySelectorAll('rect[fill="#818cf8"], rect[fill="#22d3ee"]')).toHaveLength(0)
+    expect(container.querySelectorAll('rect[data-post-batch]')).toHaveLength(0)
   })
 
   it('renders loading placeholders while orchestration health is loading', () => {

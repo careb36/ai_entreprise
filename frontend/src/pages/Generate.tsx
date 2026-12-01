@@ -79,7 +79,7 @@ export default function Generate() {
             <div className="data-row flex flex-wrap items-center gap-2">
               <dt className="w-32 text-fg-muted">{t('generate.interactionId', 'Interaction ID')}</dt>
               <dd className="flex min-w-0 flex-1 items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-md bg-surface-800 px-2 py-0.5 font-mono text-accent">
+                <code className="min-w-0 flex-1 truncate rounded-md bg-neutral-subtle px-2 py-0.5 font-mono text-accent">
                   {result.interaction_id}
                 </code>
                 <button

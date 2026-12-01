@@ -84,7 +84,7 @@ export function ProjectStep({ folder, discoveryResult, discoverPending, handleDi
     {!inspecting && inspected && <ProjectCard project={inspected} />}
     {!inspecting && inspectError?.status === 503 && (
       <WorkspaceDaemonHelp platform={hostPlatform} detail={inspectError.message}>
-        <p className="text-warning/80">{t('projectFolder.manualHint')}</p>
+        <p className="text-warning">{t('projectFolder.manualHint')}</p>
       </WorkspaceDaemonHelp>
     )}
     {!inspecting && inspectError && inspectError.status !== 503 && (

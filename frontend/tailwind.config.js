@@ -67,19 +67,8 @@ module.exports = {
           ...(tone === 'danger' ? { 'emphasis-hover': color('danger-emphasis-hover') } : {}),
         }])),
         focus: color('focus-ring'),
-        // The brand ramp, for the accents that still name it.
-        brand: {
-          50:   '#eef2ff',
-          100:  '#e0e7ff',
-          300:  '#a5b4fc',
-          400:  '#818cf8',
-          500:  '#6366f1',
-          600:  '#4f46e5',
-          700:  '#4338ca',
-          800:  '#3730a3',
-          900:  '#312e81',
-          950:  '#1e1b4b',
-        },
+        // A chart's series (tokens.css): stepped per theme, never a hex in the SVG.
+        chart: { 1: color('chart-1'), 2: color('chart-2') },
         status: {
           success: color('success'),
           online:  color('success'),
@@ -88,11 +77,37 @@ module.exports = {
           info:    color('info'),
           neutral: color('neutral'),
         },
+        // A priority's dot wears the tone of its badge (`.badge-priority-*`).
         priority: {
-          critical: '#ef4444',
-          high:     '#f97316',
-          medium:   '#3b82f6',
-          low:      '#6b7280',
+          critical: color('danger'),
+          high:     color('warning'),
+          medium:   color('info'),
+          low:      color('neutral-emphasis'),
+        },
+      },
+      // Markdown (`prose`) in the theme's text colours: one set for both themes,
+      // so no view needs `prose-invert`.
+      typography: {
+        DEFAULT: {
+          css: {
+            '--tw-prose-body': 'var(--color-fg)',
+            '--tw-prose-headings': 'var(--color-fg)',
+            '--tw-prose-lead': 'var(--color-fg-muted)',
+            '--tw-prose-links': 'var(--color-accent)',
+            '--tw-prose-bold': 'var(--color-fg)',
+            '--tw-prose-counters': 'var(--color-fg-muted)',
+            '--tw-prose-bullets': 'var(--color-border-strong)',
+            '--tw-prose-hr': 'var(--color-border)',
+            '--tw-prose-quotes': 'var(--color-fg)',
+            '--tw-prose-quote-borders': 'var(--color-border-strong)',
+            '--tw-prose-captions': 'var(--color-fg-muted)',
+            '--tw-prose-kbd': 'var(--color-fg)',
+            '--tw-prose-code': 'var(--color-fg)',
+            '--tw-prose-pre-code': 'var(--color-fg)',
+            '--tw-prose-pre-bg': 'var(--color-canvas)',
+            '--tw-prose-th-borders': 'var(--color-border-strong)',
+            '--tw-prose-td-borders': 'var(--color-border)',
+          },
         },
       },
       // A bare `border` takes the decorative border colour, not Tailwind's gray-200.

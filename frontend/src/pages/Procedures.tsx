@@ -90,7 +90,7 @@ function Standards() {
             {items.map(standard => (
               <li key={standard.id} className="data-row text-sm text-fg">
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="rounded-md bg-surface-800 px-1.5 py-0.5 font-mono text-xs text-accent">{standard.id}</code>
+                  <code className="rounded-md bg-neutral-subtle px-1.5 py-0.5 font-mono text-xs text-accent">{standard.id}</code>
                   <span className="font-semibold text-fg">{standard.title}</span>
                   {standard.roles.map(role => (
                     <span key={role} className="chip">{role === '*' ? t('procedures.everyRole') : role}</span>

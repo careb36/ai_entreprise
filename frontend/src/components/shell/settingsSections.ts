@@ -2,13 +2,17 @@ import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
   Activity, Box, Boxes, Clock, Cpu, FolderCog, Gauge, GitBranch, GitPullRequest, Globe, KeySquare, Megaphone,
-  MessageSquare, Plug, Route, Server, Settings2, ShieldAlert, ShieldCheck, Sparkles, SquareTerminal, TriangleAlert,
-  Waypoints,
+  MessageSquare, Plug, Route, Server, Settings2, ShieldAlert, ShieldCheck, Sparkles, SquareTerminal, SunMoon,
+  TriangleAlert, Waypoints,
 } from 'lucide-react'
 import { useCurrentRole } from '../../hooks/useQueries'
 
-/** The groups of the Settings area's sub-navigation, in order; the danger zone is last and alone. */
-export type SettingsGroupId = 'company' | 'agents' | 'delivery' | 'integrations' | 'danger'
+/**
+ * The groups of the Settings area's sub-navigation, in order; the danger zone
+ * is last and alone. `personal` holds what each person sets for themselves
+ * (the theme), every other group the company's settings.
+ */
+export type SettingsGroupId = 'company' | 'agents' | 'delivery' | 'integrations' | 'personal' | 'danger'
 
 export interface SettingsSection {
   /** The path segment after `/settings/`. */
@@ -83,6 +87,10 @@ export function useSettingsSections(): SettingsGroup[] {
       section('mcp', nav('mcp', 'MCP servers'), Server),
       section('api-tokens', nav('apiTokens', 'API tokens'), KeySquare),
       section('capabilities', t('settings.sections.capabilities.label'), Activity),
+    ] },
+    // Every member's own, whatever their role, with or without a company.
+    { id: 'personal', label: t('settings.group.personal'), items: [
+      section('appearance', t('settings.sections.appearance.label'), SunMoon),
     ] },
     { id: 'danger', label: t('settings.group.danger'), items: [
       section('danger', t('settings.sections.danger.label'), TriangleAlert),

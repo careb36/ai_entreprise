@@ -5589,7 +5589,8 @@
       "agents": "Agents and models",
       "delivery": "Delivery",
       "integrations": "Integrations",
-      "danger": "Danger zone"
+      "danger": "Danger zone",
+      "personal": "Personal"
     },
     "sections": {
       "general": {
@@ -5648,6 +5649,10 @@
       "danger": {
         "label": "Danger zone",
         "description": "What happens here cannot be undone. Each action asks you to type the company's name first."
+      },
+      "appearance": {
+        "label": "Appearance",
+        "description": "How La Fabrique looks to you in this browser. Every member keeps their own choice."
       }
     }
   },
@@ -5724,5 +5729,29 @@
     "riskHold": "Approved by QA, but high risk: a person accepts it or sends it back",
     "frozen": "Frozen by an operator: only the operator releases it",
     "formLabel": "Send back to work"
+  },
+  "appearance": {
+    "theme": "Theme",
+    "choice": {
+      "system": {
+        "label": "System",
+        "hint": "Follows your operating system's light or dark setting, as it changes."
+      },
+      "light": {
+        "label": "Light",
+        "hint": "Dark text on light surfaces."
+      },
+      "dark": {
+        "label": "Dark",
+        "hint": "Light text on dark surfaces."
+      }
+    },
+    "themeName": {
+      "light": "light",
+      "dark": "dark"
+    },
+    "followingSystem": "Your system asks for {{theme}}, so the page is {{theme}}.",
+    "saved": "Saved for you in this browser.",
+    "notStored": "This browser would not keep the choice: it lasts until the page is closed."
   }
 }

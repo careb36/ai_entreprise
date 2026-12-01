@@ -28,7 +28,7 @@ export function MachineName({ vocabulary, name, className = '' }: {
   return (
     <span className={`inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 ${className}`.trim()}>
       <span>{label}</span>
-      <code title={name} className="rounded bg-surface-raised px-1 font-mono text-xs font-normal text-fg-muted">{name}</code>
+      <code title={name} className="rounded bg-neutral-subtle px-1 font-mono text-xs font-normal text-fg-muted">{name}</code>
     </span>
   )
 }
