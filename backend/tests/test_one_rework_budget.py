@@ -15,7 +15,6 @@ from __future__ import annotations
 import pytest
 from config import settings
 from models import BacklogItem
-from services.evidence import out_of_scope
 from services.loop.worker import qa_review, review_evidence, review_prompt, scope_review
 from services.tasks import task_events, task_projection
 from services.tasks.board import DELIVERY_GATE_AUTHOR
@@ -169,16 +168,30 @@ def test_rework_instructions_ask_for_edits_not_whole_files(module):
 # --- QA decides each change the task did not ask for (issue #782) -----------
 
 SCOPE_TASK = "Apply the named page widths (page-narrow, page-wide) to every page"
-BADGE_LINES = [
-    "--- a/frontend/src/styles/index.css",
-    "+++ b/frontend/src/styles/index.css",
-    "@@ -7,3 +7,3 @@",
-    " @layer components {",
-    "-.badge-priority-low { @apply text-gray-400; }",
-    "+.badge-priority-low { @apply text-gray-500; }",
-    " }",
-]
-BADGE_DIFF = "\n".join(BADGE_LINES)
+# The Verifier's ``out_of_scope`` check as the verification row records it
+# (its computation is tested in ``test_out_of_scope.py``): the loop reads the
+# recorded check, it never recomputes it.
+SCOPE_CHECK = {
+    "name": "out_of_scope",
+    "outcome": "pass",
+    "held": False,
+    "observation": "1 block(s) the task does not ask for",
+    "blocks": [
+        {
+            "id": "S1",
+            "path": "frontend/src/styles/index.css",
+            "kind": "changed",
+            "line": 8,
+            "removed": 1,
+            "added": 1,
+            "first_lines": [".badge-priority-low { @apply text-gray-400; }"],
+            "hunk": [
+                "-.badge-priority-low { @apply text-gray-400; }",
+                "+.badge-priority-low { @apply text-gray-500; }",
+            ],
+        }
+    ],
+}
 
 
 def _delivered_with_a_block(db, title):  # noqa: F811
@@ -192,9 +205,7 @@ def _delivered_with_a_block(db, title):  # noqa: F811
     db.commit()
     _verified_run(db, company, item)
     verification = review_evidence.latest(db, company.id, item.id)
-    write = {"path": "frontend/src/styles/index.css", "diff": BADGE_DIFF}
-    found = out_of_scope.check({"workspace_writes": [write]}, SCOPE_TASK)
-    verification.checks = [*verification.checks, found]
+    verification.checks = [*verification.checks, SCOPE_CHECK]
     db.add(verification)
     db.commit()
     return sprint, item
