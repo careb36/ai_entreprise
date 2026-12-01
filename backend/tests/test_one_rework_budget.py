@@ -1,5 +1,8 @@
 """One rework budget per task, QA shown the Verifier's checks, and reworks that
-ask for edits (issue #766, ``docs/design/target/05-acceptance.md``).
+ask for edits (issue #766, ``docs/design/target/05-acceptance.md``); QA's
+decision on each change the task did not ask for (issue #782, point 2,
+``loop/worker/scope_review``; the decisions themselves in
+``test_out_of_scope.py``).
 
 Sprint 3's task 18 was sent back nine times: the quality gate, the delivery
 gate and QA each counted their own two requests. QA never saw the tests'
@@ -12,13 +15,15 @@ from __future__ import annotations
 import pytest
 from config import settings
 from models import BacklogItem
-from services.loop.worker import qa_review, review_evidence, review_prompt
+from services.evidence import out_of_scope
+from services.loop.worker import qa_review, review_evidence, review_prompt, scope_review
 from services.tasks import task_events, task_projection
 from services.tasks.board import DELIVERY_GATE_AUTHOR
 from test_task_event_decisions import (
     DELIVERABLE,
     _company,
     _item,
+    _kinds,
     _review,
     _sprint,
     _verified_run,
@@ -159,3 +164,77 @@ def test_rework_instructions_ask_for_edits_not_whole_files(module):
     assert "every file in full" not in source
     assert "changed file in full" not in source
     assert "change only what this problem needs" in qa_review.EDIT_INSTRUCTION
+
+
+# --- QA decides each change the task did not ask for (issue #782) -----------
+
+SCOPE_TASK = "Apply the named page widths (page-narrow, page-wide) to every page"
+BADGE_LINES = [
+    "--- a/frontend/src/styles/index.css",
+    "+++ b/frontend/src/styles/index.css",
+    "@@ -7,3 +7,3 @@",
+    " @layer components {",
+    "-.badge-priority-low { @apply text-gray-400; }",
+    "+.badge-priority-low { @apply text-gray-500; }",
+    " }",
+]
+BADGE_DIFF = "\n".join(BADGE_LINES)
+
+
+def _delivered_with_a_block(db, title):  # noqa: F811
+    company = _company(db)
+    sprint = _sprint(db, company)
+    item = _item(db, sprint, title=title)
+    task_events.record(
+        db, item, "delivered", "Developer", author="Dev", text=DELIVERABLE,
+        status="in_review",
+    )  # fmt: skip
+    db.commit()
+    _verified_run(db, company, item)
+    verification = review_evidence.latest(db, company.id, item.id)
+    write = {"path": "frontend/src/styles/index.css", "diff": BADGE_DIFF}
+    found = out_of_scope.check({"workspace_writes": [write]}, SCOPE_TASK)
+    verification.checks = [*verification.checks, found]
+    db.add(verification)
+    db.commit()
+    return sprint, item
+
+
+def _reviewed_payload(db, item_id):  # noqa: F811
+    events = task_events.for_task(db, item_id)
+    return [e for e in events if e.event_type == "reviewed"][-1].payload
+
+
+def test_the_review_prompt_lists_the_blocks_with_their_hunks(db):  # noqa: F811
+    sprint, item = _delivered_with_a_block(db, f"{SCOPE_TASK} P")
+    prompt = review_prompt.build(
+        db, item, sprint, {"name": "QA", "role": "QA"}, DELIVERABLE, 0
+    )
+    assert scope_review.HEADER in prompt and "+.badge-priority-low" in prompt
+
+
+def test_qa_s_send_back_sends_the_delivery_back_with_the_block(db, monkeypatch):  # noqa: F811
+    _, item = _delivered_with_a_block(db, f"{SCOPE_TASK} A")
+    _review(monkeypatch, db, item.id, "APPROVED: ok\nSCOPE S1: SEND BACK — revert")
+    db.expire_all()
+    assert db.get(BacklogItem, item.id).status == "todo"
+    payload = _reviewed_payload(db, item.id)
+    assert payload["verdict"] == "needs_work"
+    assert payload["scope_decisions"][0]["decision"] == "send_back"
+    assert "S1 frontend/src/styles/index.css:8" in str(payload)
+
+
+def test_an_approval_leaving_a_block_undecided_is_a_failed_review(db, monkeypatch):  # noqa: F811
+    _, item = _delivered_with_a_block(db, f"{SCOPE_TASK} B")
+    _review(monkeypatch, db, item.id, "APPROVED: all good")
+    db.expire_all()
+    assert db.get(BacklogItem, item.id).status == "in_review"
+    assert _kinds(db, item.id)[-1] == "review_failed"
+
+
+def test_accepting_every_block_closes_the_task(db, monkeypatch):  # noqa: F811
+    _, item = _delivered_with_a_block(db, f"{SCOPE_TASK} C")
+    _review(monkeypatch, db, item.id, "APPROVED: ok\nSCOPE S1: ACCEPT — asked for")
+    db.expire_all()
+    assert db.get(BacklogItem, item.id).status == "done"
+    assert _reviewed_payload(db, item.id)["scope_decisions"][0]["decision"] == "accept"

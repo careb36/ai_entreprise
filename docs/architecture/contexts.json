@@ -839,7 +839,8 @@
         "workspace"
       ],
       "test_out_of_scope.py": [
-        "evidence"
+        "evidence",
+        "loop"
       ],
       "test_outbox_replay.py": [
         "integrations"
@@ -1291,10 +1292,6 @@
         "planning"
       ],
       "test_qa_review_reads.py": [
-        "evidence",
-        "loop"
-      ],
-      "test_scope_review.py": [
         "evidence",
         "loop"
       ],

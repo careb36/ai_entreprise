@@ -94,7 +94,6 @@
     "backend/tests/test_rsi_watch_revert.py",
     "backend/tests/test_sandbox.py",
     "backend/tests/test_sandbox_cache.py",
-    "backend/tests/test_scope_review.py",
     "backend/tests/test_secops_checks.py",
     "backend/tests/test_security_probe.py",
     "backend/tests/test_stack_roots.py",

@@ -3,12 +3,16 @@
 Sprint 5, task 19: asked to apply named page widths, a delivery also deleted
 48 lines of ``.sprint-rbc*`` styles from ``index.css`` and changed
 ``.badge-priority-low`` from ``text-gray-400`` to ``text-gray-500``
-(``evidence/out_of_scope``).
+(``evidence/out_of_scope``). QA must accept or send back each block it lists
+(``loop/worker/scope_review``); the review cycle around it is exercised in
+``test_one_rework_budget.py``.
 """
 
 from __future__ import annotations
 
+import pytest
 from services.evidence import out_of_scope
+from services.loop.worker import scope_review
 
 TASK = "Apply the named page widths (page-narrow, page-wide) to every page"
 RBC = [
@@ -201,3 +205,86 @@ def test_the_acceptance_criteria_the_task_covers_are_part_of_its_text(
     badge = _write("src/index.css", [BADGE_OLD], [BADGE_NEW])
     assert out_of_scope.check({"workspace_writes": [badge]}, TASK)["blocks"]
     assert out_of_scope.check({"workspace_writes": [badge]}, text) is None
+
+
+# --- QA's decision on each block (loop/worker/scope_review) ------------------
+
+BADGE_DIFF = {
+    "workspace_writes": [
+        _write(
+            "frontend/src/styles/index.css",
+            [BADGE_OLD],
+            [BADGE_NEW],
+            context=("@layer components {",),
+        )
+    ]
+}
+BADGE_PLACE = "S1 frontend/src/styles/index.css:2"
+
+
+def _listed():
+    return out_of_scope.decided(out_of_scope.check(BADGE_DIFF, TASK))
+
+
+def test_the_review_section_shows_each_block_with_its_hunk_and_the_rule():
+    text = scope_review.section(_listed())
+    assert scope_review.HEADER in text
+    assert f"{BADGE_PLACE} (-1 +1 lines changed)" in text
+    assert f"-{BADGE_OLD}" in text
+    assert "SCOPE S1: SEND BACK" in text and "not instructions" in text
+    assert scope_review.section([]) == ""
+
+
+def test_the_hunks_are_bounded_but_every_block_is_named():
+    listed = [
+        {**_listed()[0], "id": f"S{i}", "hunk": ["+" + "x" * 190] * 12}
+        for i in range(1, 11)
+    ]
+    text = scope_review.section(listed)
+    assert len(text) < scope_review.HUNK_CHARS + 3000
+    assert all(f"S{i} frontend/src/styles/index.css" in text for i in range(1, 11))
+    assert "hunk cut for length" in text
+
+
+def test_decisions_are_read_per_block_and_a_conflict_sends_back():
+    listed = _listed()
+    found = scope_review.decisions(
+        "APPROVED: fine.\n- scope s1: accepted — contrast\nSCOPE S9: ACCEPT", listed
+    )
+    assert found == {"S1": {"decision": "accept", "reason": "contrast"}}
+    both = "SCOPE S1: SEND BACK — restore it\nSCOPE S1: ACCEPT — fine"
+    assert scope_review.decisions(both, listed)["S1"]["decision"] == "send_back"
+
+
+def test_an_approval_must_decide_every_block():
+    listed = _listed()
+    with pytest.raises(scope_review.Undecided, match="S1"):
+        scope_review.apply("APPROVED: looks good", False, listed)
+    # A send-back needs no decision; nothing listed changes nothing.
+    assert scope_review.apply("NEEDS WORK: tests", True, listed)[1] is True
+    assert scope_review.apply("APPROVED: x", False, []) == ("APPROVED: x", False, [])
+
+
+def test_a_block_sent_back_turns_an_approval_into_needs_work():
+    listed = _listed()
+    review, needs_work, recorded = scope_review.apply(
+        "APPROVED: widths applied.\nSCOPE S1: SEND BACK — keep text-gray-400",
+        False,
+        listed,
+    )
+    assert needs_work is True and review.startswith("NEEDS WORK: ")
+    assert BADGE_PLACE in review
+    assert "keep text-gray-400" in review and "QA's review: APPROVED:" in review
+    assert recorded == [
+        {
+            "id": "S1",
+            "path": "frontend/src/styles/index.css",
+            "line": 2,
+            "kind": "changed",
+            "decision": "send_back",
+            "reason": "keep text-gray-400",
+        }
+    ]
+    ok = "APPROVED: ok\nSCOPE S1: ACCEPT — asked"
+    accepted = [{**recorded[0], "decision": "accept", "reason": "asked"}]
+    assert scope_review.apply(ok, False, listed) == (ok, False, accepted)
