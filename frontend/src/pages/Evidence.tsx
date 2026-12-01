@@ -5,7 +5,7 @@ import { ChevronRight, FileSearch, ListFilter, RefreshCw, X } from 'lucide-react
 import { useAgentRuns } from '../hooks/useQueries'
 import { useAppStore } from '../store/useAppStore'
 import { Verdict, VERDICT_PRESENTATION } from '../components/Verdict'
-import { EmptyState, PageHeader, Panel, SegmentedFilter, Toolbar, type SegmentedOption } from '../components/ui'
+import { DateInput, EmptyState, PageHeader, Panel, SegmentedFilter, Toolbar, type SegmentedOption } from '../components/ui'
 import type { AgentRunListItem, AgentRunStatus } from '../services/api'
 
 const STATUSES = Object.keys(VERDICT_PRESENTATION) as AgentRunStatus[]
@@ -121,11 +121,11 @@ function EvidenceRuns({ companyId }: { companyId: number }) {
         </label>
         <label className="flex items-center gap-1.5 text-xs text-gray-400">
           {t('evidence.ingestedAfter')}
-          <input className="input control-sm w-[7.75rem]" type="date" value={from} onChange={event => setFrom(event.target.value)} />
+          <DateInput size="sm" className="w-36" value={from} onChange={setFrom} />
         </label>
         <label className="flex items-center gap-1.5 text-xs text-gray-400">
           {t('evidence.ingestedBefore')}
-          <input className="input control-sm w-[7.75rem]" type="date" value={until} onChange={event => setUntil(event.target.value)} />
+          <DateInput size="sm" className="w-36" value={until} onChange={setUntil} />
         </label>
       </Toolbar>
 

@@ -209,7 +209,17 @@
       "waiting": "En espera",
       "idle": "Sin actividad"
     },
-    "sprintNotRunning": "El sprint no está en marcha"
+    "sprintNotRunning": "El sprint no está en marcha",
+    "health": {
+      "noTasks": "Aún no hay tareas",
+      "blocked": "Requiere atención: {{count}} de {{total}} tareas bloqueadas",
+      "nothingDone": "Aún no hay tareas terminadas",
+      "onTrack": "En curso: ninguna tarea bloqueada",
+      "score": "Puntuación {{score}}/100",
+      "inputs": "Según el tablero: {{blocked}} de {{total}} tareas bloqueadas, {{done}} terminadas. Las tareas bloqueadas bajan la puntuación hasta 40 puntos, y un sprint sin nada terminado, 10.",
+      "blockedShort": "{{count}} de {{total}} bloqueadas",
+      "onTrackShort": "Ninguna tarea bloqueada"
+    }
   },
   "companyNew": {
     "title": "Inicializar Fábrica",
@@ -696,7 +706,9 @@
       "updated": "Actualizada {{time}}",
       "messages_one": "{{count}} mensaje",
       "messages_other": "{{count}} mensajes",
-      "moved": "\"{{title}}\" pasó a {{column}}."
+      "moved": "\"{{title}}\" pasó a {{column}}.",
+      "actions": "Acciones de {{title}}",
+      "moveTo": "Mover a"
     },
     "area": {
       "grader": "Área del evaluador",
@@ -1847,7 +1859,8 @@
       "escalation": "Escalamiento",
       "retrospective": "Retrospectiva",
       "proposal": "Procedimiento"
-    }
+    },
+    "note": "Nota"
   },
   "specifications": {
     "title": "Especificaciones",
@@ -5665,5 +5678,51 @@
     "paths": "Se aplica cuando una entrega toca: {{paths}}",
     "loadingDraft": "Cargando el borrador completo para revisarlo…",
     "draftError": "No se pudo cargar el borrador completo, así que no puede ponerse en vigor: {{message}}"
+  },
+  "dateInput": {
+    "placeholder": "dd/mm/aaaa",
+    "calendar": "Abrir el calendario",
+    "invalid": "Escribe una fecha real, como 30/11/2026.",
+    "outOfRange": "Esta fecha está fuera del rango permitido aquí."
+  },
+  "machineNames": {
+    "check": {
+      "artifact_nonempty": "La entrega no está vacía",
+      "claimed_files_present": "Los archivos declarados existen",
+      "claimed_tests_evidenced": "Las pruebas declaradas tienen evidencia",
+      "files_written": "Archivos escritos según lo declarado",
+      "risk_tier": "Nivel de riesgo",
+      "tests_run": "Pruebas ejecutadas",
+      "tests_removed": "No se quitaron pruebas",
+      "acceptance_tests": "Pruebas de aceptación",
+      "acceptance_tests_untouched": "Pruebas de aceptación sin cambios",
+      "application_started": "La aplicación arranca",
+      "changelog_matches_diff": "El changelog coincide con el diff",
+      "docs_build": "La documentación se construye",
+      "docs_links": "Los enlaces de la documentación resuelven",
+      "docs_code_paths": "Las rutas de código documentadas existen",
+      "docs_snippet_names": "Los nombres documentados existen",
+      "file_shrink": "Ningún archivo recortado",
+      "out_of_scope": "Dentro del alcance",
+      "protected_paths": "Rutas protegidas sin tocar",
+      "required_commands": "Los comandos requeridos pasan",
+      "security_probe": "Sonda de seguridad",
+      "static_checks": "Chequeos estáticos",
+      "criteria_tests": "Criterios de aceptación probados",
+      "dependencies_installed": "Las dependencias se instalan",
+      "metric_matches": "La métrica informada coincide",
+      "metric_threshold": "La métrica alcanza su umbral",
+      "company_standards": "Estándares de la compañía",
+      "grounded": "Los paquetes existen en su registro",
+      "verifier_error": "Error del verificador",
+      "wstg_tests": "Pruebas de seguridad web",
+      "smoke": "Prueba de humo"
+    },
+    "auditAction": {
+      "agent_run_ingested": "Ejecución registrada",
+      "agent_run_verified": "Ejecución verificada",
+      "agent_run_approved": "Ejecución aprobada",
+      "agent_run_rejected": "Ejecución rechazada"
+    }
   }
 }

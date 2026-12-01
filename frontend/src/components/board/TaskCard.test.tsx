@@ -39,7 +39,8 @@ describe('what holds a card back, from its record', () => {
   it('a to-do task waiting for a dependency says so, and nothing says it is in progress', () => {
     card('todo', { hold: { kind: 'dependency', waiting_for: [34, 35] } }, { waiting_for: [34, 35] })
     expect(screen.getByText('Waits for #34, #35')).toBeInTheDocument()
-    expect(screen.getByRole('combobox')).toHaveValue('todo')
+    // The column says the status: no select repeats it on the card.
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
   it('a risk hold says a person accepts the risk', () => {

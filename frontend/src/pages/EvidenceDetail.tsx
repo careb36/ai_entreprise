@@ -18,7 +18,7 @@ import { ReviewChanges } from '../components/ReviewChanges'
 import { RunCostCard } from '../components/CostSummary'
 import { ReviewPanel } from '../components/ReviewPanel'
 import { RunLogViewer } from '../components/RunLogViewer'
-import { EmptyState, PageHeader, Panel, Spinner } from '../components/ui'
+import { EmptyState, MachineName, PageHeader, Panel, Spinner } from '../components/ui'
 import { useRunChanges } from '../services/reviewChanges'
 import { parseRouteId } from '../lib/routeId'
 import { taskOfRun } from '../lib/taskEvidence'
@@ -58,7 +58,7 @@ function CheckOutcome({ outcome }: { outcome: string }) {
 }
 
 function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const runQuery = useAgentRun(companyId, runId)
   const verificationsQuery = useAgentRunVerifications(companyId, runId)
   const approvalsQuery = useAgentRunApprovals(companyId, runId)
@@ -202,7 +202,7 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
                 {latestVerification.checks.map((check, index) => (
                   <li key={`${check.name}-${index}`} className="data-row">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-gray-100">{check.name}</span>
+                      <MachineName vocabulary="check" name={check.name} className="text-sm font-semibold text-fg" />
                       <CheckOutcome outcome={check.outcome} />
                     </div>
                     <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-300">{check.observation}</p>
@@ -213,7 +213,7 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
             <div className="flex flex-wrap items-center gap-2 border-t border-surface-700 px-3 py-2">
               <span className="text-meta font-medium">{t('evidence.verdictLabel')}:</span>
               <Verdict status={verdict} compact />
-              {latestVerification && <span className="text-meta tabular-nums">{new Date(latestVerification.observed_at).toLocaleString()}</span>}
+              {latestVerification && <span className="text-meta tabular-nums">{new Date(latestVerification.observed_at).toLocaleString(i18n.language)}</span>}
             </div>
           </Panel>
         </div>
@@ -237,11 +237,11 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
                   <div className="mb-1 flex flex-wrap items-center gap-2">
                     <span className="text-meta tabular-nums">#{index + 1}</span>
                     <Verdict status={verification.verdict} compact />
-                    <time className="text-meta tabular-nums">{new Date(verification.observed_at).toLocaleString()}</time>
+                    <time className="text-meta tabular-nums">{new Date(verification.observed_at).toLocaleString(i18n.language)}</time>
                   </div>
                   {verification.checks?.map((check, checkIndex) => (
                     <p key={`${check.name}-${checkIndex}`} className="text-xs leading-relaxed text-gray-300">
-                      <span className="font-mono font-semibold text-gray-200">{check.name}:</span> {check.observation}
+                      <MachineName vocabulary="check" name={check.name} className="font-semibold text-fg" />: {check.observation}
                     </p>
                   ))}
                 </li>
@@ -366,7 +366,7 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
                       return (
                         <li key={row.id} className="data-row flex flex-wrap items-center gap-2 py-2 text-sm">
                           <span className="font-mono text-xs tabular-nums text-gray-400">#{row.id}</span>
-                          <span className="text-gray-200">{row.action}</span>
+                          <MachineName vocabulary="auditAction" name={row.action} className="text-fg" />
                           {row.legacy && (
                             <span data-testid="legacy-company" className={`status-badge ${SIGNATURE_STYLES.legacy}`}>
                               {t('evidence.legacyCompany')}

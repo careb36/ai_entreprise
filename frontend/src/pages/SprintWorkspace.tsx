@@ -93,7 +93,7 @@ function LivePanel({ sprintId }: { sprintId: number }) {
   const isSSEConnected = useAgentStore(s => s.isConnected)
   const messageCount = useAgentStore(s => s.messages.length)
   return (
-    <div className="panel flex min-h-[32rem] flex-col overflow-visible xl:h-[calc(100vh-14rem)] xl:overflow-hidden">
+    <div className="panel flex min-h-[32rem] flex-col overflow-visible lg:h-full lg:min-h-[28rem] lg:overflow-hidden">
       <div className="panel-header">
         <MonitorPlay size={14} className="text-brand-400" aria-hidden="true" />
         <span aria-hidden="true"
@@ -188,10 +188,13 @@ export const SprintWorkspace: React.FC = () => {
   const sprintName = board?.sprint.sprint_name || t('workspace.sprintLabel', { id: sprintId, defaultValue: 'Sprint #{{id}}' })
   // The overview's own page-container caps it (REQ-3.2), so its shell is wide too.
   const wide = tab === 'board' || tab === 'live' || tab === 'overview'
+  const fill = tab === 'live'
 
   return (
-    <div className="bg-surface-950 px-4 pb-24 pt-4 text-white lg:px-6">
-      <div className={`mx-auto min-w-0 space-y-4 ${wide ? 'max-w-[1920px]' : 'max-w-6xl'}`}>
+    // On the Live tab the page fills <main> and stops there: the feed and the
+    // side columns scroll inside it, never a page scroll around a feed scroll.
+    <div className={`bg-surface-950 px-4 pb-24 pt-4 text-white lg:px-6 ${fill ? 'lg:flex lg:h-full lg:flex-col lg:pb-4' : ''}`}>
+      <div className={`mx-auto min-w-0 space-y-4 ${wide ? 'max-w-[1920px]' : 'max-w-6xl'} ${fill ? 'lg:flex lg:min-h-0 lg:w-full lg:flex-1 lg:flex-col' : ''}`}>
         <PageHeader
           breadcrumbs={[{ label: sprintsLabel, to: '/sprints' }, { label: sprintName }]}
           title={<span className="block truncate">{sprintName}</span>}
@@ -227,7 +230,7 @@ export const SprintWorkspace: React.FC = () => {
             </div>
           )}
         </div>
-        <div id="sprint-panel" role="tabpanel" aria-labelledby={`sprint-tab-${tab}`} className="min-w-0">
+        <div id="sprint-panel" role="tabpanel" aria-labelledby={`sprint-tab-${tab}`} className={`min-w-0 ${fill ? 'lg:min-h-0 lg:flex-1' : ''}`}>
           {!board ? (
             <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="space-y-2">
               {[0, 1, 2].map(index => <div key={index} className="skeleton h-14 rounded-xl motion-reduce:animate-none" />)}

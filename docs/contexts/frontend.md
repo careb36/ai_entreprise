@@ -120,7 +120,11 @@ in `backend/tests/test_check_frontend_architecture.py`).
   right-aligned, the empty state inside), `Field` with `Input`, `Select`,
   `Textarea` and `Checkbox` (label, hint and error wired by id), `Disclosure`
   (a form or a block of settings closed until wanted), `EmptyState` (its call
-  to action inside), `PageHeader` (title, status line, actions); and the
+  to action inside), `PageHeader` (title, status line, actions), `DateInput`
+  (a date written the reader's way, `dd/mm/aaaa` in Spanish, whatever the
+  browser's language; the value stays ISO), `MachineName` (a check name, an
+  audit action or an environment variable in words, the raw name beside it as
+  code; labels under `machineNames` in en/es); and the
   earlier `Toolbar`, `SegmentedFilter`, `Panel`, `CountPill`, `StatusBadge`,
   `AccessNotice`, loading and error states, form foot and table classes. Its
   classes in `styles/index.css`; the tokens in `styles/tokens.css`, mapped in
@@ -128,13 +132,23 @@ in `backend/tests/test_check_frontend_architecture.py`).
   only when a second page needs it.
 - **The sprint board:** `components/KanbanBoard.tsx` and `components/board/`;
   saved views and filters in `SprintTaskViews`. A card's signals keep
-  **Observed** and **Reported** apart.
+  **Observed** and **Reported** apart; its status is its column, and its
+  actions menu (`CardMenu`) moves it.
+- **The sprint Overview:** `pages/Dashboard.tsx`. The health score is the
+  backend's (`get_project_health`); its words come from the board's counts
+  (`lib/sprintHealth.ts`), so a sprint with a blocked task is never called
+  healthy, and the score's inputs are written beside it.
+- **A task's conversation:** `components/Conversation.tsx` with `comments`:
+  the board comments no message already says join the messages in time order
+  (`lib/threadNotes.ts`); a person's comments stay in `TaskComments`.
 - **The sprint planner:** `components/QuickLaunch.tsx` (the plan preview),
   with `PlannerFallback` (a plan made without the model) and `AlreadyDoneNote`
   (what the PO says is already done, labelled as its claim, beside the files
   the platform saw it read, a claimed path it did not read flagged "not read").
 - **The live view:** `components/GlassRoom.tsx` and `components/glassroom/`,
-  over SSE (`services/api/stream.ts`).
+  over SSE (`services/api/stream.ts`). From 1024px the Live tab fills `<main>`
+  and stops there: the feed and the side columns scroll inside it, and
+  following the newest message scrolls the feed only (`pinToBottom`).
 - **The desktop app:** `frontend/electron/`, outside the layers. The packaged
   app serves `dist/` on `127.0.0.1` and forwards `/v1/*` to the backend, so the
   page and the API share an origin; the main window stays on that origin and
@@ -211,7 +225,7 @@ the sources; the logic is in `components/glassroom/liveStatus.ts` and
 
 | Status | Source | Definition |
 |---|---|---|
-| column, status select | `status` | The task's status. |
+| column, card actions menu | `status` | The task's status is its column; the card's actions menu (`board/CardMenu.tsx`) moves it to another column, never offering its own. |
 | hold chip | `observed.hold.kind` | `person` waits for a person; `dependency` waits for the tasks listed (`#30`); `retry_pending` and `review_pending` the worker runs on its own; `frozen`; `risk_hold` waits for a person to accept the risk; `run_window` ready, held until the window opens. |
 | Needs a person | `observed.waits_for_person` | Only a person releases the hold (person, risk hold, frozen); a dependency wait is not one. |
 | left edge | `status` and the hold | Red for blocked, amber for blocked by a dependency, sky for a pending retry or review. |

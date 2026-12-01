@@ -157,11 +157,12 @@ describe('The board redesign', () => {
     fireEvent.keyDown(document.body, { key: '/' })
     expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toHaveFocus()
 
-    expect(within(cardOf('Write docs')).getByRole('combobox', { name: 'Change status' })).toBeInTheDocument()
+    expect(within(cardOf('Write docs')).getByRole('button', { name: 'Actions for Write docs' })).toBeInTheDocument()
     const compact = screen.getByRole('button', { name: 'Compact cards' })
     fireEvent.click(compact)
     expect(compact).toHaveAttribute('aria-pressed', 'true')
-    expect(within(cardOf('Write docs')).queryByRole('combobox', { name: 'Change status' })).not.toBeInTheDocument()
+    // A compact card keeps its actions menu: it costs one small button, not a row.
+    expect(within(cardOf('Write docs')).getByRole('button', { name: 'Actions for Write docs' })).toBeInTheDocument()
     // The signals stay, with their group names for a screen reader.
     expect(within(cardOf('Tune the grader')).getByRole('group', { name: 'Observed' })).toBeInTheDocument()
   })

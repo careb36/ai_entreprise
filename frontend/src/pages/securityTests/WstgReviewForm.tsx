@@ -4,7 +4,7 @@ import { ClipboardCheck } from 'lucide-react'
 import { errorDetail } from '../../services/api'
 import { useRecordWstgReview, type WstgResult, type WstgRow } from '../../services/securityTests'
 import { useAppStore } from '../../store/useAppStore'
-import { FormActions, Panel, SavedNote, Spinner } from '../../components/ui'
+import { DateInput, FormActions, Panel, SavedNote, Spinner } from '../../components/ui'
 
 const RESULTS: WstgResult[] = ['pass', 'fail', 'not_applicable']
 
@@ -60,7 +60,7 @@ export function WstgReviewForm({ rows }: { rows: WstgRow[] }) {
           </div>
           <div>
             <label htmlFor={ids.date} className="input-label">{t('securityTests.form.date')}</label>
-            <input id={ids.date} type="date" required max={today()} value={form.reviewed_on} onChange={set('reviewed_on')} className="input w-full" />
+            <DateInput id={ids.date} required max={today()} value={form.reviewed_on} onChange={value => set('reviewed_on')({ target: { value } })} className="w-full" />
           </div>
           <div>
             <label htmlFor={ids.name} className="input-label">{t('securityTests.form.reviewer')}</label>

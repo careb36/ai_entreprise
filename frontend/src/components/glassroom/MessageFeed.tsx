@@ -6,6 +6,7 @@ import type { ActiveAgent } from './liveStatus'
 import type { MessageGroup } from './types'
 import { AfterCloseSeparator, DateSeparator, NeedsSplitBanner, TypingIndicator } from './atoms'
 import { SlackMessageGroup } from './MessageGroup'
+import { pinToBottom } from './useFeed'
 
 /** The middle column: the grouped feed, who is typing, the scroll prompt and the status bar. */
 export function MessageFeed({
@@ -85,7 +86,7 @@ export function MessageFeed({
       {!isAtBottom && messages.length > 0 && (
         <div className="absolute bottom-14 left-1/2 -translate-x-1/2">
           <button
-            onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
+            onClick={() => pinToBottom(containerRef.current)}
             className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-brand-600/90 text-white text-xs font-medium shadow-lg hover:bg-brand-500 transition-colors"
           >
             <ChevronDown size={11} /> {t('glassroom.newMessages', { defaultValue: 'New messages' })}
