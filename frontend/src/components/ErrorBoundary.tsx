@@ -17,8 +17,8 @@ function ErrorFallback({ error, onReset }: { error: Error | null; onReset: () =>
   return (
     <div className="p-4 sm:p-6">
       <div role="alert" className="empty-state mx-auto max-w-lg rounded-xl border border-dashed border-surface-700 px-6">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-800/50 bg-red-950/40">
-          <AlertTriangle size={20} aria-hidden="true" className="text-red-300" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-danger/40 bg-danger-subtle">
+          <AlertTriangle size={20} aria-hidden="true" className="text-danger" />
         </span>
         <p className="empty-state-title">{t('errorBoundary.title')}</p>
         <p className="empty-state-desc break-words">

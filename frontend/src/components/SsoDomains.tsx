@@ -24,7 +24,7 @@ export function SsoDomains({ companyId, domains }: { companyId: number | null; d
     <div className="mt-4">
       <Panel title={t('sso.domainCheck.title')}>
         <div className="space-y-3 p-3">
-          <p className="text-xs text-gray-400">{t('sso.domainCheck.intro')}</p>
+          <p className="text-xs text-fg-muted">{t('sso.domainCheck.intro')}</p>
           <ul className="space-y-3">
             {domains.map(domain => {
               const status = STATUS[domain.status]
@@ -33,7 +33,7 @@ export function SsoDomains({ companyId, domains }: { companyId: number | null; d
                 <li key={domain.domain} className="rounded border border-surface-700 p-3" aria-label={domain.domain}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-base text-gray-100">{domain.domain}</span>
+                      <span className="font-mono text-base text-fg">{domain.domain}</span>
                       <StatusBadge icon={status.icon} tone={status.tone} label={t(`sso.domainCheck.status.${domain.status}`)} />
                     </div>
                     <button type="button" className="btn-tool border border-surface-700" disabled={check.isPending}
@@ -42,11 +42,11 @@ export function SsoDomains({ companyId, domains }: { companyId: number | null; d
                       {t('sso.domainCheck.check')}
                     </button>
                   </div>
-                  <dl className="mt-2 grid gap-1 text-xs text-gray-400 sm:grid-cols-[7rem_1fr]">
+                  <dl className="mt-2 grid gap-1 text-xs text-fg-muted sm:grid-cols-[7rem_1fr]">
                     <dt>{t('sso.domainCheck.recordName')}</dt>
-                    <dd><code className="break-all font-mono text-gray-200">{domain.record_name}</code></dd>
+                    <dd><code className="break-all font-mono text-fg">{domain.record_name}</code></dd>
                     <dt>{t('sso.domainCheck.recordValue')}</dt>
-                    <dd><code className="break-all font-mono text-gray-200">{domain.record_value}</code></dd>
+                    <dd><code className="break-all font-mono text-fg">{domain.record_value}</code></dd>
                     {domain.status === 'grace' && domain.grace_until && (
                       <>
                         <dt>{t('sso.domainCheck.graceUntil')}</dt>

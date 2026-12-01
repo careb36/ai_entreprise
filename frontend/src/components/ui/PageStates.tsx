@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Lock, RefreshCw } from 'lucide-react'
 import { EmptyState } from './EmptyState'
+import { Button } from './Button'
 
 /** A decorative spinner: 14px beside text, 13px inside a button (keep the button's words). */
 export function Spinner({ size = 14 }: { size?: number }) {
@@ -18,7 +19,7 @@ export function Spinner({ size = 14 }: { size?: number }) {
 /** A spinner and its words, announced as a status, while something loads. */
 export function LoadingLine({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="flex items-center gap-2 py-2 text-sm text-gray-400">
+    <div role="status" className="flex items-center gap-2 py-2 text-sm text-fg-muted">
       <Spinner /> {children}
     </div>
   )
@@ -41,9 +42,7 @@ export function LoadError({ children, onRetry }: { children: ReactNode; onRetry?
     <div role="alert" className="alert-error flex-wrap items-center gap-2">
       <span className="min-w-0 flex-1 break-words">{children}</span>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="btn-tool">
-          <RefreshCw size={13} aria-hidden="true" />{t('common.retry')}
-        </button>
+        <Button variant="ghost" size="sm" icon={RefreshCw} onClick={onRetry}>{t('common.retry')}</Button>
       )}
     </div>
   )

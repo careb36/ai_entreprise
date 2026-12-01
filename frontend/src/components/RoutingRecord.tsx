@@ -24,7 +24,7 @@ export function RoutingRecord({ companyId }: { companyId: number }) {
 
   return (
     <section aria-label={title} className="card space-y-2 p-4 text-base">
-      <h2 className="flex items-center gap-1.5 font-semibold text-white">
+      <h2 className="flex items-center gap-1.5 font-semibold text-fg">
         <Route size={14} aria-hidden="true" />
         {title}
       </h2>
@@ -34,7 +34,7 @@ export function RoutingRecord({ companyId }: { companyId: number }) {
         })}
       </p>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs text-gray-300">
+        <table className="w-full text-left text-xs text-fg">
           <caption className="sr-only">{t('routing.caption', { defaultValue: 'Tasks by difficulty and model' })}</caption>
           <thead className="text-fg-subtle">
             <tr>
@@ -55,7 +55,7 @@ export function RoutingRecord({ companyId }: { companyId: number }) {
                     ? t('routing.difficultyBand', { difficulty: row.difficulty, band: row.band, defaultValue: '{{difficulty}} (band {{band}})' })
                     : row.difficulty}
                 </th>
-                <td className="py-1 pr-3 font-mono text-gray-200">
+                <td className="py-1 pr-3 font-mono text-fg">
                   {row.model ?? t('routing.noDelivery', { defaultValue: 'no delivery' })}
                 </td>
                 <td className="py-1 pr-3 text-right tabular-nums">{row.tasks}</td>

@@ -18,7 +18,7 @@ export function SprintIntegration({ sprintId, companyId, canReview = false, canC
   })
   const integration = data
 
-  if (isLoading) return <div role="status" className="panel p-3 text-xs text-gray-400">{t('common.loading')}</div>
+  if (isLoading) return <div role="status" className="panel p-3 text-xs text-fg-muted">{t('common.loading')}</div>
   if (isError || !data) return (
     <div role="alert" className="alert-error items-center text-sm">
       {t('sprint.integrationError', { defaultValue: 'Could not load the integration plan.' })}
@@ -30,10 +30,10 @@ export function SprintIntegration({ sprintId, companyId, canReview = false, canC
 
   return (
     <Panel headingLevel={3}
-      title={<span className="flex items-center gap-1.5"><GitBranch size={13} aria-hidden="true" className="text-brand-300" />{t('sprint.integration', { defaultValue: 'Sprint integration' })}</span>}>
+      title={<span className="flex items-center gap-1.5"><GitBranch size={13} aria-hidden="true" className="text-accent" />{t('sprint.integration', { defaultValue: 'Sprint integration' })}</span>}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">
-          {t('sprint.integrationBranch', { defaultValue: 'Integration branch' })}: <code className="chip font-mono text-gray-200">{integration?.integration_branch}</code>
+        <p className="text-xs text-fg-muted">
+          {t('sprint.integrationBranch', { defaultValue: 'Integration branch' })}: <code className="chip font-mono text-fg">{integration?.integration_branch}</code>
         </p>
         {(integration?.unmet_dependencies?.length ?? 0) > 0 && (
           <div role="alert" className="alert-error p-3 text-xs">
@@ -44,9 +44,9 @@ export function SprintIntegration({ sprintId, companyId, canReview = false, canC
           <ol className="data-list rounded-md border border-surface-700 text-xs">
             {integration?.task_branches?.map((b, i) => (
               <li key={b.task_id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
-                <span className="w-5 text-right tabular-nums text-gray-400">{i + 1}.</span>
-                <code className="font-mono text-gray-200">{b.branch}</code>
-                <span className="text-gray-400">— {b.title} ({b.status})</span>
+                <span className="w-5 text-right tabular-nums text-fg-muted">{i + 1}.</span>
+                <code className="font-mono text-fg">{b.branch}</code>
+                <span className="text-fg-muted">— {b.title} ({b.status})</span>
               </li>
             ))}
           </ol>
@@ -55,9 +55,9 @@ export function SprintIntegration({ sprintId, companyId, canReview = false, canC
           {t('sprint.integrationHint', { defaultValue: 'Merge these branches in order, run the full suite on the result, then publish one PR.' })}
         </p>
         {integration?.latest && (
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-fg-muted">
             {t('integrationReview.latest', { status: t(`integrationReview.status.${integration.latest.status}`, { defaultValue: integration.latest.status }) })}
-            {integration.latest.commit && <> <code className="font-mono text-gray-300">{integration.latest.commit.slice(0, 7)}</code></>}
+            {integration.latest.commit && <> <code className="font-mono text-fg">{integration.latest.commit.slice(0, 7)}</code></>}
             {integration.review?.latest && (
               <> · {t('integrationReview.latestReview', { author: integration.review.latest.author_name, event: t(`review.event.${integration.review.latest.event}`) })}</>
             )}

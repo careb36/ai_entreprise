@@ -32,14 +32,15 @@ describe('what holds a card back, from its record', () => {
     const { container } = card('blocked', { hold: { kind: 'dependency', waiting_for: [30] }, waits_for_person: false }, { waiting_for: [30] })
     expect(screen.getByText('Waits for #30')).toBeInTheDocument()
     expect(screen.queryByText('Needs a person')).not.toBeInTheDocument()
-    expect(container.querySelector('article')?.className).toContain('border-l-amber-500')
-    expect(container.querySelector('article')?.className).not.toContain('border-l-red-500')
+    expect(container.querySelector('article')?.className).toContain('border-l-warning')
+    expect(container.querySelector('article')?.className).not.toContain('border-l-danger')
   })
 
   it('a to-do task waiting for a dependency says so, and nothing says it is in progress', () => {
     card('todo', { hold: { kind: 'dependency', waiting_for: [34, 35] } }, { waiting_for: [34, 35] })
     expect(screen.getByText('Waits for #34, #35')).toBeInTheDocument()
-    expect(screen.getByRole('combobox')).toHaveValue('todo')
+    // The column says the status: no select repeats it on the card.
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
   it('a risk hold says a person accepts the risk', () => {
@@ -53,7 +54,7 @@ describe('what holds a card back, from its record', () => {
   it('names a retry the worker runs on its own', () => {
     const { container } = card('blocked', { hold: { kind: 'retry_pending', reason: 'model failed' } })
     expect(screen.getByText('Retry pending')).toBeInTheDocument()
-    expect(container.querySelector('article')?.className).toContain('border-l-sky-500')
+    expect(container.querySelector('article')?.className).toContain('border-l-info')
   })
 
   it('names a freeze and the run window', () => {

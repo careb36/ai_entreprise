@@ -60,8 +60,8 @@ export function PersonSectionRow({ companyId, section, canWrite, textLimit }: {
     <li className="data-row space-y-2" data-section={section.key}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h4 className="text-sm font-medium text-gray-100">{name}</h4>
-          {what && <p className="text-xs text-gray-400">{what}</p>}
+          <h4 className="text-sm font-medium text-fg">{name}</h4>
+          {what && <p className="text-xs text-fg-muted">{what}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <button type="button" className={`btn-tool ${showHistory ? 'btn-tool-on' : ''}`} aria-expanded={showHistory}
@@ -97,17 +97,17 @@ export function PersonSectionRow({ companyId, section, canWrite, textLimit }: {
               {t('documentation.personSections.characters', { count: draft.length, limit: textLimit })}
             </span>
           </div>
-          <p className="text-xs text-gray-400">{t('documentation.personSections.claimNote')}</p>
-          {write.isError && <p role="alert" className="text-sm text-red-300">{t('documentation.personSections.saveError', { message: errorDetail(write.error) })}</p>}
+          <p className="text-xs text-fg-muted">{t('documentation.personSections.claimNote')}</p>
+          {write.isError && <p role="alert" className="text-sm text-danger">{t('documentation.personSections.saveError', { message: errorDetail(write.error) })}</p>}
         </form>
       ) : statement ? (
         <StatementClaim statement={statement} />
       ) : (
-        <p className="text-xs text-gray-400">{t('documentation.personSections.notFilled')}</p>
+        <p className="text-xs text-fg-muted">{t('documentation.personSections.notFilled')}</p>
       )}
 
-      {withdraw.isError && <p role="alert" className="text-sm text-red-300">{t('documentation.personSections.withdrawError', { message: errorDetail(withdraw.error) })}</p>}
-      {saved && <p role="status" className="text-xs text-amber-300">{t('documentation.personSections.stale')}</p>}
+      {withdraw.isError && <p role="alert" className="text-sm text-danger">{t('documentation.personSections.withdrawError', { message: errorDetail(withdraw.error) })}</p>}
+      {saved && <p role="status" className="text-xs text-warning">{t('documentation.personSections.stale')}</p>}
       {showHistory && <PersonSectionHistory companyId={companyId} section={section.key} />}
     </li>
   )

@@ -20,7 +20,7 @@ export function PersonSectionHistory({ companyId, section }: { companyId: number
     )
   }
   const revisions = history.data?.revisions ?? []
-  if (revisions.length === 0) return <p className="text-xs text-gray-400">{t('documentation.personSections.historyEmpty')}</p>
+  if (revisions.length === 0) return <p className="text-xs text-fg-muted">{t('documentation.personSections.historyEmpty')}</p>
   return (
     <ol className="space-y-2" aria-label={t('documentation.personSections.historyTitle')}>
       {revisions.map(revision => <li key={revision.id}><StatementClaim statement={revision} /></li>)}

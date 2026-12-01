@@ -16,7 +16,7 @@ export function ManagerSuggestion({ suggestion }: { suggestion?: ManagerDecision
   if (!suggestion || suggestion.decided_by) return null
   return (
     <div className="space-y-0.5">
-      <p className="flex items-center gap-1.5 text-xs text-gray-400" title={suggestion.suggested_reason ?? undefined}>
+      <p className="flex items-center gap-1.5 text-xs text-fg-muted" title={suggestion.suggested_reason ?? undefined}>
         <Bot size={12} aria-hidden="true" />
         {suggestion.suggested_decision
           ? t('manager.suggestion', { decision: suggestion.suggested_decision, defaultValue: 'Manager agent suggests: {{decision}}' })
@@ -34,8 +34,8 @@ export function ClientBriefCard({ companyId }: { companyId: number }) {
   if (!brief.data) return null
   const { done, agent, waiting, cost } = brief.data
   return (
-    <section aria-label={t('manager.briefTitle', { defaultValue: 'Your brief' })} className="card p-4 text-base text-gray-300">
-      <h2 className="mb-1 font-semibold text-gray-200">{t('manager.briefTitle', { defaultValue: 'Your brief' })}</h2>
+    <section aria-label={t('manager.briefTitle', { defaultValue: 'Your brief' })} className="card p-4 text-base text-fg">
+      <h2 className="mb-1 font-semibold text-fg">{t('manager.briefTitle', { defaultValue: 'Your brief' })}</h2>
       <p>
         {t('manager.briefLine', {
           done: done.count,
@@ -47,14 +47,14 @@ export function ClientBriefCard({ companyId }: { companyId: number }) {
         })}
       </p>
       {cost.over_budget && (
-        <p className="text-xs text-amber-400">{t('manager.overBudget', { defaultValue: 'Over the token budget: the agent decides nothing alone.' })}</p>
+        <p className="text-xs text-warning">{t('manager.overBudget', { defaultValue: 'Over the token budget: the agent decides nothing alone.' })}</p>
       )}
       {agent.refusals && agent.refusals.length > 0 && (
         <div className="mt-2">
-          <h3 className="text-xs font-semibold text-gray-300">
+          <h3 className="text-xs font-semibold text-fg">
             {t('manager.refusalsTitle', { count: agent.refused ?? agent.refusals.length, defaultValue: 'Not decided alone ({{count}})' })}
           </h3>
-          <ul className="list-inside list-disc text-xs text-gray-400">
+          <ul className="list-inside list-disc text-xs text-fg-muted">
             {agent.refusals.map(r => (
               <li key={r.id}>
                 {t('manager.refusalItem', {
@@ -79,7 +79,7 @@ function Decision({ decision, canManage }: { decision: ManagerDecision; canManag
   return (
     <article className="card flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-1 text-base">
-        <p className="font-semibold text-gray-200">
+        <p className="font-semibold text-fg">
           {t('manager.decided', {
             decision: decision.suggested_decision,
             kind: decision.item_kind,
@@ -87,13 +87,13 @@ function Decision({ decision, canManage }: { decision: ManagerDecision; canManag
             defaultValue: 'Decided by the Manager agent: {{decision}} ({{kind}} #{{id}})',
           })}
         </p>
-        <p className="text-xs text-gray-400">{t('manager.rule', { rule: decision.rule, defaultValue: 'Allowed by the rule {{rule}}' })}</p>
-        {decision.suggested_reason && <p className="text-xs text-gray-400">{decision.suggested_reason}</p>}
+        <p className="text-xs text-fg-muted">{t('manager.rule', { rule: decision.rule, defaultValue: 'Allowed by the rule {{rule}}' })}</p>
+        {decision.suggested_reason && <p className="text-xs text-fg-muted">{decision.suggested_reason}</p>}
         {decision.overridden_by && (
-          <p className="text-xs text-amber-400">{t('manager.overriddenBy', { who: decision.overridden_by, defaultValue: 'Overridden by {{who}}' })}</p>
+          <p className="text-xs text-warning">{t('manager.overriddenBy', { who: decision.overridden_by, defaultValue: 'Overridden by {{who}}' })}</p>
         )}
         {override.isError && (
-          <p role="alert" className="text-xs text-red-400">
+          <p role="alert" className="text-xs text-danger">
             {t('manager.overrideError', { message: errorDetail(override.error), defaultValue: 'Could not override: {{message}}' })}
           </p>
         )}
@@ -114,7 +114,7 @@ export function ManagerDecisions({ decisions, canManage }: { decisions: ManagerD
   if (decisions.length === 0) return null
   return (
     <section aria-labelledby="manager-decisions" className="space-y-3">
-      <h2 id="manager-decisions" className="text-md font-semibold text-white">
+      <h2 id="manager-decisions" className="text-md font-semibold text-fg">
         {t('manager.decisionsTitle', { defaultValue: 'Decided by the Manager agent' })}
       </h2>
       {decisions.map(d => <Decision key={d.id} decision={d} canManage={canManage} />)}

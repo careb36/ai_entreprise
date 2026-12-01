@@ -11,7 +11,7 @@ import {
 } from '../services/api'
 import { useAppStore } from '../store/useAppStore'
 import { copyText } from '../lib/copyText'
-import { AccessNotice, PageHeader, Panel, Spinner } from '../components/ui'
+import { AccessNotice, DateInput, PageHeader, Panel, Spinner } from '../components/ui'
 
 const INCLUSION_RULES: GitHubInclusionRule[] = ['all', 'bots_only', 'non_bots']
 const WEBHOOK_PATH = '/v1/integrations/github/webhook'
@@ -135,14 +135,14 @@ function WebhookInstructions({ binding, secret }: { binding: GitHubBinding; secr
   const payloadUrl = `${publicUrl || API_BASE}${WEBHOOK_PATH}`
   const settingsUrl = `https://github.com/${encodeURIComponent(binding.owner)}/${encodeURIComponent(binding.repo)}/settings/hooks/new`
   return (
-    <div role="status" className="space-y-2 rounded-md border border-emerald-700/50 bg-emerald-950/30 p-3 text-base">
-      <p className="flex items-center gap-1.5 font-medium text-emerald-300">
+    <div role="status" className="space-y-2 rounded-md border border-success/40 bg-success-subtle p-3 text-base">
+      <p className="flex items-center gap-1.5 font-medium text-success">
         <CircleCheck size={14} aria-hidden="true" className="flex-shrink-0" />
         {t('github.bound', { repo: `${binding.owner}/${binding.repo}`, defaultValue: '{{repo}} is connected. Now add the webhook in GitHub:' })}
       </p>
-      <ol className="list-decimal space-y-1 pl-5 text-gray-300">
+      <ol className="list-decimal space-y-1 pl-5 text-fg">
         <li>
-          <a href={settingsUrl} target="_blank" rel="noreferrer" className="text-brand-300 underline">
+          <a href={settingsUrl} target="_blank" rel="noreferrer" className="text-accent underline">
             {t('github.stepOpen', { defaultValue: 'Open the repository webhook settings' })}
           </a>
         </li>
@@ -152,7 +152,7 @@ function WebhookInstructions({ binding, secret }: { binding: GitHubBinding; secr
         <li>{t('github.stepEvents', { defaultValue: 'Events: "Pull requests".' })}</li>
       </ol>
       {!publicUrl && (
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-fg-muted">
           {t('github.publicUrlHint', { defaultValue: 'GitHub must be able to reach this URL. Set PUBLIC_API_URL in the backend to the public address (or a tunnel) and it will be used here.' })}
         </p>
       )}
@@ -166,7 +166,7 @@ function CopyValue({ value }: { value: string }) {
   const label = copied === true ? t('glassroom.copied') : copied === false ? t('common.copyFailed') : t('glassroom.copy')
   return (
     <span className="inline-flex max-w-full items-center gap-1 align-middle">
-      <code className="break-all rounded bg-surface-950/60 px-1.5 py-0.5 font-mono text-xs text-gray-200">{value}</code>
+      <code className="break-all rounded bg-surface-950/60 px-1.5 py-0.5 font-mono text-xs text-fg">{value}</code>
       <button type="button" className="btn-ghost btn-icon p-1.5"
         title={label}
         aria-label={label}
@@ -204,7 +204,7 @@ function BackfillForm({ companyId }: { companyId: number }) {
     <Panel title={t('github.backfillTitle', { defaultValue: 'Import past pull requests' })}>
       <div className="space-y-3 p-3">
         {capabilities && !capabilities.github && (
-          <p className="flex items-start gap-1.5 text-xs text-amber-300">
+          <p className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert size={13} aria-hidden="true" className="mt-px flex-shrink-0" />
             {t('github.noToken', { defaultValue: 'The backend has no GITHUB_TOKEN: only public repositories can be imported, with a low rate limit.' })}
           </p>
@@ -213,7 +213,7 @@ function BackfillForm({ companyId }: { companyId: number }) {
           <RepoFields owner={owner} repo={repo} onOwner={setOwner} onRepo={setRepo} />
           <label className="block">
             <span className="input-label">{t('github.since', { defaultValue: 'Updated since (optional)' })}</span>
-            <input type="date" value={since} onChange={e => setSince(e.target.value)} className="input w-auto tabular-nums" />
+            <DateInput className="w-40" value={since} onChange={setSince} />
           </label>
           {backfill.isError && (
             <div role="alert" className="alert-error items-center text-base">
@@ -229,10 +229,10 @@ function BackfillForm({ companyId }: { companyId: number }) {
           </div>
         </form>
         {result && (
-          <div role="status" className="space-y-1 rounded-md border border-surface-700 bg-surface-950/40 p-3 text-base text-gray-200">
+          <div role="status" className="space-y-1 rounded-md border border-surface-700 bg-surface-950/40 p-3 text-base text-fg">
             <p>{t('github.imported', { ingested: result.ingested, skipped: result.skipped, defaultValue: '{{ingested}} recorded, {{skipped}} already recorded or excluded.' })}</p>
             {result.errors.length > 0 && (
-              <ul className="list-disc pl-5 text-xs text-red-300">
+              <ul className="list-disc pl-5 text-xs text-danger">
                 {result.errors.map(error => (
                   <li key={`${error.number}-${error.error}`}>
                     {t('github.importErrorItem', { number: error.number ?? '?', error: error.error, defaultValue: '#{{number}}: {{error}}' })}

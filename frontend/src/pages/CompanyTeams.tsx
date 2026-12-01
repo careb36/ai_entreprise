@@ -87,7 +87,7 @@ function NewTeam({ change }: { change: Change }) {
             </select>
           </label>
         </div>
-        <p className="text-xs text-gray-400">{t('teams.roleHint')}</p>
+        <p className="text-xs text-fg-muted">{t('teams.roleHint')}</p>
         <FormActions>
           <button type="submit" className="btn-primary btn-sm" disabled={!name.trim() || change.isPending}>
             {t('teams.create')}
@@ -111,27 +111,27 @@ function TeamCard({ team, members, change }: { team: Team; members: TeamCandidat
       count={<CountPill count={inTeam.length} label={t('teams.memberCount', { count: inTeam.length })} />}
       actions={<>
         <TeamSourceSwitch team={team} change={change} />
-        <label className="flex items-center gap-1.5 text-xs text-gray-400">
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           {t('teams.role')}
           <select className="select control-sm w-auto pr-7" value={team.role}
             onChange={e => change.mutate({ kind: 'update', teamId: team.id, data: { role: e.target.value as TeamRole } })}>
             {ROLES.map(r => <option key={r} value={r}>{t(`teams.roles.${r}`)}</option>)}
           </select>
         </label>
-        <button type="button" className="btn-tool hover:text-red-300" aria-label={t('teams.delete', { name: team.name })}
+        <button type="button" className="btn-tool hover:text-danger" aria-label={t('teams.delete', { name: team.name })}
           title={t('teams.delete', { name: team.name })}
           onClick={() => { if (window.confirm(t('teams.confirmDelete', { name: team.name }))) change.mutate({ kind: 'delete', teamId: team.id }) }}>
           <Trash2 size={13} aria-hidden="true" />
         </button>
       </>}>
-      {team.description && <p className="border-b border-surface-700 px-3 py-2 text-xs text-gray-400">{team.description}</p>}
+      {team.description && <p className="border-b border-surface-700 px-3 py-2 text-xs text-fg-muted">{team.description}</p>}
       {inTeam.length === 0 ? (
-        <p className="px-3 py-3 text-xs text-gray-400">{t('teams.noMembers')}</p>
+        <p className="px-3 py-3 text-xs text-fg-muted">{t('teams.noMembers')}</p>
       ) : (
         <ul className="data-list">
           {inTeam.map(m => (
             <li key={m.user_id} className="data-row flex items-center justify-between gap-2 py-1.5">
-              <span className="text-sm text-gray-100">{m.full_name || m.email}</span>
+              <span className="text-sm text-fg">{m.full_name || m.email}</span>
               {sso ? <SsoMemberAction team={team} member={m} change={change} /> : (
                 <button type="button" className="btn-tool"
                   onClick={() => change.mutate({ kind: 'remove', teamId: team.id, userId: m.user_id })}>
@@ -142,7 +142,7 @@ function TeamCard({ team, members, change }: { team: Team; members: TeamCandidat
           ))}
         </ul>
       )}
-      {sso && <p className="border-t border-surface-700 px-3 py-2 text-xs text-gray-400">{t('teams.sso.membersFromIdp')}</p>}
+      {sso && <p className="border-t border-surface-700 px-3 py-2 text-xs text-fg-muted">{t('teams.sso.membersFromIdp')}</p>}
       <TeamExclusions team={team} members={members} change={change} />
       {outside.length > 0 && (
         <form className="flex items-end gap-2 border-t border-surface-700 p-3" onSubmit={e => {
@@ -183,10 +183,10 @@ function MemberRoles({ members, teams }: { members: TeamCandidate[]; teams: Team
           <tbody>
             {members.map(m => (
               <tr key={m.user_id} className={TR}>
-                <td className={`${TD} text-sm text-gray-100`}>{m.full_name || m.email}</td>
+                <td className={`${TD} text-sm text-fg`}>{m.full_name || m.email}</td>
                 <td className={TD}>{m.human_role}</td>
                 <td className={TD}>{m.effective_role ?? '—'}</td>
-                <td className={`${TD} text-gray-400`}>{m.team_ids.map(id => names.get(id) ?? `#${id}`).join(', ') || '—'}</td>
+                <td className={`${TD} text-fg-muted`}>{m.team_ids.map(id => names.get(id) ?? `#${id}`).join(', ') || '—'}</td>
               </tr>
             ))}
           </tbody>

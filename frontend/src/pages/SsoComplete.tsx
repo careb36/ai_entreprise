@@ -38,8 +38,8 @@ export default function SsoComplete() {
   if (!error) {
     return (
       <AuthCard>
-        <div role="status" className="flex items-center gap-3 text-sm text-gray-300">
-          <Loader2 aria-hidden="true" className="flex-shrink-0 animate-spin text-brand-400 motion-reduce:animate-none" size={20} />
+        <div role="status" className="flex items-center gap-3 text-sm text-fg">
+          <Loader2 aria-hidden="true" className="flex-shrink-0 animate-spin text-accent motion-reduce:animate-none" size={20} />
           <p>{t('sso.completing', { defaultValue: 'Signing you in…' })}</p>
         </div>
       </AuthCard>

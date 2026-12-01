@@ -27,7 +27,7 @@ export function ArchitectureVersionLine({ architecture }: { architecture: Archit
   const { t } = useTranslation()
   const earlier = architecture.earlier_specifications ?? []
   return (
-    <span className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
+    <span className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
       <span className="tabular-nums">{t('architectures.history.companyVersion', { version: architecture.version })}</span>
       {architecture.is_current && <Badge icon={CircleCheck} tone="success" label={t('architectures.history.current')} />}
       {earlier.length > 0 && (
@@ -47,28 +47,28 @@ export function ArchitectureHistory({ architecture }: { architecture: Architectu
       title={<span className="inline-flex items-center gap-2"><History size={14} aria-hidden="true" />{t('architectures.history.title')}</span>}
       count={versions.length > 0 ? <CountPill count={versions.length} label={t('architectures.history.countLabel', { count: versions.length })} /> : undefined}>
       {query.isLoading && (
-        <p className="flex items-center gap-2 px-3 py-2.5 text-sm text-gray-400"><Spinner /> {t('architectures.history.loading')}</p>
+        <p className="flex items-center gap-2 px-3 py-2.5 text-sm text-fg-muted"><Spinner /> {t('architectures.history.loading')}</p>
       )}
       {query.isError && (
-        <p className="px-3 py-2.5 text-sm text-gray-400">{t('architectures.history.loadError', { message: errorDetail(query.error) })}</p>
+        <p className="px-3 py-2.5 text-sm text-fg-muted">{t('architectures.history.loadError', { message: errorDetail(query.error) })}</p>
       )}
       {!query.isLoading && !query.isError && versions.length === 0 && (
-        <p className="px-3 py-2.5 text-sm text-gray-400">{t('architectures.history.empty')}</p>
+        <p className="px-3 py-2.5 text-sm text-fg-muted">{t('architectures.history.empty')}</p>
       )}
       <ol className="data-list">
         {versions.map(version => (
           <li key={version.id} className="data-row flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm" aria-current={version.id === architecture.id ? 'page' : undefined}>
             {version.id === architecture.id ? (
-              <span className="font-semibold tabular-nums text-white">{t('architectures.history.version', { version: version.version })}</span>
+              <span className="font-semibold tabular-nums text-fg">{t('architectures.history.version', { version: version.version })}</span>
             ) : (
-              <Link to={architecturePath(version.specification_id, version.id)} className="tabular-nums text-brand-300 hover:underline">
+              <Link to={architecturePath(version.specification_id, version.id)} className="tabular-nums text-accent hover:underline">
                 {t('architectures.history.version', { version: version.version })}
               </Link>
             )}
             <StatusBadge status={version.status} />
             {version.id === currentId && <Badge icon={CircleCheck} tone="success" label={t('architectures.history.current')} />}
             {version.specification_title && (
-              <span className="text-gray-300">{t('architectures.history.forSpecification', { title: version.specification_title })}</span>
+              <span className="text-fg">{t('architectures.history.forSpecification', { title: version.specification_title })}</span>
             )}
             {version.specification_ids.length > 1 && (
               <span className="text-meta">{t('architectures.history.covers', { count: version.specification_ids.length })}</span>

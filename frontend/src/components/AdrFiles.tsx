@@ -25,26 +25,26 @@ export function AdrFiles({ architectureId }: { architectureId: number }) {
   const files = adrs.data?.files ?? []
 
   return (
-    <Panel headingLevel={2} title={<span className="flex items-center gap-1.5"><FileText size={13} aria-hidden="true" className="text-gray-400" />{t('architectureFiles.adrTitle')}</span>}>
+    <Panel headingLevel={2} title={<span className="flex items-center gap-1.5"><FileText size={13} aria-hidden="true" className="text-fg-muted" />{t('architectureFiles.adrTitle')}</span>}>
       <form className="space-y-2 p-3" aria-label={t('architectureFiles.adrTitle')} onSubmit={event => { event.preventDefault(); if (valid) adrs.mutate(firstNumber) }}>
-        <p className="text-xs text-gray-400">{t('architectureFiles.adrHint')}</p>
+        <p className="text-xs text-fg-muted">{t('architectureFiles.adrHint')}</p>
         <FormActions>
-          <label htmlFor={ids.first} className="text-xs text-gray-300">{t('architectureFiles.firstNumber')}</label>
+          <label htmlFor={ids.first} className="text-xs text-fg">{t('architectureFiles.firstNumber')}</label>
           <input id={ids.first} inputMode="numeric" value={first} onChange={event => setFirst(event.target.value)} aria-invalid={!valid}
             className="input control-sm w-20 tabular-nums" />
           <button type="submit" className="btn-tool border border-surface-700" disabled={!valid || adrs.isPending}>
             {adrs.isPending && <Spinner size={13} />}{t('architectureFiles.prepare')}
           </button>
-          {adrs.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(adrs.error)}</span>}
+          {adrs.isError && <span role="alert" className="text-xs text-danger">{errorDetail(adrs.error)}</span>}
         </FormActions>
       </form>
       {adrs.isSuccess && (files.length === 0 ? (
-        <p className="border-t border-surface-700 px-3 py-2 text-xs text-gray-400">{t('architectureFiles.noDecisions')}</p>
+        <p className="border-t border-surface-700 px-3 py-2 text-xs text-fg-muted">{t('architectureFiles.noDecisions')}</p>
       ) : (
         <ul className="data-list border-t border-surface-700" aria-label={t('architectureFiles.adrList')}>
           {files.map(file => (
             <li key={file.id} className="data-row flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
-              <code className="font-mono text-gray-200">{file.path}</code>
+              <code className="font-mono text-fg">{file.path}</code>
               <button type="button" className="btn-tool ml-auto" aria-label={t('architectureFiles.downloadNamed', { path: file.path })}
                 onClick={() => saveText(adrFileName(file), file.markdown, 'text/markdown')}>
                 <Download size={13} aria-hidden="true" />{t('architectureFiles.download')}

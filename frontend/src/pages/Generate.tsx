@@ -60,26 +60,26 @@ export default function Generate() {
         subtitle={t('generate.subtitle', 'Describe a feature and let the AI team build it')}
         actions={
           <span className="chip h-8 gap-1.5 px-2.5 text-xs">
-            <Building2 size={12} aria-hidden="true" className="text-gray-400" />
-            <span className="text-gray-400">{t('generate.companyId', 'Company')}:</span>
-            <span className="font-medium text-gray-100">{companyName ?? t('generate.companyFallback', { id: companyId ?? 1 })}</span>
+            <Building2 size={12} aria-hidden="true" className="text-fg-muted" />
+            <span className="text-fg-muted">{t('generate.companyId', 'Company')}:</span>
+            <span className="font-medium text-fg">{companyName ?? t('generate.companyFallback', { id: companyId ?? 1 })}</span>
           </span>
         }
       />
 
       {/* Success banner */}
       {result && (
-        <div role="status" className="panel border-emerald-700/50 animate-slide-up motion-reduce:animate-none">
+        <div role="status" className="panel border-success/40 animate-slide-up motion-reduce:animate-none">
           <div className="panel-header">
-            <CheckCircle2 size={14} aria-hidden="true" className="text-emerald-300" />
+            <CheckCircle2 size={14} aria-hidden="true" className="text-success" />
             <span className="panel-title">{t('generate.started', 'Generation started!')}</span>
           </div>
 
           <dl className="data-list text-xs">
             <div className="data-row flex flex-wrap items-center gap-2">
-              <dt className="w-32 text-gray-400">{t('generate.interactionId', 'Interaction ID')}</dt>
+              <dt className="w-32 text-fg-muted">{t('generate.interactionId', 'Interaction ID')}</dt>
               <dd className="flex min-w-0 flex-1 items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-md bg-surface-800 px-2 py-0.5 font-mono text-brand-300">
+                <code className="min-w-0 flex-1 truncate rounded-md bg-surface-800 px-2 py-0.5 font-mono text-accent">
                   {result.interaction_id}
                 </code>
                 <button
@@ -89,14 +89,14 @@ export default function Generate() {
                   title={copyFailed ? t('common.copyFailed') : t('common.copyId', 'Copy ID')}
                   aria-label={copyFailed ? t('common.copyFailed') : t('common.copyId', 'Copy ID')}
                 >
-                  {copied ? <Check size={13} aria-hidden="true" className="text-emerald-300" /> : <Copy size={13} aria-hidden="true" />}
+                  {copied ? <Check size={13} aria-hidden="true" className="text-success" /> : <Copy size={13} aria-hidden="true" />}
                 </button>
               </dd>
             </div>
 
             {result.sprint_id && (
               <div className="data-row flex flex-wrap items-center gap-2">
-                <dt className="w-32 text-gray-400">{t('generate.viewWorkspace', 'View workspace')}</dt>
+                <dt className="w-32 text-fg-muted">{t('generate.viewWorkspace', 'View workspace')}</dt>
                 <dd>
                   <button
                     type="button"
@@ -131,7 +131,7 @@ export default function Generate() {
 
           {/* Constraints */}
           <div>
-            <label htmlFor="generate-constraints" className="input-label">{t('generate.constraints', 'Constraints')} <span className="font-normal text-gray-400">{t('common.optional', { defaultValue: '(optional)' })}</span></label>
+            <label htmlFor="generate-constraints" className="input-label">{t('generate.constraints', 'Constraints')} <span className="font-normal text-fg-muted">{t('common.optional', { defaultValue: '(optional)' })}</span></label>
             <textarea
               id="generate-constraints"
               value={constraints}

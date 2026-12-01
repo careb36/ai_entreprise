@@ -26,9 +26,9 @@ export function ArchitectureRevision({ companyId, specificationId }: { companyId
 
   if (draft) {
     return (
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-fg-muted">
         {t('architectureFiles.revisionOpen', { version: draft.version })}{' '}
-        <Link to={architecturePath(draft.specification_id, draft.id)} className="text-brand-300 hover:underline">{t('architectureFiles.openDraft')}</Link>
+        <Link to={architecturePath(draft.specification_id, draft.id)} className="text-accent hover:underline">{t('architectureFiles.openDraft')}</Link>
       </p>
     )
   }
@@ -41,7 +41,7 @@ export function ArchitectureRevision({ companyId, specificationId }: { companyId
         {t('architectureFiles.revise', { version: current.version })}
       </button>
       <span className="text-meta">{t('architectureFiles.reviseHint')}</span>
-      {revise.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(revise.error)}</span>}
+      {revise.isError && <span role="alert" className="text-xs text-danger">{errorDetail(revise.error)}</span>}
     </div>
   )
 }

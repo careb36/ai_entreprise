@@ -66,10 +66,20 @@ describe('TaskComments', () => {
     expect(screen.getByText(/Unidentified \(no signed-in person\) · 2026-11-20 03:00/)).toBeInTheDocument()
   })
 
+  it('keeps the form closed until wanted, so the comments read first', () => {
+    renderAs('Manager', task('todo'))
+    expect(screen.queryByLabelText('Comment')).not.toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Add a comment or discard the task' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(screen.getByRole('form', { name: 'Add a comment' })).toBeInTheDocument()
+  })
+
   it('adds a comment', async () => {
     const fetch = patched()
     vi.stubGlobal('fetch', fetch)
     renderAs('Manager', task('todo'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a comment or discard the task' }))
     fireEvent.change(screen.getByLabelText('Comment'), { target: { value: '  Ship it small  ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
     await waitFor(() => expect(screen.getByLabelText('Comment')).toHaveValue(''))
@@ -80,6 +90,7 @@ describe('TaskComments', () => {
     const fetch = patched()
     vi.stubGlobal('fetch', fetch)
     renderAs('Owner', task('blocked'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a comment or discard the task' }))
     const discard = screen.getByRole('button', { name: 'Discard task' })
     expect(discard).toBeDisabled()
     fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Overlaps another feature' } })
@@ -90,6 +101,8 @@ describe('TaskComments', () => {
 
   it('offers no discard for a task a worker may hold', () => {
     renderAs('Manager', task('in_progress'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a comment' }))
+    expect(screen.getByRole('form', { name: 'Add a comment' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Discard task' })).not.toBeInTheDocument()
   })
 

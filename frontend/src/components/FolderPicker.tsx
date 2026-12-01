@@ -82,14 +82,14 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
   const showListing = listing !== null && error === null
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-canvas/60 p-0 sm:p-4"
       onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         className="flex w-full max-w-xl max-h-[90vh] flex-col overflow-hidden rounded-t-xl sm:rounded-xl border border-surface-700 bg-surface-900 shadow-xl focus:outline-none">
         {/* Header */}
         <div className="flex items-start justify-between gap-2 border-b border-surface-700 px-4 py-3">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-semibold text-white">{t('folderPicker.title')}</h2>
+            <h2 id={titleId} className="text-base font-semibold text-fg">{t('folderPicker.title')}</h2>
             {listing && (
               <p className="text-xs text-fg-subtle truncate">
                 {t('folderPicker.hostLine', {
@@ -114,7 +114,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
                 ↑ {t('folderPicker.up')}
               </button>
             )}
-            <p className="min-w-0 flex-1 break-all font-mono text-xs text-gray-200">
+            <p className="min-w-0 flex-1 break-all font-mono text-xs text-fg">
               <span className="sr-only">{t('folderPicker.currentFolder')}: </span>
               <span data-testid="folder-picker-path">{listing.path}</span>
             </p>
@@ -129,7 +129,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
                 {listing.shortcuts.map(shortcut => (
                   <button key={shortcut.path} type="button" disabled={loading} title={shortcut.path}
                     onClick={() => void load(shortcut.path)}
-                    className={`badge border ${shortcut.path === listing.path ? 'border-brand-500 bg-brand-900/40 text-brand-200' : 'border-surface-600 bg-surface-800 text-gray-300 hover:bg-surface-700'}`}>
+                    className={`badge border ${shortcut.path === listing.path ? 'border-accent bg-accent-subtle text-accent' : 'border-surface-600 bg-surface-800 text-fg hover:bg-surface-700'}`}>
                     {shortcut.name}
                   </button>
                 ))}
@@ -140,7 +140,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
                 {listing.roots.map(root => (
                   <button key={root.path} type="button" disabled={loading} title={root.path}
                     onClick={() => void load(root.path)}
-                    className="badge border border-surface-600 bg-surface-800 font-mono text-gray-300 hover:bg-surface-700">
+                    className="badge border border-surface-600 bg-surface-800 font-mono text-fg hover:bg-surface-700">
                     {root.name}
                   </button>
                 ))}
@@ -152,8 +152,8 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
         {/* Body */}
         <div className="min-h-[8rem] flex-1 overflow-y-auto px-2 py-2">
           {loading && (
-            <p role="status" className="flex items-center gap-2 px-2 py-3 text-base text-gray-400">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            <p role="status" className="flex items-center gap-2 px-2 py-3 text-base text-fg-muted">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-fg/30 border-t-white" />
               {t('folderPicker.loading')}
             </p>
           )}
@@ -191,11 +191,11 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
               {listing.entries.map(entry => (
                 <li key={entry.path}>
                   <button type="button" onClick={() => void load(entry.path)} title={entry.path}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-base text-gray-200 hover:bg-surface-800 focus-visible:bg-surface-800 focus-visible:outline-none">
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-base text-fg hover:bg-surface-800 focus-visible:bg-surface-800 focus-visible:outline-none">
                     <span aria-hidden="true">📁</span>
                     <span className="min-w-0 flex-1 truncate font-mono">{entry.name}</span>
                     {entry.is_git && (
-                      <span className="badge flex-shrink-0 bg-green-900/50 text-green-300 ring-1 ring-green-700/50"
+                      <span className="badge flex-shrink-0 bg-success-subtle text-success ring-1 ring-success/40"
                         title={t('folderPicker.gitBadgeTitle')}>
                         {t('folderPicker.gitBadge')}
                       </span>

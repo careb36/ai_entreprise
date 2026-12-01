@@ -18,6 +18,7 @@ import {
 } from '../services/intake'
 import { useSpecifications } from '../services/specifications'
 import { useSprints } from '../hooks/useQueries'
+import { DateInput } from './ui'
 
 const OPEN_SPRINTS = ['active', 'planned', 'paused', 'needs_split']
 type Choice = 'accept_task' | 'accept_specification' | 'decline' | 'duplicate' | 'snooze'
@@ -87,13 +88,13 @@ function DecisionForm({ item, companyId }: { item: IntakeItem; companyId: number
         if (ready) decide.mutate({ id: item.id, decision: ready })
       }}
     >
-      <label className="text-xs text-gray-400" htmlFor={`${id}-choice`}>
+      <label className="text-xs text-fg-muted" htmlFor={`${id}-choice`}>
         {t('intake.decision', { defaultValue: 'Decision' })}
         <select id={`${id}-choice`} className="input mt-1 w-full" value={choice} onChange={e => setChoice(e.target.value as Choice)}>
           {CHOICES.map(c => <option key={c} value={c}>{t(`intake.choice.${c}`, { defaultValue: c })}</option>)}
         </select>
       </label>
-      <label className="text-xs text-gray-400" htmlFor={`${id}-category`}>
+      <label className="text-xs text-fg-muted" htmlFor={`${id}-category`}>
         {t('intake.category', { defaultValue: 'Category' })}
         <select id={`${id}-category`} className="input mt-1 w-full" value={category} onChange={e => setCategory(e.target.value)}>
           <option value="">{t('intake.noCategory', { defaultValue: 'None' })}</option>
@@ -102,21 +103,21 @@ function DecisionForm({ item, companyId }: { item: IntakeItem; companyId: number
       </label>
       {choice === 'accept_task' && (
         <>
-          <label className="text-xs text-gray-400" htmlFor={`${id}-sprint`}>
+          <label className="text-xs text-fg-muted" htmlFor={`${id}-sprint`}>
             {t('intake.sprint', { defaultValue: 'Sprint' })}
             <select id={`${id}-sprint`} className="input mt-1 w-full" value={sprintId} onChange={e => setSprintId(e.target.value)}>
               <option value="">{t('intake.pickSprint', { defaultValue: 'Pick an open sprint' })}</option>
               {openSprints.map(s => <option key={s.id} value={s.id}>{s.sprint_name}</option>)}
             </select>
           </label>
-          <label className="text-xs text-gray-400" htmlFor={`${id}-assignee`}>
+          <label className="text-xs text-fg-muted" htmlFor={`${id}-assignee`}>
             {t('intake.assignee', { defaultValue: 'Assignee (role)' })}
             <input id={`${id}-assignee`} className="input mt-1 w-full" maxLength={60} value={assignee} onChange={e => setAssignee(e.target.value)} />
           </label>
         </>
       )}
       {choice === 'accept_specification' && (
-        <label className="text-xs text-gray-400 sm:col-span-2" htmlFor={`${id}-spec`}>
+        <label className="text-xs text-fg-muted sm:col-span-2" htmlFor={`${id}-spec`}>
           {t('intake.specification', { defaultValue: 'Specification (an approved one gets a new revision)' })}
           <select id={`${id}-spec`} className="input mt-1 w-full" value={specificationId} onChange={e => setSpecificationId(e.target.value)}>
             <option value="">{t('intake.pickSpecification', { defaultValue: 'Pick a specification' })}</option>
@@ -125,18 +126,18 @@ function DecisionForm({ item, companyId }: { item: IntakeItem; companyId: number
         </label>
       )}
       {choice === 'duplicate' && (
-        <label className="text-xs text-gray-400 sm:col-span-2" htmlFor={`${id}-dup`}>
+        <label className="text-xs text-fg-muted sm:col-span-2" htmlFor={`${id}-dup`}>
           {t('intake.duplicateOf', { defaultValue: 'Duplicate of (intake:ID or task:ID)' })}
           <input id={`${id}-dup`} className="input mt-1 w-full" value={duplicateOf} onChange={e => setDuplicateOf(e.target.value.trim())} placeholder={t('intake.duplicatePlaceholder', { defaultValue: 'intake:12' })} />
         </label>
       )}
       {choice === 'snooze' && (
-        <label className="text-xs text-gray-400 sm:col-span-2" htmlFor={`${id}-until`}>
+        <label className="text-xs text-fg-muted sm:col-span-2" htmlFor={`${id}-until`}>
           {t('intake.until', { defaultValue: 'Snooze until' })}
-          <input id={`${id}-until`} type="date" className="input mt-1 w-full" value={until} onChange={e => setUntil(e.target.value)} />
+          <DateInput id={`${id}-until`} className="mt-1 w-full" value={until} onChange={setUntil} />
         </label>
       )}
-      <label className="text-xs text-gray-400 sm:col-span-2" htmlFor={`${id}-reason`}>
+      <label className="text-xs text-fg-muted sm:col-span-2" htmlFor={`${id}-reason`}>
         {choice === 'decline'
           ? t('intake.reasonRequired', { defaultValue: 'Why it is declined (required)' })
           : t('intake.reason', { defaultValue: 'Reason (optional)' })}
@@ -147,7 +148,7 @@ function DecisionForm({ item, companyId }: { item: IntakeItem; companyId: number
           {t('intake.submit', { defaultValue: 'Record the decision' })}
         </button>
         {decide.isError && (
-          <span role="alert" className="text-xs text-red-400">
+          <span role="alert" className="text-xs text-danger">
             {t('intake.decideError', { message: errorDetail(decide.error), defaultValue: 'Could not record it: {{message}}' })}
           </span>
         )}
@@ -164,16 +165,16 @@ function Item({ item, companyId, canManage }: { item: IntakeItem; companyId: num
   return (
     <li className="card p-3 text-base" aria-label={item.title}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-medium text-gray-100">#{item.id} {item.title}</span>
-        <span className="text-xs text-gray-400">
+        <span className="font-medium text-fg">#{item.id} {item.title}</span>
+        <span className="text-xs text-fg-muted">
           {t(`intake.sources.${item.source}`, { defaultValue: item.source })}
           {item.submitted_by && ` · ${item.submitted_by}`}
           {` · ${t(`intake.statuses.${item.status}`, { defaultValue: item.status })}`}
         </span>
       </div>
-      {item.body && <p className="mt-1 whitespace-pre-wrap text-xs text-gray-400">{item.body}</p>}
+      {item.body && <p className="mt-1 whitespace-pre-wrap text-xs text-fg-muted">{item.body}</p>}
       {item.suggestion && (
-        <p className="mt-1 text-xs text-amber-300">
+        <p className="mt-1 text-xs text-warning">
           {item.suggestion.status
             ? t('intake.suggestion', {
                 status: t(`intake.statuses.${item.suggestion.status}`, { defaultValue: item.suggestion.status }),
@@ -186,7 +187,7 @@ function Item({ item, companyId, canManage }: { item: IntakeItem; companyId: num
         </p>
       )}
       {item.decision && (
-        <p className="mt-1 text-xs text-emerald-300">
+        <p className="mt-1 text-xs text-success">
           {t('intake.decided', {
             status: t(`intake.statuses.${item.decision.status}`, { defaultValue: item.decision.status ?? '' }),
             who: item.decision.by,
@@ -195,10 +196,10 @@ function Item({ item, companyId, canManage }: { item: IntakeItem; companyId: num
           {item.decision.reason && `: ${item.decision.reason}`}
         </p>
       )}
-      {item.outcome && <p className="mt-1 text-xs text-gray-300">{t('intake.became', { defaultValue: 'Became' })} <LinkTo link={item.outcome} /></p>}
-      {item.duplicate_of && <p className="mt-1 text-xs text-gray-300">{t('intake.duplicates', { defaultValue: 'Duplicates' })} <LinkTo link={item.duplicate_of} /></p>}
+      {item.outcome && <p className="mt-1 text-xs text-fg">{t('intake.became', { defaultValue: 'Became' })} <LinkTo link={item.outcome} /></p>}
+      {item.duplicate_of && <p className="mt-1 text-xs text-fg">{t('intake.duplicates', { defaultValue: 'Duplicates' })} <LinkTo link={item.duplicate_of} /></p>}
       {item.snoozed_until && (
-        <p className="mt-1 text-xs text-gray-400">
+        <p className="mt-1 text-xs text-fg-muted">
           {t('intake.snoozedUntil', { date: new Date(item.snoozed_until).toLocaleDateString(), defaultValue: 'Comes back on {{date}}' })}
         </p>
       )}
@@ -233,7 +234,7 @@ function SendForm({ companyId }: { companyId: number }) {
       <button type="submit" className="btn btn-sm" disabled={!title.trim() || send.isPending}>
         <Send size={14} aria-hidden="true" />{t('intake.send', { defaultValue: 'Send to the queue' })}
       </button>
-      {send.isError && <span role="alert" className="text-xs text-red-400">{errorDetail(send.error)}</span>}
+      {send.isError && <span role="alert" className="text-xs text-danger">{errorDetail(send.error)}</span>}
     </form>
   )
 }
@@ -245,7 +246,7 @@ function RecordCard({ companyId }: { companyId: number }) {
   if (!data || data.received === 0) return null
   const share = data.recorded_share === null ? '—' : `${Math.round(data.recorded_share * 100)}%`
   return (
-    <div className="grid gap-1 text-xs text-gray-400" aria-label={t('intake.record.title', { defaultValue: 'How the queue is doing' })}>
+    <div className="grid gap-1 text-xs text-fg-muted" aria-label={t('intake.record.title', { defaultValue: 'How the queue is doing' })}>
       <p>{t('intake.record.recorded', { share, recorded: data.recorded, received: data.received, defaultValue: '{{share}} closed with what it led to recorded ({{recorded}} of {{received}})' })}</p>
       <p>{t('intake.record.median', { duration: formatDuration(data.median_seconds_to_decision, t), defaultValue: 'Median time to a decision: {{duration}}' })}</p>
       {Object.entries(data.agreement).map(([category, tally]) => (
@@ -276,7 +277,7 @@ export function IntakeQueue({ companyId, canManage }: { companyId: number; canMa
   const items = intake.data?.items ?? []
   return (
     <section aria-labelledby="inbox-intake" className="space-y-3">
-      <h2 id="inbox-intake" className="flex items-center gap-2 text-base font-semibold text-white">
+      <h2 id="inbox-intake" className="flex items-center gap-2 text-base font-semibold text-fg">
         <InboxIcon size={16} aria-hidden="true" />
         {t('intake.title', { defaultValue: 'Incoming requests' })}
         <span className="badge">{intake.data?.pending ?? 0}</span>
@@ -293,7 +294,7 @@ export function IntakeQueue({ companyId, canManage }: { companyId: number; canMa
       </div>
       <SendForm companyId={companyId} />
       {intake.isError && (
-        <p role="alert" className="text-xs text-red-400">
+        <p role="alert" className="text-xs text-danger">
           {t('intake.loadError', { message: errorDetail(intake.error), defaultValue: 'Could not load the requests: {{message}}' })}
         </p>
       )}

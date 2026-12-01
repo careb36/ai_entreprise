@@ -24,11 +24,11 @@ import { AccessNotice, CountPill, FormActions, LoadError, LoadingRows, PageHeade
 
 /** The coverage as an icon, a sentence and a tone: never the colour alone. */
 const COVERAGE_LOOK: Record<CoverageStatus, { icon: LucideIcon; text: string }> = {
-  empty: { icon: CircleDashed, text: 'text-gray-300' },
-  no_anchors: { icon: TriangleAlert, text: 'text-amber-300' },
-  uncovered_tail: { icon: TriangleAlert, text: 'text-amber-300' },
-  covered: { icon: ShieldCheck, text: 'text-emerald-300' },
-  anchor_mismatch: { icon: ShieldX, text: 'text-red-300' },
+  empty: { icon: CircleDashed, text: 'text-fg' },
+  no_anchors: { icon: TriangleAlert, text: 'text-warning' },
+  uncovered_tail: { icon: TriangleAlert, text: 'text-warning' },
+  covered: { icon: ShieldCheck, text: 'text-success' },
+  anchor_mismatch: { icon: ShieldX, text: 'text-danger' },
 }
 
 /** What was observed (verified, pending, undelivered, mismatch); a claim is drawn apart, dashed. */
@@ -63,7 +63,7 @@ export default function AuditAnchors() {
         actions={allowed && (
           <>
             {anchorNow.isSuccess && <SavedNote>{t('auditAnchors.queued', { count: anchorNow.data.queued.length })}</SavedNote>}
-            {anchorNow.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(anchorNow.error)}</span>}
+            {anchorNow.isError && <span role="alert" className="text-xs text-danger">{errorDetail(anchorNow.error)}</span>}
             <button type="button" className="btn-tool border border-surface-700" disabled={anchorNow.isPending} onClick={() => anchorNow.mutate()}>
               {anchorNow.isPending ? <Spinner size={13} /> : <Anchor size={13} aria-hidden="true" />}
               {t('auditAnchors.anchorNow')}
@@ -98,7 +98,7 @@ function AnchorStateBadge({ state }: { state: AnchorState }) {
   if (state === 'claim') {
     // A claim is what the endpoint says it kept, not something observed: dashed, as on the board.
     return (
-      <span className="status-badge border-dashed border-surface-600 text-gray-300">
+      <span className="status-badge border-dashed border-surface-600 text-fg">
         <MessageSquareQuote size={11} aria-hidden="true" className="flex-shrink-0" />{label}
       </span>
     )
@@ -129,12 +129,12 @@ function CoverageCard({ coverage }: { coverage: AnchorCoverage }) {
           ].map(({ label, value }) => (
             <div key={label} className="bg-surface-900 px-3 py-2">
               <dt className="text-meta">{label}</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-100">{value}</dd>
+              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-fg">{value}</dd>
             </div>
           ))}
         </dl>
         {coverage.uncovered && (
-          <p className="flex items-start gap-1.5 text-xs text-amber-300">
+          <p className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert size={13} aria-hidden="true" className="mt-px flex-shrink-0" />
             {t('auditAnchors.uncovered', { from: coverage.uncovered.from, to: coverage.uncovered.to })}
           </p>
@@ -168,7 +168,7 @@ function CoverageCard({ coverage }: { coverage: AnchorCoverage }) {
                   <td className={TD}>{t(`auditAnchors.kind.${a.kind}`)}</td>
                   <td className={`${TD} text-right tabular-nums`}>{a.seq}</td>
                   <td className={TD} title={a.problem ?? undefined}><AnchorStateBadge state={a.state} /></td>
-                  <td className={`${TD} tabular-nums text-gray-400`}>{a.anchored_at}</td>
+                  <td className={`${TD} tabular-nums text-fg-muted`}>{a.anchored_at}</td>
                   <td className={`${TD} text-right`}><ExportReceipt anchorId={a.id} seq={a.seq} /></td>
                 </tr>
               ))}
@@ -192,7 +192,7 @@ function ExportReceipt({ anchorId, seq }: { anchorId: number; seq: number }) {
         onClick={() => exporter.mutate(anchorId, { onSuccess: data => saveJson(`audit-anchor-${companyId}-${anchorId}.json`, data) })}>
         {exporter.isPending ? <Spinner size={13} /> : <Download size={13} aria-hidden="true" />}{t('auditAnchors.export')}
       </button>
-      {exporter.isError && <span role="alert" className="block text-xs text-red-300">{errorDetail(exporter.error)}</span>}
+      {exporter.isError && <span role="alert" className="block text-xs text-danger">{errorDetail(exporter.error)}</span>}
     </>
   )
 }
@@ -224,23 +224,23 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
     save.mutate(data)
   }
 
-  const check = 'h-4 w-4 flex-shrink-0 rounded accent-brand-500'
+  const check = 'h-4 w-4 flex-shrink-0 rounded accent-accent-emphasis'
   return (
     <Panel title={t('auditAnchors.settings')}>
       <form className="space-y-4 p-3" onSubmit={e => { e.preventDefault(); submit() }}>
-        {!editable && <p role="status" className="text-xs text-gray-400">{t('auditAnchors.ownerEdits')}</p>}
+        {!editable && <p role="status" className="text-xs text-fg-muted">{t('auditAnchors.ownerEdits')}</p>}
         <fieldset disabled={!editable} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="flex items-center gap-2 text-sm text-gray-200">
+              <label className="flex items-center gap-2 text-sm text-fg">
                 <input type="checkbox" className={check} checked={form.enabled} onChange={e => setForm({ ...form, enabled: e.target.checked })} />
                 {t('auditAnchors.enabled')}
               </label>
-              <label className="flex items-center gap-2 text-sm text-gray-200">
+              <label className="flex items-center gap-2 text-sm text-fg">
                 <input type="checkbox" className={check} checked={form.publish_webhook} onChange={e => setForm({ ...form, publish_webhook: e.target.checked })} />
                 {t('auditAnchors.publishWebhook')}
               </label>
-              {!initial.webhook_configured && <p className="pl-6 text-xs text-gray-400">{t('auditAnchors.noWebhook')}</p>}
+              {!initial.webhook_configured && <p className="pl-6 text-xs text-fg-muted">{t('auditAnchors.noWebhook')}</p>}
             </div>
             <label className="block">
               <span className="input-label">{t('auditAnchors.cadence')}</span>
@@ -259,13 +259,13 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
               onChange={e => setForm({ ...form, tsa_cert_pem: e.target.value })} />
           </label>
           <div className="space-y-2 border-t border-surface-700 pt-3">
-            <h3 className="text-sm font-semibold text-gray-100">{t('auditAnchors.customerKeys')}</h3>
-            <p className="text-xs text-gray-400">{t('auditAnchors.customerKeysHelp')}</p>
+            <h3 className="text-sm font-semibold text-fg">{t('auditAnchors.customerKeys')}</h3>
+            <p className="text-xs text-fg-muted">{t('auditAnchors.customerKeysHelp')}</p>
             {initial.customer_keys.length > 0 && (
               <ul className="data-list rounded-md border border-surface-700 text-xs">
                 {initial.customer_keys.map(key => (
                   <li key={key.fingerprint} className="flex items-center gap-2 px-3 py-2">
-                    <code className="min-w-0 flex-1 break-all font-mono text-gray-200">{key.fingerprint}</code>
+                    <code className="min-w-0 flex-1 break-all font-mono text-fg">{key.fingerprint}</code>
                     {key.retired_at ? (
                       <span className="text-meta">{t('auditAnchors.retired')}</span>
                     ) : (

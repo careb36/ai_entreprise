@@ -30,7 +30,7 @@ function groups(data: Report, split: Split, t: Translate) {
 function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-surface-900 px-3 py-2">
-      <div className="text-lg font-semibold tabular-nums text-gray-100">{value}</div>
+      <div className="text-lg font-semibold tabular-nums text-fg">{value}</div>
       <div className="text-meta">{label}</div>
     </div>
   )
@@ -59,7 +59,7 @@ export function CalibrationReport({ companyId }: { companyId: number }) {
 
   return (
     <Panel title={title}>
-      <p className="px-3 py-2 text-xs text-gray-400">{t('calibration.hint')}</p>
+      <p className="px-3 py-2 text-xs text-fg-muted">{t('calibration.hint')}</p>
       <div className="grid grid-cols-2 gap-px border-y border-surface-700 bg-surface-700 sm:grid-cols-4">
         <Tile label={t('calibration.spearman')} value={overall.spearman === null ? '–' : overall.spearman.toFixed(2)} />
         <Tile label={t('calibration.offByTwo')} value={pct(overall.off_by_two_bands_share)} />
@@ -92,7 +92,7 @@ export function CalibrationReport({ companyId }: { companyId: number }) {
                 <td className={`${TD} text-right tabular-nums`}>
                   {spreadText(row.numbers)}
                   {row.numbers.tokens_unknown > 0 && row.numbers.tokens_spread && (
-                    <span className="text-gray-400"> {t('calibration.plusUnknown', { count: row.numbers.tokens_unknown })}</span>
+                    <span className="text-fg-muted"> {t('calibration.plusUnknown', { count: row.numbers.tokens_unknown })}</span>
                   )}
                 </td>
                 <td className={`${TD} text-right tabular-nums`}>{pct(row.numbers.off_by_two_bands_share)}</td>
@@ -104,18 +104,18 @@ export function CalibrationReport({ companyId }: { companyId: number }) {
       </div>
       <div className="space-y-1 border-t border-surface-700 px-3 py-2">
         {data.signals.length > 0 && (
-          <ul aria-label={t('calibration.signalsLabel')} className="list-disc space-y-0.5 pl-5 text-xs text-amber-300">
+          <ul aria-label={t('calibration.signalsLabel')} className="list-disc space-y-0.5 pl-5 text-xs text-warning">
             {data.signals.map(s => (
               <li key={s.signal}>{t(`calibration.signal.${s.signal}`, { value: s.signal === 'no_rank_agreement' ? s.value.toFixed(2) : s.signal === 'low_band_reworked' ? pct(s.value) : Math.round(s.value) })}</li>
             ))}
           </ul>
         )}
-        <p className="text-xs text-gray-400">{t('calibration.informationOnly')}</p>
+        <p className="text-xs text-fg-muted">{t('calibration.informationOnly')}</p>
         {overall.tokens_unknown > 0 && (
-          <p className="text-xs text-gray-400">{t('calibration.unknownNote', { count: overall.tokens_unknown })}</p>
+          <p className="text-xs text-fg-muted">{t('calibration.unknownNote', { count: overall.tokens_unknown })}</p>
         )}
         {data.predicted_recomputed > 0 && (
-          <p className="text-xs text-gray-400">{t('calibration.recomputed', { count: data.predicted_recomputed })}</p>
+          <p className="text-xs text-fg-muted">{t('calibration.recomputed', { count: data.predicted_recomputed })}</p>
         )}
       </div>
     </Panel>

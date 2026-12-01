@@ -46,7 +46,7 @@ export function SweBenchPanel({ data }: { data: BenchSweBench }) {
   return (
     <Panel title={t('bench.swebench.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('bench.swebench.note')}</p>
+        <p className="text-xs text-fg-muted">{t('bench.swebench.note')}</p>
         <dl role="group" aria-label={t('bench.swebench.title')} className="grid gap-3 text-xs sm:grid-cols-3 lg:grid-cols-7">
           <Fact label={t('bench.swebench.resolvedRate')}>
             <MeasureValue measure={data.resolved_rate} format={v => formatShare(v, locale)} />
@@ -63,11 +63,11 @@ export function SweBenchPanel({ data }: { data: BenchSweBench }) {
             )}
           </Fact>
         </dl>
-        <p className="break-all text-xs text-gray-400">
+        <p className="break-all text-xs text-fg-muted">
           {t('bench.swebench.dataset', { ...data.dataset, pinned: count(data.dataset.pinned) })}
         </p>
         {data.skipped.length > 0 && (
-          <p className="text-xs text-gray-300">{t('bench.swebench.skipped', { instances: data.skipped.join(', ') })}</p>
+          <p className="text-xs text-fg">{t('bench.swebench.skipped', { instances: data.skipped.join(', ') })}</p>
         )}
       </div>
       {data.instances.length > 0 && (

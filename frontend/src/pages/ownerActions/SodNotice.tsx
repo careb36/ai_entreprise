@@ -37,7 +37,7 @@ export function SodNotice({ sod, stopped = false }: { sod: SodSituation; stopped
   const company = sod.company_id
 
   return (
-    <section role="status" className="space-y-1 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+    <section role="status" className="space-y-1 rounded border border-warning/40 bg-warning-subtle p-3 text-xs text-warning">
       <h3 className="flex items-center gap-1.5 font-semibold">
         <ShieldAlert size={12} aria-hidden="true" /> {t('ownerActions.sod.title')}
       </h3>
@@ -54,7 +54,7 @@ export function SodNotice({ sod, stopped = false }: { sod: SodSituation; stopped
           <p>{t('ownerActions.sod.whatToDo', { company })}</p>
           {stopped && <p>{t('ownerActions.sod.rerun', { company })}</p>}
           <p>
-            <Link to={sodPolicyHref(company)} className="font-semibold text-amber-100 underline">
+            <Link to={sodPolicyHref(company)} className="font-semibold text-warning underline">
               {t('ownerActions.sod.openPolicy', { company })}
             </Link>
           </p>

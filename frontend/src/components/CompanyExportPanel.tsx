@@ -40,21 +40,21 @@ export default function CompanyExportPanel({ companyId }: { companyId: number | 
   }
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><Download size={13} aria-hidden="true" className="text-gray-400" />{t('companyExport.title')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><Download size={13} aria-hidden="true" className="text-fg-muted" />{t('companyExport.title')}</span>}>
       <div className="space-y-3 p-4">
-        <p className="text-xs text-gray-400">{t('companyExport.hint')}</p>
+        <p className="text-xs text-fg-muted">{t('companyExport.hint')}</p>
         <button type="button" className="btn-secondary flex items-center gap-1.5"
           disabled={companyId === null || exporting.isPending} onClick={run}>
           <Download size={14} aria-hidden="true" />
           {exporting.isPending ? t('companyExport.exporting') : t('companyExport.submit')}
         </button>
         {exporting.isError && (
-          <p role="alert" className="text-xs text-red-300">
+          <p role="alert" className="text-xs text-danger">
             {t('companyExport.failed', { message: errorDetail(exporting.error) })}
           </p>
         )}
         {done && (
-          <div role="status" className="space-y-1 text-xs text-gray-300">
+          <div role="status" className="space-y-1 text-xs text-fg">
             <p>{t('companyExport.saved', { name: exportFileName(done) })}</p>
             <p>{t('companyExport.leftOut', { count: done.required_secrets.length })}</p>
             {done.redacted.length > 0 && (

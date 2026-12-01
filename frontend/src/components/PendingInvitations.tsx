@@ -37,7 +37,7 @@ export function PendingInvitations({ showEmpty = false }: { showEmpty?: boolean 
         {invitations.map(invitation => (
           <li key={invitation.id} className="data-row flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm text-gray-100">
+              <p className="text-sm text-fg">
                 {t('invitations.summary', {
                   company: invitation.company_name || t('auth.companyPlaceholder', { id: invitation.company_id }),
                   role: t(`members.roles.${invitation.human_role}`),

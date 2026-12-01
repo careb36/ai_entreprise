@@ -49,7 +49,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
     <div className="flex-shrink-0 space-y-2.5 border-b border-surface-700 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate text-base font-semibold text-gray-100">{props.title}</h2>
+          <h2 className="truncate text-base font-semibold text-fg">{props.title}</h2>
           <span className="text-xs tabular-nums text-fg-subtle">{t('kanbanBoard.toolbar.total', { count: props.total })}</span>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1">
@@ -84,7 +84,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
             className="input control-sm pl-8 pr-8" />
           <kbd aria-hidden="true" className="pointer-events-none absolute right-2 hidden sm:block rounded border border-surface-600 px-1 text-xs text-fg-subtle">/</kbd>
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-gray-400">
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           <span className="sr-only">{t('kanbanBoard.toolbar.role')}</span>
           <select value={filters.role} onChange={e => set({ role: e.target.value })}
             className="select control-sm w-auto pr-7">

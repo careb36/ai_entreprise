@@ -78,7 +78,7 @@ function WeeklyColumns({ weeks }: { weeks: MentionWeek[] }) {
           return (
             <path key={`${week.period}-${week.week}`}
               d={columnPath(x(index), CHART_HEIGHT - height, CHART_HEIGHT)}
-              className={`${value > 0 ? 'fill-brand-500/25 stroke-brand-400' : 'fill-surface-700'} outline-none hover:opacity-80 focus:opacity-80`}
+              className={`${value > 0 ? 'fill-accent/25 stroke-accent' : 'fill-surface-700'} outline-none hover:opacity-80 focus:opacity-80`}
               strokeDasharray={value > 0 ? '3 2' : undefined} strokeWidth={value > 0 ? 1 : undefined}
               tabIndex={0}>
               <title>{t('missingModuleMentions.weekValue', {
@@ -88,7 +88,7 @@ function WeeklyColumns({ weeks }: { weeks: MentionWeek[] }) {
           )
         })}
         {hasCutoff && (
-          <line x1={cutoffX} x2={cutoffX} y1={-4} y2={CHART_HEIGHT} className="stroke-gray-400" strokeWidth={1}>
+          <line x1={cutoffX} x2={cutoffX} y1={-4} y2={CHART_HEIGHT} className="stroke-fg-muted" strokeWidth={1}>
             <title>{t('missingModuleMentions.cutoffMark')}</title>
           </line>
         )}
@@ -107,8 +107,8 @@ function SideFigure({ side, counts, days }: { side: Side; counts: MentionCounts;
   return (
     <div className="rounded-md border border-dashed border-surface-600 px-3 py-2">
       <dt className="text-meta">{t(`missingModuleMentions.${side}`)}</dt>
-      <dd className="text-lg font-semibold tabular-nums text-gray-100">{percent(mentionShare(counts))}</dd>
-      <dd className="text-xs tabular-nums text-gray-400">
+      <dd className="text-lg font-semibold tabular-nums text-fg">{percent(mentionShare(counts))}</dd>
+      <dd className="text-xs tabular-nums text-fg-muted">
         {t('missingModuleMentions.ofRequests', { count: requests, mentions })}
       </dd>
       <dd className="text-meta tabular-nums">{t('missingModuleMentions.days', { count: days })}</dd>
@@ -122,9 +122,9 @@ function BySource({ data }: { data: Data }) {
   const cell = (counts: MentionCounts, source: string) =>
     `${counts.requests_whose_text_names_missing_module[source] ?? 0} / ${counts.rework_requests[source] ?? 0}`
   return (
-    <table className="w-full text-left text-xs text-gray-300">
-      <caption className="mb-1 text-left text-xs text-gray-400">{t('missingModuleMentions.bySource')}</caption>
-      <thead className="text-gray-400">
+    <table className="w-full text-left text-xs text-fg">
+      <caption className="mb-1 text-left text-xs text-fg-muted">{t('missingModuleMentions.bySource')}</caption>
+      <thead className="text-fg-muted">
         <tr>
           <th scope="col" className="py-1 pr-3 font-medium">{t('missingModuleMentions.sourceColumn')}</th>
           <th scope="col" className="py-1 pr-3 text-right font-medium">{t('missingModuleMentions.before')}</th>
@@ -148,11 +148,11 @@ function WeeksTable({ weeks }: { weeks: MentionWeek[] }) {
   const { t } = useTranslation()
   return (
     <details className="text-xs">
-      <summary className="cursor-pointer text-gray-400 hover:text-brand-300">{t('missingModuleMentions.showTable')}</summary>
+      <summary className="cursor-pointer text-fg-muted hover:text-accent">{t('missingModuleMentions.showTable')}</summary>
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-left text-xs text-gray-300">
+        <table className="w-full text-left text-xs text-fg">
           <caption className="sr-only">{t('missingModuleMentions.tableCaption')}</caption>
-          <thead className="text-gray-400">
+          <thead className="text-fg-muted">
             <tr>
               <th scope="col" className="py-1 pr-3 font-medium">{t('missingModuleMentions.week')}</th>
               <th scope="col" className="py-1 pr-3 font-medium">{t('missingModuleMentions.sideColumn')}</th>
@@ -193,7 +193,7 @@ export function MissingModuleMentions({ companyId, sprintId }: { companyId: numb
     <Panel title={t('missingModuleMentions.title')} className="border-dashed"
       count={<CountPill count={mentions} label={t('missingModuleMentions.count', { count: mentions })} />}>
       <div className="space-y-3 p-3 text-base">
-        <p className="flex items-start gap-1.5 text-xs text-gray-400">
+        <p className="flex items-start gap-1.5 text-xs text-fg-muted">
           <MessageSquareQuote size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span title={data.counts_what}>{t('missingModuleMentions.claimed')}</span>
         </p>
@@ -203,7 +203,7 @@ export function MissingModuleMentions({ companyId, sprintId }: { companyId: numb
             : t('missingModuleMentions.cutoffChosen', { cutoff })}
         </p>
         {before.requests + after.requests === 0 ? (
-          <p className="text-xs text-gray-400">{t('missingModuleMentions.none')}</p>
+          <p className="text-xs text-fg-muted">{t('missingModuleMentions.none')}</p>
         ) : (
           <>
             <dl className="grid grid-cols-2 gap-2 sm:max-w-sm" aria-label={t('missingModuleMentions.beforeAfter')}>
@@ -216,7 +216,7 @@ export function MissingModuleMentions({ companyId, sprintId }: { companyId: numb
                 <p className="text-meta mt-1">{t('missingModuleMentions.gateHint')}</p>
               </div>
               <div>
-                <p className="mb-1 text-xs text-gray-400">{t('missingModuleMentions.byWeek')}</p>
+                <p className="mb-1 text-xs text-fg-muted">{t('missingModuleMentions.byWeek')}</p>
                 <WeeklyColumns weeks={weeks} />
               </div>
             </div>

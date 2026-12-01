@@ -183,14 +183,14 @@ export function roleInitials(role: string): string {
 }
 
 const AVATAR_TONES = [
-  'bg-sky-900/70 text-sky-200 ring-sky-700/60',
-  'bg-violet-900/70 text-violet-200 ring-violet-700/60',
-  'bg-emerald-900/70 text-emerald-200 ring-emerald-700/60',
-  'bg-rose-900/70 text-rose-200 ring-rose-700/60',
-  'bg-amber-900/70 text-amber-200 ring-amber-700/60',
-  'bg-teal-900/70 text-teal-200 ring-teal-700/60',
-  'bg-fuchsia-900/70 text-fuchsia-200 ring-fuchsia-700/60',
-  'bg-indigo-900/70 text-indigo-200 ring-indigo-700/60',
+  'bg-info-subtle text-info ring-info/40',
+  'bg-accent-subtle text-accent ring-accent/40',
+  'bg-success-subtle text-success ring-success/40',
+  'bg-danger-subtle text-danger ring-danger/40',
+  'bg-warning-subtle text-warning ring-warning/40',
+  'bg-success-subtle text-success ring-success/40',
+  'bg-accent-subtle text-accent ring-accent/40',
+  'bg-accent-subtle text-accent ring-accent/40',
 ]
 
 /** The same tone for the same role on every card. */

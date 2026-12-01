@@ -11,7 +11,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-meta sm:leading-[1.125rem]">{label}</dt>
-      <dd className="min-w-0 break-words text-gray-200">{children}</dd>
+      <dd className="min-w-0 break-words text-fg">{children}</dd>
     </>
   )
 }
@@ -51,7 +51,7 @@ export default function CompanyFindingDetail() {
             <dl className="grid gap-x-6 gap-y-2 p-3 text-xs sm:grid-cols-[max-content_1fr]">
               <Field label={t('findings.source')}>
                 {finding.source ?? t('findings.noSource')}
-                {finding.source_ref && <> · <code className="text-gray-300">{finding.source_ref}</code></>}
+                {finding.source_ref && <> · <code className="text-fg">{finding.source_ref}</code></>}
               </Field>
               <Field label={t('findings.targetMeasure')}>
                 {finding.target_measure
@@ -72,7 +72,7 @@ export default function CompanyFindingDetail() {
 
           <Panel title={t('findings.detail.outcomes')}>
             <div className="space-y-2 p-3">
-              <p className="max-w-prose text-xs text-gray-400">{t('findings.detail.outcomesHint')}</p>
+              <p className="max-w-prose text-xs text-fg-muted">{t('findings.detail.outcomesHint')}</p>
               <FindingOutcomes outcomes={finding.outcomes} label={t('findings.detail.outcomes')} />
             </div>
           </Panel>
@@ -80,8 +80,8 @@ export default function CompanyFindingDetail() {
           <Panel title={t('findings.detail.specification')}>
             <div className="p-3">
               {finding.specification_text
-                ? <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md border border-surface-700 bg-surface-950/60 p-3 font-mono text-xs leading-relaxed text-gray-300">{finding.specification_text}</pre>
-                : <p className="text-xs text-gray-400">{t('findings.detail.noSpecificationText')}</p>}
+                ? <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md border border-surface-700 bg-surface-950/60 p-3 font-mono text-xs leading-relaxed text-fg">{finding.specification_text}</pre>
+                : <p className="text-xs text-fg-muted">{t('findings.detail.noSpecificationText')}</p>}
             </div>
           </Panel>
         </>

@@ -39,18 +39,18 @@ export default function CompanyLimitsPanel({ companyId, isOwner }: { companyId: 
   return (
     <Panel title={t('companyLimits.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('companyLimits.hint')}</p>
+        <p className="text-xs text-fg-muted">{t('companyLimits.hint')}</p>
         <fieldset className="grid gap-2 sm:grid-cols-2" disabled={!isOwner || save.isPending}>
           <legend className="sr-only">{t('companyLimits.title')}</legend>
           {KEYS.map(key => (
-            <label key={key} className="space-y-1 text-xs text-gray-300">
-              <span className="block font-medium text-gray-200">{t(`companyLimits.field.${key}`)}</span>
+            <label key={key} className="space-y-1 text-xs text-fg">
+              <span className="block font-medium text-fg">{t(`companyLimits.field.${key}`)}</span>
               <input type="number" inputMode="numeric" min={state.floors[key]} max={state.ceilings[key]}
                 value={current[key]} placeholder={String(state.defaults[key])}
                 aria-describedby={`limit-${key}-range`}
                 onChange={e => setDraft({ ...current, [key]: e.target.value })}
-                className="w-full rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-gray-200" />
-              <span id={`limit-${key}-range`} className="block text-gray-400">
+                className="w-full rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-fg" />
+              <span id={`limit-${key}-range`} className="block text-fg-muted">
                 {t('companyLimits.range', {
                   deployment: state.defaults[key],
                   floor: state.floors[key],
@@ -73,7 +73,7 @@ export default function CompanyLimitsPanel({ companyId, isOwner }: { companyId: 
             </button>
           </div>
         ) : (
-          <p className="text-xs text-gray-400">{t('companyLimits.ownerOnly')}</p>
+          <p className="text-xs text-fg-muted">{t('companyLimits.ownerOnly')}</p>
         )}
       </div>
     </Panel>
