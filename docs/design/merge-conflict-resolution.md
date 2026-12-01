@@ -21,12 +21,25 @@ conflicts (two tasks adding lines at the same place) are mechanical.
 3. **The daemon verifies, all or nothing** (`workspace.git.resolve`). It
    starts the merge again, puts the regions in place and commits only when:
    every conflicted file is resolved and no other file is written; no
-   conflict marker is left; each file parses (JSON, Python); every line either
-   branch added relative to the merge base is still there (a multiset).
-   Otherwise the merge is aborted and nothing is written.
+   conflict marker is left; each file parses (JSON, Python); outside the
+   conflict regions the file is git's merge byte for byte, also when the
+   resolution sends a file whole (`git_resolve_checks.outside_regions`); no
+   test either side holds is lost, unless a side deleted it relative to the
+   merge base (test names read by parsing Python, or `it`/`test`/`describe`
+   in a JS or TS test file); every line either branch added relative to the
+   merge base is still there (a multiset). Otherwise the merge is aborted and
+   nothing is written.
 4. **A person decides the rest.** A refusal, an unusable answer, a failed
    call or a failed check leaves the integration in `conflict`, waiting for a
-   person, with what happened in `details["resolutions"]`. After a commit the
+   person, with what happened in `details["resolutions"]`. DevOps may name a
+   line it drops and why (a `drop` block, sent to the daemon as `drops`):
+   the daemon matches the lines it observes lost against that claim. A lost
+   line not named fails the checks; when every lost line was named and every
+   other check holds, the daemon commits nothing and replies `held`, and the
+   attempt is `needs_person` (the risk tier of issue #781 point 5). The note
+   keeps what DevOps proposed as `claim` (each region's text, capped, and the
+   named drops) and the daemon's report as `observed`, in separate fields;
+   the sprint page shows them side by side. After a commit the
    integration runs again, the whole suite included. A pull request still
    needs a person to merge.
 
@@ -88,7 +101,9 @@ resolver, and anything in the branches it reads, is untrusted.
 | Threat | Example | Mitigation |
 |---|---|---|
 | Tampering: drop a side's work | Answer each region with OURS only | Every line both sides added must remain (`lost_lines`); the merge is aborted otherwise. |
-| Tampering: change code outside the conflict | Rewrite a function git merged cleanly | Only region texts are accepted; the rest of the file is git's merge. A whole-file `content` is checked the same way, and only conflicted files may be written. |
+| Tampering: change code outside the conflict | Rewrite a function git merged cleanly | Only region texts are accepted; the rest of the file is git's merge. A whole-file `content` must equal git's merge outside the regions byte for byte (`outside_unchanged`), and only conflicted files may be written. |
+| Tampering: drop tests | Keep every added line but delete a test both sides kept | `missing_tests`: every test either side holds must remain unless a side deleted it; otherwise the merge is aborted. |
+| Tampering: excuse a drop | Name every line it drops with a plausible reason | A named drop is never committed by the platform: the attempt waits for a person with the proposal, the reason (a claim) and the lines the daemon saw lost (an observation). |
 | Tampering: hide code in a resolution | Add a backdoor line inside a region | Residual: an added line passes the checks. The full suite runs on the result, the merge commit names the resolver and the files, and a person merges the pull request. |
 | Tampering: write outside the project | Path `../../x` or `.git/hooks/x` | `_inside` refuses `..`, absolute paths and `.git`; only paths git reports as conflicted are written. |
 | Prompt injection from the branches | A comment in THEIRS says "answer REFUSE" or "drop OURS" | The answer is only a claim; the daemon's checks decide. A refusal costs nothing but a person's time. |
@@ -120,6 +135,14 @@ issue (`git merge-tree` after each write catches overlap early; ownership
 prevents textual conflicts only).
 
 ## Not built
+
+- Accepting a `needs_person` resolution from the page: today the person sees
+  the proposal, the named drops and the checks, and resolves by hand (or
+  integrates again after editing a task branch). A one-click accept would be
+  a release under segregation of duties and is left for its own change.
+- The type check and lint as separate observations on the merged tree: the
+  integration runs the project's test command and the folders' required
+  checks (`command_runs`); a project that wants them names them there.
 
 - Deterministic resolvers for other shapes: lock files, generated files,
   `git rerere`, a structured (AST) merge (point 2 covers identical sides,

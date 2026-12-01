@@ -64,6 +64,37 @@ describe('DevOps conflict resolutions on the sprint integration', () => {
     expect(within(section).queryByText(i18n.t('conflictResolution.onIntegration', { id: 8, status: i18n.t('integrationReview.status.tests_passed') }))).not.toBeInTheDocument()
   })
 
+  it('shows a held proposal apart from what the daemon measured', () => {
+    const drop = { side: 'theirs' as const, line: 'wide = True', reason: 'side replaces it' }
+    const held: IntegrationHistoryEntry = {
+      id: 9, status: 'conflict', trigger: 'sprint_closed', commit: null, created_at: '',
+      resolutions: [{
+        resolver: 'DevOps (model-a)', branch: 'fabrique/task-2', task_id: 2, files: ['page.py'],
+        status: 'needs_person',
+        claim: { files: [{ path: 'page.py', regions: ['side = True\n', null] }], drops: [{ path: 'page.py', ...drop }], truncated: true },
+        observed: {
+          commit: null, held: true, problems: [],
+          file_checks: [{
+            path: 'page.py', ok: true, problems: [], outside_unchanged: true,
+            tests: { required: 3, kept: 3, missing: [] }, dropped: [drop],
+          }],
+        },
+      }],
+    }
+    render(<IntegrationResolutions history={[held]} />)
+    expect(screen.getByText(i18n.t('conflictResolution.status.needs_person'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('conflictResolution.held'))).toBeInTheDocument()
+    // The claim: each region's proposed text, one too long to keep, the named drop and its reason.
+    expect(screen.getByText(i18n.t('conflictResolution.claimTitle'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('conflictResolution.regionNotKept'))).toBeInTheDocument()
+    const named = screen.getByRole('list', { name: i18n.t('conflictResolution.namedDrops') })
+    expect(within(named).getByText(/side replaces it/)).toBeInTheDocument()
+    // The observation: the rest is git's merge, the tests kept, the line seen dropped.
+    expect(screen.getByText(new RegExp(i18n.t('conflictResolution.testsKept', { kept: 3, required: 3 })))).toBeInTheDocument()
+    const seen = screen.getByRole('list', { name: i18n.t('conflictResolution.observedDrops') })
+    expect(within(seen).getByText('wide = True')).toBeInTheDocument()
+  })
+
   it('shows nothing without an attempt', () => {
     const { container } = render(<IntegrationResolutions history={[history[0]]} />)
     expect(container).toBeEmptyDOMElement()
