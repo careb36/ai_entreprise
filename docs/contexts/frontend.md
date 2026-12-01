@@ -97,6 +97,21 @@ in `backend/tests/test_check_frontend_architecture.py`).
   A new page gets a line in `navItems.ts`, which puts it in the sidebar and
   the palette at once. Nothing floats over the page: the support assistant
   is a top-bar button whose panel drops under it.
+- **Settings:** `pages/Settings.tsx` and `pages/settings/` (issue #793,
+  phase 4), after Vercel's and GitHub's settings. `/settings/:section` is a
+  sub-navigation beside one page per setting; each page has a `PageHeader`
+  (title and one line on what it changes) and one form with one Save, or
+  saves as a choice is made and says so. `components/shell/settingsSections.ts`
+  lists the pages as data in five groups (Company, Agents and models,
+  Delivery, Integrations, and the Danger zone last and alone, where deleting
+  the company needs its name typed back); the sub-navigation, the sidebar's
+  Settings group (one entry per group, current on any of its pages) and the
+  command palette (every page) read it. Below 1024px the sub-navigation is a
+  menu above the page. `LEGACY_SETTINGS_ROUTES` maps each former
+  `/company/...` settings route to its page; `AppRoutes.tsx` redirects them
+  with their query and fragment. A new setting is a page in
+  `pages/settings/`, a line in `settingsSections.ts` and one in
+  `AppRoutes.tsx`'s `SETTINGS_PAGES`.
 - **Design system:** `components/ui/`: the base components `Button` and
   `ButtonLink` (primary, secondary, ghost, danger; sm 28px, md 32px, lg 40px;
   an icon, a busy state), `Badge` and `StatusLabel` (a stored status as an icon
@@ -222,20 +237,27 @@ component is named.
 | `/companies/new`, `/companies/select` | `CompanyNew` (the wizard, or start from an exported file), `CompanySelect` |
 | `/invitations`, `/account`, `/notifications` | `Invitations`, `Account`, `MyNotifications` |
 | `/company/members`, `/company/teams`, `/company/duties` | `CompanyMembers`, `CompanyTeams`, `CompanyDuties` |
-| `/company/sso`, `/company/chat`, `/company/github` | `CompanySso`, `ChatApprovals`, `GitHubIntegration` |
-| `/company/usage`, `/company/quotas`, `/company/models`, `/company/model-catalog` | `Usage`, `components/QuotaPanel`, `Models`, `ModelCatalog` |
-| `/company/project`, `/company/execution`, `/company/mcp` | `ProjectSettings` (with the Owner's company export), `ExecutionSettings`, `McpServers` |
+| `/company/sso` | `CompanySso` |
+| `/company/usage`, `/company/quotas` | `Usage`, `components/QuotaPanel` |
+| `/settings` | redirects to `/settings/general` |
+| `/settings/general`, `/settings/danger` | `settings/CompanySettingsPages` (the company's name; deleting it) |
+| `/settings/project` | `ProjectSettings` (team selection, the stack profile, the Owner's company export) |
+| `/settings/providers`, `/settings/models`, `/settings/routing`, `/settings/producers`, `/settings/autonomy` | `settings/ModelSettingsPages` (provider connections, models per role, the routing policy with the calibration report, console producers, the Manager policy) |
+| `/settings/model-catalog`, `/settings/self-improvement` | `ModelCatalog`, `SelfImprovement` |
+| `/settings/git`, `/settings/forge`, `/settings/run-window`, `/settings/limits`, `/settings/capabilities` | `settings/DeliverySettingsPages` |
+| `/settings/sandbox`, `/settings/research` | `ExecutionSettings` (`SandboxSettings`, `ResearchSettings`) |
+| `/settings/security-tests` | `SecurityTests` |
+| `/settings/notifications`, `/settings/chat`, `/settings/github`, `/settings/mcp`, `/settings/api-tokens` | `Notifications` (the webhook), `ChatApprovals`, `GitHubIntegration`, `McpServers`, `ApiTokens` |
+| `/company/models`, `/company/model-catalog`, `/company/project`, `/company/execution`, `/company/mcp`, `/company/self-improvement`, `/company/security-tests`, `/company/notifications`, `/company/chat`, `/company/github`, `/company/api-tokens` | redirect to their Settings page (`LEGACY_SETTINGS_ROUTES`), query and fragment kept |
 | `/company/routines` | `Routines` (with `pages/routines/`): the company's scheduled tasks, run now with values, revisions and restore |
 | `/company/owner-actions` | `OwnerActions` (with `pages/ownerActions/`): the Owner's catalogue of actions, the confirmation dialog with cost and effect (`ConfirmDialog`, which sends back the preview's digest), a run's live status, cancel, and the ids it recorded with a copy button (`RunPanel`). `land_branch`, `push_main` and `close_issue` use `RepoActionCard` (a branch or an issue picked from the backend's options, never typed) and `RepoConfirmDialog` (the commits, diffstat and protected paths, the password of a protected land, the PUBLIC warning of a push, the editable comment that is previewed again before Confirm, and the blockers that keep Confirm disabled); [design](../design/owner-actions.md) |
-| `/company/notifications`, `/company/api-tokens` | `Notifications` (the webhook), `ApiTokens` |
 | `/company/audit-trail`, `/company/audit-anchors` | `AuditTrail`, `AuditAnchors` |
 | `/company/procedures`, `/company/wiki`, `/company/documentation` | `Procedures`, `Wiki`, `Documentation` |
 | `/company/specifications[/:id]` | `Specifications`, `SpecificationDetail` |
 | `/company/specifications/:specId/architecture[s/:id]` | `ArchitectureDetail` |
-| `/company/findings[/:id]`, `/company/self-improvement` | `CompanyFindings`, `CompanyFindingDetail`, `SelfImprovement` |
-| `/company/security-tests` | `SecurityTests` |
+| `/company/findings[/:id]` | `CompanyFindings`, `CompanyFindingDetail` |
 | `/bench` | `Bench` ([models](models.md#the-benchs-scorecards-the-bench-page)) |
-| `/agents`, `/governance` | `AgentSettings` (an open card shows the agent's change history, `agentSettings/ConfigHistory`, with rollback for a Manager), `components/GovernancePanel` (the Review page: inbox, intake queue, client requests, Manager policy) |
+| `/agents`, `/governance` | `AgentSettings` (an open card shows the agent's change history, `agentSettings/ConfigHistory`, with rollback for a Manager), `components/GovernancePanel` (the Review page: inbox, intake queue, client requests, a link to the Manager policy in Settings) |
 | `/support` | `HelpDesk` |
 | `/lineage`, `/memory`, `/generate` | `Lineage`, `MemorySearch`, `Generate` |
 | anything else | `NotFound` |
@@ -243,7 +265,7 @@ component is named.
 ## See also
 
 - The frontend's checks and the test commands: [testing](../TESTING.md).
-- Views described with their service: the Models page in [models](models.md),
+- Views described with their service: the models settings in [models](models.md),
   the Review page and the Manager policy in [management](management.md), the
   sprint controls and reviews in [loop](loop.md), the integration in
   [release](release.md#a-persons-review-of-the-integration), Chat approvals in

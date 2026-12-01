@@ -19,24 +19,41 @@ export function splitList(text: string): string[] {
 }
 
 /**
- * Execution (`/company/execution`): where the company's agent-written code
- * runs and what the research tools may read. Every member sees the settings
- * in force; a Manager changes them and resets the dependency cache.
+ * Sandbox (`/settings/sandbox`, formerly half of `/company/execution`): where
+ * the company's agent-written code runs. Every member sees the setting in
+ * force; a Manager changes it and resets the dependency cache.
  */
-export default function ExecutionSettings() {
+export function SandboxSettings() {
   const { t } = useTranslation()
   const companyId = useAppStore(state => state.companyId)
   const role = useCurrentRole()
   const canManage = role === 'Owner' || role === 'Manager'
   const sandbox = useSandbox(companyId)
-  const research = useResearch(companyId)
 
   return (
-    <div className="page-container-reading space-y-4">
-      <PageHeader title={t('execution.title')} subtitle={t('execution.subtitle')} />
+    <div className="space-y-4">
+      <PageHeader title={t('settings.sections.sandbox.label')} subtitle={t('settings.sections.sandbox.description')} />
       {sandbox.isLoading ? <LoadingRows rows={1} label={t('execution.sandbox.loading')} />
         : sandbox.isError ? <LoadError onRetry={() => sandbox.refetch()}>{errorDetail(sandbox.error)}</LoadError>
           : sandbox.data && <SandboxPanel key={JSON.stringify([sandbox.data.mode, sandbox.data.env])} setting={sandbox.data} canManage={canManage} />}
+    </div>
+  )
+}
+
+/**
+ * Research access (`/settings/research`): the hosts the research tools may
+ * read. Every member sees them; a Manager changes them.
+ */
+export function ResearchSettings() {
+  const { t } = useTranslation()
+  const companyId = useAppStore(state => state.companyId)
+  const role = useCurrentRole()
+  const canManage = role === 'Owner' || role === 'Manager'
+  const research = useResearch(companyId)
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title={t('settings.sections.research.label')} subtitle={t('settings.sections.research.description')} />
       {research.isLoading ? <LoadingRows rows={1} label={t('execution.research.loading')} />
         : research.isError ? <LoadError onRetry={() => research.refetch()}>{errorDetail(research.error)}</LoadError>
           : research.data && <ResearchPanel key={research.data.hosts.join(',')} setting={research.data} canManage={canManage} />}

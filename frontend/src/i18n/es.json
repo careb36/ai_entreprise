@@ -1053,7 +1053,8 @@
     "quotaUnits": "Unidades de negocio",
     "quotaUnitCount_one": "{{count}} unidad de negocio",
     "quotaUnitCount_other": "{{count}} unidades de negocio",
-    "policySummary": "La política del agente Manager: qué decisiones toma por su cuenta. Cada regla está apagada hasta que la marques."
+    "policySummary": "La política del agente Manager: qué decisiones toma por su cuenta. Cada regla está apagada hasta que la marques.",
+    "policyInSettings": "se configura en Configuración."
   },
   "evidence": {
     "title": "Evidencia",
@@ -5014,6 +5015,27 @@
       "on": "activada",
       "off": "desactivada",
       "degraded": "degradada"
+    },
+    "names": {
+      "auth": "Inicio de sesión",
+      "memory": "Búsqueda en la memoria",
+      "knowledge_graph": "Grafo de conocimiento",
+      "github_token": "Acceso a GitHub",
+      "forge": "Forja externa",
+      "mail": "Correo",
+      "webhooks": "Webhooks",
+      "sso": "Inicio de sesión único",
+      "error_reports": "Informes de errores",
+      "research_tools": "Herramientas de investigación",
+      "grounding_lookups": "Consultas a registros de paquetes",
+      "model_catalog_refresh": "Actualización del catálogo de modelos",
+      "console_assistants": "Asistentes de consola",
+      "credential_encryption": "Cifrado de credenciales",
+      "audit_signing": "Firma de la auditoría",
+      "llm": "Modelos de lenguaje",
+      "llm_providers": "Proveedores de modelos",
+      "llm_embeddings": "Embeddings",
+      "llm_failover": "Conmutación de proveedores"
     }
   },
   "personalNotifications": {
@@ -5498,6 +5520,78 @@
       "tasks": "Tareas",
       "noResults": "Nada coincide con «{{query}}».",
       "keys": "↑ ↓ para moverte · Enter para abrir · Esc para cerrar"
+    }
+  },
+  "settings": {
+    "navLabel": "Secciones de configuración",
+    "sectionLabel": "Sección",
+    "chooseSection": "Elige una sección",
+    "noCompany": "Elige o crea una compañía para cambiar su configuración.",
+    "group": {
+      "company": "Compañía",
+      "agents": "Agentes y modelos",
+      "delivery": "Entrega",
+      "integrations": "Integraciones",
+      "danger": "Zona de peligro"
+    },
+    "sections": {
+      "general": {
+        "label": "General",
+        "description": "El nombre de la compañía, tal como lo ven todos los miembros y los registros.",
+        "nameHint": "Aparece en la barra lateral, en el menú de la compañía y en los registros."
+      },
+      "providers": {
+        "label": "Proveedores",
+        "description": "Los proveedores de modelos que alcanzan los agentes de tu compañía, cada uno validado con lo que el proveedor lista."
+      },
+      "models": {
+        "label": "Modelos por rol",
+        "description": "El modelo de cada rol y el predeterminado de la compañía. El modelo propio de un agente, elegido en la página Agentes, sigue mandando."
+      },
+      "routing": {
+        "label": "Política de enrutamiento",
+        "description": "Qué modelo recibe una tarea según su dificultad estimada, junto al esfuerzo que observaron los sprints cerrados."
+      },
+      "producers": {
+        "label": "Productores de consola",
+        "description": "Un agente de código de terminal puede producir las tareas de un rol en lugar del modelo; la entrega es lo que el daemon vio cambiar."
+      },
+      "autonomy": {
+        "label": "Autonomía del Manager",
+        "description": "Qué decisiones toma el agente Manager por su cuenta. Cada regla está apagada hasta que la marques."
+      },
+      "git": {
+        "label": "Flujo de Git",
+        "description": "Cómo llega el trabajo de un sprint al repositorio del proyecto y desde qué rama base."
+      },
+      "forge": {
+        "label": "Política de forja",
+        "description": "Si el git de la compañía puede contactar una forja externa. Cada elección se guarda en el momento."
+      },
+      "runWindow": {
+        "label": "Ventana de ejecución",
+        "description": "Cuándo puede empezar el trabajo que puede esperar."
+      },
+      "limits": {
+        "label": "Límites",
+        "description": "Cuánto puede gastar una tarea, dentro del rango que permite la plataforma."
+      },
+      "sandbox": {
+        "label": "Entorno aislado",
+        "description": "Dónde se ejecuta el código que escriben los agentes, las variables que recibe y su caché de dependencias."
+      },
+      "research": {
+        "label": "Acceso a investigación",
+        "description": "Los hosts que pueden leer las herramientas de investigación, además de los de la plataforma."
+      },
+      "capabilities": {
+        "label": "Capacidades de la plataforma",
+        "description": "Lo que este despliegue puede hacer con la configuración que tiene."
+      },
+      "danger": {
+        "label": "Zona de peligro",
+        "description": "Lo que pasa aquí no se puede deshacer. Cada acción te pide escribir antes el nombre de la compañía."
+      }
     }
   }
 }

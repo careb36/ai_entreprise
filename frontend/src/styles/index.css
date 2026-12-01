@@ -168,6 +168,22 @@
     @apply w-full;
   }
 
+  /* The Settings area (pages/Settings.tsx): the sub-navigation beside one
+     settings page at reading width. A page reused inside it keeps its own
+     container class, which loses its gutter and width here. */
+  .settings-layout {
+    @apply mx-auto flex max-w-[76rem] flex-col gap-6 px-4 pb-24 pt-5 sm:px-6 lg:flex-row lg:gap-10 lg:px-8;
+  }
+  .settings-nav {
+    @apply lg:sticky lg:top-5 lg:w-56 lg:shrink-0 lg:self-start;
+  }
+  .settings-content {
+    @apply min-w-0 flex-1 lg:max-w-[56rem];
+  }
+  .settings-content :is(.page-container, .page-container-reading) {
+    @apply mx-0 max-w-none p-0;
+  }
+
   .page-header {
     @apply mb-5 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3;
   }

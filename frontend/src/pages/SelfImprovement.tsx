@@ -27,7 +27,7 @@ const CYCLE_LOOK: Record<string, StatusLook> = {
 const short = (sha: string | null) => (sha ? sha.slice(0, 12) : '—')
 
 /**
- * Self-improvement (`/company/self-improvement`, docs/design/rsi-loop.md):
+ * Self-improvement (`/settings/self-improvement`, docs/design/rsi-loop.md):
  * the loop's switches, limits and counts, and its cycles. Every member reads
  * them. A signed-in Owner resumes the loop after its stop, records the merge
  * a person made of a kept cycle and imports a cycle runner's record; nothing

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useForgePolicy, useSetForgePolicy } from '../hooks/useDuties'
 import { errorDetail, type ForgePolicy } from '../services/api'
-import { Panel } from './ui'
+import { Panel, SavedNote } from './ui'
 
 const POLICIES: ForgePolicy[] = ['none', 'fetch', 'publish']
 
@@ -47,6 +47,7 @@ export default function ForgePolicyPanel({ companyId, isOwner }: { companyId: nu
         {effective !== stored && (
           <p role="note" className="text-xs text-amber-300">{t('forgePolicy.capped', { ceiling, effective })}</p>
         )}
+        {change.isSuccess && <SavedNote>{t('execution.saved')}</SavedNote>}
         {!isOwner && <p className="text-xs text-gray-400">{t('forgePolicy.ownerOnly')}</p>}
       </fieldset>
     </Panel>
