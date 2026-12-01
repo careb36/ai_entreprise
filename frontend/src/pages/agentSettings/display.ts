@@ -13,14 +13,6 @@ export const COMMON_ROLES = [
   'TechWriter', 'Support',
 ]
 export const SENIORITIES = ['Junior', 'Mid', 'Senior', 'Staff']
-const TIER_META: Record<string, string> = {
-  strategic: 'bg-blue-900/30 text-blue-300',
-  balanced: 'bg-cyan-900/30 text-cyan-300',
-  code: 'bg-green-900/30 text-green-300',
-  fast: 'bg-yellow-900/30 text-yellow-300',
-  preview: 'bg-purple-900/30 text-purple-300',
-  reasoning: 'bg-fuchsia-900/30 text-fuchsia-300',
-}
 
 // Relative ordering used when grouping agents by role on screen.
 const ROLE_DISPLAY_ORDER = [
@@ -35,8 +27,12 @@ const ROLE_DISPLAY_ORDER = [
   'TechWriter', 'Support',
 ]
 
-export function tierClass(tier?: string): string {
-  return TIER_META[tier || 'balanced'] || 'bg-surface-700 text-gray-300'
+/**
+ * A model tier is a fact about the model, not a status: every tier reads the
+ * same neutral lozenge, so "fast" never borrows the warning amber.
+ */
+export function tierClass(_tier?: string): string {
+  return 'border border-border bg-neutral-subtle text-fg-muted'
 }
 
 export function groupedTiers(models: ModelCatalogEntry[]): string[] {

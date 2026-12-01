@@ -26,7 +26,7 @@ export function SprintRelations({ sprintId }: { sprintId: number }) {
 
   return (
     <Panel headingLevel={3}
-      title={<span className="flex items-center gap-1.5"><Link2 size={13} aria-hidden="true" className="text-gray-400" />{t('sprintRelations.title')}</span>}
+      title={<span className="flex items-center gap-1.5"><Link2 size={13} aria-hidden="true" className="text-fg-muted" />{t('sprintRelations.title')}</span>}
       count={data ? <CountPill count={data.metrics.total} label={t('sprintRelations.count', { count: data.metrics.total })} /> : undefined}
       actions={(
         <button type="button" className="btn-tool" aria-expanded={open} aria-controls={regionId} onClick={() => setOpen(value => !value)}>
@@ -41,14 +41,14 @@ export function SprintRelations({ sprintId }: { sprintId: number }) {
           <div className="p-3"><LoadError onRetry={() => query.refetch()}>{t('sprintRelations.loadError', { message: errorDetail(query.error) })}</LoadError></div>
         ) : data ? (
           <>
-            <p className="border-b border-surface-700 px-3 py-2 text-xs text-gray-300">
+            <p className="border-b border-surface-700 px-3 py-2 text-xs text-fg">
               {t('sprintRelations.metrics', { confirmed: data.metrics.confirmed, proposed: data.metrics.proposed })}
               {data.metrics.duplicates_delivered > 0 && (
-                <span className="ml-1 text-amber-300">{t('sprintRelations.duplicatesDelivered', { count: data.metrics.duplicates_delivered })}</span>
+                <span className="ml-1 text-warning">{t('sprintRelations.duplicatesDelivered', { count: data.metrics.duplicates_delivered })}</span>
               )}
             </p>
             {data.relations.length === 0 ? (
-              <p className="px-3 py-3 text-xs text-gray-400">{t('sprintRelations.empty')}</p>
+              <p className="px-3 py-3 text-xs text-fg-muted">{t('sprintRelations.empty')}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className={TABLE}>
@@ -81,13 +81,13 @@ function RelationRow({ relation, sprintId }: { relation: TaskRelation; sprintId:
   const confirmed = relation.state === 'confirmed'
   return (
     <tr className={TR}>
-      <td className={TD}><Link to={`/sprints/${sprintId}/tasks/${own}`} className="text-brand-300 hover:underline">{t('taskRelations.task', { id: own })}</Link></td>
-      <td className={`${TD} text-gray-300`}>
+      <td className={TD}><Link to={`/sprints/${sprintId}/tasks/${own}`} className="text-accent hover:underline">{t('taskRelations.task', { id: own })}</Link></td>
+      <td className={`${TD} text-fg`}>
         {t(`taskRelations.names.${relation.relation}`)}
         {relation.drives_dispatch && <span className="text-meta block">{t('taskRelations.drivesDispatch')}</span>}
       </td>
       <td className={TD}>
-        <Link to={other.sprint_id ? `/sprints/${other.sprint_id}/tasks/${other.id}` : `/task/${other.id}`} className="text-brand-300 hover:underline">
+        <Link to={other.sprint_id ? `/sprints/${other.sprint_id}/tasks/${other.id}` : `/task/${other.id}`} className="text-accent hover:underline">
           {other.title ? t('taskRelations.taskWithTitle', { id: other.id, title: other.title }) : t('taskRelations.task', { id: other.id })}
         </Link>
         {other.sprint_id !== sprintId && other.sprint_name && <span className="text-meta block">{t('taskRelations.inSprint', { sprint: other.sprint_name })}</span>}
@@ -97,7 +97,7 @@ function RelationRow({ relation, sprintId }: { relation: TaskRelation; sprintId:
           <StatusBadge icon={CircleCheck} tone="success" label={t('taskRelations.states.confirmed')} />
         ) : (
           // A proposal is its proposer's claim: dashed, never styled as an observation.
-          <span className="status-badge border-dashed border-surface-600 text-gray-300">
+          <span className="status-badge border-dashed border-surface-600 text-fg">
             <CircleDashed size={11} aria-hidden="true" className="flex-shrink-0" />{t('taskRelations.states.proposed')}
           </span>
         )}

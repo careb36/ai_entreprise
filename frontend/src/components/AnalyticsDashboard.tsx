@@ -8,18 +8,18 @@ import type { OrchestrationHealthWeek } from '../services/api'
 
 function HealthBadge({ score }: { score: number }) {
   const { t } = useTranslation()
-  const color = score >= 80 ? 'text-status-success' : score >= 50 ? 'text-yellow-400' : 'text-status-error'
-  const bg    = score >= 80 ? 'bg-green-900/30 border-green-700/40' : score >= 50 ? 'bg-yellow-900/30 border-yellow-700/40' : 'bg-red-900/30 border-red-700/40'
+  const color = score >= 80 ? 'text-status-success' : score >= 50 ? 'text-warning' : 'text-status-error'
+  const bg    = score >= 80 ? 'bg-success-subtle border-success/40' : score >= 50 ? 'bg-warning-subtle border-warning/40' : 'bg-danger-subtle border-danger/40'
 
   return (
     <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border ${bg} group relative`}>
       <span className={`text-lg font-semibold tabular-nums ${color}`}>{score}</span>
       <div>
-        <p className="text-xs text-gray-400 leading-none">{t('analytics.healthScore')}</p>
-        <p className="text-xs text-gray-400">/100</p>
+        <p className="text-xs text-fg-muted leading-none">{t('analytics.healthScore')}</p>
+        <p className="text-xs text-fg-muted">/100</p>
       </div>
       {/* Tooltip */}
-      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 bg-surface-800 border border-surface-700 rounded-lg p-3 text-xs text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity motion-reduce:transition-none pointer-events-none z-10 shadow-card-md">
+      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 bg-surface-800 border border-surface-700 rounded-lg p-3 text-xs text-fg opacity-0 group-hover:opacity-100 transition-opacity motion-reduce:transition-none pointer-events-none z-10 shadow-card-md">
         {t('analytics.healthExplainer', 'Composite score: task completion rate, blocked items, and sprint velocity')}
       </div>
     </div>
@@ -61,7 +61,7 @@ function WeeklyTrendChart({ weeks }: { weeks: OrchestrationHealthWeek[] }) {
         })}
       </svg>
       {/* Legend */}
-      <div className="flex items-center gap-4 mt-2 text-xs text-gray-400">
+      <div className="flex items-center gap-4 mt-2 text-xs text-fg-muted">
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-sm bg-[#818cf8]" />
           {t('analytics.orchestration_health.pre_batch1')}
@@ -137,10 +137,10 @@ function OrchestrationHealthSection({ companyId }: { companyId: number }) {
       {/* Section header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Activity className="text-cyan-400" size={14} aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-gray-100">{t('analytics.orchestration_health.title')}</h3>
+          <Activity className="text-info" size={14} aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-fg">{t('analytics.orchestration_health.title')}</h3>
           {anchor_date && (
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-fg-muted">
               ({t('analytics.orchestration_health.anchor_date')}: {anchor_date})
             </span>
           )}
@@ -154,34 +154,34 @@ function OrchestrationHealthSection({ companyId }: { companyId: number }) {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {kpis.map(kpi => (
           <div key={kpi.label} className="panel px-3 py-2.5">
-            <p className="text-meta mb-2 font-semibold uppercase tracking-wide">{kpi.label}</p>
+            <p className="text-meta mb-2 font-semibold">{kpi.label}</p>
             {kpi.raw !== undefined ? (
-              <p className="text-lg font-semibold tabular-nums text-gray-100">{kpi.raw}</p>
+              <p className="text-lg font-semibold tabular-nums text-fg">{kpi.raw}</p>
             ) : (
               <div className="flex gap-4">
                 <div>
-                  <p className="text-xs text-indigo-400 font-semibold mb-0.5">{t('analytics.orchestration_health.pre_batch1')}</p>
-                  <p className="text-lg font-black text-white">{kpi.pre}</p>
+                  <p className="text-xs text-accent font-semibold mb-0.5">{t('analytics.orchestration_health.pre_batch1')}</p>
+                  <p className="text-lg font-black text-fg">{kpi.pre}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-cyan-400 font-semibold mb-0.5">{t('analytics.orchestration_health.post_batch1')}</p>
-                  <p className="text-lg font-black text-white">{kpi.post}</p>
+                  <p className="text-xs text-info font-semibold mb-0.5">{t('analytics.orchestration_health.post_batch1')}</p>
+                  <p className="text-lg font-black text-fg">{kpi.post}</p>
                 </div>
               </div>
             )}
-            {'note' in kpi && kpi.note && <p className="mt-2 text-xs text-amber-300">{kpi.note}</p>}
+            {'note' in kpi && kpi.note && <p className="mt-2 text-xs text-warning">{kpi.note}</p>}
           </div>
         ))}
       </div>
 
       {/* Weekly trend chart or empty state */}
       {weeks.length === 0 ? (
-        <div className="panel p-6 text-center text-gray-400 text-base">
+        <div className="panel p-6 text-center text-fg-muted text-base">
           {t('analytics.orchestration_health.empty')}
         </div>
       ) : (
         <div className="panel px-3 py-2.5">
-          <p className="text-meta mb-2 flex items-center gap-1.5 font-semibold uppercase tracking-wide">
+          <p className="text-meta mb-2 flex items-center gap-1.5 font-semibold">
             <Info size={12} aria-hidden="true" />
             {t('analytics.orchestration_health.weekly_trend')} — {t('analytics.orchestration_health.qa_rate')}
           </p>
@@ -201,7 +201,7 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
   if (!sprintId) {
     return (
       <div className="empty-state py-16">
-        <p className="text-gray-400 mb-4">{t('workspace.noSprint')}</p>
+        <p className="text-fg-muted mb-4">{t('workspace.noSprint')}</p>
         <Link to="/sprints" className="btn btn-ghost">{t('nav.sprints', { defaultValue: 'Sprints' })}</Link>
       </div>
     )
@@ -238,10 +238,10 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <div className="flex items-center gap-2">
-          <TrendingUp className="text-brand-400" size={16} aria-hidden="true" />
+          <TrendingUp className="text-accent" size={16} aria-hidden="true" />
           <div>
-            <h2 className="text-base font-semibold text-gray-100">{t('analytics.title')}</h2>
-            <p className="text-xs text-gray-400">{t('analytics.subtitle')}</p>
+            <h2 className="text-base font-semibold text-fg">{t('analytics.title')}</h2>
+            <p className="text-xs text-fg-muted">{t('analytics.subtitle')}</p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -256,34 +256,34 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div className="panel px-3 py-2.5">
           <div className="flex items-center gap-2 mb-2">
-            <Zap size={14} className="text-brand-400" aria-hidden="true" />
-            <p className="text-meta font-semibold uppercase tracking-wide">{t('analytics.tokensConsumed')}</p>
+            <Zap size={14} className="text-accent" aria-hidden="true" />
+            <p className="text-meta font-semibold">{t('analytics.tokensConsumed')}</p>
           </div>
-          <p className="text-lg font-semibold tabular-nums text-gray-100">{analytics.tokens_consumed.toLocaleString()}</p>
+          <p className="text-lg font-semibold tabular-nums text-fg">{analytics.tokens_consumed.toLocaleString()}</p>
         </div>
 
         <div className="panel px-3 py-2.5">
           <div className="flex items-center gap-2 mb-2">
             <CheckSquare size={14} className="text-status-success" aria-hidden="true" />
-            <p className="text-meta font-semibold uppercase tracking-wide">{t('analytics.tasksCompleted')}</p>
+            <p className="text-meta font-semibold">{t('analytics.tasksCompleted')}</p>
           </div>
-          <p className="text-lg font-semibold tabular-nums text-gray-100">{done}</p>
-          {inProg > 0 && <p className="text-xs text-gray-400 mt-1">{inProg} {t('analytics.inProgress')}</p>}
+          <p className="text-lg font-semibold tabular-nums text-fg">{done}</p>
+          {inProg > 0 && <p className="text-xs text-fg-muted mt-1">{inProg} {t('analytics.inProgress')}</p>}
         </div>
 
         <div className="panel px-3 py-2.5">
           <div className="flex items-center gap-2 mb-2">
             <XSquare size={14} className="text-status-error" aria-hidden="true" />
-            <p className="text-meta font-semibold uppercase tracking-wide">{t('analytics.tasksFailed')}</p>
+            <p className="text-meta font-semibold">{t('analytics.tasksFailed')}</p>
           </div>
-          <p className="text-lg font-semibold tabular-nums text-gray-100">{failed}</p>
+          <p className="text-lg font-semibold tabular-nums text-fg">{failed}</p>
         </div>
       </div>
 
       {/* Tokens by agent */}
       {analytics.agent_breakdown && analytics.agent_breakdown.length > 0 && (
         <div className="panel px-3 py-2.5">
-          <p className="text-meta mb-2 flex items-center gap-1.5 font-semibold uppercase tracking-wide">
+          <p className="text-meta mb-2 flex items-center gap-1.5 font-semibold">
             <Info size={12} aria-hidden="true" />
             {t('analytics.tokensByAgent')}
           </p>
@@ -291,11 +291,11 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
             {analytics.agent_breakdown.map(({ role, tokens, percentage }: { role: string; tokens: number; percentage: number }) => (
               <div key={role}>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-gray-400">{role}</span>
-                  <span className="text-gray-400">{tokens.toLocaleString()} ({percentage}%)</span>
+                  <span className="text-fg-muted">{role}</span>
+                  <span className="text-fg-muted">{tokens.toLocaleString()} ({percentage}%)</span>
                 </div>
                 <div className="h-1.5 bg-surface-700 rounded-full overflow-hidden">
-                  <div className="h-full bg-brand-500 rounded-full" style={{ width: `${percentage}%` }} />
+                  <div className="h-full bg-accent-emphasis rounded-full" style={{ width: `${percentage}%` }} />
                 </div>
               </div>
             ))}
@@ -305,9 +305,9 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
 
       {/* Executive summary */}
       {analytics.executive_summary && (
-        <div className="panel p-4 border-l-4 border-l-brand-500">
-          <p className="text-meta mb-2 font-semibold uppercase tracking-wide">{t('analytics.executiveSummary')}</p>
-          <p className="text-gray-300 leading-relaxed italic">"{analytics.executive_summary}"</p>
+        <div className="panel p-4 border-l-4 border-l-accent">
+          <p className="text-meta mb-2 font-semibold">{t('analytics.executiveSummary')}</p>
+          <p className="text-fg leading-relaxed italic">"{analytics.executive_summary}"</p>
         </div>
       )}
 

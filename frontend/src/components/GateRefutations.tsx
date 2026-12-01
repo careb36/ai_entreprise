@@ -71,7 +71,7 @@ function WeeklyColumns({ weeks }: { weeks: GateRefutationWeek[] }) {
           const height = max > 0 ? Math.max(1, Math.round((value / max) * CHART_HEIGHT)) : 1
           return (
             <path key={week.week} d={columnPath(index * (COLUMN_WIDTH + COLUMN_GAP), CHART_HEIGHT - height, CHART_HEIGHT)}
-              className={`${value > 0 ? 'fill-brand-500' : 'fill-surface-700'} outline-none hover:opacity-80 focus:opacity-80`}
+              className={`${value > 0 ? 'fill-accent' : 'fill-surface-700'} outline-none hover:opacity-80 focus:opacity-80`}
               tabIndex={0}>
               <title>{t('gateRefutations.weekValue', { week: week.week, count: value })}</title>
             </path>
@@ -91,11 +91,11 @@ function WeeksTable({ weeks, problems }: { weeks: GateRefutationWeek[]; problems
   const label = useProblemLabel()
   return (
     <details className="text-xs">
-      <summary className="cursor-pointer text-gray-400 hover:text-brand-300">{t('gateRefutations.showTable')}</summary>
+      <summary className="cursor-pointer text-fg-muted hover:text-accent">{t('gateRefutations.showTable')}</summary>
       <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-left text-xs text-gray-300">
+        <table className="w-full text-left text-xs text-fg">
           <caption className="sr-only">{t('gateRefutations.tableCaption')}</caption>
-          <thead className="text-gray-400">
+          <thead className="text-fg-muted">
             <tr>
               <th scope="col" className="py-1 pr-3 font-medium">{t('gateRefutations.week')}</th>
               {problems.map(problem => (
@@ -136,34 +136,34 @@ export function GateRefutations({ companyId, sprintId }: { companyId: number; sp
     <Panel title={t('gateRefutations.title')}
       count={<CountPill count={data.refuted} label={t('gateRefutations.count', { count: data.refuted })} />}>
       <div className="space-y-3 p-3 text-base">
-        <p className="flex items-center gap-1.5 text-xs text-gray-400">
+        <p className="flex items-center gap-1.5 text-xs text-fg-muted">
           <ShieldCheck size={13} className="shrink-0" aria-hidden="true" />
           <span>{t('gateRefutations.observed')}</span>
         </p>
         <p className="text-meta tabular-nums">{t('gateRefutations.period', { since: data.since, until: data.until })}</p>
         {problems.length === 0 ? (
-          <p className="text-xs text-gray-400">{t('gateRefutations.none')}</p>
+          <p className="text-xs text-fg-muted">{t('gateRefutations.none')}</p>
         ) : (
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
             <ul className="space-y-1" aria-label={t('gateRefutations.byProblem')}>
               {problems.map(([problem, count]) => (
                 <li key={problem} className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)_2.5rem] items-center gap-2 text-xs">
-                  <span className="truncate text-gray-300" title={label(problem)}>{label(problem)}</span>
+                  <span className="truncate text-fg" title={label(problem)}>{label(problem)}</span>
                   <span className="h-1.5 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
-                    <span className="block h-full rounded-full bg-brand-500" style={{ width: `${Math.round((count / max) * 100)}%` }} />
+                    <span className="block h-full rounded-full bg-accent-emphasis" style={{ width: `${Math.round((count / max) * 100)}%` }} />
                   </span>
-                  <span className="text-right tabular-nums text-gray-300">{count}</span>
+                  <span className="text-right tabular-nums text-fg">{count}</span>
                 </li>
               ))}
             </ul>
             <div>
-              <p className="mb-1 text-xs text-gray-400">{t('gateRefutations.byWeek')}</p>
+              <p className="mb-1 text-xs text-fg-muted">{t('gateRefutations.byWeek')}</p>
               <WeeklyColumns weeks={weeks} />
             </div>
           </div>
         )}
         {data.unconfirmed > 0 && (
-          <p className="text-xs text-gray-400">{t('gateRefutations.unconfirmed', { count: data.unconfirmed })}</p>
+          <p className="text-xs text-fg-muted">{t('gateRefutations.unconfirmed', { count: data.unconfirmed })}</p>
         )}
         {(problems.length > 0 || data.unconfirmed > 0) && <WeeksTable weeks={weeks} problems={tableProblems} />}
       </div>

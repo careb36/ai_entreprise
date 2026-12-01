@@ -23,7 +23,7 @@ function Publication({ publication, companyId, runId, canPublish }: {
   // Only a request the platform's CLI opened has comments to read.
   const readable = publication.how !== 'compare' && publication.url !== null
   return (
-    <li className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
+    <li className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
       <span className="font-mono">
         {t(publication.how === 'local' ? 'review.publish.merged' : 'review.publish.pushed', {
           name: publication.published_by,
@@ -36,7 +36,7 @@ function Publication({ publication, companyId, runId, canPublish }: {
         <span>{publication.updated ? t('review.publish.alreadyIn') : t('review.publish.how.local')}</span>
       ) : publication.url ? (
         <a href={publication.url} target="_blank" rel="noopener noreferrer"
-          className="flex items-center gap-1 text-brand-300 hover:underline">
+          className="flex items-center gap-1 text-accent hover:underline">
           {t(`review.publish.how.${publication.how}`)}
           <ExternalLink size={12} aria-hidden="true" />
         </a>
@@ -55,9 +55,9 @@ function Publication({ publication, companyId, runId, canPublish }: {
         <span role="status">{t('review.publish.synced', { added: sync.data.added, updated: sync.data.updated })}</span>
       )}
       {sync.isSuccess && sync.data.truncated && (
-        <span role="note" className="text-amber-300">{t('review.publish.truncated')}</span>
+        <span role="note" className="text-warning">{t('review.publish.truncated')}</span>
       )}
-      {sync.isError && <span role="alert" className="text-red-300">{errorDetail(sync.error)}</span>}
+      {sync.isError && <span role="alert" className="text-danger">{errorDetail(sync.error)}</span>}
     </li>
   )
 }
@@ -86,7 +86,7 @@ export function PublishBranch({ companyId, runId, branch, canPublish, shownPaths
       )}
       {elsewhere.length > 0 && (
         <div className="space-y-2 border-t border-surface-700 pt-2">
-          <p className="text-xs text-gray-400">{t('review.publish.fromPlatform')}</p>
+          <p className="text-xs text-fg-muted">{t('review.publish.fromPlatform')}</p>
           <CommentThread comments={elsewhere} />
         </div>
       )}
@@ -105,8 +105,8 @@ export function PublishBranch({ companyId, runId, branch, canPublish, shownPaths
           <p className="min-w-0 flex-1 text-xs text-fg-subtle">{t('review.publish.mergeHint', { branch })} {t('review.publish.hint', { branch })}</p>
         </div>
       )}
-      {merge.isError && <p role="alert" className="text-base text-red-300">{errorDetail(merge.error)}</p>}
-      {publish.isError && <p role="alert" className="text-base text-red-300">{errorDetail(publish.error)}</p>}
+      {merge.isError && <p role="alert" className="text-base text-danger">{errorDetail(merge.error)}</p>}
+      {publish.isError && <p role="alert" className="text-base text-danger">{errorDetail(publish.error)}</p>}
     </section>
   )
 }

@@ -21,9 +21,9 @@ const STATUS_STYLE: Record<FindingStatus, { tone: StatusTone; icon: LucideIcon }
 
 /** A cycle's decision, as an icon and a word like a status. */
 const DECISION_LOOK: Record<string, { tone: string; icon: LucideIcon }> = {
-  keep: { tone: 'text-emerald-300', icon: Check },
-  revert: { tone: 'text-red-300', icon: RotateCcw },
-  unmeasured: { tone: 'text-amber-300', icon: HelpCircle },
+  keep: { tone: 'text-success', icon: Check },
+  revert: { tone: 'text-danger', icon: RotateCcw },
+  unmeasured: { tone: 'text-warning', icon: HelpCircle },
 }
 
 export function formatFindingDate(iso: string | null) {
@@ -41,14 +41,14 @@ export function FindingStatusBadge({ status }: { status: FindingStatus }) {
 }
 
 function Sha({ value }: { value: string }) {
-  return <code title={value} className="font-mono text-xs text-gray-200">{value.slice(0, 12)}</code>
+  return <code title={value} className="font-mono text-xs text-fg">{value.slice(0, 12)}</code>
 }
 
 function Reason({ reason }: { reason: FindingReason | string }) {
   if (typeof reason === 'string') return <li>{reason}</li>
   return (
     <li>
-      {reason.guard && <code className="text-gray-200">{reason.guard}</code>} {reason.outcome}
+      {reason.guard && <code className="text-fg">{reason.guard}</code>} {reason.outcome}
       {reason.detail && <> — {reason.detail}</>}
     </li>
   )
@@ -56,11 +56,11 @@ function Reason({ reason }: { reason: FindingReason | string }) {
 
 export function FindingOutcomes({ outcomes, label }: { outcomes: FindingOutcome[]; label: string }) {
   const { t } = useTranslation()
-  if (outcomes.length === 0) return <p className="text-sm text-gray-400">{t('findings.outcomes.none')}</p>
+  if (outcomes.length === 0) return <p className="text-sm text-fg-muted">{t('findings.outcomes.none')}</p>
   return (
     <div className="overflow-x-auto">
       <table aria-label={label} className="w-full text-left text-xs">
-        <thead className="text-xs uppercase tracking-wider text-gray-400">
+        <thead className="text-xs text-fg-muted">
           <tr>
             <th scope="col" className="py-1.5 pr-3 font-medium">{t('findings.outcomes.cycle')}</th>
             <th scope="col" className="py-1.5 pr-3 font-medium">{t('findings.outcomes.decision')}</th>
@@ -70,7 +70,7 @@ export function FindingOutcomes({ outcomes, label }: { outcomes: FindingOutcome[
             <th scope="col" className="py-1.5 font-medium">{t('findings.outcomes.date')}</th>
           </tr>
         </thead>
-        <tbody className="align-top text-gray-300">
+        <tbody className="align-top text-fg">
           {outcomes.map((outcome, index) => {
             const look = DECISION_LOOK[outcome.decision]
             const DecisionIcon = look?.icon
@@ -85,7 +85,7 @@ export function FindingOutcomes({ outcomes, label }: { outcomes: FindingOutcome[
                 </td>
                 <td className="py-2 pr-3">
                   {outcome.reasons.length === 0
-                    ? <span className="text-gray-400">{t('findings.outcomes.noReasons')}</span>
+                    ? <span className="text-fg-muted">{t('findings.outcomes.noReasons')}</span>
                     : <ul className="space-y-0.5">{outcome.reasons.map((reason, i) => <Reason key={i} reason={reason} />)}</ul>}
                 </td>
                 <td className="py-2 pr-3"><Sha value={outcome.baseline_sha} /></td>

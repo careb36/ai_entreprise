@@ -31,22 +31,22 @@ export default function RunWindowBadge({ sprint }: { sprint: SprintState }) {
   return (
     <div className="flex flex-wrap items-center gap-3 text-xs">
       {hold?.waiting && (
-        <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-sky-200"
+        <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-info/40 bg-info-subtle px-2 py-0.5 text-info"
           title={t('runWindow.waitingTitle', { time: hold.until_local, zone: hold.timezone })}>
           <Clock size={12} aria-hidden="true" />
           {t('runWindow.waiting', { time: localTime(hold.until, i18n.language) })}
         </span>
       )}
       {canManage && !finished ? (
-        <label className="flex items-center gap-1.5 text-gray-300" title={t('runWindow.urgentHint')}>
+        <label className="flex items-center gap-1.5 text-fg" title={t('runWindow.urgentHint')}>
           <input type="checkbox" checked={Boolean(sprint.urgent)} disabled={setUrgent.isPending}
             onChange={event => setUrgent.mutate(event.target.checked)} />
           {t('runWindow.urgent')}
         </label>
       ) : sprint.urgent ? (
-        <span className="text-amber-300">{t('runWindow.urgentOn')}</span>
+        <span className="text-warning">{t('runWindow.urgentOn')}</span>
       ) : null}
-      {setUrgent.isError && <span role="alert" className="text-red-300">{errorDetail(setUrgent.error)}</span>}
+      {setUrgent.isError && <span role="alert" className="text-danger">{errorDetail(setUrgent.error)}</span>}
     </div>
   )
 }

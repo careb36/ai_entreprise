@@ -25,7 +25,7 @@ export function UndoDelivery({ companyId, runId, snapshot }: {
   return (
     <section aria-label={t('review.undo.title')} className="card space-y-2 p-3">
       {snapshot.undone_at && !undo.isSuccess ? (
-        <p role="note" className="text-xs text-gray-400">
+        <p role="note" className="text-xs text-fg-muted">
           {t('review.undo.undoneAt', { when: new Date(snapshot.undone_at).toLocaleString() })}
         </p>
       ) : !undo.isSuccess && (
@@ -39,7 +39,7 @@ export function UndoDelivery({ companyId, runId, snapshot }: {
         </div>
       )}
       {undo.isSuccess && (
-        <div role="status" className="space-y-1 text-xs text-gray-300">
+        <div role="status" className="space-y-1 text-xs text-fg">
           <p>{t('review.undo.done', { restored: undo.data.restored.length, removed: undo.data.removed.length })}</p>
           <ul className="font-mono">
             {undo.data.restored.map(file => <li key={`r-${file.path}`}>{t('review.undo.restored', { path: file.path })}</li>)}
@@ -48,7 +48,7 @@ export function UndoDelivery({ companyId, runId, snapshot }: {
           <p className="text-fg-subtle">{t('review.undo.statusStays')}</p>
         </div>
       )}
-      {undo.isError && <p role="alert" className="text-base text-red-300">{errorDetail(undo.error)}</p>}
+      {undo.isError && <p role="alert" className="text-base text-danger">{errorDetail(undo.error)}</p>}
     </section>
   )
 }

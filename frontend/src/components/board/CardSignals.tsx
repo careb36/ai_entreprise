@@ -18,15 +18,15 @@ const OBSERVED_CHIP = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 t
 const REPORTED_CHIP = 'inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-0.5 text-xs font-medium'
 
 const RISK_TONE: Record<string, string> = {
-  high: 'bg-red-950/70 text-red-200 ring-red-700/60',
-  medium: 'bg-orange-950/70 text-orange-200 ring-orange-700/60',
-  low: 'bg-emerald-950/60 text-emerald-200 ring-emerald-800/60',
+  high: 'bg-danger-subtle text-danger ring-danger/40',
+  medium: 'bg-warning-subtle text-warning ring-warning/40',
+  low: 'bg-success-subtle text-success ring-success/40',
 }
 
 function reportedTone(value: number, limit: number): string {
-  if (value >= limit) return 'border-red-600/70 text-red-300'
-  if (value >= Math.max(1, limit - 1)) return 'border-amber-600/70 text-amber-300'
-  return 'border-surface-600 text-gray-400'
+  if (value >= limit) return 'border-danger/40 text-danger'
+  if (value >= Math.max(1, limit - 1)) return 'border-warning/40 text-warning'
+  return 'border-surface-600 text-fg-muted'
 }
 
 function GroupLabel({ icon: Icon, text, hint, compact }: {
@@ -34,7 +34,7 @@ function GroupLabel({ icon: Icon, text, hint, compact }: {
 }) {
   return (
     <span title={hint}
-      className={compact ? 'sr-only' : 'mr-0.5 inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-fg-subtle'}>
+      className={compact ? 'sr-only' : 'mr-0.5 inline-flex items-center gap-1 text-xs font-semibold text-fg-subtle'}>
       <Icon size={11} aria-hidden="true" />{text}
     </span>
   )
@@ -112,19 +112,19 @@ export function ObservedSignals({ item, evidenceRun, compact }: {
         </span>
       )}
       {held.length > 0 && (
-        <span title={heldTitle} className={`${OBSERVED_CHIP} bg-amber-950/70 text-amber-200 ring-amber-600/70`}>
+        <span title={heldTitle} className={`${OBSERVED_CHIP} bg-warning-subtle text-warning ring-warning/40`}>
           <Lock size={11} aria-hidden="true" />{t('kanbanBoard.card.held')}
           {held.length > 1 && <span aria-hidden="true" className="tabular-nums">×{held.length}</span>}
           <span className="sr-only">{`: ${held.join(', ')}`}</span>
         </span>
       )}
       {grader && (
-        <span title={t('kanbanBoard.card.graderTitle')} className={`${OBSERVED_CHIP} bg-fuchsia-950/70 text-fuchsia-200 ring-fuchsia-700/60`}>
+        <span title={t('kanbanBoard.card.graderTitle')} className={`${OBSERVED_CHIP} bg-accent-subtle text-accent ring-accent/40`}>
           {t('kanbanBoard.area.grader')}
         </span>
       )}
       {waits && (
-        <span title={t('kanbanBoard.card.needsPersonTitle')} className={`${OBSERVED_CHIP} bg-sky-950/70 text-sky-200 ring-sky-700/60`}>
+        <span title={t('kanbanBoard.card.needsPersonTitle')} className={`${OBSERVED_CHIP} bg-info-subtle text-info ring-info/40`}>
           <UserRoundCheck size={11} aria-hidden="true" />{t('kanbanBoard.card.needsPerson')}
         </span>
       )}
@@ -148,7 +148,7 @@ export function ReportedSignals({ item, compact }: { item: BacklogItem; compact:
         </span>
       )}
       {declared.length > 0 && (
-        <span className={`${REPORTED_CHIP} border-amber-600/70 text-amber-300`}
+        <span className={`${REPORTED_CHIP} border-warning/40 text-warning`}
           title={t('kanbanBoard.card.declaredTitle', { paths: declared.join(', ') })}>
           <Lock size={11} aria-hidden="true" />{t('kanbanBoard.card.declared')}
           <span className="sr-only">{`: ${declared.join(', ')}`}</span>

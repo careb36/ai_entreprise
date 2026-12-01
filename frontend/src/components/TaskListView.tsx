@@ -25,7 +25,7 @@ function Cell({ task, column, sprintId }: { task: FilteredTask; column: ViewColu
   switch (column) {
     case 'title':
       return (
-        <Link to={`/sprints/${task.sprint_id || sprintId}/tasks/${task.id}`} className="text-white hover:text-brand-300 hover:underline">
+        <Link to={`/sprints/${task.sprint_id || sprintId}/tasks/${task.id}`} className="text-fg hover:text-accent hover:underline">
           {task.title}
         </Link>
       )
@@ -54,7 +54,7 @@ function Table({ tasks, columns, sprintId, caption }: {
   return (
     <table className="w-full text-left text-xs">
       <caption className="sr-only">{caption}</caption>
-      <thead className="text-gray-400">
+      <thead className="text-fg-muted">
         <tr>
           {columns.map(column => (
             <th key={column} scope="col" className="px-2 py-1.5 font-medium">{t(`taskViews.field.${column}`)}</th>
@@ -63,7 +63,7 @@ function Table({ tasks, columns, sprintId, caption }: {
       </thead>
       <tbody>
         {tasks.map(task => (
-          <tr key={task.id} className="border-t border-surface-800 text-gray-300">
+          <tr key={task.id} className="border-t border-surface-800 text-fg">
             {columns.map(column => (
               <td key={column} className="px-2 py-1.5"><Cell task={task} column={column} sprintId={sprintId} /></td>
             ))}
@@ -101,7 +101,7 @@ export function TaskListView({
           const cards = tasks.filter(task => task.status === status)
           return (
             <section key={status} aria-label={t(`taskViews.value.${status}`)} className="w-56 flex-shrink-0">
-              <h3 className="mb-2 flex items-center text-xs font-semibold uppercase text-gray-400">
+              <h3 className="mb-2 flex items-center text-xs font-semibold text-fg-muted">
                 {t(`taskViews.value.${status}`)}<span className="ml-auto badge">{cards.length}</span>
               </h3>
               <ul className="space-y-2">
@@ -137,7 +137,7 @@ export function TaskListView({
         const label = groupLabel(t, groupBy, key)
         return (
           <section key={key} aria-label={label}>
-            <h3 className="px-2 text-xs font-semibold text-gray-400">
+            <h3 className="px-2 text-xs font-semibold text-fg-muted">
               {label} <span className="badge">{members.length}</span>
             </h3>
             <Table tasks={members} columns={shown} sprintId={sprintId} caption={label} />

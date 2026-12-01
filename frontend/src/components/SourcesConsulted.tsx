@@ -30,17 +30,17 @@ export function SourcesConsulted({ sources, headingId }: { sources: Source[]; he
             ? `${source.ecosystem ?? ''}:${source.package}${source.version ? `@${source.version}` : ''}`
             : source.url ?? source.host ?? ''
           return (
-            <li key={`${source.url ?? label}-${index}`} className="data-row flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-gray-300">
+            <li key={`${source.url ?? label}-${index}`} className="data-row flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-fg">
               <span className="chip font-mono">{source.tool}</span>
               {source.url && !refused ? (
-                <a href={source.url} target="_blank" rel="noreferrer" className="min-w-0 break-all text-brand-300 hover:underline">{label}</a>
+                <a href={source.url} target="_blank" rel="noreferrer" className="min-w-0 break-all text-accent hover:underline">{label}</a>
               ) : (
                 <span className="min-w-0 break-all">{label}</span>
               )}
               {refused
-                ? <span className="inline-flex items-center gap-1 text-amber-300"><ShieldAlert size={12} aria-hidden="true" />{t('sources.refused', { host: source.host ?? '' })}</span>
+                ? <span className="inline-flex items-center gap-1 text-warning"><ShieldAlert size={12} aria-hidden="true" />{t('sources.refused', { host: source.host ?? '' })}</span>
                 : source.is_error
-                  ? <span className="inline-flex items-center gap-1 text-red-300"><CircleX size={12} aria-hidden="true" />{t('sources.failed', { status: source.status ?? '' })}</span>
+                  ? <span className="inline-flex items-center gap-1 text-danger"><CircleX size={12} aria-hidden="true" />{t('sources.failed', { status: source.status ?? '' })}</span>
                   : (
                     <span className="text-meta tabular-nums">
                       {t('sources.fetched', { status: source.status ?? '', hash: (source.sha256 ?? '').slice(0, 12), date: source.fetched_at ? formatDate(source.fetched_at) : '' })}

@@ -19,8 +19,8 @@ function Summary({ title, onEdit, editLabel, children }: { title: ReactNode; onE
   return (
     <section className="rounded-lg border border-surface-700 bg-surface-950/30">
       <div className="flex items-center justify-between gap-3 border-b border-surface-700 px-3 py-1.5">
-        <h3 className="text-sm font-semibold text-gray-100">{title}</h3>
-        <button type="button" onClick={onEdit} className="btn-tool h-7 px-2 text-brand-300 hover:text-brand-200">
+        <h3 className="text-sm font-semibold text-fg">{title}</h3>
+        <button type="button" onClick={onEdit} className="btn-tool h-7 px-2 text-accent hover:text-accent">
           <Pencil size={12} aria-hidden="true" />{editLabel}
         </button>
       </div>
@@ -64,14 +64,14 @@ export function ReviewStep({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="mb-1 text-md font-semibold text-gray-50">{t('companyNew.reviewTitle')}</h2>
-        <p className="text-sm text-gray-400">{t('companyNew.reviewDescription')}</p>
+        <h2 className="mb-1 text-md font-semibold text-fg">{t('companyNew.reviewTitle')}</h2>
+        <p className="text-sm text-fg-muted">{t('companyNew.reviewDescription')}</p>
       </div>
 
       <div className="space-y-3">
         <Summary title={t('companyNew.steps.Company')} onEdit={() => setStep(1)} editLabel={t('companyNew.edit')}>
-          <p className="text-sm font-semibold text-gray-100">{companyName}</p>
-          {companyDesc && <p className="mt-0.5 text-xs text-gray-300">{companyDesc}</p>}
+          <p className="text-sm font-semibold text-fg">{companyName}</p>
+          {companyDesc && <p className="mt-0.5 text-xs text-fg">{companyDesc}</p>}
           <div className="text-meta mt-2 flex flex-wrap gap-3">
             <span className="inline-flex items-center gap-1"><RefreshCw size={11} aria-hidden="true" />{t('companyNew.scopeSummary', { scope: scopeSize })}</span>
             <span className="inline-flex items-center gap-1"><Globe size={11} aria-hidden="true" />{timezone}</span>
@@ -80,8 +80,8 @@ export function ReviewStep({
 
         <Summary title={t('companyNew.steps.Autonomy')} onEdit={() => setStep(2)} editLabel={t('companyNew.edit')}>
           <div className="flex flex-wrap items-center gap-2">
-            {AutonomyIcon && <AutonomyIcon size={15} aria-hidden="true" className="text-gray-300" />}
-            <span className="text-sm font-medium text-gray-100">{selectedAutonomy.label}</span>
+            {AutonomyIcon && <AutonomyIcon size={15} aria-hidden="true" className="text-fg" />}
+            <span className="text-sm font-medium text-fg">{selectedAutonomy.label}</span>
             <span className={`rounded-md px-1.5 text-xs font-medium leading-5 ${selectedAutonomy.badge}`}>{t('companyNew.level', { level: autonomyLevel })}</span>
           </div>
           <StartChoice checked={startNow} humanLed={autonomyLevel === 1} onChange={setStartNow} />
@@ -99,7 +99,7 @@ export function ReviewStep({
               return (
                 <div key={key} className="bg-surface-900 px-2 py-2 text-center">
                   <dt className="text-meta flex items-center justify-center gap-1">{Icon && <Icon size={11} aria-hidden="true" />}{label}</dt>
-                  <dd className={`mt-0.5 text-xs font-medium ${perm?.color ?? 'text-gray-400'}`}>{localizedPermission(t, val)}</dd>
+                  <dd className={`mt-0.5 text-xs font-medium ${perm?.color ?? 'text-fg-muted'}`}>{localizedPermission(t, val)}</dd>
                 </div>
               )
             })}
@@ -112,11 +112,11 @@ export function ReviewStep({
               const roleInfo = roles.find(r => r.value === a.role)
               return (
                 <li key={i} className="flex flex-wrap items-center gap-2 text-xs">
-                  <Bot size={13} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
-                  <span className="text-sm font-medium text-gray-200">
+                  <Bot size={13} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />
+                  <span className="text-sm font-medium text-fg">
                     {a.name ? `${a.name} — ${roleInfo?.label ?? a.role}` : (roleInfo?.label ?? a.role)}
                   </span>
-                  <span className={SENIORITIES.find(s => s.value === a.seniority)?.color ?? 'text-gray-400'}>{t(`companyNew.seniorities.${a.seniority}.label`, { defaultValue: a.seniority })}</span>
+                  <span className={SENIORITIES.find(s => s.value === a.seniority)?.color ?? 'text-fg-muted'}>{t(`companyNew.seniorities.${a.seniority}.label`, { defaultValue: a.seniority })}</span>
                   {a.model && (() => {
                     const mi = availableModels.find(m => m.id === a.model)
                     const tm = TIER_META[mi?.tier ?? DEFAULT_TIER]
@@ -126,13 +126,13 @@ export function ReviewStep({
                       </span>
                     )
                   })()}
-                  {a.specialty && <span className="truncate text-gray-400">· {a.specialty}</span>}
+                  {a.specialty && <span className="truncate text-fg-muted">· {a.specialty}</span>}
                 </li>
               )
             })}
           </ul>
-          <p className="mt-2 text-xs text-gray-400">
-            {t('companyNew.totalBudget')} <span className="font-mono tabular-nums text-brand-300">{t('companyNew.millionTokensMonthly', { amount: (totalBudget / 1000000).toFixed(1) })}</span>
+          <p className="mt-2 text-xs text-fg-muted">
+            {t('companyNew.totalBudget')} <span className="font-mono tabular-nums text-accent">{t('companyNew.millionTokensMonthly', { amount: (totalBudget / 1000000).toFixed(1) })}</span>
           </p>
         </Summary>
       </div>

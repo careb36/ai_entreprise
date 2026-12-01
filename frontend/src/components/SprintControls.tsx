@@ -31,7 +31,7 @@ function Failure({ failed }: { failed: { retry: () => void; message: string } | 
   const { t } = useTranslation()
   if (!failed) return null
   return (
-    <div role="alert" className="flex items-center gap-2 text-xs text-red-300">
+    <div role="alert" className="flex items-center gap-2 text-xs text-danger">
       <span>{t('workspace.sprintActionFailed', { message: failed.message, defaultValue: 'Could not complete the action: {{message}}' })}</span>
       <button type="button" onClick={failed.retry} className="underline">{t('common.retry')}</button>
     </div>
@@ -55,21 +55,21 @@ export function SprintStatusBanner({ sprint }: { sprint: SprintState }) {
   // Why it is paused, as a kind the backend read from the recorded reason, and what to do about it.
   const kind = sprint.pause_kind ?? (sprint.pause_reason ? 'other' : 'person')
   return (
-    <div className={`rounded-xl border p-3 ${planned ? 'border-brand-500/40 bg-brand-500/10' : 'border-yellow-500/40 bg-yellow-500/10'}`}>
+    <div className={`rounded-xl border p-3 ${planned ? 'border-accent/40 bg-accent-subtle' : 'border-warning/40 bg-warning-subtle'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 text-base">
-          <p className="font-medium text-white">
+          <p className="font-medium text-fg">
             {planned
               ? t('workControl.plannedTitle', { defaultValue: 'This sprint has not started' })
               : t(`workControl.pauseKind.${kind}.title`)}
           </p>
-          <p className="text-gray-300">
+          <p className="text-fg">
             {planned
               ? t('workControl.plannedHint', { defaultValue: 'The agents start working when you start it.' })
               : t(`workControl.pauseKind.${kind}.action`)}
           </p>
           {!planned && sprint.pause_reason && (
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-fg-muted">
               {t('workControl.pauseRecorded', { reason: sprint.pause_reason })}
             </p>
           )}
@@ -112,7 +112,7 @@ function GitWorkflowControl({ companyId, canManage }: { companyId: number; canMa
   const git = useGitWorkflow(companyId)
   const setGit = useSetGitWorkflow(companyId)
   if (git.isLoading) return <span className="text-xs text-fg-subtle">{t('workControl.loading')}</span>
-  if (git.isError) return <span className="text-xs text-red-400" title={String(git.error)}>{t('workControl.gitError', { defaultValue: 'Git settings unavailable' })}</span>
+  if (git.isError) return <span className="text-xs text-danger" title={String(git.error)}>{t('workControl.gitError', { defaultValue: 'Git settings unavailable' })}</span>
   if (!git.data) return null
   return (
     <Checkbox label={t('workControl.git')} title={t('workControl.gitHint')} className="items-center"
@@ -183,7 +183,7 @@ export function SprintControls({ sprint }: { sprint: SprintState }) {
 export function StartChoice({ checked, humanLed, onChange }: { checked: boolean; humanLed: boolean; onChange: (value: boolean) => void }) {
   const { t } = useTranslation()
   return (
-    <label className="mt-3 flex items-start gap-2 text-base text-gray-300">
+    <label className="mt-3 flex items-start gap-2 text-base text-fg">
       <input type="checkbox" checked={checked && !humanLed} disabled={humanLed}
         onChange={event => onChange(event.target.checked)} className="mt-0.5" />
       <span>

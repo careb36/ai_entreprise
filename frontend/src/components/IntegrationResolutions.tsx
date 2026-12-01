@@ -27,31 +27,31 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge icon={look.icon} tone={look.tone}
           label={t(`conflictResolution.status.${attempt.status}`, { defaultValue: attempt.status })} />
-        <span className="text-gray-300">{attempt.resolver}</span>
-        {attempt.branch && <code className="font-mono text-gray-400">{attempt.branch}</code>}
-        {attempt.task_id != null && <span className="text-gray-400">#{attempt.task_id}</span>}
+        <span className="text-fg">{attempt.resolver}</span>
+        {attempt.branch && <code className="font-mono text-fg-muted">{attempt.branch}</code>}
+        {attempt.task_id != null && <span className="text-fg-muted">#{attempt.task_id}</span>}
       </div>
       {(attempt.files?.length ?? 0) > 0 && (
-        <p className="text-gray-400">
+        <p className="text-fg-muted">
           {t('conflictResolution.files')}: {attempt.files?.map(f => <code key={f} className="mr-1 font-mono">{f}</code>)}
         </p>
       )}
       {attempt.reason && (
-        <p className="text-gray-400">
-          <span className="font-medium text-gray-300">{t('conflictResolution.reason')}</span> {attempt.reason}
+        <p className="text-fg-muted">
+          <span className="font-medium text-fg">{t('conflictResolution.reason')}</span> {attempt.reason}
         </p>
       )}
       {observed ? (
         <div className="space-y-1">
-          <p className="flex items-center gap-1.5 text-gray-400">
+          <p className="flex items-center gap-1.5 text-fg-muted">
             <ShieldCheck size={12} aria-hidden="true" className="shrink-0" />
             {t('conflictResolution.observedTitle')}
             {observed.commit && (
-              <> · {t('conflictResolution.commit')} <code className="font-mono text-gray-300">{observed.commit.slice(0, 7)}</code></>
+              <> · {t('conflictResolution.commit')} <code className="font-mono text-fg">{observed.commit.slice(0, 7)}</code></>
             )}
           </p>
           {observed.problems.length > 0 && (
-            <ul className="list-disc pl-5 text-red-300" aria-label={t('conflictResolution.problems')}>
+            <ul className="list-disc pl-5 text-danger" aria-label={t('conflictResolution.problems')}>
               {observed.problems.map((p, i) => <li key={i}>{p}</li>)}
             </ul>
           )}
@@ -60,14 +60,14 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
               {observed.file_checks.map((check, i) => (
                 <li key={`${check.path}-${i}`} className="flex flex-wrap items-center gap-2">
                   {check.ok
-                    ? <CheckCircle2 size={12} aria-hidden="true" className="text-emerald-400" />
-                    : <XCircle size={12} aria-hidden="true" className="text-red-400" />}
-                  <code className="font-mono text-gray-300">{check.path}</code>
-                  <span className="text-gray-400">
+                    ? <CheckCircle2 size={12} aria-hidden="true" className="text-success" />
+                    : <XCircle size={12} aria-hidden="true" className="text-danger" />}
+                  <code className="font-mono text-fg">{check.path}</code>
+                  <span className="text-fg-muted">
                     {check.ok ? t('conflictResolution.checkPassed') : t('conflictResolution.checkFailed')}
                   </span>
                   {(check.problems?.length ?? 0) > 0 && (
-                    <span className="text-red-300">{check.problems?.join('; ')}</span>
+                    <span className="text-danger">{check.problems?.join('; ')}</span>
                   )}
                 </li>
               ))}
@@ -88,11 +88,11 @@ export function IntegrationResolutions({ history }: { history: IntegrationHistor
   if (rows.length === 0) return null
   return (
     <section aria-label={t('conflictResolution.title')} className="space-y-2 text-xs">
-      <h4 className="font-medium text-gray-200">{t('conflictResolution.title')}</h4>
+      <h4 className="font-medium text-fg">{t('conflictResolution.title')}</h4>
       <p className="text-meta">{t('conflictResolution.claimNote')}</p>
       {rows.map(row => (
         <div key={row.id} className="rounded-md border border-surface-700">
-          <p className="border-b border-surface-700 px-3 py-1.5 text-gray-400">
+          <p className="border-b border-surface-700 px-3 py-1.5 text-fg-muted">
             {t('conflictResolution.onIntegration', {
               id: row.id,
               status: t(`integrationReview.status.${row.status}`, { defaultValue: row.status }),

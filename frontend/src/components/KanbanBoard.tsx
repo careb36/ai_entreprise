@@ -187,7 +187,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-fg-subtle">
         <AlertCircle size={28} className="text-fg-subtle" aria-hidden="true" />
-        <p className="text-base text-gray-300">{t('kanban.noActiveSprint')}</p>
+        <p className="text-base text-fg">{t('kanban.noActiveSprint')}</p>
       </div>
     )
   }
@@ -197,8 +197,8 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   if (isError && !board) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-fg-subtle">
-        <AlertCircle size={28} className="text-red-400" aria-hidden="true" />
-        <p className="text-base text-red-400">{t('kanban.error')}</p>
+        <AlertCircle size={28} className="text-danger" aria-hidden="true" />
+        <p className="text-base text-danger">{t('kanban.error')}</p>
         <button onClick={() => refetch()} className="btn-ghost btn-sm mt-1 flex items-center gap-1.5">
           <RefreshCw size={12} aria-hidden="true" />
           <span>{t('kanban.refresh')}</span>
@@ -256,7 +256,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
 
       {notice && (
         <p role={notice.error ? 'alert' : 'status'}
-          className={`mx-4 mt-3 rounded-lg border px-3 py-2 text-xs ${notice.error ? 'border-red-700/50 bg-red-950/30 text-red-300' : 'border-brand-700/50 bg-brand-950/30 text-brand-200'}`}>
+          className={`mx-4 mt-3 rounded-lg border px-3 py-2 text-xs ${notice.error ? 'border-danger/40 bg-danger-subtle text-danger' : 'border-accent/40 bg-accent-subtle text-accent'}`}>
           {notice.text}
         </p>
       )}

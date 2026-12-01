@@ -36,7 +36,7 @@ export function ChangePassword() {
   if (rule.data && !rule.data.hasPassword) {
     return (
       <Panel title={t('account.password.title')}>
-        <p className="p-3 text-base text-gray-300">{t('account.password.ssoOnly')}</p>
+        <p className="p-3 text-base text-fg">{t('account.password.ssoOnly')}</p>
       </Panel>
     )
   }
@@ -74,19 +74,19 @@ export function ChangePassword() {
   return (
     <Panel title={t('account.password.title')}>
       <form className="space-y-3 p-3" onSubmit={submit}>
-        <p id={ids.hint} className="text-xs text-gray-400">{t('account.password.intro', { min: minLength })}</p>
-        <label htmlFor={ids.current} className="block text-base text-gray-300">
+        <p id={ids.hint} className="text-xs text-fg-muted">{t('account.password.intro', { min: minLength })}</p>
+        <label htmlFor={ids.current} className="block text-base text-fg">
           {t('account.password.current')}
           <input id={ids.current} type="password" className="input mt-1 w-full" autoComplete="current-password"
             required value={current} onChange={event => edit(setCurrent)(event.target.value)} />
         </label>
-        <label htmlFor={ids.next} className="block text-base text-gray-300">
+        <label htmlFor={ids.next} className="block text-base text-fg">
           {t('account.password.new')}
           <input id={ids.next} type="password" className="input mt-1 w-full" autoComplete="new-password"
             required minLength={minLength} aria-describedby={ids.hint}
             value={next} onChange={event => edit(setNext)(event.target.value)} />
         </label>
-        <label htmlFor={ids.repeat} className="block text-base text-gray-300">
+        <label htmlFor={ids.repeat} className="block text-base text-fg">
           {t('account.password.repeat')}
           <input id={ids.repeat} type="password" className="input mt-1 w-full" autoComplete="new-password"
             required minLength={minLength} value={repeat} onChange={event => edit(setRepeat)(event.target.value)} />

@@ -14,7 +14,7 @@ import { ManifestDownload } from '../components/documentation/ManifestDownload'
 import { ExportDownloads } from '../components/documentation/ExportDownloads'
 import { PersonSections } from '../components/documentation/PersonSections'
 import { PackMarkdown } from '../components/PackMarkdown'
-import { EmptyState, LoadError, LoadingLine, PageHeader, Panel, Spinner, StatusBadge, type StatusTone, Toolbar } from '../components/ui'
+import { Button, Checkbox, EmptyState, LoadError, LoadingLine, PageHeader, Panel, Select, StatusBadge, type StatusTone, Toolbar } from '../components/ui'
 import { useCurrentRole } from '../hooks/useQueries'
 import { errorDetail } from '../services/api'
 import {
@@ -32,7 +32,7 @@ const PACK_STATUS_LOOK: Record<string, { icon: LucideIcon; tone: StatusTone }> =
 }
 
 function tabClass(selected: boolean) {
-  return `segmented-item ${selected ? 'bg-surface-700 text-white shadow-sm hover:bg-surface-700' : ''}`
+  return `segmented-item ${selected ? 'bg-surface-hover text-fg shadow-sm hover:bg-surface-hover' : ''}`
 }
 
 function Findings({ findings }: { findings: LintFinding[] }) {
@@ -41,7 +41,7 @@ function Findings({ findings }: { findings: LintFinding[] }) {
   return (
     <ul className="space-y-1 text-sm">
       {findings.map((f, i) => (
-        <li key={`${f.where}-${i}`} className={f.severity === 'blocking' ? 'text-red-300' : f.severity === 'warning' ? 'text-amber-300' : 'text-gray-400'}>
+        <li key={`${f.where}-${i}`} className={f.severity === 'blocking' ? 'text-danger' : f.severity === 'warning' ? 'text-warning' : 'text-fg-muted'}>
           <span className="font-mono text-xs">{f.where}</span> · {t(`documentation.severity.${f.severity}`)}: {f.message}
         </li>
       ))}
@@ -58,12 +58,12 @@ function LintPanel({ pack }: { pack: DocumentationPack }) {
     <Panel title={t('documentation.lint.title')}>
       <div className="space-y-2 p-3">
         {lint.ok ? (
-          <p className="flex items-center gap-2 text-sm text-emerald-300"><CheckCircle size={14} aria-hidden="true" /> {t('documentation.lint.ok')}</p>
+          <p className="flex items-center gap-2 text-sm text-success"><CheckCircle size={14} aria-hidden="true" /> {t('documentation.lint.ok')}</p>
         ) : (
-          <p className="flex items-center gap-2 text-sm text-red-300"><AlertTriangle size={14} aria-hidden="true" /> {t('documentation.lint.stale', { count: lint.blocking })}</p>
+          <p className="flex items-center gap-2 text-sm text-danger"><AlertTriangle size={14} aria-hidden="true" /> {t('documentation.lint.stale', { count: lint.blocking })}</p>
         )}
         <Findings findings={shown} />
-        {gaps > 0 && <p className="text-xs text-gray-400">{t('documentation.lint.gaps', { count: gaps })}</p>}
+        {gaps > 0 && <p className="text-xs text-fg-muted">{t('documentation.lint.gaps', { count: gaps })}</p>}
       </div>
     </Panel>
   )
@@ -79,22 +79,22 @@ function PackView({ pack, canManage, isOwner }: { pack: DocumentationPack; canMa
   const look = PACK_STATUS_LOOK[pack.status] ?? PACK_STATUS_LOOK.draft
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-gray-300">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-fg">
         <span className="tabular-nums">{t('documentation.version', { version: pack.version })}</span>
         <span className="chip">{t(`documentation.languages.${pack.language ?? 'en'}`)}</span>
         <StatusBadge icon={look.icon} tone={look.tone} label={t(`documentation.status.${pack.status}`)} />
-        <span className="font-mono text-xs text-gray-400" title={t('documentation.inputsHash')}>{pack.inputs_sha256.slice(0, 16)}</span>
+        <span className="font-mono text-xs text-fg-muted" title={t('documentation.inputsHash')}>{pack.inputs_sha256.slice(0, 16)}</span>
         {isOwner && pack.status === 'draft' && (
-          <button type="button" className="btn btn-primary btn-sm" disabled={approve.isPending || !pack.lint.ok} onClick={() => approve.mutate(pack.id)}>
-            {approve.isPending ? <Spinner /> : <CheckCircle size={14} aria-hidden="true" />} {t('documentation.approve')}
-          </button>
+          <Button variant="primary" size="sm" icon={CheckCircle} loading={approve.isPending} disabled={!pack.lint.ok} onClick={() => approve.mutate(pack.id)}>
+            {t('documentation.approve')}
+          </Button>
         )}
         <ManifestDownload packId={pack.id} />
         <ExportDownloads packId={pack.id} />
         {canManage && pack.status === 'approved' && (
-          <button type="button" className="btn-tool" disabled={write.isPending} onClick={() => write.mutate(pack.id)}>
-            {write.isPending ? <Spinner size={13} /> : <FolderOutput size={13} aria-hidden="true" />} {t('documentation.write')}
-          </button>
+          <Button size="sm" icon={FolderOutput} loading={write.isPending} onClick={() => write.mutate(pack.id)}>
+            {t('documentation.write')}
+          </Button>
         )}
       </div>
       {approve.isError && (
@@ -105,7 +105,7 @@ function PackView({ pack, canManage, isOwner }: { pack: DocumentationPack; canMa
       )}
       {write.isError && <div role="alert" className="alert-error">{t('documentation.writeError', { message: errorDetail(write.error) })}</div>}
       {pack.written_files.length > 0 && (
-        <p className="flex items-center gap-1.5 text-xs text-gray-400">
+        <p className="flex items-center gap-1.5 text-xs text-fg-muted">
           <FolderOutput size={12} aria-hidden="true" />{t('documentation.written', { count: pack.written_files.length, path: 'docs/project/' })}
         </p>
       )}
@@ -127,7 +127,7 @@ function PackView({ pack, canManage, isOwner }: { pack: DocumentationPack; canMa
       ) : doc ? (
         <>
         <article className="panel" role="tabpanel">
-          <p className="text-meta border-b border-surface-700 px-4 py-2 tabular-nums">
+          <p className="text-meta border-b border-border px-4 py-2 tabular-nums">
             {t('documentation.file', { file: doc.file })} · {t('documentation.sourcesCount', { count: doc.sources.length })}
             {doc.claims.length > 0 && <> · {t('documentation.claimsCount', { count: doc.claims.length })}</>}
             {doc.persons.length > 0 && <> · {t('documentation.personsCount', { count: doc.persons.length })}</>}
@@ -158,31 +158,34 @@ export default function Documentation() {
   const list = packs.data?.packs ?? []
   const selected = chosen ?? list[0]?.id ?? null
   const pack = usePack(selected)
+  const manage = canManage && companyId !== null
+  // The page's one primary action, in the header and inside the empty state.
+  const compileButton = manage ? (
+    <Button variant="primary" icon={RefreshCw} loading={compile.isPending}
+      onClick={() => compile.mutate({ companyId, prose }, { onSuccess: created => setChosen(created.id) })}>
+      {t('documentation.compile')}
+    </Button>
+  ) : null
 
   return (
     <div className="page-container space-y-4">
-      <PageHeader title={t('documentation.title')} subtitle={t('documentation.subtitle')} />
+      <PageHeader title={t('documentation.title')} subtitle={t('documentation.subtitle')} actions={list.length > 0 ? compileButton : undefined} />
 
-      {canManage && companyId !== null && (
+      {manage && (
         <div className="space-y-2">
           <Toolbar label={t('documentation.compileOptions')}>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={compile.isPending}
-              onClick={() => compile.mutate({ companyId, prose }, { onSuccess: created => setChosen(created.id) })}>
-              {compile.isPending ? <Spinner /> : <RefreshCw size={14} aria-hidden="true" />} {t('documentation.compile')}
-            </button>
-            <label className="flex items-center gap-2 text-xs text-gray-300">
-              <input type="checkbox" checked={prose} onChange={e => setProse(e.target.checked)} /> {t('documentation.prose')}
-            </label>
-            <label className="flex items-center gap-2 text-xs text-gray-400">
+            <Checkbox checked={prose} onChange={e => setProse(e.target.checked)}
+              label={t('documentation.prose')} description={t('documentation.proseHint')} />
+            <label className="flex items-center gap-2 text-sm text-fg-muted">
               {t('documentation.language')}
-              <select className="select control-sm w-auto pr-7" value={language.data?.doc_language ?? 'en'} disabled={setLanguage.isPending || !language.data}
+              <Select size="sm" className="w-auto" value={language.data?.doc_language ?? 'en'} disabled={setLanguage.isPending || !language.data}
                 onChange={e => setLanguage.mutate({ companyId, docLanguage: e.target.value as DocLanguage })}>
                 {DOC_LANGUAGES.map(code => <option key={code} value={code}>{t(`documentation.languages.${code}`)}</option>)}
-              </select>
+              </Select>
             </label>
           </Toolbar>
-          {compile.isError && <p role="alert" className="text-sm text-red-300">{t('documentation.compileError', { message: errorDetail(compile.error) })}</p>}
-          {setLanguage.isError && <p role="alert" className="text-sm text-red-300">{t('documentation.languageError', { message: errorDetail(setLanguage.error) })}</p>}
+          {compile.isError && <p role="alert" className="text-sm text-danger">{t('documentation.compileError', { message: errorDetail(compile.error) })}</p>}
+          {setLanguage.isError && <p role="alert" className="text-sm text-danger">{t('documentation.languageError', { message: errorDetail(setLanguage.error) })}</p>}
         </div>
       )}
 
@@ -191,17 +194,18 @@ export default function Documentation() {
       ) : packs.isError ? (
         <LoadError>{t('documentation.loadError', { message: errorDetail(packs.error) })}</LoadError>
       ) : list.length === 0 ? (
-        <EmptyState icon={BookOpen} title={t('documentation.empty')} dashed />
+        <EmptyState icon={BookOpen} title={t('documentation.empty')} dashed
+          description={manage ? t('documentation.emptyHint') : t('documentation.emptyViewer')} actions={compileButton} />
       ) : (
         <>
           <Toolbar label={t('documentation.versions')}>
-            <label className="flex items-center gap-2 text-xs text-gray-400">
+            <label className="flex items-center gap-2 text-sm text-fg-muted">
               {t('documentation.versions')}
-              <select className="select control-sm w-auto max-w-xs pr-7" value={selected ?? ''} onChange={e => setChosen(Number(e.target.value))}>
+              <Select size="sm" className="w-auto max-w-xs" value={selected ?? ''} onChange={e => setChosen(Number(e.target.value))}>
                 {list.map(p => (
                   <option key={p.id} value={p.id}>{t('documentation.versionOption', { version: p.version, status: t(`documentation.status.${p.status}`) })}</option>
                 ))}
-              </select>
+              </Select>
             </label>
           </Toolbar>
           {pack.isLoading && <LoadingLine>{t('documentation.loading')}</LoadingLine>}

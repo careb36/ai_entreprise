@@ -31,7 +31,7 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   return (
     <div className="min-w-0">
       <dt className="text-meta">{label}</dt>
-      <dd className="mt-0.5 text-sm text-gray-100">{children}</dd>
+      <dd className="mt-0.5 text-sm text-fg">{children}</dd>
     </div>
   )
 }
@@ -65,7 +65,7 @@ export function BenchLatestCard({ card }: { card: BenchValidCard }) {
           </Fact>
         </dl>
         {card.sections_off.length > 0 && (
-          <p className="text-xs text-gray-300">{t('bench.latest.sectionsOff', { sections: card.sections_off.join(', ') })}</p>
+          <p className="text-xs text-fg">{t('bench.latest.sectionsOff', { sections: card.sections_off.join(', ') })}</p>
         )}
         <dl role="group" className="grid gap-3 border-t border-surface-700 pt-3 text-xs sm:grid-cols-3 lg:grid-cols-6" aria-label={t('bench.latest.totals')}>
           <Fact label={t('bench.cols.criteria')}><MeasureValue measure={totals.criteria} format={criteria} /></Fact>

@@ -1,0 +1,135 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import i18n from 'i18next'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ClaimList } from './ClaimList'
+import { CheckList, VerdictSummary } from './Checks'
+import { VerificationHistory } from './VerificationHistory'
+import { HumanReview, useReviewDraft } from './HumanReview'
+import { useApproveAgentRun } from '../../hooks/useQueries'
+import { useAuthStore } from '../../store/useAuthStore'
+import type { AgentRun, AgentRunVerification } from '../../services/api'
+import es from '../../i18n/es.json'
+
+vi.mock('../../hooks/useQueries', () => ({ useApproveAgentRun: vi.fn() }))
+const approve = vi.fn()
+
+function verification(id: number, checks: AgentRunVerification['checks'], verdict: AgentRunVerification['verdict'] = 'unverifiable'): AgentRunVerification {
+  return { id, verdict, checks, evidence: null, observed_at: `2026-12-01T03:2${id}:00Z`, audit_log_id: null }
+}
+
+function Review({ run }: { run: AgentRun }) {
+  return <HumanReview companyId={42} run={run} draft={useReviewDraft()} />
+}
+
+describe('the evidence page, made readable (issue #793, phase 6)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    void i18n.changeLanguage('en')
+    vi.mocked(useApproveAgentRun).mockReturnValue({ mutate: approve, isPending: false, isError: false, isSuccess: false } as never)
+  })
+  afterEach(() => useAuthStore.setState({ user: null }))
+
+  it('renders a claim as words, paths and rows, never as raw JSON', () => {
+    const { container } = render(<ClaimList claims={{
+      files: ['src/app.py', 'tests/test_app.py'],
+      summary: 'Adds a greeting',
+      metrics: [{ name: 'accuracy', value: 0.91, split: 'test' }],
+      reviewed: false,
+    }} />)
+    expect(screen.getByText('Files')).toHaveAttribute('title', 'files')
+    const paths = screen.getByRole('list', { name: '2 paths claimed' })
+    expect(within(paths).getAllByRole('listitem').map(item => item.textContent)).toEqual(['src/app.py', 'tests/test_app.py'])
+    expect(screen.getByText('Adds a greeting')).toBeInTheDocument()
+    expect(screen.getByText('Metrics')).toBeInTheDocument()
+    expect(screen.getByText('accuracy')).toBeInTheDocument()
+    expect(screen.getByText('Data split')).toBeInTheDocument()
+    expect(screen.getByText('No')).toBeInTheDocument()
+    // A key no map names still reads in words.
+    expect(screen.getByText('Reviewed')).toBeInTheDocument()
+    expect(container.textContent).not.toContain('[')
+    expect(container.textContent).not.toContain('"')
+  })
+
+  it('shows a claimed number with every digit the producer stated', () => {
+    render(<ClaimList claims={{ metrics: [{ name: 'loss', value: 0.000123 }, { name: 'recall', value: 0.99999 }], samples: 1234567 }} />)
+    expect(screen.getByText('0.000123')).toBeInTheDocument()
+    expect(screen.getByText('0.99999')).toBeInTheDocument()
+    expect(screen.getByText('1234567')).toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+    expect(screen.queryByText('1')).not.toBeInTheDocument()
+  })
+
+  it('names the claim fields in Spanish', async () => {
+    i18n.addResourceBundle('es', 'translation', es)
+    await i18n.changeLanguage('es')
+    render(<ClaimList claims={{ files: ['app.py'], summary: 'Saludo' }} />)
+    expect(screen.getByText('Archivos')).toBeInTheDocument()
+    expect(screen.getByText('Resumen')).toBeInTheDocument()
+  })
+
+  it('lists the refuted checks first, each named in words with its raw name as code', () => {
+    render(<CheckList checks={[
+      { name: 'artifact_nonempty', outcome: 'pass', observation: '42 bytes' },
+      { name: 'grounded', outcome: 'refuted', observation: 'no such package' },
+    ]} />)
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Packages exist in their registry')
+    expect(rows[0]).toHaveTextContent('Refuted')
+    expect(rows[1]).toHaveTextContent('Delivery is not empty')
+    expect(within(rows[1]).getByText('artifact_nonempty').tagName).toBe('CODE')
+  })
+
+  it('puts the verdict first with the checks it rests on, counted', () => {
+    render(<VerdictSummary verdict="refuted" observedAt="2026-12-01T03:29:00Z" checks={[
+      { name: 'a', outcome: 'pass', observation: '' },
+      { name: 'b', outcome: 'refuted', observation: '' },
+      { name: 'c', outcome: 'pass', observation: '' },
+    ]} />)
+    const summary = screen.getByRole('region', { name: 'Verdict' })
+    expect(within(summary).getByTestId('verdict-refuted')).toHaveTextContent('Refuted')
+    expect(summary).toHaveTextContent('1 refuted · 2 passed')
+    expect(summary).toHaveTextContent('Observed by the Verifier on')
+  })
+
+  it('reads each verification against the one before, listing only what changed', () => {
+    const onVerify = vi.fn()
+    render(<VerificationHistory isError={false} verifying={false} verifyFailed={false} onVerify={onVerify} verifications={[
+      verification(1, [
+        { name: 'artifact_nonempty', outcome: 'pass', observation: '42 bytes' },
+        { name: 'tests_run', outcome: 'unverifiable', observation: 'not run' },
+      ]),
+      verification(2, [
+        { name: 'artifact_nonempty', outcome: 'pass', observation: '42 bytes' },
+        { name: 'tests_run', outcome: 'pass', observation: '3 passed' },
+      ], 'verified'),
+      verification(3, [
+        { name: 'artifact_nonempty', outcome: 'pass', observation: '42 bytes' },
+        { name: 'tests_run', outcome: 'pass', observation: '3 passed' },
+      ], 'verified'),
+    ]} />)
+    const rows = within(screen.getByRole('list', { name: 'Verification history' })).getAllByRole('listitem')
+      .filter(item => item.parentElement?.tagName === 'OL')
+    expect(rows[0]).toHaveTextContent('2 checks: 1 unverifiable · 1 passed')
+    expect(rows[1]).toHaveTextContent('1 change since #1')
+    expect(rows[1]).toHaveTextContent('Tests run')
+    expect(rows[1]).toHaveTextContent('Unverifiable')
+    expect(rows[1]).toHaveTextContent('Pass')
+    // The unchanged check is not repeated.
+    expect(rows[1]).not.toHaveTextContent('Delivery is not empty')
+    expect(rows[2]).toHaveTextContent('Same outcomes as #2.')
+    fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+    expect(onVerify).toHaveBeenCalledOnce()
+  })
+
+  it("starts the approver as the signed-in person's name, editable, and still with no decision", () => {
+    useAuthStore.setState({ user: { user_id: 1, email: 'ada@example.com', full_name: 'Ada Lovelace' } })
+    const run = { id: 7, reviewed_by: null } as unknown as AgentRun
+    render(<Review run={run} />)
+    expect(screen.getByLabelText('Approver name')).toHaveValue('Ada Lovelace')
+    expect(screen.getByText('Filled in from your session. The name is recorded as typed.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Decision')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'approved' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save decision' }))
+    expect(approve).toHaveBeenCalledWith({ company_id: 42, approver_name: 'Ada Lovelace', decision: 'approved' })
+  })
+})

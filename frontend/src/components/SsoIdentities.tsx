@@ -33,7 +33,7 @@ export function SsoIdentities() {
   return (
     <Panel title={t('account.sso.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('account.sso.intro')}</p>
+        <p className="text-xs text-fg-muted">{t('account.sso.intro')}</p>
         {linked && (
           <p role="status" className="alert-success items-center text-base">
             <CircleCheck size={15} aria-hidden="true" className="flex-shrink-0" />
@@ -45,8 +45,8 @@ export function SsoIdentities() {
           {data.identities.map(identity => (
             <li key={identity.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-700 p-3">
               <div className="text-base">
-                <p className="text-gray-100">{identity.company_name ?? t('account.sso.unknownCompany')}</p>
-                <p className="text-xs text-gray-400">
+                <p className="text-fg">{identity.company_name ?? t('account.sso.unknownCompany')}</p>
+                <p className="text-xs text-fg-muted">
                   {identity.email}
                   {identity.linked_at && ` · ${t('account.sso.linkedAt', { date: new Date(identity.linked_at + 'Z').toLocaleDateString() })}`}
                 </p>
@@ -59,7 +59,7 @@ export function SsoIdentities() {
           ))}
           {data.linkable.map(company => (
             <li key={company.company_id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-dashed border-surface-700 p-3">
-              <p className="text-base text-gray-300">{company.company_name}</p>
+              <p className="text-base text-fg">{company.company_name}</p>
               <button type="button" className="btn-tool border border-surface-700" disabled={start.isPending}
                 onClick={() => start.mutate(company.company_id)}>
                 <Link2 size={13} aria-hidden="true" />{t('account.sso.link')}

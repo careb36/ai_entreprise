@@ -16,8 +16,8 @@ export function ErrorState({ message, onRetry, className = '' }: ErrorStateProps
   const { t } = useTranslation()
   return (
     <div role="alert" className={`empty-state px-4 ${className}`}>
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-800/50 bg-red-950/40">
-        <AlertTriangle size={20} aria-hidden="true" className="text-red-300" />
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-danger/40 bg-danger-subtle">
+        <AlertTriangle size={20} aria-hidden="true" className="text-danger" />
       </span>
       <p className="empty-state-title">{t('errorState.title', { defaultValue: 'Something went wrong' })}</p>
       <p className="empty-state-desc break-words">{message}</p>

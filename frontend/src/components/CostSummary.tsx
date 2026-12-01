@@ -50,8 +50,8 @@ export function CostLine({ cost }: { cost: Cost }) {
 export function CostCard({ cost, title, weight }: { cost: Cost; title: string; weight?: PromptWeight }) {
   const { t } = useTranslation()
   return (
-    <section aria-label={title} className="card p-4 mb-4 space-y-1">
-      <h2 className="text-xs text-fg-subtle uppercase tracking-wider font-semibold">{title}</h2>
+    <section aria-label={title} className="card p-4 space-y-1">
+      <h2 className="text-sm font-semibold text-fg">{title}</h2>
       <CostLine cost={cost} />
       {cost.models.length > 0 && (
         <p className="text-xs text-fg-subtle">

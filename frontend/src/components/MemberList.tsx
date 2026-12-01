@@ -66,11 +66,11 @@ function MemberRow({ member, companyId }: { member: AccessReviewMember; companyI
   return (
     <tr className={`${TR} align-top`}>
       <td className={TD}>
-        <div className="text-sm text-gray-100">{member.label}</div>
+        <div className="text-sm text-fg">{member.label}</div>
         {member.label !== member.email && <div className="text-meta">{member.email}</div>}
       </td>
-      <td className={`${TD} text-gray-300`}>{role}</td>
-      <td className={`${TD} tabular-nums text-gray-400`}>
+      <td className={`${TD} text-fg`}>{role}</td>
+      <td className={`${TD} tabular-nums text-fg-muted`}>
         {member.last_activity ? formatDay(member.last_activity, i18n.language) : t('members.neverActive')}
       </td>
       <td className={`${TD} text-right`}>
@@ -78,20 +78,20 @@ function MemberRow({ member, companyId }: { member: AccessReviewMember; companyI
           <span className="text-meta">{t('members.you')}</span>
         ) : confirming ? (
           <span role="group" aria-label={t('members.confirmRemoveLabel', { name: member.label })} className="inline-flex flex-wrap items-center justify-end gap-1">
-            <span className="text-xs text-amber-300">{t('members.confirmRemove', { name: member.label })}</span>
-            <button type="button" className="btn-tool border border-red-700/60 text-red-300" disabled={remove.isPending}
+            <span className="text-xs text-warning">{t('members.confirmRemove', { name: member.label })}</span>
+            <button type="button" className="btn-tool border border-danger/40 text-danger" disabled={remove.isPending}
               onClick={() => remove.mutate(member.id, { onSettled: () => setConfirming(false) })}>
               {remove.isPending && <Spinner size={13} />}{t('members.removeConfirm')}
             </button>
             <button type="button" className="btn-tool" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>
           </span>
         ) : (
-          <button type="button" className="btn-tool hover:text-red-300" onClick={() => setConfirming(true)}
+          <button type="button" className="btn-tool hover:text-danger" onClick={() => setConfirming(true)}
             aria-label={t('members.removeNamed', { name: member.label })}>
             <UserMinus size={13} aria-hidden="true" />{t('members.remove')}
           </button>
         )}
-        {remove.isError && <span role="alert" className="mt-1 block text-xs text-red-300">{errorDetail(remove.error)}</span>}
+        {remove.isError && <span role="alert" className="mt-1 block text-xs text-danger">{errorDetail(remove.error)}</span>}
       </td>
     </tr>
   )
