@@ -27,7 +27,7 @@ export function SegmentedFilter<T extends string>({ label, options, value, onCha
     <div role="group" aria-label={label} className="segmented">
       {options.map(({ value: option, label: text, icon: Icon, count, attention }) => {
         const pressed = option === value
-        const tone = attention && !pressed ? 'text-red-300 hover:text-red-200' : ''
+        const tone = attention && !pressed ? 'text-danger hover:text-danger' : ''
         return (
           <button key={option} type="button" aria-pressed={pressed} onClick={() => onChange(option)}
             data-testid={testIdPrefix ? `${testIdPrefix}-${option}` : undefined}
@@ -35,7 +35,7 @@ export function SegmentedFilter<T extends string>({ label, options, value, onCha
             {Icon && <Icon size={12} aria-hidden="true" />}
             {text}
             {count !== undefined && (
-              <span className={`tabular-nums ${pressed ? 'text-gray-200' : attention ? 'text-red-300' : 'text-gray-400'}`}>{count}</span>
+              <span className={`tabular-nums ${pressed ? 'text-fg' : attention ? 'text-danger' : 'text-fg-muted'}`}>{count}</span>
             )}
           </button>
         )

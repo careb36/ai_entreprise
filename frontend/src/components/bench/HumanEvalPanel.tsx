@@ -40,7 +40,7 @@ export function HumanEvalPanel({ data }: { data: BenchHumanEval }) {
   return (
     <Panel title={t('bench.humaneval.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('bench.humaneval.note')}</p>
+        <p className="text-xs text-fg-muted">{t('bench.humaneval.note')}</p>
         <dl role="group" aria-label={t('bench.humaneval.title')} className="grid gap-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
           <Fact label={t('bench.humaneval.passAt1')}>
             <MeasureValue measure={data.pass_at_1} format={v => formatShare(v, locale)} />
@@ -56,11 +56,11 @@ export function HumanEvalPanel({ data }: { data: BenchHumanEval }) {
             )}
           </Fact>
         </dl>
-        <p className="break-all text-xs text-gray-400">
+        <p className="break-all text-xs text-fg-muted">
           {t('bench.humaneval.dataset', { source: data.dataset.source, sha: data.dataset.sha256, license: data.dataset.license })}
         </p>
         {data.skipped.length > 0 && (
-          <p className="text-xs text-gray-300">{t('bench.humaneval.skipped', { problems: data.skipped.join(', ') })}</p>
+          <p className="text-xs text-fg">{t('bench.humaneval.skipped', { problems: data.skipped.join(', ') })}</p>
         )}
       </div>
       {data.problems.length > 0 && (

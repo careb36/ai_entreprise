@@ -1,107 +1,105 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { SprintRetro } from '../../store/agentStore'
-import { GitBranch, HeartPulse, ShieldAlert } from 'lucide-react'
+import { GitBranch, HeartPulse, ListChecks, ShieldAlert, type LucideIcon } from 'lucide-react'
 import { taskPath } from './identity'
 import { phaseLabel } from './format'
 import { HoldBadge } from '../board/HoldBadge'
+import { StatusLabel } from '../ui'
 import type {
   HealthPanelEntry, QuotaTelemetry, SprintTaskEntry, TaskAutonomyEntry,
 } from './types'
 
-export function SprintTaskPanel({ tasks, sprintId }: { tasks: SprintTaskEntry[]; sprintId: string }) {
-  const { t } = useTranslation()
-  if (tasks.length === 0) return null
-
-  const statusTone: Record<SprintTaskEntry['status'], string> = {
-    todo: 'bg-surface-800 text-gray-300',
-    in_progress: 'bg-blue-500/10 text-blue-300',
-    in_review: 'bg-amber-500/10 text-amber-300',
-    done: 'bg-emerald-500/10 text-emerald-300',
-    blocked: 'bg-red-500/10 text-red-300',
-    discarded: 'bg-surface-800 text-fg-subtle',
-  }
-
-  const priorityTone: Record<SprintTaskEntry['priority'], string> = {
-    low: 'text-fg-subtle',
-    medium: 'text-sky-300',
-    high: 'text-amber-300',
-    critical: 'text-red-300',
-  }
-
+/** One block of the live-state column: a heading with its icon, then its content. */
+function Section({ icon: Icon, title, subtitle, children }: {
+  icon: LucideIcon
+  title: ReactNode
+  subtitle?: ReactNode
+  children: ReactNode
+}) {
   return (
-    <div className="border-b border-surface-700/60 p-3 space-y-2">
+    <section className="space-y-2 border-b border-border p-3">
       <div>
-        <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider">
-          {t('glassroom.taskSummaryTitle')}
-        </p>
-        <p className="text-xs text-fg-subtle mt-1">
-          {t('glassroom.taskSummarySubtitle')}
-        </p>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-fg">
+          <Icon size={14} aria-hidden="true" className="shrink-0 text-fg-muted" />
+          {title}
+        </h3>
+        {subtitle && <p className="mt-0.5 text-xs text-fg-muted">{subtitle}</p>}
       </div>
-
-      <div className="space-y-2">
-        {tasks.map(task => (
-          <div key={task.id} className="rounded-lg border border-surface-700 bg-surface-900/70 p-2.5">
-            <div className="flex items-start gap-2">
-              <div className="flex-1 min-w-0">
-                <Link
-                  to={taskPath(sprintId, task.id)}
-                  className="block text-xs font-medium text-gray-200 leading-tight break-words hover:text-brand-300 hover:underline"
-                >
-                  {task.title}
-                </Link>
-                <div className="mt-1 flex items-center gap-2 flex-wrap text-xs">
-                  <span className={`rounded-full px-1.5 py-0.5 font-medium ${statusTone[task.status]}`}>
-                    {t(`glassroom.taskStatus.${task.status}`)}
-                  </span>
-                  <HoldBadge hold={task.hold} />
-                  <span className={priorityTone[task.priority]}>
-                    {t('glassroom.taskPriority')}: {t(`glassroom.taskPriorityValue.${task.priority}`)}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <p className="mt-1.5 text-xs text-fg-subtle">
-              {t('glassroom.taskOwner')}: {task.assignee || t('glassroom.unassigned')}
-            </p>
-          </div>
-        ))}
-      </div>
-    </div>
+      {children}
+    </section>
   )
 }
 
+const PRIORITY_TONE: Record<SprintTaskEntry['priority'], string> = {
+  low: 'text-fg-subtle',
+  medium: 'text-fg-muted',
+  high: 'text-warning',
+  critical: 'text-danger',
+}
+
+export function SprintTaskPanel({ tasks, sprintId }: { tasks: SprintTaskEntry[]; sprintId: string }) {
+  const { t } = useTranslation()
+  if (tasks.length === 0) return null
+  return (
+    <Section icon={ListChecks} title={t('glassroom.taskSummaryTitle')} subtitle={t('glassroom.taskSummarySubtitle')}>
+      <ul className="divide-y divide-border">
+        {tasks.map(task => (
+          <li key={task.id} className="py-2 first:pt-0 last:pb-0">
+            <Link to={taskPath(sprintId, task.id)}
+              className="block break-words text-sm font-medium text-fg hover:text-accent hover:underline">
+              {task.title}
+            </Link>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+              <StatusLabel vocabulary="task" value={task.status} />
+              <HoldBadge hold={task.hold} />
+              <span className={PRIORITY_TONE[task.priority]}>
+                {t('glassroom.taskPriority')}: {t(`glassroom.taskPriorityValue.${task.priority}`)}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-fg-muted">
+              {t('glassroom.taskOwner')}: {task.assignee || t('glassroom.unassigned')}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
+const HEALTH_TONE: Record<HealthPanelEntry['tone'], { text: string; dot: string }> = {
+  neutral: { text: 'text-fg', dot: 'bg-neutral-emphasis' },
+  good: { text: 'text-success', dot: 'bg-success' },
+  warn: { text: 'text-warning', dot: 'bg-warning' },
+  danger: { text: 'text-danger', dot: 'bg-danger' },
+}
+
+/**
+ * The sprint's live figures as one list of rows, a label and its value (the
+ * value's words carry the meaning; the colour only repeats them), instead of
+ * a tile per figure.
+ */
 export function HealthPanel({ entries }: { entries: HealthPanelEntry[] }) {
   const { t } = useTranslation()
   if (entries.length === 0) return null
-
-  const toneClass: Record<HealthPanelEntry['tone'], string> = {
-    neutral: 'bg-surface-800 text-gray-300',
-    good: 'bg-emerald-500/10 text-emerald-300',
-    warn: 'bg-amber-500/10 text-amber-300',
-    danger: 'bg-red-500/10 text-red-300',
-  }
-
   return (
-    <div className="border-b border-surface-700/60 p-3 space-y-2">
-      <div className="flex items-center gap-2">
-        <HeartPulse size={12} className="text-emerald-400" />
-        <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider">
-          {t('glassroom.healthTitle', 'Operational Health')}
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-        {entries.map(entry => (
-          <div key={entry.label} className="rounded-lg border border-surface-700 bg-surface-900/70 px-3 py-2.5 min-w-0">
-            <p className="text-xs uppercase tracking-wider text-fg-subtle">{entry.label}</p>
-            <p className={`mt-2 inline-flex rounded-full px-2 py-1 text-xs font-medium ${toneClass[entry.tone]}`}>
-              {entry.value}
-            </p>
-          </div>
-        ))}
-      </div>
-    </div>
+    <Section icon={HeartPulse} title={t('glassroom.healthTitle')}>
+      <dl className="divide-y divide-border">
+        {entries.map(entry => {
+          const tone = HEALTH_TONE[entry.tone]
+          return (
+            <div key={entry.label} className="flex items-baseline justify-between gap-3 py-1.5">
+              <dt className="min-w-0 text-xs text-fg-muted">{entry.label}</dt>
+              <dd className={`flex shrink-0 items-center gap-1.5 text-right text-sm font-medium tabular-nums ${tone.text}`}>
+                <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
+                {entry.value}
+              </dd>
+            </div>
+          )
+        })}
+      </dl>
+    </Section>
   )
 }
 
@@ -110,90 +108,68 @@ export function QuotaTelemetryPanel({ quota }: { quota?: QuotaTelemetry }) {
   if (!quota || quota.quota <= 0) return null
 
   const percent = Math.round(quota.ratio * 100)
-  const barTone = percent >= 90 ? 'bg-red-400' : percent >= 70 ? 'bg-amber-400' : 'bg-emerald-400'
+  const barTone = percent >= 90 ? 'bg-danger' : percent >= 70 ? 'bg-warning' : 'bg-success'
 
   return (
-    <div className="border-b border-surface-700/60 p-3 space-y-2">
-      <div className="flex items-center gap-2">
-        <ShieldAlert size={12} className="text-sky-300" />
-        <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider">
-          {t('glassroom.quotaTitle', 'Quota Telemetry')}
-        </p>
+    <Section icon={ShieldAlert} title={t('glassroom.quotaTitle')}>
+      <div className="flex items-center justify-between text-xs text-fg-muted">
+        <span>{t('glassroom.quotaUsed')}</span>
+        <span className="tabular-nums text-fg">{quota.used} / {quota.quota}</span>
       </div>
-      <div className="rounded-lg border border-surface-700 bg-surface-900/70 p-2.5">
-        <div className="flex items-center justify-between text-xs text-gray-400">
-          <span>{t('glassroom.quotaUsed', 'Used')}</span>
-          <span className="tabular-nums">{quota.used} / {quota.quota}</span>
-        </div>
-        <div className="mt-2 h-2 rounded-full bg-surface-800 overflow-hidden">
-          <div className={`h-full ${barTone}`} style={{ width: `${Math.max(4, percent)}%` }} />
-        </div>
-        <div className="mt-2 flex items-center justify-between text-xs text-fg-subtle">
-          <span>{percent}%</span>
-          <span>{t('glassroom.quotaRemaining', 'Remaining')}: {quota.remaining}</span>
-        </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-neutral-subtle" role="img" aria-label={t('glassroom.quotaPercent', { percent })}>
+        <div className={`h-full ${barTone}`} style={{ width: `${Math.max(4, percent)}%` }} />
       </div>
-    </div>
+      <div className="flex items-center justify-between text-xs text-fg-muted">
+        <span className="tabular-nums">{percent}%</span>
+        <span>{t('glassroom.quotaRemaining')}: <span className="tabular-nums">{quota.remaining}</span></span>
+      </div>
+    </Section>
   )
+}
+
+const STEP_TONE: Record<TaskAutonomyEntry['stepStates'][number]['state'], { text: string; dot: string }> = {
+  pending: { text: 'text-fg-muted', dot: 'bg-surface-hover' },
+  active: { text: 'text-info', dot: 'bg-info' },
+  done: { text: 'text-success', dot: 'bg-success' },
+  blocked: { text: 'text-danger', dot: 'bg-danger' },
 }
 
 export function TaskAutonomyTree({ tasks }: { tasks: TaskAutonomyEntry[] }) {
   const { t } = useTranslation()
   if (tasks.length === 0) return null
-
-  const stateTone: Record<TaskAutonomyEntry['stepStates'][number]['state'], string> = {
-    pending: 'bg-surface-800 text-fg-subtle',
-    active: 'bg-sky-500/10 text-sky-300',
-    done: 'bg-emerald-500/10 text-emerald-300',
-    blocked: 'bg-red-500/10 text-red-300',
-  }
-
   return (
-    <div className="border-b border-surface-700/60 p-3 space-y-2">
-      <div className="flex items-center gap-2">
-        <GitBranch size={12} className="text-violet-300" />
-        <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider">
-          {t('glassroom.autonomyTreeTitle', 'Autonomy Tree')}
-        </p>
-      </div>
-      <div className="space-y-2">
+    <Section icon={GitBranch} title={t('glassroom.autonomyTreeTitle')}>
+      <ul className="divide-y divide-border">
         {tasks.map(task => (
-          <div key={task.id} className="rounded-lg border border-surface-700 bg-surface-900/70 p-2.5">
+          <li key={task.id} className="py-2 first:pt-0 last:pb-0">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-gray-200 break-words">{task.title}</p>
-                <p className="mt-1 text-xs text-fg-subtle">
-                  {phaseLabel(t, task.currentPhase)} · {t('glassroom.reworksCount', { n: task.reworkCount, defaultValue: '{{n}} reworks' })} · {t('glassroom.qaReviewsCount', { n: task.reviewCount, defaultValue: '{{n}} QA reviews' })}
+                <p className="break-words text-sm font-medium text-fg">{task.title}</p>
+                <p className="mt-0.5 text-xs text-fg-muted">
+                  {phaseLabel(t, task.currentPhase)} · {t('glassroom.reworksCount', { n: task.reworkCount })} · {t('glassroom.qaReviewsCount', { n: task.reviewCount })}
                 </p>
               </div>
-              <span className="text-xs text-fg-subtle">#{task.id}</span>
+              <span className="font-mono text-xs text-fg-subtle">#{task.id}</span>
             </div>
-            <div className="mt-2 space-y-1.5">
-              {task.stepStates.map(step => (
-                <div key={step.key} className="flex items-start gap-2">
-                  <span className={`mt-0.5 h-2 w-2 rounded-full ${
-                    step.state === 'done' ? 'bg-emerald-400' :
-                    step.state === 'active' ? 'bg-sky-400' :
-                    step.state === 'blocked' ? 'bg-red-400' : 'bg-surface-700'
-                  }`} />
-                  <div className="min-w-0 flex-1">
-                    <span className={`inline-flex rounded-full px-1.5 py-0.5 text-xs font-medium ${stateTone[step.state]}`}>
-                      {step.label}
-                    </span>
-                    {step.detail && <p className="mt-1 text-xs text-fg-subtle break-words">{step.detail}</p>}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {task.blockedReason && (
-              <div className="mt-2 flex flex-wrap gap-2 text-xs text-fg-subtle">
-                <span className="text-red-300">{task.blockedReason}</span>
-              </div>
-            )}
-          </div>
+            <ol className="mt-1.5 space-y-1">
+              {task.stepStates.map(step => {
+                const tone = STEP_TONE[step.state]
+                return (
+                  <li key={step.key} className="flex items-start gap-2">
+                    <span aria-hidden="true" className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} />
+                    <div className="min-w-0 flex-1">
+                      <span className={`text-xs font-medium ${tone.text}`}>{step.label}</span>
+                      {step.detail && <p className="break-words text-xs text-fg-muted">{step.detail}</p>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+            {task.blockedReason && <p className="mt-1.5 text-xs text-danger">{task.blockedReason}</p>}
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </Section>
   )
 }
 
@@ -204,36 +180,32 @@ export function SprintRetroPanel({ retro }: { retro: SprintRetro | null }) {
   if (!retro) return null
 
   const rate = retro.completionRate
-  const rateTone = rate >= 80 ? 'text-emerald-400' : rate >= 50 ? 'text-amber-400' : 'text-red-400'
-  const barColor = rate >= 80 ? 'bg-emerald-500' : rate >= 50 ? 'bg-amber-500' : 'bg-red-500'
+  const rateTone = rate >= 80 ? 'text-success' : rate >= 50 ? 'text-warning' : 'text-danger'
+  const barColor = rate >= 80 ? 'bg-success' : rate >= 50 ? 'bg-warning' : 'bg-danger'
+  const rows: Array<[string, ReactNode, string]> = [
+    [t('glassroom.retroDone'), `${retro.doneTasks}/${retro.totalTasks}`, 'text-fg'],
+    [t('glassroom.retroBlocked'), retro.blockedTasks, retro.blockedTasks > 0 ? 'text-warning' : 'text-fg'],
+    [t('glassroom.retroRework'), retro.reworkCycles, retro.reworkCycles > 3 ? 'text-warning' : 'text-fg'],
+    [t('glassroom.retroQA'), retro.qaFailures, retro.qaFailures > 2 ? 'text-danger' : 'text-fg'],
+  ]
 
   return (
-    <div className="border-b border-surface-700/60 px-3 py-2.5">
-      <div className="flex items-center gap-2 mb-2">
-        <HeartPulse size={11} className="text-fuchsia-400" />
-        <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider">
-          {t('glassroom.retroTitle')}
-        </p>
+    <Section icon={HeartPulse} title={t('glassroom.retroTitle')}>
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-fg-muted">{t('glassroom.retroCompletion')}</span>
+        <span className={`text-sm font-semibold tabular-nums ${rateTone}`}>{rate}%</span>
       </div>
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-gray-400">{t('glassroom.retroCompletion', 'Completion')}</span>
-          <span className={`text-xs font-semibold ${rateTone}`}>{rate}%</span>
-        </div>
-        <div className="w-full bg-surface-800 rounded-full h-1">
-          <div className={`${barColor} h-1 rounded-full transition-all`} style={{ width: `${rate}%` }} />
-        </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 mt-1">
-          <span className="text-xs text-fg-subtle">{t('glassroom.retroDone', 'Done')}</span>
-          <span className="text-xs text-gray-300 text-right">{retro.doneTasks}/{retro.totalTasks}</span>
-          <span className="text-xs text-fg-subtle">{t('glassroom.retroBlocked', 'Blocked')}</span>
-          <span className={`text-xs text-right ${retro.blockedTasks > 0 ? 'text-amber-400' : 'text-gray-300'}`}>{retro.blockedTasks}</span>
-          <span className="text-xs text-fg-subtle">{t('glassroom.retroRework', 'Rework cycles')}</span>
-          <span className={`text-xs text-right ${retro.reworkCycles > 3 ? 'text-amber-400' : 'text-gray-300'}`}>{retro.reworkCycles}</span>
-          <span className="text-xs text-fg-subtle">{t('glassroom.retroQA', 'QA failures')}</span>
-          <span className={`text-xs text-right ${retro.qaFailures > 2 ? 'text-red-400' : 'text-gray-300'}`}>{retro.qaFailures}</span>
-        </div>
+      <div className="h-1 w-full rounded-full bg-neutral-subtle">
+        <div className={`${barColor} h-1 rounded-full`} style={{ width: `${rate}%` }} />
       </div>
-    </div>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+        {rows.map(([label, value, tone]) => (
+          <div key={label} className="contents">
+            <dt className="text-xs text-fg-muted">{label}</dt>
+            <dd className={`text-right text-xs tabular-nums ${tone}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Section>
   )
 }

@@ -24,24 +24,24 @@ export function PlannerFallbackNote({ fallback, onRetry, retryLabel, busy = fals
   if (!fallback) return null
   const reason = REASONS.includes(fallback.reason) ? fallback.reason : 'unexpected_error'
   return (
-    <div role="alert" className="rounded-lg border border-amber-600/40 bg-amber-950/20 p-2.5 text-xs text-amber-200 space-y-1.5">
+    <div role="alert" className="rounded-lg border border-warning/40 bg-warning-subtle p-2.5 text-xs text-warning space-y-1.5">
       <p className="flex items-start gap-1.5 font-semibold">
         <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
         {t('plannerFallback.title')}
       </p>
       <p>{t(`plannerFallback.reasons.${reason}`)}</p>
       {fallback.detail && (
-        <p className="break-words font-mono text-xs text-amber-300/80">
+        <p className="break-words font-mono text-xs text-warning">
           {t('plannerFallback.observed', { detail: fallback.detail })}
         </p>
       )}
-      <p className="text-amber-200/80">{t('plannerFallback.kept')}</p>
+      <p className="text-warning">{t('plannerFallback.kept')}</p>
       {unplannedItems.length > 0 && (
         <p>{t('plannerFallback.unplanned', { count: unplannedItems.length, items: unplannedItems.join('; ') })}</p>
       )}
       {onRetry && (
         <button type="button" onClick={onRetry} disabled={busy}
-          className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 px-2 py-1 font-medium text-amber-100 hover:bg-amber-500/10 disabled:opacity-50 disabled:cursor-not-allowed">
+          className="inline-flex items-center gap-1 rounded-md border border-warning/40 px-2 py-1 font-medium text-warning hover:bg-warning-subtle disabled:opacity-50 disabled:cursor-not-allowed">
           <RotateCcw size={11} aria-hidden="true" />
           {retryLabel ?? t('plannerFallback.retry')}
         </button>
@@ -54,8 +54,8 @@ export function ObjectiveText({ objective }: { objective: string | null | undefi
   const { t } = useTranslation()
   if (!objective) return null
   return (
-    <details className="text-xs text-gray-400">
-      <summary className="cursor-pointer select-none text-gray-300">
+    <details className="text-xs text-fg-muted">
+      <summary className="cursor-pointer select-none text-fg">
         {t('plannerFallback.objective', { count: objective.length })}
       </summary>
       <p className="mt-1 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded border border-surface-700 bg-surface-900/70 p-2">

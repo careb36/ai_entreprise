@@ -42,8 +42,8 @@ function Schedule({ schedule }: { schedule: AccessReviewListing['schedule'] }) {
   return schedule.state === 'missed'
     ? <div role="alert" className="alert-error text-base">{text}</div>
     : (
-      <p role="status" className="flex items-center gap-1.5 text-sm text-gray-200">
-        <CalendarClock size={14} aria-hidden="true" className="flex-shrink-0 text-gray-400" />{text}
+      <p role="status" className="flex items-center gap-1.5 text-sm text-fg">
+        <CalendarClock size={14} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />{text}
       </p>
     )
 }
@@ -99,23 +99,23 @@ function ReviewForm({ listing, companyId }: { listing: AccessReviewListing; comp
               return (
                 <tr key={key} className={`${TR} align-top`}>
                   <td className={TD}>
-                    <div className="text-sm text-gray-100">{item.label}</div>
+                    <div className="text-sm text-fg">{item.label}</div>
                     {item.inactive && (
-                      <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-amber-300">
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-warning">
                         <Clock size={11} aria-hidden="true" />{t('duties.review.inactive')}
                       </span>
                     )}
                   </td>
-                  <td className={`${TD} text-gray-300`}>{access}</td>
-                  <td className={`${TD} tabular-nums text-gray-400`}>
+                  <td className={`${TD} text-fg`}>{access}</td>
+                  <td className={`${TD} tabular-nums text-fg-muted`}>
                     {!('last_activity' in item) ? '—'
                       : item.last_activity ? new Date(item.last_activity).toLocaleDateString() : t('duties.review.never')}
                   </td>
                   <td className={TD}>
                     <fieldset aria-label={t('duties.review.decideFor', { name: item.label })} className="flex gap-3">
                       {CHOICES.map(value => (
-                        <label key={value} className="flex items-center gap-1 text-gray-200">
-                          <input type="radio" className="accent-brand-500" name={key} checked={decisions[key] === value} onChange={() => choose(key, value)} />
+                        <label key={value} className="flex items-center gap-1 text-fg">
+                          <input type="radio" className="accent-accent-emphasis" name={key} checked={decisions[key] === value} onChange={() => choose(key, value)} />
                           {t(`duties.review.${value}`)}
                         </label>
                       ))}
@@ -171,9 +171,9 @@ function standardAccess(t: TFunction, item: AccessReviewStandard) {
 
 function History({ history }: { history: AccessReviewListing['history'] }) {
   const { t } = useTranslation()
-  if (history.length === 0) return <p className="text-xs text-gray-400">{t('duties.review.noHistory')}</p>
+  if (history.length === 0) return <p className="text-xs text-fg-muted">{t('duties.review.noHistory')}</p>
   return (
-    <ul className="space-y-1 text-xs text-gray-400" aria-label={t('duties.review.history')}>
+    <ul className="space-y-1 text-xs text-fg-muted" aria-label={t('duties.review.history')}>
       {history.map(h => (
         <li key={h.id}>
           {t(h.on_time ? 'duties.review.doneOnTime' : 'duties.review.doneLate', {

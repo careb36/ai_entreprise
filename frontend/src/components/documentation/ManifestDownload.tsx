@@ -19,7 +19,7 @@ export function ManifestDownload({ packId }: { packId: number }) {
         onClick={() => download.mutate(packId, { onSuccess: ({ blob, filename }) => saveBlob(filename ?? `documentation-pack-${packId}-manifest.json`, blob) })}>
         {download.isPending ? <Spinner size={13} /> : <FileDown size={13} aria-hidden="true" />}{t('documentation.manifest')}
       </button>
-      {download.isError && <span role="alert" className="text-xs text-red-300">{t('documentation.manifestError', { message: errorDetail(download.error) })}</span>}
+      {download.isError && <span role="alert" className="text-xs text-danger">{t('documentation.manifestError', { message: errorDetail(download.error) })}</span>}
     </>
   )
 }

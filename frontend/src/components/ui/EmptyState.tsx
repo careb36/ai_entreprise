@@ -16,7 +16,7 @@ export function EmptyState({ icon: Icon, title, description, actions, dashed = f
   role?: 'status'
 }) {
   return (
-    <div role={role} className={`empty-state ${dashed ? 'rounded-xl border border-dashed border-surface-700' : ''}`}>
+    <div role={role} className={`empty-state ${dashed ? 'rounded-lg border border-dashed border-border' : ''}`}>
       {Icon && <Icon size={24} aria-hidden="true" className="empty-state-icon" />}
       <p className="empty-state-title">{title}</p>
       {description && <p className="empty-state-desc">{description}</p>}

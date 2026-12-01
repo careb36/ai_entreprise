@@ -41,8 +41,8 @@ export default function AuditTrail() {
           </button>
         )}>
         <div className="space-y-3 p-3" aria-live="polite">
-          {!verify.data && !verify.isError && !verify.isPending && <p className="text-xs text-gray-400">{t('auditTrail.verifyHint')}</p>}
-          {verify.isPending && <p role="status" className="text-xs text-gray-400">{t('auditTrail.verifying')}</p>}
+          {!verify.data && !verify.isError && !verify.isPending && <p className="text-xs text-fg-muted">{t('auditTrail.verifyHint')}</p>}
+          {verify.isPending && <p role="status" className="text-xs text-fg-muted">{t('auditTrail.verifying')}</p>}
           {verify.isError && <p role="alert" className="alert-error text-base">{t('auditTrail.verifyError', { message: errorDetail(verify.error) })}</p>}
           {verify.data && <ChainReport report={verify.data} canManage={canManage} />}
         </div>
@@ -61,32 +61,32 @@ function ChainReport({ report, canManage }: { report: AuditChainReport; canManag
     <div className="space-y-3">
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <StatusBadge icon={look.icon} tone={look.tone} label={t(`auditTrail.status.${report.status}`)} />
-        <span className="text-gray-300">{t(`auditTrail.statusText.${report.status}`)}</span>
+        <span className="text-fg">{t(`auditTrail.statusText.${report.status}`)}</span>
       </p>
       <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-surface-700 bg-surface-700 sm:grid-cols-3">
         <div className="bg-surface-900 px-3 py-2">
           <dt className="text-meta">{t('auditTrail.rows')}</dt>
-          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-100">{report.rows}</dd>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-fg">{report.rows}</dd>
         </div>
         <div className="bg-surface-900 px-3 py-2">
           <dt className="text-meta">{t('auditTrail.headSeq')}</dt>
-          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-100">{report.head?.seq ?? '—'}</dd>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-fg">{report.head?.seq ?? '—'}</dd>
         </div>
         <div className="bg-surface-900 px-3 py-2">
           <dt className="text-meta">{t('auditTrail.mode')}</dt>
-          <dd className="mt-0.5 text-sm text-gray-100">{report.mode ? t(`auditTrail.modes.${report.mode}`) : '—'}</dd>
+          <dd className="mt-0.5 text-sm text-fg">{report.mode ? t(`auditTrail.modes.${report.mode}`) : '—'}</dd>
         </div>
       </dl>
       {report.head && (
         <div>
           <p className="text-meta">{t('auditTrail.headHash')}</p>
-          <code className="block break-all font-mono text-xs text-gray-200">{report.head.chain_hash}</code>
+          <code className="block break-all font-mono text-xs text-fg">{report.head.chain_hash}</code>
           <p className="text-meta mt-1">{t('auditTrail.headHint')}</p>
         </div>
       )}
       {report.breaks.length > 0 && (
-        <section aria-labelledby={breaksId} role="alert" className="rounded-md border border-red-700/50">
-          <h3 id={breaksId} className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-red-300">
+        <section aria-labelledby={breaksId} role="alert" className="rounded-md border border-danger/40">
+          <h3 id={breaksId} className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-danger">
             <ShieldX size={13} aria-hidden="true" />{t('auditTrail.breaksTitle')}
             <CountPill count={report.breaks.length} label={t('auditTrail.breakCount', { count: report.breaks.length })} />
           </h3>
@@ -108,9 +108,9 @@ function ChainReport({ report, canManage }: { report: AuditChainReport; canManag
           </table>
         </section>
       )}
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-fg-muted">
         {t(`auditAnchors.status.${report.anchors.status}`)}{' '}
-        {canManage && <Link to="/company/audit-anchors" className="text-brand-300 hover:underline">{t('auditTrail.anchorsLink')}</Link>}
+        {canManage && <Link to="/company/audit-anchors" className="text-accent hover:underline">{t('auditTrail.anchorsLink')}</Link>}
       </p>
     </div>
   )

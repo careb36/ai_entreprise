@@ -54,7 +54,7 @@ class CompanyStandardSet(SQLModel, table=True):
     sandbox_seen: str | None = None
     # An account's email, or ``agent:ScrumMaster`` for an agent's proposal.
     proposed_by: str | None = None
-    # "import" | "agent" | "revert" | "every_delivery" (migration 0068).
+    # "import" | "agent" | "revert" | "every_delivery" (migration 0069).
     origin: str = "import"
     # What the platform recorded when it wrote the draft: an observation.
     origin_evidence: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))

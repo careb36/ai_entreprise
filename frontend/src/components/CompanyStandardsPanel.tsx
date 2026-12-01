@@ -46,7 +46,7 @@ export function CompanyStandardsPanel({ companyId, role }: { companyId: number; 
   const everyDelivery = state.data?.every_delivery
 
   return (
-    <Panel title={<span className="inline-flex items-center gap-2"><FileCheck size={14} className="text-brand-300" aria-hidden="true" />{t('companyStandards.title')}</span>}>
+    <Panel title={<span className="inline-flex items-center gap-2"><FileCheck size={14} className="text-accent" aria-hidden="true" />{t('companyStandards.title')}</span>}>
       <div className="space-y-3 p-3">
         <p className="text-meta max-w-prose">{t('companyStandards.subtitle')}</p>
         {canImport && (
@@ -54,18 +54,18 @@ export function CompanyStandardsPanel({ companyId, role }: { companyId: number; 
             {action.isPending ? <Spinner /> : <Download size={13} aria-hidden="true" />}{t('companyStandards.import')}
           </button>
         )}
-        {action.isError && <p role="alert" className="text-xs text-red-300">{t('companyStandards.actionError', { message: errorDetail(action.error) })}</p>}
+        {action.isError && <p role="alert" className="text-xs text-danger">{t('companyStandards.actionError', { message: errorDetail(action.error) })}</p>}
         {state.isLoading && <LoadingLine>{t('companyStandards.loading')}</LoadingLine>}
         {state.isError && <LoadError onRetry={() => state.refetch()}>{t('companyStandards.loadError', { message: errorDetail(state.error) })}</LoadError>}
 
         <section aria-labelledby="standards-in-force">
-          <h3 id="standards-in-force" className="text-xs font-semibold uppercase tracking-wider text-gray-400">{t('companyStandards.inForce')}</h3>
-          {state.data && !inForce && <p className="mt-1 text-sm text-gray-400">{t('companyStandards.none')}</p>}
+          <h3 id="standards-in-force" className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{t('companyStandards.inForce')}</h3>
+          {state.data && !inForce && <p className="mt-1 text-sm text-fg-muted">{t('companyStandards.none')}</p>}
           {inForce && (
             <div className="mt-1 space-y-2">
               <VersionLine version={inForce} />
               {inForce.result === 'flagged' && (
-                <p role="status" className="flex items-start gap-1.5 text-xs text-amber-300">
+                <p role="status" className="flex items-start gap-1.5 text-xs text-warning">
                   <Flag size={12} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
                   {t('companyStandards.flagged', { reasons: (inForce.measurement?.reasons ?? []).join('; ') })}
                 </p>
@@ -82,7 +82,7 @@ export function CompanyStandardsPanel({ companyId, role }: { companyId: number; 
         </section>
 
         {everyDelivery && everyDelivery.commands.length > 0 && (
-          <p className="flex flex-wrap items-start gap-1.5 rounded-md border border-amber-700/50 bg-amber-950/40 p-2 text-xs text-amber-200">
+          <p className="flex flex-wrap items-start gap-1.5 rounded-md border border-warning/40 bg-warning-subtle p-2 text-xs text-warning">
             <AlertTriangle size={12} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
             <span className="max-w-prose">{t('companyStandards.everyDelivery', { count: everyDelivery.commands.length })}</span>
             {canImport && !everyDelivery.migrated && (
@@ -94,8 +94,8 @@ export function CompanyStandardsPanel({ companyId, role }: { companyId: number; 
         )}
 
         <section aria-labelledby="standards-drafts">
-          <h3 id="standards-drafts" className="text-xs font-semibold uppercase tracking-wider text-gray-400">{t('companyStandards.drafts')}</h3>
-          {versions.data && drafts.length === 0 && <p className="mt-1 text-sm text-gray-400">{t('companyStandards.noDrafts')}</p>}
+          <h3 id="standards-drafts" className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{t('companyStandards.drafts')}</h3>
+          {versions.data && drafts.length === 0 && <p className="mt-1 text-sm text-fg-muted">{t('companyStandards.noDrafts')}</p>}
           <ul className="data-list">
             {drafts.map(draft => <DraftRow key={draft.version} companyId={companyId} draft={draft} isOwner={isOwner} action={action} />)}
           </ul>
@@ -108,7 +108,7 @@ export function CompanyStandardsPanel({ companyId, role }: { companyId: number; 
 
         {history.length > 0 && (
           <section aria-labelledby="standards-history">
-            <h3 id="standards-history" className="text-xs font-semibold uppercase tracking-wider text-gray-400">{t('companyStandards.history')}</h3>
+            <h3 id="standards-history" className="text-xs font-semibold uppercase tracking-wider text-fg-muted">{t('companyStandards.history')}</h3>
             <ul className="data-list">
               {history.map(v => <li key={v.version} className="data-row"><VersionLine version={v} /></li>)}
             </ul>
@@ -125,7 +125,7 @@ function VersionLine({ version }: { version: StandardsVersion }) {
   const OriginIcon = ORIGIN_ICON[version.origin] ?? Download
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="font-semibold text-gray-100">{t('companyStandards.version', { version: version.version })}</span>
+      <span className="font-semibold text-fg">{t('companyStandards.version', { version: version.version })}</span>
       <StatusBadge icon={look.icon} tone={look.tone} label={t(`companyStandards.status.${version.status}`)} />
       <span className="chip inline-flex items-center gap-1"><OriginIcon size={11} aria-hidden="true" />{t(`companyStandards.origin.${version.origin}`)}</span>
       {version.result && <span className="chip">{t(`companyStandards.result.${version.result}`, { defaultValue: version.result })}</span>}
@@ -143,7 +143,7 @@ function Measurement({ measurement }: { measurement: StandardsMeasurement | null
   const { t } = useTranslation()
   if (!measurement) return <p className="text-meta">{t('companyStandards.notMeasured')}</p>
   return (
-    <p className="flex items-start gap-1.5 text-xs tabular-nums text-gray-400">
+    <p className="flex items-start gap-1.5 text-xs tabular-nums text-fg-muted">
       <Gauge size={12} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
       <span>
         {t('companyStandards.measured', {
@@ -165,22 +165,22 @@ function StandardList({ standards }: { standards: CompanyStandard[] }) {
   return (
     <ul className="data-list">
       {standards.map(standard => (
-        <li key={standard.id} className="data-row text-sm text-gray-300">
+        <li key={standard.id} className="data-row text-sm text-fg">
           <div className="flex flex-wrap items-center gap-2">
-            <code className="rounded-md bg-surface-800 px-1.5 py-0.5 font-mono text-xs text-brand-300">{standard.id}</code>
-            <span className="font-semibold text-gray-100">{standard.title}</span>
+            <code className="rounded-md bg-neutral-subtle px-1.5 py-0.5 font-mono text-xs text-accent">{standard.id}</code>
+            <span className="font-semibold text-fg">{standard.title}</span>
             <span className="chip">{t(`companyStandards.kind.${standard.kind}`)}</span>
             <span className="chip">{t(`companyStandards.severity.${standard.severity}`)}</span>
           </div>
-          <p className="mt-1 max-w-prose text-xs leading-relaxed text-gray-400">{standard.rule}</p>
-          {standard.command && <p className="mt-0.5 font-mono text-xs text-gray-400">{standard.folder ? `${standard.folder}/ ` : ''}{standard.command}</p>}
+          <p className="mt-1 max-w-prose text-xs leading-relaxed text-fg-muted">{standard.rule}</p>
+          {standard.command && <p className="mt-0.5 font-mono text-xs text-fg-muted">{standard.folder ? `${standard.folder}/ ` : ''}{standard.command}</p>}
           {(standard.guards ?? []).length > 0 && (
-            <p className="mt-0.5 text-xs text-gray-400">
+            <p className="mt-0.5 text-xs text-fg-muted">
               {t('companyStandards.guards', { paths: (standard.guards ?? []).map(g => g.exclude.length ? `${g.path} (−${g.exclude.join(', ')})` : g.path).join(', ') })}
             </p>
           )}
           {(standard.paths ?? []).length > 0 && (
-            <p className="mt-0.5 text-xs text-gray-400">{t('companyStandards.paths', { paths: (standard.paths ?? []).join(', ') })}</p>
+            <p className="mt-0.5 text-xs text-fg-muted">{t('companyStandards.paths', { paths: (standard.paths ?? []).join(', ') })}</p>
           )}
         </li>
       ))}
@@ -199,19 +199,19 @@ function DraftRow({ companyId, draft, isOwner, action }: { companyId: number; dr
     <li className="data-row space-y-1.5 py-3">
       <VersionLine version={draft} />
       {draft.origin === 'revert' && draft.reverts_version !== null && (
-        <p className="text-xs text-gray-300">{t('companyStandards.revertOf', { version: draft.reverts_version })}</p>
+        <p className="text-xs text-fg">{t('companyStandards.revertOf', { version: draft.reverts_version })}</p>
       )}
       {draft.origin_claim && (
-        <p className="max-w-prose text-xs text-gray-400">{t('companyStandards.claim', { why: draft.origin_claim })}</p>
+        <p className="max-w-prose text-xs text-fg-muted">{t('companyStandards.claim', { why: draft.origin_claim })}</p>
       )}
       {draft.fails_on_source.length > 0 && (
-        <p className="text-xs text-amber-300">{t('companyStandards.failsOnSource', { ids: draft.fails_on_source.join(', ') })}</p>
+        <p className="text-xs text-warning">{t('companyStandards.failsOnSource', { ids: draft.fails_on_source.join(', ') })}</p>
       )}
       {full.isLoading && <LoadingLine>{t('companyStandards.loadingDraft')}</LoadingLine>}
-      {full.isError && <p role="alert" className="text-xs text-red-300">{t('companyStandards.draftError', { message: errorDetail(full.error) })}</p>}
+      {full.isError && <p role="alert" className="text-xs text-danger">{t('companyStandards.draftError', { message: errorDetail(full.error) })}</p>}
       {reviewed && <StandardList standards={full.data.standards ?? []} />}
       {draft.refusals.length > 0 && (
-        <ul className="list-disc pl-5 text-xs text-red-300" aria-label={t('companyStandards.refusals')}>
+        <ul className="list-disc pl-5 text-xs text-danger" aria-label={t('companyStandards.refusals')}>
           {draft.refusals.map((r, i) => <li key={i}>{r.standard ? `${r.standard}: ` : ''}{r.message}</li>)}
         </ul>
       )}

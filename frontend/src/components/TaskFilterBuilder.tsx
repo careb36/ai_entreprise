@@ -33,7 +33,7 @@ export function TaskFilterBuilder({
     <fieldset className="space-y-2" disabled={disabled}>
       <legend className="sr-only">{t('taskViews.filters')}</legend>
       {rows.length > 1 && (
-        <label className="flex items-center gap-2 text-xs text-gray-400">
+        <label className="flex items-center gap-2 text-xs text-fg-muted">
           {t('taskViews.join')}
           <select className="select text-xs py-1" value={join}
             onChange={e => onChange(rows, e.target.value as FilterJoin)}>

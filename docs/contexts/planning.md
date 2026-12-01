@@ -9,7 +9,7 @@ it never runs a task. Read this before changing
 - **Folder:** `backend/app/services/planning/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md).
 - **Interface:** `arch_author`, `arch_check`, `changelog_order`, `company_standards_import`, `document_approval`, `every_delivery_migration`, `spec_check`, `spec_planning`, `sprint_planner`, `sprint_team`, `stack_detection`.
-- **Modules:** `adr_docs`, `already_done`, `arch_author`, `arch_check`, `arch_versions`, `changelog_order`, `company_standards_import`, `discovery_service`, `discovery_team`, `document_approval`, `every_delivery_migration`, `file_overlap`, `intake_queue`, `intake_records`, `objective_text`, `planner_fallback`, `planning_reads`, `project_docs/`, `project_docs/c4`, `project_docs/c4_code`, `project_docs/checks`, `project_docs/closure`, `project_docs/collect`, `project_docs/collect_checks`, `project_docs/collect_code`, `project_docs/collect_plans`, `project_docs/collect_release`, `project_docs/collect_stakeholders`, `project_docs/collect_status`, `project_docs/collect_transition`, `project_docs/comms_docs`, `project_docs/control_docs`, `project_docs/domain_checks`, `project_docs/export`, `project_docs/export_docx`, `project_docs/export_markdown`, `project_docs/export_pdf`, `project_docs/final_docs`, `project_docs/iterations`, `project_docs/layout`, `project_docs/log_docs`, `project_docs/pack`, `project_docs/pack_manifest`, `project_docs/performance`, `project_docs/plan_checks`, `project_docs/quality_docs`, `project_docs/refs`, `project_docs/release_docs`, `project_docs/sanitize`, `project_docs/scope_docs`, `project_docs/security_docs`, `project_docs/specs`, `project_docs/stakeholder_docs`, `project_docs/statements`, `project_docs/status_docs`, `project_docs/texts`, `project_docs/texts_checks_en`, `project_docs/texts_checks_es`, `project_docs/texts_en`, `project_docs/texts_es`, `project_docs/texts_final_en`, `project_docs/texts_final_es`, `project_docs/texts_plans_en`, `project_docs/texts_plans_es`, `project_docs/texts_release_en`, `project_docs/texts_release_es`, `project_docs/texts_stakeholders_en`, `project_docs/texts_stakeholders_es`, `project_docs/texts_status_en`, `project_docs/texts_status_es`, `project_docs/texts_transition_en`, `project_docs/texts_transition_es`, `project_docs/texts_wstg_en`, `project_docs/texts_wstg_es`, `project_docs/transition`, `project_docs/transition_docs`, `project_docs/wstg_status`, `spec_author`, `spec_check`, `spec_diff`, `spec_impact`, `spec_planning`, `sprint_context`, `sprint_fallbacks`, `sprint_planner`, `sprint_prompts`, `sprint_team`, `stack_detection`, `task_size`, `wstg_plan`.
+- **Modules:** `adr_docs`, `already_done`, `arch_author`, `arch_check`, `arch_versions`, `changelog_order`, `company_standards_import`, `discovery_service`, `discovery_team`, `document_approval`, `every_delivery_migration`, `file_overlap`, `intake_queue`, `intake_records`, `objective_text`, `planner_fallback`, `planning_reads`, `project_docs/`, `project_docs/c4`, `project_docs/c4_code`, `project_docs/checks`, `project_docs/closure`, `project_docs/collect`, `project_docs/collect_checks`, `project_docs/collect_code`, `project_docs/collect_plans`, `project_docs/collect_release`, `project_docs/collect_stakeholders`, `project_docs/collect_status`, `project_docs/collect_transition`, `project_docs/comms_docs`, `project_docs/control_docs`, `project_docs/doc_template`, `project_docs/domain_checks`, `project_docs/export`, `project_docs/export_docx`, `project_docs/export_markdown`, `project_docs/export_pdf`, `project_docs/final_docs`, `project_docs/iterations`, `project_docs/layout`, `project_docs/log_docs`, `project_docs/pack`, `project_docs/pack_manifest`, `project_docs/performance`, `project_docs/plan_checks`, `project_docs/quality_docs`, `project_docs/refs`, `project_docs/release_docs`, `project_docs/sanitize`, `project_docs/scope_docs`, `project_docs/security_docs`, `project_docs/specs`, `project_docs/stakeholder_docs`, `project_docs/statements`, `project_docs/status_docs`, `project_docs/template_store`, `project_docs/texts`, `project_docs/texts_checks_en`, `project_docs/texts_checks_es`, `project_docs/texts_en`, `project_docs/texts_es`, `project_docs/texts_final_en`, `project_docs/texts_final_es`, `project_docs/texts_plans_en`, `project_docs/texts_plans_es`, `project_docs/texts_release_en`, `project_docs/texts_release_es`, `project_docs/texts_stakeholders_en`, `project_docs/texts_stakeholders_es`, `project_docs/texts_status_en`, `project_docs/texts_status_es`, `project_docs/texts_transition_en`, `project_docs/texts_transition_es`, `project_docs/texts_wstg_en`, `project_docs/texts_wstg_es`, `project_docs/transition`, `project_docs/transition_docs`, `project_docs/wstg_status`, `spec_author`, `spec_check`, `spec_diff`, `spec_impact`, `spec_planning`, `sprint_context`, `sprint_fallbacks`, `sprint_planner`, `sprint_prompts`, `sprint_team`, `stack_detection`, `task_size`, `wstg_plan`.
 
 ## How it works
 
@@ -254,10 +254,11 @@ it received, validates it, hashes each guard's files and dry-runs the
 standards before storing a draft. `draft_from_bytes` does the same for bytes
 the platform wrote (the ScrumMaster's proposal, the every-delivery
 migration), at the same head. `every_delivery_migration.py` writes the
-company's every-delivery commands as command standards, each guarded by the
-files its command line names, else its folder's manifests, that exist at
-the head; a Manager asks for it, or the close does once per company. Design:
-[`COMPANY_STANDARDS.md`](../archive/design/COMPANY_STANDARDS.md).
+company's every-delivery commands as command standards on top of the set in
+force (no id reused, a command already in force not written twice), each
+guarded by the files its command line names, else its folder's manifests,
+that exist at the head; once per company, when a Manager asks or at a close.
+Design: [`COMPANY_STANDARDS.md`](../archive/design/COMPANY_STANDARDS.md).
 
 ### The security test plan (OWASP WSTG)
 
@@ -301,6 +302,16 @@ the PMBOK Guide (8th edition). Design and threat model:
   chain. `export.py` renders DOCX (`export_docx`) or PDF/A (`export_pdf`) from
   our own parser (`export_markdown`), reproducibly, with no raw HTML, link or
   image.
+- **Organisation templates.** `doc_template.py` checks a template against a
+  closed schema (cover organisation, reference scheme, page, font, colours
+  with WCAG AA contrast, header and footer with fixed placeholders, document
+  order) and computes its sha256; `template_store.py` keeps each version as a
+  `documentation_template_set` row in the audit chain (no table), set by an
+  Owner at `PUT /v1/companies/{id}/documentation/template`, under a
+  per-company lock; a version pins the `{project}` value too. The export
+  draws with the version in force, or the one `?template_version=` names
+  (the download says which in `X-Template-Version`), and its manifest names it; the PDF leaves out the
+  header and footer (PDF/UA-1) and says so.
 - **Language.** Fixed strings come from `texts.py` in English and Spanish:
   `texts_en`, `texts_es`, `texts_status_en`, `texts_status_es`,
   `texts_release_en`, `texts_release_es`, `texts_final_en`, `texts_final_es`,

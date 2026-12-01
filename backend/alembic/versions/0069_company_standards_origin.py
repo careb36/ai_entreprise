@@ -22,8 +22,10 @@ default (0.20), set by a signed-in Owner.
 
 No existing row changes meaning.
 
-Revision ID: 0068
-Revises: 0067
+Follows 0068 (SCIM provisioning, #801); renumbered from 0068.
+
+Revision ID: 0069
+Revises: 0068
 Create Date: 2026-12-01 21:00:00 UTC
 """
 
@@ -34,8 +36,8 @@ import sqlmodel
 
 from alembic import op
 
-revision = "0068"
-down_revision = "0067"
+revision = "0069"
+down_revision = "0068"
 branch_labels = None
 depends_on = None
 

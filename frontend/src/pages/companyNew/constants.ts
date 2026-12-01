@@ -24,11 +24,11 @@ export const resourceSummary = (t: TFunction) => [
 export const DEFAULT_TIER = 'balanced'
 
 export const TIER_META: Record<string, { color: string; icon: string; label: string }> = {
-  strategic: { color: 'text-blue-300 bg-blue-900/30',   icon: '🔵', label: 'Strategic' },
-  balanced:  { color: 'text-cyan-300 bg-cyan-900/30',   icon: '⚡', label: 'Balanced'  },
-  code:      { color: 'text-green-300 bg-green-900/30', icon: '🟢', label: 'Code'      },
-  fast:      { color: 'text-yellow-300 bg-yellow-900/30', icon: '🟡', label: 'Fast'    },
-  preview:   { color: 'text-purple-300 bg-purple-900/30', icon: '🔮', label: 'Preview' },
+  strategic: { color: 'text-info bg-info-subtle',   icon: '🔵', label: 'Strategic' },
+  balanced:  { color: 'text-info bg-info-subtle',   icon: '⚡', label: 'Balanced'  },
+  code:      { color: 'text-success bg-success-subtle', icon: '🟢', label: 'Code'      },
+  fast:      { color: 'text-warning bg-warning-subtle', icon: '🟡', label: 'Fast'    },
+  preview:   { color: 'text-accent bg-accent-subtle', icon: '🔮', label: 'Preview' },
 }
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -49,10 +49,10 @@ export const ROLES = [
 ]
 
 export const SENIORITIES = [
-  { value: 'Junior', label: 'Junior',  color: 'text-gray-300',   desc: '0–2 yrs' },
-  { value: 'Mid',    label: 'Mid',     color: 'text-blue-300',   desc: '2–5 yrs' },
-  { value: 'Senior', label: 'Senior',  color: 'text-brand-300',  desc: '5–10 yrs' },
-  { value: 'Staff',  label: 'Staff',   color: 'text-purple-300', desc: '10+ yrs' },
+  { value: 'Junior', label: 'Junior',  color: 'text-fg',   desc: '0–2 yrs' },
+  { value: 'Mid',    label: 'Mid',     color: 'text-info',   desc: '2–5 yrs' },
+  { value: 'Senior', label: 'Senior',  color: 'text-accent',  desc: '5–10 yrs' },
+  { value: 'Staff',  label: 'Staff',   color: 'text-accent', desc: '10+ yrs' },
 ]
 
 export const AUTONOMY_LEVELS = [
@@ -60,8 +60,8 @@ export const AUTONOMY_LEVELS = [
     value: 1,
     label: 'Level 1 — Copilot',
     icon: '🧑‍✈️',
-    color: 'border-green-700/50 bg-green-950/20',
-    badge: 'bg-green-900/40 text-green-300',
+    color: 'border-success/40 bg-success-subtle',
+    badge: 'bg-success-subtle text-success',
     desc: 'Every AI action requires explicit human approval. Safe for regulated environments.',
     features: ['Full human oversight', 'Manual approve/reject each task', 'Audit log for all actions'],
   },
@@ -69,8 +69,8 @@ export const AUTONOMY_LEVELS = [
     value: 2,
     label: 'Level 2 — Exception Manager',
     icon: '⚡',
-    color: 'border-brand-700/50 bg-brand-950/20',
-    badge: 'bg-brand-900/40 text-brand-300',
+    color: 'border-accent/40 bg-accent-subtle',
+    badge: 'bg-accent-subtle text-accent',
     desc: 'AI runs routine tasks autonomously. Flags risky actions for human review.',
     features: ['Auto-approve low-risk tasks', 'Human review for deployments & DB writes', 'Configurable risk thresholds'],
   },
@@ -78,18 +78,18 @@ export const AUTONOMY_LEVELS = [
     value: 3,
     label: 'Level 3 — Full Autonomous',
     icon: '🤖',
-    color: 'border-red-700/40 bg-red-950/10',
-    badge: 'bg-red-900/40 text-red-300',
+    color: 'border-danger/40 bg-danger-subtle',
+    badge: 'bg-danger-subtle text-danger',
     desc: 'AI operates without intervention. Recommended only after extensive testing.',
     features: ['Zero human intervention', 'Self-healing and auto-rollback', 'SLA-driven decisions'],
   },
 ]
 
 export const PERM_LEVELS = {
-  none:      { label: 'None',       color: 'text-gray-400' },
-  read_only: { label: 'Read Only',  color: 'text-blue-300' },
-  write:     { label: 'Write',      color: 'text-amber-300' },
-  admin:     { label: 'Admin',      color: 'text-red-300' },
+  none:      { label: 'None',       color: 'text-fg-muted' },
+  read_only: { label: 'Read Only',  color: 'text-info' },
+  write:     { label: 'Write',      color: 'text-warning' },
+  admin:     { label: 'Admin',      color: 'text-danger' },
 }
 
 export const DEFAULT_PERMISSIONS: Permissions = {

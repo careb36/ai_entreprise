@@ -10,13 +10,13 @@ import type { TaskHold } from '../../services/api'
  */
 
 const LOOK: Record<TaskHold['kind'], { icon: typeof Lock; tone: string }> = {
-  person: { icon: UserRound, tone: 'bg-red-950/70 text-red-200 ring-red-700/60' },
-  dependency: { icon: Hourglass, tone: 'bg-amber-900/30 text-amber-300 ring-amber-700/40' },
-  retry_pending: { icon: RefreshCw, tone: 'bg-sky-950/70 text-sky-200 ring-sky-700/60' },
-  review_pending: { icon: RefreshCw, tone: 'bg-sky-950/70 text-sky-200 ring-sky-700/60' },
-  frozen: { icon: Snowflake, tone: 'bg-slate-800 text-slate-200 ring-slate-600/60' },
-  risk_hold: { icon: ShieldAlert, tone: 'bg-orange-950/70 text-orange-200 ring-orange-700/60' },
-  run_window: { icon: Clock, tone: 'bg-indigo-950/70 text-indigo-200 ring-indigo-700/60' },
+  person: { icon: UserRound, tone: 'bg-danger-subtle text-danger ring-danger/40' },
+  dependency: { icon: Hourglass, tone: 'bg-warning-subtle text-warning ring-warning/40' },
+  retry_pending: { icon: RefreshCw, tone: 'bg-info-subtle text-info ring-info/40' },
+  review_pending: { icon: RefreshCw, tone: 'bg-info-subtle text-info ring-info/40' },
+  frozen: { icon: Snowflake, tone: 'bg-surface-raised text-fg ring-border-strong/60' },
+  risk_hold: { icon: ShieldAlert, tone: 'bg-warning-subtle text-warning ring-warning/40' },
+  run_window: { icon: Clock, tone: 'bg-accent-subtle text-accent ring-accent/40' },
 }
 
 /** The hold's words: "Waits for #30" for a dependency, else its kind. */

@@ -18,8 +18,8 @@ export function TeamStep({ discoveryResult, agents, addAgent, updateAgent, remov
   <div className="space-y-5">
     <div className="flex items-start justify-between gap-4">
       <div>
-        <h2 className="mb-1 text-md font-semibold text-gray-50">{t('companyNew.teamTitle')}</h2>
-        <p className="text-sm text-gray-400">
+        <h2 className="mb-1 text-md font-semibold text-fg">{t('companyNew.teamTitle')}</h2>
+        <p className="text-sm text-fg-muted">
           {t(discoveryResult ? 'companyNew.suggestedTeamDescription' : 'companyNew.teamDescription')}
         </p>
       </div>
@@ -40,12 +40,12 @@ export function TeamStep({ discoveryResult, agents, addAgent, updateAgent, remov
       ))}
     </div>
 
-    <div className="space-y-1 rounded-lg border border-surface-700 bg-surface-950/30 p-3 text-xs text-gray-300">
-      <p className="text-sm font-semibold text-gray-100">{t('companyNew.teamBudget')}</p>
-      <p>{t('companyNew.totalMonthly')} <span className="font-mono tabular-nums text-brand-300">
+    <div className="space-y-1 rounded-lg border border-surface-700 bg-surface-950/30 p-3 text-xs text-fg">
+      <p className="text-sm font-semibold text-fg">{t('companyNew.teamBudget')}</p>
+      <p>{t('companyNew.totalMonthly')} <span className="font-mono tabular-nums text-accent">
         {t('companyNew.millionTokens', { amount: (agents.reduce((s, a) => s + (a.token_budget ?? 500000), 0) / 1000000).toFixed(1) })}
       </span></p>
-      <p className="text-gray-400">{t('companyNew.budgetHint')}</p>
+      <p className="text-fg-muted">{t('companyNew.budgetHint')}</p>
     </div>
   </div>
   )

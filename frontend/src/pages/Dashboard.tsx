@@ -35,9 +35,9 @@ export const KPI_COUNT = 5
 // ── Atoms ─────────────────────────────────────────────────────────────────────
 
 const KPI_TONES = {
-  neutral: { value: 'text-gray-100', icon: 'text-gray-400' },
-  accent: { value: 'text-brand-300', icon: 'text-brand-300' },
-  warn: { value: 'text-amber-300', icon: 'text-amber-300' },
+  neutral: { value: 'text-fg', icon: 'text-fg-muted' },
+  accent: { value: 'text-accent', icon: 'text-accent' },
+  warn: { value: 'text-warning', icon: 'text-warning' },
 }
 
 /** One figure of the KPI strip: a label, the number in tabular figures, and a line saying what it means. */
@@ -58,7 +58,7 @@ function KpiCard({
 }) {
   const tone = KPI_TONES[warn ? 'warn' : accent ? 'accent' : 'neutral']
   return (
-    <div title={title} className={`panel px-3 py-2.5 ${warn ? 'border-amber-700/50' : ''}`}>
+    <div title={title} className={`panel px-3 py-2.5 ${warn ? 'border-warning/40' : ''}`}>
       <p className="text-meta flex items-center gap-1.5 font-medium">
         <Icon size={12} aria-hidden="true" className={`flex-shrink-0 ${tone.icon}`} />
         <span className="truncate">{label}</span>
@@ -92,7 +92,7 @@ function ProgressBar({ done, total }: { done: number; total: number }) {
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
         <div
-          className="h-full rounded-full bg-brand-500 transition-all duration-500 motion-reduce:transition-none"
+          className="h-full rounded-full bg-accent-emphasis transition-all duration-500 motion-reduce:transition-none"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -108,12 +108,12 @@ function NeedsSplitAlert({ sprintId, sprintName }: { sprintId: number; sprintNam
     <div className="alert-warning items-center py-3 animate-fade-in motion-reduce:animate-none">
       <SplitSquareVertical size={16} aria-hidden="true" className="flex-shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-amber-200">{t('dashboard.needsSplit', { defaultValue: 'Sprint needs splitting' })}</p>
-        <p className="mt-0.5 text-xs text-amber-100/80">
-          <strong className="font-medium text-amber-100">{sprintName}</strong> {t('dashboard.needsSplitDesc', { defaultValue: 'This sprint exceeded agent capacity. Split it into smaller scopes.' })}
+        <p className="text-sm font-semibold text-warning">{t('dashboard.needsSplit', { defaultValue: 'Sprint needs splitting' })}</p>
+        <p className="mt-0.5 text-xs text-warning">
+          <strong className="font-medium text-warning">{sprintName}</strong> {t('dashboard.needsSplitDesc', { defaultValue: 'This sprint exceeded agent capacity. Split it into smaller scopes.' })}
         </p>
       </div>
-      <Link to={`/sprints/${sprintId}/live`} className="btn-tool flex-shrink-0 text-amber-200 hover:text-amber-100">
+      <Link to={`/sprints/${sprintId}/live`} className="btn-tool flex-shrink-0 text-warning hover:text-warning">
         {t('dashboard.review', { defaultValue: 'Review' })} <ChevronRight size={12} aria-hidden="true" />
       </Link>
     </div>
@@ -126,9 +126,9 @@ function AgentState({ fsmState }: { fsmState: string }) {
   const state = fsmState === 'active' || fsmState === 'error' || fsmState === 'waiting' ? fsmState : 'idle'
   const label = t(`dashboard.agentState.${state}`)
   const Icon = state === 'active' ? Loader2 : state === 'error' ? AlertTriangle : state === 'waiting' ? Hourglass : Moon
-  const tone = state === 'active' ? 'text-emerald-300 animate-spin motion-reduce:animate-none'
-    : state === 'error' ? 'text-red-300'
-    : state === 'waiting' ? 'text-brand-300' : 'text-gray-400'
+  const tone = state === 'active' ? 'text-success animate-spin motion-reduce:animate-none'
+    : state === 'error' ? 'text-danger'
+    : state === 'waiting' ? 'text-accent' : 'text-fg-muted'
   return (
     <span role="img" aria-label={label} title={label} className="flex-shrink-0">
       <Icon size={12} aria-hidden="true" className={tone} />
@@ -138,15 +138,15 @@ function AgentState({ fsmState }: { fsmState: string }) {
 
 function AgentRow({ role, fsmState, activity }: { role: string; fsmState: string; activity: string }) {
   const { t } = useTranslation()
-  const meta = ROLE_DISPLAY[role] ?? { label: role, initials: role.slice(0, 2).toUpperCase(), color: 'text-gray-300', bg: 'bg-gray-600' }
+  const meta = ROLE_DISPLAY[role] ?? { label: role, initials: role.slice(0, 2).toUpperCase(), color: 'text-fg', bg: 'bg-neutral-emphasis' }
 
   return (
     <li className="data-row flex items-center gap-2.5 py-2">
-      <div aria-hidden="true" className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-xs font-bold text-white ${meta.bg}`}>
+      <div aria-hidden="true" className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-xs font-bold text-fg-on-emphasis ${meta.bg}`}>
         {ROLE_DISPLAY[role] ? t(`dashboard.roles.${role}.initials`, { defaultValue: meta.initials }) : meta.initials}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-gray-100">{ROLE_DISPLAY[role] ? t(`dashboard.roles.${role}.label`, { defaultValue: meta.label }) : meta.label}</p>
+        <p className="truncate text-xs font-medium text-fg">{ROLE_DISPLAY[role] ? t(`dashboard.roles.${role}.label`, { defaultValue: meta.label }) : meta.label}</p>
         {activity ? (
           <p className="text-meta truncate">{activity}</p>
         ) : (
@@ -161,9 +161,9 @@ function AgentRow({ role, fsmState, activity }: { role: string; fsmState: string
 // ── Sprint Card ───────────────────────────────────────────────────────────────
 
 const COUNT_TONES = {
-  inProgress: 'text-brand-300',
-  blocked: 'text-red-300',
-  done: 'text-emerald-300',
+  inProgress: 'text-accent',
+  blocked: 'text-danger',
+  done: 'text-success',
 }
 
 function SprintCard({
@@ -183,7 +183,7 @@ function SprintCard({
         <div className="flex min-w-0 items-center gap-2">
           <ScopeBadge scope={sprint.scope_size} />
           {sprint.goal && (
-            <p className="truncate text-xs text-gray-400">{sprint.goal}</p>
+            <p className="truncate text-xs text-fg-muted">{sprint.goal}</p>
           )}
         </div>
         <ProgressBar done={done} total={total} />
@@ -213,9 +213,9 @@ function QuotaWidget({ companyId }: { companyId: number | null }) {
   const totalLimit = quotas.reduce((s: number, q: any) => s + (q.token_quota_limit || 0), 0)
   if (!totalLimit) return null
   const pct = Math.min(100, Math.round((totalUsed / totalLimit) * 100))
-  const color = pct >= 90 ? 'text-red-300' : pct >= 70 ? 'text-amber-300' : 'text-emerald-300'
+  const color = pct >= 90 ? 'text-danger' : pct >= 70 ? 'text-warning' : 'text-success'
   return (
-    <div className="flex h-8 items-center gap-1.5 rounded-md border border-surface-700 bg-surface-900 px-2.5 text-xs font-medium tabular-nums text-gray-300">
+    <div className="flex h-8 items-center gap-1.5 rounded-md border border-surface-700 bg-surface-900 px-2.5 text-xs font-medium tabular-nums text-fg">
       <Zap size={12} aria-hidden="true" className={color} />
       <span>{t('dashboard.tokenUsage', { used: totalUsed.toLocaleString(), limit: totalLimit.toLocaleString(), defaultValue: '{{used}} / {{limit}} tokens' })}</span>
       <span className={color}>({pct}%)</span>
@@ -276,7 +276,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
         <div className="alert-warning items-center py-2.5">
           <AlertTriangle size={15} aria-hidden="true" className="flex-shrink-0" />
           <span className="text-sm">{t('dashboard.quotaAlert', { defaultValue: 'Token quota is above 80% for one or more business units. Consider resetting or increasing limits.' })}</span>
-          <Link to="/company/quotas" className="ml-auto flex-shrink-0 text-xs text-amber-200 underline hover:text-amber-100">{t('dashboard.manageQuotas', { defaultValue: 'Manage quotas' })}</Link>
+          <Link to="/company/quotas" className="ml-auto flex-shrink-0 text-xs text-warning underline hover:text-warning">{t('dashboard.manageQuotas', { defaultValue: 'Manage quotas' })}</Link>
         </div>
       )}
 
@@ -341,8 +341,8 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
         {/* Sprint card — takes 2 cols */}
         <div className="space-y-4 lg:col-span-2">
           {boardLoading ? (
-            <div role="status" className="panel flex items-center justify-center gap-2 p-6 text-xs text-gray-400">
-              <Loader2 size={15} aria-hidden="true" className="animate-spin text-brand-400 motion-reduce:animate-none" />
+            <div role="status" className="panel flex items-center justify-center gap-2 p-6 text-xs text-fg-muted">
+              <Loader2 size={15} aria-hidden="true" className="animate-spin text-accent motion-reduce:animate-none" />
               {t('dashboard.loadingSprint', { defaultValue: 'Loading sprint data...' })}
             </div>
           ) : sprint && sprintId ? (
@@ -369,7 +369,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
         {/* Right column: agent roster + system status */}
         <div className="space-y-4">
           <Panel headingLevel={3}
-            title={<span className="flex items-center gap-1.5"><Bot size={13} aria-hidden="true" className="text-brand-300" />{t('dashboard.agentRoster', { defaultValue: 'Agent Roster' })}</span>}
+            title={<span className="flex items-center gap-1.5"><Bot size={13} aria-hidden="true" className="text-accent" />{t('dashboard.agentRoster', { defaultValue: 'Agent Roster' })}</span>}
             count={hasAgents
               ? <CountPill count={visibleAgents.length} label={t('dashboard.agentCount', { defaultValue: '{{count}} agents', count: visibleAgents.length })} />
               : undefined}>
@@ -386,12 +386,12 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
               </ul>
             ) : (
               <div className="px-3 py-4 text-center">
-                <p className="text-xs text-gray-300">{t('dashboard.noAgents', { defaultValue: 'No agents seen yet.' })}</p>
+                <p className="text-xs text-fg">{t('dashboard.noAgents', { defaultValue: 'No agents seen yet.' })}</p>
                 <p className="text-meta mt-0.5">{t('dashboard.activateAgents', { defaultValue: 'Launch a sprint to activate agents.' })}</p>
               </div>
             )}
             <div className="border-t border-surface-700 px-1.5 py-1.5">
-              <Link to="/agents" className="btn-tool text-brand-300 hover:text-brand-200">
+              <Link to="/agents" className="btn-tool text-accent hover:text-accent">
                 <Settings2 size={12} aria-hidden="true" />
                 {t('dashboard.manageAgents', { defaultValue: 'Manage agents' })} <ChevronRight size={12} aria-hidden="true" />
               </Link>
@@ -404,7 +404,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
                 { label: t('dashboard.agentStream', { defaultValue: 'Agent Stream' }), ok: isSSEConnected },
               ].map(({ label, ok }) => (
                 <li key={label} className="data-row flex items-center justify-between gap-2 py-2">
-                  <span className="text-xs text-gray-300">{label}</span>
+                  <span className="text-xs text-fg">{label}</span>
                   <StatusBadge icon={ok ? CircleCheck : CircleDashed} tone={ok ? 'success' : 'neutral'}
                     label={ok ? t('dashboard.online', { defaultValue: 'Online' }) : t('dashboard.offline', { defaultValue: 'Offline' })} />
                 </li>

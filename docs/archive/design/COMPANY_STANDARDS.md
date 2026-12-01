@@ -13,7 +13,7 @@ delivery's sandbox, the guards hashed again at delivery (an edited guard is
 `unverifiable` and holds the delivery), the hold on a delivery that edits the
 file or a guard, and the exceptions in force applied. The third delivers the
 measurement with the flag and the revert prepared as a draft (decision 2,
-migration `0068`), the every-delivery migration and its deprecation
+migration `0069`), the every-delivery migration and its deprecation
 (decision 6), the ScrumMaster's drafts (decision 9, in-backend kinds only),
 the board's count of findings per delivery (decision 10) and the Procedures
 page (slices 5 and 6). La Fabrique importing its own set in the self-hosting

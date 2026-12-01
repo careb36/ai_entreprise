@@ -241,6 +241,34 @@ def revoke(session: Session, token_id: int, company_id: int) -> bool:
     return True
 
 
+def revoke_created_by(
+    session: Session, company_id: int, user_id: int, email: str | None
+) -> list[int]:
+    """Revoke the working tokens *user_id* created in *company_id* (by id,
+    or by email on a row from before the id was recorded); their ids. The
+    caller commits, so the revocation joins its transaction (a SCIM
+    deprovisioning, issue #717)."""
+    rows = session.exec(
+        select(ApiToken).where(
+            ApiToken.company_id == company_id, ApiToken.revoked_at.is_(None)
+        )
+    ).all()
+    address = normalize_email(email or "")
+    now = datetime.now(UTC)
+    revoked = []
+    for token in rows:
+        mine = token.created_by_user_id == user_id or (
+            token.created_by_user_id is None
+            and bool(address)
+            and normalize_email(token.created_by or "") == address
+        )
+        if mine:
+            token.revoked_at = now
+            session.add(token)
+            revoked.append(token.id)
+    return revoked
+
+
 def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 

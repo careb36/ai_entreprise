@@ -44,6 +44,7 @@ from routers.costs import router as costs_router
 from routers.documentation import router as documentation_router
 from routers.documentation_export import router as documentation_export_router
 from routers.documentation_manifest import router as documentation_manifest_router
+from routers.documentation_template import router as documentation_template_router
 from routers.enterprise import router as enterprise_router
 from routers.enterprise_agents import router as enterprise_agents_router
 from routers.enterprise_analytics import router as enterprise_analytics_router
@@ -73,6 +74,7 @@ from routers.rsi_cycles import router as rsi_cycles_router
 from routers.run_logs import router as run_logs_router
 from routers.run_secrets import router as run_secrets_router
 from routers.run_window import router as run_window_router
+from routers.scim import router as scim_router
 from routers.security_tests import router as security_tests_router
 from routers.sod import router as sod_router
 from routers.specifications import router as specifications_router
@@ -85,6 +87,7 @@ from routers.sso_admin import router as sso_admin_router
 from routers.sso_domains import router as sso_domains_router
 from routers.sso_groups import router as sso_groups_router
 from routers.sso_link import router as sso_link_router
+from routers.sso_scim import router as sso_scim_router
 from routers.support import router as support_router
 from routers.task_relations import router as task_relations_router
 from routers.task_views import router as task_views_router
@@ -190,6 +193,8 @@ app.include_router(sso_admin_router)
 app.include_router(sso_domains_router)
 app.include_router(sso_groups_router)
 app.include_router(sso_link_router)
+app.include_router(sso_scim_router)
+app.include_router(scim_router)
 app.include_router(console_producers_router)
 app.include_router(enterprise_router)
 app.include_router(enterprise_analytics_router)
@@ -234,6 +239,7 @@ app.include_router(company_architecture_router)
 app.include_router(documentation_export_router)
 app.include_router(documentation_router)
 app.include_router(documentation_manifest_router)
+app.include_router(documentation_template_router)
 app.include_router(person_sections_router)
 app.include_router(security_tests_router)
 app.include_router(workspace_router)

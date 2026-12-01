@@ -73,7 +73,7 @@ export function CreateTokenForm({ ownRole, onCreated }: { ownRole: CompanyRole; 
             {create.isPending ? <Spinner size={13} /> : <KeyRound size={13} aria-hidden="true" />}
             {t('apiTokens.create')}
           </button>
-          {create.isError && <span role="alert" className="text-xs text-red-300">{error}</span>}
+          {create.isError && <span role="alert" className="text-xs text-danger">{error}</span>}
         </FormActions>
       </form>
     </Panel>
@@ -90,12 +90,12 @@ export function NewTokenNotice({ token, onDismiss }: { token: CreatedApiToken; o
   const [copied, setCopied] = useState<boolean | null>(null)
 
   return (
-    <section aria-labelledby={`${fieldId}-title`} className="panel border-amber-700/60 p-3">
+    <section aria-labelledby={`${fieldId}-title`} className="panel border-warning/40 p-3">
       <div className="flex items-start gap-2">
-        <TriangleAlert size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-amber-300" />
+        <TriangleAlert size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-warning" />
         <div className="min-w-0 flex-1 space-y-2">
           <h2 id={`${fieldId}-title`} className="panel-title">{t('apiTokens.createdTitle', { name: token.name })}</h2>
-          <p className="text-xs text-gray-300">{t('apiTokens.createdOnce')}</p>
+          <p className="text-xs text-fg">{t('apiTokens.createdOnce')}</p>
           <label htmlFor={fieldId} className="input-label">{t('apiTokens.secretLabel')}</label>
           <div className="flex flex-wrap gap-2">
             <input id={fieldId} readOnly value={token.token} autoComplete="off" spellCheck={false}
@@ -105,7 +105,7 @@ export function NewTokenNotice({ token, onDismiss }: { token: CreatedApiToken; o
               <Copy size={13} aria-hidden="true" />{t('apiTokens.copy')}
             </button>
             {copied === true && <SavedNote>{t('apiTokens.copied')}</SavedNote>}
-            {copied === false && <p role="alert" className="w-full text-xs text-amber-300">{t('common.copyFailed')}</p>}
+            {copied === false && <p role="alert" className="w-full text-xs text-warning">{t('common.copyFailed')}</p>}
           </div>
         </div>
         <button type="button" className="btn-tool" onClick={onDismiss} aria-label={t('apiTokens.dismiss')}>

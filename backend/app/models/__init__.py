@@ -61,6 +61,7 @@ from .rsi_cycle import RsiCycle
 from .run_secret import RunSecret
 from .runtime import AssistantRuntimeState
 from .saved_view import SavedView, SavedViewPreference
+from .scim import ScimToken, ScimUser
 from .security_review import WstgReview
 from .session import RefreshToken, SessionFamily
 from .sod import AccessReview, SodPolicy
@@ -146,6 +147,8 @@ __all__ = [
     "RunSecret",
     "SavedView",
     "SavedViewPreference",
+    "ScimToken",
+    "ScimUser",
     "SessionFamily",
     "SodPolicy",
     "Specification",

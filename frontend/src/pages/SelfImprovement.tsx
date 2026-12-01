@@ -73,14 +73,14 @@ function StatePanel({ state, isOwner }: { state: RsiState; isOwner: boolean }) {
   return (
     <Panel title={t('rsi.state.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-sm text-gray-200">
+        <p className="text-sm text-fg">
           {state.stopped ? t('rsi.state.stopped') : state.may_start ? t('rsi.state.mayStart') : t('rsi.state.blocked', { why: state.why_not_start ?? '—' })}
         </p>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-surface-700 bg-surface-700 sm:grid-cols-3">
           {facts.map(fact => (
             <div key={fact.label} className="bg-surface-900 px-3 py-2">
               <dt className="text-meta">{fact.label}</dt>
-              <dd className="mt-0.5 text-sm font-semibold tabular-nums text-gray-100">{fact.value}</dd>
+              <dd className="mt-0.5 text-sm font-semibold tabular-nums text-fg">{fact.value}</dd>
             </div>
           ))}
         </dl>
@@ -91,7 +91,7 @@ function StatePanel({ state, isOwner }: { state: RsiState; isOwner: boolean }) {
               {action.isPending ? <Spinner size={13} /> : <Play size={13} aria-hidden="true" />}{t('rsi.resume')}
             </button>
             <span className="text-meta">{t('rsi.resumeHint')}</span>
-            {action.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(action.error)}</span>}
+            {action.isError && <span role="alert" className="text-xs text-danger">{errorDetail(action.error)}</span>}
           </FormActions>
         )}
       </div>
@@ -133,25 +133,25 @@ function CycleRow({ cycle, isOwner }: { cycle: RsiCycle; isOwner: boolean }) {
   return (
     <tr className={`${TR} align-top`}>
       <td className={TD}>
-        <div className="font-mono text-gray-100">{cycle.cycle_key}</div>
+        <div className="font-mono text-fg">{cycle.cycle_key}</div>
         {cycle.finding_id !== null && (
-          <Link to={`/company/findings/${cycle.finding_id}`} className="text-xs text-brand-300 hover:underline">{t('rsi.cycles.finding', { id: cycle.finding_id })}</Link>
+          <Link to={`/company/findings/${cycle.finding_id}`} className="text-xs text-accent hover:underline">{t('rsi.cycles.finding', { id: cycle.finding_id })}</Link>
         )}
       </td>
       <td className={TD}>
         <StatusBadge icon={icon} tone={look.tone} label={t(`rsi.status.${cycle.status}`, { defaultValue: cycle.status })} />
         {cycle.decision && <div className="text-meta mt-0.5">{t(`findings.decision.${cycle.decision}`, { defaultValue: cycle.decision })}</div>}
       </td>
-      <td className={`${TD} font-mono text-xs text-gray-300`}>
+      <td className={`${TD} font-mono text-xs text-fg`}>
         <span title={cycle.baseline_sha ?? undefined}>{t('rsi.cycles.b', { sha: short(cycle.baseline_sha) })}</span><br />
         <span title={cycle.candidate_sha ?? undefined}>{t('rsi.cycles.c', { sha: short(cycle.candidate_sha) })}</span>
       </td>
-      <td className={`${TD} tabular-nums text-gray-300`}>
+      <td className={`${TD} tabular-nums text-fg`}>
         {cycle.diff_files === null ? '—' : t('rsi.cycles.diff', { files: cycle.diff_files, lines: cycle.diff_lines ?? 0 })}
       </td>
       <td className={TD}>
         {cycle.merged_sha ? (
-          <span className="text-gray-300" title={cycle.merged_sha}>{t('rsi.cycles.merged', { sha: short(cycle.merged_sha), by: cycle.merged_by ?? '—' })}</span>
+          <span className="text-fg" title={cycle.merged_sha}>{t('rsi.cycles.merged', { sha: short(cycle.merged_sha), by: cycle.merged_by ?? '—' })}</span>
         ) : isOwner && cycle.status === 'awaiting_merge' ? (
           <RecordMerge cycle={cycle} />
         ) : '—'}
@@ -178,7 +178,7 @@ function RecordMerge({ cycle }: { cycle: RsiCycle }) {
           className="input control-sm w-48 font-mono" />
         <button type="submit" className="btn-tool" disabled={!valid || action.isPending}>{t('rsi.recordMerge')}</button>
       </div>
-      {action.isError && <p role="alert" className="text-xs text-red-300">{errorDetail(action.error)}</p>}
+      {action.isError && <p role="alert" className="text-xs text-danger">{errorDetail(action.error)}</p>}
     </form>
   )
 }
@@ -200,7 +200,7 @@ function ImportRecord() {
   }
   const invalid = text.trim() !== '' && record === null
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><Upload size={13} aria-hidden="true" className="text-gray-400" />{t('rsi.import.title')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><Upload size={13} aria-hidden="true" className="text-fg-muted" />{t('rsi.import.title')}</span>}>
       <form className="space-y-2 p-3" aria-label={t('rsi.import.title')}
         onSubmit={event => {
           event.preventDefault()
@@ -211,13 +211,13 @@ function ImportRecord() {
         <label htmlFor={ids.field} className="input-label">{t('rsi.import.label')}</label>
         <textarea id={ids.field} rows={6} value={text} spellCheck={false} onChange={event => setText(event.target.value)}
           aria-invalid={invalid} aria-describedby={ids.hint} className="input w-full font-mono text-xs" />
-        <p id={ids.hint} className={`text-meta ${invalid ? 'text-red-300' : ''}`}>{invalid ? t('rsi.import.invalid') : t('rsi.import.hint')}</p>
+        <p id={ids.hint} className={`text-meta ${invalid ? 'text-danger' : ''}`}>{invalid ? t('rsi.import.invalid') : t('rsi.import.hint')}</p>
         <FormActions>
           <button type="submit" className="btn-tool border border-surface-700" disabled={!record || action.isPending}>
             {action.isPending && <Spinner size={13} />}{t('rsi.import.submit')}
           </button>
           {done && <SavedNote>{t('rsi.import.done')}</SavedNote>}
-          {action.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(action.error)}</span>}
+          {action.isError && <span role="alert" className="text-xs text-danger">{errorDetail(action.error)}</span>}
         </FormActions>
       </form>
     </Panel>

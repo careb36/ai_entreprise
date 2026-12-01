@@ -20,22 +20,30 @@ export interface AgentIdentity {
 type Look = Omit<AgentIdentity, 'key' | 'isAgent'>
 
 /**
+ * Every agent's avatar has the same quiet look: its initials and its name say
+ * who it is, so no role borrows a status colour (red, amber, green) that the
+ * page uses to say how something went.
+ */
+const AGENT_LOOK = { bg: 'bg-surface-hover', ring: 'ring-border-strong/40', color: 'text-fg' }
+const PARTY_LOOK = { bg: 'bg-canvas', ring: 'ring-border', color: 'text-fg-muted' }
+
+/**
  * The company's roles, by their catalogue name (`services/contracts/roles.py`).
  * Every stored spelling resolves to one of these through `ALIASES`.
  */
 const ROLES: Record<string, Look> = {
-  PO:                { initials: 'PO', bg: 'bg-purple-600',  ring: 'ring-purple-400/30',  label: 'Product Owner',  color: 'text-purple-300'  },
-  Architect:         { initials: 'AR', bg: 'bg-indigo-600',  ring: 'ring-indigo-400/30',  label: 'Architect',      color: 'text-indigo-300'  },
-  ScrumMaster:       { initials: 'SM', bg: 'bg-blue-600',    ring: 'ring-blue-400/30',    label: 'Scrum Master',   color: 'text-blue-300'    },
-  Developer:         { initials: 'DV', bg: 'bg-green-600',   ring: 'ring-green-400/30',   label: 'Developer',      color: 'text-green-300'   },
-  BackendDeveloper:  { initials: 'BE', bg: 'bg-cyan-600',    ring: 'ring-cyan-400/30',    label: 'Backend Dev',    color: 'text-cyan-300'    },
-  FrontendDeveloper: { initials: 'FE', bg: 'bg-yellow-600',  ring: 'ring-yellow-400/30',  label: 'Frontend Dev',   color: 'text-yellow-300'  },
-  QA:                { initials: 'QA', bg: 'bg-pink-600',    ring: 'ring-pink-400/30',    label: 'QA Engineer',    color: 'text-pink-300'    },
-  DevOps:            { initials: 'DO', bg: 'bg-orange-600',  ring: 'ring-orange-400/30',  label: 'DevOps',         color: 'text-orange-300'  },
-  DataEngineer:      { initials: 'DA', bg: 'bg-teal-600',    ring: 'ring-teal-400/30',    label: 'Data Engineer',  color: 'text-teal-300'    },
-  SecOps:            { initials: 'SO', bg: 'bg-rose-600',    ring: 'ring-rose-400/30',    label: 'SecOps',         color: 'text-rose-300'    },
-  TechWriter:        { initials: 'TW', bg: 'bg-lime-700',    ring: 'ring-lime-400/30',    label: 'Tech Writer',    color: 'text-lime-300'    },
-  Designer:          { initials: 'DS', bg: 'bg-fuchsia-600', ring: 'ring-fuchsia-400/30', label: 'Designer',       color: 'text-fuchsia-300' },
+  PO: { initials: 'PO', label: 'Product Owner', ...AGENT_LOOK },
+  Architect: { initials: 'AR', label: 'Architect', ...AGENT_LOOK },
+  ScrumMaster: { initials: 'SM', label: 'Scrum Master', ...AGENT_LOOK },
+  Developer: { initials: 'DV', label: 'Developer', ...AGENT_LOOK },
+  BackendDeveloper: { initials: 'BE', label: 'Backend Dev', ...AGENT_LOOK },
+  FrontendDeveloper: { initials: 'FE', label: 'Frontend Dev', ...AGENT_LOOK },
+  QA: { initials: 'QA', label: 'QA Engineer', ...AGENT_LOOK },
+  DevOps: { initials: 'DO', label: 'DevOps', ...AGENT_LOOK },
+  DataEngineer: { initials: 'DA', label: 'Data Engineer', ...AGENT_LOOK },
+  SecOps: { initials: 'SO', label: 'SecOps', ...AGENT_LOOK },
+  TechWriter: { initials: 'TW', label: 'Tech Writer', ...AGENT_LOOK },
+  Designer: { initials: 'DS', label: 'Designer', ...AGENT_LOOK },
 }
 
 /** The stored spellings that are not catalogue names (`roles.ALIASES`), by their normalised form. */
@@ -52,10 +60,10 @@ const ALIASES: Record<string, string> = {
  * Verifier and the quality gate (the platform's checks), and a person.
  */
 const PARTIES: Record<string, Look> = {
-  System:   { initials: '⚙',  bg: 'bg-gray-600',  ring: 'ring-gray-400/30',  label: 'System',       color: 'text-gray-400'  },
-  Verifier: { initials: 'VF', bg: 'bg-slate-600', ring: 'ring-slate-400/30', label: 'Verifier',     color: 'text-slate-300' },
-  Gate:     { initials: 'QG', bg: 'bg-slate-600', ring: 'ring-slate-400/30', label: 'Quality gate', color: 'text-slate-300' },
-  Person:   { initials: 'P',  bg: 'bg-sky-700',   ring: 'ring-sky-400/30',   label: 'Person',       color: 'text-sky-300'   },
+  System: { initials: '⚙', label: 'System', ...PARTY_LOOK },
+  Verifier: { initials: 'VF', label: 'Verifier', ...PARTY_LOOK },
+  Gate: { initials: 'QG', label: 'Quality gate', ...PARTY_LOOK },
+  Person: { initials: 'P', label: 'Person', bg: 'bg-accent-subtle', ring: 'ring-accent/40', color: 'text-accent' },
 }
 const PARTY_ALIASES: Record<string, string> = {
   system: 'System', verifier: 'Verifier', qualitygate: 'Gate', gate: 'Gate', deliverygate: 'Gate',
@@ -91,8 +99,7 @@ export function getAgent(key: string): AgentIdentity {
   if (canonical && PARTIES[canonical]) return { key: canonical, isAgent: false, ...PARTIES[canonical] }
   const name = (key || '').trim() || 'System'
   return {
-    key: name, isAgent: true, initials: initialsOf(name), bg: 'bg-brand-600', ring: 'ring-brand-400/30',
-    label: name, color: 'text-brand-300',
+    key: name, isAgent: true, initials: initialsOf(name), label: name, ...AGENT_LOOK,
   }
 }
 

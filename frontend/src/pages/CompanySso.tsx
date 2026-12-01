@@ -106,14 +106,14 @@ function SsoForm({ mutations, initial, redirectUri, ownerSignedIn }: FormProps) 
   }
 
   const testResult = test.data
-  const check = 'h-4 w-4 flex-shrink-0 rounded accent-brand-500'
+  const check = 'h-4 w-4 flex-shrink-0 rounded accent-accent-emphasis'
   return (
     <form onSubmit={e => { e.preventDefault(); submit() }} className="space-y-4" aria-label={t('sso.formLabel', { defaultValue: 'SSO connection' })}>
       <Panel title={t('sso.connectionTitle')}>
         <div className="space-y-3 p-3">
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-fg-muted">
             {t('sso.redirectUri', { defaultValue: 'Register this redirect URI at your provider:' })}{' '}
-            <code className="break-all rounded bg-surface-950/60 px-1 py-0.5 font-mono text-gray-200">{redirectUri}</code>
+            <code className="break-all rounded bg-surface-950/60 px-1 py-0.5 font-mono text-fg">{redirectUri}</code>
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
@@ -169,7 +169,7 @@ function SsoForm({ mutations, initial, redirectUri, ownerSignedIn }: FormProps) 
               </select>
             </label>
           </div>
-          <div className="space-y-2 text-sm text-gray-200">
+          <div className="space-y-2 text-sm text-fg">
             <label className="flex items-center gap-2">
               <input type="checkbox" className={check} checked={form.enabled} onChange={e => set('enabled', e.target.checked)} />
               {t('sso.enabled', { defaultValue: 'Enabled' })}
@@ -183,7 +183,7 @@ function SsoForm({ mutations, initial, redirectUri, ownerSignedIn }: FormProps) 
               {t('sso.requireSso', { defaultValue: 'Require SSO: turn off password sign-in for members' })}
             </label>
             {!ownerSignedIn && (
-              <p className="pl-6 text-xs text-gray-400">
+              <p className="pl-6 text-xs text-fg-muted">
                 {t('sso.requireHint', { defaultValue: 'Requiring SSO becomes possible once an owner has signed in through this connection.' })}
               </p>
             )}
@@ -203,7 +203,7 @@ function SsoForm({ mutations, initial, redirectUri, ownerSignedIn }: FormProps) 
               ? t('sso.testOk', { defaultValue: 'The provider answered: discovery and signing keys fetched.' })
               : t('sso.testFailed', { detail: testResult.detail, defaultValue: 'The provider did not answer as expected: {{detail}}' })}</p>
             {testResult.ok && (
-              <p className="mt-1 text-xs text-gray-300">
+              <p className="mt-1 text-xs text-fg">
                 {t('sso.testObserved', {
                   keys: String(testResult.observed.key_count ?? 0),
                   issuer: String(testResult.observed.issuer ?? ''),
@@ -226,7 +226,7 @@ function SsoForm({ mutations, initial, redirectUri, ownerSignedIn }: FormProps) 
               {test.isPending ? <Spinner size={13} /> : <FlaskConical size={13} aria-hidden="true" />}
               {t('sso.test', { defaultValue: 'Test connection' })}
             </button>
-            <button type="button" className="btn-tool border border-surface-700 hover:text-red-300" disabled={remove.isPending}
+            <button type="button" className="btn-tool border border-surface-700 hover:text-danger" disabled={remove.isPending}
               onClick={() => { if (window.confirm(t('sso.deleteConfirm', { defaultValue: 'Remove single sign-on? Password sign-in applies again.' }))) remove.mutate() }}>
               <Trash2 size={13} aria-hidden="true" />
               {t('sso.delete', { defaultValue: 'Remove' })}

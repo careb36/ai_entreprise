@@ -6,7 +6,7 @@ import { useLintWiki, useWiki, useWikiPage, useWikiSettings, useWriteWikiPage } 
 import { WIKI_KINDS, errorDetail, type WikiKind, type WikiPageSummary } from '../services/api'
 import { useAppStore } from '../store/useAppStore'
 import { WikiPageView, WikiStatusBadge } from '../components/WikiPageView'
-import { CountPill, EmptyState, LoadError, LoadingLine, PageHeader, Spinner } from '../components/ui'
+import { Button, Checkbox, CountPill, EmptyState, Field, Input, LoadError, LoadingLine, PageHeader, Select } from '../components/ui'
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/
 
@@ -26,6 +26,11 @@ export default function Wiki() {
   const pages = query.data?.pages ?? []
   const slug = selected ?? pages[0]?.slug ?? null
   const page = useWikiPage(companyId, slug)
+  const [creating, setCreating] = useState(false)
+  const manage = canManage && companyId !== null
+  const newPage = manage
+    ? <NewPage companyId={companyId} open={creating} setOpen={setCreating} onCreated={setSelected} />
+    : null
 
   return (
     <div className="page-container space-y-4">
@@ -39,16 +44,20 @@ export default function Wiki() {
         <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
           <aside className="space-y-3">
             <PageList pages={pages} selected={slug} onSelect={setSelected} />
-            {canManage && companyId !== null && (
+            {manage && (
               <>
-                <NewPage companyId={companyId} onCreated={setSelected} />
+                {pages.length > 0 && newPage}
                 <Settings companyId={companyId} writeToRepo={query.data?.settings.write_to_repo ?? false} />
               </>
             )}
           </aside>
           <div className="min-w-0">
             {!pages.length ? (
-              <EmptyState icon={BookOpen} title={t('wiki.empty')} dashed />
+              creating ? newPage : (
+                <EmptyState icon={BookOpen} title={t('wiki.empty')} dashed
+                  description={manage ? t('wiki.emptyHint') : t('wiki.emptyViewer')}
+                  actions={manage ? <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>{t('wiki.newPage')}</Button> : undefined} />
+              )
             ) : page.isLoading ? (
               <LoadingLine>{t('wiki.loading')}</LoadingLine>
             ) : page.isError ? (
@@ -73,7 +82,7 @@ function PageList({ pages, selected, onSelect }: { pages: WikiPageSummary[]; sel
         if (!ofKind.length) return null
         return (
           <div key={kind}>
-            <h2 className="flex items-center justify-between px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-400">
+            <h2 className="flex items-center justify-between px-2 pb-1 text-xs font-semibold text-fg-muted">
               {t(`wiki.kindsPlural.${kind}`)}
               <CountPill count={ofKind.length} label={t('wiki.countLabel', { count: ofKind.length })} />
             </h2>
@@ -81,8 +90,8 @@ function PageList({ pages, selected, onSelect }: { pages: WikiPageSummary[]; sel
               {ofKind.map(p => (
                 <li key={p.slug}>
                   <button type="button" aria-current={p.slug === selected ? 'page' : undefined} onClick={() => onSelect(p.slug)}
-                    className={`focus-ring flex w-full flex-col items-start gap-1 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-800 motion-reduce:transition-none ${
-                      p.slug === selected ? 'bg-surface-800 text-white ring-1 ring-inset ring-surface-700' : 'text-gray-300'}`}>
+                    className={`focus-ring flex w-full flex-col items-start gap-1 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-hover motion-reduce:transition-none ${
+                      p.slug === selected ? 'bg-surface-hover text-fg ring-1 ring-inset ring-border-strong/60' : 'text-fg'}`}>
                     <span className="w-full truncate">{p.title}</span>
                     <WikiStatusBadge status={p.status} />
                   </button>
@@ -96,18 +105,20 @@ function PageList({ pages, selected, onSelect }: { pages: WikiPageSummary[]; sel
   )
 }
 
-function NewPage({ companyId, onCreated }: { companyId: number; onCreated: (slug: string) => void }) {
+function NewPage({ companyId, open, setOpen, onCreated }: {
+  companyId: number
+  open: boolean
+  setOpen: (open: boolean) => void
+  onCreated: (slug: string) => void
+}) {
   const { t } = useTranslation()
   const write = useWriteWikiPage(companyId)
-  const [open, setOpen] = useState(false)
   const [slug, setSlug] = useState('')
   const [kind, setKind] = useState<WikiKind>('concept')
   const [title, setTitle] = useState('')
   if (!open) {
     return (
-      <button type="button" className="btn-tool w-full justify-center border border-dashed border-surface-700" onClick={() => setOpen(true)}>
-        <Plus size={13} aria-hidden="true" /> {t('wiki.newPage')}
-      </button>
+      <Button icon={Plus} className="w-full" onClick={() => setOpen(true)}>{t('wiki.newPage')}</Button>
     )
   }
   return (
@@ -115,21 +126,21 @@ function NewPage({ companyId, onCreated }: { companyId: number; onCreated: (slug
       event.preventDefault()
       write.mutate({ slug, data: { kind, title, body: '' } }, { onSuccess: () => { setOpen(false); onCreated(slug) } })
     }}>
-      <label className="block text-xs text-gray-400">{t('wiki.slugLabel')}
-        <input className="input control-sm mt-1 w-full font-mono" value={slug} onChange={e => setSlug(e.target.value.toLowerCase())} required pattern={SLUG.source} />
-      </label>
-      <label className="block text-xs text-gray-400">{t('wiki.kindLabel')}
-        <select className="select control-sm mt-1 w-full" value={kind} onChange={e => setKind(e.target.value as WikiKind)}>
+      <Field label={t('wiki.slugLabel')} required>
+        <Input size="sm" className="font-mono" value={slug} onChange={e => setSlug(e.target.value.toLowerCase())} pattern={SLUG.source} />
+      </Field>
+      <Field label={t('wiki.kindLabel')}>
+        <Select size="sm" value={kind} onChange={e => setKind(e.target.value as WikiKind)}>
           {WIKI_KINDS.map(k => <option key={k} value={k}>{t(`wiki.kinds.${k}`)}</option>)}
-        </select>
-      </label>
-      <label className="block text-xs text-gray-400">{t('wiki.titleLabel')}
-        <input className="input control-sm mt-1 w-full" value={title} onChange={e => setTitle(e.target.value)} required maxLength={200} />
-      </label>
+        </Select>
+      </Field>
+      <Field label={t('wiki.titleLabel')} required>
+        <Input size="sm" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} />
+      </Field>
       {write.isError && <p role="alert" className="alert-error text-xs">{t('wiki.saveError', { message: errorDetail(write.error) })}</p>}
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={write.isPending || !SLUG.test(slug)}>{t('wiki.create')}</button>
-        <button type="button" className="btn-tool" onClick={() => setOpen(false)}>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
+        <Button type="submit" variant="primary" size="sm" loading={write.isPending} disabled={!SLUG.test(slug)}>{t('wiki.create')}</Button>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
       </div>
     </form>
   )
@@ -141,16 +152,13 @@ function Settings({ companyId, writeToRepo }: { companyId: number; writeToRepo: 
   const lint = useLintWiki(companyId)
   return (
     <section aria-label={t('wiki.settings')} className="panel space-y-2 p-3 text-xs">
-      <label className="flex items-start gap-2 text-gray-300">
-        <input type="checkbox" className="mt-0.5" checked={writeToRepo} disabled={settings.isPending}
-          onChange={e => settings.mutate(e.target.checked)} />
-        <span>{t('wiki.writeToRepo')}</span>
-      </label>
-      <button type="button" className="btn-tool w-full justify-center" disabled={lint.isPending} onClick={() => lint.mutate()}>
-        {lint.isPending ? <Spinner size={13} /> : <ScanSearch size={13} aria-hidden="true" />} {t('wiki.runLint')}
-      </button>
+      <Checkbox checked={writeToRepo} disabled={settings.isPending}
+        onChange={e => settings.mutate(e.target.checked)} label={t('wiki.writeToRepo')} />
+      <Button variant="ghost" size="sm" icon={ScanSearch} loading={lint.isPending} className="w-full" onClick={() => lint.mutate()}>
+        {t('wiki.runLint')}
+      </Button>
       {lint.isSuccess && (
-        <p role="status" className="text-xs text-gray-400">{t('wiki.lintDone', { count: Object.keys(lint.data.stale).length })}</p>
+        <p role="status" className="text-xs text-fg-muted">{t('wiki.lintDone', { count: Object.keys(lint.data.stale).length })}</p>
       )}
     </section>
   )

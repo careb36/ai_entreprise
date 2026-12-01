@@ -3,6 +3,8 @@ export const STORAGE_KEY_APP   = 'fabrique-app-storage'
 export const STORAGE_KEY_LANG  = 'fabrique-lang'
 export const STORAGE_KEY_EMAIL = 'fabrique-support-email'
 export const STORAGE_KEY_SIDEBAR = 'fabrique-sidebar'
+/** Each person's theme choice by user id; `public/theme-init.js` reads it before the first paint. */
+export const STORAGE_KEY_THEME = 'fabrique-theme'
 
 // ─── SSE / reconnect ──────────────────────────────────────────────────────────
 export const SSE_RECONNECT_DELAY_MS     = 3_000

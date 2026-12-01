@@ -44,7 +44,7 @@ describe('the Settings area', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/settings/general'))
     expect(screen.getByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument()
     const groups = within(settingsNav()).getAllByRole('region').map(region => region.getAttribute('aria-labelledby'))
-    expect(groups).toEqual(['company', 'agents', 'delivery', 'integrations', 'danger'].map(id => `settings-group-${id}`))
+    expect(groups).toEqual(['company', 'agents', 'delivery', 'integrations', 'personal', 'danger'].map(id => `settings-group-${id}`))
     const danger = within(settingsNav()).getByRole('region', { name: 'Danger zone' })
     expect(within(danger).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/settings/danger'])
     // Each former section of the Models page is a page of its own.
@@ -78,6 +78,7 @@ describe('the Settings area', () => {
       ['Agents and models', '/settings/providers'],
       ['Delivery', '/settings/git'],
       ['Integrations', '/settings/notifications'],
+      ['Personal', '/settings/appearance'],
     ])
     expect(within(group).getByRole('link', { name: 'Delivery' })).toHaveAttribute('aria-current', 'page')
   })

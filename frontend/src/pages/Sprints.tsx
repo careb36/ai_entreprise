@@ -57,9 +57,9 @@ function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint
         <Link to={sprintPath(sprint.id)} className="block truncate rounded-sm text-sm font-semibold text-fg hover:text-accent">
           {sprint.sprint_name}
         </Link>
-        {sprint.goal && <p className="mt-0.5 truncate text-xs text-gray-400">{sprint.goal}</p>}
+        {sprint.goal && <p className="mt-0.5 truncate text-xs text-fg-muted">{sprint.goal}</p>}
         {current && (
-          <p className="mt-0.5 text-xs text-brand-300">{t('sprints.lastOpened', { defaultValue: 'Last opened' })}</p>
+          <p className="mt-0.5 text-xs text-accent">{t('sprints.lastOpened', { defaultValue: 'Last opened' })}</p>
         )}
         {sprint.archived_at && (
           <p className="text-meta mt-0.5">
@@ -75,7 +75,7 @@ function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint
           <span className="tabular-nums">{pct}%</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
-          <div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-accent-emphasis" style={{ width: `${pct}%` }} />
         </div>
         {(sprint.blocked > 0 || sprint.rework > 0 || findings > 0) && (
           <p className="text-meta mt-1 tabular-nums">
@@ -94,7 +94,7 @@ function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint
         {sprint.cost && <div className="mt-1"><CostLine cost={sprint.cost} /></div>}
         {sprint.cost && sprint.cost.turns > 0 && <SprintPromptWeight sprintId={sprint.id} />}
       </div>
-      <p className="flex items-center gap-1 text-xs tabular-nums text-gray-400">
+      <p className="flex items-center gap-1 text-xs tabular-nums text-fg-muted">
         <CalendarDays size={12} className="shrink-0" aria-hidden="true" />
         {sprint.start_date ?? t('sprints.noStartDate', { defaultValue: 'Not started' })}
       </p>

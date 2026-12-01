@@ -863,6 +863,9 @@
       "test_documentation_router.py": [
         "loop"
       ],
+      "test_documentation_template_router.py": [
+        "planning"
+      ],
       "test_duplicate_detection.py": [
         "loop"
       ],
@@ -1247,6 +1250,9 @@
         "planning"
       ],
       "test_project_docs_status.py": [
+        "planning"
+      ],
+      "test_project_docs_template.py": [
         "planning"
       ],
       "test_project_docs_transition.py": [
@@ -1874,6 +1880,18 @@
       ],
       "test_personal_notifications.py": [
         "integrations"
+      ],
+      "test_scim_deprovisioning.py": [
+        "platform"
+      ],
+      "test_scim_integrity.py": [
+        "platform"
+      ],
+      "test_scim_protocol.py": [
+        "platform"
+      ],
+      "test_scim_provisioning.py": [
+        "platform"
       ],
       "test_company_standards_drafts.py": [
         "contracts"

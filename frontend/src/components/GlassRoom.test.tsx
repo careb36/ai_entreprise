@@ -37,16 +37,15 @@ afterEach(() => {
   feed.live = undefined
 })
 
-describe('GlassRoom scroll clearance', () => {
-  it('reserves chat-button clearance in each desktop scroll pane without shrinking the roster', () => {
+describe('GlassRoom columns', () => {
+  it('scrolls each desktop column inside the page, with no room kept for a floating button, without shrinking the roster', () => {
     vi.stubGlobal('requestAnimationFrame', vi.fn())
     const { container } = render(<GlassRoom sprintId="42" />)
 
-    const scrollPanes = container.querySelectorAll('[class~="xl:pb-24"]')
-    expect(scrollPanes).toHaveLength(3)
-    for (const pane of scrollPanes) {
-      expect(pane.className).toMatch(/(?:lg|xl):overflow-y-auto/)
-    }
+    // The agents, the feed and the live state: three panes, each its own scroll from 1024px.
+    expect(container.querySelectorAll('[class~="lg:overflow-y-auto"]')).toHaveLength(3)
+    // Nothing floats over the page any more (the support assistant is in the top bar).
+    expect(container.querySelectorAll('[class~="xl:pb-24"]')).toHaveLength(0)
 
     const roster = screen.getByText(/Browser agent activity/).closest('.space-y-px')
     expect(roster).toHaveClass('shrink-0')
@@ -74,6 +73,43 @@ describe('GlassRoom task links', () => {
     expect(screen.queryByRole('link', { name: 'Untracked chore' })).not.toBeInTheDocument()
     expect(screen.getAllByText('Untracked chore').length).toBeGreaterThan(0)
     expect(screen.getByRole('link', { name: 'Write runbook' })).toHaveAttribute('href', '/sprints/42/tasks/5')
+  })
+})
+
+describe('GlassRoom in the design system', () => {
+  it('names the sprint by its name, not its id, once the board has loaded', () => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn())
+    const { rerender } = render(<MemoryRouter><GlassRoom sprintId="42" /></MemoryRouter>)
+    // While the board loads there is only the id to go by.
+    expect(screen.getByRole('heading', { level: 2, name: 'Sprint #42' })).toBeInTheDocument()
+
+    feed.board = { sprint: { id: 42, sprint_name: 'Hardening', status: 'active', scope_size: 'M' }, columns: {}, total: 0 }
+    rerender(<MemoryRouter><GlassRoom sprintId="42" /></MemoryRouter>)
+    expect(screen.getByRole('heading', { level: 2, name: 'Hardening' })).toBeInTheDocument()
+    expect(screen.queryByText('Sprint #42')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Scope M').length).toBeGreaterThan(0)
+  })
+
+  it('shortens an absolute path in a message and keeps the whole path on hover', () => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn())
+    feed.messages = [{
+      id: 'p', timestamp: new Date().toISOString(), agent: 'Developer',
+      content: 'Wrote /home/ana/projects/acme/src/app/main.py', type: 'message',
+    }]
+    render(<MemoryRouter><GlassRoom sprintId="42" /></MemoryRouter>)
+    const path = screen.getByText('…/app/main.py')
+    expect(path.tagName).toBe('CODE')
+    expect(path).toHaveAttribute('title', '/home/ana/projects/acme/src/app/main.py')
+  })
+
+  it('reads the live figures as labelled rows, a word and a value, not a tile per figure', () => {
+    vi.stubGlobal('requestAnimationFrame', vi.fn())
+    feed.live = CLOSED_LIVE
+    render(<MemoryRouter><GlassRoom sprintId="8" /></MemoryRouter>)
+    const health = screen.getByRole('heading', { name: 'Operational health' }).closest('section') as HTMLElement
+    const terms = health.querySelectorAll('dt')
+    expect(terms.length).toBeGreaterThan(3)
+    expect(health.querySelectorAll('dd')).toHaveLength(terms.length)
   })
 })
 

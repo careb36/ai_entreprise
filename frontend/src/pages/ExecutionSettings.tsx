@@ -74,14 +74,14 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
   const invalid = names.filter(name => !ENV_NAME.test(name))
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><Box size={13} aria-hidden="true" className="text-gray-400" />{t('execution.sandbox.title')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><Box size={13} aria-hidden="true" className="text-fg-muted" />{t('execution.sandbox.title')}</span>}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-300">
+        <p className="text-xs text-fg">
           {t('execution.sandbox.inForce', { mode: t(`execution.sandbox.modes.${setting.effective_mode}`) })}
           {' '}{setting.mode === null && t('execution.sandbox.fromDeployment')}
         </p>
         {setting.effective_mode === 'host' && (
-          <p role="note" className="flex items-start gap-1.5 text-xs text-amber-300">
+          <p role="note" className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert size={13} aria-hidden="true" className="mt-px flex-shrink-0" />{t('execution.sandbox.hostWarning')}
           </p>
         )}
@@ -89,7 +89,7 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
           {LIMITS.map(key => (
             <div key={key}>
               <dt className="text-meta">{t(`execution.sandbox.limits.${key}`)}</dt>
-              <dd className="break-all tabular-nums text-gray-200">{setting.limits[key] === null || setting.limits[key] === undefined ? '—' : String(setting.limits[key])}</dd>
+              <dd className="break-all tabular-nums text-fg">{setting.limits[key] === null || setting.limits[key] === undefined ? '—' : String(setting.limits[key])}</dd>
             </div>
           ))}
         </dl>
@@ -108,7 +108,7 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
                 <label htmlFor={ids.env} className="input-label">{t('execution.sandbox.env')}</label>
                 <textarea id={ids.env} rows={3} value={envText} spellCheck={false} onChange={event => setEnvText(event.target.value)}
                   aria-invalid={invalid.length > 0} aria-describedby={ids.hint} className="input w-full font-mono text-xs" />
-                <p id={ids.hint} className={`text-meta ${invalid.length > 0 ? 'text-red-300' : ''}`}>
+                <p id={ids.hint} className={`text-meta ${invalid.length > 0 ? 'text-danger' : ''}`}>
                   {invalid.length > 0 ? t('execution.sandbox.envInvalid', { names: invalid.join(', ') }) : t('execution.sandbox.envHint')}
                 </p>
               </div>
@@ -118,22 +118,22 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
                 {save.isPending && <Spinner size={13} />}{t('common.save')}
               </button>
               {save.isSuccess && <SavedNote>{t('execution.saved')}</SavedNote>}
-              {save.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(save.error)}</span>}
+              {save.isError && <span role="alert" className="text-xs text-danger">{errorDetail(save.error)}</span>}
             </FormActions>
           </form>
         ) : (
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-fg-muted">
             {setting.env.length > 0 ? t('execution.sandbox.envList', { names: setting.env.join(', ') }) : t('execution.sandbox.envNone')}
             {' '}{t('execution.managersChange')}
           </p>
         )}
         {canManage && (
           <div className="space-y-2 border-t border-surface-700 pt-3">
-            <p className="text-xs text-gray-400">{t('execution.cache.hint')}</p>
+            <p className="text-xs text-fg-muted">{t('execution.cache.hint')}</p>
             {confirmReset ? (
               <span role="group" aria-label={t('execution.cache.confirmLabel')} className="inline-flex flex-wrap items-center gap-1">
-                <span className="text-xs text-amber-300">{t('execution.cache.confirm')}</span>
-                <button type="button" className="btn-tool border border-amber-700/60 text-amber-200" disabled={reset.isPending}
+                <span className="text-xs text-warning">{t('execution.cache.confirm')}</span>
+                <button type="button" className="btn-tool border border-warning/40 text-warning" disabled={reset.isPending}
                   onClick={() => reset.mutate(undefined, { onSettled: () => setConfirmReset(false) })}>
                   {reset.isPending && <Spinner size={13} />}{t('execution.cache.resetConfirm')}
                 </button>
@@ -147,7 +147,7 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
             {reset.isSuccess && (
               <SavedNote>{reset.data.quarantine_cleared ? t('execution.cache.doneQuarantine') : t('execution.cache.done')}</SavedNote>
             )}
-            {reset.isError && <p role="alert" className="text-xs text-red-300">{errorDetail(reset.error)}</p>}
+            {reset.isError && <p role="alert" className="text-xs text-danger">{errorDetail(reset.error)}</p>}
           </div>
         )}
       </div>
@@ -165,9 +165,9 @@ function ResearchPanel({ setting, canManage }: { setting: ResearchSetting; canMa
   const invalid = hosts.filter(host => !HOST_NAME.test(host))
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><Globe size={13} aria-hidden="true" className="text-gray-400" />{t('execution.research.title')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><Globe size={13} aria-hidden="true" className="text-fg-muted" />{t('execution.research.title')}</span>}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-300">
+        <p className="text-xs text-fg">
           {setting.enabled ? t('execution.research.on', { roles: setting.roles.join(', ') || '—' }) : t('execution.research.off')}
         </p>
         <div>
@@ -183,7 +183,7 @@ function ResearchPanel({ setting, canManage }: { setting: ResearchSetting; canMa
               <label htmlFor={ids.hosts} className="input-label">{t('execution.research.own')}</label>
               <textarea id={ids.hosts} rows={3} value={text} spellCheck={false} onChange={event => setText(event.target.value)}
                 aria-invalid={invalid.length > 0} aria-describedby={ids.hint} className="input w-full font-mono text-xs" />
-              <p id={ids.hint} className={`text-meta ${invalid.length > 0 ? 'text-red-300' : ''}`}>
+              <p id={ids.hint} className={`text-meta ${invalid.length > 0 ? 'text-danger' : ''}`}>
                 {invalid.length > 0 ? t('execution.research.invalid', { hosts: invalid.join(', ') }) : t('execution.research.hint')}
               </p>
             </div>
@@ -192,11 +192,11 @@ function ResearchPanel({ setting, canManage }: { setting: ResearchSetting; canMa
                 {save.isPending && <Spinner size={13} />}{t('common.save')}
               </button>
               {save.isSuccess && <SavedNote>{t('execution.saved')}</SavedNote>}
-              {save.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(save.error)}</span>}
+              {save.isError && <span role="alert" className="text-xs text-danger">{errorDetail(save.error)}</span>}
             </FormActions>
           </form>
         ) : (
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-fg-muted">
             {setting.hosts.length > 0 ? t('execution.research.ownList', { hosts: setting.hosts.join(', ') }) : t('execution.research.ownNone')}
             {' '}{t('execution.managersChange')}
           </p>

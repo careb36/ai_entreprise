@@ -79,11 +79,11 @@ export default function CompanyMembers() {
                   </select>
                 </label>
               </div>
-              <p className="text-xs text-gray-400">{t(`members.roleHints.${humanRole}`)}</p>
+              <p className="text-xs text-fg-muted">{t(`members.roleHints.${humanRole}`)}</p>
               {invited && (
-                <div role="status" className="space-y-2 rounded-md border border-emerald-700/50 bg-emerald-950/30 p-3 text-base text-status-success">
+                <div role="status" className="space-y-2 rounded-md border border-success/40 bg-success-subtle p-3 text-base text-status-success">
                   <p>{t('members.invited', { email: invited.email, role: t(`members.roles.${invited.role}`) })}</p>
-                  <label className="block text-gray-300">
+                  <label className="block text-fg">
                     <span className="input-label">{t('members.inviteLink')}</span>
                     <input readOnly value={invited.link} className="input w-full font-mono text-xs" onFocus={e => e.target.select()} />
                   </label>
@@ -112,10 +112,10 @@ export default function CompanyMembers() {
               <ul className="data-list">
                 {invitations.map(row => (
                   <li key={row.id} className="data-row flex flex-wrap items-center justify-between gap-2">
-                    <span className="min-w-0 text-sm text-gray-100">
+                    <span className="min-w-0 text-sm text-fg">
                       {t('members.pendingRow', { email: row.email, role: t(`members.roles.${row.human_role}`) })}
                     </span>
-                    <button type="button" className="btn-tool hover:text-red-300" disabled={revoke.isPending}
+                    <button type="button" className="btn-tool hover:text-danger" disabled={revoke.isPending}
                       aria-label={t('members.revokeLabel', { email: row.email })}
                       onClick={() => revoke.mutate(row.id)}>
                       <Trash2 size={13} aria-hidden="true" />{t('members.revoke')}

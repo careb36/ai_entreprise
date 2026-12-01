@@ -27,13 +27,13 @@ function MetadataView({ metadata }: { metadata: unknown }) {
         type="button"
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
-        className="focus-ring inline-flex items-center gap-1 rounded-sm text-xs text-gray-400 transition-colors hover:text-gray-200 motion-reduce:transition-none"
+        className="focus-ring inline-flex items-center gap-1 rounded-sm text-xs text-fg-muted transition-colors hover:text-fg motion-reduce:transition-none"
       >
         {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
         {t('memorySearch.metadata', { defaultValue: 'metadata' })}
       </button>
       {open && (
-        <pre className="mt-1 max-h-40 overflow-auto rounded-md border border-surface-700 bg-surface-950/60 p-2 font-mono text-xs text-gray-300">
+        <pre className="mt-1 max-h-40 overflow-auto rounded-md border border-surface-700 bg-surface-950/60 p-2 font-mono text-xs text-fg">
           {text}
         </pre>
       )}
@@ -43,9 +43,9 @@ function MetadataView({ metadata }: { metadata: unknown }) {
 
 /** Similarity as a word and a figure; the tone only repeats what the figure says. */
 function scoreClass(s: number) {
-  if (s >= 0.85) return 'text-emerald-300'
-  if (s >= 0.65) return 'text-amber-300'
-  return 'text-gray-400'
+  if (s >= 0.85) return 'text-success'
+  if (s >= 0.65) return 'text-warning'
+  return 'text-fg-muted'
 }
 
 export default function MemorySearch() {
@@ -77,7 +77,7 @@ export default function MemorySearch() {
             aria-label={t('memorySearch.queryPlaceholder')}
             className="input control-sm min-w-0 flex-1 basis-56"
           />
-          <label className="flex items-center gap-1.5 text-xs text-gray-400">
+          <label className="flex items-center gap-1.5 text-xs text-fg-muted">
             <span aria-hidden="true">{t('memorySearch.limit')}</span>
             <input
               type="number"
@@ -128,11 +128,11 @@ export default function MemorySearch() {
                   <div className="mb-1 flex items-center justify-between gap-3">
                     <span className="text-meta tabular-nums">#{i + 1}</span>
                     <span className={`font-mono text-xs font-semibold tabular-nums ${scoreClass(r.similarity)}`}>
-                      <span className="mr-1 font-sans font-normal text-gray-400">{t('memorySearch.similarity')}</span>
+                      <span className="mr-1 font-sans font-normal text-fg-muted">{t('memorySearch.similarity')}</span>
                       {(r.similarity * 100).toFixed(1)}%
                     </span>
                   </div>
-                  <p className="max-w-prose text-sm leading-relaxed text-gray-200">{r.content}</p>
+                  <p className="max-w-prose text-sm leading-relaxed text-fg">{r.content}</p>
                   <MetadataView metadata={r.metadata} />
                 </li>
               ))}
@@ -166,7 +166,7 @@ function StoreMemoryForm({ companyId }: { companyId: number | null }) {
   return (
     <Panel title={t('memorySearch.storeTitle', { defaultValue: 'Add to memory' })} className="mt-4">
       <form onSubmit={e => { e.preventDefault(); save() }} className="space-y-2 p-3">
-        <p className="max-w-prose text-xs text-gray-400">
+        <p className="max-w-prose text-xs text-fg-muted">
           {t('memorySearch.storeHint', { defaultValue: 'Agents retrieve these notes as context for the company\'s tasks.' })}
         </p>
         <textarea
@@ -187,7 +187,7 @@ function StoreMemoryForm({ companyId }: { companyId: number | null }) {
           </button>
           <span className="text-meta tabular-nums">{note.length}/{MAX_NOTE_LENGTH}</span>
           {saved && (
-            <span role="status" className="text-xs text-emerald-300">
+            <span role="status" className="text-xs text-success">
               {t('memorySearch.stored', { defaultValue: 'Saved to memory' })}
             </span>
           )}

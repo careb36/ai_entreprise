@@ -33,9 +33,9 @@ export function CounterSign() {
   const shapeOk = trimmed === '' || BASE64.test(trimmed)
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><FileSignature size={13} aria-hidden="true" className="text-gray-400" />{t('auditTrail.signTitle')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><FileSignature size={13} aria-hidden="true" className="text-fg-muted" />{t('auditTrail.signTitle')}</span>}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('auditTrail.signIntro')}</p>
+        <p className="text-xs text-fg-muted">{t('auditTrail.signIntro')}</p>
         <button type="button" className="btn-tool border border-surface-700" disabled={statement.isPending || companyId === null}
           onClick={() => { setCopied(null); submit.reset(); statement.mutate() }}>
           {statement.isPending ? <Spinner size={13} /> : <PenLine size={13} aria-hidden="true" />}
@@ -58,10 +58,10 @@ export function CounterSign() {
                   <Copy size={13} aria-hidden="true" />{t('auditTrail.copyStatement')}
                 </button>
                 {copied === true && <SavedNote>{t('auditTrail.copied')}</SavedNote>}
-                {copied === false && <p role="alert" className="w-full text-xs text-amber-300">{t('common.copyFailed')}</p>}
+                {copied === false && <p role="alert" className="w-full text-xs text-warning">{t('common.copyFailed')}</p>}
               </div>
               <p className="text-meta mt-1">{t('auditTrail.signHow')}</p>
-              <code className="mt-1 block break-all rounded-md bg-surface-950 p-2 font-mono text-xs text-gray-300">
+              <code className="mt-1 block break-all rounded-md bg-surface-950 p-2 font-mono text-xs text-fg">
                 {SIGN_COMMAND}
               </code>
             </div>
@@ -70,7 +70,7 @@ export function CounterSign() {
               <textarea id={ids.signature} rows={2} value={signature} spellCheck={false} autoComplete="off"
                 aria-invalid={!shapeOk} aria-describedby={ids.hint}
                 onChange={event => setSignature(event.target.value)} className="input w-full font-mono text-xs" />
-              <p id={ids.hint} className={`text-meta ${shapeOk ? '' : 'text-red-300'}`}>
+              <p id={ids.hint} className={`text-meta ${shapeOk ? '' : 'text-danger'}`}>
                 {shapeOk ? t('auditTrail.signatureHint') : t('auditTrail.signatureShape')}
               </p>
             </div>
@@ -79,7 +79,7 @@ export function CounterSign() {
                 {submit.isPending && <Spinner size={13} />}{t('auditTrail.submitSignature')}
               </button>
               {submit.isSuccess && <SavedNote>{t('auditTrail.signed', { seq: submit.data.seq })}</SavedNote>}
-              {submit.isError && <span role="alert" className="text-xs text-red-300">{t('auditTrail.signError', { message: errorDetail(submit.error) })}</span>}
+              {submit.isError && <span role="alert" className="text-xs text-danger">{t('auditTrail.signError', { message: errorDetail(submit.error) })}</span>}
             </FormActions>
           </form>
         )}

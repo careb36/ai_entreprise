@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useToastStore, type Toast, type ToastVariant } from '../store/toastStore'
 
 const VARIANT_STYLES: Record<ToastVariant, { bar: string; icon: string; bg: string; border: string }> = {
-  success: { bar: 'bg-emerald-500', icon: 'text-emerald-400', bg: 'bg-surface-900', border: 'border-emerald-800/50' },
-  error:   { bar: 'bg-red-500',     icon: 'text-red-400',     bg: 'bg-surface-900', border: 'border-red-800/50'     },
-  warning: { bar: 'bg-amber-500',   icon: 'text-amber-400',   bg: 'bg-surface-900', border: 'border-amber-800/50'   },
-  info:    { bar: 'bg-brand-500',   icon: 'text-brand-400',   bg: 'bg-surface-900', border: 'border-brand-800/50'   },
+  success: { bar: 'bg-success', icon: 'text-success', bg: 'bg-surface-900', border: 'border-success/40' },
+  error:   { bar: 'bg-danger',     icon: 'text-danger',     bg: 'bg-surface-900', border: 'border-danger/40'     },
+  warning: { bar: 'bg-warning',   icon: 'text-warning',   bg: 'bg-surface-900', border: 'border-warning/40'   },
+  info:    { bar: 'bg-accent-emphasis',   icon: 'text-accent',   bg: 'bg-surface-900', border: 'border-accent/40'   },
 }
 
 const VARIANT_ICONS: Record<ToastVariant, React.ElementType> = {
@@ -36,11 +36,11 @@ function ToastItem({ toast }: { toast: Toast }) {
 
       <Icon size={16} className={`${styles.icon} shrink-0 mt-0.5`} />
 
-      <p className="flex-1 text-base text-gray-200 leading-snug">{toast.message}</p>
+      <p className="flex-1 text-base text-fg leading-snug">{toast.message}</p>
 
       <button
         onClick={() => dismiss(toast.id)}
-        className="shrink-0 text-fg-subtle hover:text-gray-300 transition-colors"
+        className="shrink-0 text-fg-subtle hover:text-fg transition-colors"
         aria-label={t('common.dismiss', { defaultValue: 'Dismiss' })}
       >
         <X size={14} />

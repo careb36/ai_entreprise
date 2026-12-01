@@ -9,8 +9,8 @@ function Commits({ commits, truncated }: { commits: OwnerActionCommit[]; truncat
   const { t } = useTranslation()
   return (
     <section className="space-y-1">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">{t('ownerActions.repo.commits', { count: commits.length })}</h3>
-      <ul className="max-h-40 space-y-0.5 overflow-y-auto font-mono text-xs text-gray-200">
+      <h3 className="text-xs font-semibold text-fg-muted">{t('ownerActions.repo.commits', { count: commits.length })}</h3>
+      <ul className="max-h-40 space-y-0.5 overflow-y-auto font-mono text-xs text-fg">
         {commits.map(c => <li key={c.sha}>{short(c.sha)} {c.subject}</li>)}
       </ul>
       {truncated && <p className="text-xs text-fg-subtle">{t('ownerActions.repo.more')}</p>}
@@ -58,20 +58,20 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
   const issue = f.issue as { number: number; title: string; url: string | null } | undefined
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-canvas/60 p-0 sm:items-center sm:p-4"
       onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose() }}
         className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-none sm:rounded-xl">
-        <h2 id={titleId} className="text-base font-semibold text-white">{t('ownerActions.confirm.title', { name })}</h2>
+        <h2 id={titleId} className="text-base font-semibold text-fg">{t('ownerActions.confirm.title', { name })}</h2>
         {preview.action === 'push_main' && (
-          <p role="alert" className="flex items-start gap-1.5 rounded border border-amber-500/40 p-2 text-base font-semibold text-amber-300">
+          <p role="alert" className="flex items-start gap-1.5 rounded border border-warning/40 p-2 text-base font-semibold text-warning">
             <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />{t('ownerActions.repo.publicWarning')}
           </p>
         )}
         <section aria-labelledby={`${titleId}-effect`} className="space-y-1">
-          <h3 id={`${titleId}-effect`} className="text-xs font-semibold uppercase tracking-wide text-gray-400">{t('ownerActions.confirm.effect')}</h3>
-          <ol className="list-decimal space-y-1 pl-5 text-base text-gray-200">
+          <h3 id={`${titleId}-effect`} className="text-xs font-semibold text-fg-muted">{t('ownerActions.confirm.effect')}</h3>
+          <ol className="list-decimal space-y-1 pl-5 text-base text-fg">
             {preview.effect.map(step => (
               <li key={step.key}>{t(`ownerActions.actions.${preview.action}.effect.${step.key}`, step.values)}</li>
             ))}
@@ -82,22 +82,22 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
         )}
         {diffstat.length > 0 && (
           <section className="space-y-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400">{t('ownerActions.repo.diffstat')}</h3>
-            <ul className="max-h-32 space-y-0.5 overflow-y-auto font-mono text-xs text-gray-300">
+            <h3 className="text-xs font-semibold text-fg-muted">{t('ownerActions.repo.diffstat')}</h3>
+            <ul className="max-h-32 space-y-0.5 overflow-y-auto font-mono text-xs text-fg">
               {diffstat.map(d => <li key={d.path}>{t('ownerActions.repo.diffLine', { path: d.path, added: d.added ?? '-', deleted: d.deleted ?? '-' })}</li>)}
             </ul>
           </section>
         )}
         {protectedPaths.length > 0 && (
           <section className="space-y-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-300">{t('ownerActions.repo.protected')}</h3>
-            <ul className="space-y-0.5 font-mono text-xs text-amber-200">
+            <h3 className="text-xs font-semibold text-warning">{t('ownerActions.repo.protected')}</h3>
+            <ul className="space-y-0.5 font-mono text-xs text-warning">
               {protectedPaths.map(m => <li key={m.path}>{m.path} ({m.pattern})</li>)}
             </ul>
           </section>
         )}
         {isClose && issue && (
-          <section className="space-y-2 text-base text-gray-200">
+          <section className="space-y-2 text-base text-fg">
             <p>
               {t('ownerActions.repo.issue')}: {issue.url ? <a href={issue.url} target="_blank" rel="noreferrer" className="underline">#{issue.number} {issue.title}</a> : `#${issue.number} ${issue.title}`}
             </p>
@@ -106,20 +106,20 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
                 ? `${t('ownerActions.repo.fix')}: ${short(f.fix_commit)} ${String(f.fix_subject ?? '')} · ${t(f.fix_on_origin ? 'ownerActions.repo.onOrigin' : 'ownerActions.repo.notOnOrigin')}`
                 : t('ownerActions.repo.noFix')}
             </p>
-            <label className="block space-y-1 text-xs text-gray-300">
+            <label className="block space-y-1 text-xs text-fg">
               <span>{t('ownerActions.repo.comment')}</span>
               <textarea className="input min-h-24 w-full font-mono text-xs" value={comment} maxLength={5000}
                 onChange={e => setComment(e.target.value)} />
             </label>
             {!f.fix_on_origin && (
-              <label className="flex items-center gap-2 text-xs text-gray-300">
+              <label className="flex items-center gap-2 text-xs text-fg">
                 <input type="checkbox" checked={override} onChange={e => setOverride(e.target.checked)} />
                 <span>{t('ownerActions.repo.override')}</span>
               </label>
             )}
             {dirty && (
               <div className="space-y-1">
-                <p className="text-xs text-amber-300">{t('ownerActions.repo.repreviewHint')}</p>
+                <p className="text-xs text-warning">{t('ownerActions.repo.repreviewHint')}</p>
                 <button type="button" className="btn-ghost btn-sm" disabled={busy || comment.trim() === ''}
                   onClick={() => onRepreview({ ...preview.params, comment, override_not_on_origin: override })}>
                   <RefreshCw size={13} aria-hidden="true" /> {t('ownerActions.repo.repreview')}
@@ -129,7 +129,7 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
           </section>
         )}
         {needsPassword && (
-          <div className="space-y-1 text-xs text-gray-300">
+          <div className="space-y-1 text-xs text-fg">
             <label htmlFor={`${titleId}-password`} className="block">{t('ownerActions.repo.stepUp')}</label>
             <input id={`${titleId}-password`} type="password" className="input w-full" autoComplete="current-password"
               value={password} onChange={e => setPassword(e.target.value)} aria-describedby={`${titleId}-password-hint`} />
@@ -137,12 +137,12 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
           </div>
         )}
         {blockers.length > 0 && (
-          <div role="status" className="space-y-1 text-xs text-amber-300">
+          <div role="status" className="space-y-1 text-xs text-warning">
             <p className="font-semibold">{t('ownerActions.repo.blockedBy')}</p>
             <ul className="list-disc pl-5">{blockers.map(b => <li key={b}>{t(`ownerActions.blockers.${b}`)}</li>)}</ul>
           </div>
         )}
-        <p className="text-xs text-gray-400">{t('ownerActions.confirm.audited')}</p>
+        <p className="text-xs text-fg-muted">{t('ownerActions.confirm.audited')}</p>
         {error && <p role="alert" className="alert-error text-xs">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost btn-sm" onClick={onClose} disabled={busy}>{t('common.cancel')}</button>
