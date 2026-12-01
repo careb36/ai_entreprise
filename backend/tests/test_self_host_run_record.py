@@ -49,27 +49,37 @@ run_record = _script(SELF_HOST / "run_record.py", "self_host_run_record")
 
 
 class FakeApi:
-    """The backend's answers for company 7, sprint 21, runs 101 and 102."""
+    """The backend's answers for company 7, sprint 21 (archived, as the list
+    route leaves it out unless asked), runs 101 and 102."""
 
     def __init__(
-        self, replies=(CONTAINER_REPLY, CONTAINER_REPLY), mode="container", states=()
+        self,
+        replies=(CONTAINER_REPLY, CONTAINER_REPLY),
+        mode="container",
+        states=(),
+        runs=None,
+        command_runs=(),
     ):
         self.replies, self.mode, self.calls = list(replies), mode, []
         self.states = list(states)  # the integration states read before "passed"
+        self.runs = runs if runs is not None else [{"id": 102}, {"id": 101}]
+        self.command_runs = list(command_runs)  # on run 101's verification
 
     def get(self, path):
         self.calls.append(path)
-        if path == "/v1/sprints?company_id=7":
-            return [
-                {"id": 20, "status": "completed"},
-                {
-                    "id": 21,
-                    "status": "completed",
-                    "integration_state": self.states.pop(0)
-                    if self.states
-                    else "passed",
-                },
-            ]
+        if path.startswith("/v1/sprints?company_id=7"):
+            sprints = [{"id": 20, "status": "completed"}]
+            if path.endswith("&include_archived=true"):
+                sprints.append(
+                    {
+                        "id": 21,
+                        "status": "completed",
+                        "integration_state": self.states.pop(0)
+                        if self.states
+                        else "passed",
+                    }
+                )
+            return sprints
         if path == "/v1/sprints/21/board":
             return {
                 "columns": {
@@ -85,15 +95,14 @@ class FakeApi:
         if path == "/v1/companies/7/sandbox":
             return {"mode": self.mode}
         if path.startswith("/v1/agent_runs?company_id=7&sprint_id=21"):
-            return {"agent_runs": [{"id": 102}, {"id": 101}]}
+            return {"agent_runs": self.runs}
         if path.startswith("/v1/agent_runs/"):
             run_id = int(path.split("/")[3])
             reply = self.replies[run_id - 101]
-            return {
-                "verifications": [
-                    {"id": run_id * 10, "evidence": {"test_run": {"sandbox": reply}}}
-                ]
-            }
+            evidence = {"test_run": {"sandbox": reply} if reply else {}}
+            if run_id == 101 and self.command_runs:
+                evidence["command_runs"] = self.command_runs
+            return {"verifications": [{"id": run_id * 10, "evidence": evidence}]}
         raise AssertionError(f"unexpected GET {path}")
 
 
@@ -341,3 +350,137 @@ def test_an_integration_still_running_at_the_timeout_is_recorded_as_not_settled(
     assert observed["sprint"]["integration_state"] == "integrating"
     assert observed["sprint"]["integration_settled"] is False
     assert clock.now == 30
+
+
+# -- PR #808 review ------------------------------------------------------------
+
+
+def _redigest(record):
+    record["digest"] = run_record.digest(record)
+    return record
+
+
+def test_an_archived_sprint_is_found():
+    """Finding 5: the list route leaves archived sprints out unless asked."""
+    api = FakeApi()
+    record = run_record.build(run_record.observe(api, 7, 21), recorded_at=WHEN)
+    assert record["sprint_id"] == 21
+    assert "/v1/sprints?company_id=7&include_archived=true" in api.calls
+
+
+def test_a_sprint_whose_runs_fill_the_apis_page_is_not_recorded(tmp_path):
+    """Finding 2: the route returns the newest 500 runs at most; a full page
+    may hide an older host run, so the recorder writes nothing (fail closed)."""
+    full = [{"id": 101 + i} for i in range(run_record.sandbox_mode.RUNS_LIMIT)]
+    with pytest.raises(run_record.sandbox_mode.Incomplete, match="at least 500"):
+        run_record.observe(FakeApi(runs=full), 7, 21)
+    args = run_record.argparse.Namespace(
+        company_id=7,
+        sprint_id=21,
+        owner_action_run=None,
+        harness_report=None,
+        out=str(tmp_path / "x.json"),
+        settle_timeout=0,
+    )
+    with pytest.raises(run_record.sandbox_mode.Incomplete):
+        run_record.cmd_record(args, FakeApi(runs=full))
+    assert not (tmp_path / "x.json").exists()
+    # One fewer than the page is the whole sprint.
+    almost = full[:-1]
+    assert len(run_record.sandbox_mode.sprint_runs(FakeApi(runs=almost), 7, 21)) == 499
+
+
+def test_a_host_command_beside_container_tests_is_not_container_mode():
+    """Finding 3: every reply counts, not the root test's or the first one."""
+    host_install = {"kind": "install", "folder": "backend", "sandbox": HOST_REPLY}
+    suite = {"kind": "suite", "folder": "backend", "sandbox": CONTAINER_REPLY}
+    api = FakeApi(command_runs=[suite, host_install])
+    record = run_record.build(run_record.observe(api, 7, 21), recorded_at=WHEN)
+
+    assert run_record.validate(record) == []
+    assert record["sandbox"]["observed"] == "mixed"
+    assert record["sandbox"]["modes"] == {"container": 3, "host": 1}
+    assert record["container_mode"] is False
+    assert [(r["source"], r["kind"], r["mode"]) for r in record["sandbox"]["runs"]] == [
+        ("test_run", None, "container"),
+        ("command_runs", "suite", "container"),
+        ("command_runs", "install", "host"),
+        ("test_run", None, "container"),
+    ]
+    assert run_record.refusal(record).startswith("not container mode")
+
+
+def test_a_forged_summary_does_not_survive_verify():
+    """Finding 4: verify computes the summary again from the recorded replies."""
+    api = FakeApi(replies=(HOST_REPLY, HOST_REPLY))
+    forged = run_record.build(run_record.observe(api, 7, 21), recorded_at=WHEN)
+    forged["sandbox"].update(
+        observed="container", container_mode=True, modes={"container": 2}
+    )
+    forged["container_mode"] = True
+    problems = run_record.validate(_redigest(forged))
+    assert any(p.startswith("sandbox.observed:") for p in problems)
+    assert any(p.startswith("sandbox.container_mode:") for p in problems)
+
+
+def test_a_container_record_without_replies_does_not_survive_verify():
+    record = run_record.build(run_record.observe(FakeApi(), 7, 21), recorded_at=WHEN)
+    record["sandbox"]["runs"] = []
+    problems = run_record.validate(_redigest(record))
+    assert any("the replies give 'not observed'" in p for p in problems)
+
+
+@pytest.mark.parametrize(
+    "change, problem",
+    [
+        (lambda r: r.update(sprint={}), "sprint.status"),
+        (
+            lambda r: r["sprint"].update(integration_settled="yes"),
+            "sprint.integration_settled",
+        ),
+        (
+            lambda r: r["sprint"]["integration"].update(commit="main"),
+            "sprint.integration.commit",
+        ),
+        (lambda r: r["sprint"].update(tasks={"done": -1}), "sprint.tasks"),
+        (
+            lambda r: r["sandbox"]["runs"][0].update(run_id=999),
+            "sandbox.runs[0].run_id",
+        ),
+        (lambda r: r["sandbox"]["runs"][0].pop("isolated"), "sandbox.runs[0].isolated"),
+        (
+            lambda r: r["sandbox"]["runs"][0].update(source="claim"),
+            "sandbox.runs[0].source",
+        ),
+        (lambda r: r["sandbox"].update(runs_looked_at=9), "sandbox.runs_looked_at"),
+        (lambda r: r["sandbox"].pop("runs"), "sandbox.runs"),
+    ],
+)
+def test_verify_checks_the_nested_fields(change, problem):
+    record = run_record.build(run_record.observe(FakeApi(), 7, 21), recorded_at=WHEN)
+    change(record)
+    problems = run_record.validate(_redigest(record))
+    assert any(p.startswith(problem) for p in problems), problems
+
+
+def test_require_container_refuses_a_sound_record_with_no_reply():
+    api = FakeApi(replies=(None, None))
+    record = run_record.build(run_record.observe(api, 7, 21), recorded_at=WHEN)
+    assert run_record.validate(record) == []
+    assert record["sandbox"]["observed"] == "not observed"
+    assert run_record.refusal(record) == (
+        "not container mode: no reply of the daemon reported a sandbox"
+    )
+
+
+def test_the_e2e_step_checks_the_recorders_exit_status_on_a_fresh_file():
+    """Finding 1: run.sh has no ``set -e`` and E2E_WORKDIR may be reused, so
+    the step deletes the last record first and checks the recorder's status."""
+    step = (REPO / "scripts/e2e/self_host_step.sh").read_text(encoding="utf-8")
+    lines = step.splitlines()
+    record_at = next(i for i, x in enumerate(lines) if 'run_record.py" record' in x)
+    assert 'rm -f "$SELF/run-record.json"' in lines[record_at - 1]
+    status_at = next(i for i, x in enumerate(lines) if x == "RECORD_STATUS=$?")
+    assert status_at == record_at + 2  # right after the (continued) command
+    assert 'test "$RECORD_STATUS" = "$RECORD_EXPECTED"' in step
+    assert "echo 0 || echo 5" in step

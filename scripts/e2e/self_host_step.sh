@@ -50,8 +50,16 @@ check "the sprint's tests ran where the daemon reported ($SANDBOX), read from it
 echo "     sandbox: $(report first "d['sandbox']['modes'], d['sandbox']['images']")"
 # The run's record (scripts/self_host/run_record.py): the ids and the sandbox
 # re-read through the API by the recorder, compared with the harness's report.
+# A reused E2E_WORKDIR keeps the last run's record: it goes first, and the
+# recorder's own exit status is checked (run.sh has no `set -e`), so a
+# recorder that failed never leaves an old record to pass the checks below.
+rm -f "$SELF/run-record.json"
 "$PY" "$REPO/scripts/self_host/run_record.py" record --api "$API" --harness-report "$SELF/first.json" \
   --settle-timeout "$TIMEOUT" --out "$SELF/run-record.json" > "$SELF/run-record.log" 2>&1
+RECORD_STATUS=$?
+RECORD_EXPECTED=$([ "$SANDBOX" = container ] && echo 0 || echo 5)  # 5: written, not container mode
+check "the recorder re-read the run and wrote its record (exit $RECORD_STATUS, expected $RECORD_EXPECTED)" \
+  test "$RECORD_STATUS" = "$RECORD_EXPECTED" -a -s "$SELF/run-record.json"
 check "the run's record re-reads the same company, sprint and mode as the harness reported, and verifies" \
   "$PY" "$REPO/scripts/self_host/run_record.py" verify "$SELF/run-record.json" $([ "$SANDBOX" = container ] && echo --require-container)
 check "and it names the sprint's agent runs, the mode the daemon reported ($SANDBOX) and the settled integration" test "$(report run-record "len(d['agent_run_ids']) > 0, d['sandbox']['observed'], d['disagreements'], d['sprint']['integration_settled']")" = "True $SANDBOX [] True"

@@ -12,16 +12,19 @@ summary (``docs/POSITIONING.md``, rules 1 and 2).
 
 - the company's sandbox setting (``GET /v1/companies/{id}/sandbox``): what was
   *asked*, configuration;
-- the sprint's status and integration state (``GET /v1/sprints``, once the
-  integration no longer reads ``integrating``, at most ``--settle-timeout``
-  seconds; ``integration_settled`` says whether it did), its
-  latest integration's status and commit (``GET /v1/sprints/{id}/integration``)
-  and how many tasks ended in each status (``GET /v1/sprints/{id}/board``;
-  counts only, never a title, which an agent wrote);
-- the sprint's agent run ids and the sandbox the daemon reported in its reply
-  to each test run (``sandbox_mode.observe``, the harness's own reader), kept
-  apart from the setting: ``container_mode`` is true only when every reply
-  reported an isolated container.
+- the sprint's status and integration state (``GET /v1/sprints``, archived
+  sprints included, once the integration no longer reads ``integrating``, at
+  most ``--settle-timeout`` seconds; ``integration_settled`` says whether it
+  did), its latest integration's status and commit
+  (``GET /v1/sprints/{id}/integration``) and how many tasks ended in each
+  status (``GET /v1/sprints/{id}/board``; counts only, never a title, which an
+  agent wrote);
+- the sprint's agent run ids, all of them or no record (a page that reaches
+  the route's limit may hide older runs: ``sandbox_mode.Incomplete``, exit 1),
+  and every sandbox the daemon reported in its replies to each run's commands
+  (``sandbox_mode.replies_of``: the root test run's and each folder command's),
+  kept apart from the setting: ``container_mode`` is true only when there is
+  at least one reply and every reply reported an isolated container.
 
 With ``--owner-action-run FILE`` (the owner action's run as
 ``GET /v1/owner_actions/self_host_container_run/runs/{id}?company_id=…``
@@ -36,13 +39,15 @@ given, and compares the same fields. The snapshot's commits come from either
 path: a path on the owner's computer names her.
 
 The record's ``digest`` is the sha256 of its canonical JSON without that
-field, computed here; ``verify`` computes it again, checks the schema, and
-with ``--require-container`` refuses a record that is not container mode or
-that disagrees with its run.
+field, computed here; ``verify`` computes it again, checks the schema down to
+each reply, computes the sandbox summary again from the recorded replies
+(never taking the stored one on its word), and with ``--require-container``
+refuses a record without replies, with a reply that is not an isolated
+container, or that disagrees with its run.
 
 Exit status of ``record``: 0 written, container mode, consistent; 5 written,
-not container mode; 6 written, with disagreements; 1 an API error (nothing
-written); 2 a usage error. Of ``verify``: 0 sound; 1 a record is not sound;
+not container mode; 6 written, with disagreements; 1 an API error or a
+sprint whose runs fill the API's page (nothing written); 2 a usage error. Of ``verify``: 0 sound; 1 a record is not sound;
 5 sound but refused by ``--require-container``.
 
 Taken from Codex cloud's practice of citing what the sandboxed run did rather
@@ -94,6 +99,26 @@ REQUIRED = {
     "disagreements": list,
     "digest": str,
 }
+# What the record keeps of each reply (``sandbox_mode.replies_of``).
+REPLY_FIELDS = (
+    "run_id",
+    "verification_id",
+    "source",
+    "kind",
+    "folder",
+    "mode",
+    "isolated",
+    "image_id",
+)
+# The sandbox summary's fields that ``verify`` computes again from the replies.
+SUMMARY_FIELDS = (
+    "observed",
+    "observed_by",
+    "container_mode",
+    "replies",
+    "modes",
+    "images",
+)
 
 
 # ----------------------------------------------------------------- observing
@@ -103,7 +128,10 @@ def _sprint(api: Any, company_id: int, sprint_id: int) -> dict[str, Any]:
     sprint = next(
         (
             s
-            for s in api.get(f"/v1/sprints?company_id={company_id}")
+            # Archived sprints too: the list leaves them out by default.
+            for s in api.get(
+                f"/v1/sprints?company_id={company_id}&include_archived=true"
+            )
             if s.get("id") == sprint_id
         ),
         None,
@@ -154,21 +182,16 @@ def observe(api: Any, company_id: int, sprint_id: int, **settle: Any) -> dict[st
             tasks[status] = tasks.get(status, 0) + 1
     latest = (api.get(f"/v1/sprints/{sprint_id}/integration") or {}).get("latest") or {}
     asked = (api.get(f"/v1/companies/{company_id}/sandbox") or {}).get("mode")
-    runs = api.get(
-        f"/v1/agent_runs?company_id={company_id}&sprint_id={sprint_id}"
-        f"&limit={sandbox_mode.RUNS_LIMIT}"
-    )["agent_runs"]
-    replies, looked_at = sandbox_mode.observe(api, company_id, sprint_id)
-    sandbox = sandbox_mode.summarize(asked, replies, looked_at)
-    sandbox["runs"] = [
-        {
-            k: r.get(k)
-            for k in ("run_id", "verification_id", "mode", "isolated", "image_id")
-        }
+    # Every run of the sprint or none: a full page raises Incomplete (fail closed).
+    runs = sandbox_mode.sprint_runs(api, company_id, sprint_id)
+    replies, looked_at = sandbox_mode.observe(api, company_id, sprint_id, runs=runs)
+    kept = [
+        {k: r.get(k) for k in REPLY_FIELDS}
         for r in sorted(
             replies, key=lambda r: (r["run_id"], r.get("verification_id") or 0)
         )
     ]
+    sandbox = sandbox_mode.summarize(asked, kept, looked_at)
     commit = latest.get("commit")
     return {
         "company_id": company_id,
@@ -330,16 +353,104 @@ def validate(record: Any) -> list[str]:
         isinstance(i, int) and not isinstance(i, bool) for i in record["agent_run_ids"]
     ):
         problems.append("agent_run_ids: not a list of integers")
-    if record["container_mode"] != (record["sandbox"].get("observed") == "container"):
-        problems.append("container_mode does not follow sandbox.observed")
+    else:
+        problems += _sprint_problems(record["sprint"])
+        problems += _sandbox_problems(record["sandbox"], record["agent_run_ids"])
+    if record["container_mode"] is not record["sandbox"].get("container_mode"):
+        problems.append("container_mode does not follow sandbox.container_mode")
     if record["digest"] != digest(record):
         problems.append("digest: does not match the record's content")
     return problems
 
 
+def _int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _str_or_none(value: Any) -> bool:
+    return value is None or isinstance(value, str)
+
+
+def _sprint_problems(sprint: dict[str, Any]) -> list[str]:
+    problems = []
+    if not isinstance(sprint.get("status"), str):
+        problems.append("sprint.status: missing or not str")
+    if not _str_or_none(sprint.get("integration_state")):
+        problems.append("sprint.integration_state: not str or null")
+    if not isinstance(sprint.get("integration_settled"), bool):
+        problems.append("sprint.integration_settled: missing or not bool")
+    integration = sprint.get("integration")
+    if not isinstance(integration, dict):
+        problems.append("sprint.integration: missing or not dict")
+    else:
+        if not (integration.get("id") is None or _int(integration.get("id"))):
+            problems.append("sprint.integration.id: not int or null")
+        if not _str_or_none(integration.get("status")):
+            problems.append("sprint.integration.status: not str or null")
+        commit = integration.get("commit")
+        if not (commit is None or (isinstance(commit, str) and SHA.match(commit))):
+            problems.append("sprint.integration.commit: not a 40-hex sha or null")
+    tasks = sprint.get("tasks")
+    if not isinstance(tasks, dict) or not all(
+        isinstance(k, str) and _int(v) and v >= 0 for k, v in tasks.items()
+    ):
+        problems.append("sprint.tasks: missing or not counts per status")
+    return problems
+
+
+def _reply_problems(i: int, reply: Any, run_ids: set[int]) -> list[str]:
+    where = f"sandbox.runs[{i}]"
+    if not isinstance(reply, dict):
+        return [f"{where}: not an object"]
+    problems = []
+    if not _int(reply.get("run_id")) or reply["run_id"] not in run_ids:
+        problems.append(f"{where}.run_id: not one of agent_run_ids")
+    if not (reply.get("verification_id") is None or _int(reply.get("verification_id"))):
+        problems.append(f"{where}.verification_id: not int or null")
+    if reply.get("source") not in ("test_run", "command_runs"):
+        problems.append(f"{where}.source: not test_run or command_runs")
+    for key in ("kind", "folder", "image_id"):
+        if not _str_or_none(reply.get(key)):
+            problems.append(f"{where}.{key}: not str or null")
+    if not isinstance(reply.get("mode"), str):
+        problems.append(f"{where}.mode: missing or not str")
+    if not isinstance(reply.get("isolated"), bool):
+        problems.append(f"{where}.isolated: missing or not bool")
+    return problems
+
+
+def _sandbox_problems(sandbox: dict[str, Any], run_ids: list[int]) -> list[str]:
+    """The replies' shape, and the summary computed again from them: a stored
+    summary is never taken on its own word."""
+    if not _str_or_none(sandbox.get("asked")):
+        return ["sandbox.asked: not str or null"]
+    replies = sandbox.get("runs")
+    if not isinstance(replies, list):
+        return ["sandbox.runs: missing or not a list"]
+    known = set(run_ids)
+    problems = [p for i, r in enumerate(replies) for p in _reply_problems(i, r, known)]
+    if sandbox.get("runs_looked_at") != len(run_ids):
+        problems.append("sandbox.runs_looked_at: not the number of agent_run_ids")
+    if problems:
+        return problems
+    again = sandbox_mode.summarize(sandbox["asked"], replies, len(run_ids))
+    return [
+        f"sandbox.{key}: {sandbox.get(key)!r}, the replies give {again[key]!r}"
+        for key in SUMMARY_FIELDS
+        if sandbox.get(key) != again[key]
+    ]
+
+
 def refusal(record: dict[str, Any]) -> str | None:
-    """Why ``--require-container`` refuses a sound record, or ``None``."""
-    if not record["container_mode"]:
+    """Why ``--require-container`` refuses a sound record, or ``None``:
+    container mode needs at least one reply, and every reply an isolated
+    container."""
+    replies = record["sandbox"]["runs"]
+    if not replies:
+        return "not container mode: no reply of the daemon reported a sandbox"
+    if not record["container_mode"] or not all(
+        r["mode"] == "container" and r["isolated"] for r in replies
+    ):
         return f"not container mode: the daemon reported {record['sandbox'].get('observed')!r}"
     if record["disagreements"]:
         return (
@@ -454,7 +565,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         return cmd_record(args, Api(args.api, os.environ.get("FABRIQUE_API_TOKEN")))
-    except (ApiError, LookupError) as exc:
+    except (ApiError, LookupError, sandbox_mode.Incomplete) as exc:
         print(f"record: {exc}", file=sys.stderr)
         return 1
 

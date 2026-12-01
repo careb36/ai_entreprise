@@ -19,13 +19,16 @@ harness *asked* the company for, which is configuration, not what ran
   run spent its budget on reworks. The stack's side, which the harness
   cannot set, is in ``README.md`` (``DELIVERY_SANDBOX=container`` on the
   backend, the daemon's stack image on its computer).
-- The ``sandbox`` step reads, for every run of the sprint, the sandbox the
-  daemon's reply to its test run reported (``evidence.test_run.sandbox``, the
-  reply ``vscode-daemon/sandbox.py`` writes and the backend records as it
-  came), and labels the run with the mode those replies show: ``container``,
-  ``host``, ``bwrap``, ``mixed``, or ``not observed`` when no reply carried a
-  sandbox. The daemon's announced abilities (``workspace.status``) say what it
-  *can* honour; they are a claim and never label a run.
+- The ``sandbox`` step reads, for every run of the sprint, every sandbox the
+  daemon reported in its replies to the run's commands (the root test run's,
+  ``evidence.test_run.sandbox``, and each folder command's on its
+  ``command_runs`` record: the reply ``vscode-daemon/sandbox.py`` writes and
+  the backend records as it came), and labels the run with the mode those
+  replies show: ``container``, ``host``, ``bwrap``, ``mixed``, or ``not
+  observed`` when no reply carried a sandbox, or when the sprint's runs fill
+  the API's page (``RUNS_LIMIT``) and older ones cannot be read. The daemon's
+  announced abilities (``workspace.status``) say what it *can* honour; they
+  are a claim and never label a run.
 - ``container_mode`` is true only when every reply reported an isolated
   container. A ``--container-mode`` run that is not exits with status 5 and
   says why; it is never called container mode.
@@ -39,6 +42,7 @@ sandboxed run did rather than what was asked of it (design only, no code).
 from __future__ import annotations
 
 import argparse
+import json
 from typing import Any
 
 NOT_OBSERVED = "not observed"
@@ -107,43 +111,21 @@ def apply(
 
 
 def applied(verification: dict[str, Any]) -> dict[str, Any] | None:
-    """The sandbox the daemon's reply to a verification's test run reported,
-    or ``None`` when it reported none (an older daemon, or nothing ran)."""
-    evidence = verification.get("evidence") or {}
-    reply = (evidence.get("test_run") or {}).get("sandbox")
-    if not isinstance(reply, dict) or not isinstance(reply.get("mode"), str):
-        # The folders' suites (a repository whose root has no suite): the
-        # test run is their summary, and each suite's reply is on its record,
-        # a suite's before an install's.
-        records = [r for r in evidence.get("command_runs") or [] if isinstance(r, dict)]
-        records.sort(key=lambda r: r.get("kind") != "test")
-        replies = [r.get("sandbox") for r in records]
-        reply = next(
-            (x for x in replies if isinstance(x, dict) and isinstance(x.get("mode"), str)),
-            None,
-        )
-    if reply is None:
-        return None
-    identity = (
-        reply.get("image_identity")
-        if isinstance(reply.get("image_identity"), dict)
-        else {}
-    )
-    return {
-        "mode": reply["mode"],
-        "isolated": reply.get("isolated") is True,
-        "forced_by_daemon": reply.get("forced_by_daemon") is True,
-        "image": reply.get("image") if reply["mode"] == "container" else None,
-        "image_id": identity.get("id"),
-    }
+    """The verification's main reply: the root test run's, else a suite's
+    before an install's, or ``None`` when no reply reported a sandbox (an
+    older daemon, or nothing ran). It names the run's tests' sandbox; the
+    run's label reads every reply (``replies_of``)."""
+    replies = replies_of(verification)
+    replies.sort(key=lambda r: (r["source"] != "test_run", r["kind"] != "test"))
+    return replies[0] if replies else None
 
 
 def summarize(
     asked: str | None, runs: list[dict[str, Any]], verified: int
 ) -> dict[str, Any]:
-    """The run's label from the daemon's replies (*runs*, one per test run
-    that reported a sandbox; *verified*, the sprint's runs looked at), kept
-    apart from *asked*, the mode the harness configured."""
+    """The run's label from the daemon's replies (*runs*, one per command
+    whose reply reported a sandbox, ``replies_of``; *verified*, the sprint's
+    runs looked at), kept apart from *asked*, the mode the harness configured."""
     modes = sorted({_mode(r) for r in runs})
     observed = NOT_OBSERVED if not modes else modes[0] if len(modes) == 1 else MIXED
     out: dict[str, Any] = {
@@ -179,19 +161,101 @@ def _mode(run: dict[str, Any]) -> str:
     )
 
 
-def observe(api: Any, cid: int, sprint_id: int) -> tuple[list[dict[str, Any]], int]:
-    """Every sandbox the daemon reported for the sprint's runs, and how many runs."""
+def _normal(reply: dict[str, Any]) -> dict[str, Any]:
+    identity = (
+        reply.get("image_identity")
+        if isinstance(reply.get("image_identity"), dict)
+        else {}
+    )
+    return {
+        "mode": reply["mode"],
+        "isolated": reply.get("isolated") is True,
+        "forced_by_daemon": reply.get("forced_by_daemon") is True,
+        "image": reply.get("image") if reply["mode"] == "container" else None,
+        "image_id": identity.get("id"),
+    }
+
+
+def _is_reply(value: Any) -> bool:
+    return isinstance(value, dict) and isinstance(value.get("mode"), str)
+
+
+def replies_of(verification: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every sandbox the daemon reported for a verification's commands: the
+    root test run's and each ``command_runs`` record's (a folder's install,
+    suite or every-delivery check, on the evidence or on its test run), each
+    with where it was read. A run is container mode only when all of them are
+    isolated containers: one command on the host ran the delivery's code on
+    the host, whatever the others did (PR #808 review)."""
+    evidence = verification.get("evidence") or {}
+    test_run = evidence.get("test_run") or {}
+    out: list[dict[str, Any]] = []
+    if _is_reply(test_run.get("sandbox")):
+        out.append(
+            {
+                "source": "test_run",
+                "kind": None,
+                "folder": None,
+                **_normal(test_run["sandbox"]),
+            }
+        )
+    records = [
+        *(evidence.get("command_runs") or []),
+        *(test_run.get("command_runs") or []),
+    ]
+    seen: set[str] = set()
+    for record in records:
+        if not isinstance(record, dict) or not _is_reply(record.get("sandbox")):
+            continue
+        key = json.dumps(record, sort_keys=True, default=str)
+        if key in seen:  # an integration copies the records onto its test run
+            continue
+        seen.add(key)
+        kind, folder = record.get("kind"), record.get("folder")
+        out.append(
+            {
+                "source": "command_runs",
+                "kind": kind if isinstance(kind, str) else None,
+                "folder": folder if isinstance(folder, str) else None,
+                **_normal(record["sandbox"]),
+            }
+        )
+    return out
+
+
+class Incomplete(RuntimeError):
+    """The sprint's agent runs filled the API's page: older runs are unread."""
+
+
+def sprint_runs(api: Any, cid: int, sprint_id: int) -> list[dict[str, Any]]:
+    """Every agent run of the sprint, or ``Incomplete``: the route returns the
+    newest ``RUNS_LIMIT`` at most, and a full page may hide an older run that
+    ran on the host, so a full page is never read as the whole sprint."""
     runs = api.get(
         f"/v1/agent_runs?company_id={cid}&sprint_id={sprint_id}&limit={RUNS_LIMIT}"
     )["agent_runs"]
+    if len(runs) >= RUNS_LIMIT:
+        raise Incomplete(
+            f"sprint {sprint_id} has at least {RUNS_LIMIT} agent runs, the API's "
+            "page: older runs cannot be read, so the sprint's sandbox is not observed"
+        )
+    return runs
+
+
+def observe(
+    api: Any, cid: int, sprint_id: int, runs: list[dict[str, Any]] | None = None
+) -> tuple[list[dict[str, Any]], int]:
+    """Every sandbox the daemon reported for the sprint's runs (*runs*, read
+    with ``sprint_runs`` when not given), and how many runs."""
+    if runs is None:
+        runs = sprint_runs(api, cid, sprint_id)
     seen = []
     for run in runs:
         verifications = api.get(
             f"/v1/agent_runs/{run['id']}/verifications?company_id={cid}"
         )["verifications"]
         for verification in verifications:
-            reply = applied(verification)
-            if reply is not None:
+            for reply in replies_of(verification):
                 seen.append(
                     {
                         "run_id": run["id"],
@@ -212,7 +276,11 @@ def step_sandbox(api, args, state, report) -> None:
             "not observed: no sprint was started, so no run reported a sandbox"
         )
     else:
-        out = summarize(asked, *observe(api, state["company_id"], sprint_id))
+        try:
+            out = summarize(asked, *observe(api, state["company_id"], sprint_id))
+        except Incomplete as exc:
+            out = summarize(asked, [], 0)
+            out["note"] = f"not observed: {exc}"
         out["sprint_id"] = sprint_id
     out["container_mode_asked"] = bool(args.container_mode)
     report["sandbox"] = out
