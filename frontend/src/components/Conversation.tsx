@@ -85,22 +85,28 @@ export function Conversation({ companyId, sprintId, taskId, live = false, commen
         )}
       </div>
 
-      {query.isLoading ? (
+      {query.isLoading && (
         <div role="status" aria-label={t('conversation.loading', { defaultValue: 'Loading the conversation…' })}>
           <SkeletonBlock className="h-16" />
         </div>
-      ) : query.isError ? (
+      )}
+      {query.isError && (
         <div role="alert" className="alert-error flex flex-wrap items-center gap-2 text-base">
           <span>{t('conversation.error', { defaultValue: 'Could not load the conversation.' })}</span>
           <button type="button" onClick={() => query.refetch()} className="underline">{t('common.retry')}</button>
         </div>
-      ) : entries.length === 0 ? (
+      )}
+      {/* While the messages load, nothing is listed: the notes are deduplicated against
+          them, so showing the notes first would show a line twice for a moment. When the
+          messages fail, the notes the task already carries stay readable under the error. */}
+      {!query.isLoading && !query.isError && entries.length === 0 && (
         <p className="text-base text-gray-400">
           {kind
             ? t('conversation.emptyKind', { defaultValue: 'No messages of this kind yet.' })
             : t('conversation.empty', { defaultValue: 'No messages yet. They appear as the roles hand work to each other.' })}
         </p>
-      ) : (
+      )}
+      {!query.isLoading && entries.length > 0 && (
         <ol className="space-y-2">
           {entries.map((entry, index) => entry.type === 'message'
             ? <MessageItem key={`m-${entry.message.id}`} message={entry.message} showTask={!perTask} />

@@ -5609,7 +5609,9 @@
   },
   "dateInput": {
     "placeholder": "mm/dd/yyyy",
-    "calendar": "Open the calendar"
+    "calendar": "Open the calendar",
+    "invalid": "Write a real date, like 11/30/2026.",
+    "outOfRange": "This date is outside the range allowed here."
   },
   "machineNames": {
     "check": {
@@ -5643,6 +5645,12 @@
       "verifier_error": "Verifier error",
       "wstg_tests": "Web security tests",
       "smoke": "Smoke test"
+    },
+    "auditAction": {
+      "agent_run_ingested": "Run recorded",
+      "agent_run_verified": "Run verified",
+      "agent_run_approved": "Run approved",
+      "agent_run_rejected": "Run rejected"
     }
   }
 }

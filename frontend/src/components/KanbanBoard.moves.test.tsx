@@ -102,9 +102,10 @@ describe('Moves on the board', () => {
     expect(notice()).toHaveTextContent('The sprint is paused: resume it to run this task.')
   })
 
-  it('says nothing for a change that is not a move to To do', () => {
+  it('says only where the card went when the answer reports no queue or reopen', () => {
     moveToTodo({})
-    expect(notice()).toBeNull()
+    // A move from the card's menu is announced like a keyboard move.
+    expect(notice()).toHaveTextContent('"Encrypt credentials" moved to To Do.')
   })
 
   it('shows the refusal of an archived sprint', () => {

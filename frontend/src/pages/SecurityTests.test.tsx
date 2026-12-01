@@ -110,14 +110,21 @@ describe('SecurityTests', () => {
     await waitFor(() => expect(within(form).getByLabelText('What it rests on')).toHaveValue(''))
   })
 
-  it('never lets a review be dated in the future', async () => {
-    vi.stubGlobal('fetch', routed())
+  it('never lets a review be dated in the future, nor submits the earlier date instead', async () => {
+    const fetch = routed()
+    vi.stubGlobal('fetch', fetch)
     renderAs('Owner')
-    const date = await screen.findByLabelText('Reviewed on')
+    const form = await screen.findByRole('form', { name: 'Record a review' })
+    fireEvent.change(within(form).getByLabelText("Reviewer's name"), { target: { value: 'A. Reviewer' } })
+    fireEvent.change(within(form).getByLabelText('What it rests on'), { target: { value: 'ticket SEC-12' } })
+    const date = within(form).getByLabelText('Reviewed on')
     const tomorrow = new Date(`${today()}T12:00:00Z`)
     tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
     fireEvent.change(date, { target: { value: tomorrow.toISOString().slice(0, 10) } })
     expect(date).toHaveAttribute('aria-invalid', 'true')
+    // The form still holds today's date; the field's own validity stops the submit.
+    fireEvent.click(within(form).getByRole('button', { name: 'Record the review' }))
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
     fireEvent.change(date, { target: { value: today() } })
     expect(date).not.toHaveAttribute('aria-invalid')
   })

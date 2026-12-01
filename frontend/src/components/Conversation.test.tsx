@@ -104,6 +104,35 @@ describe('Conversation', () => {
     expect(await screen.findByText(/No messages yet/)).toBeInTheDocument()
   })
 
+  it("keeps the task's notes readable under the error when the messages fail, and deduplicates once they load", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(response(403, { detail: 'Not a member of this company' }))
+      .mockResolvedValueOnce(response(200, { messages: MESSAGES.slice(0, 1) }))
+    vi.stubGlobal('fetch', fetch)
+    const comments = [
+      { author: 'System', text: 'Carried over from task 3 ("Sprint 1"), which was blocked.', created_at: '2026-10-18T09:00:00Z' },
+      { author: 'Dev', text: 'DELIVERED: Delivered "Login form" for review: 1 file(s) declared — src/login.py.', created_at: '2026-10-18T10:00:01Z' },
+    ]
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter><Conversation companyId={4} taskId={31} comments={comments} /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Could not load the conversation.')
+    // With no message to compare against, both notes stay readable.
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByText(/Carried over from task 3/)).toBeInTheDocument()
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    // The handoff message arrives and the comment that repeated it goes.
+    const items = await screen.findAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(screen.queryByText(/DELIVERED:/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Carried over from task 3/)).toBeInTheDocument()
+  })
+
   it("joins a task's board comments that no message says, in time order, once each", async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, { messages: MESSAGES.slice(0, 2) })))
     const comments = [

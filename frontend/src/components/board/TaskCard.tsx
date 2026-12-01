@@ -103,7 +103,9 @@ export function TaskCard({
         </Link>
         <span className="flex-shrink-0 pt-px text-xs tabular-nums text-fg-subtle">#{item.id}</span>
         <CardMenu taskId={item.id} title={item.title} status={item.status as BoardStatus} disabled={updating}
-          onMove={status => onStatusChange(item.id, status)} />
+          // Announced like a keyboard move, so the board says where the card went and gives
+          // focus back to it in its new column once the board refreshes.
+          onMove={status => onStatusChange(item.id, status, true)} />
       </div>
 
       <div className={`space-y-1.5 ${compact ? 'mt-1.5' : 'mt-2'} pl-5`}>

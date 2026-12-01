@@ -55,6 +55,28 @@ describe('DateInput', () => {
     expect(input).not.toHaveAttribute('aria-invalid')
   })
 
+  it('stops a form from submitting the previous date while the field holds no date', () => {
+    const submitted = vi.fn()
+    render(
+      <form onSubmit={event => { event.preventDefault(); submitted() }}>
+        <Harness initial="2026-11-30" onChange={vi.fn()} />
+        <button type="submit">Save</button>
+      </form>,
+    )
+    const input = screen.getByLabelText<HTMLInputElement>('Since')
+    fireEvent.change(input, { target: { value: '01/05/2027' } })
+    expect(input.validity.valid).toBe(false)
+    expect(input.validationMessage).toBe('This date is outside the range allowed here.')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(submitted).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: '13/45/2026' } })
+    expect(input.validationMessage).toBe('Write a real date, like 11/30/2026.')
+    fireEvent.change(input, { target: { value: '12/01/2026' } })
+    expect(input.validity.valid).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(submitted).toHaveBeenCalledOnce()
+  })
+
   it.each([
     ['2026-11-30', 'es', '30/11/2026'],
     ['2026-11-30', 'en', '11/30/2026'],

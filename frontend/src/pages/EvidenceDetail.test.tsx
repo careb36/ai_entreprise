@@ -15,6 +15,7 @@ import { useAppStore } from '../store/useAppStore'
 import { ApiError } from '../services/api'
 import { useRunChanges } from '../services/reviewChanges'
 import { useRunCost } from '../services/cost'
+import es from '../i18n/es.json'
 
 vi.mock('../services/reviewChanges', () => ({
   useRunChanges: vi.fn(() => ({ data: undefined, isLoading: false, isError: false })),
@@ -245,6 +246,30 @@ describe('Evidence detail', () => {
     expect(within(breadcrumb).queryByRole('link', { name: 'Run #7' })).not.toBeInTheDocument()
     expect(document.querySelector('[aria-current]')).toBeNull()
     expect(screen.queryByRole('link', { name: 'Back to evidence' })).not.toBeInTheDocument()
+  })
+
+  it('names the audit actions in the chosen language, the raw action beside, and words an unknown one by rule', async () => {
+    mockedUseAuditVerification.mockReturnValue({
+      data: {
+        interaction_id: 'agent-run:issue-27-run',
+        summary: { valid: 0, invalid: 0, unsigned: 2, legacy: 0 },
+        rows: [
+          { id: 10, action: 'agent_run_ingested', status: 'unsigned', mode: 'unsigned' },
+          { id: 12, action: 'agent_run_archived', status: 'unsigned', mode: 'unsigned' },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as never)
+    i18n.addResourceBundle('es', 'translation', es)
+    await i18n.changeLanguage('es')
+    setup()
+    expect(screen.getByText('Ejecución registrada')).toBeInTheDocument()
+    expect(screen.queryByText('Agent run ingested')).not.toBeInTheDocument()
+    expect(screen.getByText('agent_run_ingested').tagName).toBe('CODE')
+    // An action no map names yet still reads in words, never as a raw key.
+    expect(screen.getByText('Agent run archived')).toBeInTheDocument()
   })
 
   it('renders unsigned and legacy audit rows without the valid style', () => {

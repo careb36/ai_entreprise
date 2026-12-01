@@ -5609,7 +5609,9 @@
   },
   "dateInput": {
     "placeholder": "dd/mm/aaaa",
-    "calendar": "Abrir el calendario"
+    "calendar": "Abrir el calendario",
+    "invalid": "Escribe una fecha real, como 30/11/2026.",
+    "outOfRange": "Esta fecha está fuera del rango permitido aquí."
   },
   "machineNames": {
     "check": {
@@ -5643,6 +5645,12 @@
       "verifier_error": "Error del verificador",
       "wstg_tests": "Pruebas de seguridad web",
       "smoke": "Prueba de humo"
+    },
+    "auditAction": {
+      "agent_run_ingested": "Ejecución registrada",
+      "agent_run_verified": "Ejecución verificada",
+      "agent_run_approved": "Ejecución aprobada",
+      "agent_run_rejected": "Ejecución rechazada"
     }
   }
 }

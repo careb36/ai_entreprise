@@ -63,14 +63,24 @@ export function DateInput({ value, onChange, min, max, className = '', size = 'm
   const outOfRange = typed !== null && typed !== '' && ((min && typed < min) || (max && typed > max))
   const invalid = typed === null || Boolean(outOfRange)
 
+  const field = useRef<HTMLInputElement>(null)
+  const message = typed === null ? t('dateInput.invalid') : outOfRange ? t('dateInput.outOfRange') : ''
+
   // A value set from outside (a reset, the picker, another language) is shown again.
   useEffect(() => {
     setText(current => (parseDate(current, language) ?? '') === value ? current : formatDate(value, language))
   }, [value, language])
 
+  // What is typed and not a date (or out of range) never reached `onChange`, so the
+  // parent still holds the previous date: the field fails the form's own validation,
+  // and a submit is stopped instead of sending that stale date.
+  useEffect(() => {
+    field.current?.setCustomValidity(message)
+  }, [message])
+
   return (
     <span className={`relative inline-flex items-center ${className}`.trim()}>
-      <input {...rest} type="text" inputMode="numeric" autoComplete="off" value={text}
+      <input {...rest} ref={field} type="text" inputMode="numeric" autoComplete="off" value={text}
         placeholder={t('dateInput.placeholder')} aria-invalid={invalid || undefined}
         onChange={event => {
           const next = event.target.value
