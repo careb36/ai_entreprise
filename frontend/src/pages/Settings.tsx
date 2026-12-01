@@ -39,7 +39,9 @@ export default function Settings() {
           {groups.map(group => (
             <section key={group.id} aria-labelledby={`settings-group-${group.id}`}
               className={group.id === 'danger' ? 'border-t border-border pt-4' : undefined}>
-              <h2 id={`settings-group-${group.id}`} className="mb-1 px-2 text-xs font-medium text-fg-muted">{group.label}</h2>
+              {/* The danger zone's one link already says its name; its heading is for screen readers. */}
+              <h2 id={`settings-group-${group.id}`}
+                className={group.id === 'danger' ? 'sr-only' : 'mb-1 px-2 text-xs font-medium text-fg-muted'}>{group.label}</h2>
               <ul className="space-y-px">
                 {group.items.map(item => {
                   const here = item === current
