@@ -21,7 +21,7 @@ export function ClientRequestBox({ companyId }: { companyId: number }) {
   const title = t('manager.requestTitle', { defaultValue: 'What do you need?' })
 
   return (
-    <section aria-label={title} className="card space-y-2 p-4 text-sm">
+    <section aria-label={title} className="card space-y-2 p-4 text-base">
       <h2 className="font-semibold text-gray-200">{title}</h2>
       <p className="text-xs text-gray-400">
         {t('manager.requestHint', { defaultValue: 'Say it in plain words. The PO writes a draft specification from it, and approving it stays yours.' })}

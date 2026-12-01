@@ -37,7 +37,7 @@ export function CostLine({ cost }: { cost: Cost }) {
         </span>
       )}
       {cost.estimated_tokens > 0 && (
-        <span className="tabular-nums text-gray-500">
+        <span className="tabular-nums text-fg-subtle">
           {t('cost.estimatedTokens', { tokens: formatTokens(cost.estimated_tokens) })}
         </span>
       )}
@@ -51,19 +51,19 @@ export function CostCard({ cost, title, weight }: { cost: Cost; title: string; w
   const { t } = useTranslation()
   return (
     <section aria-label={title} className="card p-4 mb-4 space-y-1">
-      <h2 className="text-xs text-gray-500 uppercase tracking-wider font-semibold">{title}</h2>
+      <h2 className="text-xs text-fg-subtle uppercase tracking-wider font-semibold">{title}</h2>
       <CostLine cost={cost} />
       {cost.models.length > 0 && (
-        <p className="text-[11px] text-gray-500">
+        <p className="text-xs text-fg-subtle">
           {t('cost.models', { models: cost.models.join(', '), source: cost.price_source })}
         </p>
       )}
       {cost.estimated_tokens > 0 && (
-        <p className="text-[11px] text-gray-500">{t('cost.estimatedHint')}</p>
+        <p className="text-xs text-fg-subtle">{t('cost.estimatedHint')}</p>
       )}
       {weight && weight.calls > 0 && (
         <details className="pt-1">
-          <summary className="cursor-pointer text-[11px] text-gray-400">{t('cost.weightTitle')}</summary>
+          <summary className="cursor-pointer text-xs text-gray-400">{t('cost.weightTitle')}</summary>
           <div className="mt-1"><PromptWeightBreakdown weight={weight} /></div>
         </details>
       )}

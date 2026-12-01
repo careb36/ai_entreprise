@@ -33,19 +33,19 @@ export function LeftSidebar({
       {/* Sprint info */}
       <div className="p-3 border-b border-surface-700/60">
         <div className="flex items-center gap-2 mb-1">
-          <Hash size={12} className="text-gray-500" />
+          <Hash size={12} className="text-fg-subtle" />
           <span className="text-xs font-semibold text-gray-300 truncate">{t('glassroom.sprintLabel', { id: sprintId, defaultValue: 'Sprint #{{id}}' })}</span>
         </div>
         <div className="flex items-center gap-2">
           {scope && (
-            <span className={`flex items-center gap-1 text-[10px] font-semibold ${SCOPE_COLOR[scope] ?? 'text-gray-400'}`}>
+            <span className={`flex items-center gap-1 text-xs font-semibold ${SCOPE_COLOR[scope] ?? 'text-gray-400'}`}>
               <Layers size={9} /> {scope}
             </span>
           )}
           {status && <SprintStatusBadge status={status} integrationState={integrationState} />}
         </div>
         {status === 'paused' && (
-          <p className="mt-1.5 text-[10px] leading-snug text-amber-300/80">
+          <p className="mt-1.5 text-xs leading-snug text-amber-300/80">
             {t(`workControl.pauseKind.${pauseKind ?? (pauseReason ? 'other' : 'person')}.title`)}
           </p>
         )}
@@ -53,11 +53,11 @@ export function LeftSidebar({
 
       {/* Active agents */}
       <div className="py-2 xl:pb-24 xl:flex-1 xl:min-h-0 xl:overflow-y-auto">
-        <p className="text-[10px] font-semibold text-gray-600 uppercase tracking-wider px-3 mb-1">
+        <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider px-3 mb-1">
           {t('glassroom.agentsTitle', 'Agents')}
         </p>
         {onlineAgents.length === 0 ? (
-          <p className="text-[11px] text-gray-600 px-3 py-2 italic">{t('glassroom.waitingAgents', 'Waiting for agents…')}</p>
+          <p className="text-xs text-fg-subtle px-3 py-2 italic">{t('glassroom.waitingAgents', 'Waiting for agents…')}</p>
         ) : (
           onlineAgents.map(identity => {
             const isActive = working.has(identity.key)
@@ -67,7 +67,7 @@ export function LeftSidebar({
                 className="flex items-center gap-2 px-3 py-1.5 hover:bg-surface-800/40 transition-colors rounded"
               >
                 <AgentAvatar identity={identity} size="sm" />
-                <span className={`text-[11px] font-medium ${identity.color} flex-1 truncate`}>
+                <span className={`text-xs font-medium ${identity.color} flex-1 truncate`}>
                   {identity.label}
                 </span>
                 {isActive

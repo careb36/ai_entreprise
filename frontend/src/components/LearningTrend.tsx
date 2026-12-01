@@ -73,12 +73,12 @@ function Delta({ change, format }: { change: number; format: (value: number) => 
   const Icon = change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : Minus
   // Lower is better: a drop is good news, a rise is not. The arrow carries the
   // direction too, so the colour is never the only signal.
-  const tone = change > 0 ? 'text-red-300' : change < 0 ? 'text-emerald-300' : 'text-gray-500'
+  const tone = change > 0 ? 'text-red-300' : change < 0 ? 'text-emerald-300' : 'text-fg-subtle'
   return (
-    <p className={`flex items-center gap-1 text-[11px] ${tone}`}>
+    <p className={`flex items-center gap-1 text-xs ${tone}`}>
       <Icon size={12} aria-hidden="true" />
       <span>{sign}{format(Math.abs(change))}</span>
-      <span className="text-gray-500">{t('sprints.vsPrevious', { defaultValue: 'vs previous sprint' })}</span>
+      <span className="text-fg-subtle">{t('sprints.vsPrevious', { defaultValue: 'vs previous sprint' })}</span>
     </p>
   )
 }
@@ -96,7 +96,7 @@ function Tile({ label, points, pick, format, reference = null }: {
     <div className="card flex items-end justify-between gap-4 p-4">
       <div className="min-w-0">
         <p className="text-xs text-gray-400">{label}</p>
-        <p className="mt-1 text-2xl font-semibold text-white">{format(pick(latest))}</p>
+        <p className="mt-1 text-xl font-semibold text-white">{format(pick(latest))}</p>
         {previous && <Delta change={pick(latest) - pick(previous)} format={format} />}
         <BenchReferenceLine reference={reference} format={format} />
       </div>
@@ -114,10 +114,10 @@ function SecondAttemptsCard({ sprints }: { sprints: SprintSummary[] }) {
   return (
     <div className="card space-y-1 p-4">
       <p className="text-xs text-gray-400">{t('sprints.secondAttempts', { defaultValue: 'Second attempts that got done' })}</p>
-      <p className="text-2xl font-semibold text-white">
+      <p className="text-xl font-semibold text-white">
         {t('sprints.ofTotal', { done: tally.done, total: tally.total, defaultValue: '{{done}} of {{total}}' })}
       </p>
-      <p className="text-[11px] text-gray-500">
+      <p className="text-xs text-fg-subtle">
         {t('sprints.secondAttemptsSplit', {
           briefedDone: tally.briefed_done,
           briefed: tally.briefed,
@@ -141,10 +141,10 @@ function AdviceCard({ tally, title, split }: {
   return (
     <div className="card space-y-1 p-4">
       <p className="text-xs text-gray-400">{title}</p>
-      <p className="text-2xl font-semibold text-white">
+      <p className="text-xl font-semibold text-white">
         {t('sprints.ofTotal', { done: tally.advised.done, total: tally.advised.total, defaultValue: '{{done}} of {{total}}' })}
       </p>
-      <p className="text-[11px] text-gray-500">
+      <p className="text-xs text-fg-subtle">
         {split({
           rework: formatRework(reworkPerTask(tally.advised)),
           done: tally.unadvised.done,
@@ -167,8 +167,8 @@ export function LearningTrend({ sprints, benchCards }: { sprints: SprintSummary[
   return (
     <section aria-label={title} className="space-y-2">
       <div>
-        <h2 className="text-sm font-semibold text-white">{title}</h2>
-        <p className="text-xs text-gray-500">
+        <h2 className="text-base font-semibold text-white">{title}</h2>
+        <p className="text-xs text-fg-subtle">
           {t('sprints.learningHint', { defaultValue: 'Per closed sprint, oldest to newest. These are the numbers that keep or revert a procedure; lower is better.' })}
         </p>
       </div>

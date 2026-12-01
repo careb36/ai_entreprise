@@ -51,7 +51,7 @@ export function Conversation({ companyId, sprintId, taskId, live = false }: {
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
           <h2 id={perTask ? 'task-conversation-title' : 'conversation-title'}
-            className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-100">
+            className="flex items-center gap-1.5 text-sm font-semibold text-gray-100">
             <MessagesSquare size={13} aria-hidden="true" /> {t('conversation.title', { defaultValue: 'Conversation' })}
           </h2>
           <p className="text-xs text-gray-400">
@@ -76,12 +76,12 @@ export function Conversation({ companyId, sprintId, taskId, live = false }: {
           <SkeletonBlock className="h-16" />
         </div>
       ) : query.isError ? (
-        <div role="alert" className="alert-error flex flex-wrap items-center gap-2 text-sm">
+        <div role="alert" className="alert-error flex flex-wrap items-center gap-2 text-base">
           <span>{t('conversation.error', { defaultValue: 'Could not load the conversation.' })}</span>
           <button type="button" onClick={() => query.refetch()} className="underline">{t('common.retry')}</button>
         </div>
       ) : messages.length === 0 ? (
-        <p className="text-sm text-gray-400">
+        <p className="text-base text-gray-400">
           {kind
             ? t('conversation.emptyKind', { defaultValue: 'No messages of this kind yet.' })
             : t('conversation.empty', { defaultValue: 'No messages yet. They appear as the roles hand work to each other.' })}
@@ -111,7 +111,7 @@ function MessageItem({ message, showTask }: { message: AgentMessage; showTask: b
         {message.from_name !== message.from_role && <span className="text-gray-400">{message.from_role}</span>}
         <ArrowRight size={12} className="text-gray-400" aria-label={t('conversation.to', { defaultValue: 'to' })} />
         <span className="text-gray-300">{recipient}</span>
-        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${KIND_STYLES[message.kind] ?? KIND_STYLES.handoff}`}>
+        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${KIND_STYLES[message.kind] ?? KIND_STYLES.handoff}`}>
           {t(`conversation.kinds.${message.kind}`, { defaultValue: message.kind })}
         </span>
         {message.created_at && (
@@ -126,7 +126,7 @@ function MessageItem({ message, showTask }: { message: AgentMessage; showTask: b
           {message.task_title}
         </Link>
       )}
-      <MarkdownText text={body} className="text-sm text-gray-200" />
+      <MarkdownText text={body} className="text-base text-gray-200" />
       {long && (
         <button type="button" onClick={() => setExpanded(value => !value)} className="mt-1 text-xs text-gray-400 underline">
           {expanded ? t('conversation.showLess', { defaultValue: 'Show less' }) : t('conversation.showMore', { defaultValue: 'Show more' })}

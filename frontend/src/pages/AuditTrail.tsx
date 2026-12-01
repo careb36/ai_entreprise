@@ -43,7 +43,7 @@ export default function AuditTrail() {
         <div className="space-y-3 p-3" aria-live="polite">
           {!verify.data && !verify.isError && !verify.isPending && <p className="text-xs text-gray-400">{t('auditTrail.verifyHint')}</p>}
           {verify.isPending && <p role="status" className="text-xs text-gray-400">{t('auditTrail.verifying')}</p>}
-          {verify.isError && <p role="alert" className="alert-error text-sm">{t('auditTrail.verifyError', { message: errorDetail(verify.error) })}</p>}
+          {verify.isError && <p role="alert" className="alert-error text-base">{t('auditTrail.verifyError', { message: errorDetail(verify.error) })}</p>}
           {verify.data && <ChainReport report={verify.data} canManage={canManage} />}
         </div>
       </Panel>
@@ -59,7 +59,7 @@ function ChainReport({ report, canManage }: { report: AuditChainReport; canManag
 
   return (
     <div className="space-y-3">
-      <p className="flex flex-wrap items-center gap-2 text-[13px]">
+      <p className="flex flex-wrap items-center gap-2 text-sm">
         <StatusBadge icon={look.icon} tone={look.tone} label={t(`auditTrail.status.${report.status}`)} />
         <span className="text-gray-300">{t(`auditTrail.statusText.${report.status}`)}</span>
       </p>
@@ -74,7 +74,7 @@ function ChainReport({ report, canManage }: { report: AuditChainReport; canManag
         </div>
         <div className="bg-surface-900 px-3 py-2">
           <dt className="text-meta">{t('auditTrail.mode')}</dt>
-          <dd className="mt-0.5 text-[13px] text-gray-100">{report.mode ? t(`auditTrail.modes.${report.mode}`) : '—'}</dd>
+          <dd className="mt-0.5 text-sm text-gray-100">{report.mode ? t(`auditTrail.modes.${report.mode}`) : '—'}</dd>
         </div>
       </dl>
       {report.head && (
@@ -86,7 +86,7 @@ function ChainReport({ report, canManage }: { report: AuditChainReport; canManag
       )}
       {report.breaks.length > 0 && (
         <section aria-labelledby={breaksId} role="alert" className="rounded-md border border-red-700/50">
-          <h3 id={breaksId} className="flex items-center gap-2 px-3 py-2 text-[13px] font-medium text-red-300">
+          <h3 id={breaksId} className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-red-300">
             <ShieldX size={13} aria-hidden="true" />{t('auditTrail.breaksTitle')}
             <CountPill count={report.breaks.length} label={t('auditTrail.breakCount', { count: report.breaks.length })} />
           </h3>

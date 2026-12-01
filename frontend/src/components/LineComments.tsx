@@ -80,7 +80,7 @@ export function CommentThread({ comments }: { comments: ReviewComment[] }) {
   return (
     <ul className="space-y-2">
       {comments.map(comment => (
-        <li key={comment.id} className={`rounded border border-surface-700 bg-surface-800 p-2 font-sans text-sm ${comment.resolved_at ? 'opacity-60' : ''}`}>
+        <li key={comment.id} className={`rounded border border-surface-700 bg-surface-800 p-2 font-sans text-base ${comment.resolved_at ? 'opacity-60' : ''}`}>
           <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
             <span className="font-semibold text-gray-200">{comment.author_name}</span>
             {comment.source && <PlatformBadge comment={comment} />}
@@ -117,7 +117,7 @@ export function CommentForm({ path, side, line, onDone }: { path: string; side: 
       <label className="block text-xs text-gray-400">
         {t('review.comment.label', { line })}
         <textarea autoFocus value={body} onChange={event => setBody(event.target.value)} rows={3} maxLength={4000}
-          className="mt-1 w-full rounded border border-surface-700 bg-surface-900 p-2 text-sm text-gray-100" />
+          className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-gray-100" />
       </label>
       <div className="flex items-center gap-2">
         <button type="submit" disabled={add.isPending || !body.trim()} className="btn btn-primary btn-sm flex items-center gap-1.5">
@@ -126,7 +126,7 @@ export function CommentForm({ path, side, line, onDone }: { path: string; side: 
         </button>
         <button type="button" onClick={onDone} className="btn btn-ghost btn-sm">{t('common.cancel')}</button>
       </div>
-      {add.isError && <p role="alert" className="text-sm text-red-300">{errorDetail(add.error)}</p>}
+      {add.isError && <p role="alert" className="text-base text-red-300">{errorDetail(add.error)}</p>}
     </form>
   )
 }

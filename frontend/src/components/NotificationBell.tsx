@@ -21,7 +21,7 @@ export function NotificationBell({ enabled }: { enabled: boolean }) {
       <Bell size={16} aria-hidden="true" />
       {unread > 0 && (
         <span aria-hidden="true"
-          className="absolute -right-1 -top-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white tabular-nums">
+          className="absolute -right-1 -top-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-xs font-bold leading-4 text-white tabular-nums">
           {unread > 99 ? '99+' : unread}
         </span>
       )}

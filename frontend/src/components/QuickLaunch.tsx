@@ -249,7 +249,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
     <div className="rounded-xl border border-surface-700 bg-surface-900 p-4">
       <div className="flex items-center gap-2 mb-3">
         <Sparkles size={14} className="text-brand-400" />
-        <h3 className="text-sm font-semibold text-gray-200">{t('dashboard.launchSprint', { defaultValue: 'Launch Sprint' })}</h3>
+        <h3 className="text-base font-semibold text-gray-200">{t('dashboard.launchSprint', { defaultValue: 'Launch Sprint' })}</h3>
       </div>
 
       {approvedSpecifications.length > 0 && (
@@ -285,13 +285,13 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
         placeholder={specificationId !== null
           ? t('specifications.plan.goalPlaceholder', { defaultValue: 'The specification is the goal; add a note for the PO if you want.' })
           : t('dashboard.goalPlaceholder', { defaultValue: 'Describe the sprint goal…' })}
-        className="w-full bg-surface-800 border border-surface-700 rounded-lg px-3 py-2 text-sm text-gray-200 placeholder-gray-600 focus:outline-none focus:border-brand-500 resize-none mb-3 transition-colors"
+        className="w-full bg-surface-800 border border-border-strong rounded-lg px-3 py-2 text-base text-gray-200 placeholder-fg-subtle focus:outline-none focus:border-brand-500 resize-none mb-3 transition-colors"
       />
 
       <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-surface-700 bg-surface-800/60 px-3 py-2">
         <div>
           <p className="text-xs font-medium text-gray-200">{t('dashboard.autonomousTitle', { defaultValue: 'Autonomous self-improvement' })}</p>
-          <p className="text-[11px] text-gray-500">{t('dashboard.autonomousDescription', { defaultValue: 'Let the factory inspect the repo, preserve what already works, and propose the next Scrumban improvement sprint.' })}</p>
+          <p className="text-xs text-fg-subtle">{t('dashboard.autonomousDescription', { defaultValue: 'Let the factory inspect the repo, preserve what already works, and propose the next Scrumban improvement sprint.' })}</p>
         </div>
         <button
           onClick={generateAutonomousPlan}
@@ -315,14 +315,14 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
               className={`px-3 py-1.5 font-medium transition-colors ${
                 scope === s
                   ? 'bg-brand-600/20 text-brand-300 border-r border-brand-600/30 last:border-r-0'
-                  : 'text-gray-500 hover:text-gray-300 border-r border-surface-700 last:border-r-0'
+                  : 'text-fg-subtle hover:text-gray-300 border-r border-surface-700 last:border-r-0'
               }`}
             >
               {t(`dashboard.scope.${s}.short`, { defaultValue: s })}
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-gray-600 flex-1">
+        <span className="text-xs text-fg-subtle flex-1">
           {t('dashboard.scopeSummary', {
             defaultValue: '{{scope}} · up to {{count}} tasks',
             scope: t(`dashboard.scope.${scope}.label`, { defaultValue: SCOPE_META[scope].label }),
@@ -358,14 +358,14 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
         <div className="mt-3 rounded-lg border border-brand-500/20 bg-brand-950/10 p-3 space-y-3 animate-fade-in">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] uppercase tracking-[0.16em] text-brand-300/80">
+              <p className="text-xs uppercase tracking-[0.16em] text-brand-300/80">
                 {planSource === 'autonomous'
                   ? t('dashboard.autonomousPreview', { defaultValue: 'Autonomous Plan Preview' })
                   : t('dashboard.planPreview', { defaultValue: 'Plan Preview' })}
               </p>
-              <h4 className="text-sm font-semibold text-white mt-1">{plannedSprint.sprint_name}</h4>
+              <h4 className="text-base font-semibold text-white mt-1">{plannedSprint.sprint_name}</h4>
             </div>
-            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold ${SCOPE_META[plannedSprint.scope_size].bg} ${SCOPE_META[plannedSprint.scope_size].color}`}>
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-semibold ${SCOPE_META[plannedSprint.scope_size].bg} ${SCOPE_META[plannedSprint.scope_size].color}`}>
               <Layers size={10} />
               {t(`dashboard.scope.${plannedSprint.scope_size}.label`, { defaultValue: SCOPE_META[plannedSprint.scope_size].label })}
             </span>
@@ -383,7 +383,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
           {plannedSprint.objective && <ObjectiveText objective={plannedSprint.objective} />}
 
           {planSource === 'autonomous' && (
-            <p className="text-[11px] text-brand-200/80">
+            <p className="text-xs text-brand-200/80">
               {t('dashboard.autonomousPlanDescription', { defaultValue: 'This plan was generated from repository context with a preserve-and-iterate rule: improve the next bottleneck, keep healthy assets, and move in bounded Scrumban slices.' })}
             </p>
           )}
@@ -399,18 +399,18 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
                         <span className="ml-1.5 badge border bg-violet-900/40 text-violet-300 border-violet-700/40">{t('kanban.acceptanceTests')}</span>
                       )}
                     </p>
-                    <p className="text-[11px] text-gray-500 mt-1 line-clamp-4 whitespace-pre-wrap" title={task.description}>{task.description}</p>
+                    <p className="text-xs text-fg-subtle mt-1 line-clamp-4 whitespace-pre-wrap" title={task.description}>{task.description}</p>
                     {task.covers && task.covers.length > 0 && (
-                      <p className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-gray-500">
+                      <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
                         <span>{t('specifications.plan.covers', { defaultValue: 'Covers' })}</span>
                         {task.covers.map(id => (
-                          <code key={id} className="rounded bg-surface-800 px-1 py-0.5 font-mono text-[10px] text-gray-300">{id}</code>
+                          <code key={id} className="rounded bg-surface-800 px-1 py-0.5 font-mono text-xs text-gray-300">{id}</code>
                         ))}
                       </p>
                     )}
                     {task.depends_on && task.depends_on.length > 0 && (
                       // Positions in the plan: the tasks this one waits for.
-                      <p className="mt-1 text-[10px] text-gray-500">
+                      <p className="mt-1 text-xs text-fg-subtle">
                         {t('specifications.plan.after', {
                           titles: task.depends_on.map(position => plannedSprint.tasks[position]?.title ?? `#${position + 1}`).join(', '),
                           defaultValue: 'After: {{titles}}',
@@ -419,12 +419,12 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
                     )}
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-[10px] uppercase tracking-wide text-brand-300">
+                    <p className="text-xs uppercase tracking-wide text-brand-300">
                       {ROLE_DISPLAY[task.assignee]
                         ? t(`dashboard.roles.${task.assignee}.label`, { defaultValue: ROLE_DISPLAY[task.assignee].label })
                         : roleLabel(task.assignee)}
                     </p>
-                    <p className="text-[10px] text-gray-500 mt-1">
+                    <p className="text-xs text-fg-subtle mt-1">
                       {t(`dashboard.priorities.${task.priority}`, { defaultValue: PRIORITY_LABELS[task.priority] ?? task.priority })}
                     </p>
                   </div>
@@ -434,7 +434,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
           </div>
 
           {plannedSprint.uncovered && plannedSprint.uncovered.length > 0 && (
-            <p role="note" className="text-[11px] text-amber-300">
+            <p role="note" className="text-xs text-amber-300">
               {t('specifications.plan.uncovered', {
                 count: plannedSprint.uncovered.length,
                 ids: plannedSprint.uncovered.join(', '),
@@ -454,10 +454,10 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
             />
           )}
           {!teamFits && (
-            <p role="note" className="text-[11px] text-amber-300">{t('sprintTeam.replan')}</p>
+            <p role="note" className="text-xs text-amber-300">{t('sprintTeam.replan')}</p>
           )}
           {teamFits && !carriedFit && (
-            <p role="note" className="text-[11px] text-amber-300">{t('sprintTeam.carriedOffTeam')}</p>
+            <p role="note" className="text-xs text-amber-300">{t('sprintTeam.carriedOffTeam')}</p>
           )}
 
           {blockedTasks.length > 0 && (
@@ -465,11 +465,11 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
               <legend className="px-1 text-xs font-semibold text-gray-100">
                 {t('dashboard.carryOverTitle', { defaultValue: 'Bring back blocked tasks' })}
               </legend>
-              <p className="text-[11px] text-gray-500">
+              <p className="text-xs text-fg-subtle">
                 {t('dashboard.carryOverHint', { defaultValue: 'Tasks the agents gave up on. Each one you tick gets a fresh attempt in this sprint, with what blocked it; they count towards the scope.' })}
               </p>
               {record.total > 0 && (
-                <p className="text-[11px] text-gray-400">
+                <p className="text-xs text-gray-400">
                   {t('dashboard.carryOverRecord', {
                     done: record.done,
                     total: record.total,
@@ -488,7 +488,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
                     {t('dashboard.carryOverTask', { title: task.title, sprint: task.sprint_name, defaultValue: '{{title}} · {{sprint}}' })}
                     {task.triage && (
                       // The ScrumMaster's answer to the escalation: a claim for the person to weigh.
-                      <span className="block text-[11px] text-sky-200/80">
+                      <span className="block text-xs text-sky-200/80">
                         {task.triage.decision === 'retry'
                           ? t('dashboard.carryOverTriageRetry', { why: task.triage.why, defaultValue: 'ScrumMaster: another attempt. {{why}}' })
                           : t('dashboard.carryOverTriagePerson', { why: task.triage.why, defaultValue: 'ScrumMaster: leave it for a person. {{why}}' })}
@@ -498,19 +498,19 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
                 </label>
               ))}
               {plannedSprint.tasks.length + carryOver.length >= SCOPE_META[scope].limit && carryOver.length < blockedTasks.length && (
-                <p className="text-[11px] text-amber-300">{t('dashboard.carryOverFull', { defaultValue: 'The scope is full: untick a task or pick a larger scope.' })}</p>
+                <p className="text-xs text-amber-300">{t('dashboard.carryOverFull', { defaultValue: 'The scope is full: untick a task or pick a larger scope.' })}</p>
               )}
             </fieldset>
           )}
 
-          <p className="text-[11px] text-gray-500">
+          <p className="text-xs text-fg-subtle">
             {t('dashboard.reviewPlan', { defaultValue: 'Review the plan, regenerate if needed, then launch the sprint.' })}
           </p>
         </div>
       )}
 
       {error && (
-        <p className="mt-2 text-[11px] text-red-400 flex items-center gap-1">
+        <p className="mt-2 text-xs text-red-400 flex items-center gap-1">
           <AlertTriangle size={11} /> {error instanceof Error ? error.message : t('dashboard.launchFailed', { defaultValue: 'Launch failed' })}
         </p>
       )}

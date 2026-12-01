@@ -71,11 +71,11 @@ function ServerRow({ server, canManage }: { server: McpServer; canManage: boolea
   return (
     <li className="data-row space-y-2 px-3 py-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[13px] font-medium text-gray-100">{server.name}</span>
+        <span className="text-sm font-medium text-gray-100">{server.name}</span>
         <code className="chip font-mono">{server.transport}</code>
         <StatusBadge icon={look.icon} tone={look.tone} label={t(`mcp.state.${state}`)} />
       </div>
-      {target && <code className="block break-all font-mono text-[11px] text-gray-300">{target}</code>}
+      {target && <code className="block break-all font-mono text-xs text-gray-300">{target}</code>}
       {server.description && <p className="text-gray-300">{server.description}</p>}
       {server.start_refused && <p role="note" className="text-amber-300">{t('mcp.refused', { reason: server.start_refused })}</p>}
       <p className="text-gray-400">

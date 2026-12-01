@@ -28,7 +28,7 @@ function SpecificationRow({ specification }: { specification: Specification }) {
   return (
     <li className="data-row grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_7rem_auto] sm:items-center">
       <div className="min-w-0">
-        <Link to={specificationPath(specification.id)} className="block truncate rounded-sm text-[13px] font-semibold text-gray-100 hover:text-brand-300">
+        <Link to={specificationPath(specification.id)} className="block truncate rounded-sm text-sm font-semibold text-gray-100 hover:text-brand-300">
           {specification.title}
         </Link>
         <p className="text-meta mt-0.5 flex flex-wrap gap-x-2">
@@ -68,7 +68,7 @@ function AskThePO({ companyId }: { companyId: number }) {
             {draft.isPending ? t('specifications.drafting') : t('specifications.askPO')}
           </button>
           {draft.isError && (
-            <span role="alert" className="text-[13px] text-red-300">{t('specifications.draftError', { message: errorDetail(draft.error) })}</span>
+            <span role="alert" className="text-sm text-red-300">{t('specifications.draftError', { message: errorDetail(draft.error) })}</span>
           )}
         </div>
       </form>

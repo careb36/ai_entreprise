@@ -66,7 +66,7 @@ function MemberRow({ member, companyId }: { member: AccessReviewMember; companyI
   return (
     <tr className={`${TR} align-top`}>
       <td className={TD}>
-        <div className="text-[13px] text-gray-100">{member.label}</div>
+        <div className="text-sm text-gray-100">{member.label}</div>
         {member.label !== member.email && <div className="text-meta">{member.email}</div>}
       </td>
       <td className={`${TD} text-gray-300`}>{role}</td>

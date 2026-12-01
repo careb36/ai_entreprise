@@ -36,11 +36,11 @@ function ToastItem({ toast }: { toast: Toast }) {
 
       <Icon size={16} className={`${styles.icon} shrink-0 mt-0.5`} />
 
-      <p className="flex-1 text-sm text-gray-200 leading-snug">{toast.message}</p>
+      <p className="flex-1 text-base text-gray-200 leading-snug">{toast.message}</p>
 
       <button
         onClick={() => dismiss(toast.id)}
-        className="shrink-0 text-gray-500 hover:text-gray-300 transition-colors"
+        className="shrink-0 text-fg-subtle hover:text-gray-300 transition-colors"
         aria-label={t('common.dismiss', { defaultValue: 'Dismiss' })}
       >
         <X size={14} />

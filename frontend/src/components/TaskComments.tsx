@@ -38,7 +38,7 @@ export function TaskComments({ task }: { task: BacklogItem }) {
       count={comments.length > 0 ? <CountPill count={comments.length} label={t('taskComments.count', { count: comments.length })} /> : undefined}>
       {discarded && (
         <p className="flex items-center gap-1.5 border-b border-surface-700 px-3 py-2 text-xs text-gray-300">
-          <CircleX size={12} aria-hidden="true" className="text-gray-500" /> {t('taskComments.discardedNote')}
+          <CircleX size={12} aria-hidden="true" className="text-fg-subtle" /> {t('taskComments.discardedNote')}
         </p>
       )}
       {comments.length === 0 ? (
@@ -47,7 +47,7 @@ export function TaskComments({ task }: { task: BacklogItem }) {
         <ul className="data-list" aria-label={t('taskComments.listLabel')}>
           {comments.map((comment, index) => (
             <li key={`${comment.created_at}-${index}`} className="px-3 py-2">
-              <p className="whitespace-pre-wrap text-[13px] text-gray-200">{comment.text}</p>
+              <p className="whitespace-pre-wrap text-sm text-gray-200">{comment.text}</p>
               <p className="text-meta mt-0.5 tabular-nums">
                 {commentAuthor(comment, t)}
                 {comment.created_at && ` · ${comment.created_at.replace('T', ' ').slice(0, 16)}`}
@@ -69,7 +69,7 @@ export function TaskComments({ task }: { task: BacklogItem }) {
               onChange={event => setText(event.target.value)}
               rows={3}
               maxLength={4000}
-              className="input w-full text-[13px]"
+              className="input w-full text-sm"
               placeholder={t('taskComments.placeholder')}
             />
           </label>

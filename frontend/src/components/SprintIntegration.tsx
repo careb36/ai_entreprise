@@ -20,7 +20,7 @@ export function SprintIntegration({ sprintId, companyId, canReview = false, canC
 
   if (isLoading) return <div role="status" className="panel p-3 text-xs text-gray-400">{t('common.loading')}</div>
   if (isError || !data) return (
-    <div role="alert" className="alert-error items-center text-[13px]">
+    <div role="alert" className="alert-error items-center text-sm">
       {t('sprint.integrationError', { defaultValue: 'Could not load the integration plan.' })}
       <button type="button" onClick={() => refetch()} className="btn-tool ml-auto">
         <RefreshCw size={13} aria-hidden="true" />{t('common.retry')}

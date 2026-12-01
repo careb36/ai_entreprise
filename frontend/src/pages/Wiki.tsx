@@ -73,7 +73,7 @@ function PageList({ pages, selected, onSelect }: { pages: WikiPageSummary[]; sel
         if (!ofKind.length) return null
         return (
           <div key={kind}>
-            <h2 className="flex items-center justify-between px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            <h2 className="flex items-center justify-between px-2 pb-1 text-xs font-semibold uppercase tracking-wider text-gray-400">
               {t(`wiki.kindsPlural.${kind}`)}
               <CountPill count={ofKind.length} label={t('wiki.countLabel', { count: ofKind.length })} />
             </h2>
@@ -81,7 +81,7 @@ function PageList({ pages, selected, onSelect }: { pages: WikiPageSummary[]; sel
               {ofKind.map(p => (
                 <li key={p.slug}>
                   <button type="button" aria-current={p.slug === selected ? 'page' : undefined} onClick={() => onSelect(p.slug)}
-                    className={`focus-ring flex w-full flex-col items-start gap-1 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors hover:bg-surface-800 motion-reduce:transition-none ${
+                    className={`focus-ring flex w-full flex-col items-start gap-1 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-surface-800 motion-reduce:transition-none ${
                       p.slug === selected ? 'bg-surface-800 text-white ring-1 ring-inset ring-surface-700' : 'text-gray-300'}`}>
                     <span className="w-full truncate">{p.title}</span>
                     <WikiStatusBadge status={p.status} />

@@ -87,11 +87,11 @@ export default function GlassRoom({ sprintId: propSprintId }: { sprintId: string
       {connectionError && (
         <div className="mx-3 mt-2 p-2 bg-red-950/30 border border-red-800/40 rounded-lg shrink-0 flex items-center gap-2">
           <ZapOff size={12} className="text-red-400 shrink-0" />
-          <p className="text-red-400 text-[11px] flex-1">{connectionError}</p>
+          <p className="text-red-400 text-xs flex-1">{connectionError}</p>
           {propSprintId && (
             <button
               onClick={() => connect(propSprintId)}
-              className="text-[11px] text-red-300 hover:text-white font-medium shrink-0 underline underline-offset-2"
+              className="text-xs text-red-300 hover:text-white font-medium shrink-0 underline underline-offset-2"
             >
               {t('glassroom.retryConnection')}
             </button>

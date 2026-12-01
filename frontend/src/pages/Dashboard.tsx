@@ -57,7 +57,7 @@ function KpiCard({
         <Icon size={12} aria-hidden="true" className={`flex-shrink-0 ${tone.icon}`} />
         <span className="truncate">{label}</span>
       </p>
-      <p className={`mt-1 text-xl font-semibold leading-tight tabular-nums ${tone.value}`}>{value}</p>
+      <p className={`mt-1 text-lg font-semibold leading-tight tabular-nums ${tone.value}`}>{value}</p>
       {sub && <p className="text-meta mt-0.5 truncate">{sub}</p>}
     </div>
   )
@@ -102,7 +102,7 @@ function NeedsSplitAlert({ sprintId, sprintName }: { sprintId: number; sprintNam
     <div className="alert-warning items-center py-3 animate-fade-in motion-reduce:animate-none">
       <SplitSquareVertical size={16} aria-hidden="true" className="flex-shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold text-amber-200">{t('dashboard.needsSplit', { defaultValue: 'Sprint needs splitting' })}</p>
+        <p className="text-sm font-semibold text-amber-200">{t('dashboard.needsSplit', { defaultValue: 'Sprint needs splitting' })}</p>
         <p className="mt-0.5 text-xs text-amber-100/80">
           <strong className="font-medium text-amber-100">{sprintName}</strong> {t('dashboard.needsSplitDesc', { defaultValue: 'This sprint exceeded agent capacity. Split it into smaller scopes.' })}
         </p>
@@ -136,7 +136,7 @@ function AgentRow({ role, fsmState, activity }: { role: string; fsmState: string
 
   return (
     <li className="data-row flex items-center gap-2.5 py-2">
-      <div aria-hidden="true" className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white ${meta.bg}`}>
+      <div aria-hidden="true" className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-xs font-bold text-white ${meta.bg}`}>
         {ROLE_DISPLAY[role] ? t(`dashboard.roles.${role}.initials`, { defaultValue: meta.initials }) : meta.initials}
       </div>
       <div className="min-w-0 flex-1">
@@ -190,7 +190,7 @@ function SprintCard({
           ].map(({ label, count, tone }) => (
             <div key={label} className="flex flex-col-reverse rounded-md border border-surface-700 bg-surface-950/40 px-2 py-1.5 text-center">
               <dt className="text-meta">{label}</dt>
-              <dd className={`text-base font-semibold tabular-nums ${tone}`}>{count}</dd>
+              <dd className={`text-md font-semibold tabular-nums ${tone}`}>{count}</dd>
             </div>
           ))}
         </dl>
@@ -258,7 +258,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
       {/* ── Overview header ───────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="truncate text-[15px] font-semibold text-gray-100">
+          <h2 className="truncate text-base font-semibold text-gray-100">
             {companyName ? `${companyName}` : t('dashboard.title', { defaultValue: 'La Fabrique' })}
           </h2>
           <p className="mt-0.5 text-xs text-gray-400">
@@ -275,7 +275,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
       {Array.isArray(quotaData) && quotaData.some((q: any) => q.limit > 0 && (q.used / q.limit) >= 0.8) && (
         <div className="alert-warning items-center py-2.5">
           <AlertTriangle size={15} aria-hidden="true" className="flex-shrink-0" />
-          <span className="text-[13px]">{t('dashboard.quotaAlert', { defaultValue: 'Token quota is above 80% for one or more business units. Consider resetting or increasing limits.' })}</span>
+          <span className="text-sm">{t('dashboard.quotaAlert', { defaultValue: 'Token quota is above 80% for one or more business units. Consider resetting or increasing limits.' })}</span>
           <Link to="/company/quotas" className="ml-auto flex-shrink-0 text-xs text-amber-200 underline hover:text-amber-100">{t('dashboard.manageQuotas', { defaultValue: 'Manage quotas' })}</Link>
         </div>
       )}

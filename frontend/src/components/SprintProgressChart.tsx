@@ -38,7 +38,7 @@ export function SprintProgressChart({ series }: Props) {
   const verifiedLabel = t('sprintProgress.verified', { defaultValue: 'Verified' })
 
   if (points.length === 0) {
-    return <p className="text-xs text-gray-500">{t('sprintProgress.noEvents', { defaultValue: 'No task events yet.' })}</p>
+    return <p className="text-xs text-fg-subtle">{t('sprintProgress.noEvents', { defaultValue: 'No task events yet.' })}</p>
   }
 
   const max = Math.max(series.tasks, 1)
@@ -52,7 +52,7 @@ export function SprintProgressChart({ series }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-4 text-[11px] text-gray-400" aria-label={t('sprintProgress.legend', { defaultValue: 'Legend' })}>
+      <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400" aria-label={t('sprintProgress.legend', { defaultValue: 'Legend' })}>
         {lines.map(line => (
           <span key={line.key} className="flex items-center gap-1.5">
             <svg width="20" height="8" aria-hidden="true">
@@ -75,11 +75,11 @@ export function SprintProgressChart({ series }: Props) {
       >
         <line x1={PAD.left} y1={baseline} x2={WIDTH - PAD.right} y2={baseline} stroke="#334155" strokeWidth="1" />
         <line x1={PAD.left} y1={PAD.top} x2={WIDTH - PAD.right} y2={PAD.top} stroke="#1e293b" strokeWidth="1" />
-        <text x={PAD.left - 6} y={baseline} textAnchor="end" dominantBaseline="middle" className="fill-gray-500 text-[10px]">0</text>
-        <text x={PAD.left - 6} y={PAD.top} textAnchor="end" dominantBaseline="middle" className="fill-gray-500 text-[10px]">{series.tasks}</text>
-        <text x={PAD.left} y={HEIGHT - 8} className="fill-gray-500 text-[10px]">{points[0].at.slice(0, 10)}</text>
+        <text x={PAD.left - 6} y={baseline} textAnchor="end" dominantBaseline="middle" className="fill-fg-subtle text-xs">0</text>
+        <text x={PAD.left - 6} y={PAD.top} textAnchor="end" dominantBaseline="middle" className="fill-fg-subtle text-xs">{series.tasks}</text>
+        <text x={PAD.left} y={HEIGHT - 8} className="fill-fg-subtle text-xs">{points[0].at.slice(0, 10)}</text>
         {points.length > 1 && (
-          <text x={WIDTH - PAD.right} y={HEIGHT - 8} textAnchor="end" className="fill-gray-500 text-[10px]">
+          <text x={WIDTH - PAD.right} y={HEIGHT - 8} textAnchor="end" className="fill-fg-subtle text-xs">
             {points[points.length - 1].at.slice(0, 10)}
           </text>
         )}
@@ -106,7 +106,7 @@ export function SprintProgressChart({ series }: Props) {
             <text
               x={line.coords[line.coords.length - 1].x + 8}
               y={line.coords[line.coords.length - 1].y + (line.key === 'claimed' ? -6 : 10)}
-              className="fill-gray-300 text-[10px]"
+              className="fill-gray-300 text-xs"
             >
               {`${line.label} ${line.coords[line.coords.length - 1].point[line.key as 'claimed' | 'verified']}`}
             </text>
@@ -117,7 +117,7 @@ export function SprintProgressChart({ series }: Props) {
         <summary className="cursor-pointer">{t('sprintProgress.table', { defaultValue: 'Show as a table' })}</summary>
         <table className="mt-2 w-full text-left">
           <thead>
-            <tr className="text-gray-500">
+            <tr className="text-fg-subtle">
               <th className="py-1 pr-3 font-medium">{t('sprintProgress.at', { defaultValue: 'When' })}</th>
               <th className="py-1 pr-3 text-right font-medium">{claimedLabel}</th>
               <th className="py-1 pr-3 text-right font-medium">{verifiedLabel}</th>

@@ -31,7 +31,7 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   return (
     <div className="min-w-0">
       <dt className="text-meta">{label}</dt>
-      <dd className="mt-0.5 text-[13px] text-gray-100">{children}</dd>
+      <dd className="mt-0.5 text-sm text-gray-100">{children}</dd>
     </div>
   )
 }

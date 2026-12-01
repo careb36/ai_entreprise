@@ -192,7 +192,7 @@ export function MissingModuleMentions({ companyId, sprintId }: { companyId: numb
   return (
     <Panel title={t('missingModuleMentions.title')} className="border-dashed"
       count={<CountPill count={mentions} label={t('missingModuleMentions.count', { count: mentions })} />}>
-      <div className="space-y-3 p-3 text-sm">
+      <div className="space-y-3 p-3 text-base">
         <p className="flex items-start gap-1.5 text-xs text-gray-400">
           <MessageSquareQuote size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span title={data.counts_what}>{t('missingModuleMentions.claimed')}</span>

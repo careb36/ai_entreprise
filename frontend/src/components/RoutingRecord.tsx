@@ -23,12 +23,12 @@ export function RoutingRecord({ companyId }: { companyId: number }) {
   const unreported = data.rows.reduce((sum, row) => sum + row.tokens.turns_unreported, 0)
 
   return (
-    <section aria-label={title} className="card space-y-2 p-4 text-sm">
+    <section aria-label={title} className="card space-y-2 p-4 text-base">
       <h2 className="flex items-center gap-1.5 font-semibold text-white">
         <Route size={14} aria-hidden="true" />
         {title}
       </h2>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-fg-subtle">
         {t('routing.hint', {
           defaultValue: 'Closed sprints, by the difficulty each task was routed by and the model of its last delivery.',
         })}
@@ -36,7 +36,7 @@ export function RoutingRecord({ companyId }: { companyId: number }) {
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs text-gray-300">
           <caption className="sr-only">{t('routing.caption', { defaultValue: 'Tasks by difficulty and model' })}</caption>
-          <thead className="text-gray-500">
+          <thead className="text-fg-subtle">
             <tr>
               <th scope="col" className="py-1 pr-3 font-medium">{t('routing.difficulty', { defaultValue: 'Difficulty' })}</th>
               <th scope="col" className="py-1 pr-3 font-medium">{t('routing.model', { defaultValue: 'Model' })}</th>
@@ -72,7 +72,7 @@ export function RoutingRecord({ companyId }: { companyId: number }) {
       </div>
       <RoutingSplit data={data} />
       {unreported > 0 && (
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-fg-subtle">
           {t('routing.unreported', { count: unreported, defaultValue: '{{count}} turns without a reported token count, left out of the tokens.' })}
         </p>
       )}

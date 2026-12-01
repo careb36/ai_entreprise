@@ -20,14 +20,14 @@ export function CompanyStep({
   return (
   <div className="space-y-5">
     <div>
-      <h2 className="mb-1 text-base font-semibold text-gray-50">{t('companyNew.companyDetails')}</h2>
-      <p className="text-[13px] text-gray-400">{t('companyNew.companyDescription')}</p>
+      <h2 className="mb-1 text-md font-semibold text-gray-50">{t('companyNew.companyDetails')}</h2>
+      <p className="text-sm text-gray-400">{t('companyNew.companyDescription')}</p>
     </div>
 
     <div>
       <label htmlFor={`${id}-name`} className="input-label">{t('companyNew.factoryName')} *</label>
       <input id={`${id}-name`} type="text" value={companyName} onChange={e => setCompanyName(e.target.value)}
-        placeholder={t('companyNew.companyNamePlaceholder')} required className="input w-full text-base" autoFocus />
+        placeholder={t('companyNew.companyNamePlaceholder')} required className="input w-full text-md" autoFocus />
       {companyName.length > 0 && companyName.length < 2 && (
         <p className="mt-1 text-xs text-red-300">{t('companyNew.nameTooShort')}</p>
       )}

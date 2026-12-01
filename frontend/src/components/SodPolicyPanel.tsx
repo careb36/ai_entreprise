@@ -17,12 +17,12 @@ export default function SodPolicyPanel({ companyId }: { companyId: number | null
   const policy = useSodPolicy(companyId, true)
   const change = useSodPolicyChange(companyId)
 
-  if (policy.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(policy.error)}</div>
+  if (policy.isError) return <div role="alert" className="alert-error text-base">{errorDetail(policy.error)}</div>
   if (!policy.data) return null
   return (
     <Panel title={t('duties.policy.title')}>
       <div className="space-y-4 p-3">
-        {change.isError && <div role="alert" className="alert-error text-sm">{errorDetail(change.error)}</div>}
+        {change.isError && <div role="alert" className="alert-error text-base">{errorDetail(change.error)}</div>}
         <PolicyForm key={policy.data.updated_at ?? 'new'} policy={policy.data} change={change} />
         <div className="border-t border-surface-700 pt-3">
           <SoloException policy={policy.data} change={change} />
@@ -78,7 +78,7 @@ function SoloException({ policy, change }: { policy: SodPolicy; change: Change }
 
   if (policy.solo_exception) {
     return (
-      <div className="space-y-2 rounded-md border border-amber-700/50 bg-amber-950/30 p-3 text-sm">
+      <div className="space-y-2 rounded-md border border-amber-700/50 bg-amber-950/30 p-3 text-base">
         <p className="flex items-center gap-1.5 font-medium text-amber-300">
           <ShieldAlert size={14} aria-hidden="true" className="flex-shrink-0" />
           {policy.solo_in_force ? t('duties.solo.inForce') : t('duties.solo.notInForce', { count: policy.approvers })}
@@ -101,7 +101,7 @@ function SoloException({ policy, change }: { policy: SodPolicy; change: Change }
         if (reason.trim().length >= 10) change.mutate({ kind: 'grant', reason: reason.trim() }, { onSuccess: () => setReason('') })
       }}
     >
-      <h3 className="text-[13px] font-semibold text-gray-100">{t('duties.solo.title')}</h3>
+      <h3 className="text-sm font-semibold text-gray-100">{t('duties.solo.title')}</h3>
       <p className="text-xs text-gray-400">{t('duties.solo.hint')}</p>
       <label className="block">
         <span className="input-label">{t('duties.solo.reasonLabel')}</span>

@@ -1,12 +1,73 @@
-/** @type {import('tailwindcss').Config} */
+/**
+ * Every value here reads a design token of src/styles/tokens.css, so a theme
+ * is a set of CSS variables and the utilities never change with it.
+ *
+ * A colour is `color-mix()` over its variable: Tailwind 3 fills in the
+ * opacity (`bg-surface/80`) exactly as Tailwind 4 does with `@theme` colours,
+ * and the variable holds a plain colour that `@theme` can take as it is.
+ *
+ * @type {import('tailwindcss').Config}
+ */
+const color = name => `color-mix(in srgb, var(--color-${name}) calc(<alpha-value> * 100%), transparent)`
+
+// The type scale (tokens.css): six steps, never below 12px. Tailwind's own
+// sizes are replaced, not extended, so a size outside the scale does not exist.
+const fontSize = Object.fromEntries(
+  ['xs', 'sm', 'base', 'md', 'lg', 'xl'].map(step => [step, [`var(--text-${step})`, { lineHeight: `var(--text-${step}--line-height)` }]]),
+)
+
+// Tailwind's spacing keys, each a multiple of the 4px grid (--spacing).
+const spacing = Object.fromEntries([
+  ['px', '1px'],
+  ...[0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96]
+    .map(n => [String(n), n === 0 ? '0px' : `calc(var(--spacing) * ${n})`]),
+])
+
 module.exports = {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
+    fontSize,
+    spacing,
     extend: {
       colors: {
+        // Semantic roles (tokens.css).
+        canvas: { DEFAULT: color('canvas'), subtle: color('canvas-subtle') },
+        surface: {
+          DEFAULT: color('surface'),
+          raised: color('surface-raised'),
+          hover: color('surface-hover'),
+          // The older numbered names, kept working on the same roles.
+          950: color('canvas'),
+          900: color('surface'),
+          800: color('surface-raised'),
+          750: color('surface-hover'),
+          700: color('border'),
+          600: color('border-strong'),
+        },
+        border: { DEFAULT: color('border'), strong: color('border-strong') },
+        fg: {
+          DEFAULT: color('fg'),
+          muted: color('fg-muted'),
+          subtle: color('fg-subtle'),
+          'on-emphasis': color('fg-on-emphasis'),
+        },
+        accent: {
+          DEFAULT: color('accent'),
+          emphasis: color('accent-emphasis'),
+          'emphasis-hover': color('accent-emphasis-hover'),
+          subtle: color('accent-subtle'),
+        },
+        ...Object.fromEntries(['success', 'warning', 'danger', 'info', 'neutral'].map(tone => [tone, {
+          DEFAULT: color(tone),
+          subtle: color(`${tone}-subtle`),
+          emphasis: color(`${tone}-emphasis`),
+          ...(tone === 'danger' ? { 'emphasis-hover': color('danger-emphasis-hover') } : {}),
+        }])),
+        focus: color('focus-ring'),
+        // The brand ramp, for the accents that still name it.
         brand: {
           50:   '#eef2ff',
           100:  '#e0e7ff',
@@ -19,21 +80,13 @@ module.exports = {
           900:  '#312e81',
           950:  '#1e1b4b',
         },
-        surface: {
-          950: '#030712',
-          900: '#111827',
-          800: '#1f2937',
-          750: '#273344',
-          700: '#374151',
-          600: '#4b5563',
-        },
         status: {
-          success: '#22c55e',
-          online:  '#22c55e',
-          warning: '#f59e0b',
-          error:   '#ef4444',
-          info:    '#3b82f6',
-          neutral: '#6b7280',
+          success: color('success'),
+          online:  color('success'),
+          warning: color('warning'),
+          error:   color('danger'),
+          info:    color('info'),
+          neutral: color('neutral'),
         },
         priority: {
           critical: '#ef4444',
@@ -42,17 +95,29 @@ module.exports = {
           low:      '#6b7280',
         },
       },
+      // A bare `border` takes the decorative border colour, not Tailwind's gray-200.
+      borderColor: { DEFAULT: color('border') },
+      ringColor: { DEFAULT: color('focus-ring') },
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'monospace'],
+        sans: ['var(--font-sans)'],
+        mono: ['var(--font-mono)'],
       },
       boxShadow: {
-        'card':    '0 1px 3px 0 rgb(0 0 0 / 0.4), 0 1px 2px -1px rgb(0 0 0 / 0.4)',
-        'card-md': '0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.4)',
+        sm:        'var(--shadow-sm)',
+        md:        'var(--shadow-md)',
+        raised:    'var(--shadow-raised)',
+        'card':    'var(--shadow-sm)',
+        'card-md': 'var(--shadow-md)',
         'glow':    '0 0 20px -4px rgb(99 102 241 / 0.4)',
       },
       borderRadius: {
-        'card': '0.625rem',
+        xs:      'var(--radius-xs)',
+        DEFAULT: 'var(--radius-sm)',
+        sm:      'var(--radius-sm)',
+        md:      'var(--radius-md)',
+        lg:      'var(--radius-lg)',
+        xl:      'var(--radius-xl)',
+        'card':  'var(--radius-lg)',
       },
       animation: {
         'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
@@ -72,4 +137,3 @@ module.exports = {
   },
   plugins: [require('@tailwindcss/typography')],
 }
-

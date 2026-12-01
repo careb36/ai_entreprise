@@ -61,7 +61,7 @@ export const QuotaPanel: React.FC = () => {
               return (
                 <li key={unit.id ?? unit.unit} className="data-row">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-gray-100">{unit.unit}</span>
+                    <span className="text-sm font-semibold text-gray-100">{unit.unit}</span>
                     <div className="flex flex-wrap items-center gap-2">
                       {isExceeded && <StatusBadge icon={OctagonX} tone="danger" label={t('governance.quotaExceeded')} />}
                       {isWarning && !isExceeded && <StatusBadge icon={AlertTriangle} tone="warning" label={t('governance.quotaWarning')} />}
@@ -127,7 +127,7 @@ export const QuotaPanel: React.FC = () => {
                       title={t('governance.dayTokens', { date: d.date, tokens: d.tokens.toLocaleString() })}
                     />
                   </div>
-                  <span className="mt-4 origin-left rotate-[-45deg] whitespace-nowrap text-[10px] tabular-nums text-gray-400">{d.date.slice(5)}</span>
+                  <span className="mt-4 origin-left rotate-[-45deg] whitespace-nowrap text-xs tabular-nums text-gray-400">{d.date.slice(5)}</span>
                 </div>
               ))}
             </div>

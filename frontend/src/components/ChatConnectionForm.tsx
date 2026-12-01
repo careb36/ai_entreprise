@@ -79,14 +79,14 @@ export default function ChatConnectionForm({ companyId, provider, initial }: Pro
               onChange={e => set('signing_secret', e.target.value)} placeholder={secretPlaceholder(initial?.has_signing_secret)} />
           </label>
         </div>
-        <label className="flex items-center gap-2 text-[13px] text-gray-200">
+        <label className="flex items-center gap-2 text-sm text-gray-200">
           <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded accent-brand-500" checked={form.enabled} onChange={e => set('enabled', e.target.checked)} />
           {t('chat.enabled')}
         </label>
-        {save.isError && <div role="alert" className="alert-error text-sm">{t('chat.saveError', { message: errorDetail(save.error) })}</div>}
-        {test.isError && <div role="alert" className="alert-error text-sm">{errorDetail(test.error)}</div>}
+        {save.isError && <div role="alert" className="alert-error text-base">{t('chat.saveError', { message: errorDetail(save.error) })}</div>}
+        {test.isError && <div role="alert" className="alert-error text-base">{errorDetail(test.error)}</div>}
         {result && (
-          <div role="status" className={`${result.ok ? 'alert-success' : 'alert-error'} items-center text-sm`}>
+          <div role="status" className={`${result.ok ? 'alert-success' : 'alert-error'} items-center text-base`}>
             {result.ok
               ? <CircleCheck size={15} aria-hidden="true" className="flex-shrink-0" />
               : <CircleAlert size={15} aria-hidden="true" className="flex-shrink-0" />}

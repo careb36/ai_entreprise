@@ -30,13 +30,13 @@ export function ChangePassword() {
   const [problem, setProblem] = useState<'mismatch' | 'too_short' | null>(null)
 
   if (rule.isLoading) return null
-  if (rule.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(rule.error)}</div>
+  if (rule.isError) return <div role="alert" className="alert-error text-base">{errorDetail(rule.error)}</div>
   const minLength = rule.data?.minLength ?? 12
 
   if (rule.data && !rule.data.hasPassword) {
     return (
       <Panel title={t('account.password.title')}>
-        <p className="p-3 text-sm text-gray-300">{t('account.password.ssoOnly')}</p>
+        <p className="p-3 text-base text-gray-300">{t('account.password.ssoOnly')}</p>
       </Panel>
     )
   }
@@ -75,30 +75,30 @@ export function ChangePassword() {
     <Panel title={t('account.password.title')}>
       <form className="space-y-3 p-3" onSubmit={submit}>
         <p id={ids.hint} className="text-xs text-gray-400">{t('account.password.intro', { min: minLength })}</p>
-        <label htmlFor={ids.current} className="block text-sm text-gray-300">
+        <label htmlFor={ids.current} className="block text-base text-gray-300">
           {t('account.password.current')}
           <input id={ids.current} type="password" className="input mt-1 w-full" autoComplete="current-password"
             required value={current} onChange={event => edit(setCurrent)(event.target.value)} />
         </label>
-        <label htmlFor={ids.next} className="block text-sm text-gray-300">
+        <label htmlFor={ids.next} className="block text-base text-gray-300">
           {t('account.password.new')}
           <input id={ids.next} type="password" className="input mt-1 w-full" autoComplete="new-password"
             required minLength={minLength} aria-describedby={ids.hint}
             value={next} onChange={event => edit(setNext)(event.target.value)} />
         </label>
-        <label htmlFor={ids.repeat} className="block text-sm text-gray-300">
+        <label htmlFor={ids.repeat} className="block text-base text-gray-300">
           {t('account.password.repeat')}
           <input id={ids.repeat} type="password" className="input mt-1 w-full" autoComplete="new-password"
             required minLength={minLength} value={repeat} onChange={event => edit(setRepeat)(event.target.value)} />
         </label>
         {problem && (
-          <div role="alert" className="alert-error text-sm">
+          <div role="alert" className="alert-error text-base">
             {problem === 'mismatch' ? t('account.password.mismatch') : t('account.password.errors.too_short', { min: minLength })}
           </div>
         )}
-        {failure && <div role="alert" className="alert-error text-sm">{failure}</div>}
+        {failure && <div role="alert" className="alert-error text-base">{failure}</div>}
         {change.isSuccess && (
-          <p role="status" className="alert-success items-center text-sm">
+          <p role="status" className="alert-success items-center text-base">
             <CircleCheck size={15} aria-hidden="true" className="flex-shrink-0" />
             {t('account.password.changed', { count: change.data.sessions_ended })}
           </p>

@@ -33,12 +33,12 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
           <div className="min-w-0">
             {agent.name ? (
               <>
-                <p className="text-[13px] font-semibold text-gray-100">{agent.name}</p>
+                <p className="text-sm font-semibold text-gray-100">{agent.name}</p>
                 <p className="text-xs text-gray-400">{roleInfo.label} · {roleInfo.desc}</p>
               </>
             ) : (
               <>
-                <p className="text-[13px] font-semibold text-gray-100">{roleInfo.label}</p>
+                <p className="text-sm font-semibold text-gray-100">{roleInfo.label}</p>
                 <p className="text-xs text-gray-400">{roleInfo.desc}</p>
               </>
             )}
@@ -46,7 +46,7 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
         </div>
         <div className="flex items-center gap-1">
           {modelInfo && (
-            <span className={`max-w-[10rem] truncate rounded-md px-1.5 font-mono text-[11px] leading-5 ${tierMeta.color}`} title={agent.model}>
+            <span className={`max-w-[10rem] truncate rounded-md px-1.5 font-mono text-xs leading-5 ${tierMeta.color}`} title={agent.model}>
               {tierMeta.icon} {agent.model}
             </span>
           )}
@@ -113,7 +113,7 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
           )}
         </select>
         {modelInfo && (
-          <p className="mt-1 text-[11px] text-gray-400">{modelInfo.description}</p>
+          <p className="mt-1 text-xs text-gray-400">{modelInfo.description}</p>
         )}
       </div>
 

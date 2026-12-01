@@ -42,13 +42,13 @@ export default function ModelConnections({ companyId, canManage }: { companyId: 
     <Panel title={t('models.connections.title')}
       count={query.data && <CountPill count={connections.length} label={t('models.connections.count', { count: connections.length })} />}>
       <p className="px-3 pt-3 text-xs text-gray-400">{t('models.connections.subtitle')}</p>
-      {error && <div className="px-3 pt-3"><div role="alert" className="alert-error text-sm">{error}</div></div>}
+      {error && <div className="px-3 pt-3"><div role="alert" className="alert-error text-base">{error}</div></div>}
       {query.isLoading ? (
         <div role="status" className="flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
           <Loader size={13} /> {t('common.loading')}
         </div>
       ) : query.isError ? (
-        <div className="p-3"><div role="alert" className="alert-error text-sm">{errorDetail(query.error)}</div></div>
+        <div className="p-3"><div role="alert" className="alert-error text-base">{errorDetail(query.error)}</div></div>
       ) : connections.length === 0 ? (
         <EmptyState icon={Plug} title={t('models.connections.none')} />
       ) : (
@@ -57,7 +57,7 @@ export default function ModelConnections({ companyId, canManage }: { companyId: 
             <li key={row.id} className="data-row flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] font-semibold text-gray-100">{row.name}</span>
+                  <span className="text-sm font-semibold text-gray-100">{row.name}</span>
                   <span className="chip">{row.provider}</span>
                   {!row.enabled && <StatusBadge icon={CirclePower} label={t('models.connections.off')} />}
                 </div>
@@ -137,7 +137,7 @@ function NewConnectionForm({ companyId, onAdded }: { companyId: number; onAdded:
   return (
     <form aria-labelledby="new-connection" className="space-y-3 border-t border-surface-700 p-3"
       onSubmit={event => { event.preventDefault(); if (form.provider.trim()) connect.mutate() }}>
-      <h3 id="new-connection" className="text-[13px] font-semibold text-gray-100">{t('models.connections.add')}</h3>
+      <h3 id="new-connection" className="text-sm font-semibold text-gray-100">{t('models.connections.add')}</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="input-label">{t('models.connections.provider')}</span>
@@ -164,7 +164,7 @@ function NewConnectionForm({ companyId, onAdded }: { companyId: number; onAdded:
         </label>
       </div>
       <p className="text-xs text-gray-400">{t('models.connections.keyNote')}</p>
-      {error && <div role="alert" className="alert-error text-sm">{error}</div>}
+      {error && <div role="alert" className="alert-error text-base">{error}</div>}
       <button type="submit" className="btn-primary btn-sm" disabled={connect.isPending || !form.provider.trim()}>
         {t('models.connections.connect')}
       </button>

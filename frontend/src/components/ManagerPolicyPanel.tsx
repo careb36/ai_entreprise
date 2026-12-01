@@ -61,7 +61,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
 
   const ruleRow = (name: string) => (
     <li key={name}>
-      <label className="flex items-start gap-2 text-sm text-gray-300">
+      <label className="flex items-start gap-2 text-base text-gray-300">
         <input
           type="checkbox"
           className="mt-1"
@@ -71,7 +71,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
         />
         <span>
           <span className="font-medium text-gray-200">{t(`manager.policy.rules.${name}`, { defaultValue: name })}</span>
-          <span className="block text-xs text-gray-500">{catalogue[name]}</span>
+          <span className="block text-xs text-fg-subtle">{catalogue[name]}</span>
         </span>
       </label>
     </li>
@@ -80,18 +80,18 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
   return (
     <section aria-labelledby="manager-policy" className="card space-y-4 p-4">
       <div>
-        <h2 id="manager-policy" className="flex items-center gap-2 text-base font-semibold text-white">
+        <h2 id="manager-policy" className="flex items-center gap-2 text-md font-semibold text-white">
           <ShieldCheck size={16} aria-hidden="true" />
           {t('manager.policy.title', { defaultValue: 'What the Manager agent may decide alone' })}
         </h2>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-fg-subtle">
           {t('manager.policy.hint', { defaultValue: 'Every rule is off until you tick it. Each one decides from what the platform observed, never from the model; you can override any decision it takes.' })}
         </p>
       </div>
       <ul className="space-y-2">{rules.filter(name => !STRICT.has(name)).map(ruleRow)}</ul>
       <div>
-        <h3 className="text-sm font-semibold text-gray-200">{t('manager.policy.strictTitle', { defaultValue: 'Strict rules' })}</h3>
-        <p className="text-xs text-gray-500">{t('manager.policy.strictHint', { defaultValue: 'Approvals and high-risk acceptances: they read more facts and stay off unless you turn them on.' })}</p>
+        <h3 className="text-base font-semibold text-gray-200">{t('manager.policy.strictTitle', { defaultValue: 'Strict rules' })}</h3>
+        <p className="text-xs text-fg-subtle">{t('manager.policy.strictHint', { defaultValue: 'Approvals and high-risk acceptances: they read more facts and stay off unless you turn them on.' })}</p>
         <ul className="mt-2 space-y-2">{rules.filter(name => STRICT.has(name)).map(ruleRow)}</ul>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -110,7 +110,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
           </label>
         ))}
       </div>
-      <label className="flex items-center gap-2 text-sm text-gray-300">
+      <label className="flex items-center gap-2 text-base text-gray-300">
         <input
           type="checkbox"
           checked={form.publish_enabled}
@@ -119,7 +119,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
         />
         {t('manager.policy.publishEnabled', { defaultValue: 'Publishing is on: the publish rule may push branches to the remote' })}
       </label>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-fg-subtle">
         {t('manager.policy.alwaysYours', {
           decisions: policy.data.always_escalate.join(', '),
           defaultValue: 'Always yours, whatever the policy says: {{decisions}}',
@@ -159,7 +159,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
         </div>
       )}
       {stored.updated_at && (
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-fg-subtle">
           {t('manager.policy.lastSaved', {
             when: new Date(HAS_ZONE.test(stored.updated_at) ? stored.updated_at : `${stored.updated_at}Z`).toLocaleString(),
             who: stored.updated_by ?? '—',

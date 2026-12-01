@@ -33,7 +33,7 @@ export function SsoDomains({ companyId, domains }: { companyId: number | null; d
                 <li key={domain.domain} className="rounded border border-surface-700 p-3" aria-label={domain.domain}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm text-gray-100">{domain.domain}</span>
+                      <span className="font-mono text-base text-gray-100">{domain.domain}</span>
                       <StatusBadge icon={status.icon} tone={status.tone} label={t(`sso.domainCheck.status.${domain.status}`)} />
                     </div>
                     <button type="button" className="btn-tool border border-surface-700" disabled={check.isPending}
@@ -67,9 +67,9 @@ export function SsoDomains({ companyId, domains }: { companyId: number | null; d
               )
             })}
           </ul>
-          {check.isError && <div role="alert" className="alert-error text-sm">{errorDetail(check.error)}</div>}
+          {check.isError && <div role="alert" className="alert-error text-base">{errorDetail(check.error)}</div>}
           {last && (
-            <div role="status" className={`${last.outcome === 'verified' ? 'alert-success' : 'alert-error'} text-sm`}>
+            <div role="status" className={`${last.outcome === 'verified' ? 'alert-success' : 'alert-error'} text-base`}>
               <p>
                 {t(`sso.domainCheck.outcome.${last.outcome}`)}
                 {last.answer.length > 0 && ` ${t('sso.domainCheck.seen', { values: last.answer.join(' | ') })}`}

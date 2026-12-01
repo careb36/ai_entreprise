@@ -23,8 +23,8 @@ export function PermissionsStep({ autonomyLevel, permissions, updatePerm, setPer
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="mb-1 text-base font-semibold text-gray-50">{t('companyNew.infraPerms')}</h2>
-        <p className="text-[13px] text-gray-400">
+        <h2 className="mb-1 text-md font-semibold text-gray-50">{t('companyNew.infraPerms')}</h2>
+        <p className="text-sm text-gray-400">
           {t('companyNew.permissionsDescription')}
         </p>
       </div>
@@ -48,7 +48,7 @@ export function PermissionsStep({ autonomyLevel, permissions, updatePerm, setPer
       </ul>
 
       <fieldset className="space-y-2.5 rounded-lg border border-surface-700 bg-surface-950/30 p-3">
-        <legend className="px-1 text-[13px] font-semibold text-gray-100">{t('companyNew.governance')}</legend>
+        <legend className="px-1 text-sm font-semibold text-gray-100">{t('companyNew.governance')}</legend>
         {approvalToggles(t).map(({ key, label }) => {
           const Icon = APPROVAL_ICONS[key]
           return (
@@ -58,7 +58,7 @@ export function PermissionsStep({ autonomyLevel, permissions, updatePerm, setPer
                 onChange={e => setPermissions(prev => ({ ...prev, [key]: e.target.checked }))}
                 className="h-4 w-4 flex-shrink-0 rounded accent-brand-500" />
               {Icon && <Icon size={14} aria-hidden="true" className="flex-shrink-0 text-gray-400" />}
-              <span className="text-[13px] text-gray-200 group-hover:text-white">{label}</span>
+              <span className="text-sm text-gray-200 group-hover:text-white">{label}</span>
             </label>
           )
         })}

@@ -97,13 +97,13 @@ export default function Usage() {
               </button>
             </Toolbar>
           </form>
-          {exporter.isError && <div role="alert" className="alert-error text-[13px]">{errorDetail(exporter.error)}</div>}
+          {exporter.isError && <div role="alert" className="alert-error text-sm">{errorDetail(exporter.error)}</div>}
           {usage.isLoading ? (
             <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="panel flex items-center justify-center p-6">
               <Loader2 className="animate-spin text-brand-400 motion-reduce:animate-none" size={18} aria-hidden="true" />
             </div>
           ) : usage.isError ? (
-            <div role="alert" className="alert-error text-[13px]">{errorDetail(usage.error)}</div>
+            <div role="alert" className="alert-error text-sm">{errorDetail(usage.error)}</div>
           ) : usage.data ? (
             <>
               <Totals totals={usage.data.totals} locale={i18n.language} />
@@ -127,7 +127,7 @@ function Cost({ numbers, locale }: { numbers: UsageNumbers; locale: string }) {
     <span>
       {shown ?? <span className="text-gray-400">{t('usage.costUnknown')}</span>}
       {numbers.cost_unknown_turns > 0 && shown !== null && (
-        <span className="text-[11px] font-normal text-gray-400"> {t('usage.plusUnknown', { count: numbers.cost_unknown_turns })}</span>
+        <span className="text-xs font-normal text-gray-400"> {t('usage.plusUnknown', { count: numbers.cost_unknown_turns })}</span>
       )}
     </span>
   )
@@ -159,7 +159,7 @@ function rowLabel(row: UsageRow, dimension: UsageDimension, t: (key: string) => 
   return row.label ?? String(row.key)
 }
 
-const TH = 'px-3 py-2 text-[11px] font-medium text-gray-400'
+const TH = 'px-3 py-2 text-xs font-medium text-gray-400'
 const TD = 'px-3 py-2 text-right tabular-nums'
 
 function UsageTable({ report, dimension, onDimension, locale }: {
@@ -206,7 +206,7 @@ function UsageTable({ report, dimension, onDimension, locale }: {
             <tbody className="text-gray-300">
               {rows.map(row => (
                 <tr key={String(row.key)} className="border-t border-surface-700 transition-colors hover:bg-surface-800/40 motion-reduce:transition-none">
-                  <td className="px-3 py-2 text-[13px] text-gray-100">{rowLabel(row, dimension, t)}</td>
+                  <td className="px-3 py-2 text-sm text-gray-100">{rowLabel(row, dimension, t)}</td>
                   <td className={TD}>{row.tasks}</td>
                   <td className={TD}>{row.rework}</td>
                   <td className={TD}>{row.runs}</td>

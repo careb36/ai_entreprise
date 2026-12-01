@@ -33,7 +33,7 @@ export function TaskRelations({ taskId }: { taskId: number }) {
         </div>
       ) : query.isError ? (
         <div className="p-3">
-          <div role="alert" className="alert-error items-center p-3 text-[13px]">
+          <div role="alert" className="alert-error items-center p-3 text-sm">
             <span>{t('taskRelations.error')}</span>
             <button type="button" onClick={() => query.refetch()} className="btn-tool ml-auto">
               <RefreshCw size={13} aria-hidden="true" />{t('common.retry')}

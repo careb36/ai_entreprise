@@ -27,8 +27,8 @@ export function ProjectStep({ folder, discoveryResult, discoverPending, handleDi
   return (
   <div className="space-y-5">
     <div>
-      <h2 className="mb-1 text-base font-semibold text-gray-50">{t('companyNew.scanTitle')}</h2>
-      <p className="text-[13px] text-gray-400">
+      <h2 className="mb-1 text-md font-semibold text-gray-50">{t('companyNew.scanTitle')}</h2>
+      <p className="text-sm text-gray-400">
         {t('companyNew.scanDescription')}
       </p>
     </div>
@@ -45,7 +45,7 @@ export function ProjectStep({ folder, discoveryResult, discoverPending, handleDi
           onKeyDown={e => e.key === 'Enter' && handleDiscover()}
           placeholder={t(hostPlatform === 'win32' ? 'projectFolder.placeholderWindows' : 'projectFolder.placeholderUnix')}
           spellCheck={false} autoComplete="off"
-          className="input flex-1 min-w-0 font-mono text-sm" />
+          className="input flex-1 min-w-0 font-mono text-base" />
         <button ref={browseButtonRef} type="button" onClick={handleBrowse}
           className="btn-secondary flex-shrink-0">
           <FolderOpen size={14} aria-hidden="true" />{t('companyNew.browse')}
@@ -88,7 +88,7 @@ export function ProjectStep({ folder, discoveryResult, discoverPending, handleDi
       </WorkspaceDaemonHelp>
     )}
     {!inspecting && inspectError && inspectError.status !== 503 && (
-      <div role="alert" className="alert-error text-sm">
+      <div role="alert" className="alert-error text-base">
         <span className="break-all">{t('projectFolder.inspectError', { message: inspectError.message })}</span>
       </div>
     )}
@@ -102,13 +102,13 @@ export function ProjectStep({ folder, discoveryResult, discoverPending, handleDi
       </button>
     </div>
 
-    {mutationError && <div className="alert-error text-sm">{t('companyNew.discoveryError', { message: mutationError })}</div>}
+    {mutationError && <div className="alert-error text-base">{t('companyNew.discoveryError', { message: mutationError })}</div>}
 
     {discoveryResult && (
       <section aria-label={t('companyNew.stackDetected')} className="overflow-hidden rounded-lg border border-surface-700 bg-surface-950/40">
         <div className="flex items-center gap-2 border-b border-surface-700 px-3 py-2">
           <CircleCheck size={15} aria-hidden="true" className="flex-shrink-0 text-emerald-300" />
-          <span className="text-[13px] font-semibold text-gray-100">{t('companyNew.stackDetected')} — <span className="font-mono">{discoveryResult.name}</span></span>
+          <span className="text-sm font-semibold text-gray-100">{t('companyNew.stackDetected')} — <span className="font-mono">{discoveryResult.name}</span></span>
         </div>
         <dl className="grid grid-cols-2 gap-px bg-surface-700 text-xs lg:grid-cols-4">
           {[

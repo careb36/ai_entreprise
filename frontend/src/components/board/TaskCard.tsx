@@ -82,7 +82,7 @@ export function TaskCard({
         <button
           type="button"
           {...attributes} {...listeners}
-          className="-ml-1 mt-px flex-shrink-0 cursor-grab rounded p-0.5 text-gray-600 opacity-60 transition-opacity hover:text-gray-300 focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing motion-reduce:transition-none"
+          className="-ml-1 mt-px flex-shrink-0 cursor-grab rounded p-0.5 text-fg-subtle opacity-60 transition-opacity hover:text-gray-300 focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing motion-reduce:transition-none"
           aria-label={t('kanban.dragToReorder')}
         >
           <GripVertical size={14} aria-hidden="true" />
@@ -96,11 +96,11 @@ export function TaskCard({
           to={`/sprints/${sprintId}/tasks/${item.id}`}
           aria-describedby={keyboardHintId}
           aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-          className={`min-w-0 flex-1 break-words font-medium leading-snug text-gray-100 hover:text-brand-300 hover:underline ${compact ? 'text-[13px]' : 'text-sm'}`}
+          className={`min-w-0 flex-1 break-words font-medium leading-snug text-gray-100 hover:text-brand-300 hover:underline ${compact ? 'text-sm' : 'text-base'}`}
         >
           {item.title}
         </Link>
-        <span className="flex-shrink-0 pt-px text-[11px] tabular-nums text-gray-500">#{item.id}</span>
+        <span className="flex-shrink-0 pt-px text-xs tabular-nums text-fg-subtle">#{item.id}</span>
       </div>
 
       <div className={`space-y-1.5 ${compact ? 'mt-1.5' : 'mt-2'} pl-5`}>
@@ -110,13 +110,13 @@ export function TaskCard({
           <div className="flex flex-wrap items-center gap-1">
             <HoldBadge hold={hold} />
             {waitingFor > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-900/30 px-1.5 py-0.5 text-[11px] font-medium text-amber-300 ring-1 ring-inset ring-amber-700/40"
+              <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-900/30 px-1.5 py-0.5 text-xs font-medium text-amber-300 ring-1 ring-inset ring-amber-700/40"
                 role="img" aria-label={waitingLabel} title={waitingLabel}>
                 <Hourglass size={10} aria-hidden="true" />{waitingFor}
               </span>
             )}
             {item.kind === 'acceptance_tests' && (
-              <span className="rounded-md bg-violet-900/40 px-1.5 py-0.5 text-[11px] font-medium text-violet-300 ring-1 ring-inset ring-violet-700/40">
+              <span className="rounded-md bg-violet-900/40 px-1.5 py-0.5 text-xs font-medium text-violet-300 ring-1 ring-inset ring-violet-700/40">
                 {t('kanban.acceptanceTests')}
               </span>
             )}
@@ -132,7 +132,7 @@ export function TaskCard({
             {role ?? t('kanbanBoard.card.unassigned')}
           </span>
         </span>
-        <span className="ml-auto flex flex-shrink-0 items-center gap-2 text-[11px] text-gray-500">
+        <span className="ml-auto flex flex-shrink-0 items-center gap-2 text-xs text-fg-subtle">
           {updated && (
             <time dateTime={item.updated_at} title={t('kanbanBoard.card.updated', { time: updated })}>
               <span className="sr-only">{t('kanbanBoard.card.updated', { time: updated })}</span>
@@ -154,7 +154,7 @@ export function TaskCard({
           value={item.status}
           disabled={updating}
           onChange={e => onStatusChange(item.id, e.target.value as BoardStatus)}
-          className="select mt-2 h-7 w-full border-surface-700 bg-surface-900/60 py-0 text-[11px] text-gray-300 disabled:opacity-50"
+          className="select mt-2 h-7 w-full border-surface-700 bg-surface-900/60 py-0 text-xs text-gray-300 disabled:opacity-50"
           aria-label={t('kanban.changeStatus')}
         >
           {(item.status === 'discarded' ? [...MOVE_TARGETS, item.status] : MOVE_TARGETS).map(s => (
@@ -171,7 +171,7 @@ export function TaskCard({
 export function CardPreview({ item }: { item: BacklogItem }) {
   return (
     <div className="card w-64 rotate-1 border-l-[3px] border-l-brand-500 p-3 shadow-glow motion-reduce:rotate-0">
-      <p className="text-sm font-medium text-white">{item.title}</p>
+      <p className="text-base font-medium text-white">{item.title}</p>
       <div className="mt-2 flex items-center gap-1.5 text-xs text-gray-400">
         <RoleAvatar role={item.assignee} size="sm" />
         <span className="truncate">{item.assignee}</span>

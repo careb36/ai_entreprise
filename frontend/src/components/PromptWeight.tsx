@@ -14,11 +14,11 @@ import { formatTokens, useSprintCost, type PromptWeight } from '../services/cost
 export function PromptWeightBreakdown({ weight }: { weight: PromptWeight }) {
   const { t } = useTranslation()
   if (weight.calls === 0 || weight.sections.length === 0) {
-    return <p className="text-[11px] text-gray-500">{t('promptWeight.none')}</p>
+    return <p className="text-xs text-fg-subtle">{t('promptWeight.none')}</p>
   }
   return (
     <div className="space-y-1" data-testid="prompt-weight">
-      <p className="text-[11px] text-gray-500">
+      <p className="text-xs text-fg-subtle">
         {t('promptWeight.summary', {
           calls: weight.calls,
           tokens: formatTokens(weight.tokens),
@@ -29,7 +29,7 @@ export function PromptWeightBreakdown({ weight }: { weight: PromptWeight }) {
         {weight.sections.map(section => {
           const pct = Math.round(section.share * 100)
           return (
-            <li key={section.name} className="grid grid-cols-[8rem_minmax(0,1fr)_6rem] items-center gap-2 text-[11px]">
+            <li key={section.name} className="grid grid-cols-[8rem_minmax(0,1fr)_6rem] items-center gap-2 text-xs">
               <span className="truncate text-gray-300" title={section.name}>
                 {t(`promptWeight.section.${section.name}`, { defaultValue: section.name })}
               </span>
@@ -48,7 +48,7 @@ export function PromptWeightBreakdown({ weight }: { weight: PromptWeight }) {
           )
         })}
       </ul>
-      <p className="text-[11px] text-gray-500">{t('promptWeight.estimateHint')}</p>
+      <p className="text-xs text-fg-subtle">{t('promptWeight.estimateHint')}</p>
     </div>
   )
 }
@@ -62,7 +62,7 @@ export function SprintPromptWeight({ sprintId }: { sprintId: number }) {
     <div className="mt-1">
       <button
         type="button"
-        className="flex items-center gap-1 text-[11px] text-gray-400 hover:text-brand-300"
+        className="flex items-center gap-1 text-xs text-gray-400 hover:text-brand-300"
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
       >
@@ -71,8 +71,8 @@ export function SprintPromptWeight({ sprintId }: { sprintId: number }) {
       </button>
       {open && (
         <div className="mt-1">
-          {isLoading && <p className="text-[11px] text-gray-500">{t('promptWeight.loading')}</p>}
-          {isError && <p className="text-[11px] text-red-300">{t('promptWeight.error')}</p>}
+          {isLoading && <p className="text-xs text-fg-subtle">{t('promptWeight.loading')}</p>}
+          {isError && <p className="text-xs text-red-300">{t('promptWeight.error')}</p>}
           {data?.prompt_weight && <PromptWeightBreakdown weight={data.prompt_weight} />}
         </div>
       )}

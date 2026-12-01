@@ -122,7 +122,7 @@ export function DraftFields({
             type="button"
             onClick={handleGeneratePrompt}
             disabled={generatePrompt.isPending || !draft.role.trim()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-500/30 bg-brand-500/10 px-2.5 py-1 text-[11px] font-semibold text-brand-200 disabled:opacity-50 hover:bg-brand-500/20 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-500/30 bg-brand-500/10 px-2.5 py-1 text-xs font-semibold text-brand-200 disabled:opacity-50 hover:bg-brand-500/20 transition-colors"
           >
             {generatePrompt.isPending
               ? <><Loader2 size={11} className="animate-spin motion-reduce:animate-none" />{t('agentsConfig.generatingPrompt')}</>
@@ -139,7 +139,7 @@ export function DraftFields({
           placeholder={t('agentsConfig.systemPromptPlaceholder')}
         />
         {generatePrompt.isError && (
-          <p className="mt-1 text-[11px] text-red-400">{t('agentsConfig.generatePromptError')}</p>
+          <p className="mt-1 text-xs text-red-400">{t('agentsConfig.generatePromptError')}</p>
         )}
       </div>
 

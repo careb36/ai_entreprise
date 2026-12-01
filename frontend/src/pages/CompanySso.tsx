@@ -169,7 +169,7 @@ function SsoForm({ mutations, initial, redirectUri, ownerSignedIn }: FormProps) 
               </select>
             </label>
           </div>
-          <div className="space-y-2 text-[13px] text-gray-200">
+          <div className="space-y-2 text-sm text-gray-200">
             <label className="flex items-center gap-2">
               <input type="checkbox" className={check} checked={form.enabled} onChange={e => set('enabled', e.target.checked)} />
               {t('sso.enabled', { defaultValue: 'Enabled' })}
@@ -191,10 +191,10 @@ function SsoForm({ mutations, initial, redirectUri, ownerSignedIn }: FormProps) 
         </div>
       </Panel>
 
-      {save.isError && <div role="alert" className="alert-error text-sm">{t('sso.saveError', { message: errorDetail(save.error), defaultValue: 'Could not save: {{message}}' })}</div>}
-      {test.isError && <div role="alert" className="alert-error text-sm">{errorDetail(test.error)}</div>}
+      {save.isError && <div role="alert" className="alert-error text-base">{t('sso.saveError', { message: errorDetail(save.error), defaultValue: 'Could not save: {{message}}' })}</div>}
+      {test.isError && <div role="alert" className="alert-error text-base">{errorDetail(test.error)}</div>}
       {testResult && (
-        <div role="status" className={`${testResult.ok ? 'alert-success' : 'alert-error'} text-sm`}>
+        <div role="status" className={`${testResult.ok ? 'alert-success' : 'alert-error'} text-base`}>
           {testResult.ok
             ? <CircleCheck size={15} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
             : <CircleAlert size={15} aria-hidden="true" className="mt-0.5 flex-shrink-0" />}

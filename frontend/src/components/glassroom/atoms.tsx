@@ -12,7 +12,7 @@ import { formatElapsed, formatTime } from './format'
 // ── Atoms ─────────────────────────────────────────────────────────────────────
 
 export function AgentAvatar({ identity, size = 'md' }: { identity: AgentIdentity; size?: 'sm' | 'md' | 'lg' }) {
-  const dims = { sm: 'w-5 h-5 text-[9px]', md: 'w-8 h-8 text-xs', lg: 'w-10 h-10 text-sm' }[size]
+  const dims = { sm: 'w-5 h-5 text-xs', md: 'w-8 h-8 text-xs', lg: 'w-10 h-10 text-base' }[size]
   return (
     <div className={`${dims} ${identity.bg} ${identity.ring} ring-2 rounded-lg flex items-center justify-center font-bold text-white shrink-0 select-none`}>
       {identity.initials}
@@ -37,7 +37,7 @@ export function StateBadge({ state }: { state: GroupState }) {
   const { t } = useTranslation()
   const look = STATE_LOOK[state]
   return (
-    <span data-state={state} className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${look.cls}`}>
+    <span data-state={state} className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full border font-medium ${look.cls}`}>
       {look.spin && <Loader2 size={9} className="animate-spin" />}
       {(state === 'error' || state === 'blocked') && <AlertTriangle size={9} />}
       {state === 'split' && <SplitSquareVertical size={9} />}
@@ -60,7 +60,7 @@ export function CopyBtn({ text }: { text: string }) {
       className="opacity-0 group-hover/msg:opacity-100 transition-opacity p-1 rounded hover:bg-white/10"
       title={copied === false ? t('common.copyFailed') : t('glassroom.copy')}
     >
-      {copied === true ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-gray-500" />}
+      {copied === true ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-fg-subtle" />}
     </button>
   )
 }
@@ -75,13 +75,13 @@ export function PreviewCard({ preview, task }: { preview: string; task?: string 
         onClick={() => setOpen(v => !v)}
         className="flex items-center gap-1.5 w-full text-left px-3 py-1.5 hover:bg-surface-700/40 transition-colors"
       >
-        {open ? <ChevronDown size={11} className="text-gray-500" /> : <ChevronRight size={11} className="text-gray-500" />}
+        {open ? <ChevronDown size={11} className="text-fg-subtle" /> : <ChevronRight size={11} className="text-fg-subtle" />}
         <Eye size={11} className="text-brand-400" />
-        <span className="text-[11px] text-gray-400 font-medium truncate flex-1">{task || t('glassroom.viewDeliverable', { defaultValue: 'View deliverable' })}</span>
+        <span className="text-xs text-gray-400 font-medium truncate flex-1">{task || t('glassroom.viewDeliverable', { defaultValue: 'View deliverable' })}</span>
       </button>
       {open && (
         <div className="px-3 pb-2.5 pt-1 border-t border-surface-700/50">
-          <pre className="text-[11px] text-gray-300 whitespace-pre-wrap break-words font-mono leading-relaxed max-h-48 overflow-y-auto">
+          <pre className="text-xs text-gray-300 whitespace-pre-wrap break-words font-mono leading-relaxed max-h-48 overflow-y-auto">
             {preview}
           </pre>
         </div>
@@ -94,7 +94,7 @@ export function DateSeparator({ date }: { date: string }) {
   return (
     <div className="flex items-center gap-3 py-2 px-4">
       <div className="flex-1 h-px bg-surface-700/60" />
-      <span className="text-[10px] font-semibold text-gray-500 bg-surface-950 px-2.5 py-0.5 rounded-full border border-surface-700">
+      <span className="text-xs font-semibold text-fg-subtle bg-surface-950 px-2.5 py-0.5 rounded-full border border-surface-700">
         {date}
       </span>
       <div className="flex-1 h-px bg-surface-700/60" />
@@ -126,9 +126,9 @@ export function TypingIndicator({ agent }: { agent: ActiveAgent }) {
           ))}
         </span>
       ) : (
-        <Loader2 size={12} className="text-gray-500 animate-spin" />
+        <Loader2 size={12} className="text-fg-subtle animate-spin" />
       )}
-      <span className="text-[11px] text-gray-600 italic truncate">
+      <span className="text-xs text-fg-subtle italic truncate">
         {statusLabel}{elapsedMs > 0 ? ` · ${formatElapsed(elapsedMs)}` : ''}{taskTitle ? ` · ${taskTitle}` : ''}
       </span>
     </div>
@@ -141,7 +141,7 @@ export function AfterCloseSeparator() {
   return (
     <div role="separator" className="flex items-center gap-3 py-2 px-4">
       <div className="flex-1 h-px bg-amber-700/40" />
-      <span className="text-[10px] font-semibold text-amber-300/80 bg-surface-950 px-2.5 py-0.5 rounded-full border border-amber-700/40">
+      <span className="text-xs font-semibold text-amber-300/80 bg-surface-950 px-2.5 py-0.5 rounded-full border border-amber-700/40">
         {t('glassroom.afterClose')}
       </span>
       <div className="flex-1 h-px bg-amber-700/40" />
@@ -157,8 +157,8 @@ export function NeedsSplitBanner({ message }: { message: AgentMessage }) {
       <SplitSquareVertical size={15} className="text-amber-400 shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0">
         <p className="text-xs font-semibold text-amber-300">{t('glassroom.scopeExceeded', { defaultValue: 'Sprint scope exceeded' })}</p>
-        <p className="text-[11px] text-amber-200/60 mt-0.5 break-words">{message.content}</p>
-        <p className="text-[10px] text-amber-200/40 mt-0.5">{formatTime(message.timestamp)}</p>
+        <p className="text-xs text-amber-200/60 mt-0.5 break-words">{message.content}</p>
+        <p className="text-xs text-amber-200/40 mt-0.5">{formatTime(message.timestamp)}</p>
       </div>
     </div>
   )

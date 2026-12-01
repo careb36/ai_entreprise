@@ -92,7 +92,7 @@ function EventRow({ event }: { event: TaskEvent }) {
       {hasPayload && (
         <details className="pl-10">
           <summary className="cursor-pointer text-gray-400">{t('taskEvents.payload')}</summary>
-          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-950 p-2 font-mono text-[11px] text-gray-300">
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-950 p-2 font-mono text-xs text-gray-300">
             {JSON.stringify(event.payload, null, 2)}
           </pre>
         </details>

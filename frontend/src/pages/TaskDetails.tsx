@@ -300,7 +300,7 @@ export default function TaskDetails() {
             {task.description && (
               <div className="border-b border-surface-700 px-3 py-3">
                 <p className="text-meta mb-1.5 font-semibold uppercase tracking-wide">{t('generate.story')}</p>
-                <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-gray-200">{task.description}</p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-200">{task.description}</p>
               </div>
             )}
             {canManage && resolvedSprintId !== null && (
@@ -313,13 +313,13 @@ export default function TaskDetails() {
                 <dt className="text-meta mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
                   <User size={11} aria-hidden="true" /> {t('kanban.assignee')}
                 </dt>
-                <dd className="text-[13px] text-gray-100">{task.assignee || t('common.na')}</dd>
+                <dd className="text-sm text-gray-100">{task.assignee || t('common.na')}</dd>
               </div>
               <div className="px-3 py-2.5">
                 <dt className="text-meta mb-0.5 flex items-center gap-1 font-semibold uppercase tracking-wide">
                   <Clock size={11} aria-hidden="true" /> {t('support.updated')}
                 </dt>
-                <dd className="text-[13px] tabular-nums text-gray-100">{formatDate(task.updated_at)}</dd>
+                <dd className="text-sm tabular-nums text-gray-100">{formatDate(task.updated_at)}</dd>
               </div>
             </dl>
           </Panel>
@@ -336,7 +336,7 @@ export default function TaskDetails() {
               <ul className="data-list">
                 {task.comments.map((c, i) => (
                   <li key={i} className="data-row flex gap-3">
-                    <div aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-600/40 bg-brand-600/30 text-[10px] font-bold text-brand-300">
+                    <div aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand-600/40 bg-brand-600/30 text-xs font-bold text-brand-300">
                       {commentAuthor(c, t).slice(0, 1).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -90,5 +90,19 @@ describe('the views keep to the rules', () => {
     }
     const report = stale.map(([entry, allowed]) => `${entry}: allowed ${allowed}, found ${counts[entry] ?? 0}`).join('\n')
     expect(stale, `Fixed, so lower the allowlist (UPDATE_UI_RULES_BASELINE=1 npx vitest run src/uiRules.test.ts):\n${report}`).toEqual([])
+  })
+})
+
+describe('the stylesheets keep to the design tokens', () => {
+  // The patterns the lint rule forbids in TypeScript (eslint.config.mjs),
+  // read in the CSS the lint does not see.
+  const styles = join(SRC, 'styles')
+  const sheets = readdirSync(styles).filter(name => name.endsWith('.css'))
+
+  it.each(sheets)('%s uses the type scale and no failing grey', name => {
+    const css = readFileSync(join(styles, name), 'utf8')
+    expect(css.match(/(^|[^\w-])text-\[[0-9.]+(px|rem|em)\]/gm) ?? []).toEqual([])
+    expect(css.match(/(^|[^\w-])(text|placeholder|fill)-gray-(500|600|700)(?![\w-])/gm) ?? []).toEqual([])
+    expect(css.match(/font-size:\s*\d+(\.\d+)?px/g) ?? []).toEqual([])
   })
 })

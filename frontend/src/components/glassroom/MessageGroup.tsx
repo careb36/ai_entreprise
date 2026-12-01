@@ -13,7 +13,7 @@ function MessageRow({ msg }: { msg: AgentMessage }) {
   const isError = msg.type === 'error'
   return (
     <div className="group/msg flex items-start gap-2 relative hover:bg-surface-800/30 rounded px-1 -mx-1 py-0.5 transition-colors">
-      <span className="opacity-0 group-hover/msg:opacity-100 text-[10px] text-gray-600 min-w-[3rem] text-right pt-0.5 transition-opacity select-none shrink-0">
+      <span className="opacity-0 group-hover/msg:opacity-100 text-xs text-fg-subtle min-w-[3rem] text-right pt-0.5 transition-opacity select-none shrink-0">
         {formatTime(msg.timestamp)}
       </span>
       <div className="flex-1 min-w-0">
@@ -43,22 +43,22 @@ export function SlackMessageGroup({ group, sprintId, activeAgents = [] }: {
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-          <span className={`font-bold text-[13px] ${identity.color}`}>{identity.label}</span>
+          <span className={`font-bold text-sm ${identity.color}`}>{identity.label}</span>
           {state && <StateBadge state={state} />}
           {firstMsg.task && firstMsg.taskId !== undefined && sprintId ? (
             <Link
               to={taskPath(sprintId, firstMsg.taskId)}
-              className="text-[11px] text-gray-400 truncate max-w-[180px] hover:text-brand-300 hover:underline"
+              className="text-xs text-gray-400 truncate max-w-[180px] hover:text-brand-300 hover:underline"
               title={firstMsg.task}
             >
               {firstMsg.task}
             </Link>
           ) : firstMsg.task && (
-            <span className="text-[11px] text-gray-500 truncate max-w-[180px]" title={firstMsg.task}>
+            <span className="text-xs text-fg-subtle truncate max-w-[180px]" title={firstMsg.task}>
               {firstMsg.task}
             </span>
           )}
-          <span className="text-[11px] text-gray-600 ml-auto shrink-0">
+          <span className="text-xs text-fg-subtle ml-auto shrink-0">
             {formatTime(firstMsg.timestamp)}
           </span>
         </div>

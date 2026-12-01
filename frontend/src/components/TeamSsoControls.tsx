@@ -46,13 +46,13 @@ export function TeamSourceSwitch({ team, change }: { team: Team; change: Change 
 
   return (
     <>
-      <span className={`rounded px-1.5 py-0.5 text-[11px] ${sso ? 'bg-brand-500/20 text-brand-200' : 'bg-surface-700 text-gray-300'}`}>
+      <span className={`rounded px-1.5 py-0.5 text-xs ${sso ? 'bg-brand-500/20 text-brand-200' : 'bg-surface-700 text-gray-300'}`}>
         {t(sso ? 'teams.sso.managedBySso' : 'teams.sso.managedByOwner')}
       </span>
       <button type="button" className="btn-tool" disabled={change.isPending || preview.isPending} onClick={sso ? toOwner : toSso}>
         {t(sso ? 'teams.sso.switchToOwner' : 'teams.sso.switchToSso')}
       </button>
-      {preview.isError && <span role="alert" className="text-[11px] text-red-300">{errorDetail(preview.error)}</span>}
+      {preview.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(preview.error)}</span>}
     </>
   )
 }
@@ -65,7 +65,7 @@ export function SsoMemberAction({ team, member, change }: { team: Team; member: 
   if (exception) {
     return (
       <span className="flex items-center gap-2">
-        <span className="text-[11px] text-amber-300">{t('teams.sso.manualException')}</span>
+        <span className="text-xs text-amber-300">{t('teams.sso.manualException')}</span>
         <button type="button" className="btn-tool"
           onClick={() => change.mutate({ kind: 'remove', teamId: team.id, userId: member.user_id })}>
           <UserMinus size={13} aria-hidden="true" />{t('teams.sso.endException')}
@@ -94,7 +94,7 @@ export function TeamExclusions({ team, members, change }: { team: Team; members:
       <p className="text-xs text-gray-400">{t('teams.sso.exclusions')}</p>
       <ul className="mt-1 space-y-1">
         {exclusions.map(ex => (
-          <li key={ex.id} className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-gray-200">
+          <li key={ex.id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-200">
             <span>{names.get(ex.user_id) ?? `#${ex.user_id}`} · <span className="text-gray-400">{ex.reason}</span></span>
             <button type="button" className="btn-tool" onClick={() => {
               const reason = askReason(t('teams.sso.liftReason', { name: names.get(ex.user_id) ?? `#${ex.user_id}` }))

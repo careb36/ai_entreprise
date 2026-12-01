@@ -41,7 +41,7 @@ export default function CompanySelect() {
                   className="data-row-link group flex w-full items-center gap-3 text-left"
                 >
                   <Building2 size={15} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-gray-100">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-100">
                     {companyLabel(memberships, company_id, t)}
                   </span>
                   <span className="chip">{human_role}</span>

@@ -153,7 +153,7 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
         {RUN_TABS.map(name => (
           <button key={name} type="button" role="tab" aria-selected={tab === name}
             onClick={() => setSearchParams(name === 'files' ? { tab: 'files' } : {}, { replace: true })}
-            className={`focus-ring -mb-px inline-flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-2 text-[13px] font-medium transition-colors motion-reduce:transition-none ${
+            className={`focus-ring -mb-px inline-flex items-center gap-1.5 rounded-t-md border-b-2 px-3 py-2 text-sm font-medium transition-colors motion-reduce:transition-none ${
               tab === name ? 'border-brand-400 text-white' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>
             {t(`review.tabs.${name}`)}
             {name === 'files' && changedFiles !== undefined && <span className="count-pill">{changedFiles}</span>}
@@ -170,7 +170,7 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
       {/* What the producer claimed and what the platform observed never share a surface: the claim is dashed
           under a speech mark, the observation solid under a shield, as on the board's cards. */}
       <section aria-labelledby="claim-observation-title" className="space-y-2">
-        <h2 id="claim-observation-title" className="text-[13px] font-semibold text-gray-100">{t('evidence.claimVsObservation')}</h2>
+        <h2 id="claim-observation-title" className="text-sm font-semibold text-gray-100">{t('evidence.claimVsObservation')}</h2>
         <div className="grid gap-3 lg:grid-cols-2">
           <Panel headingLevel={3} className="min-w-0 border-dashed border-surface-600 bg-transparent"
             title={<span className="inline-flex items-center gap-1.5"><MessageSquareQuote size={13} aria-hidden="true" className="text-gray-400" />{t('evidence.claimed')}</span>}>
@@ -179,12 +179,12 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
               <dl className="space-y-3 p-3">
                 {Object.entries(run.claims).map(([key, value]) => (
                   <div key={key}>
-                    <dt className="mb-0.5 font-mono text-[11px] text-gray-400">{key}</dt>
-                    <dd className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-gray-300">{claimValue(value)}</dd>
+                    <dt className="mb-0.5 font-mono text-xs text-gray-400">{key}</dt>
+                    <dd className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-300">{claimValue(value)}</dd>
                   </div>
                 ))}
               </dl>
-            ) : <p className="p-3 text-[13px] text-gray-400">{t('evidence.noClaims')}</p>}
+            ) : <p className="p-3 text-sm text-gray-400">{t('evidence.noClaims')}</p>}
           </Panel>
           <Panel headingLevel={3} className="min-w-0"
             title={<span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} aria-hidden="true" className="text-emerald-300" />{t('evidence.observed')}</span>}>
@@ -196,14 +196,14 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
                 {latestVerification.checks.map((check, index) => (
                   <li key={`${check.name}-${index}`} className="data-row">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[13px] font-semibold text-gray-100">{check.name}</span>
+                      <span className="font-mono text-sm font-semibold text-gray-100">{check.name}</span>
                       <CheckOutcome outcome={check.outcome} />
                     </div>
-                    <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-gray-300">{check.observation}</p>
+                    <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-300">{check.observation}</p>
                   </li>
                 ))}
               </ul>
-            ) : <p className="p-3 text-[13px] text-gray-400">{t('evidence.noObservations')}</p>}
+            ) : <p className="p-3 text-sm text-gray-400">{t('evidence.noObservations')}</p>}
             <div className="flex flex-wrap items-center gap-2 border-t border-surface-700 px-3 py-2">
               <span className="text-meta font-medium">{t('evidence.verdictLabel')}:</span>
               <Verdict status={verdict} compact />
@@ -222,9 +222,9 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
             {t('evidence.verify')}
           </button>
         }>
-        {verifyMutation.isError && <p role="alert" className="px-3 pt-2.5 text-[13px] text-red-300">{t('evidence.verifyError')}</p>}
-        {verificationsQuery.isError ? <p role="alert" className="px-3 py-2.5 text-[13px] text-red-300">{t('evidence.historyError')}</p> :
-          verifications.length === 0 ? <p className="px-3 py-2.5 text-[13px] text-gray-400">{t('evidence.noVerifications')}</p> : (
+        {verifyMutation.isError && <p role="alert" className="px-3 pt-2.5 text-sm text-red-300">{t('evidence.verifyError')}</p>}
+        {verificationsQuery.isError ? <p role="alert" className="px-3 py-2.5 text-sm text-red-300">{t('evidence.historyError')}</p> :
+          verifications.length === 0 ? <p className="px-3 py-2.5 text-sm text-gray-400">{t('evidence.noVerifications')}</p> : (
             <ol className="data-list">
               {verifications.map((verification, index) => (
                 <li key={verification.id} className="data-row">
@@ -246,16 +246,16 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
 
       <Panel title={t('evidence.approvalHistory')}>
         {approvalsQuery.isLoading ? <div className="p-3"><div className={`${SKELETON} h-16 rounded-md`} /></div> :
-          approvalsQuery.isError ? <p role="alert" className="px-3 py-2.5 text-[13px] text-red-300">{t('evidence.historyError')}</p> :
-            (approvalsQuery.data?.approvals.length ?? 0) === 0 ? <p className="px-3 py-2.5 text-[13px] text-gray-400">{t('evidence.noApprovals')}</p> : (
+          approvalsQuery.isError ? <p role="alert" className="px-3 py-2.5 text-sm text-red-300">{t('evidence.historyError')}</p> :
+            (approvalsQuery.data?.approvals.length ?? 0) === 0 ? <p className="px-3 py-2.5 text-sm text-gray-400">{t('evidence.noApprovals')}</p> : (
               <ol className="data-list">
                 {approvalsQuery.data!.approvals.map(approval => (
                   <li key={approval.id} className="data-row">
-                    <p className="text-[13px] font-semibold text-gray-100">
+                    <p className="text-sm font-semibold text-gray-100">
                       {t(`evidence.approval.${approval.decision}`)} · {approval.approver_name}
                     </p>
                     <time className="text-meta tabular-nums">{new Date(approval.decided_at).toLocaleString()}</time>
-                    {approval.feedback && <p className="mt-1.5 max-w-prose whitespace-pre-wrap text-[13px] leading-relaxed text-gray-300">{approval.feedback}</p>}
+                    {approval.feedback && <p className="mt-1.5 max-w-prose whitespace-pre-wrap text-sm leading-relaxed text-gray-300">{approval.feedback}</p>}
                     {approval.rejection_category && <p className="text-meta mt-1">{t('evidence.category')}: {t(`evidence.categoryValues.${approval.rejection_category}`)}</p>}
                   </li>
                 ))}
@@ -266,7 +266,7 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
       <Panel title={t('evidence.humanReview')}>
         <div className="space-y-4 p-3">
           {run.reviewed_by && (
-            <aside className="rounded-md border border-dashed border-surface-600 p-3 text-[13px]" aria-label={t('evidence.suggestionTitle')}>
+            <aside className="rounded-md border border-dashed border-surface-600 p-3 text-sm" aria-label={t('evidence.suggestionTitle')}>
               <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-400">
                 <MessageSquareQuote size={12} aria-hidden="true" />{t('evidence.suggestionTitle')} · {run.reviewed_by}
               </p>
@@ -320,9 +320,9 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
                 </select>
               </label>
             )}
-            {formError && <p role="alert" className="text-[13px] text-red-300 md:col-span-2">{formError}</p>}
-            {approveMutation.isError && <p role="alert" className="text-[13px] text-red-300 md:col-span-2">{t('evidence.approvalError')}</p>}
-            {approveMutation.isSuccess && <p role="status" className="text-[13px] text-emerald-300 md:col-span-2">{t('evidence.approvalSaved')}</p>}
+            {formError && <p role="alert" className="text-sm text-red-300 md:col-span-2">{formError}</p>}
+            {approveMutation.isError && <p role="alert" className="text-sm text-red-300 md:col-span-2">{t('evidence.approvalError')}</p>}
+            {approveMutation.isSuccess && <p role="status" className="text-sm text-emerald-300 md:col-span-2">{t('evidence.approvalSaved')}</p>}
             <button type="submit" disabled={approveMutation.isPending} className="btn btn-primary btn-sm md:col-span-2 md:justify-self-start">
               {approveMutation.isPending && <Spinner />}
               {t('evidence.submitReview')}
@@ -335,9 +335,9 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
         <div className="space-y-3 p-3">
           {auditQuery.isLoading ? <div className={`${SKELETON} h-16 rounded-md`} /> :
             auditQuery.error instanceof ApiError && auditQuery.error.status === 404 ? (
-              <p className="text-[13px] text-gray-400">{t('evidence.noAuditRows')}</p>
+              <p className="text-sm text-gray-400">{t('evidence.noAuditRows')}</p>
             ) : auditQuery.isError ? (
-              <p role="alert" className="text-[13px] text-red-300">{t('evidence.auditError')}</p>
+              <p role="alert" className="text-sm text-red-300">{t('evidence.auditError')}</p>
             ) : audit ? (
               <>
                 <div className="flex flex-wrap gap-2">
@@ -352,12 +352,12 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
                   })}
                 </div>
                 <h3 className="text-meta font-medium uppercase tracking-wider">{t('evidence.auditLineage')}</h3>
-                {audit.rows.length === 0 ? <p className="text-[13px] text-gray-400">{t('evidence.noAuditRows')}</p> :
+                {audit.rows.length === 0 ? <p className="text-sm text-gray-400">{t('evidence.noAuditRows')}</p> :
                   <ul className="data-list -mx-3 border-t border-surface-700">
                     {audit.rows.map(row => {
                       const Icon = SIGNATURE_ICONS[row.status]
                       return (
-                        <li key={row.id} className="data-row flex flex-wrap items-center gap-2 py-2 text-[13px]">
+                        <li key={row.id} className="data-row flex flex-wrap items-center gap-2 py-2 text-sm">
                           <span className="font-mono text-xs tabular-nums text-gray-400">#{row.id}</span>
                           <span className="text-gray-200">{row.action}</span>
                           {row.legacy && (

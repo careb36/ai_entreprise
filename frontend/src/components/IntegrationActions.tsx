@@ -98,7 +98,7 @@ export function IntegrationActions({ plan, companyId, canManage }: {
           )}
           <p className="text-meta">{t('integrationActions.hint', { branch: plan.integration_branch })}</p>
           {integrate.isSuccess && <p role="status" className="text-xs text-gray-300">{t('integrationActions.integrated')}</p>}
-          {failed && <p role="alert" className="alert-error text-sm">{errorDetail(failed.error)}</p>}
+          {failed && <p role="alert" className="alert-error text-base">{errorDetail(failed.error)}</p>}
         </div>
       )}
     </div>

@@ -58,12 +58,12 @@ export default function CompanyAdminPanel({ companyId, isOwner }: { companyId: n
               {t('companyAdmin.rename')}
             </button>
           </div>
-          {rename.isError && <div role="alert" className="alert-error text-sm">{errorDetail(rename.error)}</div>}
+          {rename.isError && <div role="alert" className="alert-error text-base">{errorDetail(rename.error)}</div>}
           {rename.isSuccess && <p role="status" className="text-xs text-emerald-300">{t('companyAdmin.renamed')}</p>}
         </form>
 
         <div className="space-y-2 border-t border-surface-700 pt-3">
-          <p className="text-[13px] font-medium text-red-300">{t('companyAdmin.deleteTitle')}</p>
+          <p className="text-sm font-medium text-red-300">{t('companyAdmin.deleteTitle')}</p>
           <p className="text-xs text-gray-400">{t('companyAdmin.deleteHint')}</p>
           {!deleting ? (
             <button type="button" className="btn-danger" disabled={!isOwner} onClick={() => setDeleting(true)}>
@@ -71,7 +71,7 @@ export default function CompanyAdminPanel({ companyId, isOwner }: { companyId: n
             </button>
           ) : (
             <div className="space-y-2">
-              {preview.isError && <div role="alert" className="alert-error text-sm">{errorDetail(preview.error)}</div>}
+              {preview.isError && <div role="alert" className="alert-error text-base">{errorDetail(preview.error)}</div>}
               {rows.length > 0 && (
                 <ul aria-label={t('companyAdmin.rowsLabel')} className="grid grid-cols-2 gap-x-4 text-xs text-gray-300 md:grid-cols-3">
                   {rows.map(([table, n]) => (
@@ -85,7 +85,7 @@ export default function CompanyAdminPanel({ companyId, isOwner }: { companyId: n
               <label htmlFor="company-confirm" className="text-meta">{t('companyAdmin.typeName', { name: companyName })}</label>
               <input id="company-confirm" type="text" className="input w-full" autoComplete="off"
                 value={typed} onChange={event => setTyped(event.target.value)} />
-              {remove.isError && <div role="alert" className="alert-error text-sm">{errorDetail(remove.error)}</div>}
+              {remove.isError && <div role="alert" className="alert-error text-base">{errorDetail(remove.error)}</div>}
               <div className="flex gap-2">
                 <button type="button" className="btn-danger"
                   disabled={remove.isPending || blockers.length > 0 || typed.trim() !== companyName}

@@ -86,8 +86,9 @@ in `backend/tests/test_check_frontend_architecture.py`).
 - **Design system:** `components/ui/` (`PageHeader`, `Toolbar`,
   `SegmentedFilter`, `Panel`, `CountPill`, `StatusBadge`, `EmptyState`,
   `AccessNotice`, loading and error states, form foot, table classes) and its
-  classes in `styles/index.css`; tokens in `tailwind.config.js`. Restyle a page
-  with these; add a primitive only when a second page needs it.
+  classes in `styles/index.css`; the tokens in `styles/tokens.css`, mapped in
+  `tailwind.config.js` (below). Restyle a page with these; add a primitive
+  only when a second page needs it.
 - **The sprint board:** `components/KanbanBoard.tsx` and `components/board/`;
   saved views and filters in `SprintTaskViews`. A card's signals keep
   **Observed** and **Reported** apart.
@@ -101,6 +102,47 @@ in `backend/tests/test_check_frontend_architecture.py`).
   app serves `dist/` on `127.0.0.1` and forwards `/v1/*` to the backend, so the
   page and the API share an origin; the main window stays on that origin and
   other links open in the system browser.
+
+## Design tokens
+
+`styles/tokens.css` holds every colour, size, radius and shadow as a CSS
+variable named the way Tailwind 4's `@theme` names it (issue #793), and
+`tailwind.config.js` maps each utility to one. Dark is the default theme; the
+light values are defined under `[data-theme='light']` and nothing switches to
+them yet.
+
+- **Colour roles** (after GitHub Primer): `canvas` (the page), `surface`,
+  `surface-raised`, `surface-hover`; `border` (decorative) and `border-strong`
+  (the edge of an input, select or secondary button); text `fg`, `fg-muted`,
+  `fg-subtle`; `accent` (links, focus) and `accent-emphasis` (the primary
+  fill); `success`, `warning`, `danger`, `info`, `neutral`, each with
+  `-subtle` (a badge's background) and `-emphasis` (a solid fill). The older
+  `surface-950` … `surface-600` read the same roles.
+- **Type** (after IBM Carbon, with Linear's 13px step): `text-xs` 12/16,
+  `text-sm` 13/20 (dense UI), `text-base` 14/20 (body), `text-md` 16/24,
+  `text-lg` 20/28, `text-xl` 24/32. Nothing is smaller than 12px.
+- **Spacing** is a multiple of `--spacing` (4px); radii `xs` 2, `sm` 4, `md` 6,
+  `lg` 8, `xl` 12; shadows `sm`, `md`, `raised` (menus and dialogs only).
+- **The lint holds it**: `eslint.config.mjs` refuses an arbitrary font size
+  (`text-[11px]`) and `text-gray-500`/`600`/`700` in any string, and
+  `src/uiRules.test.ts` refuses the same in the stylesheets.
+
+Contrast, dark theme (WCAG 2.2 AA: 4.5:1 for text, 3:1 for a control's edge
+and the focus ring):
+
+| Pair | Ratio |
+|---|---|
+| `fg` on `canvas` / `surface` / `surface-raised` | 15.84 / 14.75 / 13.60 |
+| `fg-muted` on `canvas` / `surface` / `surface-raised` / `surface-hover` | 8.61 / 8.02 / 7.39 / 6.61 |
+| `fg-subtle` on `canvas` / `surface` / `surface-raised` / `surface-hover` | 6.28 / 5.85 / 5.39 / 4.83 |
+| `accent` (links) on `canvas` / `surface` | 7.16 / 6.67 |
+| white on `accent-emphasis` / `danger-emphasis` | 6.29 / 5.02 |
+| `border-strong` on `canvas` / `surface` / `surface-raised` | 4.08 / 3.80 / 3.50 |
+| `focus-ring` on `canvas` / `surface` | 6.09 / 5.68 |
+| status text on its `-subtle` background: success, warning, danger, info, neutral | 6.14, 6.22, 5.13, 5.08, 6.12 |
+
+Light theme: `fg-subtle` 5.25 on white and 4.77 on `surface-hover`,
+`border-strong` 3.45, status text on its subtle background 4.52 to 5.44.
 
 ## Statuses on the Live page and the board
 

@@ -25,7 +25,7 @@ function renderInlineMarkdown(text: string): Array<string | JSX.Element> {
 
 export function MessageContent({ text, isError }: { text: string; isError: boolean }) {
   return (
-    <div className={`text-[13px] break-words leading-relaxed ${isError ? 'text-red-300' : 'text-gray-200'}`}>
+    <div className={`text-sm break-words leading-relaxed ${isError ? 'text-red-300' : 'text-gray-200'}`}>
       {text.split('\n').map((line, index) => (
         <p key={`${index}-${line.slice(0, 12)}`} className={index === 0 ? '' : 'mt-1'}>
           {line.length > 0 ? renderInlineMarkdown(line) : <span>&nbsp;</span>}

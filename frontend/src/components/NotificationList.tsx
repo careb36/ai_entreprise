@@ -81,10 +81,10 @@ export function NotificationList() {
             { value: 'snoozed', label: t('personalNotifications.states.snoozed') },
             { value: 'all', label: t('personalNotifications.states.all') },
           ]} />
-        {failure && <div role="alert" className="alert-error text-sm">
+        {failure && <div role="alert" className="alert-error text-base">
           {t(`personalNotifications.errors.${errorDetail(failure)}`, { defaultValue: errorDetail(failure) })}
         </div>}
-        {list.isError && <div role="alert" className="alert-error text-sm">{errorDetail(list.error)}</div>}
+        {list.isError && <div role="alert" className="alert-error text-base">{errorDetail(list.error)}</div>}
         {list.isSuccess && notices.length === 0 && (
           <EmptyState icon={BellOff} role="status" dashed title={t(`personalNotifications.empty.${state}`)} />
         )}
@@ -97,7 +97,7 @@ export function NotificationList() {
                 <li key={notice.id}
                   className={`rounded border p-3 ${notice.read_at ? 'border-surface-700' : 'border-brand-500/60 bg-surface-800/60'}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1 text-sm">
+                    <div className="min-w-0 space-y-1 text-base">
                       <p className="flex flex-wrap items-center gap-2 text-gray-100">
                         {notice.security && (
                           <span className="inline-flex items-center gap-1 rounded bg-red-900/50 px-1.5 py-0.5 text-xs font-semibold text-red-200">

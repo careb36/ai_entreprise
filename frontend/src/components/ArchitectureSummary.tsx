@@ -37,11 +37,11 @@ export function ArchitectureSummary({ specification, canWrite }: { specification
           <LoadError onRetry={() => query.refetch()}>{t('architectures.loadError', { message: errorDetail(query.error) })}</LoadError>
         )}
         {query.isSuccess && latest === null && (
-          <p className="text-[13px] text-gray-400">{canWrite ? t('architectures.noneHint') : t('architectures.noneViewer')}</p>
+          <p className="text-sm text-gray-400">{canWrite ? t('architectures.noneHint') : t('architectures.noneViewer')}</p>
         )}
         {latest && (
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-400">
-            <Link to={architecturePath(specification.id, latest.id)} className="text-[13px] font-semibold text-gray-100 hover:text-brand-300">{latest.title}</Link>
+            <Link to={architecturePath(specification.id, latest.id)} className="text-sm font-semibold text-gray-100 hover:text-brand-300">{latest.title}</Link>
             <span className="tabular-nums">{t('specifications.version', { version: latest.version })}</span>
             <StatusBadge status={latest.status} />
             {latest.drafted_by && <span>{t('specifications.draftedBy', { who: latest.drafted_by })}</span>}
@@ -57,7 +57,7 @@ export function ArchitectureSummary({ specification, canWrite }: { specification
             <button type="button" onClick={() => navigate(architecturePath(specification.id, 'new'))} disabled={draft.isPending} className="btn-tool">
               <Pencil size={13} aria-hidden="true" /> {t('architectures.writeYourself')}
             </button>
-            {draft.isError && <span role="alert" className="text-[13px] text-red-300">{t('architectures.draftError', { message: errorDetail(draft.error) })}</span>}
+            {draft.isError && <span role="alert" className="text-sm text-red-300">{t('architectures.draftError', { message: errorDetail(draft.error) })}</span>}
           </div>
         )}
         {offerNew && latest === null && <ArchitectureRevision companyId={specification.company_id} specificationId={specification.id} />}

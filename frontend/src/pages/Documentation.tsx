@@ -39,7 +39,7 @@ function Findings({ findings }: { findings: LintFinding[] }) {
   const { t } = useTranslation()
   if (findings.length === 0) return null
   return (
-    <ul className="space-y-1 text-[13px]">
+    <ul className="space-y-1 text-sm">
       {findings.map((f, i) => (
         <li key={`${f.where}-${i}`} className={f.severity === 'blocking' ? 'text-red-300' : f.severity === 'warning' ? 'text-amber-300' : 'text-gray-400'}>
           <span className="font-mono text-xs">{f.where}</span> · {t(`documentation.severity.${f.severity}`)}: {f.message}
@@ -58,9 +58,9 @@ function LintPanel({ pack }: { pack: DocumentationPack }) {
     <Panel title={t('documentation.lint.title')}>
       <div className="space-y-2 p-3">
         {lint.ok ? (
-          <p className="flex items-center gap-2 text-[13px] text-emerald-300"><CheckCircle size={14} aria-hidden="true" /> {t('documentation.lint.ok')}</p>
+          <p className="flex items-center gap-2 text-sm text-emerald-300"><CheckCircle size={14} aria-hidden="true" /> {t('documentation.lint.ok')}</p>
         ) : (
-          <p className="flex items-center gap-2 text-[13px] text-red-300"><AlertTriangle size={14} aria-hidden="true" /> {t('documentation.lint.stale', { count: lint.blocking })}</p>
+          <p className="flex items-center gap-2 text-sm text-red-300"><AlertTriangle size={14} aria-hidden="true" /> {t('documentation.lint.stale', { count: lint.blocking })}</p>
         )}
         <Findings findings={shown} />
         {gaps > 0 && <p className="text-xs text-gray-400">{t('documentation.lint.gaps', { count: gaps })}</p>}
@@ -83,7 +83,7 @@ function PackView({ pack, canManage, isOwner }: { pack: DocumentationPack; canMa
         <span className="tabular-nums">{t('documentation.version', { version: pack.version })}</span>
         <span className="chip">{t(`documentation.languages.${pack.language ?? 'en'}`)}</span>
         <StatusBadge icon={look.icon} tone={look.tone} label={t(`documentation.status.${pack.status}`)} />
-        <span className="font-mono text-[11px] text-gray-400" title={t('documentation.inputsHash')}>{pack.inputs_sha256.slice(0, 16)}</span>
+        <span className="font-mono text-xs text-gray-400" title={t('documentation.inputsHash')}>{pack.inputs_sha256.slice(0, 16)}</span>
         {isOwner && pack.status === 'draft' && (
           <button type="button" className="btn btn-primary btn-sm" disabled={approve.isPending || !pack.lint.ok} onClick={() => approve.mutate(pack.id)}>
             {approve.isPending ? <Spinner /> : <CheckCircle size={14} aria-hidden="true" />} {t('documentation.approve')}
@@ -181,8 +181,8 @@ export default function Documentation() {
               </select>
             </label>
           </Toolbar>
-          {compile.isError && <p role="alert" className="text-[13px] text-red-300">{t('documentation.compileError', { message: errorDetail(compile.error) })}</p>}
-          {setLanguage.isError && <p role="alert" className="text-[13px] text-red-300">{t('documentation.languageError', { message: errorDetail(setLanguage.error) })}</p>}
+          {compile.isError && <p role="alert" className="text-sm text-red-300">{t('documentation.compileError', { message: errorDetail(compile.error) })}</p>}
+          {setLanguage.isError && <p role="alert" className="text-sm text-red-300">{t('documentation.languageError', { message: errorDetail(setLanguage.error) })}</p>}
         </div>
       )}
 

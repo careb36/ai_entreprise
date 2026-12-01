@@ -58,7 +58,7 @@ function Result({ result, onOpen }: { result: CompanyImportResult; onOpen: () =>
   const { t } = useTranslation()
   return (
     <div className="space-y-3" role="status">
-      <p className="text-sm text-gray-200">
+      <p className="text-base text-gray-200">
         {t('companyImport.created', {
           name: result.company_name,
           agents: result.created.agents,
@@ -140,7 +140,7 @@ export function ImportCompany({ onOpen }: { onOpen: (companyId: number, name: st
   const result = importing.data
   return (
     <section aria-labelledby="company-import-title" className="panel space-y-3 p-4">
-      <h2 id="company-import-title" className="flex items-center gap-1.5 text-sm font-semibold text-gray-100">
+      <h2 id="company-import-title" className="flex items-center gap-1.5 text-base font-semibold text-gray-100">
         <FileUp size={14} aria-hidden="true" />
         {t('companyImport.title')}
       </h2>

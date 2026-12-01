@@ -27,7 +27,7 @@ function Seal({ progress }: { progress: Progress }) {
   const snapshot = progress.snapshot
   const intact = snapshot?.verification?.intact
   return (
-    <span className={`inline-flex items-center gap-1 text-[11px] ${intact ? 'text-gray-400' : 'text-red-300'}`} title={snapshot?.digest}>
+    <span className={`inline-flex items-center gap-1 text-xs ${intact ? 'text-gray-400' : 'text-red-300'}`} title={snapshot?.digest}>
       {intact ? <ShieldCheck size={11} aria-hidden="true" /> : <ShieldAlert size={11} aria-hidden="true" />}
       <span>{intact
         ? t('sprintProgress.sealed', { defaultValue: 'Sealed at close {{n}}; digest and audit chain verified', n: snapshot?.close_number })
@@ -49,7 +49,7 @@ function Coverage({ specId }: { specId: number }) {
       <div className="overflow-x-auto">
       <table className="w-full text-left text-xs text-gray-300">
         <thead>
-          <tr className="text-[11px] text-gray-400">
+          <tr className="text-xs text-gray-400">
             <th className="py-1 pr-3 font-medium">{t('sprintProgress.requirement', { defaultValue: 'Requirement' })}</th>
             <th className="py-1 pr-3 text-right font-medium">{t('sprintProgress.tasks', { defaultValue: 'Tasks' })}</th>
             <th className="py-1 pr-3 text-right font-medium">{t('sprintProgress.claimed', { defaultValue: 'Delivered (claimed)' })}</th>
@@ -107,7 +107,7 @@ export function SprintProgress({ sprintId, live = false, specificationId }: {
             })}
           </p>
           <SprintProgressChart series={progress.series} />
-          <dl className="flex flex-wrap gap-4 text-[11px] text-gray-400">
+          <dl className="flex flex-wrap gap-4 text-xs text-gray-400">
             {VERDICTS.map(verdict => (
               <div key={verdict} className="flex gap-1">
                 <dt>{t(`sprintProgress.verdict.${verdict}`, { defaultValue: verdict })}</dt>

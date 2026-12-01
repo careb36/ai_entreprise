@@ -102,11 +102,11 @@ export function PublishBranch({ companyId, runId, branch, canPublish, shownPaths
             {publish.isPending ? <Loader2 size={13} className="animate-spin" /> : <GitPullRequest size={13} aria-hidden="true" />}
             {publications.length > 0 ? t('review.publish.again') : t('review.publish.button')}
           </button>
-          <p className="min-w-0 flex-1 text-xs text-gray-500">{t('review.publish.mergeHint', { branch })} {t('review.publish.hint', { branch })}</p>
+          <p className="min-w-0 flex-1 text-xs text-fg-subtle">{t('review.publish.mergeHint', { branch })} {t('review.publish.hint', { branch })}</p>
         </div>
       )}
-      {merge.isError && <p role="alert" className="text-sm text-red-300">{errorDetail(merge.error)}</p>}
-      {publish.isError && <p role="alert" className="text-sm text-red-300">{errorDetail(publish.error)}</p>}
+      {merge.isError && <p role="alert" className="text-base text-red-300">{errorDetail(merge.error)}</p>}
+      {publish.isError && <p role="alert" className="text-base text-red-300">{errorDetail(publish.error)}</p>}
     </section>
   )
 }

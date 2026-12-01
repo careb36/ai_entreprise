@@ -40,7 +40,7 @@ export default function ConsoleProducers({ companyId, canManage }: { companyId: 
 
   if (settings.isLoading || !settings.data || !draft) {
     return settings.isError ? (
-      <div role="alert" className="alert-error text-sm">{errorDetail(settings.error)}</div>
+      <div role="alert" className="alert-error text-base">{errorDetail(settings.error)}</div>
     ) : (
       <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
         <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('common.loading')}
@@ -75,7 +75,7 @@ export default function ConsoleProducers({ companyId, canManage }: { companyId: 
         <tbody>
           {data.roles.map(role => (
             <tr key={role} className={TR}>
-              <td className={`${TD} text-[13px] font-medium text-gray-100`}>{role}</td>
+              <td className={`${TD} text-sm font-medium text-gray-100`}>{role}</td>
               <td className={TD}>
                 <label htmlFor={`console-producer-${role}`} className="sr-only">{role}</label>
                 <select id={`console-producer-${role}`} className="select control-sm w-full" value={draft[role] ?? ''} disabled={locked}

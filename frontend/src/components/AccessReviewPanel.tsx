@@ -24,7 +24,7 @@ export default function AccessReviewPanel({ companyId }: { companyId: number | n
   const { t } = useTranslation()
   const review = useAccessReview(companyId, true)
 
-  if (review.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(review.error)}</div>
+  if (review.isError) return <div role="alert" className="alert-error text-base">{errorDetail(review.error)}</div>
   if (!review.data) return null
   return (
     <Panel title={t('duties.review.title')}>
@@ -40,9 +40,9 @@ function Schedule({ schedule }: { schedule: AccessReviewListing['schedule'] }) {
   const due = schedule.due_at ? new Date(schedule.due_at).toLocaleDateString() : t('duties.review.now')
   const text = t(`duties.review.state.${schedule.state}`, { due, days: schedule.interval_days })
   return schedule.state === 'missed'
-    ? <div role="alert" className="alert-error text-sm">{text}</div>
+    ? <div role="alert" className="alert-error text-base">{text}</div>
     : (
-      <p role="status" className="flex items-center gap-1.5 text-[13px] text-gray-200">
+      <p role="status" className="flex items-center gap-1.5 text-sm text-gray-200">
         <CalendarClock size={14} aria-hidden="true" className="flex-shrink-0 text-gray-400" />{text}
       </p>
     )
@@ -67,7 +67,7 @@ function ReviewForm({ listing, companyId }: { listing: AccessReviewListing; comp
 
   return (
     <form className="space-y-3" onSubmit={e => { e.preventDefault(); if (decided) submit() }}>
-      {complete.isError && <div className="px-3"><div role="alert" className="alert-error text-sm">{errorDetail(complete.error)}</div></div>}
+      {complete.isError && <div className="px-3"><div role="alert" className="alert-error text-base">{errorDetail(complete.error)}</div></div>}
       <div className="overflow-x-auto">
         <table className={TABLE}>
           <thead>
@@ -99,9 +99,9 @@ function ReviewForm({ listing, companyId }: { listing: AccessReviewListing; comp
               return (
                 <tr key={key} className={`${TR} align-top`}>
                   <td className={TD}>
-                    <div className="text-[13px] text-gray-100">{item.label}</div>
+                    <div className="text-sm text-gray-100">{item.label}</div>
                     {item.inactive && (
-                      <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-amber-300">
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-amber-300">
                         <Clock size={11} aria-hidden="true" />{t('duties.review.inactive')}
                       </span>
                     )}

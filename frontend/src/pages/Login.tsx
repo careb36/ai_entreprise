@@ -77,7 +77,7 @@ export default function Login() {
       </>}
     >
       {searchParams.get('registered') === 'true' && (
-        <p role="status" className="alert-success mb-4 p-3 text-[13px]">
+        <p role="status" className="alert-success mb-4 p-3 text-sm">
           <CircleCheck size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
           <span>{t('auth.registerSuccess', { defaultValue: 'If this email was not registered already, your account is ready. Log in to continue.' })}</span>
         </p>
@@ -106,7 +106,7 @@ export default function Login() {
           />
         </label>
         {error && (
-          <p role="alert" className="alert-error p-3 text-[13px]">
+          <p role="alert" className="alert-error p-3 text-sm">
             <CircleAlert size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
             <span>{error}</span>
           </p>

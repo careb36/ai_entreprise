@@ -52,7 +52,7 @@ export const FittsPrimaryActions: React.FC<FittsPrimaryActionsProps> = ({
         aria-label={t('primaryActions.exportGraphLabel')}
         disabled={exportDisabled || isExportingGraph}
         onClick={onExportGraph}
-        className="group relative inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] h-12 px-4 py-2.5 rounded-xl font-medium text-sm text-neutral-200 bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] border border-neutral-600/50 hover:border-neutral-500 transition-all focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+        className="group relative inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] h-12 px-4 py-2.5 rounded-xl font-medium text-base text-neutral-200 bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] border border-neutral-600/50 hover:border-neutral-500 transition-all focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
       >
         {isExportingGraph ? (
           <Loader2 className="w-5 h-5 text-cyan-400 animate-spin" aria-hidden="true" />
@@ -70,7 +70,7 @@ export const FittsPrimaryActions: React.FC<FittsPrimaryActionsProps> = ({
         aria-label={t('primaryActions.runAudit')}
         disabled={auditDisabled || isRunningAudit}
         onClick={onRunAudit}
-        className="group relative inline-flex items-center justify-center gap-2.5 min-h-[44px] min-w-[44px] h-12 px-5 py-2.5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.98] shadow-lg shadow-indigo-600/30 hover:shadow-indigo-600/50 border border-blue-400/30 transition-all focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+        className="group relative inline-flex items-center justify-center gap-2.5 min-h-[44px] min-w-[44px] h-12 px-5 py-2.5 rounded-xl font-semibold text-base text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.98] shadow-lg shadow-indigo-600/30 hover:shadow-indigo-600/50 border border-blue-400/30 transition-all focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
       >
         {isRunningAudit ? (
           <Loader2 className="w-5 h-5 text-white animate-spin" aria-hidden="true" />

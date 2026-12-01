@@ -162,7 +162,7 @@ function Item({ item, companyId, canManage }: { item: IntakeItem; companyId: num
   const decidable = item.status === 'pending' || item.status === 'snoozed'
   const reopenable = item.status !== 'pending' && item.status !== 'accepted'
   return (
-    <li className="card p-3 text-sm" aria-label={item.title}>
+    <li className="card p-3 text-base" aria-label={item.title}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-medium text-gray-100">#{item.id} {item.title}</span>
         <span className="text-xs text-gray-400">
@@ -276,12 +276,12 @@ export function IntakeQueue({ companyId, canManage }: { companyId: number; canMa
   const items = intake.data?.items ?? []
   return (
     <section aria-labelledby="inbox-intake" className="space-y-3">
-      <h2 id="inbox-intake" className="flex items-center gap-2 text-sm font-semibold text-white">
+      <h2 id="inbox-intake" className="flex items-center gap-2 text-base font-semibold text-white">
         <InboxIcon size={16} aria-hidden="true" />
         {t('intake.title', { defaultValue: 'Incoming requests' })}
         <span className="badge">{intake.data?.pending ?? 0}</span>
       </h2>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-fg-subtle">
         {t('intake.hint', { defaultValue: 'Tickets, briefs, integrations and chat requests wait here until a Manager decides them. Snoozed ones come back on their date.' })}
       </p>
       <div role="group" aria-label={t('intake.filter', { defaultValue: 'Show requests by status' })} className="flex flex-wrap gap-1">
@@ -300,7 +300,7 @@ export function IntakeQueue({ companyId, canManage }: { companyId: number; canMa
       {intake.isLoading ? (
         <div role="status" aria-label={t('common.loading')} className="skeleton h-16 rounded-lg" />
       ) : items.length === 0 ? (
-        <p className="text-sm text-gray-500">{t('intake.empty', { defaultValue: 'No request with this status.' })}</p>
+        <p className="text-base text-fg-subtle">{t('intake.empty', { defaultValue: 'No request with this status.' })}</p>
       ) : (
         <ul className="space-y-2">
           {items.map(item => <Item key={item.id} item={item} companyId={companyId} canManage={canManage} />)}

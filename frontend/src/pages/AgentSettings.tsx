@@ -104,7 +104,7 @@ export default function AgentSettings() {
             <div className="flex items-start gap-2.5 p-3 text-xs text-gray-300">
               <Info size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-brand-300" />
               <div>
-                <p className="text-[13px] font-medium text-gray-100">{t('agentsConfig.runtimeNoteTitle')}</p>
+                <p className="text-sm font-medium text-gray-100">{t('agentsConfig.runtimeNoteTitle')}</p>
                 <p className="mt-1">{t('agentsConfig.runtimeNote')}</p>
                 <p className="mt-1.5 text-gray-400">{t('agentsConfig.shardingNote')}</p>
               </div>
@@ -152,7 +152,7 @@ export default function AgentSettings() {
           )}
 
           <div className="flex items-center gap-2">
-            <h2 className="text-[13px] font-semibold text-gray-100">{t('agentsConfig.currentAgents')}</h2>
+            <h2 className="text-sm font-semibold text-gray-100">{t('agentsConfig.currentAgents')}</h2>
             <CountPill count={visibleAgents.length} total={filtered ? allAgents.length : undefined}
               label={filtered && allAgents.length !== visibleAgents.length
                 ? t('agentsConfig.shownCount', { shown: visibleAgents.length, total: allAgents.length })

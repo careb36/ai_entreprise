@@ -38,7 +38,7 @@ export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCo
   return (
     <div className="w-full border-l lg:border-l border-t lg:border-t-0 border-surface-700/60 bg-surface-950 flex flex-col lg:min-h-0 lg:w-auto lg:min-w-0 max-h-none lg:max-h-none overflow-visible lg:overflow-y-auto lg:overflow-x-hidden xl:pb-24">
       <div className="p-3 border-b border-surface-700/60">
-        <p className="text-[10px] font-semibold text-gray-600 uppercase tracking-wider">{t('glassroom.liveStateTitle')}</p>
+        <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider">{t('glassroom.liveStateTitle')}</p>
       </div>
 
       <HealthPanel entries={healthEntries} />
@@ -49,7 +49,7 @@ export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCo
 
       <div className="py-2 space-y-px shrink-0">
         {entries.length === 0 ? (
-          <p className="text-[11px] text-gray-600 px-3 py-2 italic">{t('glassroom.noAgentActivity')}</p>
+          <p className="text-xs text-fg-subtle px-3 py-2 italic">{t('glassroom.noAgentActivity')}</p>
         ) : (
           entries.map(({ identity, activity, lastTaskTitle }) => {
             const run = activeAgents.find(agent => agent.identity.key === identity.key)
@@ -57,25 +57,25 @@ export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCo
               <div key={identity.key} className="px-3 py-2 hover:bg-surface-800/40 transition-colors">
                 <div className="flex items-center gap-2 mb-1">
                   <AgentAvatar identity={identity} size="sm" />
-                  <span className={`text-[11px] font-semibold ${identity.color} truncate flex-1`}>
+                  <span className={`text-xs font-semibold ${identity.color} truncate flex-1`}>
                     {identity.label}
                   </span>
                 </div>
                 <div className="ml-7">
-                  <span className={`inline-block text-[10px] font-medium px-1.5 py-0.5 rounded-full ${
-                    run ? 'bg-emerald-500/10 text-emerald-400' : 'bg-surface-800 text-gray-500'
+                  <span className={`inline-block text-xs font-medium px-1.5 py-0.5 rounded-full ${
+                    run ? 'bg-emerald-500/10 text-emerald-400' : 'bg-surface-800 text-fg-subtle'
                   }`}>
                     {run
                       ? t(run.kind === 'review' ? 'glassroom.agentState.reviewing' : 'glassroom.agentState.working')
                       : t('glassroom.agentState.idle')}
                   </span>
                   {(run?.taskTitle || lastTaskTitle) && (
-                    <p className="text-[10px] text-gray-500 mt-1 break-words leading-tight">
+                    <p className="text-xs text-fg-subtle mt-1 break-words leading-tight">
                       {run?.taskTitle || lastTaskTitle}
                     </p>
                   )}
                   {activity && (
-                    <p className="text-[10px] text-gray-600 mt-0.5 break-words leading-tight line-clamp-2">
+                    <p className="text-xs text-fg-subtle mt-0.5 break-words leading-tight line-clamp-2">
                       {t('glassroom.lastActivity', { text: activity })}
                     </p>
                   )}
@@ -88,15 +88,15 @@ export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCo
 
       {/* Stats footer */}
       <div className="p-3 border-t border-surface-700/60 space-y-1.5">
-        <div className="flex items-center justify-between text-[10px]">
-          <span className="text-gray-600">{t('glassroom.healthLabels.stream')}</span>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-fg-subtle">{t('glassroom.healthLabels.stream')}</span>
           <span className={`flex items-center gap-1 font-medium ${isConnected ? 'text-emerald-400' : 'text-red-400'}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'}`} />
             {isConnected ? t('glassroom.streamStatus.live', 'Live') : t('glassroom.streamStatus.off', 'Off')}
           </span>
         </div>
-        <div className="flex items-center justify-between text-[10px]">
-          <span className="text-gray-600">{t('glassroom.eventsLabel', 'Events')}</span>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-fg-subtle">{t('glassroom.eventsLabel', 'Events')}</span>
           <span className="text-gray-400 font-medium tabular-nums">{messageCount}</span>
         </div>
       </div>

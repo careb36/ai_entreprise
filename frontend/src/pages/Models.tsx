@@ -51,7 +51,7 @@ export default function Models() {
             ].map(({ icon: Icon, value, label }) => (
               <div key={label} className="px-3 py-2.5">
                 <dt className="text-meta flex items-center gap-1"><Icon size={11} aria-hidden="true" />{label}</dt>
-                <dd className="mt-0.5 text-xl font-semibold tabular-nums text-gray-100">{value}</dd>
+                <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-100">{value}</dd>
               </div>
             ))}
           </dl>

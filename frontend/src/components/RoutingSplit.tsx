@@ -41,7 +41,7 @@ export function RoutingSplit({ data }: { data: RoutingRecord }) {
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs text-gray-300">
           <caption className="sr-only">{caption}</caption>
-          <thead className="text-gray-500">
+          <thead className="text-fg-subtle">
             <tr>
               <th scope="col" className="py-1 pr-3 font-medium">{t(`routing.split.column.${split}`)}</th>
               <th scope="col" className="py-1 pr-3 text-right font-medium">{t('routing.tasks')}</th>
@@ -68,7 +68,7 @@ export function RoutingSplit({ data }: { data: RoutingRecord }) {
                     ? t('routing.split.costUnknown')
                     : formatCostCents(n.cost_cents, i18n.language)}
                   {n.cost_cents != null && (n.cost_unknown ?? 0) > 0 && (
-                    <span className="text-gray-500"> {t('routing.split.costUnpriced', { count: n.cost_unknown })}</span>
+                    <span className="text-fg-subtle"> {t('routing.split.costUnpriced', { count: n.cost_unknown })}</span>
                   )}
                 </td>
               </tr>

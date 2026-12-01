@@ -32,7 +32,7 @@ export function ConflictMetrics({ companyId }: { companyId: number }) {
   return (
     <Panel title={t('conflictMetrics.title')}
       count={<CountPill count={data.conflicts} label={t('conflictMetrics.count', { count: data.conflicts })} />}>
-      <div className="space-y-3 p-3 text-sm">
+      <div className="space-y-3 p-3 text-base">
         <p className="flex items-center gap-1.5 text-xs text-gray-400">
           <ShieldCheck size={13} className="shrink-0" aria-hidden="true" />
           <span>{t('conflictMetrics.observed')}</span>

@@ -17,10 +17,10 @@ export function BenchReferenceLine({ reference, format }: {
   const { t, i18n } = useTranslation()
   if (!reference) return null
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-1 text-[11px] text-gray-400" data-testid="bench-reference">
+    <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-gray-400" data-testid="bench-reference">
       <FlaskConical size={12} aria-hidden="true" className="shrink-0" />
       <span>{t('bench.reference.value', { value: format(reference.value) })}</span>
-      <span className="text-gray-500">{t('bench.reference.date', { date: formatStamp(reference.stamp, i18n.language) })}</span>
+      <span className="text-fg-subtle">{t('bench.reference.date', { date: formatStamp(reference.stamp, i18n.language) })}</span>
       <Link to="/bench" className="rounded-sm text-brand-300 hover:text-brand-200">{t('bench.reference.link')}</Link>
     </p>
   )

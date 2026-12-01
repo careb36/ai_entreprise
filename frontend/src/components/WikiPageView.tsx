@@ -33,7 +33,7 @@ function Sources({ sources }: { sources: WikiSource[] }) {
     <ul aria-label={t('wiki.sources')} className="flex flex-wrap gap-1">
       {sources.map(source => (
         <li key={`${source.kind}:${source.ref}:${source.sha256 ?? ''}`}
-          className={`chip font-mono text-[10px] ${source.known ? '' : 'border-red-700/50 text-red-300'}`}
+          className={`chip font-mono text-xs ${source.known ? '' : 'border-red-700/50 text-red-300'}`}
           title={source.title ?? undefined}>
           {!source.known && <TriangleAlert size={10} aria-hidden="true" className="mr-1" />}
           {sourceLabel(source)}
@@ -60,7 +60,7 @@ export function WikiBlocks({ blocks }: { blocks: WikiBlock[] }) {
           )}
           <div>
             {block.statement && !block.sources.length
-              ? <span className="chip border-dashed border-amber-700/60 text-[10px] text-amber-300">{t('wiki.noSource')}</span>
+              ? <span className="chip border-dashed border-amber-700/60 text-xs text-amber-300">{t('wiki.noSource')}</span>
               : <Sources sources={block.sources} />}
           </div>
         </div>
@@ -97,7 +97,7 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
   return (
     <article aria-labelledby="wiki-page-title" className="panel">
       <header className="panel-header gap-y-1.5 px-4 py-3">
-        <h2 id="wiki-page-title" className="text-base font-semibold tracking-tight text-gray-50">{page.title}</h2>
+        <h2 id="wiki-page-title" className="text-md font-semibold tracking-tight text-gray-50">{page.title}</h2>
         <WikiStatusBadge status={page.status} />
         <span className="chip">{t(`wiki.kinds.${page.kind}`)}</span>
         {page.version > 0 && <span className="text-meta tabular-nums">{t('wiki.version', { number: page.version })}</span>}
@@ -147,12 +147,12 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
         ) : page.blocks.length ? (
           <WikiBlocks blocks={page.blocks} />
         ) : (
-          <p className="text-[13px] text-gray-400">{t('wiki.noBody')}</p>
+          <p className="text-sm text-gray-400">{t('wiki.noBody')}</p>
         )}
 
         {proposal && (
           <section aria-label={t('wiki.proposalTitle')} className="space-y-2.5 rounded-lg border border-dashed border-sky-700/60 p-3">
-            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-sky-300">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-sky-300">
               <CircleDot size={13} aria-hidden="true" />{t('wiki.proposalTitle')}
             </h3>
             <p className="text-xs text-gray-400">{t('wiki.proposalNote', { who: proposal.author, number: proposal.number })}</p>

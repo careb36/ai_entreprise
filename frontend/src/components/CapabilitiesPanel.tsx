@@ -36,7 +36,7 @@ export default function CapabilitiesPanel() {
         ) : (
           <table className="w-full table-fixed">
             <thead>
-              <tr className="text-left text-gray-500">
+              <tr className="text-left text-fg-subtle">
                 <th scope="col" className="w-1/4 py-1 font-medium">{t('capabilities.name')}</th>
                 <th scope="col" className="w-24 py-1 font-medium">{t('capabilities.stateColumn')}</th>
                 <th scope="col" className="py-1 font-medium">{t('capabilities.reason')}</th>

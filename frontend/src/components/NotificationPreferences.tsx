@@ -16,7 +16,7 @@ export function NotificationPreferences() {
   const prefs = useNotificationPreferences()
   const save = useSetNotificationPreference()
   if (prefs.isLoading) return null
-  if (prefs.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(prefs.error)}</div>
+  if (prefs.isError) return <div role="alert" className="alert-error text-base">{errorDetail(prefs.error)}</div>
   const emailAvailable = Boolean(prefs.data?.email_available)
 
   const change = (pref: NotificationPreference, next: Partial<Pick<NotificationPreference, 'in_app' | 'email'>>) => {
@@ -34,8 +34,8 @@ export function NotificationPreferences() {
           const label = t(`personalNotifications.kinds.${pref.kind}`, { defaultValue: t('personalNotifications.kinds.other') })
           return (
             <fieldset key={pref.kind} className="rounded border border-surface-700 p-3">
-              <legend className="px-1 text-sm text-gray-100">{label}</legend>
-              <div className="flex flex-wrap gap-4 text-sm text-gray-300">
+              <legend className="px-1 text-base text-gray-100">{label}</legend>
+              <div className="flex flex-wrap gap-4 text-base text-gray-300">
                 <label className="flex items-center gap-2">
                   <input type="checkbox" className="h-4 w-4 rounded accent-brand-500" checked={pref.in_app}
                     disabled={pref.in_app_locked || save.isPending}
@@ -56,7 +56,7 @@ export function NotificationPreferences() {
           )
         })}
         {save.isError && (
-          <div role="alert" className="alert-error text-sm">
+          <div role="alert" className="alert-error text-base">
             {t(`personalNotifications.errors.${errorDetail(save.error)}`, { defaultValue: errorDetail(save.error) })}
           </div>
         )}

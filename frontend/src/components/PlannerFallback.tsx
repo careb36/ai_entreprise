@@ -24,14 +24,14 @@ export function PlannerFallbackNote({ fallback, onRetry, retryLabel, busy = fals
   if (!fallback) return null
   const reason = REASONS.includes(fallback.reason) ? fallback.reason : 'unexpected_error'
   return (
-    <div role="alert" className="rounded-lg border border-amber-600/40 bg-amber-950/20 p-2.5 text-[11px] text-amber-200 space-y-1.5">
+    <div role="alert" className="rounded-lg border border-amber-600/40 bg-amber-950/20 p-2.5 text-xs text-amber-200 space-y-1.5">
       <p className="flex items-start gap-1.5 font-semibold">
         <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
         {t('plannerFallback.title')}
       </p>
       <p>{t(`plannerFallback.reasons.${reason}`)}</p>
       {fallback.detail && (
-        <p className="break-words font-mono text-[10px] text-amber-300/80">
+        <p className="break-words font-mono text-xs text-amber-300/80">
           {t('plannerFallback.observed', { detail: fallback.detail })}
         </p>
       )}
@@ -54,7 +54,7 @@ export function ObjectiveText({ objective }: { objective: string | null | undefi
   const { t } = useTranslation()
   if (!objective) return null
   return (
-    <details className="text-[11px] text-gray-400">
+    <details className="text-xs text-gray-400">
       <summary className="cursor-pointer select-none text-gray-300">
         {t('plannerFallback.objective', { count: objective.length })}
       </summary>

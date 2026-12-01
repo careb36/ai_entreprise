@@ -27,7 +27,7 @@ function MetadataView({ metadata }: { metadata: unknown }) {
         type="button"
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
-        className="focus-ring inline-flex items-center gap-1 rounded-sm text-[11px] text-gray-400 transition-colors hover:text-gray-200 motion-reduce:transition-none"
+        className="focus-ring inline-flex items-center gap-1 rounded-sm text-xs text-gray-400 transition-colors hover:text-gray-200 motion-reduce:transition-none"
       >
         {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
         {t('memorySearch.metadata', { defaultValue: 'metadata' })}
@@ -127,12 +127,12 @@ export default function MemorySearch() {
                 <li key={i} className="data-row">
                   <div className="mb-1 flex items-center justify-between gap-3">
                     <span className="text-meta tabular-nums">#{i + 1}</span>
-                    <span className={`font-mono text-[11px] font-semibold tabular-nums ${scoreClass(r.similarity)}`}>
+                    <span className={`font-mono text-xs font-semibold tabular-nums ${scoreClass(r.similarity)}`}>
                       <span className="mr-1 font-sans font-normal text-gray-400">{t('memorySearch.similarity')}</span>
                       {(r.similarity * 100).toFixed(1)}%
                     </span>
                   </div>
-                  <p className="max-w-prose text-[13px] leading-relaxed text-gray-200">{r.content}</p>
+                  <p className="max-w-prose text-sm leading-relaxed text-gray-200">{r.content}</p>
                   <MetadataView metadata={r.metadata} />
                 </li>
               ))}

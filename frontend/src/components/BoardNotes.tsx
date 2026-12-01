@@ -41,7 +41,7 @@ export function BoardNotes({ sprintId, canManage, live = false }: {
     <section aria-labelledby="board-notes-title" className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
-          <h2 id="board-notes-title" className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-100">
+          <h2 id="board-notes-title" className="flex items-center gap-1.5 text-sm font-semibold text-gray-100">
             <StickyNote size={13} aria-hidden="true" /> {t('boardNotes.title')}
           </h2>
           <p className="text-xs text-gray-400">{t('boardNotes.claimsNote')}</p>
@@ -70,12 +70,12 @@ export function BoardNotes({ sprintId, canManage, live = false }: {
           <SkeletonBlock className="h-16" />
         </div>
       ) : query.isError ? (
-        <div role="alert" className="alert-error flex flex-wrap items-center gap-2 text-sm">
+        <div role="alert" className="alert-error flex flex-wrap items-center gap-2 text-base">
           <span>{t('boardNotes.error')}</span>
           <button type="button" onClick={() => query.refetch()} className="underline">{t('common.retry')}</button>
         </div>
       ) : notes.length === 0 ? (
-        <p className="text-sm text-gray-400">{t('boardNotes.empty')}</p>
+        <p className="text-base text-gray-400">{t('boardNotes.empty')}</p>
       ) : (
         <ol className="space-y-2" aria-label={t('boardNotes.listLabel')}>
           {notes.map(note => (
@@ -128,9 +128,9 @@ function AddNoteForm({ sprintId }: { sprintId: number }) {
       </div>
       <label className="block text-xs text-gray-400">
         <span className="input-label">{t('boardNotes.textLabel')}</span>
-        <textarea value={text} onChange={e => setText(e.target.value)} maxLength={500} rows={2} className="input w-full text-sm" />
+        <textarea value={text} onChange={e => setText(e.target.value)} maxLength={500} rows={2} className="input w-full text-base" />
       </label>
-      {add.isError && <div role="alert" className="alert-error text-sm">{errorDetail(add.error)}</div>}
+      {add.isError && <div role="alert" className="alert-error text-base">{errorDetail(add.error)}</div>}
       <button type="submit" className="btn btn-primary text-xs" disabled={add.isPending || !text.trim()}>
         {t('boardNotes.add')}
       </button>
@@ -152,7 +152,7 @@ function NoteItem({ note, sprintId, canManage }: { note: BoardNote; sprintId: nu
     <li className={`panel border-dashed p-3 ${note.status === 'active' ? '' : 'opacity-70'}`}>
       <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <span className="text-gray-400">#{note.id}</span>
-        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${KIND_STYLES[note.kind] ?? KIND_STYLES.question}`}>
+        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${KIND_STYLES[note.kind] ?? KIND_STYLES.question}`}>
           {t(`boardNotes.kinds.${note.kind}`, { defaultValue: note.kind })}
         </span>
         <span className="font-semibold text-white">{author}</span>
@@ -162,7 +162,7 @@ function NoteItem({ note, sprintId, canManage }: { note: BoardNote; sprintId: nu
           </Link>
         )}
         {note.status !== 'active' && (
-          <span className="rounded-full border border-red-700/60 px-2 py-0.5 text-[10px] text-red-300">
+          <span className="rounded-full border border-red-700/60 px-2 py-0.5 text-xs text-red-300">
             {t(`boardNotes.status.${note.status}`)}
           </span>
         )}
@@ -172,7 +172,7 @@ function NoteItem({ note, sprintId, canManage }: { note: BoardNote; sprintId: nu
           </time>
         )}
       </div>
-      <p className="text-sm text-gray-200">{note.text}</p>
+      <p className="text-base text-gray-200">{note.text}</p>
       {note.links.files.length > 0 && (
         <ul className="mt-1 space-y-0.5 text-xs" aria-label={t('boardNotes.filesLabel')}>
           {note.links.files.map(path => {

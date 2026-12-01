@@ -69,7 +69,7 @@ export function StatusPill({ t }: { t: Translate }) {
                           {up ? t('health.up', { defaultValue: 'up' }) : off ? t('health.disabled', { defaultValue: 'off' }) : t('health.down', { defaultValue: 'down' })}
                         </span>
                       </span>
-                      {!up && !off && component.reason && <span className="block break-words pl-4 text-gray-500">{component.reason}</span>}
+                      {!up && !off && component.reason && <span className="block break-words pl-4 text-fg-subtle">{component.reason}</span>}
                     </li>
                   )
                 })}

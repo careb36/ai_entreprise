@@ -10,7 +10,7 @@ const CAPABILITIES = ['tool_call', 'reasoning', 'structured_output', 'attachment
 /** A capability as an icon and a word for screen readers: never the icon alone. */
 function Capability({ on, label }: { on: boolean | undefined; label: string }) {
   const { t } = useTranslation()
-  if (on === undefined) return <span className="text-gray-500">—<span className="sr-only">{t('modelCatalog.unknown', { capability: label })}</span></span>
+  if (on === undefined) return <span className="text-fg-subtle">—<span className="sr-only">{t('modelCatalog.unknown', { capability: label })}</span></span>
   return on
     ? <span className="text-emerald-300"><Check size={13} aria-hidden="true" /><span className="sr-only">{t('modelCatalog.yes', { capability: label })}</span></span>
     : <span className="text-gray-400"><Minus size={13} aria-hidden="true" /><span className="sr-only">{t('modelCatalog.no', { capability: label })}</span></span>
