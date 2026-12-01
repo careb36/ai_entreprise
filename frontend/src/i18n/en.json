@@ -1090,7 +1090,6 @@
     "ingestedBefore": "Ingested before",
     "ingestedAt": "Ingested",
     "latestApproval": "Latest decision",
-    "viewDetails": "View evidence",
     "runsTitle": "Agent runs",
     "detailTitle": "Run evidence",
     "backToRuns": "Back to evidence",
@@ -1166,7 +1165,35 @@
     "claimedHint": "What the producer reported about its own run: a claim, not a check.",
     "observedHint": "What the Verifier observed itself, from what the run delivered.",
     "chooseDecision": "Choose a decision…",
-    "decisionRequired": "Choose whether you approve or reject this run."
+    "decisionRequired": "Choose whether you approve or reject this run.",
+    "claimEmpty": "Nothing stated",
+    "claimEmptyList": "An empty list",
+    "claimPaths_one": "{{count}} path claimed",
+    "claimPaths_other": "{{count}} paths claimed",
+    "verdictSummary": "Verdict",
+    "noChecksYet": "No checks recorded yet.",
+    "observedBy": "Observed by the Verifier on {{when}}",
+    "notVerifiedYet": "The Verifier has not looked at this run yet.",
+    "outcomeCount": {
+      "refuted_one": "{{count}} refuted",
+      "refuted_other": "{{count}} refuted",
+      "unverifiable_one": "{{count}} unverifiable",
+      "unverifiable_other": "{{count}} unverifiable",
+      "pass_one": "{{count}} passed",
+      "pass_other": "{{count}} passed"
+    },
+    "history": {
+      "became": "became",
+      "added": "new check",
+      "removed": "no longer checked",
+      "first_one": "{{count}} check:",
+      "first_other": "{{count}} checks:",
+      "unchanged": "Same outcomes as #{{n}}.",
+      "changedSince_one": "{{count}} change since #{{n}}",
+      "changedSince_other": "{{count}} changes since #{{n}}"
+    },
+    "approverFromSession": "Filled in from your session. The name is recorded as typed.",
+    "feedbackRequiredLabel": "Feedback (required to reject)"
   },
   "analytics": {
     "title": "Analytics",
@@ -5120,7 +5147,8 @@
     "discardNeedsReason": "Write the reason first",
     "discardHelp": "Discarding needs the reason above. A discarded task is never run or carried over; reopen it to start it again.",
     "discardedNote": "Discarded by a person: it is not run or carried over. The reason is in the comments.",
-    "reopen": "Reopen (move to To do)"
+    "reopen": "Reopen (move to To do)",
+    "openFormDiscardable": "Add a comment or discard the task"
   },
   "agentHistory": {
     "title": "Change history",
@@ -5644,13 +5672,40 @@
       "grounded": "Packages exist in their registry",
       "verifier_error": "Verifier error",
       "wstg_tests": "Web security tests",
-      "smoke": "Smoke test"
+      "smoke": "Smoke test",
+      "console_run": "Console command ran",
+      "context_read": "Files read before editing",
+      "sources": "Sources checked",
+      "tools_used": "Tools used",
+      "secops": "Security operations checks",
+      "standards": "Standards",
+      "verification": "Verification"
     },
     "auditAction": {
       "agent_run_ingested": "Run recorded",
       "agent_run_verified": "Run verified",
       "agent_run_approved": "Run approved",
       "agent_run_rejected": "Run rejected"
+    },
+    "claimKey": {
+      "files": "Files",
+      "summary": "Summary",
+      "title": "Title",
+      "description": "Description",
+      "metrics": "Metrics",
+      "name": "Name",
+      "value": "Value",
+      "split": "Data split",
+      "tests": "Tests",
+      "risk": "Risk"
     }
+  },
+  "taskUnblock": {
+    "label": "Why this task waits",
+    "blocked": "Blocked",
+    "waitsForPerson": "Blocked until a person acts",
+    "riskHold": "Approved by QA, but high risk: a person accepts it or sends it back",
+    "frozen": "Frozen by an operator: only the operator releases it",
+    "formLabel": "Send back to work"
   }
 }

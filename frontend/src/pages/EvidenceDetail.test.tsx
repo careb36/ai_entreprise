@@ -368,7 +368,7 @@ describe('Evidence detail', () => {
     setup()
     fireEvent.change(screen.getByLabelText(i18n.t('evidence.approverName')), { target: { value: ' Reviewer ' } })
     fireEvent.change(screen.getByLabelText(i18n.t('evidence.decision')), { target: { value: 'rejected' } })
-    fireEvent.change(screen.getByLabelText(`${i18n.t('evidence.feedback')} *`), { target: { value: '  Missing artifact  ' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.feedbackRequiredLabel')), { target: { value: '  Missing artifact  ' } })
     fireEvent.change(screen.getByLabelText(i18n.t('evidence.rejectionCategory')), { target: { value: 'security' } })
     fireEvent.click(screen.getByRole('button', { name: i18n.t('evidence.submitReview') }))
 

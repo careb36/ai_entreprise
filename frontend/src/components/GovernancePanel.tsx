@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, BookCheck, CheckCircle2, PauseOctagon, RefreshCw, ShieldAlert, ShieldCheck, Undo2 } from 'lucide-react'
 import { useAgentRuns, useCurrentRole, useInbox, useReviewerRecord, useSprints, useUpdateBacklogItem } from '../hooks/useQueries'
 import { secondAttempts } from '../lib/learningTrend'
+import { ACCEPT_COMMENT, SEND_BACK_PREFIX, SEND_BACK_REASON_MAX } from '../lib/sendBack'
 import { useAppStore } from '../store/useAppStore'
 import { ALL_ROLES, errorDetail, type AgentRunListItem, type InboxBlockedTask, type InboxProposal } from '../services/api'
 import type { InboxWithManager, ManagerDecision } from '../services/manager'
@@ -12,13 +13,6 @@ import { ClientRequestBox } from './ClientRequestBox'
 import { IntakeQueue } from './IntakeQueue'
 import { Badge, Button, ButtonLink, Card, EmptyState, Field, PageHeader, Textarea } from './ui'
 
-// The note written on the task when a person sends it back to work. Not
-// translated: the backend recognises it (services/tasks/board.py SEND_BACK_MARKER)
-// and restarts the rework budgets after it. The reason after the colon is the
-// agent's rework feedback (services/tasks/board.py send_back_reason).
-const SEND_BACK_PREFIX = 'Sent back to work by a person: '
-// The note written when a person accepts an approved high-risk delivery.
-const ACCEPT_COMMENT = 'High-risk delivery accepted by a person.'
 
 /**
  * The company's agents do the work; this page is what they need a person
@@ -119,7 +113,7 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
           onSubmit={(e) => { e.preventDefault(); if (reason.trim()) sendBack() }}
         >
           <Field label={t('inbox.sendBackReason', { defaultValue: 'What should the agent change? It reads this before its next attempt.' })}>
-            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={1500} />
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={SEND_BACK_REASON_MAX} />
           </Field>
           <div className="flex gap-2">
             <Button type="submit" size="sm" variant="primary" icon={Undo2} loading={update.isPending} disabled={pending || !reason.trim()}>

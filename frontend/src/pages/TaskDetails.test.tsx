@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TaskDetails from './TaskDetails'
-import { useAgentRuns, useCapabilities, useSprintBoard } from '../hooks/useQueries'
+import { useAgentRuns, useCapabilities, useCurrentRole, useSprintBoard } from '../hooks/useQueries'
 import { ApiError } from '../services/api'
 import { useTaskCost } from '../services/cost'
 import { useAppStore } from '../store/useAppStore'
@@ -17,6 +17,8 @@ vi.mock('../components/TaskRelations', () => ({ TaskRelations: () => null }))
 vi.mock('../components/RunSecretsPanel', () => ({ RunSecretsPanel: () => null }))
 // So does the event log (components/TaskEventLog.test.tsx).
 vi.mock('../components/TaskEventLog', () => ({ TaskEventLog: () => null }))
+// So does the edit form (components/TaskEditForm.test.tsx).
+vi.mock('../components/TaskEditForm', () => ({ TaskEditForm: () => null }))
 vi.mock('../hooks/useQueries', () => ({
   useUpdateBacklogItem: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
   useSprintBoard: vi.fn(),
@@ -386,5 +388,40 @@ describe('task delivery evidence', () => {
     expect(within(section).getByRole('alert')).toHaveTextContent('Failed to load the evidence for this task.')
     fireEvent.click(within(section).getByRole('button', { name: 'Retry' }))
     expect(refetch).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the unblock action in the header', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useAppStore.setState({ activeSprintId: 9, companyId: 42 })
+    capabilitiesQuery.mockReturnValue({ data: undefined } as never)
+    runsQuery.mockReturnValue({ data: { agent_runs: [] }, isLoading: false, isError: false } as never)
+    boardQuery.mockReturnValue({
+      data: { sprint: { id: 9, sprint_name: 'Hardening' }, columns: { blocked: [{
+        id: 12, sprint_id: 9, title: 'Write the testing strategy', status: 'blocked', priority: 'high', comments: [],
+        created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-02T00:00:00Z',
+        observed: { run_id: null, verdict: null, risk_tier: null, risk_areas: [], protected_paths: [], waits_for_person: true,
+          hold: { kind: 'person', reason: 'Too short' } },
+      }] } },
+      isLoading: false,
+      isError: false,
+    } as never)
+  })
+
+  it('lets a Manager send a blocked task back to work from the top of its page', () => {
+    vi.mocked(useCurrentRole).mockReturnValue('Manager')
+    setup('/sprints/9/tasks/12')
+    const header = screen.getByRole('heading', { level: 1, name: 'Write the testing strategy' }).closest('header')!
+    fireEvent.click(within(header).getByRole('button', { name: 'Send back to work' }))
+    expect(screen.getByRole('form', { name: 'Send back to work' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Why this task waits' })).toHaveTextContent('Too short')
+  })
+
+  it('offers it to no Viewer', () => {
+    vi.mocked(useCurrentRole).mockReturnValue('Viewer')
+    setup('/sprints/9/tasks/12')
+    expect(screen.queryByRole('button', { name: 'Send back to work' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Why this task waits' })).toBeInTheDocument()
   })
 })

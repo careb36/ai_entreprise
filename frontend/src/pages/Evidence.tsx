@@ -12,7 +12,7 @@ const STATUSES = Object.keys(VERDICT_PRESENTATION) as AgentRunStatus[]
 
 /** One run: the Verifier's verdict first (what was observed), then what the producer submitted. */
 function RunRow({ run }: { run: AgentRunListItem }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <li>
       <Link to={`/evidence/${run.id}`} className="data-row-link group flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
@@ -24,7 +24,7 @@ function RunRow({ run }: { run: AgentRunListItem }) {
           <p className="text-meta mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="chip">{run.producer}</span>
             {run.agent_role && <span>{run.agent_role}</span>}
-            <span className="tabular-nums">{t('evidence.ingestedAt')}: {new Date(run.ingested_at).toLocaleString()}</span>
+            <span className="tabular-nums">{t('evidence.ingestedAt')}: {new Date(run.ingested_at).toLocaleString(i18n.language)}</span>
           </p>
           {run.latest_approval && (
             <p className="mt-1 text-xs text-gray-300">
@@ -34,9 +34,8 @@ function RunRow({ run }: { run: AgentRunListItem }) {
             </p>
           )}
         </div>
-        <span className="hidden flex-shrink-0 items-center gap-0.5 text-xs font-medium text-brand-300 group-hover:text-brand-200 sm:inline-flex">
-          {t('evidence.viewDetails')}<ChevronRight size={13} aria-hidden="true" />
-        </span>
+        {/* The whole row is the link: a chevron says so, without repeating "View evidence" on every row. */}
+        <ChevronRight size={16} aria-hidden="true" className="hidden flex-shrink-0 text-fg-subtle group-hover:text-accent sm:block" />
       </Link>
     </li>
   )

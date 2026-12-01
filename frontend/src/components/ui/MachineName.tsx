@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { humanize } from './Badge'
 
 /** The vocabularies a machine name comes from, each with its labels under `machineNames.<vocabulary>`. */
-export type MachineVocabulary = 'check' | 'auditAction' | 'envVar'
+export type MachineVocabulary = 'check' | 'auditAction' | 'envVar' | 'claimKey'
 
 /** A machine name (`claimed_files_present`) as a person reads it (`Claimed files present`), from the map or by rule. */
 export function useMachineLabel() {

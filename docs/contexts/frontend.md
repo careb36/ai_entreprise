@@ -140,7 +140,24 @@ in `backend/tests/test_check_frontend_architecture.py`).
   healthy, and the score's inputs are written beside it.
 - **A task's conversation:** `components/Conversation.tsx` with `comments`:
   the board comments no message already says join the messages in time order
-  (`lib/threadNotes.ts`); a person's comments stay in `TaskComments`.
+  (`lib/threadNotes.ts`); a person's comments stay in `TaskComments`, whose
+  form stays closed until wanted.
+- **A task's page:** `pages/TaskDetails.tsx`. A blocked task carries its one
+  action in the header (`components/TaskUnblock.tsx`): Send back to work, with
+  the reason the agent reads, or Accept for a high-risk delivery QA approved;
+  under the header, why it waits, from the backend's reading of its record
+  (`observed.hold`). The notes written are the Review inbox's
+  (`lib/sendBack.ts`), so the backend reads both alike. A frozen task offers
+  no action: the operator releases it.
+- **A run's evidence:** `pages/EvidenceDetail.tsx` and `pages/evidenceDetail/`.
+  The verdict first and large, with the checks it rests on counted; then the
+  claim (dashed, `ClaimList`: text, paths as code, rows, never raw JSON; each
+  field named under `machineNames.claimKey`) beside the observation (solid,
+  `CheckList`: refuted first, each check named under `machineNames.check`
+  with its raw name as code); the verification history read as a diff
+  against the previous verification (`lib/verificationDiff.ts`); the human
+  review with no preselected decision and the approver's name started from
+  the session (still a typed claim); the cost and the audit signatures last.
 - **The sprint planner:** `components/QuickLaunch.tsx` (the plan preview),
   with `PlannerFallback` (a plan made without the model) and `AlreadyDoneNote`
   (what the PO says is already done, labelled as its claim, beside the files
