@@ -90,15 +90,15 @@ export function BoardColumn(props: BoardColumnProps) {
 
   return (
     <section aria-labelledby={headingId}
-      className={`flex w-[85vw] max-w-[20rem] flex-shrink-0 snap-start flex-col panel transition-shadow motion-reduce:transition-none sm:w-72 lg:w-auto lg:min-w-[15.5rem] lg:max-w-none lg:flex-1 ${dropRing}`}>
-      <header className="sticky top-0 z-10 flex h-11 items-center gap-1.5 rounded-t-xl border-b border-surface-700 bg-surface-900/95 pl-1.5 pr-2.5 backdrop-blur">
+      className={`flex w-[85vw] max-w-[20rem] flex-shrink-0 snap-start flex-col panel transition-shadow motion-reduce:transition-none sm:w-72 lg:w-auto lg:min-w-[11.5rem] lg:max-w-none lg:flex-1 ${dropRing}`}>
+      <header className="sticky top-0 z-10 flex h-11 items-center gap-1 rounded-t-xl border-b border-surface-700 bg-surface-900/95 pl-1 pr-2 backdrop-blur">
         <button type="button" data-column-toggle={id} onClick={() => onToggleCollapse(id)} aria-expanded={true}
           aria-label={t('kanbanBoard.column.collapse', { column: title })} title={t('kanbanBoard.column.collapse', { column: title })}
-          className="btn-ghost h-7 w-7 flex-shrink-0 rounded-md p-0">
+          className="btn-ghost h-7 w-6 flex-shrink-0 rounded-md p-0">
           <ChevronsLeft size={14} aria-hidden="true" />
         </button>
         <Icon size={13} className={`flex-shrink-0 ${tone}`} aria-hidden="true" />
-        <h3 id={headingId} className="truncate text-sm font-semibold text-gray-100">{title}</h3>
+        <h3 id={headingId} title={title} className="min-w-0 truncate text-sm font-semibold text-gray-100">{title}</h3>
         <ColumnCount shown={items.length} total={total} filtered={filtered} />
         {attention > 0 && (
           <span role="img" aria-label={attentionLabel} title={attentionLabel}

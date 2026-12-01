@@ -303,3 +303,43 @@ def test_the_api_refuses_an_unknown_field_with_422_naming_it(
     for params in ({"order_by": "password"}, {"group_by": "title"}):
         bad = test_client.get("/v1/tasks", params={"company_id": company.id, **params})
         assert bad.status_code == 422
+
+
+# ── The person's search (the command palette, issue #793) ───────────────────
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (None, True),
+        ("", True),
+        ("#7", True),
+        ("7", True),
+        ("#8", False),
+        ("ENC cred", True),
+        ("cred enc", True),
+        ("encrypt x", False),
+    ],
+)
+def test_the_search_reads_the_title_words_or_the_id(text, expected):
+    row = {"id": 7, "title": "Encrypt credentials"}
+    assert task_filter.text_matches(row, text) is expected
+
+
+def test_the_search_runs_before_the_page_is_cut(test_client, sqlite_session):
+    # A task past the first page is still found by its title and its number.
+    company = _company(sqlite_session)
+    sprint = _sprint(sqlite_session, company)
+    for _ in range(3):
+        _task(sqlite_session, sprint, title="Routine chore")
+    late = _task(sqlite_session, sprint, title="Encrypt credentials")
+    params = {"company_id": company.id, "limit": 2}
+    assert late.id not in _ids(test_client.get("/v1/tasks", params=params).json())
+    by_title = test_client.get("/v1/tasks", params={**params, "q": "encrypt"}).json()
+    assert _ids(by_title) == [late.id] and by_title["count"] == 1
+    by_number = test_client.get(
+        "/v1/tasks", params={**params, "q": f"#{late.id}"}
+    ).json()
+    assert _ids(by_number) == [late.id]
+    too_long = test_client.get("/v1/tasks", params={**params, "q": "x" * 201})
+    assert too_long.status_code == 422

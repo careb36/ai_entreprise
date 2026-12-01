@@ -50,7 +50,17 @@
     "auditTrail": "Registro de auditoría",
     "modelCatalog": "Catálogo de modelos",
     "routines": "Rutinas",
-    "ownerActions": "Acciones del propietario"
+    "ownerActions": "Acciones del propietario",
+    "group": {
+      "work": "Trabajo",
+      "plan": "Planificación",
+      "insight": "Análisis",
+      "company": "Compañía",
+      "settings": "Configuración"
+    },
+    "inbox": "Notificaciones",
+    "notificationChannels": "Canales de notificación",
+    "sidebar": "Barra lateral"
   },
   "dashboard": {
     "title": "La Fabrique",
@@ -5469,5 +5479,25 @@
     "reverted": "Resoluciones del agente revertidas",
     "unmeasured": "no medido",
     "unmeasuredHint": "No se registra si el commit de una resolución siguió en integraciones posteriores."
+  },
+  "shell": {
+    "search": "Buscar o ir a…",
+    "searchShortcut": "Ctrl K",
+    "collapseSidebar": "Contraer la barra lateral",
+    "expandSidebar": "Expandir la barra lateral",
+    "currentCompany": "Compañía actual",
+    "userMenu": "Tu cuenta",
+    "you": "Tú",
+    "palette": {
+      "title": "Paleta de comandos",
+      "label": "Buscar páginas, sprints y tareas",
+      "placeholder": "Escribe una página, un sprint o una tarea, o #número…",
+      "results": "Resultados",
+      "pages": "Páginas",
+      "sprints": "Sprints",
+      "tasks": "Tareas",
+      "noResults": "Nada coincide con «{{query}}».",
+      "keys": "↑ ↓ para moverte · Enter para abrir · Esc para cerrar"
+    }
   }
 }

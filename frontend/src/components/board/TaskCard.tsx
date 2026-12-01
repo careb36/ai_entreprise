@@ -124,11 +124,12 @@ export function TaskCard({
         )}
       </div>
 
-      <div className={`flex items-center gap-2 pl-5 ${compact ? 'mt-1.5' : 'mt-2.5 border-t border-surface-700/70 pt-2'}`}>
+      {/* Wraps instead of cutting the role ("QA Engineer", "Ingeniero de QA"): the time moves to its own line. */}
+      <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 pl-5 ${compact ? 'mt-1.5' : 'mt-2.5 border-t border-surface-700/70 pt-2'}`}>
         <span className="flex min-w-0 items-center gap-1.5"
           title={role ? t('kanbanBoard.card.assignee', { role }) : t('kanbanBoard.card.unassigned')}>
           <RoleAvatar role={item.assignee} size={compact ? 'sm' : 'md'} />
-          <span className={compact ? 'sr-only' : 'truncate text-xs text-gray-300'}>
+          <span className={compact ? 'sr-only' : 'text-xs text-gray-300'}>
             {role ?? t('kanbanBoard.card.unassigned')}
           </span>
         </span>

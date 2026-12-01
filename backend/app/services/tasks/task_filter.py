@@ -323,6 +323,26 @@ def _label(value: Any) -> str:
     return str(value)
 
 
+MAX_TEXT = 200
+
+
+def text_matches(row: dict[str, Any], text: str | None) -> bool:
+    """A person's search (the command palette, issue #793): ``#12`` or ``12``
+    names the task's id; otherwise every word is in the title, ignoring case.
+
+    Free text, apart from the filter's allowlist: it reads only the title and
+    the id, which the filter never takes as fields.
+    """
+    words = (text or "").strip().lower()[:MAX_TEXT]
+    if not words:
+        return True
+    number = words.removeprefix("#")
+    if number.isdigit() and row["id"] == int(number):
+        return True
+    title = str(row.get("title") or "").lower()
+    return all(word in title for word in words.split())
+
+
 def query(
     session: Session,
     company_id: int,
@@ -332,13 +352,15 @@ def query(
     group_by: str | None = None,
     limit: int = DEFAULT_LIMIT,
     offset: int = 0,
+    text: str | None = None,
 ) -> dict[str, Any]:
     """The company's tasks that pass *tree*, a filter ``parse_filter`` returned.
 
     ``count`` is every task that passes; ``tasks`` the page of them from
     *offset*, at most *limit*, in *order_by* (by id when none; a task without
     the value last). With *group_by*, ``groups`` counts the passing tasks per
-    value (``""`` for none).
+    value (``""`` for none). *text* narrows them before the page is cut
+    (``text_matches``), so a search sees every task, not the first page.
     """
     limit = max(0, min(limit, MAX_LIMIT))
     items = tasks_of(session, company_id, task_filters.sprint_ids(tree))
@@ -348,7 +370,11 @@ def query(
         if extra:
             needed.add(extra)
     _load(session, company_id, items, facts, needed)
-    passing = [facts[i.id] for i in items if task_filters.matches(tree, facts[i.id])]
+    passing = [
+        facts[i.id]
+        for i in items
+        if text_matches(facts[i.id], text) and task_filters.matches(tree, facts[i.id])
+    ]
     ordered = _order(passing, order_by)
     page = ordered[offset : offset + limit]
     missing = (_RECORD_FIELDS | _RUN_FIELDS) - needed

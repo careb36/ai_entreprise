@@ -2,7 +2,7 @@
 Task views router — a company's tasks filtered on the evidence, and saved views (issue #535).
 
 Endpoints:
-- ``GET    /v1/tasks?company_id=&filter=<json>&view_id=&order_by=&group_by=&limit=&offset=``
+- ``GET    /v1/tasks?company_id=&filter=<json>&view_id=&order_by=&group_by=&limit=&offset=&q=``
   — the tasks that pass the filter, evaluated on the server from the task
   projections, with their count (Viewer). A field outside the allowlist is a
   422 whose ``detail.field`` names it; no task is evaluated.
@@ -122,10 +122,14 @@ async def filter_tasks(
         default=task_filter.DEFAULT_LIMIT, ge=0, le=task_filter.MAX_LIMIT
     ),
     offset: int = Query(default=0, ge=0),
+    q: str | None = Query(default=None, max_length=task_filter.MAX_TEXT),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
-    """The company's tasks that pass the filter (and the view's, with ``view_id``)."""
+    """The company's tasks that pass the filter (and the view's, with ``view_id``).
+
+    ``q`` searches the title, or the id as ``#12``, before the page is cut.
+    """
     require_company_role(session, user, company_id, "Viewer")
     view_tree = None
     if view_id is not None:
@@ -158,6 +162,7 @@ async def filter_tasks(
         group_by=group_by,
         limit=limit,
         offset=offset,
+        text=q,
     )
 
 

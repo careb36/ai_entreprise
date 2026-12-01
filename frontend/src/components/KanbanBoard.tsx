@@ -36,6 +36,7 @@ import { ActivityPanel } from './board/ActivityPanel'
 import { BoardColumn } from './board/BoardColumn'
 import { BoardToolbar } from './board/BoardToolbar'
 import { CardPreview } from './board/TaskCard'
+import { useEdgeFades } from './board/useEdgeFades'
 
 const COLUMN_IDS = BOARD_COLUMNS.map(column => column.id)
 
@@ -81,6 +82,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   const [filters, setFilters] = useState<BoardFilters>(EMPTY_FILTERS)
   const [activityOpen, setActivityOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
+  const columnsRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   // The task a keyboard move sent to another column: focus follows it there.
   const [focusTarget, setFocusTarget] = useState<{ id: number; status: BoardStatus } | null>(null)
@@ -122,6 +124,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   const columns = useMemo(() => board?.columns ?? {}, [board])
   const allItems = useMemo(() => Object.values(columns).flat(), [columns])
   const visible = useMemo(() => filterColumns(columns, filters), [columns, filters])
+  const fades = useEdgeFades(columnsRef, [board, visible])
   const roles = useMemo(() => rolesOf(columns), [columns])
   const presetCounts = useMemo(() => Object.fromEntries(
     BOARD_PRESETS.map(preset => [preset, allItems.filter(item => matchesPreset(item, preset)).length]),
@@ -266,13 +269,18 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveItem(null)}
         >
+          {/* Five columns fit from 1280px with the sidebar open (each at
+              least, 11.5rem, so 1280 fits too); below that the columns scroll, and a fade on the edge
+              says there is more (issue #793). */}
+          <div className="relative min-w-0 flex-1">
           <div
+            ref={columnsRef}
             role="region"
             aria-label={t('kanbanBoard.columnsRegion')}
             tabIndex={0}
-            className="min-h-[26rem] min-w-0 flex-1 snap-x snap-mandatory overflow-auto overscroll-x-contain focus-visible:outline-offset-[-2px] sm:snap-none lg:max-h-[calc(100dvh-14rem)]"
+            className="min-h-[26rem] min-w-0 snap-x snap-mandatory overflow-auto overscroll-x-contain focus-visible:outline-offset-[-2px] sm:snap-none lg:max-h-[calc(100dvh-14rem)]"
           >
-            <div className="flex min-w-max items-start gap-3 p-3 sm:p-4 lg:min-w-0">
+            <div className="flex min-w-max items-start gap-3 p-3 sm:p-4 lg:min-w-0 lg:gap-2 lg:p-3">
               {BOARD_COLUMNS.filter(({ id }) => id !== 'discarded' || (columns[id] ?? []).length > 0).map(({ id, titleKey }) => (
                 <BoardColumn
                   key={id}
@@ -294,6 +302,9 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
                 />
               ))}
             </div>
+          </div>
+          {fades.left && <div aria-hidden="true" data-edge-fade="left" className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-canvas to-transparent" />}
+          {fades.right && <div aria-hidden="true" data-edge-fade="right" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent" />}
           </div>
 
           <DragOverlay dropAnimation={prefersReducedMotion() ? null : undefined}>

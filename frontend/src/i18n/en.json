@@ -50,7 +50,17 @@
     "auditTrail": "Audit trail",
     "modelCatalog": "Model catalog",
     "routines": "Routines",
-    "ownerActions": "Owner actions"
+    "ownerActions": "Owner actions",
+    "group": {
+      "work": "Work",
+      "plan": "Plan",
+      "insight": "Insight",
+      "company": "Company",
+      "settings": "Settings"
+    },
+    "inbox": "Notifications",
+    "notificationChannels": "Notification channels",
+    "sidebar": "Sidebar"
   },
   "dashboard": {
     "title": "La Fabrique",
@@ -5469,5 +5479,25 @@
     "reverted": "Agent resolutions reverted",
     "unmeasured": "not measured",
     "unmeasuredHint": "Whether a resolution commit stayed in later integrations is not recorded."
+  },
+  "shell": {
+    "search": "Search or jump to…",
+    "searchShortcut": "Ctrl K",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "currentCompany": "Current company",
+    "userMenu": "Your account",
+    "you": "You",
+    "palette": {
+      "title": "Command palette",
+      "label": "Search pages, sprints and tasks",
+      "placeholder": "Type a page, a sprint or a task, or #number…",
+      "results": "Results",
+      "pages": "Pages",
+      "sprints": "Sprints",
+      "tasks": "Tasks",
+      "noResults": "Nothing matches “{{query}}”.",
+      "keys": "↑ ↓ to move · Enter to open · Esc to close"
+    }
   }
 }

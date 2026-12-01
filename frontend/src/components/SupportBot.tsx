@@ -2,8 +2,9 @@ import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError, type SupportTicket } from '../services/api'
 import { useAuthStore } from '../store/useAuthStore'
-import { Bot, Bug, Send, X, Loader2, Ticket, ChevronRight, RefreshCw, CheckCircle2, Clock, Circle, UserRound } from 'lucide-react'
+import { Bot, Bug, LifeBuoy, Send, X, Loader2, Ticket, ChevronRight, RefreshCw, CheckCircle2, Clock, Circle, UserRound } from 'lucide-react'
 import { TICKET_STATUS_LOOK, TicketStatusBadge } from './ui'
+import { STORAGE_KEY_EMAIL } from '../lib/constants'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -17,6 +18,11 @@ const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const
 // A field's label in the bug form: small, never below gray-400 on the dark panel.
 const LABEL = 'mb-1 block text-xs font-medium text-gray-400'
 
+// The reporter's email from an earlier report; blocked storage only forgets it.
+function storedEmail(): string {
+  try { return localStorage.getItem(STORAGE_KEY_EMAIL) || '' } catch { return '' }
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export const SupportBot: React.FC = () => {
@@ -24,35 +30,11 @@ export const SupportBot: React.FC = () => {
   const [isOpen, setIsOpen]     = useState(false)
   const [view, setView]         = useState<View>('chat')
 
-  // Draggable position (bottom-right default)
-  const [pos, setPos] = useState({ x: 24, y: 24 })
-  const dragging = useRef(false)
-  const dragMoved = useRef(false)
-  const dragOffset = useRef({ x: 0, y: 0 })
-  const fabRef = useRef<HTMLDivElement>(null)
-
-  const onPointerDown = useCallback((e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('[data-chat-panel]')) return
-    dragging.current = true
-    dragMoved.current = false
-    dragOffset.current = { x: e.clientX + pos.x, y: e.clientY + pos.y }
-    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-  }, [pos])
-
-  const onPointerMove = useCallback((e: React.PointerEvent) => {
-    if (!dragging.current) return
-    dragMoved.current = true
-    const newX = dragOffset.current.x - e.clientX
-    const newY = dragOffset.current.y - e.clientY
-    const maxX = window.innerWidth - 56
-    const maxY = window.innerHeight - 56
-    setPos({
-      x: Math.max(0, Math.min(newX, maxX)),
-      y: Math.max(0, Math.min(newY, maxY)),
-    })
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => {
+    setIsOpen(false)
+    triggerRef.current?.focus()
   }, [])
-
-  const onPointerUp = useCallback(() => { dragging.current = false }, [])
 
   // Chat
   const [messages, setMessages] = useState<Message[]>([])
@@ -67,7 +49,7 @@ export const SupportBot: React.FC = () => {
   // Empty until the reporter picks one: a preset would pass for their choice.
   const [severity, setSeverity]       = useState<'' | 'low'|'medium'|'high'|'critical'>('')
   const [reporterEmail, setReporterEmail] = useState(
-    () => localStorage.getItem('fabrique-support-email') || ''
+    () => storedEmail() || ''
   )
   const [submitting, setSubmitting]   = useState(false)
 
@@ -75,7 +57,7 @@ export const SupportBot: React.FC = () => {
   // email (support admins see any); the API answers 403 for another email.
   const accountEmail = useAuthStore(state => state.user?.email)
   const [email, setEmail] = useState(
-    () => accountEmail || localStorage.getItem('fabrique-support-email') || ''
+    () => accountEmail || storedEmail() || ''
   )
   const [ticketsForbidden, setTicketsForbidden] = useState(false)
   // The profile can load after the bot mounts (login, first page load).
@@ -169,7 +151,7 @@ export const SupportBot: React.FC = () => {
       })
       // Save email for ticket lookup
       if (reporterEmail.trim()) {
-        localStorage.setItem('fabrique-support-email', reporterEmail.trim())
+        try { localStorage.setItem(STORAGE_KEY_EMAIL, reporterEmail.trim()) } catch { /* lookup by typing it */ }
         setEmail(reporterEmail.trim())
       }
       // Reset form
@@ -233,23 +215,23 @@ export const SupportBot: React.FC = () => {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div
-      ref={fabRef}
-      className="fixed z-50"
-      style={{ right: pos.x, bottom: pos.y }}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-    >
-      <button
-        onPointerDown={onPointerDown}
-        onClick={() => { if (!dragMoved.current) setIsOpen(p => !p) }}
-        className="focus-ring flex h-12 w-12 cursor-grab touch-none select-none items-center justify-center rounded-full border border-brand-500/40 bg-brand-600 text-white shadow-2xl transition-transform hover:scale-105 hover:bg-brand-700 active:cursor-grabbing motion-reduce:transition-none motion-reduce:hover:scale-100"
+    <div className="md:relative" onKeyDown={event => {
+      if (event.key === 'Escape' && isOpen) {
+        event.stopPropagation()
+        close()
+      }
+    }}>
+      <button ref={triggerRef} type="button"
+        onClick={() => setIsOpen(p => !p)}
+        aria-expanded={isOpen} aria-controls="support-panel"
+        className={`btn-tool w-8 justify-center px-0 ${isOpen ? 'btn-tool-on' : ''}`}
         title={t('support.open')}>
-        {isOpen ? <X size={22} aria-hidden="true" /> : <Bot size={24} aria-hidden="true" />}
+        <LifeBuoy size={16} aria-hidden="true" />
       </button>
 
       {isOpen && (
-        <div data-chat-panel className="absolute bottom-16 right-0 flex max-h-[80vh] w-[min(340px,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-surface-700 bg-surface-900 shadow-2xl">
+        <div id="support-panel" role="dialog" aria-label={t('support.title')}
+          className="fixed right-2 top-12 z-50 flex max-h-[calc(100dvh-4rem)] w-[min(340px,calc(100vw-1rem))] flex-col overflow-hidden rounded-lg border border-border bg-surface-raised shadow-raised md:absolute md:right-0 md:top-full md:mt-1">
 
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-surface-700 px-3 py-2">
@@ -274,6 +256,8 @@ export const SupportBot: React.FC = () => {
                 aria-pressed={view === 'my-tickets' || view === 'ticket-detail'}
                 className={`btn-tool w-8 justify-center px-0 ${view === 'my-tickets' || view === 'ticket-detail' ? 'btn-tool-on' : ''}`}
                 title={t('support.myTickets')}><Ticket size={15} aria-hidden="true" /></button>
+              <button type="button" onClick={close} className="btn-tool w-8 justify-center px-0"
+                aria-label={t('common.close')}><X size={15} aria-hidden="true" /></button>
             </div>
           </div>
 

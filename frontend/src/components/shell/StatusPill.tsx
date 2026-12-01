@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Loader2, TriangleAlert } from 'lucide-react'
 import { api } from '../../services/api'
 import type { Translate } from '../../i18n/translate'
 
-// ── Status pill (live backend health) ────────────────────────────────────────
+// ── Service status (live backend health) ─────────────────────────────────────
+// A small dot in the top bar, not a pill of its own: the word shows on wide
+// screens and is the button's name everywhere; the details open on demand.
 const HEALTH_COMPONENTS = ['postgres', 'nats', 'llm_proxy', 'neo4j'] as const
 
 export function StatusPill({ t }: { t: Translate }) {
@@ -34,17 +36,20 @@ export function StatusPill({ t }: { t: Translate }) {
   }, [open])
   const online = !isError
   return (
-    <div ref={ref} className="relative hidden xl:block">
+    <div ref={ref} className="md:relative">
       <button type="button" onClick={() => setOpen(value => !value)}
         onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}
         aria-expanded={open} aria-controls="service-status"
-        className="btn-tool border border-surface-700 text-gray-300">
-        <span aria-hidden="true" className={online ? 'status-dot-pulse motion-reduce:animate-none' : 'status-dot bg-red-500'} />
-        {online ? t('nav.online', { defaultValue: 'Online' }) : t('nav.offline', { defaultValue: 'Offline' })}
+        title={t('health.title', { defaultValue: 'Service status' })}
+        className="btn-tool min-w-8 justify-center px-2 text-fg-muted">
+        {online
+          ? <span aria-hidden="true" className="status-dot bg-success" />
+          : <TriangleAlert size={14} aria-hidden="true" className="text-danger" />}
+        <span className="sr-only xl:not-sr-only">{online ? t('nav.online', { defaultValue: 'Online' }) : t('nav.offline', { defaultValue: 'Offline' })}</span>
       </button>
       {open && (
         <div id="service-status" role="dialog" aria-label={t('health.title', { defaultValue: 'Service status' })}
-          className="absolute right-0 top-full z-20 mt-2 w-72 rounded-xl border border-surface-700 bg-surface-900 p-3 text-xs shadow-card-md">
+          className="fixed right-2 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface-raised p-3 text-xs shadow-raised md:absolute md:right-0 md:top-full md:mt-1">
           <p className="mb-2 font-semibold text-gray-200">{t('health.title', { defaultValue: 'Service status' })}</p>
           {deep.isLoading ? (
             <p role="status" className="flex items-center gap-2 text-gray-400">

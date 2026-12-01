@@ -110,6 +110,9 @@ waits for another task is not shown as waiting for a person.
 `task_filter.py` evaluates a filter over an allowlist of fields from the
 records the board reads (the Verifier's verdict, never the run's claims).
 `board_observations` keeps `observed` and `reported` apart per task.
+`GET /v1/tasks?q=` is a person's search (the command palette): `#12` names a
+task's id, other words must all be in the title. It is applied before the page
+is cut, so it reaches every task, and it is not a filter field.
 `saved_views.py`: a private view is its author's; a company view its author's
 or a Manager's; a locked one a Manager's. Design:
 [`SAVED_VIEWS.md`](../archive/design/SAVED_VIEWS.md).
