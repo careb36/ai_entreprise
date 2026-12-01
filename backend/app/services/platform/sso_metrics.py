@@ -1,4 +1,6 @@
-"""SSO re-checks counted for ``/metrics`` (issue #684; ``docs/archive/design/SSO.md``).
+"""SSO re-checks and the directory group sync counted for ``/metrics``
+(issues #684 and #716; ``docs/archive/design/SSO.md``,
+``docs/design/sso-group-sync.md``).
 
 The backend re-checks one thing about SSO on its own: each allowed domain's
 DNS record (``sso_domains``), on the schedule (``trigger="recheck"``) and
@@ -22,7 +24,7 @@ failures has a series to read before the first one.
 
 from __future__ import annotations
 
-from prometheus_client import Counter
+from prometheus_client import Counter, Gauge
 
 RECHECK_TRIGGERS = ("recheck", "conflict")
 FAILURE_REASONS = (
@@ -83,3 +85,103 @@ def record_domain_lapse(reason: str | None) -> None:
     """Count one lapse of a verified domain; an unknown reason is not counted."""
     if reason in LAPSE_REASONS:
         DOMAIN_LAPSES.labels(reason=reason).inc()
+
+
+# The directory group sync (issue #716; docs/design/sso-group-sync.md). Each
+# run of a connection is counted by provider, outcome and a reason from a
+# fixed set (an unknown reason is ``other``); each request to a directory by
+# its outcome; each membership the sync changed; each cycle of the loop; and
+# the connections with no successful run for too long, as a gauge set each
+# cycle. No label names a company, a connection or a person.
+SYNC_PROVIDERS = ("entra", "google")
+SYNC_REASONS = {
+    "ok": ("applied",),
+    "held": ("removal_guard",),
+    "skipped": (
+        "connection_disabled",
+        "provider_mismatch",
+        "groups_disabled",
+        "claim_not_groups",
+        "no_mappings",
+    ),
+    "failed": (
+        "credential_unreadable",
+        "token_refused",
+        "unauthorized",
+        "forbidden",
+        "throttled",
+        "unreachable",
+        "bad_answer",
+        "error",
+        "other",
+    ),
+}
+SYNC_REQUEST_OUTCOMES = ("ok", "throttled", "failed")
+
+SYNC_RUNS = Counter(
+    "fabrique_sso_group_sync_runs_total",
+    "Directory group sync runs, by provider, outcome and reason",
+    ["provider", "outcome", "reason"],
+)
+SYNC_REQUESTS = Counter(
+    "fabrique_sso_group_sync_requests_total",
+    "Requests the directory group sync sent, by provider and outcome",
+    ["provider", "outcome"],
+)
+SYNC_MEMBERSHIPS = Counter(
+    "fabrique_sso_group_sync_memberships_total",
+    "Team memberships the directory group sync added or removed",
+    ["action"],
+)
+SYNC_CYCLES = Counter(
+    "fabrique_sso_group_sync_cycles_total",
+    "Cycles of the directory group sync run by this replica",
+    ["outcome"],
+)
+SYNC_STALE = Gauge(
+    "fabrique_sso_group_sync_stale_connections",
+    "Enabled directory syncs with no successful run for too long, at the last cycle",
+)
+
+for _provider in SYNC_PROVIDERS:
+    for _outcome, _reasons in SYNC_REASONS.items():
+        for _reason in _reasons:
+            SYNC_RUNS.labels(provider=_provider, outcome=_outcome, reason=_reason)
+    for _outcome in SYNC_REQUEST_OUTCOMES:
+        SYNC_REQUESTS.labels(provider=_provider, outcome=_outcome)
+for _action in ("added", "removed"):
+    SYNC_MEMBERSHIPS.labels(action=_action)
+for _outcome in ("ok", "failed"):
+    SYNC_CYCLES.labels(outcome=_outcome)
+
+
+def record_sync_run(provider: str, outcome: str, reason: str) -> None:
+    """Count one run; an unknown provider or outcome is not counted."""
+    if provider not in SYNC_PROVIDERS or outcome not in SYNC_REASONS:
+        return
+    known = SYNC_REASONS[outcome]
+    if reason not in known:
+        if outcome != "failed":
+            return
+        reason = "other"
+    SYNC_RUNS.labels(provider=provider, outcome=outcome, reason=reason).inc()
+
+
+def record_sync_request(provider: str, outcome: str) -> None:
+    if provider in SYNC_PROVIDERS and outcome in SYNC_REQUEST_OUTCOMES:
+        SYNC_REQUESTS.labels(provider=provider, outcome=outcome).inc()
+
+
+def record_sync_memberships(added: int, removed: int) -> None:
+    if added > 0:
+        SYNC_MEMBERSHIPS.labels(action="added").inc(added)
+    if removed > 0:
+        SYNC_MEMBERSHIPS.labels(action="removed").inc(removed)
+
+
+def record_sync_cycle(ok: bool) -> None:
+    SYNC_CYCLES.labels(outcome="ok" if ok else "failed").inc()
+
+
+def set_stale_connections(count: int) -> None:
+    SYNC_STALE.set(max(0, count))

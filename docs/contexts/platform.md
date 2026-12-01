@@ -9,8 +9,8 @@ knows nothing of tasks, runs or a company's decisions.
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
 - **Interface:** `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_setting`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_review`, `company_standards_setting`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_marks`, `scim_protocol`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`
-- **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`. `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_marks`, `scim_protocol`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`
+- **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`, `directory_client` (Microsoft Graph and the Google Directory API, fixed hosts, for the directory group sync; issue #716). `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
 
@@ -135,6 +135,8 @@ sprint closes once.
   reason and notified to the Owners in the same commit. The legacy grace is
   off for a deployment with no legacy domain, 14 days elsewhere. Re-check
   and lapse counts go to `/metrics`, never by company, domain or person.
+  So do the directory group sync's runs, requests, membership changes,
+  cycles and stale connections.
 - **Group mapping** (`sso_groups.py`, `sso_group_sync.py`,
   `sso_group_config.py`, `sso_group_approvals.py`, `sso_team_control.py`,
   `sso_group_review.py`): IdP groups mapped to SSO-managed teams, capped at
@@ -142,6 +144,23 @@ sprint closes once.
   malformed claim changes nothing. A Manager mapping needs a second Owner's approval
   (or the only Owner's reasoned confirmation).
   Design: [`SSO_GROUP_MAPPING.md`](../archive/design/SSO_GROUP_MAPPING.md).
+- **Directory group sync** (`sso_directory.py`, `sso_directory_reader.py`,
+  `sso_directory_sync.py`, `directory_client.py`; router `sso_directory.py`;
+  issue #716): a background loop, never the sign-in path, reads each
+  enabled connection's groups from Microsoft Graph (`getMemberGroups`) or
+  the Google Directory API (`groups.list`) with the connection's own
+  read-only credential (Fernet-encrypted, never returned, refused without a
+  key), by the person's directory id that the sign-in recorded from the
+  validated token (Entra `oid` of the connection's tenant, Google `sub`).
+  It applies the mapping through `sso_group_sync.evaluate_for` and
+  `record`, as a sign-in does, with `sso-directory-sync:<id>` as the actor
+  and `source = directory_sync`. Nothing applies until every read of the
+  run succeeded; a failure names its reason, is counted in `/metrics` and
+  backs off (5 minutes doubling to 6 hours, `Retry-After` honoured); a run
+  that would remove over 20% of the mapped memberships is held until an
+  Owner releases it. One replica at a time (`locks.SSO_DIRECTORY_SYNC`),
+  each person under `locks.SSO_GROUPS`. Design and threat model:
+  [`sso-group-sync.md`](../design/sso-group-sync.md).
 - **SCIM 2.0** (`scim_tokens.py`, `scim_users.py`, `scim_directory.py`,
   `scim_marks.py`, `scim_protocol.py`; routers `scim.py` and `sso_scim.py`;
   issue #717): one endpoint per SSO

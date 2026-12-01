@@ -318,6 +318,7 @@
       "integrations.webhook_client",
       "models.model_catalog",
       "models.provider_client",
+      "platform.directory_client",
       "platform.healthcheck",
       "platform.oidc_client",
       "producers.github_adapter",
@@ -1874,6 +1875,18 @@
         "platform"
       ],
       "test_scim_provisioning.py": [
+        "platform"
+      ],
+      "test_sso_directory_client.py": [
+        "platform"
+      ],
+      "test_sso_directory_sync.py": [
+        "platform"
+      ],
+      "test_sso_directory_safety.py": [
+        "platform"
+      ],
+      "test_sso_directory_admin.py": [
         "platform"
       ]
     }

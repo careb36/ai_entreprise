@@ -4,7 +4,8 @@
   by an Owner. The client secret is encrypted with the Fernet key
   (``crypto.py``) and never leaves the backend through the API.
 - ``SsoIdentity``    — an account's identity at a provider, ``(issuer, subject)``,
-  never the email: once linked, it always resolves to the same account.
+  never the email: once linked, it always resolves to the same account. Its
+  ``directory_id`` is the id the directory group sync asks by (#716).
 - ``SsoFlowState``   — the one-time values of a sign-in in flight: the login
   ``state`` (with its PKCE verifier, nonce and browser binding) and the
   handoff code the frontend exchanges for an access token. Only sha256 of
@@ -83,6 +84,10 @@ class SsoIdentity(SQLModel, table=True):
     issuer: str
     subject: str
     email: str | None = None  # the address the provider gave at the last sign-in
+    # The directory's immutable id of the person, observed at the last sign-in
+    # (issue #716): Entra's ``oid`` when ``tid`` is the connection's tenant,
+    # Google's ``sub``. What the directory group sync asks the directory by.
+    directory_id: str | None = None
     created_at: datetime | None = Field(default_factory=_utcnow)
     last_login_at: datetime | None = None
 

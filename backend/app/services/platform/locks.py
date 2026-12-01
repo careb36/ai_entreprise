@@ -54,6 +54,8 @@ RSI_CYCLE_START = "rsi-cycle-start"
 SSO_DOMAIN_RECHECK = "sso-domain-recheck"
 RUN_WINDOW_RELEASE = "run-window-release"
 SSO_GROUPS = "sso-groups"
+# The directory group sync's cycle, one replica at a time (issue #716).
+SSO_DIRECTORY_SYNC = "sso-directory-sync"
 # Transaction locks of SCIM (issue #717): one company's Owner removals, one
 # connection's token issue and revocation, one SCIM resource's write.
 COMPANY_OWNERS = "company-owners"

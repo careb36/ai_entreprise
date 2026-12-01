@@ -425,8 +425,7 @@ class Settings(BaseSettings):
     SESSION_COOKIE_SECURE: bool = True
 
     # Single sign-on over OpenID Connect (issue #512; docs/archive/design/SSO.md).
-    # The redirect URI registered at each company's identity provider, and
-    # where the browser lands afterwards (the frontend's /login/sso).
+    # The redirect URI each company's provider registers; then the frontend's /login/sso.
     SSO_CALLBACK_URL: str = "http://localhost:8000/v1/auth/sso/callback"
     SSO_FRONTEND_URL: str = "http://localhost:5173"
     # Applied to the start, callback and exchange routes, per client address.
@@ -434,16 +433,14 @@ class Settings(BaseSettings):
     SCIM_RATE_LIMIT: str = "300/minute"  # /v1/scim/v2, per address (#717)
     # POST /v1/workspace/git_check (the New company form), per account (issue #745).
     GIT_CHECK_RATE_LIMIT: str = "10/minute"
-    # Owners (comma-separated emails) who may still sign in with a password
-    # when their company requires SSO: the operator's break-glass list.
+    # Owners (comma-separated emails) who keep a password when SSO is required.
     SSO_BREAK_GLASS_EMAILS: str = ""
     # Allow an issuer on a private or loopback address (a Keycloak on the LAN).
     SSO_ALLOW_PRIVATE_ISSUERS: bool = False
     SSO_HTTP_TIMEOUT_SECONDS: float = 10.0
     SSO_CLOCK_SKEW_SECONDS: int = 60
-    # DNS verification of allowed domains (docs/archive/design/SSO.md). Legacy
-    # domains (listed before it) work for SSO_LEGACY_DOMAIN_GRACE_DAYS after
-    # the upgrade while the grace is on; unset, it is on only where one exists.
+    # DNS verification (docs/archive/design/SSO.md): legacy domains work for
+    # SSO_LEGACY_DOMAIN_GRACE_DAYS while the grace is on (unset: where one exists).
     SSO_LEGACY_DOMAIN_GRACE: bool | None = None
     SSO_LEGACY_DOMAIN_GRACE_DAYS: int = 14
     # How often each domain's TXT record is looked up again; 0 turns it off.
@@ -451,6 +448,9 @@ class Settings(BaseSettings):
     SSO_DNS_TIMEOUT_SECONDS: float = 5.0
     # Resolvers to ask (comma-separated IP addresses); empty: the system's.
     SSO_DNS_NAMESERVERS: str = ""
+    # Directory group sync (#716): minutes between reads (0: off), requests a minute.
+    SSO_GROUP_SYNC_INTERVAL_MINUTES: int = 60
+    SSO_GROUP_SYNC_REQUESTS_PER_MINUTE: int = 120
 
     # Approving from Slack or Teams (issue #512, phase 4; docs/archive/design/CHAT_APPROVALS.md).
     # The frontend address the chat messages link to (the run's evidence, the

@@ -310,6 +310,16 @@ async def startup(app):
     _background_tasks.add(recheck_task)
     recheck_task.add_done_callback(_on_task_done)
 
+    # Mapped groups are read from Microsoft Graph or the Google Directory API
+    # every SSO_GROUP_SYNC_INTERVAL_MINUTES, off the sign-in path (issue #716).
+    from services.platform.sso_directory_sync import run_syncs
+
+    directory_task = asyncio.create_task(
+        run_syncs(intake_engine), name="sso_directory_sync"
+    )
+    _background_tasks.add(directory_task)
+    directory_task.add_done_callback(_on_task_done)
+
     # The Support agent needs only the database and the LLM proxy.
     if settings.SUPPORT_AGENT_ENABLED:
         from database import engine

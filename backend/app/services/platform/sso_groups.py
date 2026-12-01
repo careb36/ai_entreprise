@@ -4,7 +4,9 @@
 Everything here is a function of its arguments; nothing reads the database,
 the clock or the network. ``read_claim`` classifies the configured claim of a
 validated ID token (``present``, ``empty``, ``absent``, ``overage``,
-``malformed``); ``evaluate`` turns that reading, the connection's mapping, the
+``malformed``); ``directory_reading`` does the same for a directory's answer
+(issue #716), keeping only the mapped values, the count and the sha256;
+``evaluate`` turns that reading, the connection's mapping, the
 teams it names, the person's memberships, exclusions and manual exceptions
 into the memberships to add and remove and the skips to record. A refusal is
 a recorded skip, never an error (G16). No model takes part (G18).
@@ -44,6 +46,9 @@ CLAIM_RE = re.compile(r"^[A-Za-z0-9_\-.:/]{1,64}$")
 GUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE
 )
+GROUP_ADDRESS_RE = re.compile(
+    r"^[^@\s]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?$"
+)
 MAX_VALUES = 1000
 MAX_VALUE_CHARS = 256
 MAX_PAIRS = 200
@@ -65,6 +70,10 @@ MANUAL_EXCEPTION = "manual_exception"
 STALE_TOKEN = "stale_token"
 NOT_A_MEMBER = "not_a_member"
 GROUPS_DISABLED = "groups_disabled"
+# The directory sync's own (issue #716): the person is unknown to the
+# directory (its 404), or a newer observation was applied after the read.
+NOT_IN_DIRECTORY = "not_in_directory"
+STALE_READ = "stale_read"
 # What makes an evaluation worth an audit row beyond a change (R13).
 AUDITED_SKIPS = frozenset({STALE_TOKEN, ROLE_ABOVE_CAP, EXCLUDED})
 AUDITED_STATES = frozenset({OVERAGE, MALFORMED})
@@ -85,8 +94,9 @@ def sha256_of(values) -> str:
 
 
 def compares_lower(preset: str, claim: str) -> bool:
-    """Entra group ids (GUIDs) are compared lower-cased; anything else exactly (R17)."""
-    return preset == "entra" and claim == DEFAULT_CLAIM
+    """Entra group ids (GUIDs) and Google group addresses (#716) are compared
+    lower-cased; anything else exactly (R17)."""
+    return (preset == "entra" and claim == DEFAULT_CLAIM) or preset == "google"
 
 
 def proposed_claim(preset: str) -> str:
@@ -114,6 +124,14 @@ def clean_value(raw: str, preset: str, claim: str) -> str:
     """A group value as stored: exact, or a lower-cased GUID for Entra groups."""
     if not isinstance(raw, str) or not (1 <= len(raw) <= MAX_VALUE_CHARS):
         raise GroupConfigError(422, f"group_value: 1 to {MAX_VALUE_CHARS} characters")
+    if preset == "google":
+        if not GROUP_ADDRESS_RE.match(raw):
+            raise GroupConfigError(
+                422,
+                "group_value: a Google group is named by its address "
+                "(group@example.com), as the Directory sync reads it",
+            )
+        return raw.lower()
     if compares_lower(preset, claim):
         if not GUID_RE.match(raw):
             raise GroupConfigError(
@@ -196,6 +214,21 @@ def read_claim(claims: dict, claim: str, lower: bool = False) -> ClaimReading:
         values=values,
         count=len(values),
         sha256=sha256_of(values),
+    )
+
+
+def directory_reading(values, mapped: set[str]) -> ClaimReading:
+    """A directory's full answer for one person (#716), already lower-cased
+    and checked, reduced at once to what decision 4 keeps: the mapped values
+    seen, the count and the sha256 of the whole de-duplicated list. Present
+    when there is a value, empty (which removes, R9) only when the directory
+    answered with none."""
+    full = frozenset(values)
+    return ClaimReading(
+        PRESENT if full else EMPTY,
+        values=full & frozenset(mapped),
+        count=len(full),
+        sha256=sha256_of(full),
     )
 
 

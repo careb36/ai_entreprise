@@ -35,7 +35,11 @@ observed. A pair that would grant Manager takes effect only once a second
 Owner approves it (four-eyes). No model takes part in any step.
 
 Not built here, and each its own issue: a reviewed Microsoft Graph and Google
-Directory group sync off the sign-in path (#716) and SCIM 2.0 provisioning,
+Directory group sync off the sign-in path (#716, since built:
+[`docs/design/sso-group-sync.md`](../../design/sso-group-sync.md); it applies
+these rules through the same evaluation with the sync as the actor, enables
+Google mappings as group addresses under R17, and makes R20 read the latest
+applied observation of any source) and SCIM 2.0 provisioning,
 deprovisioning first (#717). Also not built: mapping groups to a company role
 directly, and applying groups when a person links an identity from inside a
 session (`SSO.md`, T25–T33). The sign-in path never calls #716 or #717.
