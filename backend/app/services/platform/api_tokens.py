@@ -25,6 +25,19 @@ account is gone is refused; it does not fall back to the email. A token from
 before the id was recorded that migration 0048 could not match to an account
 (no account held the address then) has no id and is judged by its email, as
 before.
+
+While a company requires SSO (its connection enabled with ``require_sso``),
+a new token is minted only from a session that signed in through SSO
+(``sso_refusal``; ``docs/archive/design/SSO.md``, decision 1): a token is
+never stronger than the sign-in that made it (NIST SP 800-63B §4, 800-63C).
+The sign-in method is the platform's observation, the server-side session
+family's ``method``, never something the caller says. Each minting is
+audited ``api_token_created`` with that method, in the token's own commit;
+``minted_with_sso`` reads those rows back. Tokens minted before the
+requirement keep working until they expire or are revoked; the access
+review lists every working token with no such SSO row as "created without
+SSO" while the requirement holds (a token from before this audit row
+existed is not proven, so it is listed too).
 """
 
 from __future__ import annotations
@@ -33,7 +46,7 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from models import ApiToken, AuditLog, User
+from models import ApiToken, AuditLog, SsoConnection, User
 from sqlmodel import Session, select
 
 from services.contracts.emails import normalize_email
@@ -48,6 +61,9 @@ REFUSED_ACTION = "api_token_refused"
 NOT_A_MEMBER = "creator_not_a_member"
 BELOW_TOKEN = "creator_role_below_token"
 REFUSAL_AUDIT_EVERY = timedelta(hours=1)
+CREATED_ACTION = "api_token_created"
+CREATE_REFUSED_ACTION = "api_token_create_refused"
+SSO_SESSION_REQUIRED = "sso_session_required"
 
 
 # Every raw token starts with this, so a request can be told to carry one.
@@ -64,6 +80,72 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def sso_required(session: Session, company_id: int) -> bool:
+    """Whether *company_id* requires SSO now: its connection is enabled and
+    requires it."""
+    return (
+        session.exec(
+            select(SsoConnection.id).where(
+                SsoConnection.company_id == company_id,
+                SsoConnection.enabled == True,
+                SsoConnection.require_sso == True,
+            )
+        ).first()
+        is not None
+    )
+
+
+def sso_refusal(
+    session: Session, company_id: int, sign_in_method: str | None
+) -> str | None:
+    """Why minting a token in *company_id* from a session that signed in
+    with *sign_in_method* (``None``: no browser session, as a Bearer login,
+    an owner action or authentication off) is refused, or ``None``."""
+    if sign_in_method == "sso" or not sso_required(session, company_id):
+        return None
+    return SSO_SESSION_REQUIRED
+
+
+def audit_create_refused(
+    session: Session,
+    company_id: int,
+    actor: str | None,
+    actor_user_id: int | None,
+    sign_in_method: str | None,
+    reason: str,
+) -> None:
+    """Record a refused minting (OWASP ASVS 5.0 V16.3.2: authorization
+    failures are logged), at most one per person, company and hour, so a
+    retrying script cannot flood the chain. Commits."""
+    agent_id = f"human:{actor}" if actor else "system:api-tokens"
+    since = (datetime.now(UTC) - REFUSAL_AUDIT_EVERY).replace(tzinfo=None)
+    recent = session.exec(
+        select(AuditLog.id).where(
+            AuditLog.company_id == company_id,
+            AuditLog.action == CREATE_REFUSED_ACTION,
+            AuditLog.agent_id == agent_id,
+            AuditLog.created_at >= since,
+        )
+    ).first()
+    if recent is not None:
+        return
+    AgentService().audit_interaction(
+        session=session,
+        company_id=company_id,
+        interaction_id=f"api-tokens:{company_id}",
+        agent_id=agent_id,
+        action=CREATE_REFUSED_ACTION,
+        details={"actor_user_id": actor_user_id},
+        result={
+            "outcome": "refused",
+            "reason": reason,
+            "sign_in_method": sign_in_method,
+        },
+        decision_signature=None,
+        cost_tokens=0,
+    )
+
+
 def create_token(
     session: Session,
     company_id: int,
@@ -73,7 +155,10 @@ def create_token(
     role: str = DEFAULT_ROLE,
     expires_in_days: int | None = DEFAULT_DAYS,
     created_by_user_id: int | None = None,
+    sign_in_method: str | None = None,
 ) -> tuple[ApiToken, str]:
+    """Mint a token and audit it (``api_token_created``, with the session's
+    sign-in method) in one commit; the row and the raw value, shown once."""
     if role not in TOKEN_ROLES:
         raise ValueError(f"role must be one of {', '.join(TOKEN_ROLES)}")
     raw = PREFIX + secrets.token_urlsafe(32)
@@ -92,9 +177,47 @@ def create_token(
         ),
     )
     session.add(token)
+    session.flush()
+    actor = f"human:{created_by}" if created_by else "system:api-tokens"
+    AgentService().audit_interaction(
+        session=session,
+        company_id=company_id,
+        interaction_id=f"api-token:{token.id}",
+        agent_id=actor,
+        action=CREATED_ACTION,
+        details={
+            "token_id": token.id,
+            "token_name": token.name,
+            "token_role": token.role,
+            "creator": created_by,
+            "creator_user_id": created_by_user_id,
+        },
+        result={"sign_in_method": sign_in_method},
+        decision_signature=None,
+        cost_tokens=0,
+        commit=False,
+    )
     session.commit()
     session.refresh(token)
     return token, raw
+
+
+def minted_with_sso(session: Session, company_id: int) -> set[int]:
+    """The ids of *company_id*'s tokens whose minting was audited from a
+    session that signed in through SSO."""
+    rows = session.exec(
+        select(AuditLog.details, AuditLog.result).where(
+            AuditLog.company_id == company_id, AuditLog.action == CREATED_ACTION
+        )
+    ).all()
+    out: set[int] = set()
+    for details, result in rows:
+        if not (isinstance(details, dict) and isinstance(result, dict)):
+            continue
+        token_id = details.get("token_id")
+        if result.get("sign_in_method") == "sso" and isinstance(token_id, int):
+            out.add(token_id)
+    return out
 
 
 def list_tokens(session: Session, company_id: int) -> list[ApiToken]:

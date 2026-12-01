@@ -178,7 +178,21 @@ can Require SSO be turned on.
 
 Verify each allowed domain: publish the TXT record the page shows, press
 **Check**, and leave the record in place (a daily re-check unverifies it if
-gone). The backend needs outbound DNS.
+gone). The backend needs outbound DNS: a domain whose checks get no definite
+answer for 14 days (DNS unreachable, timeouts) is unverified too
+(`lapsed_unconfirmed`), audited, and every Owner is notified. A failure on
+one day changes nothing. To bring it back, fix DNS and press **Check**.
+
+While **Require SSO** is on, an API token can be created only from a session
+that signed in through SSO; any other sign-in (a break-glass password, a
+Bearer login) gets 403 `sso_session_required`. Tokens created before keep
+working until they expire or are revoked; the access review flags them
+"Created without SSO" so an Owner confirms or revokes each.
+
+Legacy domains (listed before DNS verification existed) keep working
+unverified for `SSO_LEGACY_DOMAIN_GRACE_DAYS` (14) after the upgrade. A new
+deployment has none, so the grace is off unless `SSO_LEGACY_DOMAIN_GRACE` is
+set.
 
 ```
 _la-fabrique-verify.acme.com.  TXT  "la-fabrique-domain-verification=<token>"
@@ -336,7 +350,11 @@ SSO domain re-checks: alert on rising
 `fabrique_sso_domain_rechecks_total{reason="unavailable"}` (DNS broken), any
 `fabrique_sso_domain_recheck_cycles_total{outcome="failed"}`, and
 `reason="not_found"` or `"no_match"` (a domain was unverified; details in
-`sso_domain_checks`).
+`sso_domain_checks`). `fabrique_sso_domain_lapses_total{reason}` counts the
+verified domains set unverified without an Owner asking:
+`definite_negative` (the record is gone or wrong) or `lapsed_unconfirmed`
+(14 days without a definite answer; check the resolvers and
+`SSO_DNS_NAMESERVERS`).
 
 ## Run La Fabrique on itself
 

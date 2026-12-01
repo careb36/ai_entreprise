@@ -1,8 +1,9 @@
 """API tokens for external callers."""
 
+import session_cookies
 from auth_policy import ROLE_RANK, current_user_if_required, require_company_role
 from database import get_session
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from models import User
 from pydantic import Field
 from schemas import STRICT, RequestModel
@@ -47,9 +48,16 @@ def _own_role(session: Session, user: User | None, company_id: int) -> str | Non
     return teams.member_role(session, company_id, user.id)
 
 
+SSO_SESSION_MESSAGE = (
+    "Your company requires single sign-on: sign in with SSO to create an API "
+    "token. A token is never stronger than the sign-in that made it."
+)
+
+
 @router.post("")
 async def create_api_token(
     req: CreateTokenRequest,
+    request: Request,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
 ):
@@ -64,6 +72,30 @@ async def create_api_token(
         raise HTTPException(
             status_code=403, detail=f"A {own} cannot create a {req.role} token"
         )
+    # Under a requirement of SSO, only a session that signed in through SSO
+    # mints a token (docs/archive/design/SSO.md, decision 1). The method is
+    # the server-side session family's, never the caller's word.
+    # An owner action acts for a person but carries no sign-in of its own.
+    family = (
+        None
+        if getattr(user, "_owner_action_run_id", None) is not None
+        else session_cookies.family_of_request(session, request)
+    )
+    mine = family is not None and family.user_id == getattr(user, "id", None)
+    method = family.method if mine else None
+    reason = api_tokens.sso_refusal(session, req.company_id, method)
+    if reason is not None:
+        api_tokens.audit_create_refused(
+            session,
+            req.company_id,
+            getattr(user, "email", None),
+            getattr(user, "id", None),
+            method,
+            reason,
+        )
+        raise HTTPException(
+            status_code=403, detail={"code": reason, "message": SSO_SESSION_MESSAGE}
+        )
     token, raw = api_tokens.create_token(
         session,
         req.company_id,
@@ -75,6 +107,7 @@ async def create_api_token(
         # The cap on every use reads the id (issue #512); a token never mints
         # tokens (refused above), so this is a person's account id.
         created_by_user_id=getattr(user, "id", None),
+        sign_in_method=method,
     )
     return {**_serialize(token), "token": raw}
 

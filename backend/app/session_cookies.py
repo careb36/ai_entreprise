@@ -125,6 +125,25 @@ def clear(response: Response) -> None:
     response.headers["Cache-Control"] = "no-store"
 
 
+def family_of_request(session: Session, request: Request) -> SessionFamily | None:
+    """The live session family the request's credential names: the Bearer
+    access token when the header carries one (it wins, as in ``auth_deps``),
+    else the session cookie's. ``None`` for anything else: no credential, an
+    API token, a Bearer login without a family, an owner action's in-process
+    call, or a revoked or expired family."""
+    raw = request.cookies.get(SESSION_COOKIE)
+    header = request.headers.get("Authorization") or ""
+    if header.lower().startswith("bearer "):
+        raw = header[7:].strip()
+    if not raw:
+        return None
+    try:
+        claims = auth_tokens.decode_access_token(raw)
+    except auth_tokens.AuthTokenError:
+        return None
+    return sessions.active(session, claims.get("sid"))
+
+
 def csrf_ok(request: Request, expected_digest: str | None) -> bool:
     """The header equals the cookie, and its digest equals *expected_digest*."""
     header = request.headers.get(CSRF_HEADER) or ""

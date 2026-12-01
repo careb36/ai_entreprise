@@ -1614,6 +1614,12 @@
       "test_sso_domains.py": [
         "platform"
       ],
+      "test_sso_domain_lapse.py": [
+        "platform"
+      ],
+      "test_sso_token_minting.py": [
+        "platform"
+      ],
       "test_sso_flow.py": [
         "platform"
       ],

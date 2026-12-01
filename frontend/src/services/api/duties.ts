@@ -95,6 +95,8 @@ export interface AccessReviewToken {
   expires_at: string | null
   last_activity: string | null
   inactive: boolean
+  // While the company requires SSO: not minted from an SSO sign-in (issue #684).
+  created_without_sso?: boolean
 }
 
 export interface AccessReviewListing {

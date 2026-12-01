@@ -9,6 +9,10 @@ outcome: ``ok`` when the record still holds the token, otherwise ``failed``
 with the reason from ``FAILURE_REASONS`` (an outcome outside it is
 ``other``, so the label set stays bounded). ``record_recheck_cycle`` counts
 each cycle of the scheduled loop this replica ran, ``failed`` when it raised.
+``record_domain_lapse`` counts each verified domain set unverified without an
+Owner asking, by reason: ``definite_negative`` (the record is gone or
+wrong) or ``lapsed_unconfirmed`` (``UNCONFIRMED_LAPSE_DAYS`` without a
+definite positive answer; ``docs/archive/design/SSO.md``, decision 5).
 
 No label names a company, a domain or a person: which domain failed is in
 ``sso_domain_checks`` and the audit chain, read by an Owner, not in a
@@ -35,6 +39,14 @@ DOMAIN_RECHECKS = Counter(
     ["trigger", "outcome", "reason"],
 )
 
+LAPSE_REASONS = ("definite_negative", "lapsed_unconfirmed")
+
+DOMAIN_LAPSES = Counter(
+    "fabrique_sso_domain_lapses_total",
+    "Verified SSO domains set unverified without an Owner asking, by reason",
+    ["reason"],
+)
+
 RECHECK_CYCLES = Counter(
     "fabrique_sso_domain_recheck_cycles_total",
     "Cycles of the scheduled SSO domain re-check run by this replica",
@@ -47,6 +59,8 @@ for _trigger in RECHECK_TRIGGERS:
         DOMAIN_RECHECKS.labels(trigger=_trigger, outcome="failed", reason=_reason)
 for _outcome in ("ok", "failed"):
     RECHECK_CYCLES.labels(outcome=_outcome)
+for _reason in LAPSE_REASONS:
+    DOMAIN_LAPSES.labels(reason=_reason)
 
 
 def record_domain_recheck(trigger: str, check_outcome: str) -> None:
@@ -63,3 +77,9 @@ def record_domain_recheck(trigger: str, check_outcome: str) -> None:
 def record_recheck_cycle(ok: bool) -> None:
     """Count one cycle of the scheduled re-check that this replica ran."""
     RECHECK_CYCLES.labels(outcome="ok" if ok else "failed").inc()
+
+
+def record_domain_lapse(reason: str | None) -> None:
+    """Count one lapse of a verified domain; an unknown reason is not counted."""
+    if reason in LAPSE_REASONS:
+        DOMAIN_LAPSES.labels(reason=reason).inc()

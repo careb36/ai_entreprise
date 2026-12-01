@@ -129,8 +129,12 @@ sprint closes once.
   [`SSO.md`](../archive/design/SSO.md).
 - **Domain verification** (`sso_domains.py`, `dns_client.py`,
   `sso_metrics.py`): only a domain proved by a DNS TXT record lets SSO
-  create or link an account. A transient DNS failure changes nothing.
-  Re-check counts go to `/metrics`, never by company, domain or person.
+  create or link an account. A transient DNS failure changes nothing; 14
+  days without a definite positive answer (since `verified_at`) set a
+  verified domain unverified (`lapsed_unconfirmed`), audited with that
+  reason and notified to the Owners in the same commit. The legacy grace is
+  off for a deployment with no legacy domain, 14 days elsewhere. Re-check
+  and lapse counts go to `/metrics`, never by company, domain or person.
 - **Group mapping** (`sso_groups.py`, `sso_group_sync.py`,
   `sso_group_config.py`, `sso_group_approvals.py`, `sso_team_control.py`,
   `sso_group_review.py`): IdP groups mapped to SSO-managed teams, capped at
@@ -143,7 +147,12 @@ sprint closes once.
   [`TEAMS_AND_USAGE.md`](../archive/design/TEAMS_AND_USAGE.md).
 - **API tokens** (`api_tokens.py`): checked against the creator on every use;
   refusals audited `api_token_refused`. Prefer them to Bearer logins for
-  automation.
+  automation. Each minting is audited `api_token_created` with the sign-in
+  method of the session that made it (the server-side family's, never the
+  caller's word). While a company requires SSO, only an SSO session mints
+  (403 `sso_session_required`, audited `api_token_create_refused`); older
+  tokens keep working and the access review flags them "created without
+  SSO".
 - **In-process principal** (`in_process_principal.py`, issue #701): an owner
   action ([management](management.md#owner-actions)) calls the API in-process
   as the Owner who started it, with no token: the ASGI scope carries an
@@ -166,7 +175,9 @@ sprint closes once.
   exactly one member can approve. Design:
   [`SEGREGATION_OF_DUTIES.md`](../archive/design/SEGREGATION_OF_DUTIES.md).
 - `access_review.py`: every member's own, team and effective role and every
-  working API token, confirmed or removed; removals apply at once.
+  working API token, confirmed or removed; removals apply at once. While SSO
+  is required, a token with no `api_token_created` row from an SSO session
+  is `created_without_sso`.
 - `service_accounts.py`: the company's machine credentials with owner,
   scope and age, never a value.
 
@@ -210,7 +221,10 @@ written in the producer's transaction (a rollback notifies no one). A row
 never copies a title, reason, domain or address; the link is read again
 through routes the receiver may call. A security notice is always shown in
 the app and snoozed at most 24 hours. Email is a copy, queued only while
-`SMTP_HOST` is set. Producers: [integrations](integrations.md#personal-notifications).
+`SMTP_HOST` is set. Producers: [integrations](integrations.md#personal-notifications);
+in platform, the SSO break-glass team exclusion and `sso_domains.notify_lapsed`
+(`sso_domain_lapsed` to every Owner: a re-check's definite negative, or 14
+days without a definite positive answer, `lapsed_unconfirmed`).
 
 ### Audit anchors
 

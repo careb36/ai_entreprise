@@ -116,9 +116,9 @@ Each company's connection is stored by its Owner, not in the environment. Design
 | `SSO_ALLOW_PRIVATE_ISSUERS` | `false` | Allow an issuer on a private or loopback address. |
 | `SSO_HTTP_TIMEOUT_SECONDS` | `10` | Timeout of calls to the provider. |
 | `SSO_CLOCK_SKEW_SECONDS` | `60` | Leeway on the ID token's `exp` and `iat`. |
-| `SSO_LEGACY_DOMAIN_GRACE` | `true` | Domains listed before DNS verification existed keep working unverified during the grace. |
-| `SSO_LEGACY_DOMAIN_GRACE_DAYS` | `30` | Length of that grace, from the upgrade. |
-| `SSO_DOMAIN_RECHECK_HOURS` | `24` | How often each domain's TXT record is checked again. `0` turns it off. |
+| `SSO_LEGACY_DOMAIN_GRACE` | unset | Domains listed before DNS verification existed keep working unverified during the grace. Unset: on only where the deployment has such a legacy domain, so off for every new deployment; `true` or `false` forces it (issue #684). |
+| `SSO_LEGACY_DOMAIN_GRACE_DAYS` | `14` | Length of that grace, from the upgrade (was 30 before issue #684). |
+| `SSO_DOMAIN_RECHECK_HOURS` | `24` | How often each domain's TXT record is checked again. `0` turns it off, and with it the 14-day lapse of a verified domain that gets no definite answer. |
 | `SSO_DNS_TIMEOUT_SECONDS` | `5` | Deadline of one lookup. |
 | `SSO_DNS_NAMESERVERS` | `""` | Comma-separated resolver IPs. Empty: the system's. |
 
