@@ -1053,7 +1053,8 @@
     "quotaUnits": "Business units",
     "quotaUnitCount_one": "{{count}} business unit",
     "quotaUnitCount_other": "{{count}} business units",
-    "policySummary": "The Manager agent's policy: which decisions it takes on its own. Every rule is off until you tick it."
+    "policySummary": "The Manager agent's policy: which decisions it takes on its own. Every rule is off until you tick it.",
+    "policyInSettings": "is set in Settings."
   },
   "evidence": {
     "title": "Evidence",
@@ -5016,6 +5017,27 @@
       "on": "on",
       "off": "off",
       "degraded": "degraded"
+    },
+    "names": {
+      "auth": "Sign-in",
+      "memory": "Memory search",
+      "knowledge_graph": "Knowledge graph",
+      "github_token": "GitHub access",
+      "forge": "Outside forge",
+      "mail": "Email",
+      "webhooks": "Webhooks",
+      "sso": "Single sign-on",
+      "error_reports": "Error reports",
+      "research_tools": "Research tools",
+      "grounding_lookups": "Package registry lookups",
+      "model_catalog_refresh": "Model catalog refresh",
+      "console_assistants": "Console assistants",
+      "credential_encryption": "Credential encryption",
+      "audit_signing": "Audit signing",
+      "llm": "Language models",
+      "llm_providers": "Model providers",
+      "llm_embeddings": "Embeddings",
+      "llm_failover": "Provider failover"
     }
   },
   "personalNotifications": {
@@ -5502,6 +5524,78 @@
       "tasks": "Tasks",
       "noResults": "Nothing matches “{{query}}”.",
       "keys": "↑ ↓ to move · Enter to open · Esc to close"
+    }
+  },
+  "settings": {
+    "navLabel": "Settings sections",
+    "sectionLabel": "Section",
+    "chooseSection": "Choose a section",
+    "noCompany": "Choose or create a company to change its settings.",
+    "group": {
+      "company": "Company",
+      "agents": "Agents and models",
+      "delivery": "Delivery",
+      "integrations": "Integrations",
+      "danger": "Danger zone"
+    },
+    "sections": {
+      "general": {
+        "label": "General",
+        "description": "The company's name, as every member and every record shows it.",
+        "nameHint": "Shown in the sidebar, the company menu and the records."
+      },
+      "providers": {
+        "label": "Providers",
+        "description": "The model providers your company's agents can reach, each validated against what the provider lists."
+      },
+      "models": {
+        "label": "Models per role",
+        "description": "The model each role runs, and the company's default. An agent's own model, set on the Agents page, still wins."
+      },
+      "routing": {
+        "label": "Routing policy",
+        "description": "Which model a task gets by its estimated difficulty, beside the effort closed sprints observed."
+      },
+      "producers": {
+        "label": "Console producers",
+        "description": "A terminal coding agent can produce a role's tasks instead of the model; the delivery is what the daemon saw change."
+      },
+      "autonomy": {
+        "label": "Manager autonomy",
+        "description": "Which decisions the Manager agent takes on its own. Every rule is off until you tick it."
+      },
+      "git": {
+        "label": "Git workflow",
+        "description": "How a sprint's work reaches the project's repository, and from which base branch."
+      },
+      "forge": {
+        "label": "Forge policy",
+        "description": "Whether the company's git may contact an outside forge. A choice is saved as soon as you make it."
+      },
+      "runWindow": {
+        "label": "Run window",
+        "description": "When work that can wait may start."
+      },
+      "limits": {
+        "label": "Limits",
+        "description": "How much a task may spend, within the range the platform allows."
+      },
+      "sandbox": {
+        "label": "Sandbox",
+        "description": "Where agent-written code runs, the variables it receives and its dependency cache."
+      },
+      "research": {
+        "label": "Research access",
+        "description": "The hosts the research tools may read, besides the platform's defaults."
+      },
+      "capabilities": {
+        "label": "Platform capabilities",
+        "description": "What this deployment can do with the configuration it has."
+      },
+      "danger": {
+        "label": "Danger zone",
+        "description": "What happens here cannot be undone. Each action asks you to type the company's name first."
+      }
     }
   },
   "companyStandards": {

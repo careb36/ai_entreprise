@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import CompanyAdminPanel from './CompanyAdminPanel'
+import { CompanyNamePanel, DeleteCompanyPanel } from './CompanyAdminPanel'
 import { queryClient } from '../lib/queryClient'
 import { api } from '../services/api'
 import { useAppStore } from '../store/useAppStore'
@@ -11,7 +11,7 @@ import { useAuthStore } from '../store/useAuthStore'
 function wrap(isOwner = true) {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter><CompanyAdminPanel companyId={4} isOwner={isOwner} /></MemoryRouter>
+      <MemoryRouter><CompanyNamePanel companyId={4} isOwner={isOwner} /><DeleteCompanyPanel companyId={4} isOwner={isOwner} /></MemoryRouter>
     </QueryClientProvider>,
   )
 }

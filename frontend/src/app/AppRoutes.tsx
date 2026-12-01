@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate, useParams } from 'react-router-dom'
+import type { ComponentType } from 'react'
+import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useAppStore } from '../store/useAppStore'
 import ProtectedRoute from '../components/ProtectedRoute'
 import AgentSettings from '../pages/AgentSettings'
@@ -30,7 +31,7 @@ import Usage from '../pages/Usage'
 import AuditAnchors from '../pages/AuditAnchors'
 import ApiTokens from '../pages/ApiTokens'
 import SecurityTests from '../pages/SecurityTests'
-import ExecutionSettings from '../pages/ExecutionSettings'
+import { ResearchSettings, SandboxSettings } from '../pages/ExecutionSettings'
 import McpServers from '../pages/McpServers'
 import SelfImprovement from '../pages/SelfImprovement'
 import Notifications from '../pages/Notifications'
@@ -45,7 +46,11 @@ import Lineage from '../pages/Lineage'
 import Procedures from '../pages/Procedures'
 import Documentation from '../pages/Documentation'
 import Wiki from '../pages/Wiki'
-import Models from '../pages/Models'
+import Settings from '../pages/Settings'
+import { DangerZone, GeneralSettings } from '../pages/settings/CompanySettingsPages'
+import { AutonomySettings, ModelsSettings, ProducersSettings, ProvidersSettings, RoutingSettings } from '../pages/settings/ModelSettingsPages'
+import { CapabilitiesSettings, ForgeSettings, GitSettings, LimitsSettings, RunWindowSettings } from '../pages/settings/DeliverySettingsPages'
+import { LEGACY_SETTINGS_ROUTES } from '../components/shell/settingsSections'
 import Specifications from '../pages/Specifications'
 import SpecificationDetail from '../pages/SpecificationDetail'
 import ArchitectureDetail from '../pages/ArchitectureDetail'
@@ -67,6 +72,39 @@ function SprintParamRedirect({ tab }: { tab: SprintTab }) {
 function LegacyTaskRedirect() {
   const { sprintId = '', taskId = '' } = useParams()
   return <Navigate to={`/sprints/${encodeURIComponent(sprintId)}/tasks/${encodeURIComponent(taskId)}`} replace />
+}
+
+/** An old settings route: its new page, with the same query and fragment (a GitHub callback keeps its parameters). */
+function LegacySettingsRedirect({ to }: { to: string }) {
+  const { search, hash } = useLocation()
+  return <Navigate to={`${to}${search}${hash}`} replace />
+}
+
+/** The Settings area's pages, one per setting, by path (docs/contexts/frontend.md, Settings). */
+const SETTINGS_PAGES: Record<string, ComponentType> = {
+  general: GeneralSettings,
+  project: ProjectSettings,
+  providers: ProvidersSettings,
+  models: ModelsSettings,
+  routing: RoutingSettings,
+  producers: ProducersSettings,
+  autonomy: AutonomySettings,
+  'model-catalog': ModelCatalog,
+  'self-improvement': SelfImprovement,
+  git: GitSettings,
+  forge: ForgeSettings,
+  'run-window': RunWindowSettings,
+  limits: LimitsSettings,
+  sandbox: SandboxSettings,
+  research: ResearchSettings,
+  'security-tests': SecurityTests,
+  notifications: Notifications,
+  chat: ChatApprovals,
+  github: GitHubIntegration,
+  mcp: McpServers,
+  'api-tokens': ApiTokens,
+  capabilities: CapabilitiesSettings,
+  danger: DangerZone,
 }
 
 // ── Routes ────────────────────────────────────────────────────────────────────
@@ -99,34 +137,31 @@ export function AppRoutes() {
         <Route path="/account" element={<Account />} />
         <Route path="/notifications" element={<MyNotifications />} />
         <Route path="/company/sso" element={<CompanySso />} />
-        <Route path="/company/chat" element={<ChatApprovals />} />
         <Route path="/company/teams" element={<CompanyTeams />} />
-        <Route path="/company/notifications" element={<Notifications />} />
-        <Route path="/company/project" element={<ProjectSettings />} />
         <Route path="/company/duties" element={<CompanyDuties />} />
-        <Route path="/company/security-tests" element={<SecurityTests />} />
-        <Route path="/company/execution" element={<ExecutionSettings />} />
         <Route path="/company/routines" element={<Routines />} />
         <Route path="/company/owner-actions" element={<OwnerActions />} />
-        <Route path="/company/mcp" element={<McpServers />} />
-        <Route path="/company/self-improvement" element={<SelfImprovement />} />
         <Route path="/company/usage" element={<Usage />} />
         <Route path="/company/audit-anchors" element={<AuditAnchors />} />
-        <Route path="/company/api-tokens" element={<ApiTokens />} />
         <Route path="/company/audit-trail" element={<AuditTrail />} />
         <Route path="/company/procedures" element={<Procedures />} />
         <Route path="/company/findings" element={<CompanyFindings />} />
         <Route path="/company/findings/:id" element={<CompanyFindingDetail />} />
         <Route path="/bench" element={<Bench />} />
-        <Route path="/company/model-catalog" element={<ModelCatalog />} />
         <Route path="/company/wiki" element={<Wiki />} />
-        <Route path="/company/models" element={<Models />} />
         <Route path="/company/specifications" element={<Specifications />} />
         <Route path="/company/specifications/:id" element={<SpecificationDetail />} />
         <Route path="/company/specifications/:specId/architecture/new" element={<ArchitectureDetail />} />
         <Route path="/company/specifications/:specId/architectures/:id" element={<ArchitectureDetail />} />
         <Route path="/company/documentation" element={<Documentation />} />
-        <Route path="/company/github" element={<GitHubIntegration />} />
+        <Route path="/settings" element={<Settings />}>
+          <Route index element={<Navigate to="general" replace />} />
+          {Object.entries(SETTINGS_PAGES).map(([path, Page]) => <Route key={path} path={path} element={<Page />} />)}
+          <Route path="*" element={<NotFound />} />
+        </Route>
+        {Object.entries(LEGACY_SETTINGS_ROUTES).map(([from, to]) => (
+          <Route key={from} path={from} element={<LegacySettingsRedirect to={to} />} />
+        ))}
         <Route path="/support" element={<HelpDesk />} />
         <Route path="/agents" element={<AgentSettings />} />
         <Route

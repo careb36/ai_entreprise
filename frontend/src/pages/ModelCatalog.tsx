@@ -17,7 +17,7 @@ function Capability({ on, label }: { on: boolean | undefined; label: string }) {
 }
 
 /**
- * The model catalogue (`/company/model-catalog`): the providers the public
+ * The model catalogue (`/settings/model-catalog`): the providers the public
  * catalogue knows and, for the one chosen, its models with what each can do,
  * its limits and its list prices (`GET /v1/models/catalog/{provider}`). A
  * reference: it says what a model can do, not that a provider serves it to

@@ -133,7 +133,7 @@ function ShellFrame(props: {
   menuButtonRef: React.RefObject<HTMLButtonElement>
 }) {
   const { t } = useTranslation()
-  const { groups, personal } = useShellDestinations()
+  const { groups, personal, palette } = useShellDestinations()
   const { preference, updatePreference } = props
   const phone = useIsPhone()
   const contentRef = useRef<HTMLDivElement>(null)
@@ -171,7 +171,7 @@ function ShellFrame(props: {
           onOpenDrawer={props.openDrawer} onOpenPalette={openPalette} />
         {props.main}
       </div>
-      <CommandPalette open={props.paletteOpen} onClose={() => props.setPaletteOpen(false)} groups={groups} personal={personal} />
+      <CommandPalette open={props.paletteOpen} onClose={() => props.setPaletteOpen(false)} groups={palette} personal={personal} />
       <ToastContainer />
     </div>
   )
