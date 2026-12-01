@@ -28,20 +28,20 @@ function Claim({ claim }: { claim: ResolutionClaim }) {
   const { t } = useTranslation()
   return (
     <details className="rounded border border-surface-700 px-2 py-1">
-      <summary className="cursor-pointer text-gray-300">{t('conflictResolution.claimTitle')}</summary>
+      <summary className="cursor-pointer text-fg">{t('conflictResolution.claimTitle')}</summary>
       <div className="mt-1 space-y-1.5">
         {claim.files.map(file => file.regions.map((text, i) => (
           <div key={`${file.path}-${i}`}>
-            <p className="text-gray-400">
+            <p className="text-fg-muted">
               {t('conflictResolution.region', { path: file.path, number: i + 1 })}
             </p>
             {text === null
               ? <p className="text-meta">{t('conflictResolution.regionNotKept')}</p>
-              : <pre className="overflow-x-auto whitespace-pre rounded bg-surface-900 p-1.5 font-mono text-gray-200">{text}</pre>}
+              : <pre className="overflow-x-auto whitespace-pre rounded bg-surface-900 p-1.5 font-mono text-fg">{text}</pre>}
           </div>
         )))}
         {claim.drops.length > 0 && (
-          <ul className="list-disc pl-5 text-amber-200" aria-label={t('conflictResolution.namedDrops')}>
+          <ul className="list-disc pl-5 text-warning" aria-label={t('conflictResolution.namedDrops')}>
             {claim.drops.map((drop, i) => (
               <li key={i}>
                 {t('conflictResolution.namedDrop', { path: drop.path, side: drop.side })}{' '}
@@ -65,10 +65,10 @@ function Measured({ check }: { check: ResolutionFileCheck }) {
   else if (check.tests) facts.push(t('conflictResolution.testsKept', { kept: check.tests.kept, required: check.tests.required }))
   if (facts.length === 0 && !check.dropped?.length) return null
   return (
-    <div className="pl-5 text-gray-400">
+    <div className="pl-5 text-fg-muted">
       {facts.length > 0 && <p>{facts.join(' · ')}</p>}
       {(check.dropped?.length ?? 0) > 0 && (
-        <ul className="list-disc pl-5 text-amber-200" aria-label={t('conflictResolution.observedDrops')}>
+        <ul className="list-disc pl-5 text-warning" aria-label={t('conflictResolution.observedDrops')}>
           {check.dropped?.map((drop, i) => (
             <li key={i}>
               {t('conflictResolution.observedDrop', { side: drop.side })} <code className="font-mono">{drop.line}</code>
@@ -113,7 +113,7 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
               <> · {t('conflictResolution.commit')} <code className="font-mono text-fg">{observed.commit.slice(0, 7)}</code></>
             )}
           </p>
-          {observed.held && <p className="text-amber-200">{t('conflictResolution.held')}</p>}
+          {observed.held && <p className="text-warning">{t('conflictResolution.held')}</p>}
           {observed.problems.length > 0 && (
             <ul className="list-disc pl-5 text-danger" aria-label={t('conflictResolution.problems')}>
               {observed.problems.map((p, i) => <li key={i}>{p}</li>)}
