@@ -86,6 +86,8 @@ def review_format_reminder(earlier_failures: int) -> str:
         return ""
     return (
         f"\n\nYour previous {'answer' if earlier_failures == 1 else 'answers'} to this "
-        "review could not be used because the first word was not 'APPROVED:' or "
-        "'NEEDS WORK:'. Begin with one of those two, then the review."
+        "review could not be used: the first word was not 'APPROVED:' or "
+        "'NEEDS WORK:', or an approval left a listed SCOPE block undecided. "
+        "Begin with one of those two, then the review, and decide every listed "
+        "SCOPE block, if any, on a line of its own."
     )

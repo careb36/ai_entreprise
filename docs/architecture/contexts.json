@@ -106,6 +106,7 @@
         "doc_snippets",
         "fitness",
         "manifests",
+        "out_of_scope",
         "protected_check",
         "review_changes",
         "risk",
@@ -1290,6 +1291,10 @@
         "planning"
       ],
       "test_qa_review_reads.py": [
+        "evidence",
+        "loop"
+      ],
+      "test_scope_review.py": [
         "evidence",
         "loop"
       ],

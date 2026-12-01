@@ -1,21 +1,37 @@
-"""The Verifier's ``out_of_scope`` check: deletions the task never asked for.
+"""The Verifier's ``out_of_scope`` check: deletions and changes the task never asked for.
 
 Sprint 5, task 19 (issue #782, point 2): asked to apply named page widths, a
-delivery also deleted 48 lines of ``.sprint-rbc*`` styles from
-``index.css``. Harmless that time, but nothing flagged it.
+delivery also deleted 48 lines of ``.sprint-rbc*`` styles from ``index.css``
+and changed ``.badge-priority-low`` from ``text-gray-400`` to
+``text-gray-500``. Harmless that time, but nothing flagged it.
 
 What is counted comes from the daemon's diff of each write
-(``workspace_writes``), never the producer's account. A *deletion block* is a
-hunk that only removes lines, at least ``MIN_LINES`` of them. It is out of
-scope when none of its names (identifiers and CSS selectors of at least four
-characters) appears in the task's text (title, description, acceptance) or on
-a line the delivery added elsewhere (code moved, not dropped), and the task
-neither names the file nor asks to remove or clean up code.
+(``workspace_writes``), never the producer's account. A diff is read as
+*change groups*: runs of removed and added lines between context lines.
 
-Each block is listed with its first lines, for QA to accept or send back. A
-block of ``HOLD_LINES`` lines or more is a reason for a person
-(``hold_reason``; the caller raises the ``risk_tier`` check to ``high``):
-deleting a lot of unrelated code is a decision, not a review detail.
+- A *deletion block* is a hunk that only removes lines, or a group of a mixed
+  hunk that only removes lines, at least ``MIN_LINES`` of them. It is out of
+  scope when none of its names (identifiers and CSS selectors of at least four
+  characters) is related to the task's text (title, description and the
+  acceptance criteria it covers) or appears on a line the delivery added
+  elsewhere (code moved, not dropped).
+- A *changed block* is a group that removes and adds lines. It is out of
+  scope when none of the names on its lines is related to the task's text,
+  and none of the names it edits (on one side and not the other) is edited,
+  added or removed by another group of the delivery: a change nothing else in
+  the delivery needs. A group that changes no word or number (whitespace,
+  punctuation, a trailing comma) is not listed.
+
+A name is related to the task when the task's text contains it, or it
+contains one of the task's own words. Lock files are never judged; neither is
+a file the task names, nor any file when the task asks to remove, clean up,
+refactor or rewrite code.
+
+Each block gets an id (``S1``, ``S2``…) and its hunk, for QA to accept or send
+back one by one (``loop/worker/scope_review.py``). A deletion block of
+``HOLD_LINES`` lines or more, or more than ``SHOWN`` blocks, is a reason for a
+person (``hold_reason``; the caller raises the ``risk_tier`` check to
+``high``): deleting a lot of unrelated code is a decision, not a review detail.
 
 Pure: no database, no I/O.
 """
@@ -32,13 +48,21 @@ MIN_LINES = 10
 HOLD_LINES = 40
 SHOWN = 10
 SAMPLE_LINES = 3
+HUNK_LINES = 12
+LINE_CHARS = 200
+KIND_DELETED = "deleted"
+KIND_CHANGED = "changed"
 
-_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@")
+_HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@")
 _NAME = re.compile(r"[.#]?[A-Za-z_][\w-]{3,}")
+_WORD = re.compile(r"[a-z_][\w-]{3,}")
+_TOKEN = re.compile(r"[\w.#-]+")
 _CLEANUP = re.compile(
     r"\b(remove|delete|drop|clean ?up|prune|dead code|unused|refactor|rewrite)\w*",
     re.IGNORECASE,
 )
+# Lock files change with any dependency; their lines name no requirement.
+_LOCK = re.compile(r"(\.lock|-lock\.json|-lock\.ya?ml|^go\.sum)$")
 # Words that name nothing: a block made only of these says nothing about scope.
 _COMMON = frozenset(
     {
@@ -46,33 +70,64 @@ _COMMON = frozenset(
         "class", "self", "none", "true", "false", "null", "this", "with",
         "else", "elif", "while", "async", "await", "type", "interface",
         "public", "private", "static", "void", "string", "number", "display",
-        "color", "width", "height", "margin", "padding", "border",
+        "color", "width", "height", "margin", "padding", "border", "apply",
+    }
+)  # fmt: skip
+# Words of a task's prose that say nothing about which code it touches.
+_PROSE = frozenset(
+    {
+        "that", "when", "then", "into", "each", "every", "should", "must",
+        "have", "will", "only", "also", "which", "there", "their", "after",
+        "before", "given", "make", "makes", "show", "shows", "used", "uses",
+        "user", "users", "where", "what", "does", "being", "about", "other",
     }
 )  # fmt: skip
 
 
-def deletion_blocks(diff: str) -> list[list[str]]:
-    """The hunks of *diff* that only remove lines, as their removed lines."""
-    blocks: list[list[str]] = []
-    removed: list[str] | None = None
-    added = 0
-
-    def close() -> None:
-        if removed is not None and not added and len(removed) >= MIN_LINES:
-            blocks.append(removed)
-
+def _groups(diff: str) -> list[dict[str, Any]]:
+    """The change groups of *diff*: ``removed``, ``added``, the old ``line``
+    where each starts, and whether its hunk only removes (``pure``)."""
+    hunks: list[list[dict[str, Any]]] = []
+    group: dict[str, Any] | None = None
+    old = 0
     for line in diff.split("\n"):
-        if _HUNK.match(line):
-            close()
-            removed, added = [], 0
-        elif removed is None or line.startswith(("---", "+++")):
+        if m := _HUNK.match(line):
+            hunks.append([])
+            group, old = None, int(m.group(1))
+        elif not hunks or line.startswith(("---", "+++", "\\")):
             continue
-        elif line.startswith("-"):
-            removed.append(line[1:])
-        elif line.startswith("+"):
-            added += 1
-    close()
-    return blocks
+        elif line.startswith(("-", "+")):
+            if group is None:
+                group = {"removed": [], "added": [], "line": old}
+                hunks[-1].append(group)
+            if line.startswith("-"):
+                group["removed"].append(line[1:])
+                old += 1
+            else:
+                group["added"].append(line[1:])
+        else:
+            group = None
+            old += 1
+    out: list[dict[str, Any]] = []
+    for hunk in hunks:
+        if hunk and not any(g["added"] for g in hunk):
+            # A hunk that only removes is one block, as it always was.
+            merged = [line for g in hunk for line in g["removed"]]
+            out.append(
+                {"removed": merged, "added": [], "line": hunk[0]["line"], "pure": True}
+            )
+        else:
+            out += [{**g, "pure": False} for g in hunk]
+    return out
+
+
+def deletion_blocks(diff: str) -> list[list[str]]:
+    """The deletion blocks of *diff*, as their removed lines."""
+    return [g["removed"] for g in _groups(diff) if _is_deletion(g)]
+
+
+def _is_deletion(group: dict[str, Any]) -> bool:
+    return not group["added"] and len(group["removed"]) >= MIN_LINES
 
 
 def names(lines: list[str]) -> set[str]:
@@ -84,6 +139,15 @@ def names(lines: list[str]) -> set[str]:
             if bare not in _COMMON:
                 found.add(bare)
     return found
+
+
+def task_words(task: str) -> set[str]:
+    """The task's own words that may name code: four characters or more."""
+    return {w for w in _WORD.findall(task) if w not in _COMMON and w not in _PROSE}
+
+
+def _related(found: set[str], task: str, words: set[str]) -> bool:
+    return any(n in task or any(w in n for w in words) for n in found)
 
 
 def _added_text(writes: list[dict[str, Any]]) -> str:
@@ -101,76 +165,166 @@ def _names_file(path: str, task: str) -> bool:
     return name in task or (len(stem) >= 4 and stem in task)
 
 
+def _edited(group: dict[str, Any]) -> set[str]:
+    """The names a group edits: on one side and not the other (all, when one
+    side is empty)."""
+    return names(group["removed"]) ^ names(group["added"])
+
+
+def _changes_tokens(group: dict[str, Any]) -> bool:
+    """Whether a group changes any word or number, not only spacing or
+    punctuation (a trailing comma, a reindent)."""
+
+    def tokens(lines: list[str]) -> set[str]:
+        return {t for line in lines for t in _TOKEN.findall(line)}
+
+    return tokens(group["removed"]) != tokens(group["added"])
+
+
+def _hunk(group: dict[str, Any]) -> list[str]:
+    lines = [f"-{line}" for line in group["removed"]]
+    lines += [f"+{line}" for line in group["added"]]
+    shown = [line[:LINE_CHARS] for line in lines[:HUNK_LINES]]
+    if len(lines) > HUNK_LINES:
+        shown.append(f"… {len(lines) - HUNK_LINES} more line(s)")
+    return shown
+
+
+def _block(path: str, kind: str, group: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "path": path,
+        "kind": kind,
+        "line": group["line"],
+        "removed": len(group["removed"]),
+        "added": len(group["added"]),
+        "first_lines": [line.strip() for line in group["removed"][:SAMPLE_LINES]],
+        "hunk": _hunk(group),
+    }
+
+
 def check(
     evidence: dict[str, Any] | None, task_text: str | None
 ) -> dict[str, Any] | None:
-    """The deletion blocks no requirement asked for; ``None`` when there is
-    no deletion block to judge (or the task asks to remove or clean up code)."""
+    """The deletion and changed blocks no requirement asked for; ``None`` when
+    there is none (or the task asks to remove, clean up or rewrite code)."""
     task = (task_text or "").lower()
     if _CLEANUP.search(task):
         return None
+    words = task_words(task)
     writes = [
         w
         for w in (evidence or {}).get("workspace_writes") or []
-        if isinstance(w, dict) and isinstance(w.get("diff"), str) and w.get("path")
+        if isinstance(w, dict)
+        and isinstance(w.get("diff"), str)
+        and w.get("path")
+        and not _LOCK.search(PurePosixPath(str(w["path"])).name)
     ]
     added = _added_text(writes)
+    groups = [
+        (write["path"], index, group)
+        for index, write in enumerate(writes)
+        for group in _groups(write["diff"])
+    ]
+    edited = [_edited(g) for _, _, g in groups]
     blocks: list[dict[str, Any]] = []
-    for write in writes:
-        if _names_file(write["path"], task):
+    for at, (path, _, group) in enumerate(groups):
+        if _names_file(path, task):
             continue
-        for removed in deletion_blocks(write["diff"]):
-            found = names(removed)
-            if not found or any(n in task or n in added for n in found):
-                continue
-            blocks.append(
-                {
-                    "path": write["path"],
-                    "removed": len(removed),
-                    "first_lines": [l.strip() for l in removed[:SAMPLE_LINES]],
-                }
-            )
+        if _is_deletion(group):
+            found = names(group["removed"])
+            moved = any(n in added for n in found)
+            if found and not moved and not _related(found, task, words):
+                blocks.append(_block(path, KIND_DELETED, group))
+            continue
+        if not group["removed"] or not group["added"] or not _changes_tokens(group):
+            continue
+        others = set().union(*(e for i, e in enumerate(edited) if i != at))
+        own = names(group["removed"]) | names(group["added"])
+        if not _related(own, task, words) and not edited[at] & others:
+            blocks.append(_block(path, KIND_CHANGED, group))
     if not blocks:
         return None
-    held = [b for b in blocks if b["removed"] >= HOLD_LINES]
-    listed = "; ".join(
-        f"{b['path']} (-{b['removed']} lines: {' | '.join(b['first_lines'])})"
-        for b in blocks[:SHOWN]
-    ) + (f"; and {len(blocks) - SHOWN} more" if len(blocks) > SHOWN else "")
+    for number, block in enumerate(blocks, 1):
+        block["id"] = f"S{number}"
+    return _result(blocks)
+
+
+def _held_deletion(block: dict[str, Any]) -> bool:
+    kind = block.get("kind", KIND_DELETED)
+    return kind == KIND_DELETED and int(block.get("removed") or 0) >= HOLD_LINES
+
+
+def _result(blocks: list[dict[str, Any]]) -> dict[str, Any]:
+    big = [b for b in blocks if _held_deletion(b)]
+    too_many = len(blocks) > SHOWN
+    listed = "; ".join(label(b) for b in blocks[:SHOWN]) + (
+        f"; and {len(blocks) - SHOWN} more" if too_many else ""
+    )
+    held = []
+    if big:
+        held.append(f"{len(big)} deletion(s) of {HOLD_LINES}+ lines wait for a person")
+    if too_many:
+        held.append(f"more than {SHOWN} blocks wait for a person")
     return {
         "name": CHECK_NAME,
         "outcome": "pass",
         "blocks": blocks,
         "held": bool(held),
         "observation": (
-            f"{len(blocks)} deletion(s) the task does not mention: {listed}. "
+            f"{len(blocks)} block(s) the task does not ask for: {listed}. "
             "QA accepts or sends back each one"
-            + (
-                f"; {len(held)} of {HOLD_LINES}+ lines wait for a person"
-                if held
-                else ""
-            )
+            + (f"; {'; '.join(held)}" if held else "")
         ),
     }
 
 
+def label(block: dict[str, Any]) -> str:
+    """One block as the review and the send-back name it: id, place and size."""
+    where = f"{block['path']}:{block['line']}" if block.get("line") else block["path"]
+    if block.get("kind") == KIND_CHANGED:
+        size = f"-{block['removed']} +{block['added']} lines changed"
+    else:
+        size = f"-{block['removed']} lines: {' | '.join(block['first_lines'])}"
+    return f"{block.get('id', '?')} {where} ({size})"
+
+
 def hold_reason(result: dict[str, Any] | None) -> str | None:
-    """Why a person decides: unrelated deletions of ``HOLD_LINES`` lines or more."""
+    """Why a person decides: unrelated deletions of ``HOLD_LINES`` lines or
+    more, or more blocks than QA decides one by one."""
     if not result or not result.get("held"):
         return None
-    big = [b for b in result["blocks"] if b["removed"] >= HOLD_LINES]
-    return "deletions the task does not mention: " + ", ".join(
-        f"{b['path']} (-{b['removed']})" for b in big[:5]
-    )
+    blocks = result["blocks"]
+    big = [b for b in blocks if _held_deletion(b)]
+    parts = []
+    if big:
+        parts.append(
+            "deletions the task does not mention: "
+            + ", ".join(f"{b['path']} (-{b['removed']})" for b in big[:5])
+        )
+    if len(blocks) > SHOWN:
+        parts.append(f"{len(blocks)} blocks the task does not ask for")
+    return "; ".join(parts) or None
+
+
+def decided(result: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The blocks QA decides one by one: the first ``SHOWN``."""
+    blocks = (result or {}).get("blocks") or []
+    return [b for b in blocks if isinstance(b, dict) and b.get("id")][:SHOWN]
 
 
 __all__ = [
     "CHECK_NAME",
     "HOLD_AREA",
     "HOLD_LINES",
+    "KIND_CHANGED",
+    "KIND_DELETED",
     "MIN_LINES",
+    "SHOWN",
     "check",
+    "decided",
     "deletion_blocks",
     "hold_reason",
+    "label",
     "names",
+    "task_words",
 ]
