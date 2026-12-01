@@ -23,7 +23,7 @@ export function formatWhen(value: string | null, locale: string): string {
 }
 
 /**
- * API tokens (`/company/api-tokens`): the company's credentials for scripts
+ * API tokens (`/settings/api-tokens`): the company's credentials for scripts
  * and CI. Every member sees the list; a Manager or an Owner creates a token
  * (its role never above their own; it always expires) and revokes one. The
  * backend enforces both; this page only hides what the role cannot do.

@@ -20,7 +20,7 @@ export function serverState(server: McpServer): ServerState {
 }
 
 /**
- * MCP servers (`/company/mcp`): the tools the company's agents may reach.
+ * MCP servers (`/settings/mcp`): the tools the company's agents may reach.
  * Every member sees each server, the roles it serves and its secrets by name;
  * a Manager adds servers from an `mcpServers` map, enables or disables one,
  * scopes it to roles, lists its tools (which starts it, audited) and removes

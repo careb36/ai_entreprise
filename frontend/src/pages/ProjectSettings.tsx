@@ -42,7 +42,7 @@ export function overridesFrom(
 }
 
 /**
- * Project settings (`/company/project`): how the factory builds and tests the
+ * Project settings (`/settings/project`): how the factory builds and tests the
  * project (the stack profile's overrides of the detection) and how a
  * sprint's team is chosen. Every member reads them; a Manager changes them.
  * The Owner also exports the company's configuration as a file here.

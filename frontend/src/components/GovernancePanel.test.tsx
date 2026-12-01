@@ -89,12 +89,14 @@ describe('GovernancePanel', () => {
     expect(screen.getByRole('heading', { name: 'Review' })).toBeInTheDocument()
   })
 
-  it('puts what waits for a person first and keeps the Manager policy closed below it', () => {
+  it('puts what waits for a person first and points to the Manager policy in Settings', () => {
     render(<MemoryRouter><GovernancePanel /></MemoryRouter>)
     const blocked = screen.getByRole('heading', { name: /Tasks blocked until someone acts/ })
-    const policy = screen.getByRole('button', { name: /What the Manager agent may decide alone/ })
-    expect(policy).toHaveAttribute('aria-expanded', 'false')
+    const policy = screen.getByRole('link', { name: /What the Manager agent may decide alone/ })
+    expect(policy).toHaveAttribute('href', '/settings/autonomy')
     expect(blocked.compareDocumentPosition(policy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Configuration is not work: the policy's form is no longer on this page.
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
   it("shows the Reviewer agent's suggestion beside a run, and its record against the decisions", () => {

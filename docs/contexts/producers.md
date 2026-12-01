@@ -55,7 +55,7 @@ delivery, Verifier and QA as the task worker's own output.
 - `cli_cooldowns.py`: a quota message or a missing binary cools the CLI down
   and hands the task to the model. A run that exited 0 never starts one.
 - Daemon side: `vscode-daemon/console_run.py`, see [workspace](workspace.md).
-  Settings: `GET`/`PUT /v1/companies/{id}/console_producers`, on the Models page.
+  Settings: `GET`/`PUT /v1/companies/{id}/console_producers`, in Settings → Console producers.
 
 ### The LangGraph producer
 

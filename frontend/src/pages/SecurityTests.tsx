@@ -22,7 +22,7 @@ export const WSTG_LOOK: Record<WstgStatus, { icon: LucideIcon; tone: StatusTone 
 type Filter = WstgStatus | 'all'
 
 /**
- * Security tests (`/company/security-tests`, issue #539): the project's OWASP
+ * Security tests (`/settings/security-tests`, issue #539): the project's OWASP
  * WSTG plan with each test's status and what set it (a Verifier's
  * observation, linked to its run, or a person's review), the recorded
  * reviews, and for a Manager a form to record one. Every member reads it.

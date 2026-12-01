@@ -15,9 +15,9 @@ cp .env.example .env
 docker compose up -d
 ```
 
-With nothing else set, every role runs on DeepSeek Pro or Flash. A request that fails moves to DeepSeek's other model, never to another provider. Memory uses a local embedding model in the proxy. The knowledge graph's absence, mail, error reports and the optional agents are off with a named reason, and nothing waits for them. What is on, off or degraded is logged at startup, served by `/health/deep` (`capabilities`) and shown on the Models page. Design: [`docs/archive/design/DEEPSEEK_ONLY.md`](archive/design/DEEPSEEK_ONLY.md).
+With nothing else set, every role runs on DeepSeek Pro or Flash. A request that fails moves to DeepSeek's other model, never to another provider. Memory uses a local embedding model in the proxy. The knowledge graph's absence, mail, error reports and the optional agents are off with a named reason, and nothing waits for them. What is on, off or degraded is logged at startup, served by `/health/deep` (`capabilities`) and shown in Settings → Platform capabilities. Design: [`docs/archive/design/DEEPSEEK_ONLY.md`](archive/design/DEEPSEEK_ONLY.md).
 
-**Where the data goes.** DeepSeek's API processes requests in China. If prompts carry personal data, that is a transfer to a third country under GDPR (arts. 44–49), and a DPIA (art. 35) likely applies. The alternative is to host the open-weight models yourself and add a provider connection on the Models page.
+**Where the data goes.** DeepSeek's API processes requests in China. If prompts carry personal data, that is a transfer to a third country under GDPR (arts. 44–49), and a DPIA (art. 35) likely applies. The alternative is to host the open-weight models yourself and add a provider connection in Settings → Providers.
 
 ## Secrets
 
@@ -217,7 +217,7 @@ Model choice, most specific first: an agent's own model, the company's model for
 | `CLAUDE_CLI_DEFAULT_COOLDOWN_MINUTES` | `10` | How long a console producer skips the Claude CLI after a quota stop with no reset time. |
 | `ASSISTANT_UNAVAILABLE_COOLDOWN_MINUTES` | `30` | How long a coding CLI missing from the sandbox is not offered again. |
 
-A company's own limits (`tool_rounds`, `result_max_chars`, `max_output_tokens`, `max_reworks`, `sprint_budget_cents`, `budget_warn_percent`) are set by an Owner on the Models page and win over the deployment's values; ranges in `services/contracts/company_limits.py`.
+A company's own limits (`tool_rounds`, `result_max_chars`, `max_output_tokens`, `max_reworks`, `sprint_budget_cents`, `budget_warn_percent`) are set by an Owner in Settings → Limits and win over the deployment's values; ranges in `services/contracts/company_limits.py`.
 
 ### Management agents
 
