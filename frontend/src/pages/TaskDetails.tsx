@@ -235,7 +235,8 @@ export default function TaskDetails() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <main className="space-y-4">
           <div className="space-y-2">
-            <TaskHeader task={task} canManage={canManage}
+            {/* Keyed by task: a send-back draft for one task never carries over to the next one opened. */}
+            <TaskHeader key={task.id} task={task} canManage={canManage}
               breadcrumbs={[
                 { label: sprintsLabel, to: '/sprints' },
                 {

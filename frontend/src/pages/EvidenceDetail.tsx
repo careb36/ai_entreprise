@@ -15,7 +15,7 @@ import { taskOfRun } from '../lib/taskEvidence'
 import { ClaimList } from './evidenceDetail/ClaimList'
 import { CheckList, VerdictSummary } from './evidenceDetail/Checks'
 import { VerificationHistory } from './evidenceDetail/VerificationHistory'
-import { HumanReview } from './evidenceDetail/HumanReview'
+import { HumanReview, useReviewDraft } from './evidenceDetail/HumanReview'
 import { ApprovalHistory, AuditSignatures } from './evidenceDetail/Records'
 
 const SKELETON = 'skeleton motion-reduce:animate-none'
@@ -33,6 +33,8 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
   const changedFiles = useRunChanges(companyId, runId).data?.totals.files
   const role = useCurrentRole()
   const canReview = role === 'Owner' || role === 'Manager'
+  // Outside the tab content: the Files tab unmounts the review form, not its draft.
+  const reviewDraft = useReviewDraft()
 
   const verifications = verificationsQuery.data?.verifications ?? []
   const latestVerification = verifications[verifications.length - 1]
@@ -131,7 +133,7 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
 
         <VerificationHistory verifications={verifications} isError={verificationsQuery.isError}
           onVerify={() => verifyMutation.mutate()} verifying={verifyMutation.isPending} verifyFailed={verifyMutation.isError} />
-        <HumanReview companyId={companyId} run={run} />
+        <HumanReview companyId={companyId} run={run} draft={reviewDraft} />
         <ApprovalHistory companyId={companyId} runId={runId} />
         <RunLogViewer companyId={companyId} runId={runId} />
         <RunCostCard companyId={companyId} runId={runId} />
@@ -157,5 +159,5 @@ export default function EvidenceDetail() {
     </div>
   }
 
-  return <div className="page-container-reading"><RunDetail companyId={companyId} runId={runId} /></div>
+  return <div className="page-container-reading"><RunDetail key={`${companyId}:${runId}`} companyId={companyId} runId={runId} /></div>
 }

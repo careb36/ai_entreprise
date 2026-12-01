@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ClaimList } from './ClaimList'
 import { CheckList, VerdictSummary } from './Checks'
 import { VerificationHistory } from './VerificationHistory'
-import { HumanReview } from './HumanReview'
+import { HumanReview, useReviewDraft } from './HumanReview'
 import { useApproveAgentRun } from '../../hooks/useQueries'
 import { useAuthStore } from '../../store/useAuthStore'
 import type { AgentRun, AgentRunVerification } from '../../services/api'
@@ -15,6 +15,10 @@ const approve = vi.fn()
 
 function verification(id: number, checks: AgentRunVerification['checks'], verdict: AgentRunVerification['verdict'] = 'unverifiable'): AgentRunVerification {
   return { id, verdict, checks, evidence: null, observed_at: `2026-12-01T03:2${id}:00Z`, audit_log_id: null }
+}
+
+function Review({ run }: { run: AgentRun }) {
+  return <HumanReview companyId={42} run={run} draft={useReviewDraft()} />
 }
 
 describe('the evidence page, made readable (issue #793, phase 6)', () => {
@@ -44,6 +48,15 @@ describe('the evidence page, made readable (issue #793, phase 6)', () => {
     expect(screen.getByText('Reviewed')).toBeInTheDocument()
     expect(container.textContent).not.toContain('[')
     expect(container.textContent).not.toContain('"')
+  })
+
+  it('shows a claimed number with every digit the producer stated', () => {
+    render(<ClaimList claims={{ metrics: [{ name: 'loss', value: 0.000123 }, { name: 'recall', value: 0.99999 }], samples: 1234567 }} />)
+    expect(screen.getByText('0.000123')).toBeInTheDocument()
+    expect(screen.getByText('0.99999')).toBeInTheDocument()
+    expect(screen.getByText('1234567')).toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
+    expect(screen.queryByText('1')).not.toBeInTheDocument()
   })
 
   it('names the claim fields in Spanish', async () => {
@@ -111,7 +124,7 @@ describe('the evidence page, made readable (issue #793, phase 6)', () => {
   it("starts the approver as the signed-in person's name, editable, and still with no decision", () => {
     useAuthStore.setState({ user: { user_id: 1, email: 'ada@example.com', full_name: 'Ada Lovelace' } })
     const run = { id: 7, reviewed_by: null } as unknown as AgentRun
-    render(<HumanReview companyId={42} run={run} />)
+    render(<Review run={run} />)
     expect(screen.getByLabelText('Approver name')).toHaveValue('Ada Lovelace')
     expect(screen.getByText('Filled in from your session. The name is recorded as typed.')).toBeInTheDocument()
     expect(screen.getByLabelText('Decision')).toHaveValue('')

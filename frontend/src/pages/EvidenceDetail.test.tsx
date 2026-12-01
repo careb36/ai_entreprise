@@ -341,6 +341,23 @@ describe('Evidence detail', () => {
     expect(document.querySelector('a[href^="/sprints/"]')).toBeNull()
   })
 
+  it('keeps the review draft across a visit to the Files tab', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.approverName')), { target: { value: 'Grace' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.decision')), { target: { value: 'rejected' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.feedbackRequiredLabel')), { target: { value: 'Missing tests' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.rejectionCategory')), { target: { value: 'quality' } })
+
+    fireEvent.click(screen.getByRole('tab', { name: i18n.t('review.tabs.files') }))
+    expect(screen.queryByLabelText(i18n.t('evidence.decision'))).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: i18n.t('review.tabs.overview') }))
+
+    expect(screen.getByLabelText(i18n.t('evidence.approverName'))).toHaveValue('Grace')
+    expect(screen.getByLabelText(i18n.t('evidence.decision'))).toHaveValue('rejected')
+    expect(screen.getByLabelText(i18n.t('evidence.feedbackRequiredLabel'))).toHaveValue('Missing tests')
+    expect(screen.getByLabelText(i18n.t('evidence.rejectionCategory'))).toHaveValue('quality')
+  })
+
   it('opens the files changed as a tab with their count, and back to the overview', () => {
     vi.mocked(useRunChanges).mockReturnValue({
       data: {

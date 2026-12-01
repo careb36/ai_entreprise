@@ -31,7 +31,9 @@ function ClaimValue({ value, depth }: { value: unknown; depth: number }): ReactN
     return <span className="text-fg-subtle">{t('evidence.claimEmpty')}</span>
   }
   if (typeof value === 'boolean') return <span>{t(value ? 'common.yes' : 'common.no')}</span>
-  if (typeof value === 'number') return <span className="tabular-nums">{value.toLocaleString()}</span>
+  // Every digit the producer stated: `toLocaleString()` keeps three fraction digits, so a
+  // claimed 0.000123 read 0 and 0.99999 read 1. `String` is the shortest exact round-trip.
+  if (typeof value === 'number') return <span className="tabular-nums">{String(value)}</span>
   if (typeof value === 'string') {
     return looksLikePath(value)
       ? <code className="break-all font-mono text-xs text-fg">{value}</code>

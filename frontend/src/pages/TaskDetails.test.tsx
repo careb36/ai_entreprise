@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import TaskDetails from './TaskDetails'
 import { useAgentRuns, useCapabilities, useCurrentRole, useSprintBoard } from '../hooks/useQueries'
@@ -416,6 +416,32 @@ describe('the unblock action in the header', () => {
     fireEvent.click(within(header).getByRole('button', { name: 'Send back to work' }))
     expect(screen.getByRole('form', { name: 'Send back to work' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Why this task waits' })).toHaveTextContent('Too short')
+  })
+
+  it("never carries one task's send-back draft to the next task opened", () => {
+    vi.mocked(useCurrentRole).mockReturnValue('Manager')
+    const blocked = (id: number, title: string) => ({
+      id, sprint_id: 9, title, status: 'blocked', priority: 'high', comments: [],
+      created_at: '2026-10-01T00:00:00Z', updated_at: '2026-10-02T00:00:00Z',
+      observed: { run_id: null, verdict: null, risk_tier: null, risk_areas: [], protected_paths: [], waits_for_person: true, hold: { kind: 'person' } },
+    })
+    boardQuery.mockReturnValue({
+      data: { sprint: { id: 9, sprint_name: 'Hardening' }, columns: { blocked: [blocked(12, 'Task A'), blocked(13, 'Task B')] } },
+      isLoading: false,
+      isError: false,
+    } as never)
+    render(<MemoryRouter initialEntries={['/sprints/9/tasks/12']}>
+      <Link to="/sprints/9/tasks/13">next task</Link>
+      <Routes><Route path="/sprints/:sprintId/tasks/:taskId" element={<TaskDetails />} /></Routes>
+    </MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: 'Send back to work' }))
+    fireEvent.change(screen.getByLabelText(/What should the agent change/), { target: { value: 'Meant for task A' } })
+
+    fireEvent.click(screen.getByRole('link', { name: 'next task' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Task B' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Send back to work' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Send back to work' }))
+    expect(screen.getByLabelText(/What should the agent change/)).toHaveValue('')
   })
 
   it('offers it to no Viewer', () => {

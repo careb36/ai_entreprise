@@ -34,21 +34,38 @@ function Suggestion({ run }: { run: AgentRun }) {
 }
 
 /**
- * A person's decision on the run. No decision is preselected: in a product
- * that verifies work, a person chooses the verdict they record; a preselected
- * "Approved" would be one click from a rubber stamp. The approver's name
- * starts as the signed-in person's (issue #793, phase 6) and stays editable:
- * the backend records it as typed, a claim (services/management/sod_report.py).
+ * The review form's draft, owned by the run's page rather than the form, so
+ * switching to the Files tab and back (which unmounts the form) keeps the
+ * decision, feedback, category and name a person was writing. The page keys
+ * its run view by run id, so a draft never follows a person to another run.
  */
-export function HumanReview({ companyId, run }: { companyId: number; run: AgentRun }) {
-  const { t } = useTranslation()
-  const approveMutation = useApproveAgentRun(companyId, run.id)
+export function useReviewDraft() {
   const sessionName = useAuthStore(state => state.user?.full_name?.trim() || state.user?.email || '')
   const [approverName, setApproverName] = useState(sessionName)
   const [decision, setDecision] = useState<Decision>('')
   const [feedback, setFeedback] = useState('')
   const [category, setCategory] = useState('')
   const [formError, setFormError] = useState('')
+  return {
+    sessionName, approverName, setApproverName, decision, setDecision, feedback, setFeedback, category, setCategory, formError, setFormError,
+  }
+}
+
+export type ReviewDraft = ReturnType<typeof useReviewDraft>
+
+/**
+ * A person's decision on the run. No decision is preselected: in a product
+ * that verifies work, a person chooses the verdict they record; a preselected
+ * "Approved" would be one click from a rubber stamp. The approver's name
+ * starts as the signed-in person's (issue #793, phase 6) and stays editable:
+ * the backend records it as typed, a claim (services/management/sod_report.py).
+ */
+export function HumanReview({ companyId, run, draft }: { companyId: number; run: AgentRun; draft: ReviewDraft }) {
+  const { t } = useTranslation()
+  const approveMutation = useApproveAgentRun(companyId, run.id)
+  const {
+    sessionName, approverName, setApproverName, decision, setDecision, feedback, setFeedback, category, setCategory, formError, setFormError,
+  } = draft
 
   function submitApproval(event: React.FormEvent) {
     event.preventDefault()
