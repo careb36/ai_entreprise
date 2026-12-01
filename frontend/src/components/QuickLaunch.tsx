@@ -358,7 +358,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
         <div className="mt-3 rounded-lg border border-accent/40 bg-accent-subtle p-3 space-y-3 animate-fade-in">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs text-accent/80">
+              <p className="text-xs text-accent">
                 {planSource === 'autonomous'
                   ? t('dashboard.autonomousPreview', { defaultValue: 'Autonomous Plan Preview' })
                   : t('dashboard.planPreview', { defaultValue: 'Plan Preview' })}
@@ -383,7 +383,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
           {plannedSprint.objective && <ObjectiveText objective={plannedSprint.objective} />}
 
           {planSource === 'autonomous' && (
-            <p className="text-xs text-accent/80">
+            <p className="text-xs text-accent">
               {t('dashboard.autonomousPlanDescription', { defaultValue: 'This plan was generated from repository context with a preserve-and-iterate rule: improve the next bottleneck, keep healthy assets, and move in bounded Scrumban slices.' })}
             </p>
           )}
@@ -404,7 +404,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
                       <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-fg-subtle">
                         <span>{t('specifications.plan.covers', { defaultValue: 'Covers' })}</span>
                         {task.covers.map(id => (
-                          <code key={id} className="rounded bg-surface-800 px-1 py-0.5 font-mono text-xs text-fg">{id}</code>
+                          <code key={id} className="rounded bg-neutral-subtle px-1 py-0.5 font-mono text-xs text-fg">{id}</code>
                         ))}
                       </p>
                     )}
@@ -488,7 +488,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
                     {t('dashboard.carryOverTask', { title: task.title, sprint: task.sprint_name, defaultValue: '{{title}} · {{sprint}}' })}
                     {task.triage && (
                       // The ScrumMaster's answer to the escalation: a claim for the person to weigh.
-                      <span className="block text-xs text-info/80">
+                      <span className="block text-xs text-info">
                         {task.triage.decision === 'retry'
                           ? t('dashboard.carryOverTriageRetry', { why: task.triage.why, defaultValue: 'ScrumMaster: another attempt. {{why}}' })
                           : t('dashboard.carryOverTriagePerson', { why: task.triage.why, defaultValue: 'ScrumMaster: leave it for a person. {{why}}' })}

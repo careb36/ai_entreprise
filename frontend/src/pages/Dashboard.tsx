@@ -109,7 +109,7 @@ function NeedsSplitAlert({ sprintId, sprintName }: { sprintId: number; sprintNam
       <SplitSquareVertical size={16} aria-hidden="true" className="flex-shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-warning">{t('dashboard.needsSplit', { defaultValue: 'Sprint needs splitting' })}</p>
-        <p className="mt-0.5 text-xs text-warning/80">
+        <p className="mt-0.5 text-xs text-warning">
           <strong className="font-medium text-warning">{sprintName}</strong> {t('dashboard.needsSplitDesc', { defaultValue: 'This sprint exceeded agent capacity. Split it into smaller scopes.' })}
         </p>
       </div>

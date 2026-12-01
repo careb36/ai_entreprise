@@ -4,15 +4,18 @@
  * sprint's task events and never merged into one. The gap between them is
  * shown as a number; the table under the chart holds every point.
  *
- * The two series wear the first two categorical slots of the dark reference
- * palette (validated against the dark surface: CVD ΔE 26.8), and differ by
- * line style too (solid against dashed), so identity is never color alone.
+ * The two series wear the chart tokens `chart-1` and `chart-2` (tokens.css:
+ * the first two categorical slots of the data-viz reference palette, stepped
+ * for each theme and validated against its surface, CVD ΔE 26.8 dark and
+ * 25.3 light), and differ by line style too (solid against dashed), so
+ * identity is never color alone.
  */
 import { useTranslation } from 'react-i18next'
 import type { ProgressPoint, ProgressSeries } from '../services/api'
 
-const CLAIMED_COLOR = '#3987e5'
-const VERIFIED_COLOR = '#d95926'
+/** Each series' stroke and fill as token classes, so the theme repaints them. */
+const CLAIMED = { stroke: 'stroke-chart-1', fill: 'fill-chart-1' }
+const VERIFIED = { stroke: 'stroke-chart-2', fill: 'fill-chart-2' }
 const WIDTH = 600
 const HEIGHT = 200
 const PAD = { top: 12, right: 72, bottom: 28, left: 32 }
@@ -46,8 +49,8 @@ export function SprintProgressChart({ series }: Props) {
   const verified = coordinates(points, 'verified', max)
   const baseline = HEIGHT - PAD.bottom
   const lines = [
-    { key: 'claimed', label: claimedLabel, color: CLAIMED_COLOR, dash: undefined, coords: claimed },
-    { key: 'verified', label: verifiedLabel, color: VERIFIED_COLOR, dash: '6 4', coords: verified },
+    { key: 'claimed', label: claimedLabel, color: CLAIMED, dash: undefined, coords: claimed },
+    { key: 'verified', label: verifiedLabel, color: VERIFIED, dash: '6 4', coords: verified },
   ]
 
   return (
@@ -56,7 +59,7 @@ export function SprintProgressChart({ series }: Props) {
         {lines.map(line => (
           <span key={line.key} className="flex items-center gap-1.5">
             <svg width="20" height="8" aria-hidden="true">
-              <line x1="0" y1="4" x2="20" y2="4" stroke={line.color} strokeWidth="2" strokeDasharray={line.dash} />
+              <line x1="0" y1="4" x2="20" y2="4" className={line.color.stroke} strokeWidth="2" strokeDasharray={line.dash} />
             </svg>
             {line.label}
           </span>
@@ -73,8 +76,8 @@ export function SprintProgressChart({ series }: Props) {
           tasks: series.tasks,
         })}
       >
-        <line x1={PAD.left} y1={baseline} x2={WIDTH - PAD.right} y2={baseline} stroke="#334155" strokeWidth="1" />
-        <line x1={PAD.left} y1={PAD.top} x2={WIDTH - PAD.right} y2={PAD.top} stroke="#1e293b" strokeWidth="1" />
+        <line x1={PAD.left} y1={baseline} x2={WIDTH - PAD.right} y2={baseline} className="stroke-border-strong" strokeWidth="1" />
+        <line x1={PAD.left} y1={PAD.top} x2={WIDTH - PAD.right} y2={PAD.top} className="stroke-border" strokeWidth="1" />
         <text x={PAD.left - 6} y={baseline} textAnchor="end" dominantBaseline="middle" className="fill-fg-subtle text-xs">0</text>
         <text x={PAD.left - 6} y={PAD.top} textAnchor="end" dominantBaseline="middle" className="fill-fg-subtle text-xs">{series.tasks}</text>
         <text x={PAD.left} y={HEIGHT - 8} className="fill-fg-subtle text-xs">{points[0].at.slice(0, 10)}</text>
@@ -88,7 +91,7 @@ export function SprintProgressChart({ series }: Props) {
             {line.coords.length > 1 && (
               <polyline
                 fill="none"
-                stroke={line.color}
+                className={line.color.stroke}
                 strokeWidth="2"
                 strokeLinejoin="round"
                 strokeDasharray={line.dash}
@@ -97,7 +100,7 @@ export function SprintProgressChart({ series }: Props) {
             )}
             {line.coords.map(c => (
               <g key={`${line.key}-${c.point.at}-${c.point.events}`}>
-                <circle cx={c.x} cy={c.y} r="4" fill={line.color} stroke="#0f172a" strokeWidth="2" />
+                <circle cx={c.x} cy={c.y} r="4" className={`${line.color.fill} stroke-surface`} strokeWidth="2" />
                 <circle cx={c.x} cy={c.y} r="10" fill="transparent">
                   <title>{`${c.point.at} · ${line.label}: ${c.point[line.key as 'claimed' | 'verified']}`}</title>
                 </circle>

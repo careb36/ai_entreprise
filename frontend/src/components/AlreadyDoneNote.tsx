@@ -25,16 +25,16 @@ export function AlreadyDoneNote({ claim, observed }: {
         <CheckCircle2 size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
         {t('alreadyDone.title')}
       </p>
-      <p className="text-info/80">{t('alreadyDone.claimLabel')}</p>
+      <p className="text-info">{t('alreadyDone.claimLabel')}</p>
       <ul className="list-disc space-y-1 pl-4">
         {claim.map((part, index) => (
           <li key={`${part.part}-${index}`} className="break-words">
             <span className="font-medium">{part.part}</span>
-            {part.evidence && <span className="text-info/80"> {t('alreadyDone.evidence', { evidence: part.evidence })}</span>}
+            {part.evidence && <span className="text-info"> {t('alreadyDone.evidence', { evidence: part.evidence })}</span>}
             {part.paths.length > 0 && (
               <span className="mt-0.5 flex flex-wrap gap-1">
                 {part.paths.map(path => (
-                  <code key={path} className="rounded bg-surface-800 px-1 py-0.5 font-mono text-xs text-fg">
+                  <code key={path} className="rounded bg-neutral-subtle px-1 py-0.5 font-mono text-xs text-fg">
                     {path}
                     {!checked.get(path) && (
                       <span className="ml-1 rounded bg-warning-subtle px-1 text-warning">{t('alreadyDone.notRead')}</span>
@@ -46,7 +46,7 @@ export function AlreadyDoneNote({ claim, observed }: {
           </li>
         ))}
       </ul>
-      <p className="text-info/80">{t('alreadyDone.observedLabel', { count: files.length })}</p>
+      <p className="text-info">{t('alreadyDone.observedLabel', { count: files.length })}</p>
       {files.length > 0 && (
         <ul className="space-y-0.5 pl-4">
           {files.map((file, index) => (
@@ -56,7 +56,7 @@ export function AlreadyDoneNote({ claim, observed }: {
           ))}
         </ul>
       )}
-      <p className="text-info/80">{t('alreadyDone.verify')}</p>
+      <p className="text-info">{t('alreadyDone.verify')}</p>
     </section>
   )
 }

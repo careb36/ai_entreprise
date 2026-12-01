@@ -116,7 +116,7 @@ export function QuotaTelemetryPanel({ quota }: { quota?: QuotaTelemetry }) {
         <span>{t('glassroom.quotaUsed')}</span>
         <span className="tabular-nums text-fg">{quota.used} / {quota.quota}</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-surface-raised" role="img" aria-label={t('glassroom.quotaPercent', { percent })}>
+      <div className="h-1.5 overflow-hidden rounded-full bg-neutral-subtle" role="img" aria-label={t('glassroom.quotaPercent', { percent })}>
         <div className={`h-full ${barTone}`} style={{ width: `${Math.max(4, percent)}%` }} />
       </div>
       <div className="flex items-center justify-between text-xs text-fg-muted">
@@ -195,7 +195,7 @@ export function SprintRetroPanel({ retro }: { retro: SprintRetro | null }) {
         <span className="text-xs text-fg-muted">{t('glassroom.retroCompletion')}</span>
         <span className={`text-sm font-semibold tabular-nums ${rateTone}`}>{rate}%</span>
       </div>
-      <div className="h-1 w-full rounded-full bg-surface-raised">
+      <div className="h-1 w-full rounded-full bg-neutral-subtle">
         <div className={`${barColor} h-1 rounded-full`} style={{ width: `${rate}%` }} />
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">

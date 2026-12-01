@@ -81,7 +81,7 @@ export function TopBar({ sprintId, sprintName, scopeSize, isConnected, filters, 
             </span>
           ))}
           {onlineAgents.length > 5 && (
-            <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-raised text-xs font-semibold text-fg-muted ring-1 ring-surface">
+            <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-md bg-neutral-subtle text-xs font-semibold text-fg-muted ring-1 ring-surface">
               +{onlineAgents.length - 5}
             </span>
           )}

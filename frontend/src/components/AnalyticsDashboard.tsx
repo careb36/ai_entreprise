@@ -45,14 +45,16 @@ function WeeklyTrendChart({ weeks }: { weeks: OrchestrationHealthWeek[] }) {
           const barHeight = Math.round((w.qa_needs_work_rate / maxRate) * BAR_H)
           const x = i * (BAR_W + GAP)
           const y = BAR_H - barHeight
-          const fill = w.post_batch1 ? '#22d3ee' : '#818cf8' // cyan = post, indigo = pre
+          // Before batch 1 in chart-1, after it in chart-2 (tokens.css), labelled in the legend.
+          const post = Boolean(w.post_batch1)
           return (
             <g key={w.week}>
               <title>{w.week}: {(w.qa_needs_work_rate * 100).toFixed(1)}%</title>
-              <rect x={x} y={y} width={BAR_W} height={barHeight} fill={fill} rx={2} opacity={0.85} />
+              <rect x={x} y={y} width={BAR_W} height={barHeight} rx={2} data-post-batch={post}
+                className={post ? 'fill-chart-2' : 'fill-chart-1'} />
               {/* week label — only first and last to avoid clutter */}
               {(i === 0 || i === weeks.length - 1) && (
-                <text x={x + BAR_W / 2} y={BAR_H + 16} textAnchor="middle" fontSize={8} fill="#9ca3af">
+                <text x={x + BAR_W / 2} y={BAR_H + 16} textAnchor="middle" className="fill-fg-muted text-xs">
                   {w.week.slice(5)} {/* "W18" portion */}
                 </text>
               )}
@@ -63,11 +65,11 @@ function WeeklyTrendChart({ weeks }: { weeks: OrchestrationHealthWeek[] }) {
       {/* Legend */}
       <div className="flex items-center gap-4 mt-2 text-xs text-fg-muted">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-3 h-3 rounded-sm bg-[#818cf8]" />
+          <span className="inline-block w-3 h-3 rounded-sm bg-chart-1" />
           {t('analytics.orchestration_health.pre_batch1')}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block w-3 h-3 rounded-sm bg-[#22d3ee]" />
+          <span className="inline-block w-3 h-3 rounded-sm bg-chart-2" />
           {t('analytics.orchestration_health.post_batch1')}
         </span>
       </div>

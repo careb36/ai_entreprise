@@ -48,6 +48,7 @@ import Documentation from '../pages/Documentation'
 import Wiki from '../pages/Wiki'
 import Settings from '../pages/Settings'
 import { DangerZone, GeneralSettings } from '../pages/settings/CompanySettingsPages'
+import { AppearanceSettings } from '../pages/settings/AppearanceSettings'
 import { AutonomySettings, ModelsSettings, ProducersSettings, ProvidersSettings, RoutingSettings } from '../pages/settings/ModelSettingsPages'
 import { CapabilitiesSettings, ForgeSettings, GitSettings, LimitsSettings, RunWindowSettings } from '../pages/settings/DeliverySettingsPages'
 import { LEGACY_SETTINGS_ROUTES } from '../components/shell/settingsSections'
@@ -104,6 +105,7 @@ const SETTINGS_PAGES: Record<string, ComponentType> = {
   mcp: McpServers,
   'api-tokens': ApiTokens,
   capabilities: CapabilitiesSettings,
+  appearance: AppearanceSettings,
   danger: DangerZone,
 }
 

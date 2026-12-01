@@ -68,7 +68,7 @@ function PlatformBadge({ comment }: { comment: ReviewComment }) {
           <ExternalLink size={11} aria-hidden="true" />
         </a>
       ) : label}
-      {comment.external_state && <span className="badge bg-surface-raised text-fg">{t(`review.comment.state.${comment.external_state}`, { defaultValue: comment.external_state })}</span>}
+      {comment.external_state && <span className="badge bg-neutral-subtle text-fg">{t(`review.comment.state.${comment.external_state}`, { defaultValue: comment.external_state })}</span>}
     </span>
   )
 }

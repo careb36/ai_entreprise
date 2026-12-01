@@ -35,7 +35,7 @@ const components: Components = {
 export function PackMarkdown({ markdown }: { markdown: string }) {
   return (
     <div data-testid="pack-markdown"
-      className="prose prose-invert prose-sm max-w-[72ch] break-words leading-relaxed prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-fg prose-h1:text-lg prose-h2:mt-8 prose-h2:border-b prose-h2:border-surface-700 prose-h2:pb-1.5 prose-h2:text-md prose-h3:text-base prose-p:text-fg prose-li:text-fg prose-a:text-accent prose-strong:text-fg prose-code:text-fg prose-th:text-fg prose-td:text-fg prose-table:text-xs">
+      className="prose prose-sm max-w-[72ch] break-words leading-relaxed prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-fg prose-h1:text-lg prose-h2:mt-8 prose-h2:border-b prose-h2:border-surface-700 prose-h2:pb-1.5 prose-h2:text-md prose-h3:text-base prose-p:text-fg prose-li:text-fg prose-a:text-accent prose-strong:text-fg prose-code:text-fg prose-th:text-fg prose-td:text-fg prose-table:text-xs">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         skipHtml

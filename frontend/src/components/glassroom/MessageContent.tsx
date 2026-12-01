@@ -3,7 +3,7 @@ import { splitPaths } from '../../lib/shortPaths'
 /** Plain text with its absolute paths shortened to their last two segments, the full path on hover. */
 function withShortPaths(text: string, keyPrefix: string): Array<string | JSX.Element> {
   return splitPaths(text).map((piece, index) => piece.path
-    ? <code key={`${keyPrefix}-path-${index}`} title={piece.path} className="rounded-sm bg-surface-raised px-1 font-mono text-xs text-fg">{piece.text}</code>
+    ? <code key={`${keyPrefix}-path-${index}`} title={piece.path} className="rounded-sm bg-neutral-subtle px-1 font-mono text-xs text-fg">{piece.text}</code>
     : piece.text)
 }
 

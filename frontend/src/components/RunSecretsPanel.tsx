@@ -22,7 +22,7 @@ export function RunSecretsPanel({ companyId, taskId }: { companyId: number; task
 
   return (
     <Panel
-      title={<span className="flex items-center gap-1.5"><KeyRound size={13} aria-hidden="true" className="text-gray-400" />{t('runSecrets.title')}</span>}
+      title={<span className="flex items-center gap-1.5"><KeyRound size={13} aria-hidden="true" className="text-fg-muted" />{t('runSecrets.title')}</span>}
       count={rows.length > 0 ? <CountPill count={rows.length} label={t('runSecrets.count', { count: rows.length })} /> : undefined}>
       <p className="text-meta border-b border-surface-700 px-3 py-2">{t('runSecrets.note')}</p>
       {secrets.isLoading ? (
@@ -30,7 +30,7 @@ export function RunSecretsPanel({ companyId, taskId }: { companyId: number; task
       ) : secrets.isError ? (
         <div className="p-3"><LoadError onRetry={() => secrets.refetch()}>{t('runSecrets.loadError', { message: errorDetail(secrets.error) })}</LoadError></div>
       ) : rows.length === 0 ? (
-        <p className="px-3 py-3 text-xs text-gray-400">{t('runSecrets.empty')}</p>
+        <p className="px-3 py-3 text-xs text-fg-muted">{t('runSecrets.empty')}</p>
       ) : (
         <ul className="data-list" aria-label={t('runSecrets.listLabel')}>
           {rows.map(secret => <SecretRow key={secret.id} secret={secret} companyId={companyId} canManage={canManage} />)}
@@ -58,8 +58,8 @@ function SecretRow({ secret, companyId, canManage }: { secret: RunSecret; compan
         <span className="ml-auto inline-flex flex-wrap items-center gap-1">
           {confirming ? (
             <>
-              <span className="text-amber-300">{t('runSecrets.confirmDelete', { name: secret.name })}</span>
-              <button type="button" className="btn-tool border border-red-700/60 text-red-300" disabled={remove.isPending}
+              <span className="text-warning">{t('runSecrets.confirmDelete', { name: secret.name })}</span>
+              <button type="button" className="btn-tool border border-danger/40 text-danger" disabled={remove.isPending}
                 onClick={() => remove.mutate(secret.id, { onSettled: () => setConfirming(false) })}>
                 {remove.isPending && <Spinner size={13} />}{t('runSecrets.deleteConfirm')}
               </button>
@@ -73,7 +73,7 @@ function SecretRow({ secret, companyId, canManage }: { secret: RunSecret; compan
           )}
         </span>
       )}
-      {remove.isError && <span role="alert" className="w-full text-red-300">{errorDetail(remove.error)}</span>}
+      {remove.isError && <span role="alert" className="w-full text-danger">{errorDetail(remove.error)}</span>}
     </li>
   )
 }
@@ -115,13 +115,13 @@ function AddSecretForm({ companyId, taskId }: { companyId: number; taskId: numbe
             onChange={event => setValue(event.target.value)} className="input w-full" />
         </div>
       </div>
-      <p id={ids.hint} className={`text-meta ${nameValid ? '' : 'text-red-300'}`}>{nameValid ? t('runSecrets.nameHint') : t('runSecrets.nameInvalid')}</p>
+      <p id={ids.hint} className={`text-meta ${nameValid ? '' : 'text-danger'}`}>{nameValid ? t('runSecrets.nameHint') : t('runSecrets.nameInvalid')}</p>
       <FormActions>
         <button type="submit" className="btn-tool border border-surface-700" disabled={add.isPending || !name || !value || !nameValid}>
           {add.isPending ? <Spinner size={13} /> : <Plus size={13} aria-hidden="true" />}{t('runSecrets.add')}
         </button>
         {saved && <SavedNote>{t('runSecrets.saved', { name: saved })}</SavedNote>}
-        {add.isError && <span role="alert" className="text-xs text-red-300">{t('runSecrets.addError', { message: errorDetail(add.error) })}</span>}
+        {add.isError && <span role="alert" className="text-xs text-danger">{t('runSecrets.addError', { message: errorDetail(add.error) })}</span>}
       </FormActions>
     </form>
   )

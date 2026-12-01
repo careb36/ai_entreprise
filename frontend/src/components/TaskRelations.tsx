@@ -25,7 +25,7 @@ export function TaskRelations({ taskId }: { taskId: number }) {
 
   return (
     <Panel
-      title={<span className="flex items-center gap-1.5"><Link2 size={13} aria-hidden="true" className="text-gray-400" />{t('taskRelations.title')}</span>}>
+      title={<span className="flex items-center gap-1.5"><Link2 size={13} aria-hidden="true" className="text-fg-muted" />{t('taskRelations.title')}</span>}>
       <p className="text-meta border-b border-surface-700 px-3 py-2">{t('taskRelations.claimsNote')}</p>
       {query.isLoading ? (
         <div role="status" aria-label={t('taskRelations.loading')} className="p-3">
@@ -41,7 +41,7 @@ export function TaskRelations({ taskId }: { taskId: number }) {
           </div>
         </div>
       ) : rows.length === 0 ? (
-        <p className="px-3 py-3 text-xs text-gray-400">{t('taskRelations.empty')}</p>
+        <p className="px-3 py-3 text-xs text-fg-muted">{t('taskRelations.empty')}</p>
       ) : (
         <ul className="data-list" aria-label={t('taskRelations.listLabel')}>
           {rows.map(row => <RelationItem key={row.id} relation={row} canManage={canManage} />)}
@@ -72,17 +72,17 @@ function RelationItem({ relation, canManage }: { relation: TaskRelation; canMana
   return (
     <li className="data-row text-xs">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="font-semibold text-gray-200">{t(`taskRelations.names.${relation.relation}`, { defaultValue: relation.relation })}</span>
-        <Link to={target} className="rounded-sm text-brand-300 hover:underline">
+        <span className="font-semibold text-fg">{t(`taskRelations.names.${relation.relation}`, { defaultValue: relation.relation })}</span>
+        <Link to={target} className="rounded-sm text-accent hover:underline">
           {other.title
             ? t('taskRelations.taskWithTitle', { id: other.id, title: other.title })
             : t('taskRelations.task', { id: other.id })}
         </Link>
-        {other.sprint_name && <span className="text-gray-400">{t('taskRelations.inSprint', { sprint: other.sprint_name })}</span>}
+        {other.sprint_name && <span className="text-fg-muted">{t('taskRelations.inSprint', { sprint: other.sprint_name })}</span>}
         <StatusBadge icon={relation.state === 'confirmed' ? CircleCheck : CircleDashed}
           tone={relation.state === 'confirmed' ? 'success' : 'warning'}
           label={t(`taskRelations.states.${relation.state}`)} />
-        {relation.drives_dispatch && relation.relation === 'blocked_by' && <span className="text-amber-300">{t('taskRelations.drivesDispatch')}</span>}
+        {relation.drives_dispatch && relation.relation === 'blocked_by' && <span className="text-warning">{t('taskRelations.drivesDispatch')}</span>}
       </div>
       <p className="text-meta mt-1">
         {t('taskRelations.proposedBy', { by: proposer })}
@@ -132,7 +132,7 @@ function AddRelationForm({ taskId }: { taskId: number }) {
 
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label={t('taskRelations.addTitle')}>
-      <label className="text-xs text-gray-400">
+      <label className="text-xs text-fg-muted">
         <span className="input-label">{t('taskRelations.relationLabel')}</span>
         <select value={relation} onChange={e => setRelation(e.target.value as TaskRelationName)} className="select control-sm w-auto pr-7">
           {TASK_RELATION_NAMES.map(name => (
@@ -140,12 +140,12 @@ function AddRelationForm({ taskId }: { taskId: number }) {
           ))}
         </select>
       </label>
-      <label className="text-xs text-gray-400">
+      <label className="text-xs text-fg-muted">
         <span className="input-label">{t('taskRelations.otherLabel')}</span>
         <input value={other} onChange={e => setOther(e.target.value)} inputMode="numeric" className="input control-sm w-28"
           placeholder={t('taskRelations.otherPlaceholder')} />
       </label>
-      <label className="flex h-8 items-center gap-1.5 text-xs text-gray-300">
+      <label className="flex h-8 items-center gap-1.5 text-xs text-fg">
         <input type="checkbox" checked={confirmNow} onChange={e => setConfirmNow(e.target.checked)} />
         {t('taskRelations.confirmNow')}
       </label>

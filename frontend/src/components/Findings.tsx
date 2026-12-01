@@ -9,7 +9,7 @@ import { AlertCircle } from 'lucide-react'
 import type { Finding } from '../services/specifications'
 
 export function Where({ where }: { where: string }) {
-  return <code className="rounded-md bg-surface-800 px-1.5 py-0.5 font-mono text-xs leading-4 text-fg">{where}</code>
+  return <code className="rounded-md bg-neutral-subtle px-1.5 py-0.5 font-mono text-xs leading-4 text-fg">{where}</code>
 }
 
 export function FindingList({ findings, severity }: { findings: Finding[]; severity: Finding['severity'] }) {

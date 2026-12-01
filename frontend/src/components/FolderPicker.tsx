@@ -153,7 +153,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
         <div className="min-h-[8rem] flex-1 overflow-y-auto px-2 py-2">
           {loading && (
             <p role="status" className="flex items-center gap-2 px-2 py-3 text-base text-fg-muted">
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-fg/30 border-t-white" />
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-fg/30 border-t-fg" />
               {t('folderPicker.loading')}
             </p>
           )}
@@ -191,7 +191,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
               {listing.entries.map(entry => (
                 <li key={entry.path}>
                   <button type="button" onClick={() => void load(entry.path)} title={entry.path}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-base text-fg hover:bg-surface-800 focus-visible:bg-surface-800 focus-visible:outline-none">
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-base text-fg hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none">
                     <span aria-hidden="true">📁</span>
                     <span className="min-w-0 flex-1 truncate font-mono">{entry.name}</span>
                     {entry.is_git && (

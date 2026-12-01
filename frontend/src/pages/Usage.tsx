@@ -205,7 +205,7 @@ function UsageTable({ report, dimension, onDimension, locale }: {
             </thead>
             <tbody className="text-fg">
               {rows.map(row => (
-                <tr key={String(row.key)} className="border-t border-surface-700 transition-colors hover:bg-surface-800/40 motion-reduce:transition-none">
+                <tr key={String(row.key)} className="border-t border-surface-700 transition-colors hover:bg-surface-hover motion-reduce:transition-none">
                   <td className="px-3 py-2 text-sm text-fg">{rowLabel(row, dimension, t)}</td>
                   <td className={TD}>{row.tasks}</td>
                   <td className={TD}>{row.rework}</td>

@@ -5589,7 +5589,8 @@
       "agents": "Agentes y modelos",
       "delivery": "Entrega",
       "integrations": "Integraciones",
-      "danger": "Zona de peligro"
+      "danger": "Zona de peligro",
+      "personal": "Personal"
     },
     "sections": {
       "general": {
@@ -5648,6 +5649,10 @@
       "danger": {
         "label": "Zona de peligro",
         "description": "Lo que pasa aquí no se puede deshacer. Cada acción te pide escribir antes el nombre de la compañía."
+      },
+      "appearance": {
+        "label": "Apariencia",
+        "description": "Cómo se ve La Fabrique para ti en este navegador. Cada miembro conserva su propia elección."
       }
     }
   },
@@ -5724,5 +5729,29 @@
     "riskHold": "Aprobada por QA, pero de alto riesgo: una persona la acepta o la devuelve",
     "frozen": "Congelada por un operador: solo el operador la libera",
     "formLabel": "Devolver al trabajo"
+  },
+  "appearance": {
+    "theme": "Tema",
+    "choice": {
+      "system": {
+        "label": "Sistema",
+        "hint": "Sigue el modo claro u oscuro de tu sistema operativo, también cuando cambia."
+      },
+      "light": {
+        "label": "Claro",
+        "hint": "Texto oscuro sobre superficies claras."
+      },
+      "dark": {
+        "label": "Oscuro",
+        "hint": "Texto claro sobre superficies oscuras."
+      }
+    },
+    "themeName": {
+      "light": "claro",
+      "dark": "oscuro"
+    },
+    "followingSystem": "Tu sistema pide el modo {{theme}}, así que la página está en modo {{theme}}.",
+    "saved": "Guardado para ti en este navegador.",
+    "notStored": "Este navegador no guardó la elección: dura hasta que cierres la página."
   }
 }

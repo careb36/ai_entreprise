@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Globe, LogOut, Mail, UserRound } from 'lucide-react'
+import { Globe, LogOut, Mail, SunMoon, UserRound } from 'lucide-react'
 import { useAuthStore } from '../../store/useAuthStore'
 import { STORAGE_KEY_LANG } from '../../lib/constants'
 import { initials } from './CompanySwitcher'
@@ -8,8 +8,9 @@ import { useMenuButton } from './useMenuButton'
 
 /**
  * The person's menu at the end of the top bar (GitHub's avatar menu): who is
- * signed in, their account and invitations, the language on a phone (the top
- * bar has no room for it there) and Log out, no longer under 33 other links.
+ * signed in, their account, invitations and appearance (the theme), the
+ * language on a phone (the top bar has no room for it there) and Log out, no
+ * longer under 33 other links.
  */
 export function UserMenu() {
   const { t, i18n } = useTranslation()
@@ -39,6 +40,9 @@ export function UserMenu() {
           </Link>
           <Link role="menuitem" to="/invitations" className="menu-item flex items-center gap-2">
             <Mail size={14} aria-hidden="true" />{t('nav.invitations', { defaultValue: 'Invitations' })}
+          </Link>
+          <Link role="menuitem" to="/settings/appearance" className="menu-item flex items-center gap-2">
+            <SunMoon size={14} aria-hidden="true" />{t('settings.sections.appearance.label')}
           </Link>
           <button role="menuitem" type="button" className="menu-item flex items-center gap-2 md:hidden" onClick={() => {
             void i18n.changeLanguage(nextLanguage)
