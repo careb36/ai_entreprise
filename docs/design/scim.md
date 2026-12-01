@@ -52,6 +52,18 @@ here at once instead of at their session's absolute expiry.
   SCIM resource for. Never a break-glass account (`SSO_BREAK_GLASS_EMAILS`).
 - *The last Owner is never deactivated* (409, audited). Other Owners can be:
   someone who left the company must lose access whatever their role.
+- *A SCIM deactivation holds against the sign-in.* While SCIM's mark is set
+  (also after DELETE, which leaves a tombstone that answers 404), an SSO
+  sign-in does not rejoin through auto-join (`scim_marks.deprovisioned`). An
+  Owner's own membership change (invitation, removal, access review) clears
+  the mark (`scim_marks.owner_changed`).
+- *Races* (review of #801): token issue and revocation are serialized per
+  connection and a partial unique index keeps one live token; every Owner
+  removal takes the company's Owner lock before counting Owners; a
+  resource write is locked, re-read, checked against `If-Match` and applied
+  by a conditional update on its version (412 when it lost). The ETag is
+  derived from what the resource shows, so a change made outside SCIM moves
+  it. A listing counts and pages in SQL and materializes only its page.
 - *Reactivation gives the default role, not the old one.* The old role was
   an Owner's decision that the provider cannot replay.
 - *SCIM gives back only what SCIM took.* A person an Owner removed is not

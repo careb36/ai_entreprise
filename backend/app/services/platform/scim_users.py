@@ -1,37 +1,37 @@
-"""SCIM Users of one SSO connection: who is visible, deprovisioning first
-(issue #717; ``docs/design/scim.md``; RFC 7644).
+"""SCIM Users of one SSO connection: the writes, deprovisioning first
+(issue #717; ``docs/design/scim.md``; RFC 7644). Who is visible, and how a
+User reads, is ``scim_directory``.
 
-**Who a connection sees.** A member of the connection's company whose email
-is in one of its allowed domains, or who signed in through it (an identity
-at its issuer); and anyone it already holds a ``ScimUser`` for. Never a
-break-glass account (``SSO_BREAK_GLASS_EMAILS``): the operator's way in
-stays out of the provider's reach. Anyone else is a 404, so a token cannot
-probe or touch people of another company (cross-tenant writes, S2).
-
-**Active** is observed, not stored: a person is active while they are a
-member of the company. Deactivating (``active: false``, or DELETE) removes
-the membership and their teams in that company (``teams.drop_memberships``,
-which also ends their SSO holds), revokes every API token they created
-there, and revokes every browser session they have (a session is not
-company-scoped; ``docs/archive/design/SESSIONS.md``, S5), all with the audit
-row in one commit. The audit row names the token that asked and the request
-as the platform observed it (method, path, the sha256 of the bytes received
-and their length), never the body. The company's last Owner is never
-deactivated (409, audited): a stolen token cannot lock a company out.
+**Deactivating** (``active: false``, or DELETE) removes the membership and
+the person's teams in that company (``teams.drop_memberships``, which also
+ends their SSO holds), revokes every API token they created there, and
+revokes every browser session they have (a session is not company-scoped;
+``docs/archive/design/SESSIONS.md``, S5), with the audit row, in one commit.
+The audit row names the token that asked and the request as the platform
+observed it (method, path, the sha256 of the bytes received and their
+length), never the body. It marks the resource (``deactivated_at``), so the
+person's SSO sign-in does not rejoin through auto-join
+(``scim_marks.deprovisioned``); DELETE also leaves a tombstone
+(``deleted_at``), with the mark kept. The company's last Owner is never
+deactivated (409, audited): every Owner removal takes the company's
+``locks.COMPANY_OWNERS`` before counting and holds it to the commit, so two
+at once cannot both pass the count.
 
 **Provisioning** (creating or reactivating a member) follows the sign-in's
 rules: only while the connection is enabled with auto-join, only for an
 address in a domain the company proved by DNS, never for an account that
-exists outside the company (``sso_flow.resolve_identity``), and always at
-the connection's default role, Viewer or Manager, never Owner. A role the
-provider sends is ignored (``scim_protocol``). An existing member's role,
-teams and manual exceptions are never changed by SCIM. Reactivation gives
-back only a membership SCIM itself took (``ScimUser.deactivated_at``): a
-person an Owner removed comes back by an Owner's hand (409, audited).
+already exists, and always at the connection's default role, Viewer or
+Manager, never Owner. A role the provider sends is ignored
+(``scim_protocol``). Reactivation gives back only a membership SCIM itself
+took: an Owner's own membership change clears the mark
+(``scim_marks.owner_changed``), so a provider's ``active: true`` cannot
+reverse an Owner's removal (409, audited).
 
-Setting a state that already holds writes nothing: deactivating twice is a
-no-op answered with the resource (idempotent, so a replayed request is
-harmless). ``If-Match`` against ``meta.version`` refuses a stale write.
+**Concurrency.** A write takes the resource's lock (``locks.SCIM_USER``),
+re-reads it and checks ``If-Match`` against the current validator; every
+write then moves ``version`` by a conditional update on the version it
+checked, so a write that lost a race is a 412, never a silent overwrite.
+Setting a state that already holds writes nothing (idempotent).
 """
 
 from __future__ import annotations
@@ -40,25 +40,25 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from models import (
-    AuditLog,
-    CompanyMember,
-    ScimToken,
-    ScimUser,
-    SsoConnection,
-    SsoIdentity,
-    User,
-)
-from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
+from models import AuditLog, CompanyMember, ScimToken, ScimUser, SsoConnection, User
+from sqlalchemy import func, update
 from sqlmodel import Session, select
 
-from services.platform import api_tokens, sessions, sso_domains, sso_flow, teams
+from services.platform import (
+    api_tokens,
+    locks,
+    scim_directory,
+    sessions,
+    sso_domains,
+    sso_flow,
+    teams,
+)
 from services.platform.agent_service import AgentService
-from services.platform.scim_protocol import Changes, ScimError
+from services.platform.scim_protocol import Changes, ScimError, if_match_holds
 
 REFUSAL_AUDIT_EVERY = timedelta(hours=1)
 REFUSED_ACTION = "scim_request_refused"
+LAST_OWNER = "the company's last Owner cannot be deactivated"
 
 
 def _now() -> datetime:
@@ -71,129 +71,6 @@ def _member(session: Session, company_id: int, user_id: int) -> CompanyMember | 
             CompanyMember.company_id == company_id, CompanyMember.user_id == user_id
         )
     ).first()
-
-
-def is_active(session: Session, conn: SsoConnection, user_id: int) -> bool:
-    return _member(session, conn.company_id, user_id) is not None
-
-
-def _domain(email: str) -> str:
-    return email.rsplit("@", 1)[-1].lower()
-
-
-def _mapping(session: Session, conn: SsoConnection, user_id: int) -> ScimUser | None:
-    return session.exec(
-        select(ScimUser).where(
-            ScimUser.connection_id == conn.id, ScimUser.user_id == user_id
-        )
-    ).first()
-
-
-def _visible_member(session: Session, conn: SsoConnection, user: User) -> bool:
-    if not is_active(session, conn, user.id):
-        return False
-    if _domain(user.email) in (conn.allowed_domains or []):
-        return True
-    return (
-        session.exec(
-            select(SsoIdentity.id).where(
-                SsoIdentity.user_id == user.id, SsoIdentity.issuer == conn.issuer
-            )
-        ).first()
-        is not None
-    )
-
-
-def _ensure(session: Session, conn: SsoConnection, user: User) -> ScimUser:
-    row = _mapping(session, conn, user.id)
-    if row is None:
-        row = ScimUser(
-            company_id=conn.company_id,
-            connection_id=conn.id,
-            user_id=user.id,
-            scim_id=uuid.uuid4().hex,
-        )
-        session.add(row)
-        try:
-            session.commit()
-        except IntegrityError:
-            # Two requests saw the person first at once: keep the winner's.
-            session.rollback()
-            return _mapping(session, conn, user.id)
-        session.refresh(row)
-    return row
-
-
-def visible(
-    session: Session, conn: SsoConnection, user: User | None
-) -> ScimUser | None:
-    """The connection's ``ScimUser`` for *user* when the connection may see
-    them (created on first sight), else ``None``."""
-    if user is None or sso_flow._break_glass_email(user.email):
-        return None
-    row = _mapping(session, conn, user.id)
-    if row is not None or not _visible_member(session, conn, user):
-        return row
-    return _ensure(session, conn, user)
-
-
-def by_id(session: Session, conn: SsoConnection, scim_id: str) -> tuple[ScimUser, User]:
-    row = session.exec(
-        select(ScimUser).where(
-            ScimUser.connection_id == conn.id, ScimUser.scim_id == scim_id[:64]
-        )
-    ).first()
-    user = session.get(User, row.user_id) if row is not None else None
-    if row is None or user is None or sso_flow._break_glass_email(user.email):
-        raise ScimError(404, "no such User")
-    return row, user
-
-
-def search(
-    session: Session, conn: SsoConnection, wanted: tuple[str, str] | None
-) -> list[tuple[ScimUser, User]]:
-    """The Users a filter matches (all the connection sees without one),
-    oldest first."""
-    if wanted is not None:
-        attribute, value = wanted
-        if attribute == "id":
-            try:
-                return [by_id(session, conn, value)]
-            except ScimError:
-                return []
-        if attribute == "userName":
-            user = session.exec(
-                select(User).where(func.lower(User.email) == value.strip().lower())
-            ).first()
-            row = visible(session, conn, user)
-            return [(row, user)] if row is not None else []
-        rows = session.exec(
-            select(ScimUser).where(
-                ScimUser.connection_id == conn.id, ScimUser.external_id == value
-            )
-        ).all()
-        found = [(row, session.get(User, row.user_id)) for row in rows]
-        return [
-            (row, user)
-            for row, user in found
-            if user is not None and not sso_flow._break_glass_email(user.email)
-        ]
-    members = session.exec(
-        select(User)
-        .join(CompanyMember, CompanyMember.user_id == User.id)
-        .where(CompanyMember.company_id == conn.company_id)
-    ).all()
-    for user in members:
-        visible(session, conn, user)
-    rows = session.exec(
-        select(ScimUser).where(ScimUser.connection_id == conn.id).order_by(ScimUser.id)
-    ).all()
-    out = []
-    for row in rows:
-        user = session.get(User, row.user_id)
-        if user is not None and not sso_flow._break_glass_email(user.email):
-            out.append((row, user))
-    return out
 
 
 def _audit(
@@ -232,8 +109,11 @@ def refuse(
     observed: dict[str, Any],
     error: ScimError,
 ) -> ScimError:
-    """Audit a refused write (OWASP ASVS 5.0 V16.3.2), at most once per
-    connection, person and reason an hour; the error to raise."""
+    """Drop what the request had begun and audit the refusal (OWASP ASVS 5.0
+    V16.3.2), at most once per connection, person and reason an hour; the
+    error to raise."""
+    session.rollback()
+    scim_id = row.scim_id if row is not None else None
     since = _now() - REFUSAL_AUDIT_EVERY
     recent = session.exec(
         select(AuditLog).where(
@@ -243,7 +123,6 @@ def refuse(
             AuditLog.created_at >= since,
         )
     ).all()
-    scim_id = row.scim_id if row is not None else None
     if not any(
         (r.details or {}).get("scim_id") == scim_id
         and (r.result or {}).get("reason") == error.detail
@@ -267,6 +146,39 @@ def refuse(
     return error
 
 
+def locked(
+    session: Session,
+    conn: SsoConnection,
+    row: ScimUser,
+    user: User,
+    if_match: str | None,
+) -> int:
+    """Take the resource's lock, re-read it and check ``If-Match`` against
+    its current validator; the version every write of this request is
+    conditional on (412 when the header names another)."""
+    locks.in_transaction(session, locks.SCIM_USER, row.id)
+    session.refresh(row)
+    session.refresh(user)
+    if not if_match_holds(
+        if_match, scim_directory.current_etag(session, conn, row, user)
+    ):
+        session.rollback()
+        raise ScimError(412, "the resource changed: If-Match does not name its version")
+    return row.version
+
+
+def _bump(session: Session, row: ScimUser, expected: int) -> None:
+    """Move the version from *expected*, or 412 when another write did first."""
+    moved = session.exec(
+        update(ScimUser)
+        .where(ScimUser.id == row.id, ScimUser.version == expected)
+        .values(version=expected + 1, updated_at=_now())
+    )
+    if moved.rowcount != 1:
+        session.rollback()
+        raise ScimError(412, "the resource changed while this request was applied")
+
+
 def _last_owner(session: Session, member: CompanyMember) -> bool:
     if member.human_role != "Owner":
         return False
@@ -279,6 +191,36 @@ def _last_owner(session: Session, member: CompanyMember) -> bool:
     return len(owners) <= 1
 
 
+def _take(
+    session: Session, conn: SsoConnection, token: ScimToken, user: User, member
+) -> dict[str, Any]:
+    """Remove *member* and what hangs on it; the audit row's result."""
+    session.delete(member)
+    return {
+        "was_member": True,
+        "human_role": member.human_role,
+        "teams_left": teams.drop_memberships(
+            session, conn.company_id, user.id, by=f"scim-token:{token.id}"
+        ),
+        "api_tokens_revoked": api_tokens.revoke_created_by(
+            session, conn.company_id, user.id, user.email
+        ),
+        "sessions_ended": sessions.revoke_users(
+            session, [user.id], "scim_deprovisioned", commit=False
+        ),
+    }
+
+
+def _owner_check(session, conn, token, row, observed) -> CompanyMember | None:
+    """The member, after the company's Owner lock is taken; 409 for the last
+    Owner. The lock is held to the caller's commit."""
+    locks.in_transaction(session, locks.COMPANY_OWNERS, conn.company_id)
+    member = _member(session, conn.company_id, row.user_id)
+    if member is not None and _last_owner(session, member):
+        raise refuse(session, conn, token, row, observed, ScimError(409, LAST_OWNER))
+    return member
+
+
 def deactivate(
     session: Session,
     conn: SsoConnection,
@@ -286,45 +228,28 @@ def deactivate(
     row: ScimUser,
     user: User,
     observed: dict[str, Any],
+    expected: int,
     delete: bool = False,
 ) -> bool:
-    """End *user*'s access to the company (and, with *delete*, forget the
-    SCIM resource); whether anything changed. Commits."""
-    member = _member(session, conn.company_id, user.id)
-    if member is not None and _last_owner(session, member):
-        raise refuse(
-            session,
-            conn,
-            token,
-            row,
-            observed,
-            ScimError(409, "the company's last Owner cannot be deactivated"),
-        )
+    """End *user*'s access to the company (and, with *delete*, tombstone the
+    resource); whether anything changed. Commits."""
+    member = _owner_check(session, conn, token, row, observed)
     if member is None and not delete:
+        session.rollback()
         return False
-    result: dict[str, Any] = {"was_member": member is not None}
+    result = (
+        _take(session, conn, token, user, member)
+        if member is not None
+        else {"was_member": False}
+    )
     if member is not None:
-        result["human_role"] = member.human_role
-        session.delete(member)
-        result["teams_left"] = teams.drop_memberships(
-            session, conn.company_id, user.id, by=f"scim-token:{token.id}"
-        )
-        result["api_tokens_revoked"] = api_tokens.revoke_created_by(
-            session, conn.company_id, user.id, user.email
-        )
-        result["sessions_ended"] = sessions.revoke_users(
-            session, [user.id], "scim_deprovisioned", commit=False
-        )
+        row.deactivated_at = _now()
+    if delete:
+        row.deleted_at = _now()
+    session.add(row)
+    _bump(session, row, expected)
     action = "scim_user_deleted" if delete else "scim_user_deactivated"
     _audit(session, conn, token, action, row, observed, **result)
-    if delete:
-        session.delete(row)
-    else:
-        if member is not None:
-            row.deactivated_at = _now()
-        row.version += 1
-        row.updated_at = _now()
-        session.add(row)
     session.commit()
     return True
 
@@ -334,21 +259,13 @@ def _may_provision(session: Session, conn: SsoConnection, email: str) -> None:
         raise ScimError(403, "provisioning needs the connection enabled with auto-join")
     if sso_flow._break_glass_email(email):
         raise ScimError(403, "a break-glass account is not provisioned by SCIM")
-    domain = _domain(email)
+    domain = email.rsplit("@", 1)[-1].lower()
     if domain not in (conn.allowed_domains or []) or not sso_domains.usable(
         session, conn.company_id, domain
     ):
         raise ScimError(
             400, "userName: not in a domain the company verified by DNS", "invalidValue"
         )
-
-
-def _join(session: Session, conn: SsoConnection, user: User) -> str:
-    role = conn.default_role if conn.default_role in ("Viewer", "Manager") else "Viewer"
-    session.add(
-        CompanyMember(company_id=conn.company_id, user_id=user.id, human_role=role)
-    )
-    return role
 
 
 def _may_reactivate(
@@ -364,32 +281,12 @@ def _may_reactivate(
     _may_provision(session, conn, user.email)
 
 
-def reactivate(
-    session: Session,
-    conn: SsoConnection,
-    token: ScimToken,
-    row: ScimUser,
-    user: User,
-    observed: dict[str, Any],
-) -> bool:
-    """Make *user* a member again, at the default role; whether anything
-    changed. Commits."""
-    if is_active(session, conn, user.id):
-        return False
-    try:
-        _may_reactivate(session, conn, row, user)
-    except ScimError as exc:
-        raise refuse(session, conn, token, row, observed, exc) from exc
-    role = _join(session, conn, user)
-    row.deactivated_at = None
-    row.version += 1
-    row.updated_at = _now()
-    session.add(row)
-    _audit(
-        session, conn, token, "scim_user_reactivated", row, observed, human_role=role
+def _join(session: Session, conn: SsoConnection, user: User) -> str:
+    role = conn.default_role if conn.default_role in ("Viewer", "Manager") else "Viewer"
+    session.add(
+        CompanyMember(company_id=conn.company_id, user_id=user.id, human_role=role)
     )
-    session.commit()
-    return True
+    return role
 
 
 def provision(
@@ -442,9 +339,11 @@ def apply(
     user: User,
     changes: Changes,
     observed: dict[str, Any],
+    expected: int,
 ) -> None:
-    """A PUT or PATCH on an existing User. The address is the account's and
-    may not change here; ``externalId`` is the provider's to set. Commits."""
+    """A PUT or PATCH on an existing User, whole or not at all (RFC 7644
+    §3.5.2): every refusal before any change. The address is the account's
+    and may not change here; ``externalId`` is the provider's. Commits."""
     if changes.user_name is not None and changes.user_name != user.email.lower():
         raise refuse(
             session,
@@ -454,44 +353,42 @@ def apply(
             observed,
             ScimError(400, "userName cannot change here", "mutability"),
         )
-    member = _member(session, conn.company_id, user.id)
-    # Every refusal before any change: a PATCH applies whole or not at all
-    # (RFC 7644 §3.5.2).
-    if changes.active is False and member is not None and _last_owner(session, member):
-        raise refuse(
-            session,
-            conn,
-            token,
-            row,
-            observed,
-            ScimError(409, "the company's last Owner cannot be deactivated"),
-        )
-    if changes.active is True and member is None:
+    if changes.active is False:
+        member = _owner_check(session, conn, token, row, observed)
+    else:
+        member = _member(session, conn.company_id, user.id)
+    give_back = changes.active is True and member is None
+    if give_back:
         try:
             _may_reactivate(session, conn, row, user)
         except ScimError as exc:
             raise refuse(session, conn, token, row, observed, exc) from exc
+    events: list[tuple[str, dict[str, Any]]] = []
     external = None if changes.clear_external_id else changes.external_id
     if (changes.clear_external_id or changes.external_id is not None) and (
         external != row.external_id
     ):
-        _audit(
-            session,
-            conn,
-            token,
-            "scim_user_updated",
-            row,
-            observed,
-            external_id_before=row.external_id,
-            external_id_after=external,
+        events.append(
+            (
+                "scim_user_updated",
+                {"external_id_before": row.external_id, "external_id_after": external},
+            )
         )
         row.external_id = external
-        row.version += 1
-        row.updated_at = _now()
-        session.add(row)
-    # deactivate and reactivate commit the externalId change with theirs.
-    if changes.active is False:
-        deactivate(session, conn, token, row, user, observed)
-    elif changes.active is True:
-        reactivate(session, conn, token, row, user, observed)
+    if changes.active is False and member is not None:
+        events.append(
+            ("scim_user_deactivated", _take(session, conn, token, user, member))
+        )
+        row.deactivated_at = _now()
+    elif give_back:
+        role = _join(session, conn, user)
+        row.deactivated_at = None
+        events.append(("scim_user_reactivated", {"human_role": role}))
+    if not events:
+        session.rollback()
+        return
+    session.add(row)
+    _bump(session, row, expected)
+    for action, result in events:
+        _audit(session, conn, token, action, row, observed, **result)
     session.commit()

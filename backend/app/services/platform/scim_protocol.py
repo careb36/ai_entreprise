@@ -16,6 +16,7 @@ Both are accepted (RFC 7644 §3.5.2 allows the operation without a path).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -70,6 +71,16 @@ def parse_body(raw: bytes) -> dict[str, Any]:
     return body
 
 
+def _require_schema(body: dict[str, Any], schema: str) -> None:
+    """``schemas`` must be an array of strings naming *schema* (RFC 7643 §3);
+    a bare string, a number or a mixed list is a 400, never a 500."""
+    schemas = body.get("schemas")
+    if not isinstance(schemas, list) or not all(isinstance(s, str) for s in schemas):
+        raise ScimError(400, "schemas: an array of strings", "invalidSyntax")
+    if schema not in schemas:
+        raise ScimError(400, f"schemas: must name {schema}", "invalidSyntax")
+
+
 def _attribute(name: str) -> str:
     """*name* without the core User schema's URN prefix, lowercased
     (attribute names are case-insensitive, RFC 7643 §2.1)."""
@@ -92,7 +103,12 @@ def parse_filter(text: str | None) -> tuple[str, str] | None:
             'only userName, externalId or id with "eq" is supported',
             "invalidFilter",
         )
-    value = json.loads(match.group(2))
+    try:
+        value = json.loads(match.group(2))
+    except json.JSONDecodeError as exc:  # an escape JSON does not know: "a\q"
+        raise ScimError(
+            400, "the filter's value is not a valid string", "invalidFilter"
+        ) from exc
     return attribute, value
 
 
@@ -149,8 +165,7 @@ def _display_name(body: dict[str, Any]) -> str | None:
 def parse_user(body: dict[str, Any]) -> Changes:
     """A User of POST or PUT (RFC 7644 §3.3, §3.5.1). ``active`` absent in a
     PUT changes nothing: only a provider that says ``false`` deactivates."""
-    if USER_SCHEMA not in (body.get("schemas") or []):
-        raise ScimError(400, f"schemas: must name {USER_SCHEMA}", "invalidSyntax")
+    _require_schema(body, USER_SCHEMA)
     changes = Changes(user_name=email_of(body.get("userName")))
     if "active" in body:
         changes.active = _bool(body["active"])
@@ -166,9 +181,11 @@ def _apply(changes: Changes, op: str, path: str, value: Any) -> None:
             raise ScimError(400, "active cannot be removed", "mutability")
         changes.active = _bool(value)
     elif path == "externalid":
+        # Operations apply in order (RFC 7644 §3.5.2): the last one wins.
         if op == "remove":
-            changes.clear_external_id = True
+            changes.clear_external_id, changes.external_id = True, None
         else:
+            changes.clear_external_id = False
             changes.external_id = _text(value, "externalId")
     elif path == "username":
         if op == "remove":
@@ -181,8 +198,7 @@ def _apply(changes: Changes, op: str, path: str, value: Any) -> None:
 def parse_patch(body: dict[str, Any]) -> Changes:
     """A PatchOp (RFC 7644 §3.5.2): ``add``, ``replace`` or ``remove``, with
     a path or with an object of attributes and no path."""
-    if PATCH_SCHEMA not in (body.get("schemas") or []):
-        raise ScimError(400, f"schemas: must name {PATCH_SCHEMA}", "invalidSyntax")
+    _require_schema(body, PATCH_SCHEMA)
     operations = body.get("Operations")
     if not isinstance(operations, list) or not operations:
         raise ScimError(400, "Operations: a non-empty list", "invalidSyntax")
@@ -206,17 +222,27 @@ def parse_patch(body: dict[str, Any]) -> Changes:
     return changes
 
 
-def etag(version: int) -> str:
-    return f'W/"{version}"'
+def etag(
+    version: int,
+    email: str,
+    full_name: str | None,
+    external_id: str | None,
+    active: bool,
+) -> str:
+    """The resource's validator, derived from what it shows as well as from
+    SCIM's write counter: a change made outside SCIM (an Owner removing the
+    member, a new display name) changes it too (RFC 7644 §3.14)."""
+    shown = json.dumps([email, full_name, external_id, active])
+    digest = hashlib.sha256(shown.encode("utf-8")).hexdigest()[:16]
+    return f'W/"{version}-{digest}"'
 
 
-def if_match_holds(header: str | None, version: int) -> bool:
+def if_match_holds(header: str | None, current: str) -> bool:
     """RFC 7644 §3.14 and RFC 9110 §13.1.1: no header, ``*``, or a list
-    that names the current version."""
+    that names the *current* validator."""
     if header is None or header.strip() == "*":
         return True
-    wanted = etag(version)
-    return any(part.strip() == wanted for part in header.split(","))
+    return any(part.strip() == current for part in header.split(","))
 
 
 def render_user(
@@ -244,7 +270,7 @@ def render_user(
             "created": created,
             "lastModified": modified,
             "location": location,
-            "version": etag(version),
+            "version": etag(version, email, full_name, external_id, active),
         },
     }
     if external_id is not None:

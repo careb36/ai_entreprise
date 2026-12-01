@@ -33,8 +33,8 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from models import ScimUser, User
 from security import limiter
+from services.platform import scim_directory, scim_tokens, scim_users
 from services.platform import scim_protocol as wire
-from services.platform import scim_tokens, scim_users
 from services.platform.scim_protocol import ScimError
 from sqlmodel import Session
 
@@ -104,7 +104,7 @@ def _user(
         email=user.email,
         full_name=user.full_name,
         external_id=row.external_id,
-        active=scim_users.is_active(session, conn, user.id),
+        active=scim_directory.is_active(session, conn, user.id),
         version=row.version,
         created=row.created_at.isoformat() if row.created_at else None,
         modified=row.updated_at.isoformat() if row.updated_at else None,
@@ -117,11 +117,6 @@ def _with_etag(body: dict[str, Any], status: int = 200) -> Response:
     if status == 201:
         headers["Location"] = body["meta"]["location"]
     return _answer(body, status, headers)
-
-
-def _check_version(request: Request, row: ScimUser) -> None:
-    if not wire.if_match_holds(request.headers.get("If-Match"), row.version):
-        raise ScimError(412, "the resource changed: If-Match does not name its version")
 
 
 @router.get("/{connection_id}/ServiceProviderConfig")
@@ -150,13 +145,13 @@ async def list_users(
 ):
     try:
         conn, _ = _authenticated(session, connection_id, request)
-        found = scim_users.search(session, conn, wire.parse_filter(filter))
+        wanted = wire.parse_filter(filter)
     except ScimError as exc:
         return _error(exc)
     start, size = wire.page(startIndex, count)
-    chosen = found[start - 1 : start - 1 + size]
+    total, chosen = scim_directory.page(session, conn, wanted, start, size)
     resources = [_user(session, conn, row, user, request) for row, user in chosen]
-    return _answer(wire.list_response(resources, len(found), start))
+    return _answer(wire.list_response(resources, total, start))
 
 
 @router.post("/{connection_id}/Users")
@@ -186,7 +181,7 @@ async def get_user(
 ):
     try:
         conn, _ = _authenticated(session, connection_id, request)
-        row, user = scim_users.by_id(session, conn, scim_id)
+        row, user = scim_directory.by_id(session, conn, scim_id)
     except ScimError as exc:
         return _error(exc)
     return _with_etag(_user(session, conn, row, user, request))
@@ -197,11 +192,15 @@ async def _change(
 ) -> Response:
     try:
         conn, token = _authenticated(session, connection_id, request)
-        row, user = scim_users.by_id(session, conn, scim_id)
+        row, user = scim_directory.by_id(session, conn, scim_id)
         raw, observed = await _observed(request)
         changes = parse(wire.parse_body(raw))
-        _check_version(request, row)
-        scim_users.apply(session, conn, token, row, user, changes, observed)
+        # Locked and re-read only now, after the body: If-Match is checked
+        # against the resource as it stands, and the write is conditional.
+        expected = scim_users.locked(
+            session, conn, row, user, request.headers.get("If-Match")
+        )
+        scim_users.apply(session, conn, token, row, user, changes, observed, expected)
     except ScimError as exc:
         return _error(exc)
     session.refresh(row)
@@ -240,10 +239,14 @@ async def delete_user(
 ):
     try:
         conn, token = _authenticated(session, connection_id, request)
-        row, user = scim_users.by_id(session, conn, scim_id)
+        row, user = scim_directory.by_id(session, conn, scim_id)
         _, observed = await _observed(request)
-        _check_version(request, row)
-        scim_users.deactivate(session, conn, token, row, user, observed, delete=True)
+        expected = scim_users.locked(
+            session, conn, row, user, request.headers.get("If-Match")
+        )
+        scim_users.deactivate(
+            session, conn, token, row, user, observed, expected, delete=True
+        )
     except ScimError as exc:
         return _error(exc)
     return Response(status_code=204, headers={"Cache-Control": "no-store"})

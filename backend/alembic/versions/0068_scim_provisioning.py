@@ -2,10 +2,12 @@
 and ``scim_users``.
 
 - ``scim_tokens``: the bearer token of one SSO connection's provider, stored
-  as sha256 only; at most one live per connection (``services/platform/scim_tokens.py``).
+  as sha256 only; at most one live per connection, enforced by the partial
+  unique index ``ux_scim_tokens_live`` (``services/platform/scim_tokens.py``).
 - ``scim_users``: the opaque SCIM id of a person through a connection, the
-  provider's ``externalId``, the resource version (``If-Match``) and when
-  SCIM deactivated the person (only then may SCIM reactivate them).
+  provider's ``externalId``, the write counter, when SCIM deactivated the
+  person (only then may SCIM reactivate them, and their SSO sign-in does not
+  rejoin) and the tombstone a DELETE leaves.
 
 Both go with their connection (``ON DELETE CASCADE``). New tables only:
 nothing existing changes, and SCIM does nothing until an Owner issues a token.
@@ -63,6 +65,14 @@ def upgrade() -> None:
     op.create_index(
         "ix_scim_tokens_token_hash", "scim_tokens", ["token_hash"], unique=True
     )
+    op.create_index(
+        "ux_scim_tokens_live",
+        "scim_tokens",
+        ["connection_id"],
+        unique=True,
+        postgresql_where=sa.text("revoked_at IS NULL"),
+        sqlite_where=sa.text("revoked_at IS NULL"),
+    )
     op.create_table(
         "scim_users",
         sa.Column("id", sa.Integer(), primary_key=True, nullable=False),
@@ -73,6 +83,7 @@ def upgrade() -> None:
         sa.Column("external_id", text(), nullable=True),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.Column("deactivated_at", sa.DateTime(), nullable=True),
+        sa.Column("deleted_at", sa.DateTime(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=True),
         sa.Column("updated_at", sa.DateTime(), nullable=True),
         sa.UniqueConstraint("connection_id", "user_id"),

@@ -26,6 +26,7 @@ from typing import Any
 from models import AuditLog, ScimToken, SsoConnection
 from sqlmodel import Session, select
 
+from services.platform import locks
 from services.platform.agent_service import AgentService
 
 PREFIX = "fscim_"
@@ -71,16 +72,34 @@ def _audit(
     )
 
 
+def _all_live(session: Session, connection_id: int) -> list[ScimToken]:
+    return list(
+        session.exec(
+            select(ScimToken).where(
+                ScimToken.connection_id == connection_id,
+                ScimToken.revoked_at.is_(None),
+            )
+        ).all()
+    )
+
+
 def issue(
     session: Session, conn: SsoConnection, email: str, user_id: int | None
 ) -> tuple[ScimToken, str]:
     """A new token for *conn*, revoking the live one; audited
-    ``scim_token_issued`` (``rotated`` names the old token). Commits."""
-    old = live(session, conn.id)
+    ``scim_token_issued`` (``rotated`` names the old token). Commits.
+
+    Serialized per connection (``locks.SCIM_TOKEN``, held to the commit), so
+    two Owners rotating at once cannot both keep a token; the partial unique
+    index ``ux_scim_tokens_live`` refuses a second live row in any case."""
+    locks.in_transaction(session, locks.SCIM_TOKEN, conn.id)
     now = _now()
-    if old is not None:
-        old.revoked_at, old.revoked_reason = now, "rotated"
-        session.add(old)
+    olds = _all_live(session, conn.id)
+    for row in olds:
+        row.revoked_at, row.revoked_reason = now, "rotated"
+        session.add(row)
+    session.flush()  # the old rows leave the index before the new one enters
+    old = olds[0] if olds else None
     raw = PREFIX + secrets.token_urlsafe(32)
     token = ScimToken(
         company_id=conn.company_id,
@@ -106,14 +125,18 @@ def issue(
 
 
 def revoke(session: Session, conn: SsoConnection, email: str) -> bool:
-    """Revoke *conn*'s live token (audited ``scim_token_revoked``); whether
-    there was one. Commits."""
-    token = live(session, conn.id)
-    if token is None:
+    """Revoke every live token of *conn* (audited ``scim_token_revoked``);
+    whether there was one. Commits. Serialized as ``issue`` is."""
+    locks.in_transaction(session, locks.SCIM_TOKEN, conn.id)
+    tokens = _all_live(session, conn.id)
+    if not tokens:
+        session.rollback()
         return False
-    token.revoked_at, token.revoked_reason = _now(), "revoked"
-    session.add(token)
-    _audit(session, conn, f"human:{email}", "scim_token_revoked", token_id=token.id)
+    now = _now()
+    for token in tokens:
+        token.revoked_at, token.revoked_reason = now, "revoked"
+        session.add(token)
+        _audit(session, conn, f"human:{email}", "scim_token_revoked", token_id=token.id)
     session.commit()
     return True
 
