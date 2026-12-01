@@ -4440,8 +4440,7 @@
     "save": "Save view",
     "saved": "View \"{{name}}\" saved.",
     "loading": "Loading tasks…",
-    "saveAs": "Save as a view",
-    "saveAsHint": "Keep these conditions and this layout under a name, for you or the whole company."
+    "saveAs": "Save as a view"
   },
   "integrationReview": {
     "title": "A person's review of this integration",

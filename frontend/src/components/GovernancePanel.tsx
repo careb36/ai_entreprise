@@ -246,30 +246,6 @@ function Inbox({ companyId }: { companyId: number }) {
           <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => inbox.refetch()}>{t('common.refresh')}</Button>
         </div>
       )}
-      {(inbox.data?.owner_actions ?? []).length > 0 && (
-        <Section id="owner-actions" title={t('ownerActions.inboxTitle')} count={0}>
-          <ul className="space-y-1 text-base text-fg">
-            {(inbox.data?.owner_actions ?? []).map(action => (
-              <li key={action.name}>
-                <Link to="/company/owner-actions" className="text-accent hover:underline">{t(`ownerActions.actions.${action.name}.title`)}</Link>{' '}
-                <span className="text-xs text-fg-subtle">{t('ownerActions.runFromApp')}</span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {(inbox.data?.run_window_waiting ?? []).length > 0 && (
-        <Section id="run-window" title={t('runWindow.inboxTitle')} count={0}>
-          <ul className="space-y-1 text-base text-fg">
-            {(inbox.data?.run_window_waiting ?? []).map(wait => (
-              <li key={wait.sprint_id}>
-                <Link to={`/sprints/${wait.sprint_id}`} className="text-accent hover:underline">{wait.sprint_name}</Link>{' '}
-                {t('runWindow.waiting', { time: new Date(wait.until).toLocaleString(i18n.language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
       <Section id="blocked" title={t('inbox.blockedTitle', { defaultValue: 'Tasks blocked until someone acts' })} count={blocked.length}>
         {inbox.isLoading ? (
           <div role="status" aria-label={t('common.loading')} className="skeleton h-20 rounded-lg" />
@@ -312,6 +288,30 @@ function Inbox({ companyId }: { companyId: number }) {
       <Section id="runs" title={t('inbox.runsTitle', { defaultValue: 'Runs awaiting a decision' })} count={inbox.data?.pending_runs ?? 0}>
         <PendingRuns companyId={companyId} />
       </Section>
+      {(inbox.data?.owner_actions ?? []).length > 0 && (
+        <Section id="owner-actions" title={t('ownerActions.inboxTitle')} count={0}>
+          <ul className="space-y-1 text-base text-fg">
+            {(inbox.data?.owner_actions ?? []).map(action => (
+              <li key={action.name}>
+                <Link to="/company/owner-actions" className="text-accent hover:underline">{t(`ownerActions.actions.${action.name}.title`)}</Link>{' '}
+                <span className="text-xs text-fg-subtle">{t('ownerActions.runFromApp')}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {(inbox.data?.run_window_waiting ?? []).length > 0 && (
+        <Section id="run-window" title={t('runWindow.inboxTitle')} count={0}>
+          <ul className="space-y-1 text-base text-fg">
+            {(inbox.data?.run_window_waiting ?? []).map(wait => (
+              <li key={wait.sprint_id}>
+                <Link to={`/sprints/${wait.sprint_id}`} className="text-accent hover:underline">{wait.sprint_name}</Link>{' '}
+                {t('runWindow.waiting', { time: new Date(wait.until).toLocaleString(i18n.language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       <ManagerDecisions decisions={data?.agent_decisions ?? []} canManage={canManage} />
       <IntakeQueue companyId={companyId} canManage={canManage} />
       <ClientBriefCard companyId={companyId} />

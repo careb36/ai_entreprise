@@ -109,7 +109,7 @@ export function SprintTaskViews({ sprintId, companyId }: { sprintId: number; com
         {view && !view.valid && <p role="alert" className="text-xs text-danger">{t('taskViews.invalidView')}</p>}
         {nested && <p className="text-xs text-fg-subtle">{t('taskViews.nestedView')}</p>}
         {/* Saving a view is occasional: closed until wanted, so the board starts right under the filters. */}
-        <Disclosure variant="inline" icon={Save} summary={t('taskViews.saveAs')} description={t('taskViews.saveAsHint')}>
+        <Disclosure variant="inline" icon={Save} summary={t('taskViews.saveAs')}>
           <div className="flex flex-wrap items-end gap-3 pl-6">
             <Field label={t('taskViews.viewName')}>
               <Input size="sm" className="w-56" value={name} maxLength={120} onChange={e => setName(e.target.value)} />

@@ -4440,8 +4440,7 @@
     "save": "Guardar vista",
     "saved": "Vista «{{name}}» guardada.",
     "loading": "Cargando tareas…",
-    "saveAs": "Guardar como vista",
-    "saveAsHint": "Guarda estas condiciones y esta disposición con un nombre, para vos o para toda la empresa."
+    "saveAs": "Guardar como vista"
   },
   "integrationReview": {
     "title": "La revisión de una persona de esta integración",

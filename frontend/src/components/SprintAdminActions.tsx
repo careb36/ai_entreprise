@@ -17,6 +17,7 @@ import {
   type ManagedSprint,
 } from '../services/sprintAdmin'
 import { useToast } from '../store/toastStore'
+import { Button } from './ui'
 
 const MAX_DURATION_DAYS = 90
 
@@ -120,31 +121,32 @@ export function SprintAdminActions({ sprint, companyId, role }: {
     })
   }
 
+  // Row actions as quiet icon buttons at the row's end (Carbon's data table):
+  // no red "Delete" shouting on every row; the edit form spans the whole row.
+  const editLabel = t('sprintAdmin.edit', { defaultValue: 'Edit' })
+  const deleteLabel = t('sprintAdmin.delete', { defaultValue: 'Delete' })
+  const unarchiveLabel = t('sprintAdmin.unarchive', { defaultValue: 'Unarchive' })
   return (
-    <div className="sm:col-span-4">
-      <div className="flex flex-wrap items-center gap-1">
+    <div className="contents">
+      <div className="flex items-center justify-end gap-0.5">
         {!archived && (
-          <button type="button" className="btn btn-ghost btn-sm flex items-center gap-1" onClick={() => setEditing(v => !v)}
-            aria-expanded={editing}>
-            <Pencil size={12} />{t('sprintAdmin.edit', { defaultValue: 'Edit' })}
-          </button>
+          <Button size="sm" variant="ghost" icon={Pencil} aria-label={editLabel} title={editLabel}
+            aria-expanded={editing} onClick={() => setEditing(v => !v)} />
         )}
         {isOwner && !archived && (
-          <button type="button" className="btn btn-ghost btn-sm flex items-center gap-1 text-red-400"
+          <Button size="sm" variant="ghost" icon={Trash2} aria-label={deleteLabel} className="hover:text-danger"
             disabled={!removable || remove.isPending} onClick={onDelete}
-            title={removable ? undefined : t('sprintAdmin.stopFirst', { defaultValue: 'Stop the sprint first' })}>
-            <Trash2 size={12} />{t('sprintAdmin.delete', { defaultValue: 'Delete' })}
-          </button>
+            title={removable ? deleteLabel : t('sprintAdmin.stopFirst', { defaultValue: 'Stop the sprint first' })} />
         )}
         {isOwner && archived && (
-          <button type="button" className="btn btn-ghost btn-sm flex items-center gap-1" disabled={unarchive.isPending}
-            onClick={onUnarchive}>
-            <ArchiveRestore size={12} />{t('sprintAdmin.unarchive', { defaultValue: 'Unarchive' })}
-          </button>
+          <Button size="sm" variant="ghost" icon={ArchiveRestore} aria-label={unarchiveLabel} title={unarchiveLabel}
+            disabled={unarchive.isPending} onClick={onUnarchive} />
         )}
       </div>
-      {failure && <p role="alert" className="mt-1 text-xs text-red-400">{failure}</p>}
-      {editing && !archived && <EditForm sprint={sprint} companyId={companyId} onDone={() => setEditing(false)} />}
+      {failure && <p role="alert" className="text-xs text-danger sm:col-span-full">{failure}</p>}
+      {editing && !archived && (
+        <div className="sm:col-span-full"><EditForm sprint={sprint} companyId={companyId} onDone={() => setEditing(false)} /></div>
+      )}
     </div>
   )
 }
