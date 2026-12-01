@@ -19,16 +19,20 @@ What is counted comes from the daemon's diff of each write
   scope when none of the names on its lines is related to the task's text,
   and none of the names it edits (on one side and not the other) is edited,
   added or removed by another group of the delivery: a change nothing else in
-  the delivery needs. A group that changes no word or number (whitespace,
-  punctuation, a trailing comma) is not listed.
+  the delivery needs. A group whose words and numbers, in order, are the
+  same on both sides (whitespace, punctuation, a trailing comma) is not
+  listed; swapped arguments are a change.
 
 A name is related to the task when the task's text contains it, or it
 contains one of the task's own words. Lock files are never judged; neither is
 a file the task names, nor any file when the task asks to remove, clean up,
 refactor or rewrite code.
 
-Each block gets an id (``S1``, ``S2``…) and its hunk, for QA to accept or send
-back one by one (``loop/worker/scope_review.py``). A deletion block of
+Each block gets an id (``S1``, ``S2``…), its hunk and a key the platform
+computes over its path, kind and hunk (``block_key``), for QA to accept or
+send back one by one, across attempts (``loop/worker/scope_review.py``).
+``normalize`` gives a check recorded before blocks had ids the same shape, so
+a review in flight never drops a block. A deletion block of
 ``HOLD_LINES`` lines or more, or more than ``SHOWN`` blocks, is a reason for a
 person (``hold_reason``; the caller raises the ``risk_tier`` check to
 ``high``): deleting a lot of unrelated code is a decision, not a review detail.
@@ -38,6 +42,7 @@ Pure: no database, no I/O.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import PurePosixPath
 from typing import Any
@@ -173,10 +178,11 @@ def _edited(group: dict[str, Any]) -> set[str]:
 
 def _changes_tokens(group: dict[str, Any]) -> bool:
     """Whether a group changes any word or number, not only spacing or
-    punctuation (a trailing comma, a reindent)."""
+    punctuation (a trailing comma, a reindent). The words are compared in
+    order and with their repeats: ``f(a, b)`` to ``f(b, a)`` is a change."""
 
-    def tokens(lines: list[str]) -> set[str]:
-        return {t for line in lines for t in _TOKEN.findall(line)}
+    def tokens(lines: list[str]) -> list[str]:
+        return [t for line in lines for t in _TOKEN.findall(line)]
 
     return tokens(group["removed"]) != tokens(group["added"])
 
@@ -246,6 +252,7 @@ def check(
         return None
     for number, block in enumerate(blocks, 1):
         block["id"] = f"S{number}"
+        block["key"] = block_key(block)
     return _result(blocks)
 
 
@@ -306,10 +313,45 @@ def hold_reason(result: dict[str, Any] | None) -> str | None:
     return "; ".join(parts) or None
 
 
-def decided(result: dict[str, Any] | None) -> list[dict[str, Any]]:
-    """The blocks QA decides one by one: the first ``SHOWN``."""
+def block_key(block: dict[str, Any]) -> str:
+    """A block's identity across attempts and verifications: the sha256 the
+    platform computes over its path, kind and hunk (all from the daemon's
+    diff), never an id a producer gave."""
+    parts = [str(block.get("path")), str(block.get("kind") or KIND_DELETED)]
+    parts += [str(line) for line in block.get("hunk") or []]
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+def normalize(result: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Every block of a recorded check, with an id, a kind, a hunk and a key.
+
+    A check recorded before blocks carried ids (only deletions, with their
+    first lines) gets ids by position and its first lines as a hunk marked
+    as a sample, so a review in flight still decides each block: a block
+    without an id is never dropped.
+    """
+    out: list[dict[str, Any]] = []
     blocks = (result or {}).get("blocks") or []
-    return [b for b in blocks if isinstance(b, dict) and b.get("id")][:SHOWN]
+    for number, raw in enumerate([b for b in blocks if isinstance(b, dict)], 1):
+        block = {**raw, "id": raw.get("id") or f"S{number}"}
+        block.setdefault("kind", KIND_DELETED)
+        if not block.get("hunk"):
+            sample = [f"-{line}"[:LINE_CHARS] for line in raw.get("first_lines") or []]
+            block["hunk"] = [
+                *sample,
+                f"… first {len(sample)} of {raw.get('removed') or '?'} removed line(s)",
+            ]
+        block.setdefault("first_lines", [])
+        block.setdefault("removed", 0)
+        block.setdefault("added", 0)
+        block["key"] = block.get("key") or block_key(block)
+        out.append(block)
+    return out
+
+
+def decided(result: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The blocks QA decides one by one: the first ``SHOWN``, normalized."""
+    return normalize(result)[:SHOWN]
 
 
 __all__ = [
@@ -320,11 +362,13 @@ __all__ = [
     "KIND_DELETED",
     "MIN_LINES",
     "SHOWN",
+    "block_key",
     "check",
     "decided",
     "deletion_blocks",
     "hold_reason",
     "label",
     "names",
+    "normalize",
     "task_words",
 ]

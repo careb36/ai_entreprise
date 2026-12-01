@@ -15,6 +15,7 @@ from __future__ import annotations
 import pytest
 from config import settings
 from models import BacklogItem
+from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from services.loop.worker import qa_review, review_evidence, review_prompt, scope_review
 from services.tasks import task_events, task_projection
 from services.tasks.board import DELIVERY_GATE_AUTHOR
@@ -249,3 +250,94 @@ def test_accepting_every_block_closes_the_task(db, monkeypatch):  # noqa: F811
     db.expire_all()
     assert db.get(BacklogItem, item.id).status == "done"
     assert _reviewed_payload(db, item.id)["scope_decisions"][0]["decision"] == "accept"
+
+
+def _rework_run(db, sprint, item, checks=None):  # noqa: F811
+    """A second attempt's run, verified, whose own diff lists no block."""
+    run = AgentRun(
+        company_id=sprint.company_id,
+        external_ref=f"task-{item.id}",
+        producer=TASK_WORKER_PRODUCER,
+        version=2,
+        claims={"files": ["src/a.py"]},
+        artifact_digest="d",
+        artifact_size=1,
+        status="verified",
+    )
+    db.add(run)
+    db.commit()
+    rows = checks or [{"name": "files_written", "outcome": "pass"}]
+    db.add(Verification(company_id=sprint.company_id, agent_run_id=run.id,
+                        verdict="verified", checks=rows))  # fmt: skip
+    db.commit()
+
+
+def _branch(*files, truncated=False):
+    return {"ok": True, "files": list(files), "truncated": truncated}
+
+
+def test_a_block_an_earlier_attempt_made_stays_open_until_accepted_or_gone(db):  # noqa: F811
+    """A rework writes only what it touches: the first attempt's block is still
+    on the task branch, so it is still QA's to decide (Copilot on #806)."""
+    sprint, item = _delivered_with_a_block(db, f"{SCOPE_TASK} R")
+    _rework_run(db, sprint, item)
+    company = sprint.company_id
+    (block,), overflow = scope_review.pending(db, company, item.id, None)
+    assert block["id"] == "S1" and block["path"] == "frontend/src/styles/index.css"
+    assert overflow is None
+    # The daemon's diff still has its lines, or cannot say: it stays open.
+    css = {"path": "frontend/src/styles/index.css", "patch": "@@\n" + block["hunk"][1]}
+    other = {"path": "src/a.py", "patch": "+x"}
+    for reply in (_branch(css, other), _branch(other, truncated=True)):
+        assert scope_review.pending(db, company, item.id, reply)[0]
+    # The whole list leaves the file out, or its patch lost the lines: gone.
+    reverted = {**css, "patch": "+.badge-priority-low { @apply text-gray-400; }"}
+    for reply in (_branch(other), _branch(reverted, other)):
+        assert scope_review.pending(db, company, item.id, reply)[0] == []
+    # QA accepted it in an earlier review: closed whatever the branch says.
+    task_events.record(
+        db, item, "reviewed", "QA", author="QA", text="NEEDS WORK: tests",
+        payload={"verdict": "needs_work", "scope_decisions": [
+            {"key": block["key"], "decision": "accept"}]},
+    )  # fmt: skip
+    db.commit()
+    assert scope_review.pending(db, company, item.id, None)[0] == []
+
+
+def test_a_plain_approval_after_a_rework_does_not_ship_an_earlier_block(
+    db,  # noqa: F811
+    monkeypatch,
+):
+    sprint, item = _delivered_with_a_block(db, f"{SCOPE_TASK} D")
+    _rework_run(db, sprint, item)
+    _review(monkeypatch, db, item.id, "APPROVED: the rework fixed the tests")
+    db.expire_all()
+    assert db.get(BacklogItem, item.id).status == "in_review"
+    assert _kinds(db, item.id)[-1] == "review_failed"
+
+
+def test_more_open_blocks_than_qa_decides_hold_an_approval_for_a_person(db):  # noqa: F811
+    sprint, item = _delivered_with_a_block(db, f"{SCOPE_TASK} O")
+    many = [
+        {**SCOPE_CHECK["blocks"][0], "id": f"S{i}", "line": i} for i in range(1, 12)
+    ]
+    for block in many:
+        block["hunk"] = [f"+.rule-{block['line']} {{ top: 1px; }}"]
+    _rework_run(db, sprint, item, [{**SCOPE_CHECK, "blocks": many}])
+    listed, overflow = scope_review.pending(db, sprint.company_id, item.id, None)
+    assert len(listed) == 10 and "12 changes the task does not ask for" in overflow
+    held = scope_review.held(None, overflow)
+    assert held["tier"] == "high" and held["reasons"][0].startswith("scope: ")
+
+
+def test_a_check_recorded_before_ids_is_still_decided(db, monkeypatch):  # noqa: F811
+    """A verification stored before blocks had ids (a review in flight at the
+    deployment): its blocks get ids, never dropped (Copilot on #806)."""
+    sprint, item = _delivered_with_a_block(db, f"{SCOPE_TASK} L")
+    legacy = {"path": "src/index.css", "removed": 48, "first_lines": [".rbc-0 {"]}
+    _rework_run(db, sprint, item, [{"name": "out_of_scope", "blocks": [legacy]}])
+    listed, _ = scope_review.pending(db, sprint.company_id, item.id, None)
+    assert listed[0]["path"] == "src/index.css"
+    _review(monkeypatch, db, item.id, "APPROVED: fine")
+    db.expire_all()
+    assert _kinds(db, item.id)[-1] == "review_failed"

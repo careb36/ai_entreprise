@@ -117,9 +117,18 @@ async def task_branch(
     session: Session, nats_client: Any, item: BacklogItem, sprint: Sprint
 ) -> str | None:
     """The task branch as the daemon reads it, or ``None`` without a committed delivery."""
+    return (await task_branch_view(session, nats_client, item, sprint))[0]
+
+
+async def task_branch_view(
+    session: Session, nats_client: Any, item: BacklogItem, sprint: Sprint
+) -> tuple[str | None, dict[str, Any] | None]:
+    """The task branch as text for QA and the daemon's reply it was rendered
+    from (``scope_review`` reads which changes are still on the branch);
+    ``(None, None)`` without a committed delivery or an answer."""
     run = _latest_run(session, sprint.company_id, item.id)
     if run is None:
-        return None
+        return None, None
     verification = session.exec(
         select(Verification)
         .where(Verification.agent_run_id == run.id)
@@ -130,10 +139,12 @@ async def task_branch(
         git, forge_policy_setting.effective(session, sprint.company_id)
     )
     if spec is None:
-        return None
-    return await branch_view.read(
-        nats_client, spec, str(git.get("branch") or ""), review_digest.REVIEW_CHARS
-    )
+        return None, None
+    name = str(git.get("branch") or "")
+    reply = await branch_view.read_reply(nats_client, spec, name)
+    if reply is None:
+        return None, None
+    return branch_view.render(reply, name, review_digest.REVIEW_CHARS), reply
 
 
 def _latest_run(session: Session, company_id: int, item_id: int) -> AgentRun | None:

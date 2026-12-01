@@ -342,8 +342,14 @@ acceptance criteria the task covers (`file_loss.scope_text`, read from the
 specification row), where a name is related when the text contains it or it
 contains one of the task's own words. Lock files are never judged; a task
 that asks to remove, clean up, refactor or rewrite, or names the file, skips
-it. Each block carries an id (`S1`…), its kind, the old file's line and its
-hunk (at most `HUNK_LINES` lines). The check passes and lists the blocks: QA
+it. Each block carries an id (`S1`…), its kind, the old file's line, its
+hunk (at most `HUNK_LINES` lines) and a key (`block_key`: a sha256 the
+platform computes over the path, kind and hunk), which follows the block
+across attempts. A change is a change of words or numbers in order:
+swapped arguments count, a trailing comma does not. `normalize` gives a
+check recorded before blocks had ids (deletions with their first lines) ids
+by position and its first lines as a hunk marked as a sample, so no review
+in flight drops a block. The check passes and lists the blocks: QA
 accepts or sends back each of the first `SHOWN` (`loop/worker/scope_review`,
 whose decisions are QA's claims, kept in the review event and never in this
 check). A deletion block of `HOLD_LINES` lines or more, or more than `SHOWN`

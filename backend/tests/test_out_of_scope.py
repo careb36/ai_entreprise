@@ -278,6 +278,7 @@ def test_a_block_sent_back_turns_an_approval_into_needs_work():
     assert recorded == [
         {
             "id": "S1",
+            "key": listed[0]["key"],
             "path": "frontend/src/styles/index.css",
             "line": 2,
             "kind": "changed",
@@ -288,3 +289,49 @@ def test_a_block_sent_back_turns_an_approval_into_needs_work():
     ok = "APPROVED: ok\nSCOPE S1: ACCEPT — asked"
     accepted = [{**recorded[0], "decision": "accept", "reason": "asked"}]
     assert scope_review.apply(ok, False, listed) == (ok, False, accepted)
+
+
+# --- Copilot's review of #806 -------------------------------------------------
+
+
+def test_swapped_arguments_are_a_change_not_formatting():
+    before, after = "transfer(source, target)", "transfer(target, source)"
+    swap = _write("src/pay.py", [before], [after])
+    (block,) = out_of_scope.check({"workspace_writes": [swap]}, TASK)["blocks"]
+    assert block["kind"] == "changed" and len(block["key"]) == 16
+    comma = _write("src/pay.py", [before], ["transfer(source,target)"])
+    assert out_of_scope.check({"workspace_writes": [comma]}, TASK) is None
+
+
+def test_a_block_recorded_before_ids_gets_one_and_is_still_decided():
+    first = [".sprint-rbc-0 {", ".sprint-rbc-1 {"]
+    legacy = {
+        "blocks": [{"path": "src/index.css", "removed": 48, "first_lines": first}]
+    }
+    (block,) = out_of_scope.decided(legacy)
+    assert block["id"] == "S1" and block["kind"] == "deleted" and block["key"]
+    assert block["hunk"][0] == "-.sprint-rbc-0 {"
+    assert "first 2 of 48 removed line(s)" in block["hunk"][-1]
+    assert out_of_scope.normalize(legacy)[0]["key"] == block["key"]
+    with pytest.raises(scope_review.Undecided, match="S1"):
+        scope_review.apply("APPROVED: fine", False, [block])
+
+
+def test_every_block_sent_back_survives_the_cuts_of_the_review_text():
+    deep = "deep/" * 12
+    listed = [
+        {"id": f"S{i}", "path": f"frontend/src/{deep}file{i}.css", "line": i,
+         "kind": "changed", "removed": 1, "added": 1, "first_lines": [], "hunk": []}
+        for i in range(1, 11)
+    ]  # fmt: skip
+    answer = "APPROVED: fine\n" + "\n".join(
+        f"SCOPE S{i}: SEND BACK — " + "restore the original rule " * 20
+        for i in range(1, 11)
+    )
+    review, needs_work, recorded = scope_review.apply(answer, False, listed)
+    assert needs_work is True and len(recorded) == 10
+    # The Developer's prompt keeps 1,500 characters of a review (``execute``).
+    head = review[:1500]
+    assert all(f"S{i} " in head and f"file{i}.css:{i}" in head for i in range(1, 11))
+    assert "restore the original" in head
+    assert len(scope_review.note(recorded)) <= scope_review.NOTE_CHARS + 2

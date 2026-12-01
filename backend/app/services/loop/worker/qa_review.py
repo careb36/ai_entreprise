@@ -111,9 +111,14 @@ async def _qa_review(
 ) -> None:
     """QA reviews one delivery; a task QA leaves blocked joins ``quality_gate_blocked_ids``."""
     # The task branch as the daemon reads it: every attempt, not only this one.
-    branch = await review_prompt.task_branch(session, nats_client, item, sprint)
-    # The changes the task does not ask for, decided one by one (issue #782).
-    scope_blocks = scope_review.blocks(session, sprint.company_id, item.id)
+    branch, branch_reply = await review_prompt.task_branch_view(
+        session, nats_client, item, sprint
+    )
+    # The changes the task does not ask for still open on the branch, decided
+    # one by one; more than QA decides wait for a person (issue #782).
+    scope_blocks, scope_overflow = scope_review.pending(
+        session, sprint.company_id, item.id, branch_reply
+    )
     prompt_text = review_prompt.build(
         session,
         item,
@@ -173,6 +178,8 @@ async def _qa_review(
         risk_hold, risk_check = await _person_hold(
             session, item, sprint, deliverable, needs_work
         )
+        if scope_overflow and not needs_work:
+            risk_hold, risk_check = True, scope_review.held(risk_check, scope_overflow)
         limit = rework_limit(session, sprint.company_id)
         previous_reworks, autopilot_rework_allowed, review_status = _rework_budget(
             task_record, reviewer_dict, needs_work, risk_hold, limit

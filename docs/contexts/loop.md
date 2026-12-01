@@ -411,7 +411,16 @@ instead, stays readable by id, and an Owner may unarchive it.
   becomes `NEEDS WORK` with the blocks, their place and QA's reasons, so an
   unasked change nobody accepted does not ship; a block both accepted and sent
   back counts as sent back. QA's decisions are its claims, kept in the
-  `reviewed` event's payload (`scope_decisions`), never in the Verifier's check.
+  `reviewed` event's payload (`scope_decisions`, with each block's key), never
+  in the Verifier's check. QA decides every block still open on the task
+  (`pending`), not only the latest attempt's: the latest run's blocks, then
+  each earlier run's while the daemon's diff of the task branch against its
+  base (`workspace.git.diff`, `branch_view.read_reply`) still shows its lines,
+  or cannot say; a block QA accepted in any review (its key) is closed. More
+  open blocks than `SHOWN` hold an approval for a person (area `scope`). The
+  blocks sent back come first in the review text, every place kept within
+  `NOTE_CHARS`, under the cuts the text goes through before the Developer
+  reads it.
 - `worker/review_hold`: whether an approved delivery waits for a person: a high
   risk tier or a protected path, the company's autonomy level, or a delivery
   that wrote no file (nothing the Verifier could check).
