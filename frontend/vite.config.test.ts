@@ -15,7 +15,9 @@ import config, { WEB_PAGE_HEADERS } from './vite.config'
 function headersOf(origin: string, target: string): Promise<{ status: number; headers: http.IncomingHttpHeaders }> {
   const url = new URL(origin)
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: url.hostname, port: url.port, path: target }, res => {
+    // agent: false closes each connection, so no keep-alive socket holds
+    // server.close() open (Node's global agent keeps sockets alive by default).
+    const req = http.request({ host: url.hostname, port: url.port, path: target, agent: false }, res => {
       res.resume()
       res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers }))
     })
@@ -40,7 +42,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await server?.close()
-})
+}, 60_000)
 
 describe('the web frontend headers', () => {
   it('the page cannot be framed by another site', async () => {
