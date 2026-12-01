@@ -30,10 +30,9 @@ from services.learning import retrospective
 from services.loop import replicas, sprint_control, wiki_close
 from services.loop.carry_over import carry_over_on_the_companys_own
 from services.loop.sprint_close import (
-    NOTHING_DONE,
     PROTECTED_PATHS_ON,
     RECLOSED,
-    nothing_done_reason,
+    nothing_done_note,
 )
 from services.loop.sprint_close import (
     describe_follow_up_reason as _describe_follow_up_reason,
@@ -287,21 +286,22 @@ def _complete_sprint_and_plan_follow_up(
             session.commit()
             return {"completed": False, "auto_opened": False, "reason": "not_all_done"}
 
+        # Nothing done still completes (issue #788): a paused sprint would
+        # post no retrospective, leave its procedures unmeasured and never let
+        # the follow-up carry its blocked work. The close says it instead.
         statuses = session.exec(
             select(BacklogItem.status).where(
                 BacklogItem.sprint_id == completed_sprint_id
             )
         ).all()
-        why = nothing_done_reason(list(statuses))
-        if why and sprint_control.pause(session, sprint, why):
-            session.commit()
-            return {"completed": False, "auto_opened": False, "reason": NOTHING_DONE}
+        nothing_done = nothing_done_note(list(statuses))
 
         if not replicas.mark_completed(session, sprint):
             return {"completed": False, "auto_opened": False, "reason": "not_active"}
 
         result = {
             "completed": True,
+            "nothing_done": nothing_done,
             "auto_opened": False,
             # A second close, after a person reopened it: no second follow-up.
             "reason": RECLOSED
@@ -495,7 +495,12 @@ async def _announce_close(
             "agent": "System",
             "role": "System",
             "task": result.get("sprint_name", "Sprint"),
-            "message": f"🏁 Sprint completed: {result.get('sprint_name', 'Sprint')}",
+            "message": (
+                f"🏁 Sprint closed with nothing done: {result.get('sprint_name', 'Sprint')}. "
+                f"{result['nothing_done']}"
+                if result.get("nothing_done")
+                else f"🏁 Sprint completed: {result.get('sprint_name', 'Sprint')}"
+            ),
         },
     )
 

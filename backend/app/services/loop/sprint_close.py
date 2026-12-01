@@ -17,9 +17,6 @@ from sqlmodel import Session
 from services.loop import board_moves
 
 RECLOSED = "reclosed_after_reopen"
-# A sprint that settled with nothing done pauses instead of completing
-# (owner, 2026-11-24: "que un sprint así se marque como bloqueado o se pause").
-NOTHING_DONE = "paused_nothing_done"
 # docs/design/rsi-loop.md, REQ-21: whatever AUTO_SELF_IMPROVEMENT_ENABLED says.
 PROTECTED_PATHS_ON = "protected_paths_enabled"
 
@@ -55,15 +52,33 @@ def describe_follow_up_reason(result: dict[str, Any]) -> str:
     return _REASONS.get(str(reason), "Autonomous follow-up evaluation completed.")
 
 
-def nothing_done_reason(statuses: list[str | None]) -> str | None:
-    """Why a settled sprint pauses instead of completing, or ``None``.
+def nothing_done_note(statuses: list[str | None]) -> str | None:
+    """What the close says of a settled sprint with no task done, or ``None``.
 
     Settled means every task is done, discarded or blocked until a person
-    acts. With no task done and at least one blocked, completing would read as
-    finished work; the sprint pauses with this reason, and a person resumes it
-    once the blocked tasks are unblocked, done or discarded.
+    acts. With no task done and at least one blocked, the sprint still
+    completes, so its retrospective is posted, its procedures are measured
+    and the follow-up can carry the blocked work (issue #788); the close says
+    so with this note instead of reading as finished work (owner, 2026-11-24:
+    "que un sprint así se marque como bloqueado o se pause").
     """
     if "done" in statuses or "blocked" not in statuses:
+        return None
+    blocked = statuses.count("blocked")
+    return (
+        f"No task of this sprint is done and {blocked} "
+        f"{'waits' if blocked == 1 else 'wait'} for a person."
+    )
+
+
+def nothing_done_reason(statuses: list[str | None]) -> str | None:
+    """The pause reason a sprint paused by the earlier rule carries (issue
+    #766, replaced by ``nothing_done_note`` in #788), or ``None``.
+
+    The worker no longer pauses on it; ``live_state.pause_kind`` still reads
+    its prefix, so a sprint paused that way keeps its banner until resumed.
+    """
+    if nothing_done_note(statuses) is None:
         return None
     blocked = statuses.count("blocked")
     return (

@@ -271,10 +271,12 @@ the LangGraph graph is only an optional kickoff conversation.
    spot, and each review cycle (every 30 seconds) closes every active sprint
    that has settled, whether its last open task got blocked or a person moved
    it to Done or Discarded on the board. A sprint that settles with no task
-   done and at least one blocked pauses instead of completing, with the
-   reason on the sprint (`sprint_close.nothing_done_reason`); a person
-   resumes it once the blocked tasks are unblocked, done or discarded. A
-   paused, planned or cancelled sprint is not closed.
+   done and at least one blocked completes too, so its retrospective and
+   procedures round run, and the close says that nothing was done
+   (`sprint_close.nothing_done_note`, in the close's Glassroom status; issue
+   #788). A sprint the worker paused for it before (issue #766) keeps its
+   reason until a person resumes it. A paused, planned or cancelled sprint is
+   not closed.
    `GET /v1/inbox` (Viewer, `routers/inbox.py`) lists what the company needs a
    person for: the tasks blocked until someone acts (not the ones the worker
    still retries or re-reviews), the procedure proposals waiting and how many

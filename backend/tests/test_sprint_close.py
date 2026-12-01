@@ -139,8 +139,9 @@ def test_a_blocked_task_settles_only_when_a_person_must_act(db, comments, settle
     assert db.get(Sprint, sprint.id).status == ("completed" if settled else "active")
 
 
-def test_a_sprint_with_every_task_blocked_pauses_instead_of_completing(db):
-    """Sprint 7 (2026-11-24) closed as completed with all four tasks blocked."""
+def test_a_sprint_with_every_task_blocked_completes_and_says_nothing_was_done(db):
+    """Sprint 7 (2026-11-24) closed with all four tasks blocked: it completes,
+    so its close-time work runs, and the close says nothing was done (#788)."""
     sprint = _sprint(db)
     for _ in range(2):
         _item(
@@ -150,20 +151,35 @@ def test_a_sprint_with_every_task_blocked_pauses_instead_of_completing(db):
     result = worker_close._complete_sprint_and_plan_follow_up(sprint.id)
 
     db.expire_all()
-    paused = db.get(Sprint, sprint.id)
-    assert result["completed"] is False and result["reason"] == "paused_nothing_done"
-    assert paused.status == "paused"
-    assert "No task of this sprint is done and 2 wait" in paused.pause_reason
+    assert result["completed"] is True
+    assert result["nothing_done"] == (
+        "No task of this sprint is done and 2 wait for a person."
+    )
+    assert db.get(Sprint, sprint.id).status == "completed"
 
 
-def test_blocked_and_discarded_with_nothing_done_still_pause(db):
+def test_blocked_and_discarded_with_nothing_done_complete(db):
     sprint = _sprint(db)
     _item(db, sprint, "discarded")
     _item(db, sprint, "blocked", comments=[{"author": "Quality gate", "text": TRIAGE}])
 
-    assert not worker_close._complete_sprint_and_plan_follow_up(sprint.id)["completed"]
+    result = worker_close._complete_sprint_and_plan_follow_up(sprint.id)
+    assert result["completed"] and result["nothing_done"].endswith(
+        "1 waits for a person."
+    )
     db.expire_all()
-    assert db.get(Sprint, sprint.id).status == "paused"
+    assert db.get(Sprint, sprint.id).status == "completed"
+
+
+def test_a_done_task_leaves_no_nothing_done_note(db):
+    sprint = _sprint(db)
+    _item(db, sprint, "done")
+    _item(db, sprint, "blocked", comments=[{"author": "Quality gate", "text": TRIAGE}])
+
+    assert (
+        worker_close._complete_sprint_and_plan_follow_up(sprint.id)["nothing_done"]
+        is None
+    )
 
 
 def test_only_discarded_tasks_complete_the_sprint(db):
@@ -386,7 +402,7 @@ def test_a_rejected_deliverable_goes_back_with_the_reason(llm, db, monkeypatch):
     )
 
 
-def test_the_gate_blocks_after_the_rework_limit_and_the_sprint_pauses(
+def test_the_gate_blocks_after_the_rework_limit_and_the_sprint_closes(
     llm, db, monkeypatch
 ):
     _short_answer(llm)
@@ -418,15 +434,17 @@ def test_the_gate_blocks_after_the_rework_limit_and_the_sprint_pauses(
     asyncio.run(worker_review._review_cycle(_FakeNATS()))
 
     db.expire_all()
-    # Nothing done: the sprint pauses for a person instead of completing.
-    assert db.get(Sprint, sprint.id).status == "paused"
+    # Nothing done still closes, with its retrospective (the e2e's foundation
+    # sprint, issue #788): a paused sprint ran no close-time work at all.
+    assert db.get(Sprint, sprint.id).status == "completed"
     assert db.get(BacklogItem, item.id).status == "blocked"
     retro = db.exec(
         select(AgentMessage).where(
             AgentMessage.sprint_id == sprint.id, AgentMessage.kind == "retrospective"
         )
-    ).all()
-    assert retro == []
+    ).one()
+    assert "Completed 0/1 tasks" in retro.body
+    assert "blocked for manual triage" in retro.body
 
 
 def test_the_scrum_master_answers_the_gates_escalation(llm, db, monkeypatch):
