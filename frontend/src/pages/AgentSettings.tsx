@@ -172,6 +172,7 @@ export default function AgentSettings() {
               : <EmptyState icon={Bot} title={t('agentsConfig.emptyNoAgents')} dashed />
           ) : (
             <RoleGroups
+              grouped={[...list.roleCounts.values()].some(count => count > 1)}
               orderedRoles={list.orderedRoles}
               groupedByRole={list.groupedByRole}
               collapsedRoles={list.collapsedRoles}

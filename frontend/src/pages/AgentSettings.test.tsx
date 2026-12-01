@@ -192,6 +192,25 @@ describe('AgentSettings list', () => {
     expect(screen.getByRole('button', { name: 'Developer', expanded: true })).toBeInTheDocument()
   })
 
+  it('keeps an unsaved draft when a role filter leaves its card visible (the layout follows every agent, not the filter)', () => {
+    catalogue.agents = [
+      agent(1, 'Dev Ana', 'Developer'), agent(2, 'Dev Bo', 'Developer'),
+      agent(3, 'QA Quinn', 'QA', { system_prompt: 'Review carefully.' }),
+    ]
+    render(<AgentSettings />)
+
+    fireEvent.click(screen.getByRole('button', { name: /QA Quinn/ }))
+    fireEvent.change(screen.getByDisplayValue('Review carefully.'), { target: { value: 'Review every test.' } })
+    expect(screen.getByText('Unsaved')).toBeInTheDocument()
+
+    // Only QA is left: one agent shown, but the company still has a role with two, so it stays grouped.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Filter by role' })).getByRole('button', { name: /^QA/ }))
+    expect(screen.queryByText('Dev Ana')).not.toBeInTheDocument()
+    expect(screen.getByDisplayValue('Review every test.')).toBeInTheDocument()
+    expect(screen.getByText('Unsaved')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'QA', expanded: true })).toBeInTheDocument()
+  })
+
   it('says what the activity counts, and names the default model instead of a dash', () => {
     catalogue.agents = [
       agent(1, 'Dev Ana', 'Developer', { activity: { total_tasks: 2, last_run_at: null, total_cost_usd: 0, total_tokens: 10, avg_tokens: 5, last_model: null } }),

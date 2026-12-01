@@ -8,12 +8,16 @@ import { AgentCard } from './AgentCard'
 /**
  * The agents grouped by role, one panel per role, each collapsible. When no
  * role has more than one agent the grouping only repeats each card's role
- * chip, so the agents are one list instead.
+ * chip, so the agents are one list instead. The choice is the company's
+ * (`grouped`, from every agent, before search and filter): a filter never
+ * switches the layout, which would remount the cards and drop a draft.
  */
 export function RoleGroups({
-  orderedRoles, groupedByRole, collapsedRoles, toggleRoleCollapse, models, expandedAgents, confirmingDeleteId,
+  grouped, orderedRoles, groupedByRole, collapsedRoles, toggleRoleCollapse, models, expandedAgents, confirmingDeleteId,
   readOnly, isSaving, isDeleting, toggleAgentExpand, handleSave, handleDeleteRequest, handleDuplicate,
 }: {
+  /** Whether some role has more than one agent, counted over every agent, not the filtered ones. */
+  grouped: boolean
   orderedRoles: string[]
   groupedByRole: Record<string, ManagedAgent[]>
   collapsedRoles: Set<string>
@@ -46,7 +50,7 @@ export function RoleGroups({
       onDuplicate={handleDuplicate}
     />
   )
-  if (orderedRoles.every(role => groupedByRole[role].length <= 1)) {
+  if (!grouped) {
     return (
       <Panel>
         <ul className="data-list" aria-label={t('agentsConfig.currentAgents')}>
