@@ -1863,6 +1863,15 @@
       ],
       "test_personal_notifications.py": [
         "integrations"
+      ],
+      "test_scim_deprovisioning.py": [
+        "platform"
+      ],
+      "test_scim_protocol.py": [
+        "platform"
+      ],
+      "test_scim_provisioning.py": [
+        "platform"
       ]
     }
   }

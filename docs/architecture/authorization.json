@@ -10,6 +10,7 @@
     "Owner": "Owner of the company the request names."
   },
   "public_routes": [
+    "DELETE /v1/scim/v2/{connection_id}/Users/{scim_id}",
     "GET /health",
     "GET /health/deep",
     "GET /metrics",
@@ -21,7 +22,11 @@
     "GET /v1/models",
     "GET /v1/models/catalog",
     "GET /v1/models/catalog/{provider_id}",
+    "GET /v1/scim/v2/{connection_id}/ServiceProviderConfig",
+    "GET /v1/scim/v2/{connection_id}/Users",
+    "GET /v1/scim/v2/{connection_id}/Users/{scim_id}",
     "GET /v1/standards",
+    "PATCH /v1/scim/v2/{connection_id}/Users/{scim_id}",
     "POST /v1/approve_task",
     "POST /v1/auth/login",
     "POST /v1/auth/logout",
@@ -31,8 +36,10 @@
     "POST /v1/integrations/github/webhook",
     "POST /v1/integrations/slack/{public_id}/interactions",
     "POST /v1/integrations/teams/{public_id}/messages",
+    "POST /v1/scim/v2/{connection_id}/Users",
     "POST /v1/support/chat",
-    "POST /v1/support/report_bug"
+    "POST /v1/support/report_bug",
+    "PUT /v1/scim/v2/{connection_id}/Users/{scim_id}"
   ],
   "routes": {
     "DELETE /v1/agents/{agent_id}": {
@@ -1302,6 +1309,46 @@
     },
     "PUT /v1/companies/{company_id}/sso/group-mappings": {
       "access": "Owner"
+    },
+    "GET /v1/scim/v2/{connection_id}/ServiceProviderConfig": {
+      "access": "signed",
+      "why": "Needs the connection's own SCIM bearer token (issue #717); any other credential is a 401."
+    },
+    "GET /v1/scim/v2/{connection_id}/Users": {
+      "access": "signed",
+      "why": "Needs the connection's own SCIM bearer token (issue #717); any other credential is a 401."
+    },
+    "POST /v1/scim/v2/{connection_id}/Users": {
+      "access": "signed",
+      "why": "Needs the connection's own SCIM bearer token (issue #717); any other credential is a 401."
+    },
+    "GET /v1/scim/v2/{connection_id}/Users/{scim_id}": {
+      "access": "signed",
+      "why": "Needs the connection's own SCIM bearer token (issue #717); any other credential is a 401."
+    },
+    "PUT /v1/scim/v2/{connection_id}/Users/{scim_id}": {
+      "access": "signed",
+      "why": "Needs the connection's own SCIM bearer token (issue #717); any other credential is a 401."
+    },
+    "PATCH /v1/scim/v2/{connection_id}/Users/{scim_id}": {
+      "access": "signed",
+      "why": "Needs the connection's own SCIM bearer token (issue #717); any other credential is a 401."
+    },
+    "DELETE /v1/scim/v2/{connection_id}/Users/{scim_id}": {
+      "access": "signed",
+      "why": "Needs the connection's own SCIM bearer token (issue #717); any other credential is a 401."
+    },
+    "GET /v1/companies/{company_id}/sso/scim": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token; never the token's value."
+    },
+    "POST /v1/companies/{company_id}/sso/scim/token": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token; under Require SSO, an SSO session."
+    },
+    "DELETE /v1/companies/{company_id}/sso/scim/token": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token."
     }
   }
 }

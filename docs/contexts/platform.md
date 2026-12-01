@@ -9,7 +9,7 @@ knows nothing of tasks, runs or a company's decisions.
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
 - **Interface:** `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_setting`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_review`, `company_standards_setting`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_review`, `company_standards_setting`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_protocol`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`
 - **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`. `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
@@ -142,6 +142,19 @@ sprint closes once.
   malformed claim changes nothing. A Manager mapping needs a second Owner's approval
   (or the only Owner's reasoned confirmation).
   Design: [`SSO_GROUP_MAPPING.md`](../archive/design/SSO_GROUP_MAPPING.md).
+- **SCIM 2.0** (`scim_tokens.py`, `scim_users.py`, `scim_protocol.py`;
+  routers `scim.py` and `sso_scim.py`; issue #717): one endpoint per SSO
+  connection, `/v1/scim/v2/{connection_id}`, authenticated by that
+  connection's own bearer token (an Owner issues and rotates it; only its
+  sha256 is stored; it is refused under any other connection's path).
+  Deactivating a User (`active: false` or DELETE) removes the membership and
+  its teams, revokes the API tokens the person created in the company and
+  every session they hold, with one audit row naming the token and the
+  request as observed (sha256 of the bytes received, never the body). The
+  last Owner and break-glass accounts are out of reach. Provisioning follows
+  the sign-in's rules (auto-join, a DNS-verified domain, the default role,
+  never an existing account, never Owner). A connection sees only its
+  company's people. Design and threat model: [`scim.md`](../design/scim.md).
 - **Teams** (`teams.py`): `effective_role` is pure. Every membership change
   opens or closes a history period. Design:
   [`TEAMS_AND_USAGE.md`](../archive/design/TEAMS_AND_USAGE.md).
