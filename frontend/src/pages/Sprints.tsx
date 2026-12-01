@@ -51,7 +51,7 @@ function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint
   const shown = shownSprintStatus(sprint.status, sprint.integration_state)
   const look: { icon: LucideIcon; tone: StatusTone } = STATUS_LOOK[shown] ?? { icon: CircleDashed, tone: 'neutral' }
   return (
-    <li className="data-row grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_8rem_14rem_7rem_5rem] sm:items-center">
+    <li className="data-row grid gap-x-4 gap-y-2 lg:grid-cols-[minmax(0,1fr)_8rem_14rem_7rem_5rem] lg:items-center">
       <div className="min-w-0">
         <Link to={sprintPath(sprint.id)} className="block truncate rounded-sm text-sm font-semibold text-fg hover:text-accent">
           {sprint.sprint_name}

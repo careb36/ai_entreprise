@@ -37,7 +37,7 @@ export function Field({ label, hint, error, required = false, children, classNam
   return (
     <Context.Provider value={{ id, describedBy, invalid: Boolean(error), required }}>
       <div className={`${inline ? 'flex flex-wrap items-center gap-x-2 gap-y-1' : 'space-y-1.5'} ${className}`.trim()}>
-        <label htmlFor={id} className="block whitespace-nowrap text-sm font-medium text-fg">
+        <label htmlFor={id} className={`block text-sm font-medium text-fg ${inline ? 'whitespace-nowrap' : 'break-words'}`}>
           {label}
           {required && <span aria-hidden="true" className="ml-0.5 text-danger">*</span>}
         </label>
