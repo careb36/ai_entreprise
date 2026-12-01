@@ -259,7 +259,14 @@ call written as text; the tool budget had run out" if it happens again.
   found". Paths are checked like `workspace__git`'s and again by the daemon;
   at most 20 files and ten lines a file; redacted. Each call is an
   observation with `lookup`, the files named with their sha256, `more` and
-  `partial`.
+  `partial`. Beside them, `workspace__related` (#438): from a file or folder,
+  what it uses, what uses it, or both, one or two hops, each file with the
+  names that tie it and the daemon's sha256, test files marked
+  (`code_graph.is_test_path`). It sends `workspace.related` with `seeds` (the
+  walk the related-code section uses; no new subject) and is offered with
+  the other two. At most 30 files reached and 15 shown; the observation has
+  `related` (path, hops, direction), the files with sha256 and hop, and
+  `partial`. Design: [`code-graph-context.md`](../design/code-graph-context.md).
 - `workspace_lint.py`: `workspace__lint`, the stack profile's lint (and its
   `typecheck`, when a profile names one) on the paths the model gives, only
   where the step allows family X, run (`toolbox_for`, `contracts/tool_steps`;
@@ -376,8 +383,14 @@ call written as text; the tool budget had run out" if it happens again.
 - `repo_map.py`: the daemon's `workspace.map`, definitions ranked by use, in
   the Developer's, QA's and the Architect's prompts.
 - `code_graph.py`: `## Related code` around a task's seeds, from the stored
-  graph or the daemon's `workspace.related`, with recent runs that touched
-  them. Design: [`CODE_GRAPH.md`](../archive/design/CODE_GRAPH.md).
+  graph or the daemon's `workspace.related`: what uses them, the tests to run
+  (those that use a starting file, then those of its callers), what they
+  use, and recent runs that touched them. `related_outcome` gives the
+  section with its outcome (`included`, or `omitted` with a named reason),
+  which the run's prompt measure keeps (`section_outcomes`); a daemon that
+  cannot be read leaves one line naming the cause. Design:
+  [`CODE_GRAPH.md`](../archive/design/CODE_GRAPH.md),
+  [`code-graph-context.md`](../design/code-graph-context.md).
 - `code_graph_store.py`, `code_graph_neo4j.py`: the stored graph (Postgres or
   Neo4j, `CODE_GRAPH_STORE`), synced in the background from `workspace.graph`
   for the project folder only. Edges from the approved architecture are

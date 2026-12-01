@@ -153,7 +153,7 @@ def test_the_developer_prompt_places_the_wiki_before_the_memory(monkeypatch):
     monkeypatch.setattr(
         execute.developer_tools, "repository_section", lambda *a, **k: ""
     )
-    monkeypatch.setattr(execute.related, "related_code_section", lambda *a, **k: "")
+    monkeypatch.setattr(execute.related, "related_code", lambda *a, **k: ("", None))
     monkeypatch.setattr(execute.sprint_notes, "board_section", lambda *a, **k: "")
     _text, _f, measure = execute._developer_prompt(
         {"id": 1, "title": "T", "comments": []},

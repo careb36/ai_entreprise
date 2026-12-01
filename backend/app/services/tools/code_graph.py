@@ -13,9 +13,11 @@ any of these files, with the verdict the Verifier recorded
 It is context, never evidence: the graph is a parse of the files as they are
 now (a name used is not a call proven), and the runs are past observations
 about other deliveries. The section is cut at ``CODE_GRAPH_MAX_CHARS`` (``0``
-leaves it out). The wait is bounded (``TIMEOUT_SECONDS``); no seeds, a daemon
-without the subject (an older one), a timeout, an error or an empty reply
-leave the section out (``""``), and the prompt is what it was before.
+leaves it out). The wait is bounded (``TIMEOUT_SECONDS``); no seeds, or a
+reply in which no seed is a file the parse reads, leave the section out
+(``""``), and the prompt is what it was before. A daemon that cannot be read
+(none answering, an older one without the subject, a timeout, an error)
+leaves one line that names the cause (third slice, below).
 
 Second slice: when the company's graph is stored (``code_graph_store``,
 ``CODE_GRAPH_STORE``), the section reads it instead of asking the daemon to
@@ -32,6 +34,21 @@ stored. At most one sync per company and folder runs in this process, and
 while one is part way through (pages stored, more to come) the folder's
 half-written graph is not read: the section asks the daemon on demand. A daemon without the subject, or any failure,
 leaves the store as it was and the on-demand path in place.
+
+Third slice (``docs/design/code-graph-context.md``): the files that use the
+starting files come first, then the tests to run, each test file named by
+the repository map's own rule (``is_test_path``): those that use a starting
+file, then those that use a file that uses one, read from the same reply
+(the daemon lists every reached file's edges, so no second walk). And the
+section says why it is absent: ``related_outcome`` returns the text with an
+``outcome`` (``included``, or ``omitted`` with one named ``reason``) that the
+task worker keeps on the run's prompt measure
+(``prompt_sections.section_outcomes.related_code``), the backend's own
+record of what it put in the prompt. When the task had starting files but
+the daemon could not be read (none answering, a timeout, an error, a reply
+not understood), the prompt carries one line naming the cause instead of
+nothing, so the model looks for itself; when the graph answered and nothing
+was found, the prompt stays as it was.
 """
 
 from __future__ import annotations
@@ -48,6 +65,7 @@ from services.contracts.verdicts import VERDICT_REFUTED
 from services.evidence import touched
 from services.evidence.context_read import redact_secrets
 from services.tools import code_graph_store
+from services.workspace.workspace_daemon import no_responders
 
 logger = logging.getLogger("fabrique-task-worker")
 
@@ -58,8 +76,37 @@ HOPS = 1
 MAX_FILES = 30
 RUNS_SHOWN = 5
 NAMES_SHOWN = 8
+TESTS_SHOWN = 10
+VIA_SHOWN = 3
 
 Requester = Callable[[str, dict[str, Any], float], dict[str, Any]]
+
+# What became of the section (``outcome``): included, or omitted for one cause.
+INCLUDED = "included"
+OMITTED = "omitted"
+DISABLED = "disabled"  # CODE_GRAPH_MAX_CHARS is 0
+NOT_OFFERED = "role_without_workspace_tools"
+NO_DAEMON = "no_daemon_connection"  # the worker has no NATS bridge
+SEEDS_UNREADABLE = "seeds_unreadable"
+NO_SEEDS = "no_seeds"
+NO_ROOT = "no_project_folder"
+DAEMON_ABSENT = "daemon_absent"
+DAEMON_TIMEOUT = "daemon_timeout"
+DAEMON_ERROR = "daemon_error"
+UNREADABLE_REPLY = "reply_not_understood"
+NOT_IN_PROJECT = "seeds_not_in_project"
+# The causes the prompt names: the graph could have answered and was not read.
+_UNAVAILABLE = {
+    DAEMON_ABSENT: "no workspace daemon answered (none running, or one too old to walk the project)",
+    DAEMON_TIMEOUT: "the workspace daemon did not answer in time",
+    DAEMON_ERROR: "the workspace daemon could not walk the project",
+    UNREADABLE_REPLY: "the workspace daemon's reply could not be read",
+}
+_UNAVAILABLE_NOTE = (
+    "\n\n## Related code\nNot available for this task: {why}. The files that "
+    "use what you change are not listed here; find them with your workspace "
+    "tools before you change a name others use."
+)
 
 _NOTE = (
     "Context from the workspace daemon's parse of the project as it is on disk "
@@ -79,7 +126,53 @@ _RUNS_NOTE = (
     "What the daemon reported earlier deliveries wrote, with the verdict the "
     "Verifier recorded for each run."
 )
+_TESTS_NOTE = (
+    "Test files that use the starting files, then test files that use the "
+    "files that use them (by the same parse): run them after the change."
+)
 _CUT = "\n[related code cut here; search for the rest]"
+_TEST_FOLDERS = ("tests", "test", "__tests__")
+
+
+def is_test_path(path: str) -> bool:
+    """Whether *path* names a test file, by the repository map's rule
+    (``vscode-daemon/repo_map._is_test``, which ranks such files lower): a
+    ``test_`` name, a ``_test.py``, ``.test.`` or ``.spec.`` file, or a file
+    under a ``tests``, ``test`` or ``__tests__`` folder."""
+    name = path.rsplit("/", 1)[-1]
+    return (
+        name.startswith("test_")
+        or name.endswith("_test.py")
+        or ".test." in name
+        or ".spec." in name
+        or any(part in _TEST_FOLDERS for part in path.split("/")[:-1])
+    )
+
+
+def omitted(reason: str, **fields: Any) -> dict[str, Any]:
+    """The outcome of a section left out for *reason*."""
+    return {"status": OMITTED, "reason": reason, **fields}
+
+
+def unavailable_note(reason: str, max_chars: int) -> str:
+    """The one line the prompt carries for *reason*, or ``""`` (not a cause
+    the prompt names, or longer than the section's budget)."""
+    why = _UNAVAILABLE.get(reason)
+    text = _UNAVAILABLE_NOTE.format(why=why) if why else ""
+    return text if len(text) <= max_chars else ""
+
+
+def _count(value: Any) -> int:
+    return len(value) if isinstance(value, list) else 0
+
+
+def failure_reason(exc: BaseException) -> str:
+    """The named cause of a failed ``workspace.related`` request."""
+    if no_responders(exc):
+        return DAEMON_ABSENT
+    if isinstance(exc, TimeoutError) or type(exc).__name__ == "TimeoutError":
+        return DAEMON_TIMEOUT
+    return DAEMON_ERROR
 
 
 def clean_seeds(seeds: list[Any]) -> list[str]:
@@ -133,25 +226,70 @@ def _note(reply: dict[str, Any]) -> str:
     return _STORED_NOTE.format(when=f" ({when})" if isinstance(when, str) else "")
 
 
-def render(reply: dict[str, Any], runs: list[dict[str, Any]], max_chars: int) -> str:
-    """The section from the daemon's *reply* and the *runs*; ``""`` without files."""
-    files = [f for f in reply.get("files") or [] if isinstance(f, dict)]
-    seeds = [f for f in files if f.get("seed") and isinstance(f.get("path"), str)]
-    if not seeds or max_chars <= 0:
-        return ""
+def neighbourhood(reply: dict[str, Any]) -> dict[str, Any] | None:
+    """The starting files of *reply* and what is around them: ``seeds``, what
+    they ``use``, the ``callers`` that use them (not tests), the ``tests``
+    that use them and the tests ``through`` a caller (test → callers); None
+    when no reached file is a starting file."""
+    files = [
+        f
+        for f in reply.get("files") or []
+        if isinstance(f, dict) and isinstance(f.get("path"), str)
+    ]
+    seeds = [f for f in files if f.get("seed")]
+    if not seeds:
+        return None
     seed_paths = {f["path"] for f in seeds}
+    users = _merge(seeds, "used_by", seed_paths)
+    tests = {p: names for p, names in users.items() if is_test_path(p)}
+    callers = {p: names for p, names in users.items() if p not in tests}
+    through: dict[str, list[str]] = {}
+    for row in files:
+        if row["path"] not in callers:
+            continue
+        for path in _merge([row], "used_by", seed_paths | set(tests)):
+            if is_test_path(path) and row["path"] not in through.get(path, []):
+                through.setdefault(path, []).append(row["path"])
+    return {
+        "files": files,
+        "seeds": sorted(seed_paths),
+        "uses": _merge(seeds, "uses", seed_paths),
+        "callers": callers,
+        "tests": tests,
+        "through": through,
+    }
+
+
+def _test_lines(around: dict[str, Any]) -> list[str]:
+    direct = _lines(around["tests"])
+    via = sorted(around["through"].items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    indirect = [
+        f"- {path} (through {', '.join(callers[:VIA_SHOWN])})" for path, callers in via
+    ]
+    return (direct + indirect)[:TESTS_SHOWN]
+
+
+def render(reply: dict[str, Any], runs: list[dict[str, Any]], max_chars: int) -> str:
+    """The section from the daemon's *reply* and the *runs*; ``""`` without
+    files. The files that use the starting files and the tests to run come
+    before what the starting files use: a cut at the budget drops the end."""
+    around = neighbourhood(reply)
+    if around is None or max_chars <= 0:
+        return ""
     parts = [
         "\n\n## Related code\n" + _note(reply),
-        "### Starting files\n" + "\n".join(f"- {p}" for p in sorted(seed_paths)),
+        "### Starting files\n" + "\n".join(f"- {p}" for p in around["seeds"]),
     ]
-    uses = _lines(_merge(seeds, "uses", seed_paths))
-    if uses:
-        parts.append("### What they use\n" + "\n".join(uses))
-    used_by = _lines(_merge(seeds, "used_by", seed_paths))
-    if used_by:
+    if around["callers"]:
         parts.append(
-            "### What uses them (a change could break these)\n" + "\n".join(used_by)
+            "### What uses them (a change could break these)\n"
+            + "\n".join(_lines(around["callers"]))
         )
+    tests = _test_lines(around)
+    if tests:
+        parts.append("### Tests to run\n" + _TESTS_NOTE + "\n" + "\n".join(tests))
+    if around["uses"]:
+        parts.append("### What they use\n" + "\n".join(_lines(around["uses"])))
     if runs:
         parts.append(
             "### Recent runs that touched these files\n"
@@ -178,31 +316,76 @@ def related_section(
     engine: Any,
 ) -> str:
     """The ``## Related code`` section for *seeds* in *root*, or ``""``."""
+    return related_outcome(
+        request_fn, root, seeds, company_id=company_id, engine=engine
+    )[0]
+
+
+def related_outcome(
+    request_fn: Requester,
+    root: str | None,
+    seeds: list[Any],
+    *,
+    company_id: int | None,
+    engine: Any,
+    origins: dict[str, int] | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """The section for *seeds* in *root* (or ``""``) and its ``outcome``:
+    ``status``, ``reason`` (None when included), the seeds asked (with
+    *origins*, how many came from where), and once the graph answered its
+    ``source`` (``stored`` or ``daemon``), how many seeds it matched, the
+    files it reached, the callers and tests it named, and ``partial``."""
     max_chars = settings.CODE_GRAPH_MAX_CHARS
     seeds = clean_seeds(seeds)
-    if max_chars <= 0 or not root or not seeds:
-        return ""
+    asked: dict[str, Any] = {"seeds": len(seeds), "origins": dict(origins or {})}
+    if max_chars <= 0:
+        return "", omitted(DISABLED)
+    if not seeds:
+        return "", omitted(NO_SEEDS, **asked)
+    if not root:
+        return "", omitted(NO_ROOT, **asked)
     partial = half_written(company_id, root)
     reply = None if partial else _stored(root, seeds, company_id, engine)
-    if reply is not None:
-        return render(reply, _runs(reply, company_id, engine), max_chars)
-    try:
-        reply = request_fn(
-            SUBJECT,
-            {
-                "workspace_root": root,
-                "seeds": seeds,
-                "hops": HOPS,
-                "max_files": MAX_FILES,
-            },
-            TIMEOUT_SECONDS,
-        )
-    except Exception as exc:  # noqa: BLE001 - The prompt goes without the section.
-        logger.info("No related code for %s: %s", root, exc)
-        return ""
-    if not isinstance(reply, dict) or not isinstance(reply.get("files"), list):
-        return ""
-    return render(reply, _runs(reply, company_id, engine), max_chars)
+    source = "stored"
+    if reply is None:
+        source = "daemon"
+        try:
+            reply = request_fn(
+                SUBJECT,
+                {
+                    "workspace_root": root,
+                    "seeds": seeds,
+                    "hops": HOPS,
+                    "max_files": MAX_FILES,
+                },
+                TIMEOUT_SECONDS,
+            )
+        except Exception as exc:  # noqa: BLE001 - The prompt names the cause.
+            reason = failure_reason(exc)
+            logger.info("No related code for %s (%s): %s", root, reason, exc)
+            return unavailable_note(reason, max_chars), omitted(reason, **asked)
+        if not isinstance(reply, dict) or not isinstance(reply.get("files"), list):
+            note = unavailable_note(UNREADABLE_REPLY, max_chars)
+            return note, omitted(UNREADABLE_REPLY, **asked)
+    around = neighbourhood(reply)
+    found = {
+        "source": source,
+        "seeds_matched": _count(reply.get("seeds_matched")),
+        "seeds_unmatched": _count(reply.get("seeds_unmatched")),
+        "partial": bool(reply.get("partial")),
+    }
+    if around is None:
+        return "", omitted(NOT_IN_PROJECT, **asked, **found)
+    text = render(reply, _runs(reply, company_id, engine), max_chars)
+    return text, {
+        "status": INCLUDED,
+        "reason": None,
+        **asked,
+        **found,
+        "files": len(around["files"]),
+        "callers": len(around["callers"]),
+        "tests": len(around["tests"]) + len(around["through"]),
+    }
 
 
 def _stored(

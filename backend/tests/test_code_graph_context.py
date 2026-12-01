@@ -1,0 +1,338 @@
+"""The related code around what a task changes (issue #438, third slice).
+
+The daemon's ``workspace.related`` (``vscode-daemon/code_graph.py``) runs for
+real against ``tmp_path``. Covered here: the tests the section names (those
+that use a starting file, then those that use a file that uses one), the
+section's named outcome (``code_graph.related_outcome``) and the one line the
+prompt carries when the daemon cannot be read, the seeds a task's own text
+names (``loop/worker/related``), the outcome on the run's prompt measure
+(``prompt_budget.fit``, ``section_outcomes``) and its count in the cost views
+(``models/prompt_weight``).
+"""
+
+from __future__ import annotations
+
+import code_graph as daemon_graph  # the daemon's module, on sys.path via conftest
+import pytest
+import repo_map
+import worker_stages
+from config import settings
+from models.company import Company
+from models.sprint import BacklogItem, Sprint
+from services.loop.worker import execute as worker_execute
+from services.loop.worker import prompt_budget, related, sprint_notes
+from services.models import prompt_weight
+from services.tools import code_graph, developer_tools
+from services.tools.developer_tools import DaemonReplyError
+from sqlmodel import Session
+
+
+@pytest.fixture(autouse=True)
+def map_state(tmp_path, monkeypatch):
+    monkeypatch.setenv("FABRIQUE_MAP_STATE", str(tmp_path / "map-state"))
+    monkeypatch.setattr(settings, "CODE_GRAPH_STORE", "off")
+
+
+@pytest.fixture()
+def project(tmp_path):
+    root = tmp_path / "proj"
+    for folder in ("pkg", "tests", "web"):
+        (root / folder).mkdir(parents=True)
+    (root / "pkg" / "db.py").write_text("def connect_database(url):\n    return url\n")
+    (root / "pkg" / "store.py").write_text(
+        "from pkg.db import connect_database\n\n\nclass Store:\n"
+        "    def get_item(self, key):\n        return connect_database(key)\n"
+    )
+    (root / "pkg" / "api.py").write_text(
+        "from pkg.store import Store\n\n\n"
+        "def handle_request(key):\n    return Store().get_item(key)\n"
+    )
+    (root / "tests" / "test_store.py").write_text(
+        "from pkg.store import Store\n\n\ndef test_get_item():\n"
+        "    assert Store().get_item('k') == 'k'\n"
+    )
+    (root / "tests" / "test_api.py").write_text(
+        "from pkg.api import handle_request\n\n\ndef test_handle():\n"
+        "    assert handle_request('k') == 'k'\n"
+    )
+    (root / "web" / "util.ts").write_text(
+        "export function formatName(name: string) {\n  return name;\n}\n"
+    )
+    (root / "web" / "util.test.ts").write_text(
+        "import { formatName } from './util';\nformatName('a');\n"
+    )
+    return root
+
+
+class _Requester:
+    def __init__(self, reply=None, error=None):
+        self.reply, self.error = reply, error
+        self.calls = []
+
+    def __call__(self, subject, payload, timeout):
+        self.calls.append((subject, payload))
+        if subject != code_graph.SUBJECT:
+            raise DaemonReplyError("no responders")
+        if self.error:
+            raise self.error
+        if self.reply is not None:
+            return self.reply
+        return daemon_graph.related(payload["workspace_root"], payload)
+
+
+def _outcome(requester, root, seeds, **kw):
+    return code_graph.related_outcome(
+        requester, root, seeds, company_id=None, engine=None, **kw
+    )
+
+
+# --- the tests the section names -----------------------------------------------
+
+
+def test_the_test_rule_is_the_repository_maps():
+    paths = [
+        "tests/test_store.py", "pkg/store.py", "pkg/store_test.py", "web/util.test.ts",
+        "web/util.spec.tsx", "src/__tests__/a.js", "test/helpers.py", "pkg/testing.py",
+        "test_root.py", "pkg/contest.py", "docs/tests.md/x.py", "latest/a.py",
+    ]  # fmt: skip
+    for path in paths:
+        assert code_graph.is_test_path(path) is repo_map._is_test(path), path
+
+
+def test_tests_are_listed_apart_and_callers_come_first(project):
+    text, outcome = _outcome(_Requester(), str(project), ["pkg/store.py"])
+    callers = text.index("### What uses them")
+    tests = text.index("### Tests to run")
+    uses = text.index("### What they use")
+    assert callers < tests < uses
+    assert "- pkg/api.py: Store, get_item" in text[callers:tests]
+    assert "test_store" not in text[callers:tests]  # a test is not a caller
+    assert "- tests/test_store.py: Store, get_item" in text[tests:uses]
+    # A test of a caller: one hop further, read from the caller's own edges.
+    assert "- tests/test_api.py (through pkg/api.py)" in text[tests:uses]
+    assert outcome == {
+        "status": "included", "reason": None, "seeds": 1, "origins": {},
+        "source": "daemon", "seeds_matched": 1, "seeds_unmatched": 0,
+        "partial": False, "files": 4, "callers": 1, "tests": 2,
+    }  # fmt: skip
+
+
+def test_javascript_tests_by_name_and_the_cap(project, monkeypatch):
+    text, _ = _outcome(_Requester(), str(project), ["web/util.ts"])
+    assert "### Tests to run" in text and "- web/util.test.ts: formatName" in text
+    assert "### What uses them" not in text  # its only user is a test
+    monkeypatch.setattr(code_graph, "TESTS_SHOWN", 1)
+    text, outcome = _outcome(_Requester(), str(project), ["pkg/store.py"])
+    assert "tests/test_store.py" in text and "tests/test_api.py" not in text
+    assert outcome["tests"] == 2  # counted before the cap
+
+
+# --- why the section is there or not -----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("requester", "reason", "line"),
+    [
+        (_Requester(error=DaemonReplyError("no responders")), "daemon_absent", "no workspace daemon answered"),
+        (_Requester(error=TimeoutError()), "daemon_timeout", "did not answer in time"),
+        (_Requester(error=RuntimeError("boom")), "daemon_error", "could not walk the project"),
+        (_Requester(reply=["not", "a", "dict"]), "reply_not_understood", "could not be read"),
+    ],
+)  # fmt: skip
+def test_a_daemon_that_cannot_be_read_is_named_in_one_line(
+    project, requester, reason, line
+):
+    text, outcome = _outcome(requester, str(project), ["pkg/store.py"])
+    assert text.startswith("\n\n## Related code\nNot available for this task: ")
+    assert line in text and "workspace tools" in text
+    assert outcome == {"status": "omitted", "reason": reason, "seeds": 1, "origins": {}}
+    assert len(text) < 400
+
+
+def test_a_graph_that_answered_with_nothing_leaves_the_prompt_as_it_was(
+    project, monkeypatch
+):
+    text, outcome = _outcome(
+        _Requester(), str(project), ["docs/new.md", "pkg/missing.py"], origins={"x": 2}
+    )
+    assert text == ""
+    assert outcome["reason"] == "seeds_not_in_project"
+    assert (outcome["seeds_matched"], outcome["seeds_unmatched"]) == (0, 2)
+    assert outcome["origins"] == {"x": 2} and outcome["source"] == "daemon"
+    assert _outcome(_Requester(), str(project), [])[1]["reason"] == "no_seeds"
+    assert _outcome(_Requester(), None, ["a.py"])[1]["reason"] == "no_project_folder"
+    # A budget too small for the line: nothing, the cause still recorded.
+    monkeypatch.setattr(settings, "CODE_GRAPH_MAX_CHARS", 50)
+    absent = _Requester(error=TimeoutError())
+    assert _outcome(absent, str(project), ["pkg/store.py"]) == (
+        "",
+        {"status": "omitted", "reason": "daemon_timeout", "seeds": 1, "origins": {}},
+    )
+    monkeypatch.setattr(settings, "CODE_GRAPH_MAX_CHARS", 0)
+    unused = _Requester()
+    assert _outcome(unused, str(project), ["pkg/store.py"])[1] == {
+        "status": "omitted",
+        "reason": "disabled",
+    }
+    assert unused.calls == []
+
+
+# --- the seeds a task names, and the outcome on the prompt measure ------------------
+
+
+def _task(session, title, description):
+    company = Company(company_name="Context Co", autonomy_level=2)
+    session.add(company)
+    session.commit()
+    session.refresh(company)
+    sprint = Sprint(
+        company_id=company.id, sprint_name="S", scope_size="M", status="active"
+    )
+    session.add(sprint)
+    session.commit()
+    session.refresh(sprint)
+    item = BacklogItem(
+        sprint_id=sprint.id, title=title, description=description, status="todo"
+    )
+    session.add(item)
+    session.commit()
+    session.refresh(item)
+    return company, item
+
+
+def test_task_paths_keep_the_sprint_boards_rule():
+    item = BacklogItem(
+        title="Fix ./pkg/store.py.",
+        description="See `web/util.ts`, docs/notes.md and README; not 1.5 or v2.",
+    )
+    assert related.task_paths(item) == ["pkg/store.py", "web/util.ts", "docs/notes.md"]
+    assert not hasattr(sprint_notes, "_task_paths")  # one rule, in related
+
+
+@pytest.fixture()
+def bound(project, monkeypatch, sqlite_session):
+    engine = sqlite_session.get_bind()
+    worker_stages.use_engine(monkeypatch, engine)
+    requester = _Requester()
+    developer_tools.bind(object(), object(), lambda company_id: str(project))
+    monkeypatch.setattr(developer_tools, "_request_from_thread", requester)
+    yield requester, engine
+    developer_tools.unbind()
+
+
+def _developer_prompt(company_id, item, role="Developer"):
+    return worker_execute._developer_prompt(
+        {"id": item.id, "title": item.title, "description": item.description},
+        {"role": role}, "S", None, None, None, company_id, None, None, None,
+    )  # fmt: skip
+
+
+def test_the_paths_a_task_names_seed_its_related_code(bound, sqlite_session):
+    requester, engine = bound
+    company, item = _task(
+        sqlite_session,
+        "Cache the store",
+        "Change pkg/store.py and keep docs/cache.md current.",
+    )
+    with Session(engine) as session:
+        origins = related.seeds_by_origin(session, company.id, item.id)
+        # The sprint board's notes read the recorded seeds only (they take
+        # the text's paths apart, through ``task_paths``).
+        assert related.seeds_for(session, company.id, item.id) == []
+    assert origins == {
+        "architecture": [], "rework": [], "task_text": ["pkg/store.py", "docs/cache.md"],
+    }  # fmt: skip
+    text, _feedback, measure = _developer_prompt(company.id, item)
+    asked = [c[1] for c in requester.calls if c[0] == code_graph.SUBJECT]
+    assert asked[0]["seeds"] == ["pkg/store.py", "docs/cache.md"]
+    assert "### Starting files\n- pkg/store.py" in text
+    assert "- tests/test_store.py: Store, get_item" in text
+    outcome = measure["section_outcomes"]["related_code"]
+    assert outcome["status"] == "included" and outcome["reason"] is None
+    assert outcome["origins"] == {"architecture": 0, "rework": 0, "task_text": 2}
+    assert (outcome["seeds_matched"], outcome["seeds_unmatched"]) == (1, 1)
+
+
+def test_each_reason_the_worker_gives_reaches_the_measure(
+    bound, sqlite_session, monkeypatch
+):
+    requester, _engine = bound
+    company, item = _task(sqlite_session, "Polish", "Nothing named here.")
+
+    def reason():
+        measure = _developer_prompt(company.id, item)[2]
+        return measure["section_outcomes"]["related_code"]["reason"]
+
+    assert reason() == "no_seeds"
+    with monkeypatch.context() as patch:
+        patch.setattr(settings, "DEVELOPER_TOOLS_ENABLED", False)
+        assert reason() == "role_without_workspace_tools"
+    developer_tools.unbind()
+    assert reason() == "no_daemon_connection"
+    monkeypatch.setattr(settings, "CODE_GRAPH_MAX_CHARS", 0)
+    assert reason() == "disabled"
+    assert not [c for c in requester.calls if c[0] == code_graph.SUBJECT]
+
+
+def test_unreadable_seeds_are_named(bound, sqlite_session, monkeypatch):
+    company, item = _task(sqlite_session, "T", "d")
+
+    def broken(*_a):
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(related, "seeds_by_origin", broken)
+    text, outcome = related.related_code(
+        {"id": item.id}, {"role": "Developer"}, company.id, engine=bound[1]
+    )
+    assert (text, outcome) == ("", {"status": "omitted", "reason": "seeds_unreadable"})
+    assert related.related_code({"id": None}, {}, company.id, engine=bound[1]) == (
+        "",
+        None,
+    )
+
+
+def test_fit_keeps_an_outcome_whatever_the_budget_did():
+    Section = prompt_budget.Section
+    why = {"status": "included", "reason": None}
+    sections = [
+        Section("task", "the task " * 10),
+        Section("related_code", "x" * 400, 3, outcome=why),
+        Section("memory", "", 5, outcome={"status": "omitted", "reason": "r"}),
+    ]
+    _text, measure = prompt_budget.fit(sections, budget=40)
+    assert measure["cut"] == ["related_code"]
+    assert measure["section_outcomes"] == {
+        "related_code": why,
+        "memory": {"status": "omitted", "reason": "r"},
+    }
+    _text, off = prompt_budget.fit(sections, off=frozenset({"related_code"}))
+    assert off["off_dropped"] == ["related_code"] and off["section_outcomes"]
+    assert "section_outcomes" not in prompt_budget.fit([Section("task", "t")])[1]
+
+
+def test_the_cost_views_count_why_the_section_was_left_out():
+    def measure(outcome):
+        return {
+            "tokens": 1,
+            "sections": [],
+            "section_outcomes": {"related_code": outcome},
+        }
+
+    weight = prompt_weight.summarize(
+        [
+            measure({"status": "included", "reason": None}),
+            measure({"status": "omitted", "reason": "no_seeds"}),
+            measure({"status": "omitted", "reason": "no_seeds"}),
+            measure({"status": "omitted", "reason": "daemon_timeout"}),
+            {"tokens": 1, "sections": []},  # a run from before the outcomes
+            {"tokens": 1, "sections": [], "section_outcomes": "x"},
+        ]
+    )
+    assert weight["calls"] == 6
+    assert weight["outcomes"] == {
+        "related_code": {
+            "included": 1,
+            "omitted": {"no_seeds": 2, "daemon_timeout": 1},
+        }
+    }
+    assert prompt_weight.summarize([])["outcomes"] == {}

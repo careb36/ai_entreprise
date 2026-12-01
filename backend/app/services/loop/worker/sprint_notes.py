@@ -21,7 +21,6 @@ note's: the note is the author's claim, the observation the platform's.
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from config import settings
@@ -30,7 +29,6 @@ from models import BacklogItem, Sprint
 from sqlmodel import Session
 
 from services.contracts import board_notes
-from services.contracts.manifest import ALLOWED_ARTIFACT_EXTENSIONS
 from services.evidence import touched
 from services.loop.worker import related
 from services.planning import arch_author, spec_planning
@@ -44,21 +42,6 @@ SECTION_NAME = "sprint_board"
 PRIORITY = 4
 # Room kept for the line that says how many notes were left out.
 FOOTER_RESERVE = 80
-_PATH = re.compile(r"[\w.\-]+(?:/[\w.\-]+)+|[\w\-]+\.[A-Za-z0-9]{1,8}\b")
-
-
-def _task_paths(item: BacklogItem) -> list[str]:
-    """File-like names in the task's title and description."""
-    paths: list[str] = []
-    for match in _PATH.finditer(f"{item.title or ''}\n{item.description or ''}"):
-        # A sentence's closing period is not part of the name.
-        path = match.group(0).removeprefix("./").rstrip(".")
-        looks_like_file = "/" in path or any(
-            path.lower().endswith(e) for e in ALLOWED_ARTIFACT_EXTENSIONS
-        )
-        if looks_like_file and path not in paths:
-            paths.append(path)
-    return paths
 
 
 def task_scope(
@@ -78,7 +61,7 @@ def task_scope(
                     module.get("covers") or []
                 ):
                     modules += [str(module[k]) for k in ("id", "name") if module.get(k)]
-    files = _task_paths(item)
+    files = related.task_paths(item)  # The paths its text names.
     for path in related.seeds_for(session, company_id, item.id):
         if path not in files:
             files.append(path)

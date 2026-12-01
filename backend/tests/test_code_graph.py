@@ -28,6 +28,7 @@ from services.evidence import touched
 from services.loop.worker import execute as worker_execute
 from services.loop.worker import related
 from services.tools import code_graph, developer_tools
+from services.tools.developer_tools import DaemonReplyError
 from workspace_read import ReadError
 
 _DAEMON_PATH = Path(__file__).resolve().parents[2] / "vscode-daemon" / "daemon.py"
@@ -440,7 +441,7 @@ def test_the_section_keeps_to_its_budget(project, monkeypatch):
     assert len(text) <= 300 and text.endswith("search for the rest]")
 
 
-def test_every_failure_leaves_the_section_out(project, monkeypatch):
+def test_every_failure_leaves_the_section_out_or_names_its_cause(project, monkeypatch):
     def section(requester, seeds=("pkg/store.py",), root=str(project)):
         return code_graph.related_section(
             requester, root, list(seeds), company_id=None, engine=None
@@ -450,13 +451,11 @@ def test_every_failure_leaves_the_section_out(project, monkeypatch):
     assert section(unused, seeds=()) == "" and section(unused, seeds=["", " "]) == ""
     assert section(unused, root=None) == ""
     assert unused.calls == []
-    # An older daemon without the subject, a timeout, an error.
-    assert (
-        section(_Requester(error=developer_tools.DaemonReplyError("no responders")))
-        == ""
-    )
-    assert section(_Requester(error=TimeoutError())) == ""
-    assert section(_Requester(reply={"error": "x"})) == ""
+    # An older daemon without the subject, a timeout, a reply not understood: one line.
+    absent = DaemonReplyError("no responders")
+    assert "no workspace daemon answered" in section(_Requester(error=absent))
+    assert "did not answer in time" in section(_Requester(error=TimeoutError()))
+    assert "could not be read" in section(_Requester(reply={"error": "x"}))
     assert section(_Requester(reply={"files": []})) == ""
     assert section(_Requester(reply={"files": [{"path": "a.py", "seed": False}]})) == ""
     assert section(_Requester(), seeds=["nothing.py"]) == ""
@@ -588,7 +587,9 @@ def test_without_seeds_the_prompt_is_unchanged(project, sqlite_session, monkeypa
     finally:
         developer_tools.unbind()
     assert not [c for c in requester.calls if c[0] == code_graph.SUBJECT]
+    why = (measure.pop("section_outcomes"), before_measure.pop("section_outcomes"))
     assert text == before and measure == before_measure
+    assert [w["related_code"]["reason"] for w in why] == ["no_seeds", "disabled"]
     assert "related_code" not in [s["name"] for s in measure["sections"]]
     # No daemon bound at all: nothing asked, the same prompt.
     assert _prompt(company.id, item)[0] == before
