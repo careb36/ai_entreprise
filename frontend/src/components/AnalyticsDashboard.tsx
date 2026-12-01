@@ -37,10 +37,12 @@ function WeeklyTrendChart({ weeks }: { weeks: OrchestrationHealthWeek[] }) {
   const BAR_W = 20
   const GAP = 6
   const totalW = weeks.length * (BAR_W + GAP) - GAP
+  // Room for a 12px week label ("W18") under a single bar.
+  const LABEL_W = 32
 
   return (
     <div className="overflow-x-auto">
-      <svg width={totalW} height={BAR_H + 24} aria-hidden="true">
+      <svg width={Math.max(totalW, LABEL_W)} height={BAR_H + 24} aria-hidden="true">
         {weeks.map((w, i) => {
           const barHeight = Math.round((w.qa_needs_work_rate / maxRate) * BAR_H)
           const x = i * (BAR_W + GAP)
@@ -52,9 +54,9 @@ function WeeklyTrendChart({ weeks }: { weeks: OrchestrationHealthWeek[] }) {
               <title>{w.week}: {(w.qa_needs_work_rate * 100).toFixed(1)}%</title>
               <rect x={x} y={y} width={BAR_W} height={barHeight} rx={2} data-post-batch={post}
                 className={post ? 'fill-chart-2' : 'fill-chart-1'} />
-              {/* week label — only first and last to avoid clutter */}
-              {(i === 0 || i === weeks.length - 1) && (
-                <text x={x + BAR_W / 2} y={BAR_H + 16} textAnchor="middle" className="fill-fg-muted text-xs">
+              {/* week label — only first and last (two weeks are too narrow for both), each kept inside the chart */}
+              {(i === 0 || (i === weeks.length - 1 && weeks.length > 2)) && (
+                <text x={i === 0 ? x : x + BAR_W} y={BAR_H + 16} textAnchor={i === 0 ? 'start' : 'end'} className="fill-fg-muted text-xs">
                   {w.week.slice(5)} {/* "W18" portion */}
                 </text>
               )}
