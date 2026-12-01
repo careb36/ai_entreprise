@@ -35,7 +35,7 @@ function ClaimValue({ value, depth }: { value: unknown; depth: number }): ReactN
   if (typeof value === 'string') {
     return looksLikePath(value)
       ? <code className="break-all font-mono text-xs text-fg">{value}</code>
-      : <span className="whitespace-pre-wrap break-words">{value}</span>
+      : <span className="whitespace-pre-wrap break-words">{value.trim().replace(/\n{3,}/g, '\n\n')}</span>
   }
   if (depth > MAX_DEPTH) {
     return <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{jsonText(value)}</pre>

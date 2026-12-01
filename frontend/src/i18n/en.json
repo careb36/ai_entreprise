@@ -5679,7 +5679,8 @@
       "tools_used": "Tools used",
       "secops": "Security operations checks",
       "standards": "Standards",
-      "verification": "Verification"
+      "verification": "Verification",
+      "sandbox": "Where the code ran"
     },
     "auditAction": {
       "agent_run_ingested": "Run recorded",
