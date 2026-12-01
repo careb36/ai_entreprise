@@ -1525,6 +1525,9 @@
       "test_self_host_sandbox_mode.py": [
         "repo"
       ],
+      "test_self_host_run_record.py": [
+        "repo"
+      ],
       "test_self_hosting.py": [
         "loop"
       ],

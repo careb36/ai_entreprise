@@ -13,6 +13,7 @@ OpenHands with OpenHands (design only, no code taken).
 | `fixtures/issue-535-architecture.json` | The Architect's revision of La Fabrique's architecture for that specification: the covers of #535's requirements, the interfaces and the decision it adds. The product keeps #469's covers (`earlier_covers`). |
 | `snapshot.py` | How the `records` step reads the snapshot: a local folder here, through the daemon when an owner action runs the harness from the app (`docs/design/owner-actions.md`). |
 | `sandbox_mode.py` | `--container-mode` and the `sandbox` step: which sandbox the run's code actually ran in, from the daemon's replies (issue #701). |
+| `run_record.py` | The record of one container-mode run: its ids and the sandbox the daemon reported, re-read through the API by the recorder, written as a file a person commits under `runs/`, and checked by `verify` (issue #701). |
 | `spec_source.py` | What the `issue` step runs on: #535 by default, or a `--spec` file checked with the product's `spec_check`; the `measure` step. |
 | `specs/folder-lint-specification.json` | The first manual iteration's finding (`docs/design/rsi-loop.md`, §7): the lint after an edit runs the edited file's folder's linter. EARS-style criteria and its `target_measure`. `folder-lint-architecture.json` beside it is the revision. |
 | `measures/test_folder_lint.py` | That finding's target measure: one test per criterion, written by a person. It fails on `main` (2026-11-16) and should pass once the sprint's change is in. |
@@ -118,6 +119,61 @@ From the app: an Owner runs the same steps as the owner action
 steps in-process as her, the daemon makes the snapshot under its own root
 (`FABRIQUE_SELF_HOST_ROOT`), and the run's ids and sandbox report are recorded
 as observations on the run.
+
+### The run's record (`run_record.py`, issue #701)
+
+A run's report and the owner action's panel say what the run saw while it
+ran; neither is a file anyone can check later. `run_record.py record`
+re-reads the run through the API, with an API token of the self-hosting
+company, and writes one JSON file: the company and sprint ids, the sprint's
+status, integration state, latest integration (status and commit) and tasks
+per status (counts only, never a title an agent wrote), the sprint's agent
+run ids, the company's sandbox setting (`sandbox.asked`) and, apart from it,
+the sandbox the daemon reported in its reply to each test run
+(`sandbox.observed`, `observed_by: daemon`, the per-run replies with the
+image's content ID). `container_mode` is true only when every reply reported
+an isolated container, as in the `sandbox` step, whose reader it reuses.
+
+With `--owner-action-run FILE` (the run as
+`GET /v1/owner_actions/self_host_container_run/runs/<run id>?company_id=<id>`
+returns it to the signed-in Owner; that route refuses API tokens, so save it
+from the browser), the record keeps the run's id, status, exit status, the
+category of its reason (never its text, which can carry a path) and the
+tokens the platform observed, and compares the run's own observations with
+the re-read: a company, sprint, agent-run list or observed mode that differs
+is listed under `disagreements`. `--harness-report FILE` (the harness's
+`--report`) names the ids when they are not given and is compared the same
+way. The snapshot's commits (`head`, `source_head`) come from either; its
+path never does, since a path on the owner's computer names her.
+
+`digest` is the sha256 of the record's canonical JSON without that field,
+computed by the recorder; `verify` computes it again and checks the schema,
+and `--require-container` also refuses a record that is not container mode
+or disagrees with its run. The digest finds an edit made after the record
+was written; it is no signature (anyone can compute it again), so the
+record's authority is the API it was read from and the review of the change
+that commits it. `record` exits 0 (container mode, consistent), 5
+(not container mode), 6 (disagreements), 1 (an API error, nothing written);
+`verify` exits 0, 1 (not sound) or 5 (refused by `--require-container`).
+`backend/tests/test_self_host_run_record.py` verifies every file committed
+under `runs/` with `--require-container`'s rules.
+
+After a run of the owner action (the run panel shows its company and sprint
+ids):
+
+```bash
+export FABRIQUE_API_TOKEN=…   # Settings, API tokens, in the self-hosting company (Owner or Manager)
+python3 scripts/self_host/run_record.py record --api http://localhost:8000 \
+  --owner-action-run ~/Downloads/owner-action-run.json \
+  --out scripts/self_host/runs/run-<run id>.json
+python3 scripts/self_host/run_record.py verify --require-container \
+  scripts/self_host/runs/run-<run id>.json
+```
+
+or after the harness (`--report run.json`), `--harness-report run.json`
+instead of `--owner-action-run`. Commit the file on a branch and land it as
+any change. The e2e's step 9d records its own run the same way and verifies
+it, with `--require-container` in the container job.
 
 ### A finding's specification (`--spec`)
 

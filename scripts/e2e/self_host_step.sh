@@ -48,6 +48,13 @@ echo "     board: $(report first "' '.join(d['wait']['board'])")"
 # --sandbox; in the container job the harness runs with --container-mode.
 check "the sprint's tests ran where the daemon reported ($SANDBOX), read from its replies, not the harness's setting" test "$(report first "d['sandbox']['observed'], d['sandbox']['observed_by'], d['sandbox']['container_mode']")" = "$SANDBOX daemon $([ "$SANDBOX" = container ] && echo True || echo False)"
 echo "     sandbox: $(report first "d['sandbox']['modes'], d['sandbox']['images']")"
+# The run's record (scripts/self_host/run_record.py): the ids and the sandbox
+# re-read through the API by the recorder, compared with the harness's report.
+"$PY" "$REPO/scripts/self_host/run_record.py" record --api "$API" --harness-report "$SELF/first.json" \
+  --out "$SELF/run-record.json" > "$SELF/run-record.log" 2>&1
+check "the run's record re-reads the same company, sprint and mode as the harness reported, and verifies" \
+  "$PY" "$REPO/scripts/self_host/run_record.py" verify "$SELF/run-record.json" $([ "$SANDBOX" = container ] && echo --require-container)
+check "and it names the sprint's agent runs and the mode the daemon reported ($SANDBOX)" test "$(report run-record "len(d['agent_run_ids']) > 0, d['sandbox']['observed'], d['disagreements']")" = "True $SANDBOX []"
 # What the retrospective (docs/retrospectives/2026-11-self-hosting.md) reads:
 # an implementation task's branch holds only its own dependencies' acceptance
 # tests, so the Verifier takes the others as edited and restores them there.
