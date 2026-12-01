@@ -18,6 +18,7 @@ import {
 } from '../services/intake'
 import { useSpecifications } from '../services/specifications'
 import { useSprints } from '../hooks/useQueries'
+import { DateInput } from './ui'
 
 const OPEN_SPRINTS = ['active', 'planned', 'paused', 'needs_split']
 type Choice = 'accept_task' | 'accept_specification' | 'decline' | 'duplicate' | 'snooze'
@@ -133,7 +134,7 @@ function DecisionForm({ item, companyId }: { item: IntakeItem; companyId: number
       {choice === 'snooze' && (
         <label className="text-xs text-gray-400 sm:col-span-2" htmlFor={`${id}-until`}>
           {t('intake.until', { defaultValue: 'Snooze until' })}
-          <input id={`${id}-until`} type="date" className="input mt-1 w-full" value={until} onChange={e => setUntil(e.target.value)} />
+          <DateInput id={`${id}-until`} className="mt-1 w-full" value={until} onChange={setUntil} />
         </label>
       )}
       <label className="text-xs text-gray-400 sm:col-span-2" htmlFor={`${id}-reason`}>

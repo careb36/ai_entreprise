@@ -14,7 +14,7 @@ import {
 } from '../services/api'
 import { formatCostCents, formatTokens } from '../services/cost'
 import { useAppStore } from '../store/useAppStore'
-import { CountPill, EmptyState, PageHeader, Panel, Toolbar } from '../components/ui'
+import { CountPill, DateInput, EmptyState, PageHeader, Panel, Toolbar } from '../components/ui'
 import { UsageTeamHistory } from '../components/UsageTeamHistory'
 
 const PERIODS: UsagePeriod[] = ['day', 'week', 'month']
@@ -75,13 +75,13 @@ export default function Usage() {
             <Toolbar label={t('usage.filters')}>
               <label className="flex items-center gap-1.5 text-xs text-gray-400">
                 {t('usage.since')}
-                <input type="date" className="input control-sm w-[8.5rem]" value={range.since}
-                  onChange={e => setRange(r => ({ ...r, since: e.target.value }))} />
+                <DateInput size="sm" className="w-36" value={range.since}
+                  onChange={since => setRange(r => ({ ...r, since }))} />
               </label>
               <label className="flex items-center gap-1.5 text-xs text-gray-400">
                 {t('usage.until')}
-                <input type="date" className="input control-sm w-[8.5rem]" value={range.until}
-                  onChange={e => setRange(r => ({ ...r, until: e.target.value }))} />
+                <DateInput size="sm" className="w-36" value={range.until}
+                  onChange={until => setRange(r => ({ ...r, until }))} />
               </label>
               <label className="flex items-center gap-1.5 text-xs text-gray-400">
                 {t('usage.period')}

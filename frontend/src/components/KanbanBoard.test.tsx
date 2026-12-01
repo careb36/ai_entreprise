@@ -76,15 +76,23 @@ describe('Kanban cards', () => {
     vi.unstubAllGlobals()
   })
 
-  it('links the card title to the task page and keeps the status select', () => {
+  it('links the card title to the task page and moves it from its actions menu', () => {
     renderBoard()
     const link = screen.getByRole('link', { name: 'Encrypt credentials' })
     expect(link).toHaveAttribute('href', '/sprints/7/tasks/2')
 
     const card = link.closest('.card') as HTMLElement
-    const select = within(card).getByRole('combobox', { name: 'Change status' })
-    fireEvent.change(select, { target: { value: 'done' } })
+    // The column says the status: the card repeats it in no select.
+    expect(within(card).queryByRole('combobox')).not.toBeInTheDocument()
+    const menuButton = within(card).getByRole('button', { name: 'Actions for Encrypt credentials' })
+    fireEvent.click(menuButton)
+    const menu = within(card).getByRole('menu')
+    // The current column is not offered.
+    expect(within(menu).queryByRole('menuitem', { name: 'To Do' })).not.toBeInTheDocument()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Done' }))
     expect(mutate).toHaveBeenCalledWith({ itemId: 2, data: { status: 'done' } }, expect.anything())
+    expect(within(card).queryByRole('menu')).not.toBeInTheDocument()
+    expect(menuButton).toHaveFocus()
 
     fireEvent.click(link)
     expect(screen.getByText('Task page')).toBeInTheDocument()
@@ -127,7 +135,7 @@ describe('Kanban cards', () => {
     expect(verified).toHaveAttribute('href', '/evidence/31')
     const card = screen.getByRole('link', { name: 'Encrypt credentials' }).closest('.card') as HTMLElement
     expect(within(card).getByRole('link', { name: 'Delivery: Verified' })).toBe(verified)
-    expect(within(card).getByRole('combobox', { name: 'Change status' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Actions for Encrypt credentials' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Delivery: Refuted' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Delivery: Unverifiable' })).toHaveAttribute('href', '/evidence/30')
 

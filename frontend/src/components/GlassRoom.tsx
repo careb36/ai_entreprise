@@ -64,7 +64,7 @@ export default function GlassRoom({ sprintId: propSprintId }: { sprintId: string
   const autonomyTree = useAutonomyTree(messages, sprintTasks, t)
 
   return (
-    <div className="flex flex-col min-h-full xl:h-full bg-surface-900">
+    <div className="flex flex-col min-h-full lg:h-full bg-surface-900">
       {/* Typing animation */}
       <style>{`
         @keyframes typingBounce {

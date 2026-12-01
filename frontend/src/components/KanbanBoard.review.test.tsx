@@ -161,6 +161,20 @@ describe('The board after review', () => {
       await waitFor(() => expect(moved).toHaveFocus())
     })
 
+    it('returns to the card after a move from its actions menu too, and says where it went', async () => {
+      setBoard({ todo: [before] })
+      mutate.mockImplementation((_vars, options) => options?.onSuccess?.({ ...after }))
+      const { rerenderBoard } = renderBoard()
+      fireEvent.click(within(cardOf('Write docs')).getByRole('button', { name: 'Actions for Write docs' }))
+      fireEvent.click(within(cardOf('Write docs')).getByRole('menuitem', { name: 'In Progress' }))
+      setBoard({ in_progress: [after] })
+      act(() => rerenderBoard())
+      const moved = screen.getByRole('link', { name: 'Write docs' })
+      expect(moved.closest('section')).toHaveAccessibleName('In Progress')
+      await waitFor(() => expect(moved).toHaveFocus())
+      expect(screen.getAllByRole('status').some(region => /Write docs/.test(region.textContent ?? ''))).toBe(true)
+    })
+
     it('goes to its chip when the new column is folded', async () => {
       setBoard({ todo: [before] })
       const { rerenderBoard } = moveRight()

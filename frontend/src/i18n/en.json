@@ -209,7 +209,17 @@
       "waiting": "Waiting",
       "idle": "Idle"
     },
-    "sprintNotRunning": "The sprint is not running"
+    "sprintNotRunning": "The sprint is not running",
+    "health": {
+      "noTasks": "No tasks yet",
+      "blocked": "Needs attention: {{count}} of {{total}} tasks blocked",
+      "nothingDone": "No task done yet",
+      "onTrack": "On track: no task blocked",
+      "score": "Score {{score}}/100",
+      "inputs": "From the board: {{blocked}} of {{total}} tasks blocked, {{done}} done. Blocked tasks lower the score by up to 40, a sprint with nothing done by 10.",
+      "blockedShort": "{{count}} of {{total}} blocked",
+      "onTrackShort": "No task blocked"
+    }
   },
   "companyNew": {
     "title": "Initialize Factory",
@@ -696,7 +706,9 @@
       "updated": "Updated {{time}}",
       "messages_one": "{{count}} message",
       "messages_other": "{{count}} messages",
-      "moved": "\"{{title}}\" moved to {{column}}."
+      "moved": "\"{{title}}\" moved to {{column}}.",
+      "actions": "Actions for {{title}}",
+      "moveTo": "Move to"
     },
     "area": {
       "grader": "Grader area",
@@ -1845,7 +1857,8 @@
       "escalation": "Escalation",
       "retrospective": "Retrospective",
       "proposal": "Procedure"
-    }
+    },
+    "note": "Note"
   },
   "specifications": {
     "title": "Specifications",
@@ -5592,6 +5605,52 @@
         "label": "Danger zone",
         "description": "What happens here cannot be undone. Each action asks you to type the company's name first."
       }
+    }
+  },
+  "dateInput": {
+    "placeholder": "mm/dd/yyyy",
+    "calendar": "Open the calendar",
+    "invalid": "Write a real date, like 11/30/2026.",
+    "outOfRange": "This date is outside the range allowed here."
+  },
+  "machineNames": {
+    "check": {
+      "artifact_nonempty": "Delivery is not empty",
+      "claimed_files_present": "Claimed files exist",
+      "claimed_tests_evidenced": "Claimed tests have evidence",
+      "files_written": "Files written as claimed",
+      "risk_tier": "Risk tier",
+      "tests_run": "Tests run",
+      "tests_removed": "No tests removed",
+      "acceptance_tests": "Acceptance tests",
+      "acceptance_tests_untouched": "Acceptance tests left unchanged",
+      "application_started": "Application starts",
+      "changelog_matches_diff": "Changelog matches the diff",
+      "docs_build": "Documentation builds",
+      "docs_links": "Documentation links resolve",
+      "docs_code_paths": "Documented code paths exist",
+      "docs_snippet_names": "Documented names exist",
+      "file_shrink": "No file cut short",
+      "out_of_scope": "Stays in scope",
+      "protected_paths": "Protected paths untouched",
+      "required_commands": "Required commands pass",
+      "security_probe": "Security probe",
+      "static_checks": "Static checks",
+      "criteria_tests": "Acceptance criteria tested",
+      "dependencies_installed": "Dependencies install",
+      "metric_matches": "Reported metric matches",
+      "metric_threshold": "Metric meets its threshold",
+      "company_standards": "Company standards",
+      "grounded": "Packages exist in their registry",
+      "verifier_error": "Verifier error",
+      "wstg_tests": "Web security tests",
+      "smoke": "Smoke test"
+    },
+    "auditAction": {
+      "agent_run_ingested": "Run recorded",
+      "agent_run_verified": "Run verified",
+      "agent_run_approved": "Run approved",
+      "agent_run_rejected": "Run rejected"
     }
   }
 }

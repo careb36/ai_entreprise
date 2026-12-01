@@ -8,7 +8,10 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BarChart3 } from 'lucide-react'
+import { readHealth } from '../lib/sprintHealth'
 import { EmptyState, Panel } from './ui'
+
+const HEALTH_TEXT = { warn: 'text-warning', accent: 'text-success', neutral: 'text-fg-muted' } as const
 
 interface SprintHealthChartProps {
   total: number
@@ -37,12 +40,10 @@ export function SprintHealthChart({
     }
   }, [total, done, inProgress, blocked])
 
-  const healthColor = useMemo(() => {
-    if (healthScore === null) return 'text-gray-400'
-    if (healthScore >= 80) return 'text-emerald-400'
-    if (healthScore >= 60) return 'text-amber-400'
-    return 'text-red-400'
-  }, [healthScore])
+  // The colour follows what the board shows, never the number alone: a
+  // blocked task keeps the score amber however high it is.
+  const reading = readHealth({ total, done, blocked })
+  const healthColor = healthScore === null ? 'text-fg-muted' : HEALTH_TEXT[reading.tone]
 
   if (total === 0) {
     return (
@@ -134,23 +135,13 @@ export function SprintHealthChart({
 
       {/* Health score indicator */}
       {healthScore !== null && (
-        <div className="space-y-1">
-          <div className="text-meta flex justify-between">
-            <span>{t('dashboard.healthScore', { defaultValue: 'Health Score' })}</span>
-            <span className="tabular-nums">{healthScore}/100</span>
+        <div className="space-y-1 border-t border-border pt-3">
+          <div className="flex flex-wrap justify-between gap-2 text-xs">
+            <span className={`font-medium ${HEALTH_TEXT[reading.tone]}`}>{t(`dashboard.health.${reading.state}`, { count: blocked, total })}</span>
+            <span className="tabular-nums text-fg-muted">{t('dashboard.health.score', { score: healthScore })}</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
-            <div
-              className={`h-full rounded-full transition-all duration-500 motion-reduce:transition-none ${
-                healthScore >= 80
-                  ? 'bg-emerald-500'
-                  : healthScore >= 60
-                    ? 'bg-amber-500'
-                    : 'bg-red-500'
-              }`}
-              style={{ width: `${healthScore}%` }}
-            />
-          </div>
+          {/* The score's inputs, so the number is never read alone. */}
+          <p className="text-xs text-fg-muted">{t('dashboard.health.inputs', { blocked, total, done })}</p>
         </div>
       )}
     </div>

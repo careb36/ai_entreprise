@@ -52,7 +52,7 @@ export function LeftSidebar({
       </div>
 
       {/* Active agents */}
-      <div className="py-2 xl:pb-24 xl:flex-1 xl:min-h-0 xl:overflow-y-auto">
+      <div className="py-2 xl:pb-24 lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
         <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider px-3 mb-1">
           {t('glassroom.agentsTitle', 'Agents')}
         </p>
