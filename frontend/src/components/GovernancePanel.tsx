@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, BookCheck, CheckCircle2, Loader2, PauseOctagon, RefreshCw, ShieldAlert, ShieldCheck, Undo2 } from 'lucide-react'
+import { AlertTriangle, BookCheck, CheckCircle2, PauseOctagon, RefreshCw, ShieldAlert, ShieldCheck, Undo2 } from 'lucide-react'
 import { useAgentRuns, useCurrentRole, useInbox, useReviewerRecord, useSprints, useUpdateBacklogItem } from '../hooks/useQueries'
 import { secondAttempts } from '../lib/learningTrend'
 import { useAppStore } from '../store/useAppStore'
@@ -11,6 +11,7 @@ import { ClientBriefCard, ManagerDecisions, ManagerSuggestion } from './ManagerD
 import { ManagerPolicyPanel } from './ManagerPolicyPanel'
 import { ClientRequestBox } from './ClientRequestBox'
 import { IntakeQueue } from './IntakeQueue'
+import { Badge, Button, ButtonLink, Card, Disclosure, EmptyState, Field, PageHeader, Textarea } from './ui'
 
 // The note written on the task when a person sends it back to work. Not
 // translated: the backend recognises it (services/tasks/board.py SEND_BACK_MARKER)
@@ -28,9 +29,9 @@ const ACCEPT_COMMENT = 'High-risk delivery accepted by a person.'
 function Section({ id, title, count, children }: { id: string; title: string; count: number; children: React.ReactNode }) {
   return (
     <section aria-labelledby={`inbox-${id}`} className="space-y-3">
-      <h2 id={`inbox-${id}`} className="flex items-center gap-2 text-base font-semibold text-white">
+      <h2 id={`inbox-${id}`} className="flex items-center gap-2 text-md font-semibold text-fg">
         {title}
-        {count > 0 && <span className="badge">{count}</span>}
+        {count > 0 && <Badge tone="accent">{count}</Badge>}
       </h2>
       {children}
     </section>
@@ -54,9 +55,9 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
   const pending = update.isPending || accept.isPending
 
   return (
-    <article className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0 space-y-1">
-        <Link to={`/sprints/${task.sprint_id}/tasks/${task.id}`} className="block truncate text-base font-semibold text-gray-200 hover:underline">
+    <Card as="article" className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+      <div className="min-w-0 flex-1 space-y-1">
+        <Link to={`/sprints/${task.sprint_id}/tasks/${task.id}`} className="block truncate text-base font-semibold text-fg hover:text-accent hover:underline">
           {task.title}
         </Link>
         <p className="text-xs text-fg-subtle">
@@ -102,16 +103,14 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
       {canManage && !task.frozen && (
         <div className="flex shrink-0 gap-2 self-start">
           {task.risk_hold && (
-            <button type="button" onClick={acceptDelivery} disabled={pending} className="btn btn-primary btn-sm">
-              {accept.isPending ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+            <Button size="sm" variant="primary" icon={CheckCircle2} loading={accept.isPending} disabled={pending} onClick={acceptDelivery}>
               {t('inbox.accept', { defaultValue: 'Accept' })}
-            </button>
+            </Button>
           )}
           {!asking && (
-            <button type="button" onClick={() => setAsking(true)} disabled={pending} className="btn btn-secondary btn-sm">
-              <Undo2 size={14} />
+            <Button size="sm" icon={Undo2} disabled={pending} onClick={() => setAsking(true)}>
               {t('inbox.sendBack', { defaultValue: 'Send back to work' })}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -120,28 +119,20 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
           className="flex w-full flex-col gap-2 sm:max-w-md"
           onSubmit={(e) => { e.preventDefault(); if (reason.trim()) sendBack() }}
         >
-          <label className="text-xs text-gray-400">
-            {t('inbox.sendBackReason', { defaultValue: 'What should the agent change? It reads this before its next attempt.' })}
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={3}
-              maxLength={1500}
-              className="input mt-1 w-full text-base"
-            />
-          </label>
+          <Field label={t('inbox.sendBackReason', { defaultValue: 'What should the agent change? It reads this before its next attempt.' })}>
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={1500} />
+          </Field>
           <div className="flex gap-2">
-            <button type="submit" disabled={pending || !reason.trim()} className="btn btn-secondary btn-sm">
-              {update.isPending ? <Loader2 size={14} className="animate-spin" /> : <Undo2 size={14} />}
+            <Button type="submit" size="sm" variant="primary" icon={Undo2} loading={update.isPending} disabled={pending || !reason.trim()}>
               {t('inbox.sendBackConfirm', { defaultValue: 'Send back with this reason' })}
-            </button>
-            <button type="button" onClick={() => { setAsking(false); setReason('') }} disabled={pending} className="btn btn-ghost btn-sm">
+            </Button>
+            <Button size="sm" variant="ghost" disabled={pending} onClick={() => { setAsking(false); setReason('') }}>
               {t('common.cancel')}
-            </button>
+            </Button>
           </div>
         </form>
       )}
-    </article>
+    </Card>
   )
 }
 
@@ -149,17 +140,17 @@ function Proposal({ proposal }: { proposal: InboxProposal }) {
   const { t } = useTranslation()
   const role = proposal.role === ALL_ROLES ? t('procedures.everyRole', { defaultValue: 'Every role' }) : proposal.role
   return (
-    <article className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <Card as="article" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="truncate text-base font-semibold text-gray-200">{proposal.title}</p>
+        <p className="truncate text-base font-semibold text-fg">{proposal.title}</p>
         <p className="text-xs text-fg-subtle">
           {t('inbox.proposalMeta', { role, who: proposal.proposed_by, defaultValue: '{{role}} · proposed by {{who}}' })}
         </p>
       </div>
-      <Link to="/company/procedures" className="btn btn-primary btn-sm self-start sm:self-auto">
+      <ButtonLink to="/company/procedures" size="sm" variant="primary" className="self-start sm:self-auto">
         {t('inbox.decide', { defaultValue: 'Decide' })}
-      </Link>
-    </article>
+      </ButtonLink>
+    </Card>
   )
 }
 
@@ -193,28 +184,27 @@ function PendingRuns({ companyId }: { companyId: number }) {
   if (isError) {
     return <div role="alert" className="alert-error flex items-center justify-between gap-3">
       <span>{t('governance.fetchError')}</span>
-      <button onClick={() => refetch()} className="btn-ghost btn-sm"><RefreshCw size={14} />{t('common.refresh')}</button>
+      <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => refetch()}>{t('common.refresh')}</Button>
     </div>
   }
 
   if (runs.length === 0) {
     return <div className="space-y-3">
       {recordLine}
-      <div className="empty-state py-8">
-        <CheckCircle2 size={32} className="mx-auto mb-3 text-status-success" />
-        <p className="font-semibold text-gray-300">{t('governance.noPendingRuns')}</p>
-      </div>
+      <p className="flex items-center gap-1.5 text-base text-fg-muted">
+        <CheckCircle2 size={14} aria-hidden="true" className="text-success" />{t('governance.noPendingRuns')}
+      </p>
     </div>
   }
 
   return (
     <div className="space-y-3">
-      <p className="text-base text-gray-400">{runs.length} {t('governance.pendingRuns')}</p>
+      <p className="text-base text-fg-muted">{runs.length} {t('governance.pendingRuns')}</p>
       {recordLine}
       {runs.map((run: AgentRunListItem) => (
-        <article key={run.id} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card as="article" key={run.id} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-base font-semibold text-gray-200">{run.producer}{run.agent_role ? ` · ${run.agent_role}` : ''}</p>
+            <p className="text-base font-semibold text-fg">{run.producer}{run.agent_role ? ` · ${run.agent_role}` : ''}</p>
             <p className="truncate font-mono text-xs text-fg-subtle">{run.external_ref}</p>
             {/* A suggestion is a claim: the decision is taken on the evidence page. */}
             {run.reviewed_by && (
@@ -225,10 +215,10 @@ function PendingRuns({ companyId }: { companyId: number }) {
               </p>
             )}
           </div>
-          <Link to={`/evidence/${run.id}`} className="btn btn-primary btn-sm self-start sm:self-auto">
+          <ButtonLink to={`/evidence/${run.id}`} size="sm" variant="primary" className="self-start sm:self-auto">
             {t('governance.reviewRun')}
-          </Link>
-        </article>
+          </ButtonLink>
+        </Card>
       ))}
     </div>
   )
@@ -250,23 +240,18 @@ function Inbox({ companyId }: { companyId: number }) {
 
   return (
     <div className="space-y-8">
-      <ClientBriefCard companyId={companyId} />
-      {canManage && <ClientRequestBox companyId={companyId} />}
-      <ManagerDecisions decisions={data?.agent_decisions ?? []} canManage={canManage} />
-      <ManagerPolicyPanel companyId={companyId} canManage={canManage} />
-      <IntakeQueue companyId={companyId} canManage={canManage} />
       {inbox.isError && (
         <div role="alert" className="alert-error flex items-center justify-between gap-3">
           <span>{t('inbox.loadError', { message: errorDetail(inbox.error), defaultValue: 'Could not load what needs you: {{message}}' })}</span>
-          <button onClick={() => inbox.refetch()} className="btn-ghost btn-sm"><RefreshCw size={14} />{t('common.refresh')}</button>
+          <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => inbox.refetch()}>{t('common.refresh')}</Button>
         </div>
       )}
       {(inbox.data?.owner_actions ?? []).length > 0 && (
         <Section id="owner-actions" title={t('ownerActions.inboxTitle')} count={0}>
-          <ul className="space-y-1 text-base text-gray-300">
+          <ul className="space-y-1 text-base text-fg">
             {(inbox.data?.owner_actions ?? []).map(action => (
               <li key={action.name}>
-                <Link to="/company/owner-actions" className="underline">{t(`ownerActions.actions.${action.name}.title`)}</Link>{' '}
+                <Link to="/company/owner-actions" className="text-accent hover:underline">{t(`ownerActions.actions.${action.name}.title`)}</Link>{' '}
                 <span className="text-xs text-fg-subtle">{t('ownerActions.runFromApp')}</span>
               </li>
             ))}
@@ -275,10 +260,10 @@ function Inbox({ companyId }: { companyId: number }) {
       )}
       {(inbox.data?.run_window_waiting ?? []).length > 0 && (
         <Section id="run-window" title={t('runWindow.inboxTitle')} count={0}>
-          <ul className="space-y-1 text-base text-gray-300">
+          <ul className="space-y-1 text-base text-fg">
             {(inbox.data?.run_window_waiting ?? []).map(wait => (
               <li key={wait.sprint_id}>
-                <Link to={`/sprints/${wait.sprint_id}`} className="underline">{wait.sprint_name}</Link>{' '}
+                <Link to={`/sprints/${wait.sprint_id}`} className="text-accent hover:underline">{wait.sprint_name}</Link>{' '}
                 {t('runWindow.waiting', { time: new Date(wait.until).toLocaleString(i18n.language, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })}
               </li>
             ))}
@@ -327,6 +312,15 @@ function Inbox({ companyId }: { companyId: number }) {
       <Section id="runs" title={t('inbox.runsTitle', { defaultValue: 'Runs awaiting a decision' })} count={inbox.data?.pending_runs ?? 0}>
         <PendingRuns companyId={companyId} />
       </Section>
+      <ManagerDecisions decisions={data?.agent_decisions ?? []} canManage={canManage} />
+      <IntakeQueue companyId={companyId} canManage={canManage} />
+      <ClientBriefCard companyId={companyId} />
+      {canManage && <ClientRequestBox companyId={companyId} />}
+      {/* Configuration, not work: closed until wanted (it moves to Settings in a later phase). */}
+      <Disclosure icon={ShieldCheck} summary={t('manager.policy.title', { defaultValue: 'What the Manager agent may decide alone' })}
+        description={t('governance.policySummary')}>
+        <ManagerPolicyPanel companyId={companyId} canManage={canManage} embedded />
+      </Disclosure>
     </div>
   )
 }
@@ -337,15 +331,10 @@ export const GovernancePanel: React.FC = () => {
 
   return (
     <div>
-      <div className="mb-1 flex items-center gap-2">
-        <ShieldCheck className="text-brand-400" size={22} />
-        <h1 className="text-lg font-bold text-white">{t('nav.review', { defaultValue: 'Review' })}</h1>
-      </div>
-      <p className="mb-6 text-base text-gray-400">
-        {t('inbox.subtitle', { defaultValue: 'What the company needs you for. The agents do the rest.' })}
-      </p>
+      <PageHeader title={t('nav.review', { defaultValue: 'Review' })}
+        subtitle={t('inbox.subtitle', { defaultValue: 'What the company needs you for. The agents do the rest.' })} />
       {companyId === null
-        ? <div className="empty-state py-12"><AlertTriangle size={32} className="mx-auto mb-3 text-fg-subtle" /><p className="text-gray-400">{t('evidence.selectCompany')}</p></div>
+        ? <EmptyState icon={AlertTriangle} dashed title={t('evidence.selectCompany')} />
         : <Inbox companyId={companyId} />}
     </div>
   )

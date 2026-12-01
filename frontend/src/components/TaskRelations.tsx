@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CircleCheck, CircleDashed, Link2, RefreshCw } from 'lucide-react'
+import { CircleCheck, CircleDashed, Link2, Plus, RefreshCw } from 'lucide-react'
 import {
   useAddTaskRelation, useConfirmTaskRelation, useRejectTaskRelation, useRemoveTaskRelation, useTaskRelations,
 } from '../hooks/useTaskRelations'
 import { useCurrentRole } from '../hooks/useQueries'
 import { TASK_RELATION_NAMES, errorDetail, type TaskRelation, type TaskRelationName } from '../services/api'
 import { SkeletonBlock } from './Skeleton'
-import { Panel, StatusBadge } from './ui'
+import { Disclosure, Panel, StatusBadge } from './ui'
 
 /**
  * A task's typed relations to other tasks, across sprints (issue #533): each
@@ -47,7 +47,12 @@ export function TaskRelations({ taskId }: { taskId: number }) {
           {rows.map(row => <RelationItem key={row.id} relation={row} canManage={canManage} />)}
         </ul>
       )}
-      {canManage && <AddRelationForm taskId={taskId} />}
+      {/* Closed until wanted, so the relations read first (Atlassian's progressive disclosure). */}
+      {canManage && (
+        <Disclosure variant="inline" icon={Plus} summary={t('taskRelations.addTitle')} className="border-t border-border px-3 py-2.5">
+          <AddRelationForm taskId={taskId} />
+        </Disclosure>
+      )}
     </Panel>
   )
 }
@@ -126,7 +131,7 @@ function AddRelationForm({ taskId }: { taskId: number }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-2 border-t border-surface-700 px-3 py-2.5" aria-label={t('taskRelations.addTitle')}>
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label={t('taskRelations.addTitle')}>
       <label className="text-xs text-gray-400">
         <span className="input-label">{t('taskRelations.relationLabel')}</span>
         <select value={relation} onChange={e => setRelation(e.target.value as TaskRelationName)} className="select control-sm w-auto pr-7">

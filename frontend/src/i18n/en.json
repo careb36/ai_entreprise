@@ -198,7 +198,8 @@
       "error": "Error",
       "waiting": "Waiting",
       "idle": "Idle"
-    }
+    },
+    "sprintNotRunning": "The sprint is not running"
   },
   "companyNew": {
     "title": "Initialize Factory",
@@ -1041,7 +1042,8 @@
     "dayTokens": "{{date}}: {{tokens}} tokens",
     "quotaUnits": "Business units",
     "quotaUnitCount_one": "{{count}} business unit",
-    "quotaUnitCount_other": "{{count}} business units"
+    "quotaUnitCount_other": "{{count}} business units",
+    "policySummary": "The Manager agent's policy: which decisions it takes on its own. Every rule is off until you tick it."
   },
   "evidence": {
     "title": "Evidence",
@@ -1139,7 +1141,9 @@
       "all": "All"
     },
     "claimedHint": "What the producer reported about its own run: a claim, not a check.",
-    "observedHint": "What the Verifier observed itself, from what the run delivered."
+    "observedHint": "What the Verifier observed itself, from what the run delivered.",
+    "chooseDecision": "Choose a decision…",
+    "decisionRequired": "Choose whether you approve or reject this run."
   },
   "analytics": {
     "title": "Analytics",
@@ -1548,7 +1552,9 @@
     "ofTotal": "{{done}} of {{total}}",
     "secondAttemptsSplit": "With the ScrumMaster's brief: {{briefedDone}} of {{briefed}} · without: {{unbriefedDone}} of {{unbriefed}}",
     "architectAdviceTitle": "Tasks done with the Architect's brief",
-    "architectAdviceSplit": "{{rework}} rework requests per task after the brief · without one: {{done}} of {{total}} done, {{reworkOther}} per task"
+    "architectAdviceSplit": "{{rework}} rework requests per task after the brief · without one: {{done}} of {{total}} done, {{reworkOther}} per task",
+    "analyticsTitle": "How the company is learning",
+    "analyticsHint": "Second attempts, the model per difficulty, the quality gate's refutations, missing modules, conflicts and the Manager agent's record."
   },
   "projectFolder": {
     "label": "Project folder",
@@ -4433,7 +4439,9 @@
     "viewName": "View name",
     "save": "Save view",
     "saved": "View \"{{name}}\" saved.",
-    "loading": "Loading tasks…"
+    "loading": "Loading tasks…",
+    "saveAs": "Save as a view",
+    "saveAsHint": "Keep these conditions and this layout under a name, for you or the whole company."
   },
   "integrationReview": {
     "title": "A person's review of this integration",

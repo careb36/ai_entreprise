@@ -54,6 +54,8 @@ describe('RunSecretsPanel', () => {
     const fetch = routed()
     vi.stubGlobal('fetch', fetch)
     renderAs('Manager')
+    // The form is closed until wanted.
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a run secret' }))
     const value = await screen.findByLabelText('Value')
     expect(value).toHaveAttribute('type', 'password')
     expect(value).toHaveAttribute('autocomplete', 'new-password')
@@ -70,6 +72,7 @@ describe('RunSecretsPanel', () => {
     const fetch = routed()
     vi.stubGlobal('fetch', fetch)
     renderAs('Owner')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a run secret' }))
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: '9-bad' } })
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'x' } })
     expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true')

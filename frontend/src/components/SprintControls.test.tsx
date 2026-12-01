@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SprintControls, SprintStatusBanner, StartChoice } from './SprintControls'
+import { AutonomyControl, SprintControls, SprintStatusBanner, StartChoice } from './SprintControls'
 import { queryClient } from '../lib/queryClient'
 import { workControlApi, type SprintState } from '../services/workControl'
 import { api } from '../services/api'
@@ -98,16 +98,21 @@ describe('sprint work controls', () => {
 
   it('lets a Manager change the autonomy level and a Viewer only read it', async () => {
     const set = vi.spyOn(workControlApi, 'setAutonomy').mockResolvedValue({ company_id: 1, autonomy_level: 1 })
-    const { unmount } = wrap(<SprintControls sprint={sprint} />)
-    const select = await screen.findByRole('combobox')
+    const { unmount } = wrap(<AutonomyControl companyId={1} canManage />)
+    const select = await screen.findByRole('combobox', { name: 'Autonomy' })
     expect(select).toHaveValue('2')
     fireEvent.change(select, { target: { value: '1' } })
     await waitFor(() => expect(set).toHaveBeenCalledWith(1, 1))
     unmount()
     queryClient.clear()
-    asRole('Viewer')
+    wrap(<AutonomyControl companyId={1} canManage={false} />)
+    expect(await screen.findByRole('combobox', { name: 'Autonomy' })).toBeDisabled()
+  })
+
+  it('sets the autonomy level once, in the page header, not again beside the board', async () => {
     wrap(<SprintControls sprint={sprint} />)
-    expect(await screen.findByRole('combobox')).toBeDisabled()
+    expect(await screen.findByRole('checkbox', { name: 'Git branch per task' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Autonomy' })).not.toBeInTheDocument()
   })
 
   it('lets a Manager put each task on its own Git branch', async () => {

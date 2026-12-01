@@ -4,7 +4,7 @@ import { KeyRound, Plus, Trash2 } from 'lucide-react'
 import { useCurrentRole } from '../hooks/useQueries'
 import { errorDetail } from '../services/api'
 import { RUN_SECRET_NAME, useAddRunSecret, useDeleteRunSecret, useRunSecrets, type RunSecret } from '../services/runSecrets'
-import { CountPill, FormActions, LoadError, LoadingRows, Panel, SavedNote, Spinner } from './ui'
+import { CountPill, Disclosure, FormActions, LoadError, LoadingRows, Panel, SavedNote, Spinner } from './ui'
 
 /**
  * A task's run secrets (issue #357): the names every member sees, and for a
@@ -36,7 +36,11 @@ export function RunSecretsPanel({ companyId, taskId }: { companyId: number; task
           {rows.map(secret => <SecretRow key={secret.id} secret={secret} companyId={companyId} canManage={canManage} />)}
         </ul>
       )}
-      {canManage && <AddSecretForm companyId={companyId} taskId={taskId} />}
+      {canManage && (
+        <Disclosure variant="inline" icon={Plus} summary={t('runSecrets.addTitle')} className="border-t border-border px-3 py-2.5">
+          <AddSecretForm companyId={companyId} taskId={taskId} />
+        </Disclosure>
+      )}
     </Panel>
   )
 }
@@ -96,7 +100,7 @@ function AddSecretForm({ companyId, taskId }: { companyId: number; taskId: numbe
   }
 
   return (
-    <form className="space-y-3 border-t border-surface-700 p-3" aria-label={t('runSecrets.addTitle')}
+    <form className="space-y-3" aria-label={t('runSecrets.addTitle')}
       onSubmit={event => { event.preventDefault(); submit() }}>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>

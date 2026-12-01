@@ -108,6 +108,8 @@ describe('TaskRelations', () => {
     renderRelations('Manager')
 
     await screen.findByText('No related tasks.')
+    expect(screen.queryByRole('form', { name: 'Relate to another task' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Relate to another task' }))
     const form = screen.getByRole('form', { name: 'Relate to another task' })
     const submit = within(form).getByRole('button', { name: 'Add relation' })
     expect(submit).toBeDisabled()

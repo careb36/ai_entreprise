@@ -4,7 +4,8 @@
  * - `SprintStatusBanner` (every tab): a planned sprint offers Start, a paused
  *   one says why (a person, or a provider without credit) and offers Resume.
  * - `SprintControls` (Board tab): dispatch pending tasks, pause, stop for good,
- *   and the company's autonomy level.
+ *   and a Git branch per task.
+ * - `AutonomyControl` (the sprint page's header): the company's autonomy level.
  * - `StartChoice` (New company wizard): start Sprint 0 now or leave it planned.
  */
 import React from 'react'
@@ -14,6 +15,7 @@ import { useCurrentRole, useDispatchSprint, usePauseSprint, useResumeSprint } fr
 import { useToast } from '../store/toastStore'
 import { errorDetail } from '../services/api'
 import { type SprintState, useAutonomy, useGitWorkflow, useSetAutonomy, useSetGitWorkflow, useStartSprint, useStopSprint } from '../services/workControl'
+import { Button, Checkbox, Field, Select } from './ui'
 
 const AUTONOMY_LEVELS = [1, 2, 3] as const
 
@@ -91,19 +93,17 @@ export function AutonomyControl({ companyId, canManage }: { companyId: number; c
   const level = autonomy.data?.autonomy_level
   if (level === undefined) return null
   return (
-    <label className="flex items-center gap-1.5 text-xs text-gray-400"
-      title={t(`workControl.autonomyHint.${level}`, { defaultValue: '' })}>
-      {t('workControl.autonomy', { defaultValue: 'Autonomy' })}
-      <select value={level} disabled={!canManage || setAutonomy.isPending}
+    <Field inline label={t('workControl.autonomy', { defaultValue: 'Autonomy' })}>
+      <Select size="sm" value={level} disabled={!canManage || setAutonomy.isPending} className="w-auto"
+        title={t(`workControl.autonomyHint.${level}`, { defaultValue: '' })}
         onChange={event => setAutonomy.mutate(Number(event.target.value), {
           onSuccess: () => toast.success(t('workControl.autonomySaved', { defaultValue: 'Autonomy level saved' })),
-        })}
-        className="rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-xs text-gray-200">
+        })}>
         {AUTONOMY_LEVELS.map(value => (
           <option key={value} value={value}>{t(`workControl.autonomyLevel.${value}`, { defaultValue: String(value) })}</option>
         ))}
-      </select>
-    </label>
+      </Select>
+    </Field>
   )
 }
 
@@ -115,15 +115,16 @@ function GitWorkflowControl({ companyId, canManage }: { companyId: number; canMa
   if (git.isError) return <span className="text-xs text-red-400" title={String(git.error)}>{t('workControl.gitError', { defaultValue: 'Git settings unavailable' })}</span>
   if (!git.data) return null
   return (
-    <label className="flex items-center gap-1.5 text-xs text-gray-400" title={t('workControl.gitHint')}>
-      <input type="checkbox" checked={git.data.git_workflow} disabled={!canManage || setGit.isPending}
-        onChange={event => setGit.mutate({ git_workflow: event.target.checked, git_base_branch: git.data?.git_base_branch ?? null })} />
-      {t('workControl.git')}
-    </label>
+    <Checkbox label={t('workControl.git')} title={t('workControl.gitHint')} className="items-center"
+      checked={git.data.git_workflow} disabled={!canManage || setGit.isPending}
+      onChange={event => setGit.mutate({ git_workflow: event.target.checked, git_base_branch: git.data?.git_base_branch ?? null })} />
   )
 }
 
-/** Board-tab controls: dispatch pending tasks, pause, stop, autonomy, Git branches. */
+/**
+ * Board-tab controls: dispatch pending tasks, pause, stop, Git branches. The
+ * autonomy level is set once, in the sprint page's header (AutonomyControl).
+ */
 export function SprintControls({ sprint }: { sprint: SprintState }) {
   const { t } = useTranslation()
   const toast = useToast()
@@ -155,28 +156,22 @@ export function SprintControls({ sprint }: { sprint: SprintState }) {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex flex-wrap items-center justify-end gap-1">
-        <AutonomyControl companyId={sprint.company_id} canManage={canManage} />
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <GitWorkflowControl companyId={sprint.company_id} canManage={canManage} />
-        <button type="button" disabled={busy || !running} onClick={dispatch}
-          title={running ? undefined : t('workspace.dispatchPausedHint', { defaultValue: 'Resume the sprint to dispatch tasks' })}
-          className="btn-ghost btn-sm flex items-center gap-1.5 text-brand-300">
-          {dispatchMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+        <Button size="sm" variant="ghost" icon={Send} loading={dispatchMutation.isPending} disabled={busy || !running} onClick={dispatch}
+          title={running ? undefined : t('workspace.dispatchPausedHint', { defaultValue: 'Resume the sprint to dispatch tasks' })}>
           {t('workspace.dispatchSprint', { defaultValue: 'Dispatch pending' })}
-        </button>
+        </Button>
         {running && (
-          <button type="button" disabled={busy} onClick={pause}
-            className="btn-ghost btn-sm flex items-center gap-1.5 text-yellow-400">
-            {pauseMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <Pause size={13} />}
+          <Button size="sm" variant="ghost" icon={Pause} loading={pauseMutation.isPending} disabled={busy} onClick={pause}>
             {t('workspace.pauseSprint', { defaultValue: 'Pause' })}
-          </button>
+          </Button>
         )}
         {!finished && (
-          <button type="button" disabled={busy} onClick={stop}
-            className="btn-ghost btn-sm flex items-center gap-1.5 text-red-400">
-            {stopMutation.isPending ? <Loader2 size={13} className="animate-spin" /> : <Square size={13} />}
+          <Button size="sm" variant="ghost" icon={Square} loading={stopMutation.isPending} disabled={busy} onClick={stop}
+            className="text-danger hover:text-danger">
             {t('workControl.stop', { defaultValue: 'Stop' })}
-          </button>
+          </Button>
         )}
       </div>
       <Failure failed={failed} />

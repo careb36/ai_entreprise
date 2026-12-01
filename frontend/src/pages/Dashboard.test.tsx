@@ -170,6 +170,23 @@ describe('Dashboard Spanish localization', () => {
     expect(screen.queryByRole('link', { name: 'Vista en vivo' })).not.toBeInTheDocument()
   })
 
+  it('shows no agent at work on a sprint that is not running, whatever the stream said', () => {
+    vi.mocked(useSprintBoard).mockReturnValue({
+      data: { sprint: { sprint_name: 'Closed sprint', status: 'completed', scope_size: 'S' }, columns: { done: [{}] }, total: 1 },
+      isLoading: false,
+    } as never)
+    vi.mocked(useAnalyticsSummary).mockReturnValue({ data: { health_score: 90 } } as never)
+    useAgentStore.setState({
+      isConnected: true,
+      agentStates: { Developer: { role: 'Developer', fsmState: 'active', currentActivity: '', color: '', lastSeen: '' } },
+    })
+    renderDashboard(9)
+
+    expect(screen.getByText('El sprint no está en marcha')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Trabajando' })).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Sin actividad' })).toBeInTheDocument()
+  })
+
   it.each([
     ['active', 'Activo', 'M', 'Mediano'],
     ['completed', 'Completado', 'L', 'Grande'],

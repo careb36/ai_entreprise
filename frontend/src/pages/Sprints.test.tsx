@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -91,6 +91,7 @@ describe('Sprints list', () => {
       specs: [], prompt_sections: null, humaneval: null, swebench: null, edit_formats: null,
     }] })
     renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /How the company is learning/ }))
     expect(await screen.findByText('Bench reference: 0.25')).toBeInTheDocument()
     expect(screen.getByText('Bench reference: 50%')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'See the bench' })[0]).toHaveAttribute('href', '/bench')
@@ -146,6 +147,7 @@ describe('Sprints list', () => {
       flagged_rules: ['accept_delivery'],
     })
     renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /How the company is learning/ }))
     const card = await screen.findByRole('region', { name: "The Manager agent's record" })
     expect(record).toHaveBeenCalledWith(42)
     expect(within(card).getByText('accept_delivery')).toBeInTheDocument()
@@ -153,10 +155,21 @@ describe('Sprints list', () => {
     expect(card).toHaveTextContent('Flagged, not applied: accept_delivery')
   })
 
+  it('lists the sprints first and keeps the analytics closed below them', async () => {
+    vi.spyOn(api, 'listSprints').mockResolvedValue(sprints)
+    renderPage()
+    const list = await screen.findByRole('list', { name: 'Sprints' })
+    const analytics = screen.getByRole('button', { name: /How the company is learning/ })
+    expect(analytics).toHaveAttribute('aria-expanded', 'false')
+    expect(list.compareDocumentPosition(analytics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Is the company learning?' })).not.toBeInTheDocument()
+  })
+
   it('shows no record while the Manager agent has decided nothing', async () => {
     vi.spyOn(api, 'listSprints').mockResolvedValue(sprints)
     renderPage()
     await screen.findByRole('list', { name: 'Sprints' })
+    fireEvent.click(await screen.findByRole('button', { name: /How the company is learning/ }))
     expect(screen.queryByRole('region', { name: "The Manager agent's record" })).not.toBeInTheDocument()
   })
 })

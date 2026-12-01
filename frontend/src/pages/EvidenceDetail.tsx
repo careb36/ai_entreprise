@@ -68,7 +68,9 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
   const verifyMutation = useVerifyAgentRun(companyId, runId)
   const approveMutation = useApproveAgentRun(companyId, runId)
   const [approverName, setApproverName] = useState('')
-  const [decision, setDecision] = useState<'approved' | 'rejected'>('approved')
+  // No default: in a product that verifies work, a person chooses the verdict
+  // they record; a preselected "Approved" would be one click from a rubber stamp.
+  const [decision, setDecision] = useState<'' | 'approved' | 'rejected'>('')
   const [feedback, setFeedback] = useState('')
   const [category, setCategory] = useState('')
   const [formError, setFormError] = useState('')
@@ -84,6 +86,10 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
 
   function submitApproval(event: React.FormEvent) {
     event.preventDefault()
+    if (decision === '') {
+      setFormError(t('evidence.decisionRequired'))
+      return
+    }
     if (decision === 'rejected' && !feedback.trim()) {
       setFormError(t('evidence.feedbackRequired'))
       return
@@ -295,12 +301,13 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
                 className="input mt-1 w-full"
                 value={decision}
                 onChange={event => {
-                  const nextDecision = event.target.value as 'approved' | 'rejected'
+                  const nextDecision = event.target.value as '' | 'approved' | 'rejected'
                   setDecision(nextDecision)
                   if (nextDecision === 'approved') setCategory('')
                   setFormError('')
                 }}
               >
+                <option value="" disabled>{t('evidence.chooseDecision')}</option>
                 <option value="approved">{t('evidence.approval.approved')}</option>
                 <option value="rejected">{t('evidence.approval.rejected')}</option>
               </select>

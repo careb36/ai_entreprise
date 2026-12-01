@@ -248,7 +248,10 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
   const healthScore    = analytics?.health_score ?? null
   const needsSplit     = sprint?.status === 'needs_split'
 
-  const activeAgentCount  = Object.values(agentStates).filter(a => a.fsmState === 'active').length
+  // An agent works only while its sprint runs (docs/contexts/frontend.md, the
+  // "working" status): a stream event of a closed sprint never shows as work.
+  const running           = sprint?.status === 'active' || sprint?.status === 'needs_split'
+  const activeAgentCount  = running ? Object.values(agentStates).filter(a => a.fsmState === 'active').length : 0
   const visibleAgents     = Object.entries(agentStates)
   const hasAgents         = visibleAgents.length > 0
 
@@ -308,7 +311,9 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
           icon={Bot}
           label={t('dashboard.agentsWorking', { defaultValue: 'Agents Working' })}
           value={activeAgentCount}
-          sub={isSSEConnected ? t('dashboard.streamConnected', { defaultValue: 'Live stream connected' }) : t('dashboard.disconnected', { defaultValue: 'Disconnected' })}
+          sub={!running
+            ? t('dashboard.sprintNotRunning', { defaultValue: 'The sprint is not running' })
+            : isSSEConnected ? t('dashboard.streamConnected', { defaultValue: 'Live stream connected' }) : t('dashboard.disconnected', { defaultValue: 'Disconnected' })}
           accent={activeAgentCount > 0}
         />
         <KpiCard
@@ -374,7 +379,7 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
                   <AgentRow
                     key={role}
                     role={role}
-                    fsmState={state.fsmState}
+                    fsmState={running || state.fsmState !== 'active' ? state.fsmState : 'idle'}
                     activity={state.currentActivity}
                   />
                 ))}

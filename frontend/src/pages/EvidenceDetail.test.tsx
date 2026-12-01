@@ -210,8 +210,15 @@ describe('Evidence detail', () => {
     expect(aside).toHaveTextContent('Rejected · Quality')
     expect(aside).toHaveTextContent('The artifact is empty while the claims name a file.')
     expect(aside).toHaveTextContent('never a decision: the review below is yours')
-    // The form starts from the person's own default, not from the suggestion.
-    expect(screen.getByRole('combobox', { name: /Decision/ })).toHaveValue('approved')
+    // The form starts with no decision at all: neither the suggestion nor a default.
+    expect(screen.getByRole('combobox', { name: /Decision/ })).toHaveValue('')
+  })
+
+  it('records no review until the person chooses a decision', () => {
+    setup()
+    fireEvent.change(screen.getByLabelText(i18n.t('evidence.approverName')), { target: { value: 'Ada' } })
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('evidence.submitReview') }))
+    expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('evidence.decisionRequired'))
   })
 
   it('says when the Reviewer agent could not suggest, and shows nothing before it looked', () => {

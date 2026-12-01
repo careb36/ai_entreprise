@@ -73,6 +73,9 @@ describe('SprintTaskViews', () => {
     await screen.findByRole('option', { name: 'Refuted · Company · locked' })
     fireEvent.change(screen.getByRole('combobox', { name: 'Saved view' }), { target: { value: '4' } })
     await waitFor(() => expect(fetch.mock.calls.some(([u]) => String(u).includes('refuted'))).toBe(true))
+    // Saving is behind a disclosure, closed until wanted.
+    expect(screen.queryByRole('textbox', { name: 'View name' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Save as a view/ }))
     expect(screen.getByRole('option', { name: 'Company' })).toBeDisabled()
 
     fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), { target: { value: 'Mine' } })
