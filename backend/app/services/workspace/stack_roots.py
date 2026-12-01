@@ -47,6 +47,13 @@ FOLDER_FIELDS = ("stack", *FOLDER_COMMANDS)
 MAX_DEPTH = 2
 MAX_FOLDERS = 20
 MAX_EVERY_DELIVERY = 10
+# ``every_delivery`` is read for one more release, then removed (issue #700,
+# decision 6): its commands become ``command`` standards.
+EVERY_DELIVERY_DEPRECATION = (
+    "every_delivery is deprecated and is removed in the next release: its "
+    "commands move into command standards in .fabrique/standards.toml (the "
+    "migration writes them as a draft for an Owner to activate)"
+)
 MAX_AUTOFIX = 5
 MAX_AUTOFIX_FILES = 20
 # Folders never searched for a project: dependencies, build output, caches,

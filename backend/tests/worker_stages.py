@@ -27,6 +27,7 @@ from services.loop.worker import (
     record,
     review,
     review_hold,
+    standards_round,
     task_run,
 )
 
@@ -45,6 +46,7 @@ STAGES = (
     review_hold,
     intake,
     task_run,
+    standards_round,
 )
 
 

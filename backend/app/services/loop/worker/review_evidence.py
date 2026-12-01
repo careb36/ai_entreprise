@@ -23,7 +23,7 @@ from typing import Any
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from sqlmodel import Session, select
 
-from services.evidence import changelog_diff
+from services.evidence import changelog_diff, company_standards_verdict
 
 OBSERVATION_CHARS = 300
 # Shown first and at length, so neither the count nor the cut hides them: a
@@ -31,6 +31,7 @@ OBSERVATION_CHARS = 300
 FIRST_CHECKS = {changelog_diff.CHECK_NAME: 2000}
 TAIL_CHARS = 1500
 MAX_CHECKS = 20
+STANDARDS_CHECK = company_standards_verdict.CHECK_NAME
 
 HEADER = "--- WHAT THE PLATFORM OBSERVED (the Verifier's checks, not a claim) ---"
 NOTE = (
@@ -82,6 +83,7 @@ def render(verdict: str | None, checks: list[Any], evidence: dict[str, Any]) -> 
         )
     if len(rows) > MAX_CHECKS:
         lines.append(f"- … and {len(rows) - MAX_CHECKS} more")
+    lines += standard_findings(rows)
     run = evidence.get("test_run") or {}
     if run.get("command"):
         lines.append(
@@ -101,6 +103,44 @@ def render(verdict: str | None, checks: list[Any], evidence: dict[str, Any]) -> 
         )
     lines += ["", NOTE, "--- END OF OBSERVATIONS ---"]
     return "\n".join(lines)
+
+
+def _where(observation: dict[str, Any]) -> str:
+    """Where a finding is, from the platform's observation (three places)."""
+    if observation.get("matches"):
+        return ", ".join(
+            f"{m.get('path')}:{m.get('line')}" for m in observation["matches"][:3]
+        )
+    if observation.get("over"):
+        return ", ".join(
+            f"{o.get('path')} has {o.get('lines')} lines"
+            for o in observation["over"][:3]
+        )
+    if observation.get("missing") is not None:
+        return "changed without " + ", ".join(observation["missing"][:3])
+    return ", ".join(str(p) for p in (observation.get("paths") or [])[:3])
+
+
+def standard_findings(rows: list[dict[str, Any]]) -> list[str]:
+    """Each company standard finding of the delivery, one line each (issue
+    #700, decision 10): it does not refute the delivery, so the reviewer
+    sees it here, as the Verifier recorded it."""
+    check = next((c for c in rows if c.get("name") == STANDARDS_CHECK), None)
+    entries = [
+        e
+        for e in (check or {}).get("entries") or []
+        if isinstance(e, dict)
+        and e.get("severity") == "finding"
+        and e.get("outcome") == "fail"
+        and not e.get("excepted")
+    ]
+    if not entries:
+        return []
+    lines = ["Company standard findings (they do not refute; review each):"]
+    for entry in entries[:MAX_CHECKS]:
+        where = _where(entry.get("observation") or {})
+        lines.append(f"- {entry.get('id')}" + (f": {where}" if where else ""))
+    return lines
 
 
 def section(session: Session, company_id: int, item_id: int) -> str:

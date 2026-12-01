@@ -127,10 +127,18 @@ export interface SprintSummary {
   /** Tasks blocked on the board, and rework requests over the sprint: the numbers procedures are judged by. */
   blocked: number
   rework: number
+  /** Company standard findings the Verifier recorded, per delivery: their own number, never folded into rework (issue #700). */
+  standard_findings?: StandardFindings
   /** Tasks carried over from an earlier sprint, how many got done, and the same for those the ScrumMaster briefed. */
   second_attempts: SecondAttempts
   /** Tasks the Architect briefed and tasks it did not: how many got done and how many rework requests each drew; a briefed task's rework counts from its first brief on. */
   architect_advice: AdviceTally
+}
+
+export interface StandardFindings {
+  deliveries: number
+  findings: number
+  per_delivery: number
 }
 
 export interface AdviceGroup {

@@ -6,6 +6,7 @@ import { ALL_ROLES, ApiError, errorDetail, type Procedure, type ProcedureMetrics
 import type { Standard } from '../services/standards'
 import { CountPill, LoadError, LoadingLine, PageHeader, Panel, Spinner, StatusBadge, type StatusTone } from '../components/ui'
 import { useAppStore } from '../store/useAppStore'
+import { CompanyStandardsPanel } from '../components/CompanyStandardsPanel'
 
 /** What the board's numbers decided, as an icon and a word: never the colour alone. */
 const RESULT_LOOK: Record<string, { icon: LucideIcon; tone: StatusTone }> = {
@@ -64,6 +65,7 @@ export default function Procedures() {
             empty={t('procedures.noHistory', { defaultValue: 'Nothing retired or rejected yet.' })} items={history}
             render={p => <ProcedureRow key={p.id} procedure={p} actions={[]} />} />
           <Standards />
+          {companyId !== null && <CompanyStandardsPanel companyId={companyId} role={role} />}
         </>
       )}
     </div>

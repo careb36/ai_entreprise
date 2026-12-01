@@ -303,7 +303,9 @@ async def _on_delivery_result(nats_client: NATSClient, data: dict[str, Any]) -> 
         await asyncio.to_thread(
             folder_baseline.observe, engine, company_id, item_id, evidence
         )
-        await _run_delivery_tests(nats_client, {"id": sprint_id}, evidence, engine)
+        await _run_delivery_tests(
+            nats_client, {"id": sprint_id, "item_id": item_id}, evidence, engine
+        )
     else:
         _record_tests_not_run(evidence, written)
     await company_standards_delivery.observe(
@@ -488,7 +490,9 @@ async def _deliver_artifacts(
                 item["id"],
                 evidence,
             )
-            await _run_delivery_tests(nats_client, sprint, evidence, engine)
+            await _run_delivery_tests(
+                nats_client, {**sprint, "item_id": item["id"]}, evidence, engine
+            )
         else:
             _record_tests_not_run(evidence, written)
         # The task's pinned company standards: guards, bytes, commands (#700).

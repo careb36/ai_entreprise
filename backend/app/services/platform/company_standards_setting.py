@@ -20,6 +20,15 @@
   refusal names the sandbox it saw (fail closed: OWASP ASVS 4.0.3 V1.4).
 - ``deactivate`` leaves the catalogue alone in force; ``reject`` closes a
   draft. Each is audited with the account, both versions and both sha256.
+- A draft's ``origin`` says who wrote it: a Manager's ``import``, the
+  ScrumMaster's ``agent`` proposal, the platform's ``revert`` of a flagged
+  version (``company_standards_proposals``), or the ``every_delivery``
+  migration. An agent's or the platform's draft has no person as its
+  importer, so any Owner may activate it; a migration a person asked for
+  counts as that person's import for four-eyes. Only an Owner activates. Activating a ``revert`` ends the
+  version it undoes as ``reverted`` and is audited as
+  ``company_standards_reverted`` with the baseline and the measurement
+  (§12 decision 2: never reverted without a recorded human decision).
 
 The catalogue is never touched here: a company only adds (§12 decision 1).
 """
@@ -29,7 +38,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from models import CompanyStandardSet, User
+from models import CompanyStandardSet, Sprint, User
+from sqlalchemy.orm import object_session
 from sqlmodel import Session, func, select
 
 from services.contracts import company_standards as schema
@@ -38,6 +48,11 @@ from services.platform import sso_group_approvals as owners
 from services.platform.agent_service import AgentService
 
 ISOLATED = ("container", "bwrap")
+# Who wrote a draft: a Manager's import, the ScrumMaster's proposal, the
+# platform's revert of a flagged version, the every-delivery migration.
+ORIGINS = ("import", "agent", "revert", "every_delivery")
+# An account that is not a person: never the importer four-eyes compares.
+MACHINE = ("agent:", "platform:")
 REASON_RANGE = (10, 500)
 STATUSES = ("draft", "active", "superseded", "reverted", "rejected")
 
@@ -63,7 +78,7 @@ def audit(
         session=session,
         company_id=company_id,
         interaction_id=f"company:{company_id}:standards",
-        agent_id=by if by.startswith("agent:") else f"human:{by}",
+        agent_id=by if by.startswith(MACHINE) else f"human:{by}",
         action=action,
         details={"company_id": str(company_id)},
         result=result,
@@ -146,8 +161,17 @@ def create_draft(
     by: str,
     user_id: int | None,
     proposed_by: str | None = None,
+    origin: str = "import",
+    source_path: str | None = None,
+    origin_evidence: dict[str, Any] | None = None,
+    origin_claim: str | None = None,
+    reverts_id: int | None = None,
 ) -> CompanyStandardSet:
-    """Store a draft; the sha256 is computed here over *raw*, never received."""
+    """Store a draft; the sha256 is computed here over *raw*, never received.
+    *origin* says who wrote it (``ORIGINS``); *origin_evidence* is what the
+    platform recorded, *origin_claim* an agent's own words, kept apart."""
+    if origin not in ORIGINS:
+        raise ValueError(f"unknown origin {origin!r}")
     last = session.exec(
         select(func.max(CompanyStandardSet.version)).where(
             CompanyStandardSet.company_id == company_id
@@ -157,7 +181,7 @@ def create_draft(
         company_id=company_id,
         version=int(last or 0) + 1,
         status="draft",
-        source_path=schema.PATH,
+        source_path=source_path or schema.PATH,
         source_commit=source_commit,
         source_base=source_base,
         sha256=schema.sha256_hex(raw),
@@ -169,8 +193,12 @@ def create_draft(
         dry_run=dry_run,
         sandbox_seen=sandbox_seen or None,
         proposed_by=proposed_by or by,
-        imported_by=None if by.startswith("agent:") else by,
+        imported_by=None if by.startswith(MACHINE) else by,
         imported_by_user_id=user_id,
+        origin=origin,
+        origin_evidence=origin_evidence,
+        origin_claim=origin_claim,
+        reverts_id=reverts_id,
     )
     session.add(row)
     session.flush()
@@ -186,6 +214,8 @@ def create_draft(
         standards=len(parsed.get("standards") or []),
         refusals=len(refusals_of(row)),
         proposed_by=row.proposed_by,
+        origin=origin,
+        reverts=reverts_id,
         fails_on_source=(dry_run or {}).get("fails_on_source", []),
     )
     session.commit()
@@ -276,14 +306,23 @@ def activate(
         single = True
     previous = in_force(session, company_id)
     now = _now()
+    # A revert ends the version it undoes as ``reverted``; anything else
+    # supersedes what was in force (§8, §12 decision 2).
+    reverting = (
+        row.origin == "revert"
+        and previous is not None
+        and previous.id == row.reverts_id
+    )
     if previous is not None:
         previous.status, previous.ended_at, previous.ended_by = (
-            "superseded",
+            "reverted" if reverting else "superseded",
             now,
             actor.email,
         )
         session.add(previous)
     row.status, row.activated_at = "active", now
+    # The numbers to beat are the sprints completed before activation.
+    row.baseline = {"after_sprint_id": last_completed_sprint(session, company_id)}
     row.activated_by, row.activated_by_user_id = actor.email, actor.id
     row.supersedes_id = previous.id if previous else None
     row.single_owner, row.single_owner_reason = single, clean
@@ -302,10 +341,31 @@ def activate(
         },
         imported_by=row.imported_by,
         proposed_by=row.proposed_by,
+        origin=row.origin,
     )
+    if reverting and previous is not None:
+        audit(
+            session,
+            company_id,
+            actor.email,
+            "company_standards_reverted",
+            **{"from": _summary(previous), "to": _summary(row)},
+            baseline=previous.baseline,
+            measurement=previous.measurement,
+        )
     session.commit()
     session.refresh(row)
     return row
+
+
+def last_completed_sprint(session: Session, company_id: int) -> int:
+    """The id of the company's latest completed sprint, 0 when none."""
+    value = session.exec(
+        select(func.max(Sprint.id)).where(
+            Sprint.company_id == company_id, Sprint.status == "completed"
+        )
+    ).one()
+    return int(value or 0)
 
 
 def deactivate(
@@ -370,12 +430,28 @@ def serialize(row: CompanyStandardSet, full: bool = True) -> dict[str, Any]:
         "refusals": refusals_of(row),
         "fails_on_source": (row.dry_run or {}).get("fails_on_source", []),
         "result": row.result,
+        "origin": row.origin,
+        # What the platform recorded, and apart from it what an agent said.
+        "origin_evidence": row.origin_evidence,
+        "origin_claim": row.origin_claim,
+        "reverts_version": _version_of(row.reverts_id, row),
+        "flagged_at": _iso(row.flagged_at),
+        "measurement": row.measurement,
     }
     if full:
         out.update(
             standards=(row.parsed or {}).get("standards") or [],
             guard_hashes=row.guard_hashes or {},
             dry_run=row.dry_run or {},
-            measurement=row.measurement,
+            raw=row.raw.decode("utf-8", errors="replace"),
         )
     return out
+
+
+def _version_of(set_id: int | None, row: CompanyStandardSet) -> int | None:
+    """The version number of the set *set_id* of *row*'s company."""
+    if set_id is None:
+        return None
+    session = object_session(row)
+    other = session.get(CompanyStandardSet, set_id) if session else None
+    return other.version if other is not None else None

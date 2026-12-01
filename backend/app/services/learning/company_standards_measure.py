@@ -1,0 +1,257 @@
+"""A company standards version measured by the board's numbers, flagged and
+never reverted alone (issue #700, part 3; ``docs/archive/design/COMPANY_STANDARDS.md``
+§8, §12 decisions 2 and 10).
+
+A standard is a check, not a procedure, so it is not judged the way a
+procedure is (``procedures.evaluate``):
+
+- **What flags it.** The blocked share of the tasks pinned to the version,
+  over the first ``MEASURE_AFTER_SPRINTS`` completed sprints after its
+  activation, worse than the baseline by more than ``BLOCKED_TOLERANCE``
+  (the company can no longer finish work); or the share of its deliveries
+  whose ``company_standards`` check was ``unverifiable`` above the company's
+  tolerance (default ``STANDARDS_UNVERIFIABLE_TOLERANCE``), judged only over
+  at least ``STANDARDS_MIN_DELIVERIES`` deliveries since activation, so a
+  handful of runs cannot trigger it. The tolerances are in ``procedures``,
+  a protected module.
+- **What never flags it: rework.** A stricter standard is expected to send
+  more work back. Rework per task, the standard findings per delivery
+  (decision 10) and each standard's refutations are recorded on the
+  measurement and shown to the Owner, beside the two triggers.
+- **A version that only removes or loosens standards** (each of its
+  standards is one of the version it replaced, at most with a ``blocking``
+  severity lowered to ``finding``) is never flagged or kept by the numbers:
+  it is ``owner_decision`` and the measurement is information.
+- **Flagged, not reverted.** ``platform.company_standards_proposals.flag``
+  records the flag, prepares the revert to the version it replaced as a
+  draft and tells the Owners; only an Owner activates it (ISO/IEC
+  27001:2022 A.8.32). ``kept`` once both windows were measured and neither
+  trigger fired; fewer than the windows is a running measurement, never
+  kept.
+
+Only the platform's records are read: the Verifier's checks, the tasks'
+pins and statuses. ``judge`` is pure.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from models import BacklogItem, Company, CompanyStandardSet
+from sqlmodel import Session, select
+
+from services.learning import procedures
+from services.platform import company_standards_proposals as proposals
+from services.platform import company_standards_setting as setting
+from services.tasks import standard_findings, task_projection
+
+
+def _comparable(standard: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in standard.items() if k != "severity"}
+
+
+def loosens_only(new: list[dict], old: list[dict]) -> bool:
+    """Pure: every standard of *new* is one of *old*, at most with its
+    severity lowered from ``blocking`` to ``finding``; and *new* is not
+    *old* unchanged (that is no change at all)."""
+    by_id = {s.get("id"): s for s in old}
+    lowered_or_removed = len(new) < len(old)
+    for standard in new:
+        before = by_id.get(standard.get("id"))
+        if before is None or _comparable(before) != _comparable(standard):
+            return False
+        if standard.get("severity") != before.get("severity"):
+            if (before.get("severity"), standard.get("severity")) != (
+                "blocking",
+                "finding",
+            ):
+                return False
+            lowered_or_removed = True
+    return lowered_or_removed
+
+
+def judge(
+    baseline: dict[str, Any],
+    pinned: dict[str, Any] | None,
+    rows: list[dict[str, Any]],
+    tolerance: float,
+    loosening: bool,
+) -> tuple[str | None, list[str], dict[str, Any]]:
+    """Pure: ``(result or None, reasons, measurement)`` from the baseline,
+    the pinned tasks' numbers over the measured sprints (None before the
+    window closed) and the version's deliveries."""
+    count = len(rows)
+    unverifiable = sum(1 for r in rows if r.get("outcome") == "unverifiable")
+    share = round(unverifiable / count, 3) if count else 0.0
+    refutations: dict[str, int] = {}
+    for row in rows:
+        for standard_id in row.get("failed") or []:
+            refutations[standard_id] = refutations.get(standard_id, 0) + 1
+    findings = sum(len(r.get("findings") or []) for r in rows)
+    measurement: dict[str, Any] = {
+        "deliveries": count,
+        "unverifiable": unverifiable,
+        "unverifiable_share": share,
+        "unverifiable_tolerance": tolerance,
+        "min_deliveries": procedures.STANDARDS_MIN_DELIVERIES,
+        "standard_findings_per_delivery": round(findings / count, 3) if count else 0.0,
+        "refutations": refutations,
+        "pinned": pinned,
+        "blocked_tolerance": procedures.BLOCKED_TOLERANCE,
+        "loosens_only": loosening,
+    }
+    reasons: list[str] = []
+    blocked_measured = bool(pinned and pinned.get("tasks") and baseline.get("tasks"))
+    if (
+        blocked_measured
+        and pinned is not None
+        and pinned["blocked_rate"]
+        > baseline["blocked_rate"] + procedures.BLOCKED_TOLERANCE
+    ):
+        reasons.append(
+            f"blocked share {pinned['blocked_rate']} over the baseline "
+            f"{baseline['blocked_rate']} + {procedures.BLOCKED_TOLERANCE}"
+        )
+    deliveries_measured = count >= procedures.STANDARDS_MIN_DELIVERIES
+    if deliveries_measured and share > tolerance:
+        reasons.append(
+            f"unverifiable share {share} over the tolerance {tolerance} "
+            f"({unverifiable} of {count} deliveries)"
+        )
+    complete = blocked_measured and deliveries_measured
+    if loosening:
+        return ("owner_decision" if complete else None), [], measurement
+    if reasons:
+        return "flagged", reasons, measurement
+    return ("kept" if complete else None), [], measurement
+
+
+def pinned_numbers(session: Session, set_id: int, sprint_ids: list[int]) -> dict:
+    """Rework per task and the blocked share of the tasks pinned to *set_id*
+    in *sprint_ids*; a blocked task waiting for a person to accept a
+    high-risk delivery is not a failure (as ``procedures.board_metrics``)."""
+    items = (
+        list(
+            session.exec(
+                select(BacklogItem).where(
+                    BacklogItem.sprint_id.in_(sprint_ids),  # type: ignore[attr-defined]
+                    BacklogItem.company_standard_set_id == set_id,
+                )
+            ).all()
+        )
+        if sprint_ids
+        else []
+    )
+    records = task_projection.records_for(session, items)
+    tasks = len(items)
+    rework = sum(records[i.id].rework_request_count() for i in items)
+    blocked = sum(
+        1
+        for i in items
+        if i.status == "blocked" and not records[i.id].awaits_risk_acceptance()
+    )
+    return {
+        "sprints": len(sprint_ids),
+        "tasks": tasks,
+        "rework_per_task": round(rework / tasks, 3) if tasks else 0.0,
+        "blocked_rate": round(blocked / tasks, 3) if tasks else 0.0,
+    }
+
+
+def _baseline(session: Session, row: CompanyStandardSet) -> dict[str, Any]:
+    """The numbers to beat, computed once from the sprints completed before
+    activation and kept on the version."""
+    stored = dict(row.baseline or {})
+    if "tasks" in stored:
+        return stored
+    if "after_sprint_id" not in stored:
+        # A version activated before the anchor was recorded: from now on.
+        stored["after_sprint_id"] = setting.last_completed_sprint(
+            session, row.company_id
+        )
+    before = [
+        s
+        for s in procedures.completed_sprint_ids(session, row.company_id)
+        if s <= stored["after_sprint_id"]
+    ][-procedures.BASELINE_SPRINTS :]
+    stored.update(procedures.board_metrics(session, before))
+    row.baseline = stored
+    session.add(row)
+    return stored
+
+
+def measure(session: Session, row: CompanyStandardSet) -> tuple[str | None, list, dict]:
+    """``judge`` over the platform's records for the version *row*."""
+    baseline = _baseline(session, row)
+    after = procedures.completed_sprint_ids(
+        session, row.company_id, baseline["after_sprint_id"]
+    )
+    window = after[: procedures.MEASURE_AFTER_SPRINTS]
+    pinned = (
+        pinned_numbers(session, row.id, window)
+        if len(window) >= procedures.MEASURE_AFTER_SPRINTS
+        else None
+    )
+    rows = standard_findings.of_version(
+        session, row.company_id, row.id, row.activated_at
+    )
+    tolerance = proposals.tolerance_of(
+        session.get(Company, row.company_id),
+        procedures.STANDARDS_UNVERIFIABLE_TOLERANCE,
+    )
+    previous = (
+        session.get(CompanyStandardSet, row.supersedes_id)
+        if row.supersedes_id
+        else None
+    )
+    loosening = previous is not None and loosens_only(
+        (row.parsed or {}).get("standards") or [],
+        (previous.parsed or {}).get("standards") or [],
+    )
+    return judge(baseline, pinned, rows, tolerance, loosening)
+
+
+def evaluate(session: Session, company_id: int) -> list[dict[str, Any]]:
+    """Measure the company's version in force, flag it or settle it; what
+    happened, for the team's message (empty when nothing was decided)."""
+    row = setting.in_force(session, company_id)
+    if row is None or row.result is not None:
+        return []
+    result, reasons, measurement = measure(session, row)
+    if result == "flagged":
+        draft = proposals.flag(session, row, measurement, reasons)
+        return [
+            {
+                "version": row.version,
+                "result": result,
+                "reasons": reasons,
+                "revert_draft": draft.version if draft is not None else None,
+            }
+        ]
+    proposals.measured(session, row, measurement, result)
+    session.commit()
+    if result is None:
+        return []
+    return [{"version": row.version, "result": result, "reasons": []}]
+
+
+def describe(outcome: dict[str, Any]) -> str:
+    """One line for the team about what the numbers said of a version."""
+    version = outcome["version"]
+    if outcome["result"] == "flagged":
+        revert = outcome.get("revert_draft")
+        then = (
+            f"its revert waits as draft v{revert} for an Owner"
+            if revert
+            else "there is no earlier version; an Owner may deactivate it"
+        )
+        return (
+            f"Company standards v{version} are flagged to the Owners "
+            f"({'; '.join(outcome['reasons'])}); {then}. Nothing changed in force."
+        )
+    if outcome["result"] == "owner_decision":
+        return (
+            f"Company standards v{version} only remove or loosen standards: "
+            "the numbers do not keep or flag them, the Owner decided."
+        )
+    return f"Company standards v{version} are kept by the numbers."

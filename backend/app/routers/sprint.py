@@ -44,7 +44,13 @@ from services.planning import (
 )
 from services.platform import sod
 from services.release import integration_state
-from services.tasks import dependencies, relations, sprint_board, task_filter
+from services.tasks import (
+    dependencies,
+    relations,
+    sprint_board,
+    standard_findings,
+    task_filter,
+)
 from services.tasks.board import (
     count_architect_advice,
     count_second_attempt,
@@ -303,7 +309,10 @@ async def list_sprints(
     number too (the console assistants' tally, ``console_advice``, went with
     them, issue #750). ``contradiction_rework`` counts the rework requests that say
     they contradict another task of the same sprint
-    (``sprint_board.contradiction_rework``, issue #439). ``cost`` is the
+    (``sprint_board.contradiction_rework``, issue #439).
+    ``standard_findings`` counts the company standard findings the Verifier
+    recorded per delivery (``tasks.standard_findings``, issue #700), a number
+    of its own beside rework, never folded into it. ``cost`` is the
     sprint's tokens and US cents (``run_cost``). ``integration_state`` is
     where the sprint's latest integration stands, read from what the backend
     recorded (``integration_state``): a ``completed`` sprint whose state is
@@ -363,6 +372,7 @@ async def list_sprints(
             for sid, items in tasks.items()
         }
     costs = run_cost.sprint_costs(session, company_id, sprint_ids)
+    findings = standard_findings.per_sprint(session, company_id, sprint_ids)
     integrations = integration_state.latest_statuses(session, sprint_ids)
     return [
         {
@@ -385,6 +395,8 @@ async def list_sprints(
             "blocked": counts.get(s.id, (0, 0, 0))[2],
             "rework": rework.get(s.id, 0),
             "contradiction_rework": contradictions.get(s.id, 0),
+            "standard_findings": findings.get(s.id)
+            or {"deliveries": 0, "findings": 0, "per_delivery": 0.0},
             "second_attempts": attempts.get(s.id, no_second_attempts()),
             "architect_advice": briefs.get(s.id, no_architect_advice()),
             "cost": costs.get(s.id) or run_cost.summarize([]),

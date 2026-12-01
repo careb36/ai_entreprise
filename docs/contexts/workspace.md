@@ -7,7 +7,7 @@ module's docstring has the detail.
 
 - **Folder:** `backend/app/services/workspace/`
 - **May import:** [contracts](contracts.md), [platform](platform.md).
-- **Interface:** `branch_view`, `daemon_liveness`, `delivery_commands`, `git_workflow`, `project_profile`, `sandbox`, `stack_image`, `workspace_daemon`. The loop reaches a delivery's daemon commands only through `delivery_commands`.
+- **Interface:** `branch_view`, `daemon_liveness`, `delivery_commands`, `git_workflow`, `project_profile`, `sandbox`, `stack_image`, `stack_roots`, `workspace_daemon`. The loop reaches a delivery's daemon commands only through `delivery_commands`.
 - **Modules:** `branch_view`, `browser_images`, `daemon_abilities`, `daemon_liveness`, `delivery_commands`, `dependency_install`, `folder_commands`, `git_workflow`, `project_profile`, `run_log_reader`, `run_logs`, `sandbox`, `sandbox_http`, `sandbox_manager`, `stack_image`, `stack_profiles`, `stack_roots`, `workspace_daemon`, `workspace_snapshot`.
 - **HTTP adapters:** `sandbox_http` (the pre-QA sandbox's health and validate endpoints, raising `SandboxUnreachable`). Only it imports an HTTP library.
 

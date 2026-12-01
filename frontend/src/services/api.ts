@@ -27,6 +27,7 @@ import { supportEndpoints } from './api/support'
 import { systemEndpoints } from './api/system'
 import { dutiesEndpoints } from './api/duties'
 import { companyLimitsEndpoints } from './api/companyLimits'
+import { companyStandardsEndpoints } from './api/companyStandards'
 import { runWindowEndpoints } from './api/runWindow'
 import { ownerActionEndpoints } from './api/ownerActions'
 import { taskViewEndpoints } from './api/taskViews'
@@ -65,6 +66,7 @@ export * from './api/support'
 export * from './api/system'
 export * from './api/duties'
 export * from './api/companyLimits'
+export * from './api/companyStandards'
 export * from './api/runWindow'
 export * from './api/ownerActions'
 export * from './api/taskViews'
@@ -110,6 +112,7 @@ const endpoints = {
   ...runWindowEndpoints(http),
   ...ownerActionEndpoints(http),
   ...companyLimitsEndpoints(http),
+  ...companyStandardsEndpoints(http),
   ...agentRevisionEndpoints(http),
   ...routineEndpoints(http),
   ...findingEndpoints(http),

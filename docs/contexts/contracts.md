@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`.
 
 ## Rules
 
@@ -95,6 +95,16 @@ a standard's refusals keep the others. The five kinds are closed.
 `command_refusal` refuses at import what a standard may never run; the
 daemon's command policy and sandbox still apply at run time. Design:
 [`COMPANY_STANDARDS.md`](../archive/design/COMPANY_STANDARDS.md).
+
+`company_standards_drafts.py` (issue #700, part 3): the bytes of a draft no
+person typed into the repository, then read by the same parser. The
+ScrumMaster's `STANDARD … WHY: … END` block is appended to the version in
+force (`compose`); `proposal_refusal` drops one that does not parse, adds no
+standard or more than one, or adds a `command` (an agent proposes only the
+in-backend kinds: NIST SP 800-53 AC-6). `every_delivery_file` writes the
+every-delivery commands as `ED-CMD-<n>` command standards with the guards
+found at the default branch; one with none is refused
+(`command_without_guards`).
 
 ### Company settings as data
 

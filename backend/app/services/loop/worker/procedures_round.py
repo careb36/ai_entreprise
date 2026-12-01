@@ -4,11 +4,14 @@
 enough sprints since adoption, by the board's numbers, and tells the team;
 ``_propose_procedures`` asks the ScrumMaster (``_ask_scrum_master_for_procedures``)
 for new ones after a sprint with rework or blocked tasks, adopted at once at
-autonomy level 3 and otherwise left for a Manager. ``close._finalize_sprint_if_ready``
-runs the round; it is a module of its own so the close stays under the size
-limit. Moved out of ``task_worker``, which still re-exports these names.
+autonomy level 3 and otherwise left for a Manager. ``learn`` runs both, then
+the company standards round (``standards_round``) with the ScrumMaster's
+answer; ``close._learn_from_close`` calls it. It is a module of its own so
+the close stays under the size limit. Moved out of ``task_worker``, which still re-exports these names.
 """
 
+import asyncio
+import logging
 from typing import Any
 
 from database import engine
@@ -16,8 +19,31 @@ from models import Agent, Company
 from sqlmodel import Session, select
 
 from services.learning import procedures, retrospective, scrum_master
-from services.loop.worker import messages, prompt
+from services.loop.worker import messages, prompt, standards_round
 from services.tasks.board import SCRUM_MASTER_ROLE
+
+logger = logging.getLogger("fabrique-task-worker")
+
+
+async def learn(
+    nats_client: Any, sprint_id: int, retro_metrics: dict[str, Any]
+) -> None:
+    """Measure procedures, then ask for new ones, then the company standards
+    round with the ScrumMaster's answer (``standards_round``, issue #700).
+    Each step on its own: learning never blocks closing."""
+    company_id = retro_metrics["company_id"]
+    try:
+        await asyncio.to_thread(_evaluate_procedures, company_id, sprint_id)
+    except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
+        logger.warning("Procedure evaluation failed for sprint=%s: %s", sprint_id, exc)
+    answer = None
+    try:
+        answer = await asyncio.to_thread(
+            _propose_procedures, company_id, sprint_id, retro_metrics
+        )
+    except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
+        logger.warning("Procedure proposal failed for sprint=%s: %s", sprint_id, exc)
+    await standards_round.run(nats_client, company_id, sprint_id, answer, retro_metrics)
 
 
 def _evaluate_procedures(company_id: int, sprint_id: int) -> None:
@@ -76,7 +102,9 @@ def _ask_scrum_master_for_procedures(
             f"{history}\n\n"
             "A procedure is a short, concrete rule a role can follow on every task. Do not "
             "repeat an existing one, nor one that was reverted or rejected, unless you "
-            "change what made it fail.\n\n" + procedures.proposal_format(roles)
+            "change what made it fail.\n\n"
+            + procedures.proposal_format(roles)
+            + standards_round.request_section(session, company_id)
         )
         model, system_prompt = scrum_master.profile(session, company_id)
     # Outside the session, usual retries: a transient error must not lose proposals.
@@ -88,20 +116,22 @@ def _ask_scrum_master_for_procedures(
 
 def _propose_procedures(
     company_id: int, sprint_id: int, retro_metrics: dict[str, Any]
-) -> None:
+) -> str | None:
     """After a sprint with rework or blocked tasks, the ScrumMaster proposes procedures.
 
     With ``autonomy_level`` 3 a proposal is adopted at once; otherwise it waits
     for a Manager. Either way the board's numbers keep or revert it later.
+    Returns the ScrumMaster's answer: its company standard proposals become
+    drafts for an Owner (``standards_round.propose``), never adopted here.
     """
     if not (retro_metrics.get("rework_cycles") or retro_metrics.get("blocked_tasks")):
-        return  # nothing went wrong: nothing to learn
+        return None  # nothing went wrong: nothing to learn
     answer, roles = _ask_scrum_master_for_procedures(
         company_id, sprint_id, retro_metrics
     )
     proposals = procedures.parse_proposals(answer, roles)
     if not proposals:
-        return
+        return answer
     with Session(engine) as session:
         company = session.get(Company, company_id)
         autonomous = bool(company and (company.autonomy_level or 0) >= 3)
@@ -135,3 +165,4 @@ def _propose_procedures(
                 )
             )
         session.commit()
+    return answer

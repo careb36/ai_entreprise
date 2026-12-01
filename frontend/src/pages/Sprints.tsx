@@ -48,6 +48,7 @@ function activeFirst<T extends SprintSummary>(sprints: T[]): T[] {
 function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint; current: boolean; companyId: number; role: string | null }) {
   const { t } = useTranslation()
   const pct = sprint.total > 0 ? Math.round((sprint.done / sprint.total) * 100) : 0
+  const findings = sprint.standard_findings?.findings ?? 0
   const shown = shownSprintStatus(sprint.status, sprint.integration_state)
   const look: { icon: LucideIcon; tone: StatusTone } = STATUS_LOOK[shown] ?? { icon: CircleDashed, tone: 'neutral' }
   return (
@@ -76,11 +77,17 @@ function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint
         <div className="h-1.5 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
           <div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
         </div>
-        {(sprint.blocked > 0 || sprint.rework > 0) && (
+        {(sprint.blocked > 0 || sprint.rework > 0 || findings > 0) && (
           <p className="text-meta mt-1 tabular-nums">
             {[
               sprint.blocked > 0 && t('sprints.blockedCount', { count: sprint.blocked, defaultValue: '{{count}} blocked' }),
               sprint.rework > 0 && t('sprints.reworkCount', { count: sprint.rework, defaultValue: '{{count}} rework requests' }),
+              // Company standard findings: their own number, never folded into rework (issue #700).
+              findings > 0 && t('sprints.standardFindings', {
+                count: findings,
+                deliveries: sprint.standard_findings?.deliveries ?? 0,
+                perDelivery: sprint.standard_findings?.per_delivery ?? 0,
+              }),
             ].filter(Boolean).join(' · ')}
           </p>
         )}

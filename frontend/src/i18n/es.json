@@ -1551,6 +1551,8 @@
     "blockedCount_other": "{{count}} bloqueadas",
     "reworkCount_one": "{{count}} pedido de retrabajo",
     "reworkCount_other": "{{count}} pedidos de retrabajo",
+    "standardFindings_one": "{{count}} observación de estándares en {{deliveries}} entregas ({{perDelivery}} por entrega)",
+    "standardFindings_other": "{{count}} observaciones de estándares en {{deliveries}} entregas ({{perDelivery}} por entrega)",
     "learningTitle": "¿La empresa aprende?",
     "learningHint": "Por sprint cerrado, del más viejo al más nuevo. Son los números que mantienen o revierten un procedimiento; cuanto más bajos, mejor.",
     "reworkPerTask": "Pedidos de retrabajo por tarea",
@@ -5040,6 +5042,8 @@
       "sso_domain_lapsed": "Un dominio del inicio de sesión único dejó de estar verificado",
       "review_requested": "Una entrega espera que una persona la acepte",
       "integration_waiting": "La integración de un sprint espera a una persona",
+      "standards_flagged": "Los números señalaron los estándares de la empresa en vigor; una reversión espera a un Owner",
+      "standards_proposed": "Un borrador de estándares de la empresa espera a un Owner",
       "other": "Una notificación"
     },
     "security": "Aviso de seguridad",
@@ -5498,6 +5502,70 @@
       "tasks": "Tareas",
       "noResults": "Nada coincide con «{{query}}».",
       "keys": "↑ ↓ para moverte · Enter para abrir · Esc para cerrar"
+    }
+  },
+  "companyStandards": {
+    "title": "Estándares de la empresa",
+    "subtitle": "Controles que esta empresa agrega al catálogo, importados de .fabrique/standards.toml en la rama por defecto. Nunca relajan el catálogo. Un Manager importa un borrador; otra persona, un Owner, lo pone en vigor.",
+    "import": "Importar desde el repositorio",
+    "loading": "Cargando los estándares de la empresa…",
+    "loadError": "No se pudieron cargar los estándares de la empresa: {{message}}",
+    "actionError": "No se hizo el cambio: {{message}}",
+    "inForce": "El conjunto de la empresa en vigor",
+    "none": "No hay estándares de la empresa en vigor: solo el catálogo.",
+    "flagged": "Señalada por los números ({{reasons}}). No se revirtió nada: su reversión espera abajo como borrador para un Owner.",
+    "notMeasured": "Todavía sin medir.",
+    "measured": "Medido por la plataforma: {{deliveries}} entregas, {{unverifiable}} no verificables (se señala por encima de {{tolerance}}, se juzga desde {{min}} entregas); {{findings}} observaciones de estándares por entrega, contadas aparte del retrabajo.",
+    "blocked": "Proporción bloqueada de las tareas fijadas a ella: {{blocked}} de {{tasks}} tareas.",
+    "deactivate": "Desactivar: solo el catálogo",
+    "everyDelivery_one": "{{count}} comando de cada entrega está obsoleto y se elimina en la próxima versión. Pasa a un estándar de tipo comando: escríbalo como borrador, revise sus guardas y un Owner lo activa.",
+    "everyDelivery_other": "{{count}} comandos de cada entrega están obsoletos y se eliminan en la próxima versión. Pasan a estándares de tipo comando: escríbalos como borrador, revise sus guardas y un Owner lo activa.",
+    "migrate": "Escribirlos como borrador",
+    "drafts": "Borradores que esperan a un Owner",
+    "noDrafts": "No hay borradores en espera.",
+    "history": "Historial",
+    "version": "v{{version}}",
+    "hashes": "sha256 {{sha}} · commit {{commit}}",
+    "activatedBy": "activada por {{who}}",
+    "endedBy": "terminada por {{who}}",
+    "revertOf": "Restaura la versión anterior a la v{{version}}, que los números señalaron.",
+    "claim": "Por qué, según el agente (una afirmación, no verificada): {{why}}",
+    "failsOnSource": "Ya falla en la rama por defecto: {{ids}}",
+    "refusals": "Por qué no puede ponerse en vigor",
+    "singleOwnerReason": "Motivo, solo si usted es el único Owner y escribió este borrador",
+    "activate": "Poner en vigor",
+    "reject": "Rechazar",
+    "tolerance": "Entregas no verificables que señalan una versión, en porcentaje (se juzga desde {{min}} entregas)",
+    "saveTolerance": "Guardar",
+    "defaultTolerance": "Volver al valor por defecto ({{value}})",
+    "status": {
+      "draft": "Borrador",
+      "active": "En vigor",
+      "superseded": "Reemplazada",
+      "reverted": "Revertida",
+      "rejected": "Rechazada"
+    },
+    "origin": {
+      "import": "Importada",
+      "agent": "Propuesta por el ScrumMaster",
+      "revert": "Reversión preparada por la plataforma",
+      "every_delivery": "Desde los comandos de cada entrega"
+    },
+    "result": {
+      "kept": "Mantenida por los números",
+      "flagged": "Señalada",
+      "owner_decision": "Decisión del Owner"
+    },
+    "kind": {
+      "command": "Comando",
+      "forbid_pattern": "Patrón prohibido",
+      "require_together": "Cambian juntos",
+      "max_lines": "Límite de líneas",
+      "forbid_path": "Ruta prohibida"
+    },
+    "severity": {
+      "blocking": "Bloqueante",
+      "finding": "Observación"
     }
   }
 }

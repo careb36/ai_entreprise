@@ -21,6 +21,7 @@
         "agent_service",
         "audit_anchors",
         "company_limits_setting",
+        "company_standards_proposals",
         "company_standards_setting",
         "egress",
         "engram_processor",
@@ -57,6 +58,7 @@
         "progress_snapshot",
         "relations",
         "sprint_board",
+        "standard_findings",
         "task_events",
         "task_projection",
         "task_records"
@@ -133,6 +135,7 @@
         "project_profile",
         "sandbox",
         "stack_image",
+        "stack_roots",
         "workspace_daemon"
       ],
       "modules": []
@@ -173,6 +176,7 @@
       ],
       "public": [
         "architect",
+        "company_standards_measure",
         "findings",
         "procedures",
         "retrospective",
@@ -198,7 +202,9 @@
         "arch_author",
         "arch_check",
         "changelog_order",
+        "company_standards_import",
         "document_approval",
+        "every_delivery_migration",
         "planner_fallback",
         "spec_check",
         "spec_planning",
@@ -690,7 +696,9 @@
       "test_command_policy.py": [
         "workspace"
       ],
-      "test_command_runs_rewritten_check.py": ["evidence"],
+      "test_command_runs_rewritten_check.py": [
+        "evidence"
+      ],
       "test_company_architecture.py": [
         "loop"
       ],
@@ -1150,7 +1158,10 @@
       "test_orchestration_metrics.py": [
         "release"
       ],
-      "test_output_tail.py": ["evidence", "workspace"],
+      "test_output_tail.py": [
+        "evidence",
+        "workspace"
+      ],
       "test_owner_action_runner.py": [
         "management"
       ],
@@ -1863,6 +1874,18 @@
       ],
       "test_personal_notifications.py": [
         "integrations"
+      ],
+      "test_company_standards_drafts.py": [
+        "contracts"
+      ],
+      "test_company_standards_measure.py": [
+        "learning"
+      ],
+      "test_company_standards_round.py": [
+        "loop"
+      ],
+      "test_standard_findings.py": [
+        "loop"
       ]
     }
   }

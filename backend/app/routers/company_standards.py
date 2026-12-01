@@ -9,6 +9,8 @@ time-boxed exceptions to a standard (issue #700;
 - ``POST /v1/companies/{id}/standards/versions/{v}/activate``    put a draft in force (a signed-in Owner, not the importer)
 - ``POST /v1/companies/{id}/standards/versions/{v}/reject``      reject a draft (a signed-in Owner)
 - ``POST /v1/companies/{id}/standards/deactivate``               the catalogue alone (a signed-in Owner)
+- ``PUT  /v1/companies/{id}/standards/tolerance``                the share of unverifiable deliveries that flags a version (a signed-in Owner)
+- ``POST /v1/companies/{id}/standards/every_delivery/migrate``    the every-delivery commands as a draft of command standards (Manager; 202)
 - ``GET  /v1/companies/{id}/standards/exceptions``               every exception (Viewer)
 - ``POST /v1/companies/{id}/standards/exceptions``               request one (a signed-in Owner)
 - ``POST /v1/companies/{id}/standards/exceptions/{e}/approve``   a second Owner approves
@@ -31,11 +33,14 @@ from models import Company, User
 from pydantic import Field
 from schemas import RequestModel
 from services.evidence import standards as catalogue
+from services.learning import procedures
 from services.planning import company_standards_import as importer
+from services.planning import every_delivery_migration as migration
+from services.platform import company_standards_proposals as proposals
 from services.platform import company_standards_setting as setting
 from services.platform import sod
 from services.platform import standard_exceptions as exceptions
-from services.workspace import sandbox
+from services.workspace import sandbox, stack_roots
 from sqlmodel import Session
 
 from routers.sod import owner_person
@@ -58,6 +63,26 @@ class SingleOwner(RequestModel):
     reason: str = Field(min_length=10, max_length=500)
 
 
+class Tolerance(RequestModel):
+    # None: the default (``procedures.STANDARDS_UNVERIFIABLE_TOLERANCE``).
+    unverifiable_tolerance: float | None = Field(default=None, ge=0, le=1)
+
+
+def _measuring(company: Company) -> dict:
+    """How the version in force is measured (§12 decision 2)."""
+    return {
+        "unverifiable_tolerance": proposals.tolerance_of(
+            company, procedures.STANDARDS_UNVERIFIABLE_TOLERANCE
+        ),
+        "company_tolerance": company.standards_unverifiable_tolerance,
+        "default_tolerance": procedures.STANDARDS_UNVERIFIABLE_TOLERANCE,
+        "tolerance_range": list(procedures.STANDARDS_TOLERANCE_RANGE),
+        "min_deliveries": procedures.STANDARDS_MIN_DELIVERIES,
+        "blocked_tolerance": procedures.BLOCKED_TOLERANCE,
+        "sprints": procedures.MEASURE_AFTER_SPRINTS,
+    }
+
+
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
@@ -78,6 +103,7 @@ def get_standards(
     """The catalogue, the company's set in force (none: the catalogue alone)
     and the exceptions in force."""
     require_company_role(session, user, company_id, "Viewer")
+    company = _company(session, company_id)
     row = setting.in_force(session, company_id)
     return {
         "company_id": company_id,
@@ -86,6 +112,13 @@ def get_standards(
         "exceptions": [
             exceptions.serialize(r) for r in exceptions.in_force(session, company_id)
         ],
+        "measuring": _measuring(company),
+        # Deprecated (decision 6): what the migration would write.
+        "every_delivery": {
+            "commands": stack_roots.every_delivery(company.stack_profile),
+            "deprecation": stack_roots.EVERY_DELIVERY_DEPRECATION,
+            "migrated": migration.migrated(session, company_id),
+        },
     }
 
 
@@ -196,6 +229,58 @@ def deactivate_standards(
         "company_id": company_id,
         "deactivated": setting.serialize(row, full=False) if row else None,
     }
+
+
+@router.put("/companies/{company_id}/standards/tolerance")
+def set_standards_tolerance(
+    company_id: int,
+    payload: Tolerance,
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
+    """The share of a version's deliveries that may be ``unverifiable``
+    before it is flagged; null for the default. A signed-in Owner, audited."""
+    actor = owner_person(session, user, company_id)
+    company = _company(session, company_id)
+    try:
+        proposals.set_unverifiable_tolerance(
+            session,
+            company,
+            payload.unverifiable_tolerance,
+            actor,
+            procedures.STANDARDS_TOLERANCE_RANGE,
+        )
+    except setting.StandardsRefused as exc:
+        raise _refused(exc) from exc
+    return {"company_id": company_id, "measuring": _measuring(company)}
+
+
+@router.post(
+    "/companies/{company_id}/standards/every_delivery/migrate", status_code=202
+)
+async def migrate_every_delivery(
+    company_id: int,
+    request: Request,
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
+    """Write the every-delivery commands as a draft of command standards,
+    read at the default branch's head (guards hashed, dry run). Nothing in
+    force changes; an Owner activates it (decision 6)."""
+    require_company_role(session, user, company_id, "Manager")
+    company = _company(session, company_id)
+    person = sod.actor_of(session, user) or sod.Person()
+    try:
+        row = await migration.migrate(
+            session,
+            getattr(request.app.state, "nats_client", None),
+            company,
+            stack_roots.every_delivery(company.stack_profile),
+            by=person.email or getattr(user, "email", None) or migration.BY,
+        )
+    except importer.ImportUnavailable as exc:
+        raise _refused(exc) from exc
+    return JSONResponse(status_code=202, content=setting.serialize(row))
 
 
 @router.get("/companies/{company_id}/standards/exceptions")

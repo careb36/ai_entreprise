@@ -870,6 +870,9 @@
     "POST /v1/companies/{company_id}/standards/deactivate": {
       "access": "Owner"
     },
+    "POST /v1/companies/{company_id}/standards/every_delivery/migrate": {
+      "access": "Manager"
+    },
     "POST /v1/companies/{company_id}/standards/exceptions": {
       "access": "Owner",
       "body": {
@@ -1218,6 +1221,12 @@
       "access": "Owner",
       "body": {
         "limits": null
+      }
+    },
+    "PUT /v1/companies/{company_id}/standards/tolerance": {
+      "access": "Owner",
+      "body": {
+        "unverifiable_tolerance": null
       }
     },
     "PUT /v1/companies/{company_id}/run_window": {
