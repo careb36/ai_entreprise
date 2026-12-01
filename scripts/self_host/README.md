@@ -126,7 +126,9 @@ A run's report and the owner action's panel say what the run saw while it
 ran; neither is a file anyone can check later. `run_record.py record`
 re-reads the run through the API, with an API token of the self-hosting
 company, and writes one JSON file: the company and sprint ids, the sprint's
-status, integration state, latest integration (status and commit) and tasks
+status, integration state (once it no longer reads `integrating`, at most
+`--settle-timeout` seconds, 600 by default; `integration_settled` says whether
+it did), latest integration (status and commit) and tasks
 per status (counts only, never a title an agent wrote), the sprint's agent
 run ids, the company's sandbox setting (`sandbox.asked`) and, apart from it,
 the sandbox the daemon reported in its reply to each test run

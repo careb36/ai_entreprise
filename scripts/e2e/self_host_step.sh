@@ -51,10 +51,10 @@ echo "     sandbox: $(report first "d['sandbox']['modes'], d['sandbox']['images'
 # The run's record (scripts/self_host/run_record.py): the ids and the sandbox
 # re-read through the API by the recorder, compared with the harness's report.
 "$PY" "$REPO/scripts/self_host/run_record.py" record --api "$API" --harness-report "$SELF/first.json" \
-  --out "$SELF/run-record.json" > "$SELF/run-record.log" 2>&1
+  --settle-timeout "$TIMEOUT" --out "$SELF/run-record.json" > "$SELF/run-record.log" 2>&1
 check "the run's record re-reads the same company, sprint and mode as the harness reported, and verifies" \
   "$PY" "$REPO/scripts/self_host/run_record.py" verify "$SELF/run-record.json" $([ "$SANDBOX" = container ] && echo --require-container)
-check "and it names the sprint's agent runs and the mode the daemon reported ($SANDBOX)" test "$(report run-record "len(d['agent_run_ids']) > 0, d['sandbox']['observed'], d['disagreements']")" = "True $SANDBOX []"
+check "and it names the sprint's agent runs, the mode the daemon reported ($SANDBOX) and the settled integration" test "$(report run-record "len(d['agent_run_ids']) > 0, d['sandbox']['observed'], d['disagreements'], d['sprint']['integration_settled']")" = "True $SANDBOX [] True"
 # What the retrospective (docs/retrospectives/2026-11-self-hosting.md) reads:
 # an implementation task's branch holds only its own dependencies' acceptance
 # tests, so the Verifier takes the others as edited and restores them there.

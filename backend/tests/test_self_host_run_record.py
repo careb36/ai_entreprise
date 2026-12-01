@@ -51,15 +51,24 @@ run_record = _script(SELF_HOST / "run_record.py", "self_host_run_record")
 class FakeApi:
     """The backend's answers for company 7, sprint 21, runs 101 and 102."""
 
-    def __init__(self, replies=(CONTAINER_REPLY, CONTAINER_REPLY), mode="container"):
+    def __init__(
+        self, replies=(CONTAINER_REPLY, CONTAINER_REPLY), mode="container", states=()
+    ):
         self.replies, self.mode, self.calls = list(replies), mode, []
+        self.states = list(states)  # the integration states read before "passed"
 
     def get(self, path):
         self.calls.append(path)
         if path == "/v1/sprints?company_id=7":
             return [
                 {"id": 20, "status": "completed"},
-                {"id": 21, "status": "completed", "integration_state": "passed"},
+                {
+                    "id": 21,
+                    "status": "completed",
+                    "integration_state": self.states.pop(0)
+                    if self.states
+                    else "passed",
+                },
             ]
         if path == "/v1/sprints/21/board":
             return {
@@ -129,6 +138,7 @@ def test_the_record_holds_what_the_platform_reports_not_what_was_asked():
     assert record["sprint"] == {
         "status": "completed",
         "integration_state": "passed",
+        "integration_settled": True,
         "integration": {"id": 4, "status": "tests_passed", "commit": SHA_C},
         "tasks": {"blocked": 1, "done": 2},
     }
@@ -244,6 +254,7 @@ def test_the_cli_writes_a_record_and_verifies_it(tmp_path, capsys):
         owner_action_run=str(owner),
         harness_report=None,
         out=str(out),
+        settle_timeout=0,
     )
 
     assert run_record.cmd_record(args, FakeApi()) == 0
@@ -261,6 +272,7 @@ def test_the_cli_exit_status_says_not_container_and_disagreeing(tmp_path):
         owner_action_run=None,
         harness_report=None,
         out=str(out),
+        settle_timeout=0,
     )
     assert run_record.cmd_record(args, FakeApi(replies=(HOST_REPLY, HOST_REPLY))) == 5
     assert run_record.main(["verify", str(out)]) == 0
@@ -284,6 +296,7 @@ def test_record_needs_the_ids(tmp_path):
         owner_action_run=None,
         harness_report=None,
         out=str(tmp_path / "x.json"),
+        settle_timeout=0,
     )
     assert run_record.cmd_record(args, FakeApi()) == 2
     assert not (tmp_path / "x.json").exists()
@@ -295,3 +308,36 @@ def test_every_committed_record_is_sound_and_container_mode():
         record = json.loads(path.read_text(encoding="utf-8"))
         assert run_record.validate(record) == [], path
         assert run_record.refusal(record) is None, path
+
+
+class Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def test_record_waits_for_the_sprints_integration_to_settle():
+    clock = Clock()
+    api = FakeApi(states=["none", "integrating", "integrating"])
+    observed = run_record.observe(api, 7, 21, sleep=clock.sleep, clock=clock)
+
+    assert observed["sprint"]["integration_state"] == "passed"
+    assert observed["sprint"]["integration_settled"] is True
+    assert clock.now == 9
+
+
+def test_an_integration_still_running_at_the_timeout_is_recorded_as_not_settled():
+    clock = Clock()
+    api = FakeApi(states=["integrating"] * 100)
+    observed = run_record.observe(
+        api, 7, 21, timeout=30, sleep=clock.sleep, clock=clock
+    )
+
+    assert observed["sprint"]["integration_state"] == "integrating"
+    assert observed["sprint"]["integration_settled"] is False
+    assert clock.now == 30

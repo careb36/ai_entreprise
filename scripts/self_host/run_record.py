@@ -12,7 +12,9 @@ summary (``docs/POSITIONING.md``, rules 1 and 2).
 
 - the company's sandbox setting (``GET /v1/companies/{id}/sandbox``): what was
   *asked*, configuration;
-- the sprint's status and integration state (``GET /v1/sprints``), its
+- the sprint's status and integration state (``GET /v1/sprints``, once the
+  integration no longer reads ``integrating``, at most ``--settle-timeout``
+  seconds; ``integration_settled`` says whether it did), its
   latest integration's status and commit (``GET /v1/sprints/{id}/integration``)
   and how many tasks ended in each status (``GET /v1/sprints/{id}/board``;
   counts only, never a title, which an agent wrote);
@@ -57,6 +59,8 @@ import json
 import os
 import re
 import sys
+import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -72,6 +76,7 @@ KIND = "self_host_container_run"
 RUNS_DIR = "scripts/self_host/runs"  # where a person commits the records, by convention
 EXIT_NOT_CONTAINER = sandbox_mode.EXIT_NOT_CONTAINER  # 5
 EXIT_DISAGREES = 6
+SETTLE_SECONDS = 600  # how long record waits for the sprint's integration to settle
 SHA = re.compile(r"^[0-9a-f]{40}$")
 # A reason is kept by its category ("sprint_not_completed", "api_error"):
 # the text after it can carry a path or a server's message.
@@ -94,8 +99,7 @@ REQUIRED = {
 # ----------------------------------------------------------------- observing
 
 
-def observe(api: Any, company_id: int, sprint_id: int) -> dict[str, Any]:
-    """What the platform's API says of the run now, read by the recorder."""
+def _sprint(api: Any, company_id: int, sprint_id: int) -> dict[str, Any]:
     sprint = next(
         (
             s
@@ -106,6 +110,42 @@ def observe(api: Any, company_id: int, sprint_id: int) -> dict[str, Any]:
     )
     if sprint is None:
         raise LookupError(f"company {company_id} has no sprint {sprint_id}")
+    return sprint
+
+
+def settled_sprint(
+    api: Any,
+    company_id: int,
+    sprint_id: int,
+    timeout: float = SETTLE_SECONDS,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> tuple[dict[str, Any], bool]:
+    """The sprint once its integration no longer reads ``integrating`` (a
+    completed sprint reads ``none`` for a moment before its job is written),
+    and whether it settled within *timeout*, as the harness's review step
+    waits (``self_host._settled_integration``)."""
+    start = clock()
+    while True:
+        sprint = _sprint(api, company_id, sprint_id)
+        state = sprint.get("integration_state") or "none"
+        waited = clock() - start
+        busy = state == "integrating" or (
+            state == "none"
+            and sprint.get("status") == "completed"
+            and waited < min(60, timeout)
+        )
+        if not busy:
+            return sprint, True
+        if waited >= timeout:
+            return sprint, False
+        sleep(3)
+
+
+def observe(api: Any, company_id: int, sprint_id: int, **settle: Any) -> dict[str, Any]:
+    """What the platform's API says of the run, read by the recorder once the
+    sprint's integration has settled (*settle*: ``settled_sprint``'s options)."""
+    sprint, settled = settled_sprint(api, company_id, sprint_id, **settle)
     board = api.get(f"/v1/sprints/{sprint_id}/board")
     tasks: dict[str, int] = {}
     for column in (board.get("columns") or {}).values():
@@ -136,6 +176,7 @@ def observe(api: Any, company_id: int, sprint_id: int) -> dict[str, Any]:
         "sprint": {
             "status": sprint.get("status"),
             "integration_state": sprint.get("integration_state"),
+            "integration_settled": settled,
             "integration": {
                 "id": latest.get("id"),
                 "status": latest.get("status"),
@@ -328,7 +369,9 @@ def cmd_record(args: argparse.Namespace, api: Any) -> int:
             file=sys.stderr,
         )
         return 2
-    observed = observe(api, int(company_id), int(sprint_id))
+    observed = observe(
+        api, int(company_id), int(sprint_id), timeout=args.settle_timeout
+    )
     record = build(
         observed,
         recorded_at=datetime.now(UTC),
@@ -385,6 +428,12 @@ def main(argv: list[str] | None = None) -> int:
         "--owner-action-run", help="the owner action's run, as its GET returns it"
     )
     rec.add_argument("--harness-report", help="the harness's --report")
+    rec.add_argument(
+        "--settle-timeout",
+        type=float,
+        default=SETTLE_SECONDS,
+        help="seconds to wait for the sprint's integration to settle (then recorded as not settled)",
+    )
     rec.add_argument(
         "--out",
         required=True,
