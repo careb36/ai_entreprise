@@ -21,7 +21,7 @@ export function urlProblem(value: string): 'scheme' | 'credentials' | 'invalid' 
 }
 
 /**
- * Notifications (`/company/notifications`): the company's notification
+ * Notifications (`/settings/notifications`): the company's notification
  * webhook. Every member sees where it sends, which events and how the last
  * delivery went; a Manager creates or replaces it, sends a test ping and
  * deletes it after a confirmation. The signing secret is written, never read

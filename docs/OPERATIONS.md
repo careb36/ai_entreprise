@@ -518,7 +518,7 @@ A company's git reaches an outside forge only as its policy allows: `none`,
 `fetch` or `publish` ([`contexts/release.md`](contexts/release.md)).
 
 - Lower it: `PUT /v1/companies/{id}/forge_policy` with
-  `{"forge_policy": "none"}`, or *Local only* on the Models page.
+  `{"forge_policy": "none"}`, or *Local only* in Settings → Forge policy.
 - Air-gapped: `FORGE_POLICY_MAX=none` on the backend and every daemon.
 - Upgrade the daemons with the backend so both enforce it.
 
