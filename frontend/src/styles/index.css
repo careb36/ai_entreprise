@@ -289,11 +289,24 @@
 
   /* Empty state */
   .empty-state {
-    @apply flex flex-col items-center justify-center gap-2 py-14 text-center;
+    @apply flex flex-col items-center justify-center gap-2 px-4 py-12 text-center;
   }
-  .empty-state-icon  { @apply text-fg-subtle; }
-  .empty-state-title { @apply text-base font-semibold text-fg; }
-  .empty-state-desc  { @apply text-sm text-fg-muted max-w-sm; }
+  .empty-state-icon  { @apply mb-1 text-fg-subtle; }
+  .empty-state-title { @apply text-md font-semibold text-fg; }
+  .empty-state-desc  { @apply text-base text-fg-muted max-w-md; }
+}
+
+@layer components {
+  /* A native select's chevron (components/ui/Field `Select`, and `.select`): the
+     platform's arrow is hidden by `appearance-none`. The stroke is fg-muted. */
+  .ui-select-chevron,
+  .select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6adb9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+    padding-right: 2rem;
+  }
 }
 
 /* ── GlassRoom CLS stabilization ─────────────────────────────────────────── */

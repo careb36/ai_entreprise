@@ -83,9 +83,17 @@ in `backend/tests/test_check_frontend_architecture.py`).
 - **Shell:** `App.tsx` (the router's provider), `app/AppLayout.tsx` (the page
   around every route), `app/AppRoutes.tsx` (routes and legacy redirects),
   `components/shell/` (navigation bar, health pill, language switcher).
-- **Design system:** `components/ui/` (`PageHeader`, `Toolbar`,
-  `SegmentedFilter`, `Panel`, `CountPill`, `StatusBadge`, `EmptyState`,
-  `AccessNotice`, loading and error states, form foot, table classes) and its
+- **Design system:** `components/ui/`: the base components `Button` and
+  `ButtonLink` (primary, secondary, ghost, danger; sm 28px, md 32px, lg 40px;
+  an icon, a busy state), `Badge` and `StatusLabel` (a stored status as an icon
+  and a word from one map per vocabulary: task, priority, sprint, ticket),
+  `Card` (dashed `claim` variant), `Table` (columns as data, numeric columns
+  right-aligned, the empty state inside), `Field` with `Input`, `Select`,
+  `Textarea` and `Checkbox` (label, hint and error wired by id), `Disclosure`
+  (a form or a block of settings closed until wanted), `EmptyState` (its call
+  to action inside), `PageHeader` (title, status line, actions); and the
+  earlier `Toolbar`, `SegmentedFilter`, `Panel`, `CountPill`, `StatusBadge`,
+  `AccessNotice`, loading and error states, form foot and table classes. Its
   classes in `styles/index.css`; the tokens in `styles/tokens.css`, mapped in
   `tailwind.config.js` (below). Restyle a page with these; add a primitive
   only when a second page needs it.
