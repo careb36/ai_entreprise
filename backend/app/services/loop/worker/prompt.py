@@ -21,6 +21,7 @@ from sqlmodel import Session, select
 from services.contracts import edit_blocks, language
 from services.evidence import standards
 from services.learning import procedures, retrospective
+from services.loop import company_standards_delivery
 from services.models import edit_format as edit_formats
 from services.tasks.board import DELIVERY_GATE_AUTHOR, completed_tasks_context
 
@@ -206,10 +207,16 @@ def _load_sprint_completed_tasks(
     return completed_tasks_context(engine, sprint_id, exclude_item_id, limit)
 
 
-def _load_procedures_context(company_id: int | None, role: str | None) -> str:
-    """The factory's standards for *role*, then the company's active procedures, as prompt sections."""
-    return standards.prompt_section(role) + procedures.prompt_context(
-        engine, company_id, role
+def _load_procedures_context(
+    company_id: int | None, role: str | None, item_id: int | None = None
+) -> str:
+    """The factory's standards for *role*, the company's standards the task
+    pinned (``company_standards_delivery``, issue #700), then the company's
+    active procedures, as prompt sections."""
+    return (
+        standards.prompt_section(role)
+        + company_standards_delivery.prompt_section(engine, company_id, item_id, role)
+        + procedures.prompt_context(engine, company_id, role)
     )
 
 

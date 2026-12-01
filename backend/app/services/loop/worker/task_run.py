@@ -270,6 +270,7 @@ async def _gather_context(
             prompt._load_procedures_context,
             sprint["company_id"],
             agent.get("role"),
+            item["id"],
         ),
         asyncio.to_thread(
             prompt._load_sprint_completed_tasks, sprint["id"], item["id"]

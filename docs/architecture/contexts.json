@@ -97,6 +97,7 @@
         "changelog_diff",
         "command_runs",
         "company_standards_check",
+        "company_standards_verdict",
         "console_run",
         "context_read",
         "criteria_tests",
@@ -698,6 +699,9 @@
       ],
       "test_company_standards_activation.py": [
         "platform"
+      ],
+      "test_company_standards_delivery.py": [
+        "loop"
       ],
       "test_company_standards_file.py": [
         "contracts"

@@ -16,6 +16,7 @@ from services.evidence import (
     changelog_diff,
     claimed_paths,
     command_runs,
+    company_standards_verdict,
     context_read,
     criteria_tests,
     doc_build,
@@ -516,12 +517,14 @@ def verify_agent_run(
         checks.append(console_check)
     # The factory's standards over the files the deliverable declares
     # (``services.evidence.standards``): a secret refutes, the rest is for the reviewer.
-    # The edit tool's files too: what the delivery wrote for them (an observation).
+    # The company's own (``company_standards_verdict``), exceptions in force applied.
     standards_check = standards.check_delivery(
         run.artifact_text, context_read.edited_texts(evidence)
     )
-    if standards_check:
-        checks.append(standards_check)
+    standard_checks, standard_holds = company_standards_verdict.checks(
+        session, run, evidence, standards_check, delivered
+    )
+    checks.extend(standard_checks)
     # SecOps scans (``services/secops_checks``): dependency audit, secret scan,
     # SAST. Only the ones that reported a result become checks.
     if evidence and any(
@@ -529,8 +532,7 @@ def verify_agent_run(
     ):
         checks.extend(secops_checks.check_all(evidence))
     # The protected paths of a company that hosts the factory
-    # (``services/evidence/protected_check.py``): a match holds it for a person.
-    # Without the shipped list it fails closed: unverifiable, and high risk.
+    # (``protected_check``): a match holds it for a person; no list: unverifiable, high.
     protected, guard = None, None
     if protected_paths_setting.enabled(session, run.company_id):
         try:
@@ -548,7 +550,7 @@ def verify_agent_run(
     tier_check = check_risk_tier(run, evidence, protected)
     if guard is not None and guard["outcome"] == VERDICT_UNVERIFIABLE:
         tier_check = risk.held_for_a_person(tier_check, protected_check.UNAVAILABLE)
-    for reason, area in loss_holds:
+    for reason, area in loss_holds + standard_holds:
         tier_check = risk.held_for_a_person(tier_check, reason, area)
     if reason := changelog_diff.hold_reason(chlog):
         tier_check = risk.held_for_a_person(

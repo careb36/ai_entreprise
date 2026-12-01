@@ -5,12 +5,23 @@ end of the output last) (``services.evidence.verification``,
 ``criteria_tests``).
 """
 
-from services.evidence import criteria_tests
+import hashlib
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from uuid import uuid4
+
+from models import Company, CompanyStandardException, User
+from models.agent_run import AgentRun
+from services.contracts import company_standards as cs
+from services.evidence import company_standards_verdict as verdict
+from services.evidence import criteria_tests, delivery_gate
 from services.evidence.verification import (
     check_tests_run,
     extract_claimed_paths,
     extract_test_claims,
+    verify_agent_run,
 )
+from services.platform import company_standards_setting as setting
 
 
 def test_claimed_path_extraction_walks_nested_claims_and_ignores_urls():
@@ -246,3 +257,281 @@ def test_an_ordinary_task_s_send_back_names_each_failing_test_and_its_reason():
         " (AssertionError: run: python3 scripts/protected_paths_data.py)"
     )
     assert "criteria" not in evidence["test_run"]
+
+
+# --- company standards: the Verifier's check, the holds, the exceptions -------
+# (issue #700, part 2; docs/archive/design/COMPANY_STANDARDS.md §3.2, §10 T2,
+# T3, T9, §12 decision 1). The loop's side: test_company_standards_delivery.py.
+
+LF = b"""format = 1
+[[standard]]
+id = "LF-SEC-1"
+title = "No env file"
+rule = "Never deliver a .env file."
+binds = ["*"]
+kind = "forbid_path"
+files = ["**/.env", ".env"]
+severity = "blocking"
+owner = "SecOps"
+
+[[standard]]
+id = "LF-UI-1"
+title = "No StatusPill"
+rule = "Pages use StatusBadge."
+binds = ["FrontendDeveloper"]
+kind = "forbid_pattern"
+pattern = "StatusPill"
+files = ["src/**/*.tsx"]
+severity = "finding"
+owner = "Designer"
+
+[[standard]]
+id = "LF-LINT-1"
+title = "Lint"
+rule = "The linter passes."
+binds = ["BackendDeveloper"]
+kind = "command"
+command = "make lint"
+guards = ["scripts/lint"]
+paths = ["backend/**"]
+severity = "blocking"
+owner = "Architect"
+"""
+GUARD = {"scripts/lint": {"sha256": "g" * 64, "exclude": [], "files": {}}}
+CONTAINER_RUN = {"exit_code": 0, "sandbox": {"mode": "container"}}
+
+
+def _active_set(session):
+    company = Company(company_name=f"CS {uuid4().hex[:6]}")
+    session.add(company)
+    session.commit()
+    row = setting.create_draft(
+        session,
+        company.id,
+        raw=LF,
+        source_commit="a" * 40,
+        source_base="main",
+        parsed=cs.parse(LF).as_dict(),
+        guard_hashes=GUARD,
+        baselines={},
+        import_refusals=[],
+        dry_run={},
+        sandbox_seen="container",
+        by="manager@example.test",
+        user_id=None,
+    )
+    row.status = "active"
+    session.add(row)
+    session.commit()
+    return company, row
+
+
+def _record(row, guards="same", runs=None, **extra):
+    return {
+        "set_id": row.id,
+        "read": {},
+        "guards": {"scripts/lint": {"status": guards}},
+        "runs": runs if runs is not None else {"LF-LINT-1": CONTAINER_RUN},
+        "not_run": {},
+        **extra,
+    }
+
+
+def _verified(session, company, written, record, artifact="x", claims=None):
+    run = AgentRun(
+        company_id=company.id,
+        external_ref=f"task-{uuid4().hex[:6]}",
+        producer="test",
+        claims=claims or {"files": []},
+        artifact_text=artifact,
+        artifact_digest="0" * 64,
+        artifact_size=1,
+    )
+    session.add(run)
+    session.commit()
+    writes = [
+        w if isinstance(w, dict) else {"path": w, "status": "written"} for w in written
+    ]
+    evidence = {"workspace_writes": writes, "company_standards": record}
+    checks = {c["name"]: c for c in verify_agent_run(session, run, evidence).checks}
+    return checks.get("company_standards"), checks["risk_tier"]
+
+
+def _entry(check, standard_id):
+    return next(e for e in check["entries"] if e["id"] == standard_id)
+
+
+def test_a_blocking_failure_refutes_with_the_ids_and_the_gate_names_it(
+    sqlite_session,
+):
+    company, row = _active_set(sqlite_session)
+    check, _tier = _verified(sqlite_session, company, ["app/.env"], _record(row))
+    assert check["outcome"] == "refuted" and check["failed"] == ["LF-SEC-1"]
+    assert (
+        check["observation"]
+        == "company standard violated: LF-SEC-1 (LF-SEC-1: app/.env)"
+    )
+    assert check["set"]["sha256"] == row.sha256
+    assert check["set"]["set_version_id"] == row.id
+    problem = delivery_gate._GATE_PROBLEMS["company_standards"]
+    assert problem == "company standard violated" in delivery_gate.CODE_PROBLEMS
+
+
+def test_t9_a_claim_of_success_never_passes_a_failing_command(sqlite_session):
+    company, row = _active_set(sqlite_session)
+    run = {"command": "make lint", "exit_code": 2, "sandbox": {"mode": "container"}}
+    failing = {"LF-LINT-1": run}
+    claims = {"files": [], "summary": "Ran make lint: every standard passes."}
+    check, _tier = _verified(
+        sqlite_session,
+        company,
+        ["backend/app.py"],
+        _record(row, runs=failing),
+        claims=claims,
+    )
+    assert check["outcome"] == "refuted" and check["failed"] == ["LF-LINT-1"]
+    assert "LF-LINT-1: `make lint` exited 2" in check["observation"]
+
+
+def test_t3_an_edited_guard_is_unverifiable_and_held_for_a_person(sqlite_session):
+    company, row = _active_set(sqlite_session)
+    record = _record(row, guards="changed", runs={})
+    check, tier = _verified(sqlite_session, company, ["backend/app.py"], record)
+    entry = _entry(check, "LF-LINT-1")
+    assert entry["outcome"] == "unverifiable"
+    assert entry["observation"]["reason"] == "guard_changed"
+    assert check["outcome"] == "unverifiable" and tier["tier"] == "high"
+    assert "company_standard: LF-LINT-1: guard_changed" in tier["reasons"]
+
+
+def test_t2_editing_the_standards_file_is_held_and_judged_by_the_activated_set(
+    sqlite_session,
+):
+    company, row = _active_set(sqlite_session)
+    written = [".fabrique/standards.toml", "scripts/lint"]
+    check, tier = _verified(sqlite_session, company, written, _record(row))
+    assert check["set"]["sha256"] == row.sha256  # the activated version
+    assert tier["tier"] == "high"
+    held = [r for r in tier["reasons"] if r.startswith("company_standard:")]
+    assert ".fabrique/standards.toml" in held[0] and "scripts/lint" in held[0]
+
+
+def test_a_command_not_run_or_run_on_the_host_is_never_a_pass(sqlite_session):
+    company, row = _active_set(sqlite_session)
+    off = _record(row, runs={}, not_run={"LF-LINT-1": "the delivery tests are off"})
+    check, _ = _verified(sqlite_session, company, ["backend/app.py"], off)
+    assert check["outcome"] == "unverifiable" and check["unjudged"] == ["LF-LINT-1"]
+    assert _entry(check, "LF-LINT-1")["observation"]["reason"].startswith("the del")
+    host = _record(row, runs={"LF-LINT-1": {"exit_code": 0, "sandbox": {}}})
+    check, _ = _verified(sqlite_session, company, ["backend/app.py"], host)
+    assert check["outcome"] == "unverifiable"
+
+
+def test_a_pattern_reads_bytes_the_daemon_read_back_and_a_finding_passes(
+    sqlite_session,
+):
+    company, row = _active_set(sqlite_session)
+    body = "import StatusPill from 'x'\n"
+    artifact = f"```tsx path=src/pages/A.tsx\n{body}```\n"
+    sha = hashlib.sha256(body.encode()).hexdigest()
+    write = {"path": "src/pages/A.tsx", "status": "written", "sha256": sha}
+    check, _ = _verified(sqlite_session, company, [write], _record(row), artifact)
+    assert check["outcome"] == "pass" and check["findings"] == ["LF-UI-1"]
+    matches = _entry(check, "LF-UI-1")["observation"]["matches"]
+    assert matches == [{"path": "src/pages/A.tsx", "line": 1}]
+    # Bytes the daemon did not confirm are unread: unverifiable, never a pass.
+    other = {**write, "sha256": "f" * 64}
+    check, _ = _verified(sqlite_session, company, [other], _record(row), artifact)
+    entry = _entry(check, "LF-UI-1")
+    assert entry["outcome"] == "unverifiable"
+    assert entry["observation"]["reason"] == "unread"
+
+
+def test_an_exception_in_force_keeps_the_failure_visible_and_lets_it_pass(
+    sqlite_session,
+):
+    company, row = _active_set(sqlite_session)
+    user = User(email=f"o-{uuid4().hex[:6]}@example.test", full_name="O")
+    user.password_hash = "unused"
+    sqlite_session.add(user)
+    sqlite_session.commit()
+    now = datetime.now(UTC).replace(tzinfo=None)
+    for standard, expires in (
+        ("LF-SEC-1", now + timedelta(days=5)),
+        ("LF-LINT-1", now - timedelta(days=1)),  # lapsed: no longer excepts
+    ):
+        sqlite_session.add(
+            CompanyStandardException(
+                company_id=company.id,
+                standard_id=standard,
+                reason="a reason long enough",
+                compensating_control="a control long enough",
+                days=30,
+                state="approved",
+                requested_by=user.id,
+                decided_at=now,
+                expires_at=expires,
+            )
+        )
+    sqlite_session.commit()
+    failing = {"LF-LINT-1": {"exit_code": 1, "sandbox": {"mode": "bwrap"}}}
+    record = _record(row, runs=failing)
+    check, _ = _verified(sqlite_session, company, ["app/.env"], record)
+    assert check["outcome"] == "pass" and check["excepted"] == ["LF-SEC-1"]
+    entry = _entry(check, "LF-SEC-1")
+    assert entry["outcome"] == "fail" and entry["excepted"]["exception_id"]
+    check, _ = _verified(sqlite_session, company, ["backend/a.py"], record)
+    assert check["outcome"] == "refuted" and check["failed"] == ["LF-LINT-1"]
+
+
+def test_a_catalogue_exception_lets_a_secret_finding_pass_only_while_in_force():
+    refuted = {
+        "name": "standards",
+        "outcome": "refuted",
+        "observation": "STD-SEC-1: key",
+        "findings": [{"standard": "STD-SEC-1", "severity": "blocking", "detail": "k"}],
+    }
+    assert verdict.except_catalogue(refuted, {}) is refuted
+    passed = verdict.except_catalogue(
+        refuted, {"STD-SEC-1": SimpleNamespace(id=7, expires_at=None)}
+    )
+    assert passed["outcome"] == "pass"
+    assert "excepted: STD-SEC-1" in passed["observation"]
+    assert passed["findings"][0]["excepted"]["exception_id"] == 7
+
+
+def test_the_pinned_version_missing_from_the_record_is_unverifiable_and_held(
+    sqlite_session,
+):
+    company, row = _active_set(sqlite_session)
+    check, tier = _verified(
+        sqlite_session, company, ["a.py"], {**_record(row), "set_id": 10**6}
+    )
+    assert check["outcome"] == "unverifiable" and tier["tier"] == "high"
+
+
+def test_no_pinned_set_adds_no_check(sqlite_session):
+    company, _row = _active_set(sqlite_session)
+    run = AgentRun(
+        company_id=company.id,
+        external_ref="task-none",
+        producer="test",
+        claims={"files": []},
+        artifact_text="x",
+        artifact_digest="0" * 64,
+        artifact_size=1,
+    )
+    sqlite_session.add(run)
+    sqlite_session.commit()
+    evidence = {"workspace_writes": [{"path": "app/.env", "status": "written"}]}
+    names = [c["name"] for c in verify_agent_run(sqlite_session, run, evidence).checks]
+    assert "company_standards" not in names
+
+
+def test_the_prompt_lists_what_binds_the_role_through_its_discipline():
+    standards = cs.parse(LF).standards
+    text = verdict.prompt_section(standards, "BackendDeveloper")
+    assert "## Company standards" in text and "never relax" in text
+    assert "LF-SEC-1" in text and "LF-LINT-1" in text and "LF-UI-1" not in text
+    assert verdict.prompt_section(standards, "QA").count("\n- ") == 1
+    assert verdict.prompt_section([], "QA") == ""

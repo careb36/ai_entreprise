@@ -7,8 +7,8 @@ module's docstring has the detail.
 
 - **Folder:** `backend/app/services/evidence/`
 - **May import:** [contracts](contracts.md), [platform](platform.md). Nothing else: it reads the daemon's reply as data and never calls the daemon, the loop, the tools or a producer.
-- **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `fitness`, `manifests`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `touched`, `verification`, `wstg_tests`.
-- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_links`, `doc_snippets`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verification`, `wstg_tests`.
+- **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `fitness`, `manifests`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `touched`, `verification`, `wstg_tests`.
+- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_links`, `doc_snippets`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verification`, `wstg_tests`.
 
 ## How it works
 
@@ -137,6 +137,24 @@ implementation task is judged on the same tests with no such excuse.
   observations. Declared paths never satisfy `then`. A file not read back, a
   spent byte budget, missing RE2 or a run outside `container`/`bwrap` is
   `unverifiable`. Design: [`COMPANY_STANDARDS.md`](../archive/design/COMPANY_STANDARDS.md).
+- `company_standards_verdict.py` (issue #700, part 2): the Verifier's
+  `company_standards` check over `evidence["company_standards"]`, which the
+  loop records for a task that pinned a set
+  (`loop/company_standards_delivery.py`). The set is the activated version
+  from the platform's record, never the delivered file. `refuted` when an
+  applicable blocking standard failed (the gate sends it back as `company
+  standard violated`, a code problem, with the ids); `unverifiable` when a
+  blocking one could not be judged (a file not read back, a command not run
+  or run outside `container`/`bwrap`, a guard changed or not re-hashable);
+  `pass` otherwise, with the findings and the skipped standards. Every
+  standard of the set whose `paths` the delivery touched is judged, whatever
+  the role; `binds` chooses the prompts (`prompt_section`). A delivery that
+  writes or deletes `.fabrique/standards.toml` or a file under a guard, and
+  a guard changed or unread, raise the `risk_tier` check to `high` (area
+  `company_standard`). A failure an exception in force covers
+  (`platform/standard_exceptions.py`) stays listed, marked `excepted`, and
+  does not decide the outcome; the catalogue's `standards` check reads the
+  exceptions the same way (`except_catalogue`). No claim field is read.
 
 ### Grounding
 
