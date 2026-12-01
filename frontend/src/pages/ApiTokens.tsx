@@ -99,18 +99,18 @@ function TokenRow({ token, canManage }: { token: ApiToken; canManage: boolean })
         <StatusBadge icon={look.icon} tone={look.tone} label={t(`apiTokens.state.${state}`)} />
         {state === 'revoked' && <span className="text-meta mt-0.5 block tabular-nums">{formatWhen(token.revoked_at, locale)}</span>}
       </td>
-      <td className={`${TD} text-gray-300`}>
+      <td className={`${TD} text-fg`}>
         {token.created_by ?? '—'}
         <span className="text-meta block tabular-nums">{formatWhen(token.created_at, locale)}</span>
       </td>
-      <td className={`${TD} tabular-nums text-gray-300`}>{token.expires_at ? formatWhen(token.expires_at, locale) : t('apiTokens.never')}</td>
-      <td className={`${TD} tabular-nums text-gray-300`}>{token.last_used_at ? formatWhen(token.last_used_at, locale) : t('apiTokens.neverUsed')}</td>
+      <td className={`${TD} tabular-nums text-fg`}>{token.expires_at ? formatWhen(token.expires_at, locale) : t('apiTokens.never')}</td>
+      <td className={`${TD} tabular-nums text-fg`}>{token.last_used_at ? formatWhen(token.last_used_at, locale) : t('apiTokens.neverUsed')}</td>
       {canManage && (
         <td className={`${TD} text-right`}>
           {state === 'active' && (confirming ? (
             <span role="group" aria-label={t('apiTokens.confirmLabel', { name: token.name })} className="inline-flex flex-wrap items-center justify-end gap-1">
-              <span className="text-xs text-amber-300">{t('apiTokens.confirmRevoke')}</span>
-              <button type="button" className="btn-tool border border-red-700/60 text-red-300" disabled={revoke.isPending}
+              <span className="text-xs text-warning">{t('apiTokens.confirmRevoke')}</span>
+              <button type="button" className="btn-tool border border-danger/40 text-danger" disabled={revoke.isPending}
                 onClick={() => revoke.mutate(token.id, { onSettled: () => setConfirming(false) })}>
                 {revoke.isPending && <Spinner size={13} />}{t('apiTokens.revokeConfirm')}
               </button>
@@ -122,7 +122,7 @@ function TokenRow({ token, canManage }: { token: ApiToken; canManage: boolean })
               <Ban size={13} aria-hidden="true" />{t('apiTokens.revoke')}
             </button>
           ))}
-          {revoke.isError && <span role="alert" className="mt-1 block text-xs text-red-300">{errorDetail(revoke.error)}</span>}
+          {revoke.isError && <span role="alert" className="mt-1 block text-xs text-danger">{errorDetail(revoke.error)}</span>}
         </td>
       )}
     </tr>

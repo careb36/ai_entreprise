@@ -61,7 +61,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
 
   const ruleRow = (name: string) => (
     <li key={name}>
-      <label className="flex items-start gap-2 text-base text-gray-300">
+      <label className="flex items-start gap-2 text-base text-fg">
         <input
           type="checkbox"
           className="mt-1"
@@ -70,7 +70,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
           onChange={() => toggle(name)}
         />
         <span>
-          <span className="font-medium text-gray-200">{t(`manager.policy.rules.${name}`, { defaultValue: name })}</span>
+          <span className="font-medium text-fg">{t(`manager.policy.rules.${name}`, { defaultValue: name })}</span>
           <span className="block text-xs text-fg-subtle">{catalogue[name]}</span>
         </span>
       </label>
@@ -90,13 +90,13 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
       </div>
       <ul className="space-y-2">{rules.filter(name => !STRICT.has(name)).map(ruleRow)}</ul>
       <div>
-        <h3 className="text-base font-semibold text-gray-200">{t('manager.policy.strictTitle', { defaultValue: 'Strict rules' })}</h3>
+        <h3 className="text-base font-semibold text-fg">{t('manager.policy.strictTitle', { defaultValue: 'Strict rules' })}</h3>
         <p className="text-xs text-fg-subtle">{t('manager.policy.strictHint', { defaultValue: 'Approvals and high-risk acceptances: they read more facts and stay off unless you turn them on.' })}</p>
         <ul className="mt-2 space-y-2">{rules.filter(name => STRICT.has(name)).map(ruleRow)}</ul>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {LIMITS.map(limit => (
-          <label key={limit} className="text-xs text-gray-400">
+          <label key={limit} className="text-xs text-fg-muted">
             {t(`manager.policy.limits.${limit}`, { defaultValue: limit })}
             <input
               type="number"
@@ -110,7 +110,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
           </label>
         ))}
       </div>
-      <label className="flex items-center gap-2 text-base text-gray-300">
+      <label className="flex items-center gap-2 text-base text-fg">
         <input
           type="checkbox"
           checked={form.publish_enabled}
@@ -126,7 +126,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
         })}
       </p>
       {save.isError && (
-        <p role="alert" className="text-xs text-red-400">
+        <p role="alert" className="text-xs text-danger">
           {t('manager.policy.saveError', { message: errorDetail(save.error), defaultValue: 'Could not save the policy: {{message}}' })}
         </p>
       )}
@@ -142,7 +142,7 @@ export function ManagerPolicyPanel({ companyId, canManage }: { companyId: number
               ? t('manager.policy.saving', { defaultValue: 'Saving…' })
               : t('manager.policy.save', { defaultValue: 'Save the policy' })}
           </button>
-          <p role="status" className="text-xs text-gray-400">
+          <p role="status" className="text-xs text-fg-muted">
             {dirty
               ? t('manager.policy.unsaved', { defaultValue: 'Unsaved changes' })
               : flagged.length > 0 && !save.isSuccess

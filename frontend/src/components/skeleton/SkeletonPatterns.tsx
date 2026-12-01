@@ -63,7 +63,7 @@ export const SkeletonCard: React.FC<SkeletonCardProps> = ({
   const { t } = useTranslation();
   return (
     <div
-      className={`p-4 rounded-xl border border-slate-700/50 bg-slate-900/40 backdrop-blur-sm space-y-4 ${className}`}
+      className={`p-4 rounded-xl border border-border/50 bg-surface/40 backdrop-blur-sm space-y-4 ${className}`}
       role="status"
       aria-label={t('skeleton.card')}
       data-testid="skeleton-card"
@@ -88,7 +88,7 @@ export const SkeletonCard: React.FC<SkeletonCardProps> = ({
       </div>
 
       {hasFooter && (
-        <div className="pt-2 border-t border-slate-800 flex justify-between items-center">
+        <div className="pt-2 border-t border-border flex justify-between items-center">
           <SkeletonBase variant="rectangular" height="1.5rem" width="4rem" />
           <SkeletonBase variant="circular" width="1.5rem" height="1.5rem" />
         </div>
@@ -109,14 +109,14 @@ export const SkeletonTable: React.FC<SkeletonTableProps> = ({
   const { t } = useTranslation();
   return (
     <div
-      className={`w-full border border-slate-700/50 rounded-lg overflow-hidden ${className}`}
+      className={`w-full border border-border/50 rounded-lg overflow-hidden ${className}`}
       role="status"
       aria-label={t('skeleton.table')}
       data-testid="skeleton-table"
     >
       {hasHeader && (
         <div
-          className="bg-slate-800/80 px-4 py-3 border-b border-slate-700/60 grid gap-4"
+          className="bg-surface-raised/80 px-4 py-3 border-b border-border/60 grid gap-4"
           style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
         >
           {Array.from({ length: columns }).map((_, i) => (
@@ -124,7 +124,7 @@ export const SkeletonTable: React.FC<SkeletonTableProps> = ({
           ))}
         </div>
       )}
-      <div className="divide-y divide-slate-800/60 bg-slate-900/30">
+      <div className="divide-y divide-border/60 bg-surface/30">
         {Array.from({ length: rows }).map((_, r) => (
           <div
             key={r}
@@ -158,13 +158,13 @@ export const SkeletonGraph: React.FC<SkeletonGraphProps> = ({
   const { t } = useTranslation();
   return (
     <div
-      className={`w-full rounded-xl border border-slate-700/50 bg-slate-900/40 p-5 flex flex-col justify-between ${className}`}
+      className={`w-full rounded-xl border border-border/50 bg-surface/40 p-5 flex flex-col justify-between ${className}`}
       style={{ height }}
       role="status"
       aria-label={t('skeleton.graph')}
       data-testid="skeleton-graph"
     >
-      <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+      <div className="flex justify-between items-center border-b border-border pb-3">
         <SkeletonBase variant="text" width="30%" height="1.25rem" />
         <div className="flex gap-2">
           <SkeletonBase variant="rectangular" width="4rem" height="1.75rem" />
@@ -199,7 +199,7 @@ export const SkeletonGraph: React.FC<SkeletonGraphProps> = ({
         </div>
       )}
 
-      <div className="flex justify-between items-center pt-3 border-t border-slate-800 text-xs">
+      <div className="flex justify-between items-center pt-3 border-t border-border text-xs">
         <SkeletonBase variant="text" width="20%" height="0.75rem" />
         <SkeletonBase variant="text" width="15%" height="0.75rem" />
       </div>

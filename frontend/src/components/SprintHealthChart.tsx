@@ -67,7 +67,7 @@ export function SprintHealthChart({
         <div className="flex h-2.5 overflow-hidden rounded-full bg-surface-700">
           {percentages.done > 0 && (
             <div
-              className="bg-emerald-500 transition-all duration-500 motion-reduce:transition-none"
+              className="bg-success transition-all duration-500 motion-reduce:transition-none"
               style={{ width: `${percentages.done}%` }}
               title={t('dashboard.chartTooltip', {
                 defaultValue: '{{label}}: {{percent}}%',
@@ -78,7 +78,7 @@ export function SprintHealthChart({
           )}
           {percentages.inProgress > 0 && (
             <div
-              className="bg-brand-500 transition-all duration-500 motion-reduce:transition-none"
+              className="bg-accent-emphasis transition-all duration-500 motion-reduce:transition-none"
               style={{ width: `${percentages.inProgress}%` }}
               title={t('dashboard.chartTooltip', {
                 defaultValue: '{{label}}: {{percent}}%',
@@ -89,7 +89,7 @@ export function SprintHealthChart({
           )}
           {percentages.blocked > 0 && (
             <div
-              className="bg-red-500 transition-all duration-500 motion-reduce:transition-none"
+              className="bg-danger transition-all duration-500 motion-reduce:transition-none"
               style={{ width: `${percentages.blocked}%` }}
               title={t('dashboard.chartTooltip', {
                 defaultValue: '{{label}}: {{percent}}%',
@@ -115,15 +115,15 @@ export function SprintHealthChart({
         <div className="text-meta flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <span className="flex items-center gap-1">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-success" />
               <span className="tabular-nums">{t('dashboard.done', { defaultValue: 'Done' })} ({done})</span>
             </span>
             <span className="flex items-center gap-1">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-brand-500" />
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-accent-emphasis" />
               <span className="tabular-nums">{t('dashboard.inProgress', { defaultValue: 'In Progress' })} ({inProgress})</span>
             </span>
             <span className="flex items-center gap-1">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-red-500" />
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-danger" />
               <span className="tabular-nums">{t('dashboard.blocked', { defaultValue: 'Blocked' })} ({blocked})</span>
             </span>
           </div>

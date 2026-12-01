@@ -57,15 +57,15 @@ function EditForm({ sprint, companyId, onDone }: { sprint: ManagedSprint; compan
   return (
     <form noValidate onSubmit={submit} aria-label={t('sprintAdmin.editTitle', { defaultValue: 'Edit sprint' })}
       className="mt-3 grid gap-2 rounded-card border border-surface-700 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_7rem_auto] sm:items-end">
-      <label className="text-xs text-gray-400">
+      <label className="text-xs text-fg-muted">
         {t('sprintAdmin.name', { defaultValue: 'Name' })}
         <input className="input mt-1 w-full" value={name} maxLength={255} onChange={e => setName(e.target.value)} />
       </label>
-      <label className="text-xs text-gray-400">
+      <label className="text-xs text-fg-muted">
         {t('sprintAdmin.goal', { defaultValue: 'Goal' })}
         <input className="input mt-1 w-full" value={goal} maxLength={2000} onChange={e => setGoal(e.target.value)} />
       </label>
-      <label className="text-xs text-gray-400">
+      <label className="text-xs text-fg-muted">
         {t('sprintAdmin.duration', { defaultValue: 'Days' })}
         <input className="input mt-1 w-full" type="number" min={1} max={MAX_DURATION_DAYS} value={duration}
           onChange={e => setDuration(e.target.value)} />
@@ -78,7 +78,7 @@ function EditForm({ sprint, companyId, onDone }: { sprint: ManagedSprint; compan
           {t('common.cancel', { defaultValue: 'Cancel' })}
         </button>
       </div>
-      {error && <p role="alert" className="text-xs text-red-400 sm:col-span-4">{error}</p>}
+      {error && <p role="alert" className="text-xs text-danger sm:col-span-4">{error}</p>}
     </form>
   )
 }

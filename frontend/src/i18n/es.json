@@ -815,8 +815,8 @@
     "subtitle": "Interacciones en vivo de los agentes",
     "today": "Hoy",
     "yesterday": "Ayer",
-    "waiting": "Esperando mensajes de los agentes...",
-    "emptyState": "Los eventos aparecerán aquí en tiempo real una vez iniciado el sprint.",
+    "waiting": "Esperando mensajes de los agentes…",
+    "emptyState": "Los mensajes aparecen aquí a medida que llegan, una vez iniciado el sprint.",
     "connected": "Conectado",
     "disconnected": "Desconectado",
     "reconnecting": "Reconectando...",
@@ -840,14 +840,14 @@
     "filterByAgent": "Por agente",
     "allAgents": "Todos los agentes",
     "agentsTitle": "Agentes",
-    "waitingAgents": "Esperando agentes...",
+    "waitingAgents": "Esperando a los agentes…",
     "eventsLabel": "Eventos",
     "notAvailable": "n/d",
     "agoWithValue": "hace {{value}}",
     "noCompanySetup": "Ninguna fábrica inicializada",
     "healthTitle": "Salud operativa",
-    "quotaTitle": "Telemetría de cuota",
-    "quotaUsed": "Usado",
+    "quotaTitle": "Cuota",
+    "quotaUsed": "Usada",
     "quotaRemaining": "Disponible",
     "autonomyTreeTitle": "Árbol de autonomía",
     "liveStateTitle": "Estado en vivo",
@@ -895,7 +895,7 @@
       "done": "Terminado"
     },
     "retroTitle": "Retrospectiva de este sprint",
-    "retroCompletion": "Completitud",
+    "retroCompletion": "Completado",
     "retroDone": "Terminadas",
     "retroBlocked": "Bloqueadas",
     "retroRework": "Ciclos de rework",
@@ -924,11 +924,11 @@
       "unknown": "Desconocida"
     },
     "taskSummaryTitle": "Tareas del sprint",
-    "taskSummarySubtitle": "Estado vivo del tablero para este sprint.",
+    "taskSummarySubtitle": "Las tareas del tablero para este sprint, tal como están registradas.",
     "taskOwner": "Responsable",
     "taskPriority": "Prioridad",
     "unassigned": "Sin asignar",
-    "reworksCount": "{{n}} reworks",
+    "reworksCount": "{{n}} retrabajos",
     "qaReviewsCount": "{{n}} revisiones QA",
     "reviewsCount": "{{n}} revisiones",
     "cyclesCount": "{{n}} ciclo(s)",
@@ -1001,7 +1001,14 @@
     },
     "agentReviewing": "revisando la entrega",
     "lastActivity": "Última actividad: {{text}}",
-    "afterClose": "Después del cierre del sprint"
+    "afterClose": "Después del cierre del sprint",
+    "scopeTitle": "El alcance del sprint, según lo dimensionó el planificador",
+    "scopeValue": "Alcance {{size}}",
+    "presentAgents": "Agentes que escribieron en este sprint: {{count}}",
+    "sprintStatusTitle": "Estado del sprint",
+    "quotaPercent": "{{percent}} % de la cuota usado",
+    "eventCount": "{{value}} eventos",
+    "agentActivityTitle": "Actividad de los agentes"
   },
   "governance": {
     "title": "Gobernanza",
@@ -1385,7 +1392,7 @@
     "productName": "La Fabrique"
   },
   "agentsConfig": {
-    "title": "Registro de Agentes",
+    "title": "Agentes",
     "subtitle": "Actualiza agentes, modelos e instrucciones mientras la fábrica sigue funcionando.",
     "subtitleWithCompany": "Actualiza agentes, modelos e instrucciones de {{company}} mientras la fábrica sigue funcionando.",
     "factory": "Fábrica",
@@ -1419,9 +1426,9 @@
     "discard": "Descartar",
     "save": "Guardar cambios",
     "saving": "Guardando…",
-    "noActivity": "Sin actividad todavía",
-    "taskSingular": "tarea",
-    "taskPlural": "tareas",
+    "noActivity": "Todavía no hay ejecuciones de tareas registradas",
+    "taskSingular": "ejecución de tarea",
+    "taskPlural": "ejecuciones de tareas",
     "never": "nunca",
     "timeJustNow": "hace un momento",
     "timeMinutesAgo": "hace {{n}} min",
@@ -2036,7 +2043,8 @@
     },
     "listTitle": "Todas las especificaciones",
     "countLabel_one": "{{count}} especificación",
-    "countLabel_other": "{{count}} especificaciones"
+    "countLabel_other": "{{count}} especificaciones",
+    "unavailable": "Especificación no disponible"
   },
   "architectures": {
     "title": "Arquitectura",
@@ -2173,7 +2181,8 @@
       "approvedOn": "aprobada el {{date}}",
       "countLabel_one": "{{count}} versión",
       "countLabel_other": "{{count}} versiones"
-    }
+    },
+    "unavailable": "Arquitectura no disponible"
   },
   "architectureFiles": {
     "revise": "Revisar la arquitectura de la empresa (versión {{version}}) para esta especificación",
@@ -3441,7 +3450,7 @@
     "title": "Documentación",
     "subtitle": "Los documentos de gestión del proyecto y sus diagramas de arquitectura, compilados a partir de lo que La Fabrique registró. Cada afirmación cita su fuente; la prosa que escribió un modelo se marca como afirmación sin verificar.",
     "compile": "Compilar desde los registros",
-    "prose": "Pedir al TechWriter los antecedentes del acta (una afirmación sin verificar)",
+    "prose": "Pedir al TechWriter los antecedentes del acta",
     "compileError": "No se pudo compilar el paquete: {{message}}",
     "loading": "Cargando la documentación…",
     "loadError": "No se pudo cargar la documentación: {{message}}",
@@ -3633,7 +3642,10 @@
       "manifestHint": "El manifiesto firmado de la exportación: el sha256 del archivo junto a los del paquete",
       "unavailable": "No disponible en este servidor: {{reason}}",
       "error": "No se pudo exportar el paquete: {{message}}"
-    }
+    },
+    "proseHint": "Lo que escriba queda marcado como afirmación del TechWriter, aparte de lo que muestran los registros.",
+    "emptyHint": "Compilá el primer paquete a partir de lo que registró La Fabrique.",
+    "emptyViewer": "Lo compila un Manager o el Owner a partir de los registros."
   },
   "chat": {
     "title": "Aprobaciones por chat",
@@ -4142,7 +4154,7 @@
     "subtitle": "Lo que el proyecto sabe: páginas que los agentes compilan a partir de ejecuciones verificadas, retrospectivas y el tablero del sprint, cada afirmación con sus fuentes. Una página desactualizada queda fuera de los prompts hasta que se revise.",
     "loading": "Cargando la wiki…",
     "loadError": "No se pudo cargar la wiki: {{message}}",
-    "empty": "Todavía no hay páginas. Se compilan al cerrar un sprint, o las escribe un Manager.",
+    "empty": "Todavía no hay páginas",
     "pages": "Páginas de la wiki",
     "kinds": {
       "module": "Módulo",
@@ -4213,7 +4225,9 @@
     "lintDone_other": "{{count}} páginas marcadas como desactualizadas.",
     "version": "v{{number}}",
     "countLabel_one": "{{count}} página",
-    "countLabel_other": "{{count}} páginas"
+    "countLabel_other": "{{count}} páginas",
+    "emptyHint": "Las páginas se compilan al cerrar un sprint; también podés escribir la primera ahora.",
+    "emptyViewer": "Las páginas se compilan al cerrar un sprint, o las escribe un Manager."
   },
   "duties": {
     "title": "Funciones y accesos",
@@ -4631,7 +4645,7 @@
     "subtitle": "Lo que la plataforma observó y hay que arreglar, el chequeo que debería pasar cuando esté arreglado y lo que decidió cada ciclo de automejora. Solo lectura: los resultados los registra la plataforma.",
     "loading": "Cargando hallazgos…",
     "loadError": "No se pudieron cargar los hallazgos: {{message}}",
-    "empty": "Todavía no hay hallazgos. Van a aparecer acá cuando una retrospectiva o un ciclo registre uno.",
+    "empty": "Aparecen aquí cuando una retrospectiva o un ciclo de automejora registra uno.",
     "noCompany": "Elegí una empresa para ver sus hallazgos.",
     "source": "Origen",
     "noSource": "Sin registrar",
@@ -4679,7 +4693,9 @@
     },
     "listTitle": "Todos los hallazgos",
     "countLabel_one": "{{count}} hallazgo",
-    "countLabel_other": "{{count}} hallazgos"
+    "countLabel_other": "{{count}} hallazgos",
+    "emptyTitle": "Todavía no hay hallazgos",
+    "emptyAction": "Configuración de automejora"
   },
   "rsi": {
     "title": "Automejora",

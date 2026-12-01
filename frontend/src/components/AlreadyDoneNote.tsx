@@ -20,24 +20,24 @@ export function AlreadyDoneNote({ claim, observed }: {
   const checked = new Map((observed?.claimed_paths ?? []).map(c => [c.path, c.read]))
   const files = observed?.files_read ?? []
   return (
-    <section aria-label={t('alreadyDone.title')} className="rounded-lg border border-sky-600/40 bg-sky-950/20 p-2.5 text-xs text-sky-100 space-y-1.5">
+    <section aria-label={t('alreadyDone.title')} className="rounded-lg border border-info/40 bg-info-subtle p-2.5 text-xs text-info space-y-1.5">
       <p className="flex items-start gap-1.5 font-semibold">
         <CheckCircle2 size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
         {t('alreadyDone.title')}
       </p>
-      <p className="text-sky-200/80">{t('alreadyDone.claimLabel')}</p>
+      <p className="text-info/80">{t('alreadyDone.claimLabel')}</p>
       <ul className="list-disc space-y-1 pl-4">
         {claim.map((part, index) => (
           <li key={`${part.part}-${index}`} className="break-words">
             <span className="font-medium">{part.part}</span>
-            {part.evidence && <span className="text-sky-200/80"> {t('alreadyDone.evidence', { evidence: part.evidence })}</span>}
+            {part.evidence && <span className="text-info/80"> {t('alreadyDone.evidence', { evidence: part.evidence })}</span>}
             {part.paths.length > 0 && (
               <span className="mt-0.5 flex flex-wrap gap-1">
                 {part.paths.map(path => (
-                  <code key={path} className="rounded bg-surface-800 px-1 py-0.5 font-mono text-xs text-gray-300">
+                  <code key={path} className="rounded bg-surface-800 px-1 py-0.5 font-mono text-xs text-fg">
                     {path}
                     {!checked.get(path) && (
-                      <span className="ml-1 rounded bg-amber-900/50 px-1 text-amber-300">{t('alreadyDone.notRead')}</span>
+                      <span className="ml-1 rounded bg-warning-subtle px-1 text-warning">{t('alreadyDone.notRead')}</span>
                     )}
                   </code>
                 ))}
@@ -46,17 +46,17 @@ export function AlreadyDoneNote({ claim, observed }: {
           </li>
         ))}
       </ul>
-      <p className="text-sky-200/80">{t('alreadyDone.observedLabel', { count: files.length })}</p>
+      <p className="text-info/80">{t('alreadyDone.observedLabel', { count: files.length })}</p>
       {files.length > 0 && (
         <ul className="space-y-0.5 pl-4">
           {files.map((file, index) => (
-            <li key={`${file.path}-${index}`} className="break-all font-mono text-xs text-gray-300">
+            <li key={`${file.path}-${index}`} className="break-all font-mono text-xs text-fg">
               {file.path} <span className="text-fg-subtle" title={file.sha256}>{t('alreadyDone.sha256', { sha256: file.sha256.slice(0, 12) })}</span>
             </li>
           ))}
         </ul>
       )}
-      <p className="text-sky-200/80">{t('alreadyDone.verify')}</p>
+      <p className="text-info/80">{t('alreadyDone.verify')}</p>
     </section>
   )
 }

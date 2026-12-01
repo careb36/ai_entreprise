@@ -59,20 +59,20 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
           {task.frozen && ` · ${t('inbox.frozen', { defaultValue: 'frozen by an operator' })}`}
         </p>
         {task.risk_hold && (
-          <p className="flex items-center gap-1 text-xs font-semibold text-amber-300">
+          <p className="flex items-center gap-1 text-xs font-semibold text-warning">
             <ShieldAlert size={12} aria-hidden="true" />
             {t('inbox.riskHold', { defaultValue: 'Approved by QA, but high risk: a person accepts it or sends it back.' })}
           </p>
         )}
-        {task.reason && <p className="break-words text-xs text-gray-400">{task.reason}</p>}
+        {task.reason && <p className="break-words text-xs text-fg-muted">{task.reason}</p>}
         {task.owner_action && (
-          <Link to="/company/owner-actions" className="text-xs font-semibold text-sky-300 underline">
+          <Link to="/company/owner-actions" className="text-xs font-semibold text-info underline">
             {t('ownerActions.runFromApp')}
           </Link>
         )}
         <ManagerSuggestion suggestion={task.suggestion} />
         {task.triage && (
-          <p className="break-words text-xs text-sky-200/80">
+          <p className="break-words text-xs text-info/80">
             <span className="font-semibold">
               {task.triage.decision === 'retry'
                 ? t('inbox.triageRetry', { defaultValue: 'ScrumMaster: another attempt in the next sprint.' })
@@ -83,12 +83,12 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
           </p>
         )}
         {update.isError && (
-          <p role="alert" className="text-xs text-red-300">
+          <p role="alert" className="text-xs text-danger">
             {t('inbox.sendBackError', { message: errorDetail(update.error), defaultValue: 'Could not send it back: {{message}}' })}
           </p>
         )}
         {accept.isError && (
-          <p role="alert" className="text-xs text-red-300">
+          <p role="alert" className="text-xs text-danger">
             {t('inbox.acceptError', { message: errorDetail(accept.error), defaultValue: 'Could not accept it: {{message}}' })}
           </p>
         )}
@@ -159,7 +159,7 @@ function PendingRuns({ companyId }: { companyId: number }) {
   // would have decided.
   const record = useReviewerRecord(companyId).data
   const recordLine = record && record.decided > 0 ? (
-    <p role="note" className="text-xs text-gray-400">
+    <p role="note" className="text-xs text-fg-muted">
       {t('governance.reviewerRecord', { agent: record.agent_agreed, total: record.decided })}
       {record.agent_unusable > 0 && t('governance.reviewerUnusable', { n: record.agent_unusable })}
       {record.verifier_called > 0
@@ -201,7 +201,7 @@ function PendingRuns({ companyId }: { companyId: number }) {
             <p className="truncate font-mono text-xs text-fg-subtle">{run.external_ref}</p>
             {/* A suggestion is a claim: the decision is taken on the evidence page. */}
             {run.reviewed_by && (
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-fg-muted">
                 {run.suggested_decision
                   ? t('governance.suggestion', { decision: t(`evidence.approval.${run.suggested_decision}`) })
                   : t('governance.suggestionUnusable')}
@@ -251,7 +251,7 @@ function Inbox({ companyId }: { companyId: number }) {
               {t('inbox.blockedHint', { defaultValue: 'The agents gave up on these after the rework limit. Send one back to work, or close it on its board.' })}
             </p>
             {record.total > 0 && (
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-fg-muted">
                 {t('inbox.secondAttemptsRecord', {
                   done: record.done,
                   total: record.total,

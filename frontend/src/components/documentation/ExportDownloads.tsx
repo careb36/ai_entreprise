@@ -47,7 +47,7 @@ export function ExportDownloads({ packId }: { packId: number }) {
           </span>
         )
       })}
-      {download.isError && <span role="alert" className="text-xs text-red-300">{t('documentation.export.error', { message: errorDetail(download.error) })}</span>}
+      {download.isError && <span role="alert" className="text-xs text-danger">{t('documentation.export.error', { message: errorDetail(download.error) })}</span>}
     </>
   )
 }

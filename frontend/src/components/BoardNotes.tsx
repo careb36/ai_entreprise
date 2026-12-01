@@ -7,11 +7,11 @@ import { BOARD_NOTE_KINDS, errorDetail, type BoardNote, type BoardNoteKind } fro
 import { SkeletonBlock } from './Skeleton'
 
 const KIND_STYLES: Record<BoardNoteKind, string> = {
-  decision: 'border-emerald-700/60 text-emerald-300',
-  interface_change: 'border-sky-700/60 text-sky-300',
-  schema_change: 'border-violet-700/60 text-violet-300',
-  gotcha: 'border-amber-700/60 text-amber-300',
-  question: 'border-surface-600 text-gray-300',
+  decision: 'border-success/40 text-success',
+  interface_change: 'border-info/40 text-info',
+  schema_change: 'border-accent/40 text-accent',
+  gotcha: 'border-warning/40 text-warning',
+  question: 'border-surface-600 text-fg',
 }
 // While work is moving, notes appear without a reload.
 const REFRESH_MS = 10_000
@@ -41,19 +41,19 @@ export function BoardNotes({ sprintId, canManage, live = false }: {
     <section aria-labelledby="board-notes-title" className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
-          <h2 id="board-notes-title" className="flex items-center gap-1.5 text-sm font-semibold text-gray-100">
+          <h2 id="board-notes-title" className="flex items-center gap-1.5 text-sm font-semibold text-fg">
             <StickyNote size={13} aria-hidden="true" /> {t('boardNotes.title')}
           </h2>
-          <p className="text-xs text-gray-400">{t('boardNotes.claimsNote')}</p>
+          <p className="text-xs text-fg-muted">{t('boardNotes.claimsNote')}</p>
         </div>
-        <label className="flex items-center gap-2 text-xs text-gray-400">
+        <label className="flex items-center gap-2 text-xs text-fg-muted">
           <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} />
           {t('boardNotes.showInactive')}
         </label>
       </div>
 
       {metrics && (
-        <p className="text-xs text-gray-400" data-testid="board-notes-metrics">
+        <p className="text-xs text-fg-muted" data-testid="board-notes-metrics">
           {t('boardNotes.metrics', {
             active: metrics.notes.active,
             wrong: metrics.notes.marked_wrong,
@@ -75,7 +75,7 @@ export function BoardNotes({ sprintId, canManage, live = false }: {
           <button type="button" onClick={() => query.refetch()} className="underline">{t('common.retry')}</button>
         </div>
       ) : notes.length === 0 ? (
-        <p className="text-base text-gray-400">{t('boardNotes.empty')}</p>
+        <p className="text-base text-fg-muted">{t('boardNotes.empty')}</p>
       ) : (
         <ol className="space-y-2" aria-label={t('boardNotes.listLabel')}>
           {notes.map(note => (
@@ -107,7 +107,7 @@ function AddNoteForm({ sprintId }: { sprintId: number }) {
   return (
     <form onSubmit={submit} className="panel space-y-2 p-3" aria-label={t('boardNotes.addTitle')}>
       <div className="flex flex-wrap gap-2">
-        <label className="text-xs text-gray-400">
+        <label className="text-xs text-fg-muted">
           <span className="input-label">{t('boardNotes.kindLabel')}</span>
           <select value={kind} onChange={e => setKind(e.target.value as BoardNoteKind)} className="select control-sm w-auto pr-7">
             {BOARD_NOTE_KINDS.map(value => (
@@ -115,18 +115,18 @@ function AddNoteForm({ sprintId }: { sprintId: number }) {
             ))}
           </select>
         </label>
-        <label className="min-w-0 flex-1 text-xs text-gray-400">
+        <label className="min-w-0 flex-1 text-xs text-fg-muted">
           <span className="input-label">{t('boardNotes.filesLabel')}</span>
           <input value={files} onChange={e => setFiles(e.target.value)} className="input w-full font-mono text-xs"
             placeholder={t('boardNotes.filesPlaceholder')} />
         </label>
-        <label className="min-w-0 flex-1 text-xs text-gray-400">
+        <label className="min-w-0 flex-1 text-xs text-fg-muted">
           <span className="input-label">{t('boardNotes.requirementsLabel')}</span>
           <input value={requirements} onChange={e => setRequirements(e.target.value)} className="input w-full font-mono text-xs"
             placeholder={t('boardNotes.requirementsPlaceholder')} />
         </label>
       </div>
-      <label className="block text-xs text-gray-400">
+      <label className="block text-xs text-fg-muted">
         <span className="input-label">{t('boardNotes.textLabel')}</span>
         <textarea value={text} onChange={e => setText(e.target.value)} maxLength={500} rows={2} className="input w-full text-base" />
       </label>
@@ -151,36 +151,36 @@ function NoteItem({ note, sprintId, canManage }: { note: BoardNote; sprintId: nu
   return (
     <li className={`panel border-dashed p-3 ${note.status === 'active' ? '' : 'opacity-70'}`}>
       <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <span className="text-gray-400">#{note.id}</span>
+        <span className="text-fg-muted">#{note.id}</span>
         <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${KIND_STYLES[note.kind] ?? KIND_STYLES.question}`}>
           {t(`boardNotes.kinds.${note.kind}`, { defaultValue: note.kind })}
         </span>
-        <span className="font-semibold text-white">{author}</span>
+        <span className="font-semibold text-fg">{author}</span>
         {note.author_task_id !== null && (
-          <Link to={`/sprints/${sprintId}/tasks/${note.author_task_id}`} className="text-brand-300 hover:underline">
+          <Link to={`/sprints/${sprintId}/tasks/${note.author_task_id}`} className="text-accent hover:underline">
             {t('boardNotes.task', { id: note.author_task_id })}
           </Link>
         )}
         {note.status !== 'active' && (
-          <span className="rounded-full border border-red-700/60 px-2 py-0.5 text-xs text-red-300">
+          <span className="rounded-full border border-danger/40 px-2 py-0.5 text-xs text-danger">
             {t(`boardNotes.status.${note.status}`)}
           </span>
         )}
         {note.created_at && (
-          <time dateTime={note.created_at} className="ml-auto text-gray-400">
+          <time dateTime={note.created_at} className="ml-auto text-fg-muted">
             {new Date(note.created_at).toLocaleString()}
           </time>
         )}
       </div>
-      <p className="text-base text-gray-200">{note.text}</p>
+      <p className="text-base text-fg">{note.text}</p>
       {note.links.files.length > 0 && (
         <ul className="mt-1 space-y-0.5 text-xs" aria-label={t('boardNotes.filesLabel')}>
           {note.links.files.map(path => {
             const seen = note.observed.files[path]
             return (
               <li key={path} className="flex flex-wrap gap-x-2">
-                <code className="text-gray-300">{path}</code>
-                <span className={seen ? 'text-emerald-300' : 'text-gray-400'}>
+                <code className="text-fg">{path}</code>
+                <span className={seen ? 'text-success' : 'text-fg-muted'}>
                   {seen
                     ? t('boardNotes.observed', { run: seen.run_id })
                     : t('boardNotes.notObserved')}
@@ -191,15 +191,15 @@ function NoteItem({ note, sprintId, canManage }: { note: BoardNote; sprintId: nu
         </ul>
       )}
       {otherLinks.length > 0 && (
-        <p className="mt-1 text-xs text-gray-400">
+        <p className="mt-1 text-xs text-fg-muted">
           {otherLinks.map(kind => `${t(`boardNotes.links.${kind}`)}: ${note.links[kind].join(', ')}`).join(' · ')}
         </p>
       )}
       {note.supersedes_id !== null && (
-        <p className="mt-1 text-xs text-gray-400">{t('boardNotes.supersedes', { id: note.supersedes_id })}</p>
+        <p className="mt-1 text-xs text-fg-muted">{t('boardNotes.supersedes', { id: note.supersedes_id })}</p>
       )}
       {note.status === 'marked_wrong' && (
-        <p className="mt-1 text-xs text-red-300">
+        <p className="mt-1 text-xs text-danger">
           {t('boardNotes.markedWrongBy', { by: note.status_by ?? '' })}
           {note.status_reason ? ` — ${note.status_reason}` : ''}
         </p>
@@ -216,7 +216,7 @@ function NoteItem({ note, sprintId, canManage }: { note: BoardNote; sprintId: nu
             <button type="button" className="btn btn-ghost text-xs" onClick={() => setMarking(false)}>{t('common.cancel')}</button>
           </div>
         ) : (
-          <button type="button" className="mt-2 text-xs text-gray-400 underline" onClick={() => setMarking(true)}>
+          <button type="button" className="mt-2 text-xs text-fg-muted underline" onClick={() => setMarking(true)}>
             {t('boardNotes.markWrong')}
           </button>
         )

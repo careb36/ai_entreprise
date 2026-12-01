@@ -52,7 +52,7 @@ export function SprintProgressChart({ series }: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400" aria-label={t('sprintProgress.legend', { defaultValue: 'Legend' })}>
+      <div className="flex flex-wrap items-center gap-4 text-xs text-fg-muted" aria-label={t('sprintProgress.legend', { defaultValue: 'Legend' })}>
         {lines.map(line => (
           <span key={line.key} className="flex items-center gap-1.5">
             <svg width="20" height="8" aria-hidden="true">
@@ -106,14 +106,14 @@ export function SprintProgressChart({ series }: Props) {
             <text
               x={line.coords[line.coords.length - 1].x + 8}
               y={line.coords[line.coords.length - 1].y + (line.key === 'claimed' ? -6 : 10)}
-              className="fill-gray-300 text-xs"
+              className="fill-fg text-xs"
             >
               {`${line.label} ${line.coords[line.coords.length - 1].point[line.key as 'claimed' | 'verified']}`}
             </text>
           </g>
         ))}
       </svg>
-      <details className="text-xs text-gray-400">
+      <details className="text-xs text-fg-muted">
         <summary className="cursor-pointer">{t('sprintProgress.table', { defaultValue: 'Show as a table' })}</summary>
         <table className="mt-2 w-full text-left">
           <thead>

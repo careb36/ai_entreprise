@@ -29,7 +29,7 @@ export function SsoMemberIdentities({ companyId }: { companyId: number | null })
   const rows = query.data?.identities ?? []
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><KeyRound size={13} aria-hidden="true" className="text-gray-400" />{t('ssoMembers.title')}</span>}
+    <Panel title={<span className="flex items-center gap-1.5"><KeyRound size={13} aria-hidden="true" className="text-fg-muted" />{t('ssoMembers.title')}</span>}
       count={rows.length > 0 ? <CountPill count={rows.length} label={t('ssoMembers.count', { count: rows.length })} /> : undefined}>
       {query.isLoading ? (
         <div className="p-3"><LoadingRows rows={1} label={t('ssoMembers.loading')} /></div>
@@ -68,10 +68,10 @@ function IdentityRow({ identity, companyId }: { identity: MemberSsoIdentity; com
 
   return (
     <tr className={`${TR} align-top`}>
-      <td className={`${TD} text-gray-100`}>{identity.user_email}</td>
-      <td className={`${TD} text-gray-300`}>{identity.email ?? '—'}</td>
-      <td className={`${TD} tabular-nums text-gray-400`}>{day(identity.linked_at)}</td>
-      <td className={`${TD} tabular-nums text-gray-400`}>{day(identity.last_login_at)}</td>
+      <td className={`${TD} text-fg`}>{identity.user_email}</td>
+      <td className={`${TD} text-fg`}>{identity.email ?? '—'}</td>
+      <td className={`${TD} tabular-nums text-fg-muted`}>{day(identity.linked_at)}</td>
+      <td className={`${TD} tabular-nums text-fg-muted`}>{day(identity.last_login_at)}</td>
       <td className={`${TD} text-right`}>
         {self ? (
           <span className="text-meta">{t('ssoMembers.yours')}</span>
@@ -79,20 +79,20 @@ function IdentityRow({ identity, companyId }: { identity: MemberSsoIdentity; com
           <SavedNote>{t('ssoMembers.unlinked', { count: unlink.data.sessions_ended })}</SavedNote>
         ) : confirming ? (
           <span role="group" aria-label={t('ssoMembers.confirmLabel', { email: identity.user_email })} className="inline-flex max-w-xs flex-wrap items-center justify-end gap-1">
-            <span className="text-left text-xs text-amber-300">{t('ssoMembers.confirm', { email: identity.user_email })}</span>
-            <button type="button" className="btn-tool border border-red-700/60 text-red-300" disabled={unlink.isPending}
+            <span className="text-left text-xs text-warning">{t('ssoMembers.confirm', { email: identity.user_email })}</span>
+            <button type="button" className="btn-tool border border-danger/40 text-danger" disabled={unlink.isPending}
               onClick={() => unlink.mutate(identity.id, { onSettled: () => setConfirming(false) })}>
               {unlink.isPending && <Spinner size={13} />}{t('ssoMembers.unlinkConfirm')}
             </button>
             <button type="button" className="btn-tool" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>
           </span>
         ) : (
-          <button type="button" className="btn-tool hover:text-red-300" onClick={() => setConfirming(true)}
+          <button type="button" className="btn-tool hover:text-danger" onClick={() => setConfirming(true)}
             aria-label={t('ssoMembers.unlinkNamed', { email: identity.user_email })}>
             <Unlink size={13} aria-hidden="true" />{t('ssoMembers.unlink')}
           </button>
         )}
-        {unlink.isError && <span role="alert" className="mt-1 block text-xs text-red-300">{refusal(unlink.error, t)}</span>}
+        {unlink.isError && <span role="alert" className="mt-1 block text-xs text-danger">{refusal(unlink.error, t)}</span>}
       </td>
     </tr>
   )

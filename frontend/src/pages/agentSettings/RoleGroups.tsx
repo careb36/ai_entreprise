@@ -5,7 +5,11 @@ import { CountPill, Panel } from '../../components/ui'
 import type { AgentDraft } from './drafts'
 import { AgentCard } from './AgentCard'
 
-/** The agents grouped by role, one panel per role, each collapsible. */
+/**
+ * The agents grouped by role, one panel per role, each collapsible. When no
+ * role has more than one agent the grouping only repeats each card's role
+ * chip, so the agents are one list instead.
+ */
 export function RoleGroups({
   orderedRoles, groupedByRole, collapsedRoles, toggleRoleCollapse, models, expandedAgents, confirmingDeleteId,
   readOnly, isSaving, isDeleting, toggleAgentExpand, handleSave, handleDeleteRequest, handleDuplicate,
@@ -26,6 +30,31 @@ export function RoleGroups({
   handleDuplicate: (agent: ManagedAgent) => void
 }) {
   const { t } = useTranslation()
+  const card = (agent: ManagedAgent) => (
+    <AgentCard
+      key={agent.id}
+      agent={agent}
+      models={models}
+      expanded={expandedAgents.has(agent.id)}
+      confirmingDelete={confirmingDeleteId === agent.id}
+      readOnly={readOnly}
+      saving={isSaving(agent.id)}
+      deleting={isDeleting(agent.id)}
+      onToggleExpand={() => toggleAgentExpand(agent.id)}
+      onSave={handleSave}
+      onDelete={handleDeleteRequest}
+      onDuplicate={handleDuplicate}
+    />
+  )
+  if (orderedRoles.every(role => groupedByRole[role].length <= 1)) {
+    return (
+      <Panel>
+        <ul className="data-list" aria-label={t('agentsConfig.currentAgents')}>
+          {orderedRoles.flatMap(role => groupedByRole[role]).map(card)}
+        </ul>
+      </Panel>
+    )
+  }
   return (
     <div className="space-y-3">
       {orderedRoles.map(role => {
@@ -44,7 +73,7 @@ export function RoleGroups({
                 <ChevronRight
                   size={14}
                   aria-hidden="true"
-                  className={`text-gray-400 transition-transform group-hover:text-gray-200 motion-reduce:transition-none ${isCollapsed ? '' : 'rotate-90'}`}
+                  className={`text-fg-muted transition-transform group-hover:text-fg motion-reduce:transition-none ${isCollapsed ? '' : 'rotate-90'}`}
                 />
                 {role}
               </button>
@@ -53,22 +82,7 @@ export function RoleGroups({
           >
             {!isCollapsed && (
               <ul className="data-list">
-                {groupAgents.map(agent => (
-                  <AgentCard
-                    key={agent.id}
-                    agent={agent}
-                    models={models}
-                    expanded={expandedAgents.has(agent.id)}
-                    confirmingDelete={confirmingDeleteId === agent.id}
-                    readOnly={readOnly}
-                    saving={isSaving(agent.id)}
-                    deleting={isDeleting(agent.id)}
-                    onToggleExpand={() => toggleAgentExpand(agent.id)}
-                    onSave={handleSave}
-                    onDelete={handleDeleteRequest}
-                    onDuplicate={handleDuplicate}
-                  />
-                ))}
+                {groupAgents.map(card)}
               </ul>
             )}
           </Panel>

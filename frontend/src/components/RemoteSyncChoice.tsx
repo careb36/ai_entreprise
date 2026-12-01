@@ -62,16 +62,16 @@ function Observed({ observed, remote }: { observed: FolderGitCheck | undefined; 
   const { t } = useTranslation()
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-      <dt className="text-gray-400">{t('remoteSync.remote')}</dt>
-      <dd className="break-all font-mono text-gray-200">{observed?.remote_url ?? remote ?? t('remoteSync.noRemote')}</dd>
+      <dt className="text-fg-muted">{t('remoteSync.remote')}</dt>
+      <dd className="break-all font-mono text-fg">{observed?.remote_url ?? remote ?? t('remoteSync.noRemote')}</dd>
       {observed?.state === 'observed' && (
         <>
-          <dt className="text-gray-400">{t('remoteSync.branches')}</dt>
-          <dd className="text-gray-200">
+          <dt className="text-fg-muted">{t('remoteSync.branches')}</dt>
+          <dd className="text-fg">
             {t('remoteSync.branchesValue', { current: observed.current_branch ?? t('remoteSync.detached'), base: observed.base_ref ?? '' })}
           </dd>
-          <dt className="text-gray-400">{t('remoteSync.checkout')}</dt>
-          <dd className={observed.clean && !observed.operation_in_progress ? 'text-emerald-300' : 'text-amber-300'}>
+          <dt className="text-fg-muted">{t('remoteSync.checkout')}</dt>
+          <dd className={observed.clean && !observed.operation_in_progress ? 'text-success' : 'text-warning'}>
             {observed.operation_in_progress
               ? t('remoteSync.inProgress', { operation: observed.operation_in_progress })
               : observed.clean ? t('remoteSync.clean') : t('remoteSync.dirty')}
@@ -95,7 +95,7 @@ function Counts({ checked }: { checked: FolderGitCheck }) {
   else if (behind) key = 'behind'
   else if (ahead) key = 'ahead'
   const warn = key !== 'upToDate' && key !== 'ahead'
-  return <p role={warn ? 'alert' : 'status'} className={`text-xs ${warn ? 'text-amber-300' : 'text-emerald-300'}`}>{t(`remoteSync.checked.${key}`, values)}</p>
+  return <p role={warn ? 'alert' : 'status'} className={`text-xs ${warn ? 'text-warning' : 'text-success'}`}>{t(`remoteSync.checked.${key}`, values)}</p>
 }
 
 export function RemoteSyncChoice({ inspection, base, choice, onChange }: {
@@ -117,9 +117,9 @@ export function RemoteSyncChoice({ inspection, base, choice, onChange }: {
   const checked = check.data && check.variables?.path === path && check.variables?.base === base ? check.data : undefined
   return (
     <fieldset className="mt-3 space-y-2 border-t border-surface-700 pt-3">
-      <legend className="text-sm font-medium text-gray-100">{t('remoteSync.title')}</legend>
+      <legend className="text-sm font-medium text-fg">{t('remoteSync.title')}</legend>
       <Observed observed={checked ?? local.data} remote={remote} />
-      {local.isError && <p role="alert" className="text-xs text-amber-300">{errorDetail(local.error)}</p>}
+      {local.isError && <p role="alert" className="text-xs text-warning">{errorDetail(local.error)}</p>}
       {remote && (
         <div className="space-y-1">
           <button type="button" className="btn-tool h-7 border border-surface-700 px-2" disabled={check.isPending}
@@ -129,34 +129,34 @@ export function RemoteSyncChoice({ inspection, base, choice, onChange }: {
               : <RefreshCw size={12} aria-hidden="true" />}
             {t('remoteSync.check')}
           </button>
-          <p className="text-xs text-gray-400">{t('remoteSync.checkHint', { remote })}</p>
-          {check.isError && <p role="alert" className="text-xs text-red-300">{errorDetail(check.error)}</p>}
+          <p className="text-xs text-fg-muted">{t('remoteSync.checkHint', { remote })}</p>
+          {check.isError && <p role="alert" className="text-xs text-danger">{errorDetail(check.error)}</p>}
           {checked && (checked.remote_contacted
             ? <Counts checked={checked} />
-            : <p role="note" className="text-xs text-amber-300">{t('remoteSync.notContacted', { ceiling: checked.forge_policy_max ?? '' })}</p>)}
+            : <p role="note" className="text-xs text-warning">{t('remoteSync.notContacted', { ceiling: checked.forge_policy_max ?? '' })}</p>)}
         </div>
       )}
       <div role="radiogroup" aria-label={t('remoteSync.policy')} className="space-y-1">
-        <p className="text-xs text-gray-400">{t('remoteSync.policy')}</p>
+        <p className="text-xs text-fg-muted">{t('remoteSync.policy')}</p>
         {FORGE_POLICIES.map(policy => (
-          <label key={policy} className="flex items-start gap-2 text-sm text-gray-200">
-            <input type="radio" name="new-company-forge-policy" className="mt-0.5 h-4 w-4 flex-shrink-0 accent-brand-500"
+          <label key={policy} className="flex items-start gap-2 text-sm text-fg">
+            <input type="radio" name="new-company-forge-policy" className="mt-0.5 h-4 w-4 flex-shrink-0 accent-accent-emphasis"
               value={policy} checked={value.forge_policy === policy} disabled={capped(policy, ceiling) !== policy}
               onChange={() => onChange({ ...value, forge_policy: policy })} />
             <span>
               <span className="font-medium">{t(`remoteSync.policies.${policy}`)}</span>
-              <span className="block text-xs text-gray-400">{t(`forgePolicy.${policy}.hint`)}</span>
+              <span className="block text-xs text-fg-muted">{t(`forgePolicy.${policy}.hint`)}</span>
             </span>
           </label>
         ))}
       </div>
-      <label className="flex items-start gap-2 text-sm text-gray-200">
-        <input type="checkbox" className="mt-0.5 h-4 w-4 flex-shrink-0 rounded accent-brand-500"
+      <label className="flex items-start gap-2 text-sm text-fg">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 flex-shrink-0 rounded accent-accent-emphasis"
           checked={value.sync_base} disabled={value.forge_policy === 'none' || !remote}
           onChange={event => onChange({ ...value, sync_base: event.target.checked })} />
         <span>
           {t('remoteSync.sync')}
-          <span className="block text-xs text-gray-400">{t('remoteSync.syncHint')}</span>
+          <span className="block text-xs text-fg-muted">{t('remoteSync.syncHint')}</span>
         </span>
       </label>
     </fieldset>

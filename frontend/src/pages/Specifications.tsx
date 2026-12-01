@@ -13,7 +13,7 @@ import { errorDetail } from '../services/api'
 import { type Specification, useCreateSpecification, useDraftSpecification, useSpecifications } from '../services/specifications'
 import { SpecificationEditor } from '../components/SpecificationEditor'
 import { CheckSummary, StatusBadge } from '../components/SpecificationBadges'
-import { CountPill, EmptyState, LoadError, LoadingLine, PageHeader, Panel, Spinner } from '../components/ui'
+import { Button, ButtonLink, CountPill, EmptyState, Field, LoadError, LoadingLine, PageHeader, Panel, Textarea } from '../components/ui'
 import { useAppStore } from '../store/useAppStore'
 
 // Re-exported for the pages that import them from here.
@@ -28,7 +28,7 @@ function SpecificationRow({ specification }: { specification: Specification }) {
   return (
     <li className="data-row grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_7rem_auto] sm:items-center">
       <div className="min-w-0">
-        <Link to={specificationPath(specification.id)} className="block truncate rounded-sm text-sm font-semibold text-gray-100 hover:text-brand-300">
+        <Link to={specificationPath(specification.id)} className="block truncate rounded-sm text-sm font-semibold text-fg hover:text-accent">
           {specification.title}
         </Link>
         <p className="text-meta mt-0.5 flex flex-wrap gap-x-2">
@@ -56,19 +56,17 @@ function AskThePO({ companyId }: { companyId: number }) {
   return (
     <Panel title={t('specifications.askPO')}>
       <form onSubmit={e => { e.preventDefault(); submit() }} className="space-y-3 p-3">
-        <p className="max-w-prose text-xs text-gray-400">{t('specifications.briefHint')}</p>
-        <label className="block">
-          <span className="input-label">{t('specifications.briefLabel')}</span>
-          <textarea value={brief} onChange={e => setBrief(e.target.value)} rows={4} maxLength={4000} required className="input w-full"
+        <p className="max-w-prose text-xs text-fg-muted">{t('specifications.briefHint')}</p>
+        <Field label={t('specifications.briefLabel')} required>
+          <Textarea value={brief} onChange={e => setBrief(e.target.value)} rows={4} maxLength={4000}
             placeholder={t('specifications.briefPlaceholder')} />
-        </label>
+        </Field>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={draft.isPending || !brief.trim()} className="btn btn-primary btn-sm">
-            {draft.isPending ? <Spinner /> : <Sparkles size={14} aria-hidden="true" />}
+          <Button type="submit" variant="primary" icon={Sparkles} loading={draft.isPending} disabled={!brief.trim()}>
             {draft.isPending ? t('specifications.drafting') : t('specifications.askPO')}
-          </button>
+          </Button>
           {draft.isError && (
-            <span role="alert" className="text-sm text-red-300">{t('specifications.draftError', { message: errorDetail(draft.error) })}</span>
+            <span role="alert" className="text-sm text-danger">{t('specifications.draftError', { message: errorDetail(draft.error) })}</span>
           )}
         </div>
       </form>
@@ -106,15 +104,13 @@ export default function Specifications() {
   return (
     <div className="page-container space-y-4">
       <PageHeader title={t('specifications.title')} subtitle={t('specifications.subtitle')}
-        actions={ready && canWrite && !writing ? (
-          <button type="button" onClick={() => setWriting(true)} className="btn-tool">
-            <Pencil size={13} aria-hidden="true" /> {t('specifications.writeYourself')}
-          </button>
+        actions={ready && canWrite && !writing && specifications.length > 0 ? (
+          <Button icon={Pencil} onClick={() => setWriting(true)}>{t('specifications.writeYourself')}</Button>
         ) : undefined} />
 
       {companyId === null ? (
         <EmptyState icon={Building2} title={t('specifications.selectCompany')} dashed
-          actions={<Link to="/companies/select" className="btn-tool">{t('workspace.selectCompany', { defaultValue: 'Select company' })}</Link>} />
+          actions={<ButtonLink to="/companies/select" variant="primary">{t('workspace.selectCompany')}</ButtonLink>} />
       ) : query.isLoading ? (
         <LoadingLine>{t('specifications.loading')}</LoadingLine>
       ) : query.isError ? (
@@ -124,7 +120,10 @@ export default function Specifications() {
           {canWrite && writing && <WriteYourself companyId={companyId} onClose={() => setWriting(false)} />}
           {specifications.length === 0 ? (
             <EmptyState icon={ClipboardList} title={t('specifications.empty')} dashed
-              description={canWrite ? t('specifications.emptyHint') : t('specifications.emptyViewer')} />
+              description={canWrite ? t('specifications.emptyHint') : t('specifications.emptyViewer')}
+              actions={canWrite && !writing
+                ? <Button icon={Pencil} onClick={() => setWriting(true)}>{t('specifications.writeYourself')}</Button>
+                : undefined} />
           ) : (
             <Panel title={t('specifications.listTitle')}
               count={<CountPill count={specifications.length} label={t('specifications.countLabel', { count: specifications.length })} />}>

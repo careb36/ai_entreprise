@@ -39,7 +39,7 @@ export function RoutingSplit({ data }: { data: RoutingRecord }) {
         ))}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs text-gray-300">
+        <table className="w-full text-left text-xs text-fg">
           <caption className="sr-only">{caption}</caption>
           <thead className="text-fg-subtle">
             <tr>

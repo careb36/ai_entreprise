@@ -42,7 +42,7 @@ export default function RoutingPolicy({ companyId, canManage }: { companyId: num
 
   if (!settings.data || !draft) {
     return settings.isError ? null : (
-      <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
+      <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-fg-muted">
         <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('common.loading')}
       </div>
     )
@@ -62,8 +62,8 @@ export default function RoutingPolicy({ companyId, canManage }: { companyId: num
   return (
     <Panel title={t('models.policy.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('models.policy.subtitle')}</p>
-        <p className="text-xs text-gray-300">
+        <p className="text-xs text-fg-muted">{t('models.policy.subtitle')}</p>
+        <p className="text-xs text-fg">
           {data.policy_source === 'company'
             ? t('models.policy.sourceCompany')
             : data.policy_source === 'deployment'
@@ -85,7 +85,7 @@ export default function RoutingPolicy({ companyId, canManage }: { companyId: num
           <input id="policy-label" className="input w-full" value={draft.label} disabled={locked}
             onChange={e => edit({ label: e.target.value })} />
         </label>
-        <p className="text-xs text-gray-400">{t('models.policy.tiers')}</p>
+        <p className="text-xs text-fg-muted">{t('models.policy.tiers')}</p>
         {canManage && (
           <div className="flex flex-wrap items-center gap-2 border-t border-surface-700 pt-3">
             <button type="button" className="btn-primary btn-sm" disabled={save.isPending} onClick={() => save.mutate(policy)}>
@@ -98,11 +98,11 @@ export default function RoutingPolicy({ companyId, canManage }: { companyId: num
               </button>
             )}
             {saved && (
-              <span role="status" className="inline-flex items-center gap-1 text-xs text-emerald-300">
+              <span role="status" className="inline-flex items-center gap-1 text-xs text-success">
                 <CircleCheck size={13} aria-hidden="true" />{t('models.policy.saved')}
               </span>
             )}
-            {save.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(save.error)}</span>}
+            {save.isError && <span role="alert" className="text-xs text-danger">{errorDetail(save.error)}</span>}
           </div>
         )}
       </div>

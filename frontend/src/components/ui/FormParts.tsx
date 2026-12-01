@@ -9,7 +9,7 @@ export function FormActions({ children }: { children: ReactNode }) {
 /** A short confirmation after a save, announced as a status: an icon and a word, never the colour alone. */
 export function SavedNote({ children }: { children: ReactNode }) {
   return (
-    <span role="status" className="inline-flex items-center gap-1 text-xs text-emerald-300">
+    <span role="status" className="inline-flex items-center gap-1 text-xs text-success">
       <CircleCheck size={13} aria-hidden="true" />{children}
     </span>
   )

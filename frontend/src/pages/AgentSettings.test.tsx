@@ -158,3 +158,52 @@ describe('AgentSettings for a Viewer', () => {
     expect(screen.getByDisplayValue('Write tests first.')).toBeEnabled()
   })
 })
+
+describe('AgentSettings list', () => {
+  const agent = (id: number, name: string, role: string, extra: Record<string, unknown> = {}) => ({
+    id, company_id: 1, name, role, persona: null, seniority: 'Mid', specialty: '', model: '',
+    system_prompt: '', token_budget: 500000, activity: null, ...extra,
+  })
+
+  beforeEach(() => {
+    catalogue.models = []
+    useAppStore.setState({ companyId: 1, companyName: 'Routing Corp' })
+  })
+
+  afterEach(() => {
+    catalogue.agents = []
+    useAppStore.setState({ companyId: null, companyName: null })
+  })
+
+  it('lists one agent per role as a single list, named "Agents", without a panel per role', () => {
+    catalogue.agents = [agent(1, 'Dev Ana', 'Developer'), agent(2, 'QA Quinn', 'QA')]
+    render(<AgentSettings />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Agents' })).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Current agents' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    // No role heading repeats the chip on each card.
+    expect(screen.queryByRole('button', { name: 'QA', expanded: true })).not.toBeInTheDocument()
+  })
+
+  it('groups by role once a role has more than one agent', () => {
+    catalogue.agents = [agent(1, 'Dev Ana', 'Developer'), agent(2, 'Dev Bo', 'Developer'), agent(3, 'QA Quinn', 'QA')]
+    render(<AgentSettings />)
+    expect(screen.getByRole('button', { name: 'Developer', expanded: true })).toBeInTheDocument()
+  })
+
+  it('says what the activity counts, and names the default model instead of a dash', () => {
+    catalogue.agents = [
+      agent(1, 'Dev Ana', 'Developer', { activity: { total_tasks: 2, last_run_at: null, total_cost_usd: 0, total_tokens: 10, avg_tokens: 5, last_model: null } }),
+      agent(2, 'QA Quinn', 'QA'),
+    ]
+    render(<AgentSettings />)
+    const [ana, quinn] = within(screen.getByRole('list', { name: 'Current agents' })).getAllByRole('listitem')
+    expect(ana).toHaveTextContent('2 task runs')
+    // The record keeps tokens, not money: no "$0" as if the runs were free.
+    expect(ana).not.toHaveTextContent('$0')
+    expect(quinn).toHaveTextContent('No task run recorded yet')
+    expect(quinn).toHaveTextContent('Default for role')
+    expect(quinn).not.toHaveTextContent('—')
+  })
+})
