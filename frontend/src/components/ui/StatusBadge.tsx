@@ -12,13 +12,15 @@ export function statusLook(looks: Record<string, StatusLook>, status: string): S
   return looks[status] ?? UNKNOWN_LOOK
 }
 
+// The same token tones as `Badge` (Badge.tsx imports this module's
+// `statusLook`, so the tones are repeated here rather than imported back).
 const TONES: Record<StatusTone, string> = {
-  neutral: 'border-surface-700 bg-surface-800 text-gray-300',
-  info: 'border-blue-700/50 bg-blue-950/50 text-blue-300',
-  success: 'border-emerald-700/50 bg-emerald-950/50 text-emerald-300',
-  warning: 'border-amber-700/50 bg-amber-950/50 text-amber-300',
-  danger: 'border-red-700/50 bg-red-950/50 text-red-300',
-  brand: 'border-brand-700/50 bg-brand-950/50 text-brand-300',
+  neutral: 'border-border bg-neutral-subtle text-fg-muted',
+  info: 'border-info/30 bg-info-subtle text-info',
+  success: 'border-success/30 bg-success-subtle text-success',
+  warning: 'border-warning/30 bg-warning-subtle text-warning',
+  danger: 'border-danger/30 bg-danger-subtle text-danger',
+  brand: 'border-accent/30 bg-accent-subtle text-accent',
 }
 
 /**
@@ -33,7 +35,7 @@ export function StatusBadge({ icon: Icon, label, tone = 'neutral' }: {
 }) {
   return (
     <span className={`status-badge ${TONES[tone]}`}>
-      <Icon size={11} aria-hidden="true" className="flex-shrink-0" />
+      <Icon size={12} aria-hidden="true" className="flex-shrink-0" />
       {label}
     </span>
   )
