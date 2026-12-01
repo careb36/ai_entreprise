@@ -1211,6 +1211,9 @@
       "test_project_docs_audit_collect.py": [
         "planning"
       ],
+      "test_project_docs_cobit.py": [
+        "planning"
+      ],
       "test_project_docs_code_level.py": [
         "planning"
       ],

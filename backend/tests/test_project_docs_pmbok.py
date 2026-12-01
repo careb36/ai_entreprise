@@ -18,8 +18,8 @@ from services.planning.project_docs import (
 def test_every_pmbok_document_names_the_edition_its_domain_and_focus_area():
     docs, _ = _docs(_snapshot())
     for key, doc in docs.items():
-        # The audit set (#697) follows an IT audit's documents, not the PMBOK Guide.
-        if key in ("index", "c4") or key.startswith("audit_"):
+        # The audit set (#697) and the COBIT matrix (#695) are not PMBOK documents.
+        if key in ("index", "c4", "cobit_matrix") or key.startswith("audit_"):
             assert doc["domain"] == ""
             assert "PMBOK" not in doc["framework"], key
             continue

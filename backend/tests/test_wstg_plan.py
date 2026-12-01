@@ -417,8 +417,9 @@ def test_drift_follows_the_wstg_records():
     after = {d["key"]: d["input_sha256"] for d in documents}
     changed = {k for k in before if before[k] != after[k]}
     # The audit set (#697) reads the security tests too: a control, the
-    # secure SDLC report and the findings register.
-    audit = {"audit_controls", "audit_sdlc", "audit_findings"}
+    # secure SDLC report and the findings register; the COBIT matrix (#695)
+    # reads the control.
+    audit = {"audit_controls", "audit_sdlc", "audit_findings", "cobit_matrix"}
     assert changed == {"wstg_checklist", "security_report", "checks", "index", *audit}
 
 

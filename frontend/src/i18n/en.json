@@ -3609,6 +3609,10 @@
         "audit_scope_third_parties": {
           "title": "Third parties and their attestations (scope statement)",
           "what": "Every third party that handles the project's data or can affect its security, the service each provides, and the attestation each gave (a PCI DSS attestation of compliance, a SOC 2 report, an ISO/IEC 27001 certificate) with its date."
+        },
+        "cobit_matrix_targets": {
+          "title": "Objectives targeted and the capability aimed at (COBIT 2019 matrix)",
+          "what": "Which COBIT 2019 objectives the organisation targets for this project (from its design factors), the capability level it aims at for each, and who will assess it."
         }
       }
     },

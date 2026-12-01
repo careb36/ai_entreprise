@@ -37,6 +37,7 @@ from services.planning.project_docs import (
     audit_scope_docs,
     c4,
     checks,
+    cobit_matrix,
     comms_docs,
     control_docs,
     final_docs,
@@ -144,6 +145,7 @@ def _index(snapshot: dict[str, Any], documents: list[dict[str, Any]]) -> dict[st
         tr("index.wstg"),
         tr("index.itil"),
         tr("index.audit"),
+        tr("index.cobit"),
     ]
     title = tr("index.title")
     lines = [f"# {title}", "", f"_{tr('generated_note')}_", "", *body, ""]
@@ -200,6 +202,8 @@ def build_documents(
         audit_risk_docs.risk_assessment(snapshot),
         audit_scope_docs.scope(snapshot),
         audit_change_docs.tests(snapshot),
+        # The COBIT 2019 control matrix over the control matrix (issue #695).
+        cobit_matrix.document(snapshot),
         c4.document(snapshot, diagrams),
     ]
     return [_index(snapshot, documents), *documents], diagrams
