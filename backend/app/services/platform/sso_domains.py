@@ -23,9 +23,19 @@ counted for ``/metrics`` (``sso_metrics``).
 A verified domain that stops being verified without an Owner asking (a
 re-check or a conflict's definite negative) is a lapse: every Owner of the
 company gets a personal security notice (``notify_lapsed``, issue #683).
-The 14-day ``lapsed_unconfirmed`` rule of docs/archive/design/SSO.md decision 5 is
-not built yet (#684); when it is, it calls ``notify_lapsed`` with that
-reason in the same transaction as the status change.
+A verified domain whose checks have had no definite positive answer for
+``UNCONFIRMED_LAPSE_DAYS`` (14) lapses too (``lapsed_unconfirmed``,
+docs/archive/design/SSO.md decision 5; ISO/IEC 27001:2022 A.8.16, fail
+closed on prolonged uncertainty): the check that finds it so sets it
+unverified, audits ``sso_domain_unverified`` with that reason and notifies
+the Owners, in one commit. ``verified_at`` is the last definite positive
+answer (every check that finds the token sets it), so a transient failure
+on one day, or on thirteen, changes nothing. Each lapse is counted for
+``/metrics`` by reason.
+
+The legacy grace (``legacy_grace``): ``SSO_LEGACY_DOMAIN_GRACE`` when set;
+unset, on only where the deployment has a legacy domain, so off for every
+new deployment (decision 4). ``SSO_LEGACY_DOMAIN_GRACE_DAYS`` is 14.
 """
 
 from __future__ import annotations
@@ -53,6 +63,7 @@ RECHECK_BATCH = 200
 RECHECK_WAKE_SECONDS = 900
 MAX_DETAIL_CHARS = 200
 DEFINITE_NEGATIVES = ("not_found", "no_match")
+UNCONFIRMED_LAPSE_DAYS = 14
 
 
 def _now() -> datetime:
@@ -127,10 +138,18 @@ def verified_elsewhere(
     ).first()
 
 
+def legacy_grace(has_legacy_domain: bool) -> bool:
+    """Whether the legacy grace is on: ``SSO_LEGACY_DOMAIN_GRACE`` when the
+    operator set it; unset, only where the deployment has a legacy domain."""
+    configured = _settings().SSO_LEGACY_DOMAIN_GRACE
+    return has_legacy_domain if configured is None else bool(configured)
+
+
 def grace_until(row: SsoDomain) -> datetime | None:
-    """When a legacy domain's grace ends, or ``None`` when it has none."""
+    """When a legacy domain's grace ends, or ``None`` when it has none. A
+    legacy row is itself the deployment's legacy domain."""
     settings = _settings()
-    if not row.legacy or not settings.SSO_LEGACY_DOMAIN_GRACE or row.created_at is None:
+    if not row.legacy or not legacy_grace(True) or row.created_at is None:
         return None
     return row.created_at + timedelta(
         days=max(0, int(settings.SSO_LEGACY_DOMAIN_GRACE_DAYS))
@@ -218,8 +237,16 @@ def _holds(answer: list[str], row: SsoDomain) -> bool:
 
 
 def _audit(
-    session: Session, row: SsoDomain, action: str, trigger: str, actor: str | None
+    session: Session,
+    row: SsoDomain,
+    action: str,
+    trigger: str,
+    actor: str | None,
+    reason: str | None = None,
 ):
+    result = {"domain": row.domain, "trigger": trigger, "outcome": row.last_outcome}
+    if reason is not None:
+        result["reason"] = reason
     AgentService().audit_interaction(
         session=session,
         company_id=row.company_id,
@@ -227,13 +254,13 @@ def _audit(
         agent_id=f"human:{actor}" if actor else "system:sso-domain-recheck",
         action=action,
         details={"company_id": row.company_id, "record_name": record_name(row.domain)},
-        result={"domain": row.domain, "trigger": trigger, "outcome": row.last_outcome},
+        result=result,
         decision_signature=None,
         cost_tokens=0,
     )
 
 
-LAPSE_REASONS = ("definite_negative", "lapsed_unconfirmed")
+LAPSE_REASONS = sso_metrics.LAPSE_REASONS
 
 
 def notify_lapsed(session: Session, row: SsoDomain, reason: str) -> list[int]:
@@ -253,13 +280,22 @@ def notify_lapsed(session: Session, row: SsoDomain, reason: str) -> list[int]:
     )
 
 
+def unconfirmed_too_long(row: SsoDomain, now: datetime) -> bool:
+    """Pure: *row* is verified but has had no definite positive answer for
+    ``UNCONFIRMED_LAPSE_DAYS`` (since ``verified_at``, the last one)."""
+    if row.status != "verified":
+        return False
+    last = row.verified_at or row.created_at
+    return last is not None and now - last >= timedelta(days=UNCONFIRMED_LAPSE_DAYS)
+
+
 def check(
     session: Session, row: SsoDomain, *, trigger: str, requested_by: str | None = None
 ) -> dict[str, Any]:
     """Look *row*'s record up now, record the observation, update the status.
 
     Commits. A status change writes an audit row (``sso_domain_verified`` or
-    ``sso_domain_unverified``)."""
+    ``sso_domain_unverified``, the latter with the lapse's reason)."""
     outcome, answer, detail = _lookup(row.domain)
     if outcome == "answered":
         outcome = "verified" if _holds(answer, row) else "no_match"
@@ -287,22 +323,30 @@ def check(
         )
     )
     before = row.status
+    reason = None
     if outcome == "verified":
         row.status, row.verified_at = "verified", now
     elif outcome in DEFINITE_NEGATIVES or outcome == "verified_elsewhere":
-        row.status = "unverified"
+        row.status, reason = "unverified", "definite_negative"
+    elif unconfirmed_too_long(row, now):
+        # No definite answer either way, for too long: fail closed.
+        row.status, reason = "unverified", "lapsed_unconfirmed"
     row.last_checked_at, row.last_outcome = now, outcome
     session.add(row)
     sso_metrics.record_domain_recheck(trigger, outcome)
-    if before == "verified" and row.status != "verified" and trigger != "owner":
-        notify_lapsed(session, row, "definite_negative")
+    lapsed = before == "verified" and row.status != "verified"
+    if lapsed and trigger != "owner":
+        notify_lapsed(session, row, reason)
+        sso_metrics.record_domain_lapse(reason)
     if row.status != before:
         action = (
             "sso_domain_verified"
             if row.status == "verified"
             else "sso_domain_unverified"
         )
-        _audit(session, row, action, trigger, requested_by)  # commits
+        _audit(
+            session, row, action, trigger, requested_by, reason if lapsed else None
+        )  # commits
     else:
         session.commit()
     return {"outcome": outcome, "answer": answer, "detail": detail}

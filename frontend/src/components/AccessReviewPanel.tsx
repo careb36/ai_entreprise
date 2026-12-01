@@ -12,7 +12,8 @@ const CHOICES: AccessDecision['decision'][] = ['confirm', 'remove']
 /**
  * The periodic access review (issue #543): every member with their own,
  * team-derived and effective role, links and last activity, and every working
- * API token, each confirmed or removed by the Owner, and what the SSO group
+ * API token (flagged when created without SSO while SSO is required, issue
+ * #684), each confirmed or removed by the Owner, and what the SSO group
  * mapping keeps outside the provider's say (issue #703): exclusions, manual
  * exceptions and Manager pairs one Owner confirmed alone, and the exceptions
  * to a standard and a standards set one Owner activated alone (issue #700).
@@ -88,7 +89,10 @@ function ReviewForm({ listing, companyId }: { listing: AccessReviewListing; comp
                     ...item.chat_links.map(p => t('duties.review.chat', { provider: p })),
                   ].filter(Boolean).join(' · ')
                 : item.kind === 'token'
-                  ? t('duties.review.token', { role: item.role, by: item.created_by ?? '—' })
+                  ? [
+                      t('duties.review.token', { role: item.role, by: item.created_by ?? '—' }),
+                      item.created_without_sso ? t('duties.review.tokenWithoutSso') : null,
+                    ].filter(Boolean).join(' · ')
                   : isStandard(item)
                     ? standardAccess(t, item)
                     : ssoAccess(t, item)

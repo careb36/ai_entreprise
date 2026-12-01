@@ -37,7 +37,7 @@ const review = {
     { kind: 'member', id: 11, label: 'Ana', email: 'ana@example.test', own_role: 'Viewer', teams: [{ name: 'Release', role: 'Manager' }], effective_role: 'Manager', sso_linked: false, chat_links: ['slack'], last_activity: null, inactive: true },
   ],
   tokens: [
-    { kind: 'token', id: 3, label: 'ci', role: 'Viewer', created_by: 'ana@example.test', created_at: null, expires_at: null, last_activity: null, inactive: true },
+    { kind: 'token', id: 3, label: 'ci', role: 'Viewer', created_by: 'ana@example.test', created_at: null, expires_at: null, last_activity: null, inactive: true, created_without_sso: true },
   ],
   history: [],
 }
@@ -151,6 +151,7 @@ describe('CompanyDuties', () => {
     const section = await screen.findByRole('region', { name: 'Access review' })
     expect(within(section).getByRole('alert')).toHaveTextContent('was missed')
     expect(within(section).getAllByText('Inactive')).toHaveLength(2)
+    expect(within(section).getByText('API token, Viewer, created by ana@example.test · Created without SSO')).toBeInTheDocument()
     const submit = within(section).getByRole('button', { name: 'Complete the review' })
     expect(submit).toBeDisabled()
 

@@ -4216,6 +4216,7 @@
       "sso": "SSO vinculado",
       "chat": "{{provider}} vinculado",
       "token": "Token de API, {{role}}, creado por {{by}}",
+      "tokenWithoutSso": "Creado sin SSO",
       "inactive": "Inactiva",
       "never": "Nunca",
       "decideFor": "Decisión sobre {{name}}",

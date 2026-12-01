@@ -16,6 +16,11 @@ Last activity is observed, never claimed: the person's latest browser session
 use (``session_families``) or SSO sign-in (``sso_identities``); a token's
 ``last_used_at``. An account with none, or older than ``inactive_days``, is
 flagged inactive.
+
+While the company requires SSO, a working token whose minting was not
+audited from an SSO sign-in is flagged ``created_without_sso``
+(``api_tokens.minted_with_sso``; ``docs/archive/design/SSO.md``, decision 1):
+it keeps working until it expires or is revoked, and the Owner decides here.
 """
 
 from __future__ import annotations
@@ -196,6 +201,8 @@ def _members(session: Session, company_id: int, now: datetime, threshold: int):
 
 def _tokens(session: Session, company_id: int, now: datetime, threshold: int):
     out = []
+    required = api_tokens.sso_required(session, company_id)
+    with_sso = api_tokens.minted_with_sso(session, company_id) if required else set()
     for token in api_tokens.list_tokens(session, company_id):
         if token.revoked_at is not None or api_tokens.expired(token):
             continue
@@ -211,6 +218,7 @@ def _tokens(session: Session, company_id: int, now: datetime, threshold: int):
                 "expires_at": _iso(_naive(token.expires_at)),
                 "last_activity": _iso(last),
                 "inactive": inactive(last or token.created_at, threshold, now),
+                "created_without_sso": required and token.id not in with_sso,
             }
         )
     return out

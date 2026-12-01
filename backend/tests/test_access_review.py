@@ -154,7 +154,9 @@ def test_the_owner_sees_members_with_team_roles_tokens_links_and_activity(
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     body = response.json()
-    assert body["schedule"]["state"] == "due"  # never reviewed
+    # Never reviewed: the first review is due an interval after the
+    # company's first audit row, here the token's minting (issue #684).
+    assert body["schedule"]["state"] == "scheduled"
     members = {m["id"]: m for m in body["members"]}
     assert members[viewer.id]["own_role"] == "Viewer"
     assert members[viewer.id]["effective_role"] == "Manager"

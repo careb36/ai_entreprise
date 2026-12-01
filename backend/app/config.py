@@ -440,11 +440,11 @@ class Settings(BaseSettings):
     SSO_ALLOW_PRIVATE_ISSUERS: bool = False
     SSO_HTTP_TIMEOUT_SECONDS: float = 10.0
     SSO_CLOCK_SKEW_SECONDS: int = 60
-    # DNS verification of the allowed domains (docs/archive/design/SSO.md). Domains
-    # listed before verification existed keep creating and linking accounts
-    # for SSO_LEGACY_DOMAIN_GRACE_DAYS after the upgrade while the grace is on.
-    SSO_LEGACY_DOMAIN_GRACE: bool = True
-    SSO_LEGACY_DOMAIN_GRACE_DAYS: int = 30
+    # DNS verification of allowed domains (docs/archive/design/SSO.md). Legacy
+    # domains (listed before it) work for SSO_LEGACY_DOMAIN_GRACE_DAYS after
+    # the upgrade while the grace is on; unset, it is on only where one exists.
+    SSO_LEGACY_DOMAIN_GRACE: bool | None = None
+    SSO_LEGACY_DOMAIN_GRACE_DAYS: int = 14
     # How often each domain's TXT record is looked up again; 0 turns it off.
     SSO_DOMAIN_RECHECK_HOURS: int = 24
     SSO_DNS_TIMEOUT_SECONDS: float = 5.0

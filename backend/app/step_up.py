@@ -20,12 +20,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-import auth_tokens
 import session_cookies
 from fastapi import HTTPException, Request
 from models import User
 from passwords import verify_password
-from services.platform import login_throttle, sessions
+from services.platform import login_throttle
 from sqlmodel import Session
 
 SSO_FRESH_SECONDS = 300
@@ -34,20 +33,6 @@ MAX_PASSWORD = 1024
 
 def _refused(code: str, message: str, status: int = 403) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message})
-
-
-def _session_family(session: Session, request: Request):
-    raw = request.cookies.get(session_cookies.SESSION_COOKIE)
-    header = request.headers.get("Authorization") or ""
-    if header.lower().startswith("bearer "):
-        raw = header[7:].strip()
-    if not raw:
-        return None
-    try:
-        claims = auth_tokens.decode_access_token(raw)
-    except auth_tokens.AuthTokenError:
-        return None
-    return sessions.active(session, claims.get("sid"))
 
 
 def verify(session: Session, request: Request, user: User, password: str | None) -> str:
@@ -75,7 +60,7 @@ def verify(session: Session, request: Request, user: User, password: str | None)
             raise _refused("step_up_failed", "The password is not right.")
         login_throttle.success(user.email)
         return "password"
-    family = _session_family(session, request)
+    family = session_cookies.family_of_request(session, request)
     if family is not None and family.method == "sso":
         created = family.created_at
         if created.tzinfo is None:
