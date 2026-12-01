@@ -715,8 +715,8 @@ domain are done too (#692: approval before work, backlog churn, iterations on
 time, usage against the quota, sprint teams). The stakeholder register from members, teams and
 approvals plus a person's external list is done too (`stakeholder_register.md`,
 #691). After that: DOCX/PDF export and organisation templates (phase 4, with a signed
-manifest of the pack; the manifest and the export are built, templates are
-designed, see Phase 4 below), the COBIT governance matrix (phase 5; the ITIL transition set is done,
+manifest of the pack; the manifest, the export and templates without a logo
+are built, see Phase 4 below), the COBIT governance matrix (phase 5; the ITIL transition set is done,
 `transition.md`, #696), and bench grading of packs against person-written expectations.
 The C4 code level from the stored code graph is built (issue #693, under
 "Architecture diagrams, C4").
@@ -724,8 +724,8 @@ The C4 code level from the stored code graph is built (issue #693, under
 ## Phase 4: the signed manifest, export and organisation templates
 
 Issue #694. The first slice built the manifest; the second builds the DOCX and
-PDF export on the dependency decision below; templates are designed here and
-not built.
+PDF export on the dependency decision below; the third builds organisation
+templates, without the logo (see "Organisation templates" below).
 
 ### The signed manifest (built)
 
@@ -929,10 +929,48 @@ their Mermaid source, or drawn from their data in a later step. The export is
 built from the stored pack, so it carries the same citations, claims marks and
 person sections; its bytes' sha256 enters the manifest.
 
-### Organisation templates (design only)
+### Organisation templates (built, without the logo)
 
 A template lets an organisation make a pack look like its own documents. It
 changes presentation, never content.
+
+**As built** (`project_docs/doc_template.py`, `project_docs/template_store.py`,
+`routers/documentation_template.py`), and where it departs from the design
+that follows:
+
+- **No table.** Each version is a `documentation_template_set` row in the
+  company's audit chain holding the normalised template, its version and the
+  sha256 the backend computed, with the account (and API token) that set it;
+  the newest row is in force, a `null` row turns templates off. This is the
+  `documentation_templates` row below kept in the chained log, as agent
+  configuration revisions are (`services/loop/agent_config_history.py`): no
+  migration, and a version cannot be edited afterwards. A row whose digest
+  does not match its template is not used.
+- **No logo yet.** Re-encoding an uploaded image needs Pillow, which is still
+  a licence exception pending the owner's decision; a logo is a later slice.
+- **Fonts** are the DejaVu Sans and Serif families the image installs, so the
+  PDF/A can embed them; another family needs its package in the image and a
+  licence that allows embedding.
+- **Colours** must reach 4.5:1 contrast (WCAG 2.1, 1.4.3, AA): headings on
+  white, body text on the table header colour.
+- **Header and footer** apply to DOCX only. WeasyPrint 70 keeps margin-box
+  text out of the structure tree (an Artifact there is PDF 2.0 only), which
+  PDF/UA-1 refuses; the PDF leaves them out and the export's manifest lists
+  them under `export.template.not_applied`.
+- **References** (`{index}`, `{key}`, `{version}`) are shown before each
+  title in the contents and in the DOCX header's `{reference}`.
+- **The export** names the template's version and sha256 on its cover and in
+  its manifest (`export.template`); without a template the bytes and the
+  manifest are what they were before.
+- **Pinned inputs.** A version also records the `{project}` value (the
+  company's name when it was set), so an export depends on the pack and one
+  immutable version only. The download names its version
+  (`X-Template-Version`, 0 for none) and both the download and the manifest
+  take `?template_version=<n>`: a manifest asked for with the download's
+  version signs the downloaded bytes even after a new version or a rename. A
+  rename reaches exports when an Owner saves the template again.
+- **Serialized writes.** Saving takes a per-company transaction lock before
+  reading the newest version; versions are read in chain order.
 
 - **Where it lives.** A row per company (`documentation_templates`: company, a
   version, the template's sha256 computed by the backend, who uploaded it and
