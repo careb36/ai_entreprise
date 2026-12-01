@@ -52,12 +52,12 @@ function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint
   return (
     <li className="data-row grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_7.5rem_12rem_7rem] sm:items-center">
       <div className="min-w-0">
-        <Link to={sprintPath(sprint.id)} className="block truncate rounded-sm text-[13px] font-semibold text-gray-100 hover:text-brand-300">
+        <Link to={sprintPath(sprint.id)} className="block truncate rounded-sm text-sm font-semibold text-gray-100 hover:text-brand-300">
           {sprint.sprint_name}
         </Link>
         {sprint.goal && <p className="mt-0.5 truncate text-xs text-gray-400">{sprint.goal}</p>}
         {current && (
-          <p className="mt-0.5 text-[11px] text-brand-300">{t('sprints.lastOpened', { defaultValue: 'Last opened' })}</p>
+          <p className="mt-0.5 text-xs text-brand-300">{t('sprints.lastOpened', { defaultValue: 'Last opened' })}</p>
         )}
         {sprint.archived_at && (
           <p className="text-meta mt-0.5">

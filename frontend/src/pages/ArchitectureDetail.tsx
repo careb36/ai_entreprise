@@ -81,7 +81,7 @@ function Section({ title, count, countLabel, empty, children }: {
 }) {
   return (
     <Panel title={title} count={count > 0 ? <CountPill count={count} label={countLabel} /> : undefined}>
-      {count === 0 ? <p className="px-3 py-2.5 text-[13px] text-gray-400">{empty}</p> : children}
+      {count === 0 ? <p className="px-3 py-2.5 text-sm text-gray-400">{empty}</p> : children}
     </Panel>
   )
 }
@@ -93,7 +93,7 @@ function CheckPanel({ architecture }: { architecture: Architecture }) {
     <Panel title={t('specifications.check.title')}>
       <div className="space-y-3 p-3">
         {check.ok && (
-          <p className="flex items-center gap-2 text-[13px] text-emerald-300">
+          <p className="flex items-center gap-2 text-sm text-emerald-300">
             <CheckCircle size={14} aria-hidden="true" /> {t('architectures.check.ok')}
           </p>
         )}
@@ -118,7 +118,7 @@ function QuestionRow({ architecture, index, canAnswer }: { architecture: Archite
 
   return (
     <li className="data-row space-y-1.5">
-      <p className="text-[13px] text-gray-100"><Where where={`Q${n}`} /> {question.question}</p>
+      <p className="text-sm text-gray-100"><Where where={`Q${n}`} /> {question.question}</p>
       {editing ? (
         <form onSubmit={e => { e.preventDefault(); save() }} className="flex flex-wrap items-center gap-2">
           <input value={draft} onChange={e => setDraft(e.target.value)} className="input control-sm flex-1" aria-label={t('specifications.questions.answerLabel', { n })} />
@@ -161,7 +161,7 @@ function Modules({ architecture }: { architecture: Architecture }) {
           <li key={module.id} className="data-row space-y-2 py-3" aria-label={module.id}>
             <div className="flex flex-wrap items-center gap-2">
               <Where where={module.id} />
-              <h3 className="text-[13px] font-semibold text-gray-100">{module.name}</h3>
+              <h3 className="text-sm font-semibold text-gray-100">{module.name}</h3>
               <code className="chip font-mono">{module.path}</code>
             </div>
             {module.responsibility && <p className={READABLE_TEXT}>{module.responsibility}</p>}
@@ -202,7 +202,7 @@ function Interfaces({ architecture }: { architecture: Architecture }) {
           <li key={iface.id} className="data-row space-y-2 py-3" aria-label={iface.id}>
             <div className="flex flex-wrap items-center gap-2">
               <Where where={iface.id} />
-              <h3 className="text-[13px] font-semibold text-gray-100">{iface.name}</h3>
+              <h3 className="text-sm font-semibold text-gray-100">{iface.name}</h3>
               <span className="chip">{t(`architectures.kinds.${iface.kind}`, { defaultValue: iface.kind })}</span>
             </div>
             <ChipLine label={t('architectures.interfaces.providedBy')}>
@@ -234,7 +234,7 @@ function Decisions({ architecture }: { architecture: Architecture }) {
           <li key={decision.id} className="data-row space-y-2 py-3" aria-label={decision.id}>
             <div className="flex flex-wrap items-center gap-2">
               <Where where={decision.id} />
-              <h3 className="text-[13px] font-semibold text-gray-100">{decision.title}</h3>
+              <h3 className="text-sm font-semibold text-gray-100">{decision.title}</h3>
             </div>
             <dl className="space-y-2">
               {DECISION_FIELDS.map(field => decision[field] && (
@@ -281,7 +281,7 @@ function MarkdownView({ architecture }: { architecture: Architecture }) {
         <FileText size={13} aria-hidden="true" /> {t('architectures.markdown.view')}
       </button>
       {open && loading && <LoadingLine>{t('architectures.markdown.loading')}</LoadingLine>}
-      {open && error && <p role="alert" className="text-[13px] text-red-300">{t('architectures.markdown.error', { message: error })}</p>}
+      {open && error && <p role="alert" className="text-sm text-red-300">{t('architectures.markdown.error', { message: error })}</p>}
       {open && text !== null && (
         <pre className="panel overflow-x-auto whitespace-pre-wrap p-4 font-mono text-xs leading-relaxed text-gray-200">{text}</pre>
       )}
@@ -325,18 +325,18 @@ function Actions({ architecture, onEdit }: { architecture: Architecture; onEdit:
           </button>
           <span className="text-xs text-gray-400">{t('architectures.actions.reviseHint')}</span>
           {revise.isError && !(revise.error instanceof ArchitectureConflict && revise.error.architectureId !== null) && (
-            <span role="alert" className="text-[13px] text-red-300">{t('specifications.actions.reviseError', { message: errorDetail(revise.error) })}</span>
+            <span role="alert" className="text-sm text-red-300">{t('specifications.actions.reviseError', { message: errorDetail(revise.error) })}</span>
           )}
         </div>
         {write.isSuccess && write.data.written_path && (
-          <p role="status" className="flex items-center gap-2 text-[13px] text-emerald-300">
+          <p role="status" className="flex items-center gap-2 text-sm text-emerald-300">
             <CheckCircle size={14} aria-hidden="true" />
             {t('architectures.actions.written', { path: write.data.written_path, hash: (write.data.written_sha256 ?? '').slice(0, 12) })}
           </p>
         )}
         {write.isError && (daemonDown
           ? <WorkspaceDaemonHelp detail={daemonDown.detail} />
-          : <p role="alert" className="text-[13px] text-red-300">{t('architectures.actions.writeError', { message: errorDetail(write.error) })}</p>)}
+          : <p role="alert" className="text-sm text-red-300">{t('architectures.actions.writeError', { message: errorDetail(write.error) })}</p>)}
       </section>
     )
   }
@@ -358,9 +358,9 @@ function Actions({ architecture, onEdit }: { architecture: Architecture; onEdit:
         </button>
         {!architecture.check.ok && <span className="text-xs text-gray-400">{t('specifications.actions.approveBlocked')}</span>}
         {approve.isError && (
-          <span role="alert" className="text-[13px] text-red-300">{t('specifications.actions.approveError', { message: errorDetail(approve.error) })}</span>
+          <span role="alert" className="text-sm text-red-300">{t('specifications.actions.approveError', { message: errorDetail(approve.error) })}</span>
         )}
-        {redraft.isError && <span role="alert" className="text-[13px] text-red-300">{t('architectures.draftError', { message: errorDetail(redraft.error) })}</span>}
+        {redraft.isError && <span role="alert" className="text-sm text-red-300">{t('architectures.draftError', { message: errorDetail(redraft.error) })}</span>}
       </div>
       {unanswered > 0 && <p className="text-xs text-amber-300">{t('specifications.actions.answerFirst', { count: unanswered })}</p>}
       {conflictFindings.length > 0 && (
@@ -496,7 +496,7 @@ export default function ArchitectureDetail() {
               ? <CountPill count={architecture.questions.length} label={t('specifications.questions.countLabel', { count: architecture.questions.length })} />
               : undefined}>
             {architecture.questions.length === 0 ? (
-              <p className="px-3 py-2.5 text-[13px] text-gray-400">{t('architectures.questions.none')}</p>
+              <p className="px-3 py-2.5 text-sm text-gray-400">{t('architectures.questions.none')}</p>
             ) : (
               <ul className="data-list">
                 {architecture.questions.map((_, index) => (
@@ -511,9 +511,9 @@ export default function ArchitectureDetail() {
           {architecture.decisions.length > 0 && <AdrFiles architectureId={architecture.id} />}
           <Panel title={t('architectures.conventions.title')}>
             {architecture.conventions.length === 0 ? (
-              <p className="px-3 py-2.5 text-[13px] text-gray-400">{t('architectures.conventions.none')}</p>
+              <p className="px-3 py-2.5 text-sm text-gray-400">{t('architectures.conventions.none')}</p>
             ) : (
-              <ul className="max-w-prose list-disc space-y-1 py-2.5 pl-8 pr-3 text-[13px] leading-relaxed text-gray-200">
+              <ul className="max-w-prose list-disc space-y-1 py-2.5 pl-8 pr-3 text-sm leading-relaxed text-gray-200">
                 {architecture.conventions.map((convention, i) => <li key={i}>{convention}</li>)}
               </ul>
             )}

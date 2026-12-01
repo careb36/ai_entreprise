@@ -20,7 +20,7 @@ export function AlreadyDoneNote({ claim, observed }: {
   const checked = new Map((observed?.claimed_paths ?? []).map(c => [c.path, c.read]))
   const files = observed?.files_read ?? []
   return (
-    <section aria-label={t('alreadyDone.title')} className="rounded-lg border border-sky-600/40 bg-sky-950/20 p-2.5 text-[11px] text-sky-100 space-y-1.5">
+    <section aria-label={t('alreadyDone.title')} className="rounded-lg border border-sky-600/40 bg-sky-950/20 p-2.5 text-xs text-sky-100 space-y-1.5">
       <p className="flex items-start gap-1.5 font-semibold">
         <CheckCircle2 size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
         {t('alreadyDone.title')}
@@ -34,7 +34,7 @@ export function AlreadyDoneNote({ claim, observed }: {
             {part.paths.length > 0 && (
               <span className="mt-0.5 flex flex-wrap gap-1">
                 {part.paths.map(path => (
-                  <code key={path} className="rounded bg-surface-800 px-1 py-0.5 font-mono text-[10px] text-gray-300">
+                  <code key={path} className="rounded bg-surface-800 px-1 py-0.5 font-mono text-xs text-gray-300">
                     {path}
                     {!checked.get(path) && (
                       <span className="ml-1 rounded bg-amber-900/50 px-1 text-amber-300">{t('alreadyDone.notRead')}</span>
@@ -50,8 +50,8 @@ export function AlreadyDoneNote({ claim, observed }: {
       {files.length > 0 && (
         <ul className="space-y-0.5 pl-4">
           {files.map((file, index) => (
-            <li key={`${file.path}-${index}`} className="break-all font-mono text-[10px] text-gray-300">
-              {file.path} <span className="text-gray-500" title={file.sha256}>{t('alreadyDone.sha256', { sha256: file.sha256.slice(0, 12) })}</span>
+            <li key={`${file.path}-${index}`} className="break-all font-mono text-xs text-gray-300">
+              {file.path} <span className="text-fg-subtle" title={file.sha256}>{t('alreadyDone.sha256', { sha256: file.sha256.slice(0, 12) })}</span>
             </li>
           ))}
         </ul>

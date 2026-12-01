@@ -135,7 +135,7 @@ export function GateRefutations({ companyId, sprintId }: { companyId: number; sp
   return (
     <Panel title={t('gateRefutations.title')}
       count={<CountPill count={data.refuted} label={t('gateRefutations.count', { count: data.refuted })} />}>
-      <div className="space-y-3 p-3 text-sm">
+      <div className="space-y-3 p-3 text-base">
         <p className="flex items-center gap-1.5 text-xs text-gray-400">
           <ShieldCheck size={13} className="shrink-0" aria-hidden="true" />
           <span>{t('gateRefutations.observed')}</span>

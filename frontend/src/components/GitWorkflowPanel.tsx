@@ -43,7 +43,7 @@ export function BaseStatusNotes({ status }: { status: GitBaseStatus | undefined 
     return <p role="note" className="text-xs text-gray-400">{t('gitSettings.statusUnknown', { reason: status.reason ?? '' })}</p>
   }
   if (!status.is_repo) {
-    return <p role="alert" className="text-sm text-amber-300">{t('gitSettings.notRepo', { path: status.path ?? '' })}</p>
+    return <p role="alert" className="text-base text-amber-300">{t('gitSettings.notRepo', { path: status.path ?? '' })}</p>
   }
   const behind = status.base_behind_remote ?? 0
   const ahead = status.base_ahead_of_remote ?? 0
@@ -53,12 +53,12 @@ export function BaseStatusNotes({ status }: { status: GitBaseStatus | undefined 
         {t('gitSettings.isRepo', { path: status.path ?? '', base: status.base_ref ?? '', commit: (status.base_commit ?? '').slice(0, 12) })}
       </p>
       {behind > 0 && ahead > 0 && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-base text-red-300">
           {t('gitSettings.diverged', { base: status.base_ref ?? '', remote: status.base_remote ?? '', ahead, behind })}
         </p>
       )}
       {behind > 0 && ahead === 0 && (
-        <p role="alert" className="text-sm text-amber-300">
+        <p role="alert" className="text-base text-amber-300">
           {t('gitSettings.behind', { count: behind, base: status.base_ref ?? '', remote: status.base_remote ?? '' })}
         </p>
       )}
@@ -79,7 +79,7 @@ function ChoiceFields({ value, disabled, repo, onChange }: {
   const { t } = useTranslation()
   return (
     <div className="space-y-2">
-      <label className="flex items-start gap-2 text-[13px] text-gray-200">
+      <label className="flex items-start gap-2 text-sm text-gray-200">
         <input type="checkbox" className="mt-0.5 h-4 w-4 flex-shrink-0 rounded accent-brand-500" checked={value.git_workflow} disabled={disabled || !repo}
           onChange={event => onChange({ ...value, git_workflow: event.target.checked })} />
         <span>
@@ -115,7 +115,7 @@ export default function GitWorkflowPanel({ companyId, canManage }: { companyId: 
   const draft = edit?.companyId === companyId ? edit.choice : null
   if (git.isLoading || git.isError || !draft) {
     return git.isError ? (
-      <div role="alert" className="alert-error text-sm">{errorDetail(git.error)}</div>
+      <div role="alert" className="alert-error text-base">{errorDetail(git.error)}</div>
     ) : (
       <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
         <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('common.loading')}

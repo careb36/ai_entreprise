@@ -89,9 +89,9 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
         {/* Header */}
         <div className="flex items-start justify-between gap-2 border-b border-surface-700 px-4 py-3">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-sm font-semibold text-white">{t('folderPicker.title')}</h2>
+            <h2 id={titleId} className="text-base font-semibold text-white">{t('folderPicker.title')}</h2>
             {listing && (
-              <p className="text-xs text-gray-500 truncate">
+              <p className="text-xs text-fg-subtle truncate">
                 {t('folderPicker.hostLine', {
                   hostname: listing.host.hostname,
                   platform: t(`workspaceDaemon.platforms.${listing.host.platform}`, { defaultValue: listing.host.platform }),
@@ -152,7 +152,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
         {/* Body */}
         <div className="min-h-[8rem] flex-1 overflow-y-auto px-2 py-2">
           {loading && (
-            <p role="status" className="flex items-center gap-2 px-2 py-3 text-sm text-gray-400">
+            <p role="status" className="flex items-center gap-2 px-2 py-3 text-base text-gray-400">
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
               {t('folderPicker.loading')}
             </p>
@@ -167,7 +167,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
           )}
 
           {!loading && error && error.status !== 503 && (
-            <div role="alert" className="alert-error flex-col items-start text-sm">
+            <div role="alert" className="alert-error flex-col items-start text-base">
               <span>{t('folderPicker.error', { message: error.message })}</span>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" onClick={() => void load(lastRequested)} className="btn-secondary btn-sm">
@@ -183,7 +183,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
           )}
 
           {!loading && showListing && listing.entries.length === 0 && (
-            <p className="px-2 py-6 text-center text-sm text-gray-500">{t('folderPicker.empty')}</p>
+            <p className="px-2 py-6 text-center text-base text-fg-subtle">{t('folderPicker.empty')}</p>
           )}
 
           {!loading && showListing && listing.entries.length > 0 && (
@@ -191,7 +191,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
               {listing.entries.map(entry => (
                 <li key={entry.path}>
                   <button type="button" onClick={() => void load(entry.path)} title={entry.path}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-gray-200 hover:bg-surface-800 focus-visible:bg-surface-800 focus-visible:outline-none">
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-base text-gray-200 hover:bg-surface-800 focus-visible:bg-surface-800 focus-visible:outline-none">
                     <span aria-hidden="true">📁</span>
                     <span className="min-w-0 flex-1 truncate font-mono">{entry.name}</span>
                     {entry.is_git && (
@@ -207,7 +207,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
           )}
 
           {!loading && showListing && listing.truncated && (
-            <p className="px-2 pt-2 text-xs text-gray-500">{t('folderPicker.truncated')}</p>
+            <p className="px-2 pt-2 text-xs text-fg-subtle">{t('folderPicker.truncated')}</p>
           )}
         </div>
 

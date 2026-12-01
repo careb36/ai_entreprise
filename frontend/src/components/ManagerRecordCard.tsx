@@ -25,12 +25,12 @@ export function ManagerRecordCard({ companyId }: { companyId: number }) {
   ].join(' · ')
 
   return (
-    <section aria-label={title} className="card space-y-2 p-4 text-sm">
+    <section aria-label={title} className="card space-y-2 p-4 text-base">
       <h2 className="flex items-center gap-1.5 font-semibold text-white">
         <Bot size={14} aria-hidden="true" />
         {title}
       </h2>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-fg-subtle">
         {t('manager.recordHint', { defaultValue: 'Counted from what you decided and what you overrode; a rule whose overrides rise is flagged and no longer applied.' })}
       </p>
       <ul className="space-y-1">

@@ -7,7 +7,7 @@ import { roleInitials, roleTone } from '../../lib/kanban'
  * accessible name of what contains it.
  */
 export function RoleAvatar({ role, size = 'md' }: { role: string | null | undefined; size?: 'sm' | 'md' }) {
-  const box = size === 'sm' ? 'h-5 w-5 text-[9px]' : 'h-6 w-6 text-[10px]'
+  const box = size === 'sm' ? 'h-5 w-5 text-xs' : 'h-6 w-6 text-xs'
   if (!role) {
     return (
       <span aria-hidden="true" className={`${box} inline-flex flex-shrink-0 items-center justify-center rounded-full bg-surface-700 text-gray-400`}>

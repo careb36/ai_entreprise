@@ -75,7 +75,7 @@ function SprintTabs({ sprintId, selected }: { sprintId: number; selected: Sprint
         return (
           <Link key={tab} id={`sprint-tab-${tab}`} role="tab" to={sprintPath(sprintId, tab)}
             aria-selected={isSelected} aria-controls="sprint-panel" tabIndex={isSelected ? 0 : -1}
-            className={`whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 motion-reduce:transition-none ${
+            className={`whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500 motion-reduce:transition-none ${
               isSelected
                 ? 'border-brand-500 text-white'
                 : 'border-transparent text-gray-400 hover:bg-surface-800/60 hover:text-white'

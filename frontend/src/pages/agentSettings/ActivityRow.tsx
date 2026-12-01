@@ -12,14 +12,14 @@ export function ActivityRow({
   const { t } = useTranslation()
   if (!activity || activity.total_tasks === 0) {
     return (
-      <div className={`flex items-center gap-2 text-[11px] text-gray-400 ${className}`}>
+      <div className={`flex items-center gap-2 text-xs text-gray-400 ${className}`}>
         <span>•</span>
         <span>{t('agentsConfig.noActivity')}</span>
       </div>
     )
   }
   return (
-    <div className={`flex items-center gap-3 text-[11px] text-gray-400 flex-wrap ${className}`}>
+    <div className={`flex items-center gap-3 text-xs text-gray-400 flex-wrap ${className}`}>
       <span className="font-mono text-gray-300">
         {activity.total_tasks} {activity.total_tasks === 1 ? t('agentsConfig.taskSingular') : t('agentsConfig.taskPlural')}
       </span>

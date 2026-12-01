@@ -42,7 +42,7 @@ export function AppLayout() {
     // sticky toolbar (components/ui/Toolbar) sticks right under the bar.
     <div className="relative flex h-dvh flex-col bg-surface-950">
       <a href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface-800 focus:px-3 focus:py-1.5 focus:text-[13px] focus:text-white focus:ring-2 focus:ring-brand-500">
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface-800 focus:px-3 focus:py-1.5 focus:text-sm focus:text-white focus:ring-2 focus:ring-brand-500">
         {t('nav.skipToContent')}
       </a>
       <NavBar />

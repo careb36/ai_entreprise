@@ -91,7 +91,7 @@ export function TaskListView({
   const shown: ViewColumn[] = columns.length ? columns : ['title', 'status']
 
   if (tasks.length === 0) {
-    return <p className="p-4 text-sm text-gray-500" role="status">{t('taskViews.noTasks')}</p>
+    return <p className="p-4 text-base text-fg-subtle" role="status">{t('taskViews.noTasks')}</p>
   }
 
   if (layout === 'board') {
@@ -106,9 +106,9 @@ export function TaskListView({
               </h3>
               <ul className="space-y-2">
                 {cards.map(task => (
-                  <li key={task.id} className="card p-2 text-sm">
+                  <li key={task.id} className="card p-2 text-base">
                     <Cell task={task} column="title" sprintId={sprintId} />
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-fg-subtle">
                       {task.verdict ? t(`taskViews.value.${task.verdict}`) : t('taskViews.noVerdict')}
                       {task.risk_tier && ` · ${t(`taskViews.value.${task.risk_tier}`)}`}
                     </p>

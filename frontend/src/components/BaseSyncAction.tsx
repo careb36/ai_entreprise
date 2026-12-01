@@ -56,7 +56,7 @@ export function BaseBehindNotice({ companyId, canManage }: { companyId: number; 
   const behind = status?.base_behind_remote ?? 0
   if (!status || status.state !== 'observed' || behind === 0 || (status.base_ahead_of_remote ?? 0) > 0) return null
   return (
-    <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+    <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-base">
       <span className="text-amber-200">
         {t('remoteSync.behindNotice', { count: behind, base: status.base_ref ?? '', remote: status.base_remote ?? '' })}
       </span>

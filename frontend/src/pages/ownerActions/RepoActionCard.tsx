@@ -41,10 +41,10 @@ export function RepoActionCard({ companyId, action }: { companyId: number; actio
   return (
     <section className="card space-y-4 p-4" aria-labelledby={`${formId}-title`}>
       <header className="space-y-1">
-        <h2 id={`${formId}-title`} className="flex items-center gap-2 text-sm font-semibold text-white">
+        <h2 id={`${formId}-title`} className="flex items-center gap-2 text-base font-semibold text-white">
           <GitBranch size={14} aria-hidden="true" />
           {t(`ownerActions.actions.${action.name}.title`)}
-          <span className="text-xs font-normal text-gray-500">{t('ownerActions.issue', { issue: action.issue })}</span>
+          <span className="text-xs font-normal text-fg-subtle">{t('ownerActions.issue', { issue: action.issue })}</span>
         </h2>
         <p className="text-xs text-gray-400">{t(`ownerActions.actions.${action.name}.description`)}</p>
         {!action.available && (

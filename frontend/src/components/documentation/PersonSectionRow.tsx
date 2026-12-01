@@ -60,7 +60,7 @@ export function PersonSectionRow({ companyId, section, canWrite, textLimit }: {
     <li className="data-row space-y-2" data-section={section.key}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h4 className="text-[13px] font-medium text-gray-100">{name}</h4>
+          <h4 className="text-sm font-medium text-gray-100">{name}</h4>
           {what && <p className="text-xs text-gray-400">{what}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -86,7 +86,7 @@ export function PersonSectionRow({ companyId, section, canWrite, textLimit }: {
           <label className="block">
             <span className="sr-only">{t('documentation.personSections.textLabel', { section: name })}</span>
             <textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={textLimit} rows={4}
-              className="input w-full text-sm" aria-describedby={`${section.key}-limit`} />
+              className="input w-full text-base" aria-describedby={`${section.key}-limit`} />
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" className="btn btn-primary btn-sm" disabled={empty || write.isPending}>
@@ -98,7 +98,7 @@ export function PersonSectionRow({ companyId, section, canWrite, textLimit }: {
             </span>
           </div>
           <p className="text-xs text-gray-400">{t('documentation.personSections.claimNote')}</p>
-          {write.isError && <p role="alert" className="text-[13px] text-red-300">{t('documentation.personSections.saveError', { message: errorDetail(write.error) })}</p>}
+          {write.isError && <p role="alert" className="text-sm text-red-300">{t('documentation.personSections.saveError', { message: errorDetail(write.error) })}</p>}
         </form>
       ) : statement ? (
         <StatementClaim statement={statement} />
@@ -106,7 +106,7 @@ export function PersonSectionRow({ companyId, section, canWrite, textLimit }: {
         <p className="text-xs text-gray-400">{t('documentation.personSections.notFilled')}</p>
       )}
 
-      {withdraw.isError && <p role="alert" className="text-[13px] text-red-300">{t('documentation.personSections.withdrawError', { message: errorDetail(withdraw.error) })}</p>}
+      {withdraw.isError && <p role="alert" className="text-sm text-red-300">{t('documentation.personSections.withdrawError', { message: errorDetail(withdraw.error) })}</p>}
       {saved && <p role="status" className="text-xs text-amber-300">{t('documentation.personSections.stale')}</p>}
       {showHistory && <PersonSectionHistory companyId={companyId} section={section.key} />}
     </li>

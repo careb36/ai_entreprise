@@ -37,7 +37,7 @@ export function HoldBadge({ hold }: { hold?: TaskHold | null }) {
   const title = hold.reason ? `${hint} — ${hold.reason}` : hint
   return (
     <span data-hold={hold.kind} title={title}
-      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${tone}`}>
+      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${tone}`}>
       <Icon size={11} aria-hidden="true" />{label}
       <span className="sr-only">{` — ${hint}`}</span>
     </span>

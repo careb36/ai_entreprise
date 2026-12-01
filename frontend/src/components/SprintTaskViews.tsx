@@ -108,11 +108,11 @@ export function SprintTaskViews({ sprintId, companyId }: { sprintId: number; com
             </select>
           </label>
           {query && tasks.data && (
-            <span className="text-xs text-gray-500" role="status">{t('taskViews.count', { count: tasks.data.count })}</span>
+            <span className="text-xs text-fg-subtle" role="status">{t('taskViews.count', { count: tasks.data.count })}</span>
           )}
         </div>
         {view && !view.valid && <p role="alert" className="text-xs text-red-300">{t('taskViews.invalidView')}</p>}
-        {nested && <p className="text-xs text-gray-500">{t('taskViews.nestedView')}</p>}
+        {nested && <p className="text-xs text-fg-subtle">{t('taskViews.nestedView')}</p>}
         <TaskFilterBuilder rows={rows} join={join} onChange={(next, nextJoin) => { setRows(next); setJoin(nextJoin) }} />
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 text-xs text-gray-400">
@@ -139,12 +139,12 @@ export function SprintTaskViews({ sprintId, companyId }: { sprintId: number; com
         {!query ? (
           <KanbanBoard sprintId={String(sprintId)} />
         ) : tasks.isError ? (
-          <p role="alert" className="p-4 text-sm text-red-300">{errorDetail(tasks.error)}</p>
+          <p role="alert" className="p-4 text-base text-red-300">{errorDetail(tasks.error)}</p>
         ) : tasks.data ? (
           <TaskListView tasks={tasks.data.tasks} columns={view?.visible_columns ?? [...DEFAULT_COLUMNS]}
             layout={layout} groupBy={layout === 'list' ? view?.group_by ?? null : null} sprintId={sprintId} />
         ) : (
-          <p className="p-4 text-sm text-gray-500" role="status">{t('taskViews.loading')}</p>
+          <p className="p-4 text-base text-fg-subtle" role="status">{t('taskViews.loading')}</p>
         )}
       </div>
     </div>

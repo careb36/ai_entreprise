@@ -81,7 +81,7 @@ export default function CompanyMembers() {
               </div>
               <p className="text-xs text-gray-400">{t(`members.roleHints.${humanRole}`)}</p>
               {invited && (
-                <div role="status" className="space-y-2 rounded-md border border-emerald-700/50 bg-emerald-950/30 p-3 text-sm text-status-success">
+                <div role="status" className="space-y-2 rounded-md border border-emerald-700/50 bg-emerald-950/30 p-3 text-base text-status-success">
                   <p>{t('members.invited', { email: invited.email, role: t(`members.roles.${invited.role}`) })}</p>
                   <label className="block text-gray-300">
                     <span className="input-label">{t('members.inviteLink')}</span>
@@ -90,7 +90,7 @@ export default function CompanyMembers() {
                 </div>
               )}
               {invite.isError && (
-                <div role="alert" className="alert-error items-center text-sm">
+                <div role="alert" className="alert-error items-center text-base">
                   <span className="min-w-0 flex-1">{errorMessage}</span>
                   <button type="button" onClick={submit} className="btn-tool">{t('common.retry')}</button>
                 </div>
@@ -112,7 +112,7 @@ export default function CompanyMembers() {
               <ul className="data-list">
                 {invitations.map(row => (
                   <li key={row.id} className="data-row flex flex-wrap items-center justify-between gap-2">
-                    <span className="min-w-0 text-[13px] text-gray-100">
+                    <span className="min-w-0 text-sm text-gray-100">
                       {t('members.pendingRow', { email: row.email, role: t(`members.roles.${row.human_role}`) })}
                     </span>
                     <button type="button" className="btn-tool hover:text-red-300" disabled={revoke.isPending}
@@ -126,7 +126,7 @@ export default function CompanyMembers() {
             )}
             {revoke.isError && (
               <div className="border-t border-surface-700 p-3">
-                <div role="alert" className="alert-error text-sm">
+                <div role="alert" className="alert-error text-base">
                   {t('members.revokeError', { message: errorDetail(revoke.error) })}
                 </div>
               </div>

@@ -85,7 +85,7 @@ export default function AuditAnchors() {
           {settings.data && (
             <SettingsForm key={settings.data.updated_at ?? 'new'} initial={settings.data} editable={role === 'Owner'} />
           )}
-          {settings.isError && <div role="alert" className="alert-error text-sm">{errorDetail(settings.error)}</div>}
+          {settings.isError && <div role="alert" className="alert-error text-base">{errorDetail(settings.error)}</div>}
         </div>
       )}
     </div>
@@ -117,7 +117,7 @@ function CoverageCard({ coverage }: { coverage: AnchorCoverage }) {
         ? <CountPill count={coverage.anchors.length} label={t('auditAnchors.anchorCount', { count: coverage.anchors.length })} />
         : undefined}>
       <div className="space-y-3 p-3">
-        <p data-testid="coverage-status" className={`flex items-start gap-1.5 text-[13px] font-medium ${look.text}`}>
+        <p data-testid="coverage-status" className={`flex items-start gap-1.5 text-sm font-medium ${look.text}`}>
           <Icon size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
           {t(`auditAnchors.status.${coverage.status}`)}
         </p>
@@ -140,7 +140,7 @@ function CoverageCard({ coverage }: { coverage: AnchorCoverage }) {
           </p>
         )}
         {coverage.failures.length > 0 && (
-          <ul role="alert" className="alert-error list-none flex-col gap-1 text-sm">
+          <ul role="alert" className="alert-error list-none flex-col gap-1 text-base">
             {coverage.failures.map(f => (
               <li key={f.anchor_id} className="flex items-start gap-1.5">
                 <ShieldX size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
@@ -232,11 +232,11 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
         <fieldset disabled={!editable} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <label className="flex items-center gap-2 text-[13px] text-gray-200">
+              <label className="flex items-center gap-2 text-sm text-gray-200">
                 <input type="checkbox" className={check} checked={form.enabled} onChange={e => setForm({ ...form, enabled: e.target.checked })} />
                 {t('auditAnchors.enabled')}
               </label>
-              <label className="flex items-center gap-2 text-[13px] text-gray-200">
+              <label className="flex items-center gap-2 text-sm text-gray-200">
                 <input type="checkbox" className={check} checked={form.publish_webhook} onChange={e => setForm({ ...form, publish_webhook: e.target.checked })} />
                 {t('auditAnchors.publishWebhook')}
               </label>
@@ -259,7 +259,7 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
               onChange={e => setForm({ ...form, tsa_cert_pem: e.target.value })} />
           </label>
           <div className="space-y-2 border-t border-surface-700 pt-3">
-            <h3 className="text-[13px] font-semibold text-gray-100">{t('auditAnchors.customerKeys')}</h3>
+            <h3 className="text-sm font-semibold text-gray-100">{t('auditAnchors.customerKeys')}</h3>
             <p className="text-xs text-gray-400">{t('auditAnchors.customerKeysHelp')}</p>
             {initial.customer_keys.length > 0 && (
               <ul className="data-list rounded-md border border-surface-700 text-xs">
@@ -291,7 +291,7 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
             {save.isSuccess && <SavedNote>{t('auditAnchors.saved')}</SavedNote>}
           </FormActions>
         </fieldset>
-        {save.isError && <p role="alert" className="alert-error text-sm">{errorDetail(save.error)}</p>}
+        {save.isError && <p role="alert" className="alert-error text-base">{errorDetail(save.error)}</p>}
       </form>
     </Panel>
   )

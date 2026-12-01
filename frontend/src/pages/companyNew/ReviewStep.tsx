@@ -19,7 +19,7 @@ function Summary({ title, onEdit, editLabel, children }: { title: ReactNode; onE
   return (
     <section className="rounded-lg border border-surface-700 bg-surface-950/30">
       <div className="flex items-center justify-between gap-3 border-b border-surface-700 px-3 py-1.5">
-        <h3 className="text-[13px] font-semibold text-gray-100">{title}</h3>
+        <h3 className="text-sm font-semibold text-gray-100">{title}</h3>
         <button type="button" onClick={onEdit} className="btn-tool h-7 px-2 text-brand-300 hover:text-brand-200">
           <Pencil size={12} aria-hidden="true" />{editLabel}
         </button>
@@ -64,13 +64,13 @@ export function ReviewStep({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="mb-1 text-base font-semibold text-gray-50">{t('companyNew.reviewTitle')}</h2>
-        <p className="text-[13px] text-gray-400">{t('companyNew.reviewDescription')}</p>
+        <h2 className="mb-1 text-md font-semibold text-gray-50">{t('companyNew.reviewTitle')}</h2>
+        <p className="text-sm text-gray-400">{t('companyNew.reviewDescription')}</p>
       </div>
 
       <div className="space-y-3">
         <Summary title={t('companyNew.steps.Company')} onEdit={() => setStep(1)} editLabel={t('companyNew.edit')}>
-          <p className="text-[13px] font-semibold text-gray-100">{companyName}</p>
+          <p className="text-sm font-semibold text-gray-100">{companyName}</p>
           {companyDesc && <p className="mt-0.5 text-xs text-gray-300">{companyDesc}</p>}
           <div className="text-meta mt-2 flex flex-wrap gap-3">
             <span className="inline-flex items-center gap-1"><RefreshCw size={11} aria-hidden="true" />{t('companyNew.scopeSummary', { scope: scopeSize })}</span>
@@ -81,8 +81,8 @@ export function ReviewStep({
         <Summary title={t('companyNew.steps.Autonomy')} onEdit={() => setStep(2)} editLabel={t('companyNew.edit')}>
           <div className="flex flex-wrap items-center gap-2">
             {AutonomyIcon && <AutonomyIcon size={15} aria-hidden="true" className="text-gray-300" />}
-            <span className="text-[13px] font-medium text-gray-100">{selectedAutonomy.label}</span>
-            <span className={`rounded-md px-1.5 text-[11px] font-medium leading-5 ${selectedAutonomy.badge}`}>{t('companyNew.level', { level: autonomyLevel })}</span>
+            <span className="text-sm font-medium text-gray-100">{selectedAutonomy.label}</span>
+            <span className={`rounded-md px-1.5 text-xs font-medium leading-5 ${selectedAutonomy.badge}`}>{t('companyNew.level', { level: autonomyLevel })}</span>
           </div>
           <StartChoice checked={startNow} humanLed={autonomyLevel === 1} onChange={setStartNow} />
           <GitSetupChoice inspection={inspected} choice={gitChoice} onChange={setGitChoice} />
@@ -113,7 +113,7 @@ export function ReviewStep({
               return (
                 <li key={i} className="flex flex-wrap items-center gap-2 text-xs">
                   <Bot size={13} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
-                  <span className="text-[13px] font-medium text-gray-200">
+                  <span className="text-sm font-medium text-gray-200">
                     {a.name ? `${a.name} — ${roleInfo?.label ?? a.role}` : (roleInfo?.label ?? a.role)}
                   </span>
                   <span className={SENIORITIES.find(s => s.value === a.seniority)?.color ?? 'text-gray-400'}>{t(`companyNew.seniorities.${a.seniority}.label`, { defaultValue: a.seniority })}</span>
@@ -121,7 +121,7 @@ export function ReviewStep({
                     const mi = availableModels.find(m => m.id === a.model)
                     const tm = TIER_META[mi?.tier ?? DEFAULT_TIER]
                     return (
-                      <span className={`rounded-md px-1.5 font-mono text-[11px] leading-5 ${tm.color}`}>
+                      <span className={`rounded-md px-1.5 font-mono text-xs leading-5 ${tm.color}`}>
                         {tm.icon} {a.model}
                       </span>
                     )
@@ -137,7 +137,7 @@ export function ReviewStep({
         </Summary>
       </div>
 
-      {mutationError && <div className="alert-error text-sm">{t('companyNew.initializationError', { message: mutationError })}</div>}
+      {mutationError && <div className="alert-error text-base">{t('companyNew.initializationError', { message: mutationError })}</div>}
 
       <button type="button" onClick={handleSubmit}
         disabled={loading}

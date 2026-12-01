@@ -14,7 +14,7 @@ export function PermRow({ icon: Icon, label, desc, permKey, value, options, onCh
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <Icon size={16} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-gray-100">{label}</p>
+          <p className="text-sm font-medium text-gray-100">{label}</p>
           <p className="text-xs text-gray-400">{desc}</p>
         </div>
       </div>

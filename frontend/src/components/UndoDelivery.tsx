@@ -35,7 +35,7 @@ export function UndoDelivery({ companyId, runId, snapshot }: {
             {undo.isPending ? <Loader2 size={13} className="animate-spin" /> : <Undo2 size={13} aria-hidden="true" />}
             {t('review.undo.button')}
           </button>
-          <p className="min-w-0 flex-1 text-xs text-gray-500">{t('review.undo.hint', { count: snapshot.files.length })}</p>
+          <p className="min-w-0 flex-1 text-xs text-fg-subtle">{t('review.undo.hint', { count: snapshot.files.length })}</p>
         </div>
       )}
       {undo.isSuccess && (
@@ -45,10 +45,10 @@ export function UndoDelivery({ companyId, runId, snapshot }: {
             {undo.data.restored.map(file => <li key={`r-${file.path}`}>{t('review.undo.restored', { path: file.path })}</li>)}
             {undo.data.removed.map(file => <li key={`d-${file.path}`}>{t('review.undo.removed', { path: file.path })}</li>)}
           </ul>
-          <p className="text-gray-500">{t('review.undo.statusStays')}</p>
+          <p className="text-fg-subtle">{t('review.undo.statusStays')}</p>
         </div>
       )}
-      {undo.isError && <p role="alert" className="text-sm text-red-300">{errorDetail(undo.error)}</p>}
+      {undo.isError && <p role="alert" className="text-base text-red-300">{errorDetail(undo.error)}</p>}
     </section>
   )
 }

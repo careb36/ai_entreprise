@@ -31,7 +31,7 @@ export function C4DiagramView({ diagram }: { diagram: C4Diagram }) {
   return (
     <figure className="panel space-y-3 p-4" aria-label={diagram.title}>
       <figcaption className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-gray-100">
+        <span className="text-sm font-semibold text-gray-100">
           {diagram.title} <span className="chip ml-1 font-normal">{t(`documentation.levels.${diagram.level}`)}</span>
         </span>
         <button type="button" className={`btn-tool ${showSource ? 'btn-tool-on' : ''}`} aria-expanded={showSource} onClick={() => setShowSource(v => !v)}>
@@ -39,7 +39,7 @@ export function C4DiagramView({ diagram }: { diagram: C4Diagram }) {
         </button>
       </figcaption>
       {diagram.nodes.length === 0 ? (
-        <p className="text-sm text-gray-400">{t('documentation.emptyDiagram')}</p>
+        <p className="text-base text-gray-400">{t('documentation.emptyDiagram')}</p>
       ) : (
         <div className="overflow-x-auto">
           <svg role="img" aria-label={diagram.title} width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}>

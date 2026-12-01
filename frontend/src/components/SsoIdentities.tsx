@@ -24,7 +24,7 @@ export function SsoIdentities() {
     t(`account.sso.errors.${code}`, { defaultValue: t(`sso.errors.${code}`, { defaultValue: t('sso.errors.unknown') }) })
 
   if (mine.isLoading) return null
-  if (mine.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(mine.error)}</div>
+  if (mine.isError) return <div role="alert" className="alert-error text-base">{errorDetail(mine.error)}</div>
   const data = mine.data
   if (!data || (data.identities.length === 0 && data.linkable.length === 0)) {
     return <EmptyState icon={KeyRound} title={t('account.sso.none')} dashed />
@@ -35,16 +35,16 @@ export function SsoIdentities() {
       <div className="space-y-3 p-3">
         <p className="text-xs text-gray-400">{t('account.sso.intro')}</p>
         {linked && (
-          <p role="status" className="alert-success items-center text-sm">
+          <p role="status" className="alert-success items-center text-base">
             <CircleCheck size={15} aria-hidden="true" className="flex-shrink-0" />
             {t(`account.sso.outcome.${linked}`, { defaultValue: t('account.sso.outcome.linked') })}
           </p>
         )}
-        {failed && <div role="alert" className="alert-error text-sm">{message(failed)}</div>}
+        {failed && <div role="alert" className="alert-error text-base">{message(failed)}</div>}
         <ul className="space-y-2">
           {data.identities.map(identity => (
             <li key={identity.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-700 p-3">
-              <div className="text-sm">
+              <div className="text-base">
                 <p className="text-gray-100">{identity.company_name ?? t('account.sso.unknownCompany')}</p>
                 <p className="text-xs text-gray-400">
                   {identity.email}
@@ -59,7 +59,7 @@ export function SsoIdentities() {
           ))}
           {data.linkable.map(company => (
             <li key={company.company_id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-dashed border-surface-700 p-3">
-              <p className="text-sm text-gray-300">{company.company_name}</p>
+              <p className="text-base text-gray-300">{company.company_name}</p>
               <button type="button" className="btn-tool border border-surface-700" disabled={start.isPending}
                 onClick={() => start.mutate(company.company_id)}>
                 <Link2 size={13} aria-hidden="true" />{t('account.sso.link')}
@@ -67,8 +67,8 @@ export function SsoIdentities() {
             </li>
           ))}
         </ul>
-        {unlink.isError && <div role="alert" className="alert-error text-sm">{message(errorDetail(unlink.error))}</div>}
-        {start.isError && <div role="alert" className="alert-error text-sm">{message(errorDetail(start.error))}</div>}
+        {unlink.isError && <div role="alert" className="alert-error text-base">{message(errorDetail(unlink.error))}</div>}
+        {start.isError && <div role="alert" className="alert-error text-base">{message(errorDetail(start.error))}</div>}
       </div>
     </Panel>
   )

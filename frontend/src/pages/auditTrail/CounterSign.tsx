@@ -41,7 +41,7 @@ export function CounterSign() {
           {statement.isPending ? <Spinner size={13} /> : <PenLine size={13} aria-hidden="true" />}
           {head ? t('auditTrail.refreshStatement') : t('auditTrail.getStatement')}
         </button>
-        {statement.isError && <p role="alert" className="alert-error text-sm">{t('auditTrail.statementError', { message: errorDetail(statement.error) })}</p>}
+        {statement.isError && <p role="alert" className="alert-error text-base">{t('auditTrail.statementError', { message: errorDetail(statement.error) })}</p>}
         {head && (
           <form className="space-y-3" aria-label={t('auditTrail.signTitle')}
             onSubmit={event => {
@@ -61,7 +61,7 @@ export function CounterSign() {
                 {copied === false && <p role="alert" className="w-full text-xs text-amber-300">{t('common.copyFailed')}</p>}
               </div>
               <p className="text-meta mt-1">{t('auditTrail.signHow')}</p>
-              <code className="mt-1 block break-all rounded-md bg-surface-950 p-2 font-mono text-[11px] text-gray-300">
+              <code className="mt-1 block break-all rounded-md bg-surface-950 p-2 font-mono text-xs text-gray-300">
                 {SIGN_COMMAND}
               </code>
             </div>

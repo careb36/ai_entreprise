@@ -16,7 +16,7 @@ export function StepIndicator({ current, steps }: { current: number; steps: stri
         return (
           <li key={i} aria-current={now ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-1.5 last:flex-none">
             <span className="flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums
                 ${done ? 'bg-brand-600 text-white' : now ? 'bg-brand-500 text-white ring-2 ring-brand-400/40' : 'border border-surface-600 text-gray-400'}`}>
                 {done ? <Check size={12} aria-hidden="true" /> : i + 1}
               </span>

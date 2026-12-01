@@ -18,7 +18,7 @@ export function Spinner({ size = 14 }: { size?: number }) {
 /** A spinner and its words, announced as a status, while something loads. */
 export function LoadingLine({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="flex items-center gap-2 py-2 text-[13px] text-gray-400">
+    <div role="status" className="flex items-center gap-2 py-2 text-sm text-gray-400">
       <Spinner /> {children}
     </div>
   )

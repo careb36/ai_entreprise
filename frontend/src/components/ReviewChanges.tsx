@@ -33,7 +33,7 @@ const ROW_STYLES: Record<PatchRow['kind'], string> = {
   del: 'bg-red-950/50 text-red-100',
   context: 'text-gray-300',
   hunk: 'bg-sky-950/40 text-sky-300',
-  note: 'text-gray-500 italic',
+  note: 'text-fg-subtle italic',
 }
 
 const MARKERS: Record<PatchRow['kind'], string> = { add: '+', del: '-', context: ' ', hunk: '', note: '' }
@@ -54,11 +54,11 @@ function Counts({ additions, deletions }: { additions: number; deletions: number
 function FileNotice({ file }: { file: FileChange }) {
   const { t } = useTranslation()
   if (file.change === 'not_written') {
-    return <p className="p-4 text-sm text-amber-300">{t('review.notWritten', { status: file.status ?? '' })}</p>
+    return <p className="p-4 text-base text-amber-300">{t('review.notWritten', { status: file.status ?? '' })}</p>
   }
-  if (file.change === 'unchanged') return <p className="p-4 text-sm text-gray-400">{t('review.unchanged')}</p>
-  if (file.omitted) return <p className="p-4 text-sm text-gray-400">{t(`review.omitted.${file.omitted}`)}</p>
-  return <p className="p-4 text-sm text-gray-400">{t('review.noHunks')}</p>
+  if (file.change === 'unchanged') return <p className="p-4 text-base text-gray-400">{t('review.unchanged')}</p>
+  if (file.omitted) return <p className="p-4 text-base text-gray-400">{t(`review.omitted.${file.omitted}`)}</p>
+  return <p className="p-4 text-base text-gray-400">{t('review.noHunks')}</p>
 }
 
 function FileDiffTable({ path, rows }: { path: string; rows: PatchRow[] }) {
@@ -80,9 +80,9 @@ function FileDiffTable({ path, rows }: { path: string; rows: PatchRow[] }) {
             return (
               <Fragment key={index}>
                 <tr className={`group ${ROW_STYLES[row.kind]}`} data-kind={row.kind}>
-                  <td className="w-12 select-none border-r border-surface-700 px-2 text-right text-gray-500">{row.oldLine ?? ''}</td>
-                  <td className="w-12 select-none border-r border-surface-700 px-2 text-right text-gray-500">{row.newLine ?? ''}</td>
-                  <td className="relative w-4 select-none pl-2 text-gray-500">
+                  <td className="w-12 select-none border-r border-surface-700 px-2 text-right text-fg-subtle">{row.oldLine ?? ''}</td>
+                  <td className="w-12 select-none border-r border-surface-700 px-2 text-right text-fg-subtle">{row.newLine ?? ''}</td>
+                  <td className="relative w-4 select-none pl-2 text-fg-subtle">
                     {MARKERS[row.kind]}
                     {canComment && target && (
                       <button type="button" onClick={() => setCommenting(key)}
@@ -139,7 +139,7 @@ function FileCard({ file }: { file: FileChange }) {
           {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </button>
         <span className={`badge ${CHANGE_BADGES[kind] ?? 'bg-gray-800 text-gray-400'}`}>{t(`review.change.${kind}`)}</span>
-        <span className="min-w-0 flex-1 break-all font-mono text-sm text-gray-100">
+        <span className="min-w-0 flex-1 break-all font-mono text-base text-gray-100">
           {file.old_path ? `${file.old_path} → ${file.path}` : file.path}
         </span>
         <Counts additions={file.additions} deletions={file.deletions} />
@@ -157,7 +157,7 @@ function Source({ changes }: { changes: RunChanges }) {
   const { t } = useTranslation()
   if (changes.source === 'workspace') {
     return (
-      <div className="text-right text-xs text-gray-500">
+      <div className="text-right text-xs text-fg-subtle">
         <p>{t('review.sourceWorkspace', { id: changes.observed_by?.verification_id ?? '' })}</p>
         {changes.git && (
           <p className="font-mono" data-testid="git-branch">
@@ -172,7 +172,7 @@ function Source({ changes }: { changes: RunChanges }) {
   if (changes.source === 'artifact') {
     return <p className="text-xs text-amber-300">{t('review.sourceArtifact')}</p>
   }
-  return <p className="text-xs text-gray-500">{t('review.sourcePullRequest')}</p>
+  return <p className="text-xs text-fg-subtle">{t('review.sourcePullRequest')}</p>
 }
 
 export function ReviewChanges({ companyId, runId, canComment = false }: { companyId: number; runId: number; canComment?: boolean }) {
@@ -189,7 +189,7 @@ export function ReviewChanges({ companyId, runId, canComment = false }: { compan
   }
   const changes = query.data
   const declaredOnly = changes.declared_not_observed.length > 0 && (
-    <p role="note" className="rounded-lg border border-amber-700/50 bg-amber-950/40 p-3 text-sm text-amber-200">
+    <p role="note" className="rounded-lg border border-amber-700/50 bg-amber-950/40 p-3 text-base text-amber-200">
       {t('review.declaredNotObserved', { files: changes.declared_not_observed.join(', ') })}
     </p>
   )
@@ -197,9 +197,9 @@ export function ReviewChanges({ companyId, runId, canComment = false }: { compan
     return (
       <div className="space-y-3">
         <div className="empty-state py-10">
-          <FileDiff className="mx-auto mb-2 text-gray-500" size={28} />
+          <FileDiff className="mx-auto mb-2 text-fg-subtle" size={28} />
           <p className="text-gray-400">{t('review.nothingObserved')}</p>
-          {changes.reason && <p className="mt-1 text-xs text-gray-500">{changes.reason}</p>}
+          {changes.reason && <p className="mt-1 text-xs text-fg-subtle">{changes.reason}</p>}
         </div>
         {declaredOnly}
       </div>
@@ -208,7 +208,7 @@ export function ReviewChanges({ companyId, runId, canComment = false }: { compan
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm text-gray-200">
+        <p className="text-base text-gray-200">
           {t('review.summary', { count: changes.totals.files })}{' '}
           <Counts additions={changes.totals.additions} deletions={changes.totals.deletions} />
         </p>
@@ -217,7 +217,7 @@ export function ReviewChanges({ companyId, runId, canComment = false }: { compan
       {declaredOnly}
       {changes.files.length > 1 && (
         <nav aria-label={t('review.fileList')} className="card p-3">
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-1 text-base">
             {changes.files.map(file => (
               <li key={`${file.old_path ?? ''}${file.path}`} className="flex items-center gap-2">
                 <a href={`#${anchor(file.path)}`} className="min-w-0 flex-1 break-all font-mono text-brand-300 hover:underline">{file.path}</a>
@@ -238,7 +238,7 @@ export function ReviewChanges({ companyId, runId, canComment = false }: { compan
         {changes.files.map(file => <FileCard key={`${file.old_path ?? ''}${file.path}`} file={file} />)}
       </LineReviewProvider>
       {changes.files_not_shown > 0 && (
-        <p className="text-sm text-gray-400">{t('review.filesNotShown', { count: changes.files_not_shown })}</p>
+        <p className="text-base text-gray-400">{t('review.filesNotShown', { count: changes.files_not_shown })}</p>
       )}
     </div>
   )

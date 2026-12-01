@@ -62,7 +62,7 @@ function CheckPanel({ specification }: { specification: Specification }) {
     <Panel title={t('specifications.check.title')}>
       <div className="space-y-3 p-3">
         {check.ok && (
-          <p className="flex items-center gap-2 text-[13px] text-emerald-300">
+          <p className="flex items-center gap-2 text-sm text-emerald-300">
             <CheckCircle size={14} aria-hidden="true" /> {t('specifications.check.ok')}
           </p>
         )}
@@ -87,7 +87,7 @@ function QuestionRow({ specification, index, canAnswer }: { specification: Speci
 
   return (
     <li className="data-row space-y-1.5">
-      <p className="text-[13px] text-gray-100"><Where where={`Q${n}`} /> {question.question}</p>
+      <p className="text-sm text-gray-100"><Where where={`Q${n}`} /> {question.question}</p>
       {editing ? (
         <form onSubmit={e => { e.preventDefault(); save() }} className="flex flex-wrap items-center gap-2">
           <input value={draft} onChange={e => setDraft(e.target.value)} className="input control-sm flex-1" aria-label={t('specifications.questions.answerLabel', { n })} />
@@ -166,13 +166,13 @@ function Requirements({ specification, coverage }: { specification: Specificatio
           {t('specifications.coverage.verifiedSummary', { verified: coverage.verified ?? 0, total: coverage.total })}
         </p>
       )}>
-      {specification.requirements.length === 0 && <p className="px-3 py-2.5 text-[13px] text-gray-400">{t('specifications.requirements.none')}</p>}
+      {specification.requirements.length === 0 && <p className="px-3 py-2.5 text-sm text-gray-400">{t('specifications.requirements.none')}</p>}
       <ul className="data-list">
         {specification.requirements.map(requirement => (
           <li key={requirement.id} className="data-row space-y-2 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <Where where={requirement.id} />
-              <h3 className="text-[13px] font-semibold text-gray-100">{requirement.title}</h3>
+              <h3 className="text-sm font-semibold text-gray-100">{requirement.title}</h3>
             </div>
             {requirement.description && <p className={READABLE_TEXT}>{requirement.description}</p>}
             <ul aria-label={t('specifications.requirements.criteriaOf', { id: requirement.id })} className="space-y-2 border-l border-surface-700 pl-3">
@@ -238,7 +238,7 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
         </button>
         <span className="text-xs text-gray-400">{t('specifications.actions.reviseHint')}</span>
         {revise.isError && !(revise.error instanceof SpecificationConflict && revise.error.specificationId !== null) && (
-          <span role="alert" className="text-[13px] text-red-300">{t('specifications.actions.reviseError', { message: errorDetail(revise.error) })}</span>
+          <span role="alert" className="text-sm text-red-300">{t('specifications.actions.reviseError', { message: errorDetail(revise.error) })}</span>
         )}
       </section>
     )
@@ -259,7 +259,7 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
         </button>
         {!specification.check.ok && <span className="text-xs text-gray-400">{t('specifications.actions.approveBlocked')}</span>}
         {approve.isError && (
-          <span role="alert" className="text-[13px] text-red-300">{t('specifications.actions.approveError', { message: errorDetail(approve.error) })}</span>
+          <span role="alert" className="text-sm text-red-300">{t('specifications.actions.approveError', { message: errorDetail(approve.error) })}</span>
         )}
       </div>
       {conflictFindings.length > 0 && (
@@ -281,7 +281,7 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
               {redraft.isPending ? <Spinner /> : <Send size={13} aria-hidden="true" />}
               {redraft.isPending ? t('specifications.drafting') : t('specifications.actions.sendToPO')}
             </button>
-            {redraft.isError && <span role="alert" className="text-[13px] text-red-300">{t('specifications.draftError', { message: errorDetail(redraft.error) })}</span>}
+            {redraft.isError && <span role="alert" className="text-sm text-red-300">{t('specifications.draftError', { message: errorDetail(redraft.error) })}</span>}
           </div>
         </form>
       )}
@@ -293,7 +293,7 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
 function ListPanel({ title, empty, count, children }: { title: string; empty: string; count: number; children: React.ReactNode }) {
   return (
     <Panel title={title}>
-      {count === 0 ? <p className="px-3 py-2.5 text-[13px] text-gray-400">{empty}</p> : children}
+      {count === 0 ? <p className="px-3 py-2.5 text-sm text-gray-400">{empty}</p> : children}
     </Panel>
   )
 }
@@ -370,7 +370,7 @@ export default function SpecificationDetail() {
               ? <CountPill count={specification.questions.length} label={t('specifications.questions.countLabel', { count: specification.questions.length })} />
               : undefined}>
             {specification.questions.length === 0 ? (
-              <p className="px-3 py-2.5 text-[13px] text-gray-400">{t('specifications.questions.none')}</p>
+              <p className="px-3 py-2.5 text-sm text-gray-400">{t('specifications.questions.none')}</p>
             ) : (
               <ul className="data-list">
                 {specification.questions.map((_, index) => (
@@ -384,7 +384,7 @@ export default function SpecificationDetail() {
           <ListPanel title={t('specifications.quality.title')} empty={t('specifications.quality.none')} count={specification.quality.length}>
             <ul className="data-list">
               {specification.quality.map(quality => (
-                <li key={quality.id} className="data-row flex flex-wrap items-center gap-2 py-2 text-[13px] text-gray-200">
+                <li key={quality.id} className="data-row flex flex-wrap items-center gap-2 py-2 text-sm text-gray-200">
                   <Where where={quality.id} /><span>{quality.attribute}</span>
                   <span className="text-xs text-gray-400">{t('specifications.quality.targetIs', { target: quality.target })}</span>
                 </li>
@@ -392,7 +392,7 @@ export default function SpecificationDetail() {
             </ul>
           </ListPanel>
           <ListPanel title={t('specifications.constraints.title')} empty={t('specifications.constraints.none')} count={specification.constraints.length}>
-            <ul className="max-w-prose list-disc space-y-1 py-2.5 pl-8 pr-3 text-[13px] leading-relaxed text-gray-200">
+            <ul className="max-w-prose list-disc space-y-1 py-2.5 pl-8 pr-3 text-sm leading-relaxed text-gray-200">
               {specification.constraints.map((constraint, i) => <li key={i}>{constraint}</li>)}
             </ul>
           </ListPanel>

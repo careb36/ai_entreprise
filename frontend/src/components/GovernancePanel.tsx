@@ -28,7 +28,7 @@ const ACCEPT_COMMENT = 'High-risk delivery accepted by a person.'
 function Section({ id, title, count, children }: { id: string; title: string; count: number; children: React.ReactNode }) {
   return (
     <section aria-labelledby={`inbox-${id}`} className="space-y-3">
-      <h2 id={`inbox-${id}`} className="flex items-center gap-2 text-sm font-semibold text-white">
+      <h2 id={`inbox-${id}`} className="flex items-center gap-2 text-base font-semibold text-white">
         {title}
         {count > 0 && <span className="badge">{count}</span>}
       </h2>
@@ -56,10 +56,10 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
   return (
     <article className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-1">
-        <Link to={`/sprints/${task.sprint_id}/tasks/${task.id}`} className="block truncate text-sm font-semibold text-gray-200 hover:underline">
+        <Link to={`/sprints/${task.sprint_id}/tasks/${task.id}`} className="block truncate text-base font-semibold text-gray-200 hover:underline">
           {task.title}
         </Link>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-fg-subtle">
           {task.sprint_name}
           {task.assignee && ` · ${task.assignee}`}
           {task.frozen && ` · ${t('inbox.frozen', { defaultValue: 'frozen by an operator' })}`}
@@ -127,7 +127,7 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
               onChange={(e) => setReason(e.target.value)}
               rows={3}
               maxLength={1500}
-              className="input mt-1 w-full text-sm"
+              className="input mt-1 w-full text-base"
             />
           </label>
           <div className="flex gap-2">
@@ -151,8 +151,8 @@ function Proposal({ proposal }: { proposal: InboxProposal }) {
   return (
     <article className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-gray-200">{proposal.title}</p>
-        <p className="text-xs text-gray-500">
+        <p className="truncate text-base font-semibold text-gray-200">{proposal.title}</p>
+        <p className="text-xs text-fg-subtle">
           {t('inbox.proposalMeta', { role, who: proposal.proposed_by, defaultValue: '{{role}} · proposed by {{who}}' })}
         </p>
       </div>
@@ -209,13 +209,13 @@ function PendingRuns({ companyId }: { companyId: number }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-400">{runs.length} {t('governance.pendingRuns')}</p>
+      <p className="text-base text-gray-400">{runs.length} {t('governance.pendingRuns')}</p>
       {recordLine}
       {runs.map((run: AgentRunListItem) => (
         <article key={run.id} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-gray-200">{run.producer}{run.agent_role ? ` · ${run.agent_role}` : ''}</p>
-            <p className="truncate font-mono text-xs text-gray-500">{run.external_ref}</p>
+            <p className="text-base font-semibold text-gray-200">{run.producer}{run.agent_role ? ` · ${run.agent_role}` : ''}</p>
+            <p className="truncate font-mono text-xs text-fg-subtle">{run.external_ref}</p>
             {/* A suggestion is a claim: the decision is taken on the evidence page. */}
             {run.reviewed_by && (
               <p className="mt-1 text-xs text-gray-400">
@@ -263,11 +263,11 @@ function Inbox({ companyId }: { companyId: number }) {
       )}
       {(inbox.data?.owner_actions ?? []).length > 0 && (
         <Section id="owner-actions" title={t('ownerActions.inboxTitle')} count={0}>
-          <ul className="space-y-1 text-sm text-gray-300">
+          <ul className="space-y-1 text-base text-gray-300">
             {(inbox.data?.owner_actions ?? []).map(action => (
               <li key={action.name}>
                 <Link to="/company/owner-actions" className="underline">{t(`ownerActions.actions.${action.name}.title`)}</Link>{' '}
-                <span className="text-xs text-gray-500">{t('ownerActions.runFromApp')}</span>
+                <span className="text-xs text-fg-subtle">{t('ownerActions.runFromApp')}</span>
               </li>
             ))}
           </ul>
@@ -275,7 +275,7 @@ function Inbox({ companyId }: { companyId: number }) {
       )}
       {(inbox.data?.run_window_waiting ?? []).length > 0 && (
         <Section id="run-window" title={t('runWindow.inboxTitle')} count={0}>
-          <ul className="space-y-1 text-sm text-gray-300">
+          <ul className="space-y-1 text-base text-gray-300">
             {(inbox.data?.run_window_waiting ?? []).map(wait => (
               <li key={wait.sprint_id}>
                 <Link to={`/sprints/${wait.sprint_id}`} className="underline">{wait.sprint_name}</Link>{' '}
@@ -289,10 +289,10 @@ function Inbox({ companyId }: { companyId: number }) {
         {inbox.isLoading ? (
           <div role="status" aria-label={t('common.loading')} className="skeleton h-20 rounded-lg" />
         ) : blocked.length === 0 ? (
-          <p className="text-sm text-gray-500">{t('inbox.noBlocked', { defaultValue: 'No task is waiting for a person.' })}</p>
+          <p className="text-base text-fg-subtle">{t('inbox.noBlocked', { defaultValue: 'No task is waiting for a person.' })}</p>
         ) : (
           <>
-            <p className="flex items-center gap-1.5 text-xs text-gray-500">
+            <p className="flex items-center gap-1.5 text-xs text-fg-subtle">
               <PauseOctagon size={12} aria-hidden="true" />
               {t('inbox.blockedHint', { defaultValue: 'The agents gave up on these after the rework limit. Send one back to work, or close it on its board.' })}
             </p>
@@ -313,10 +313,10 @@ function Inbox({ companyId }: { companyId: number }) {
       </Section>
       <Section id="proposals" title={t('inbox.proposalsTitle', { defaultValue: 'Procedure proposals waiting for a decision' })} count={proposals.length}>
         {inbox.isLoading ? null : proposals.length === 0 ? (
-          <p className="text-sm text-gray-500">{t('inbox.noProposals', { defaultValue: 'No proposal is waiting.' })}</p>
+          <p className="text-base text-fg-subtle">{t('inbox.noProposals', { defaultValue: 'No proposal is waiting.' })}</p>
         ) : (
           <>
-            <p className="flex items-center gap-1.5 text-xs text-gray-500">
+            <p className="flex items-center gap-1.5 text-xs text-fg-subtle">
               <BookCheck size={12} aria-hidden="true" />
               {t('inbox.proposalsHint', { defaultValue: 'The ScrumMaster proposed these after a sprint with rework or blocked tasks; the board\'s numbers will judge them.' })}
             </p>
@@ -339,13 +339,13 @@ export const GovernancePanel: React.FC = () => {
     <div>
       <div className="mb-1 flex items-center gap-2">
         <ShieldCheck className="text-brand-400" size={22} />
-        <h1 className="text-xl font-bold text-white">{t('nav.review', { defaultValue: 'Review' })}</h1>
+        <h1 className="text-lg font-bold text-white">{t('nav.review', { defaultValue: 'Review' })}</h1>
       </div>
-      <p className="mb-6 text-sm text-gray-400">
+      <p className="mb-6 text-base text-gray-400">
         {t('inbox.subtitle', { defaultValue: 'What the company needs you for. The agents do the rest.' })}
       </p>
       {companyId === null
-        ? <div className="empty-state py-12"><AlertTriangle size={32} className="mx-auto mb-3 text-gray-500" /><p className="text-gray-400">{t('evidence.selectCompany')}</p></div>
+        ? <div className="empty-state py-12"><AlertTriangle size={32} className="mx-auto mb-3 text-fg-subtle" /><p className="text-gray-400">{t('evidence.selectCompany')}</p></div>
         : <Inbox companyId={companyId} />}
     </div>
   )

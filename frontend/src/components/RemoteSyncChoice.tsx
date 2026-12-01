@@ -117,7 +117,7 @@ export function RemoteSyncChoice({ inspection, base, choice, onChange }: {
   const checked = check.data && check.variables?.path === path && check.variables?.base === base ? check.data : undefined
   return (
     <fieldset className="mt-3 space-y-2 border-t border-surface-700 pt-3">
-      <legend className="text-[13px] font-medium text-gray-100">{t('remoteSync.title')}</legend>
+      <legend className="text-sm font-medium text-gray-100">{t('remoteSync.title')}</legend>
       <Observed observed={checked ?? local.data} remote={remote} />
       {local.isError && <p role="alert" className="text-xs text-amber-300">{errorDetail(local.error)}</p>}
       {remote && (
@@ -139,7 +139,7 @@ export function RemoteSyncChoice({ inspection, base, choice, onChange }: {
       <div role="radiogroup" aria-label={t('remoteSync.policy')} className="space-y-1">
         <p className="text-xs text-gray-400">{t('remoteSync.policy')}</p>
         {FORGE_POLICIES.map(policy => (
-          <label key={policy} className="flex items-start gap-2 text-[13px] text-gray-200">
+          <label key={policy} className="flex items-start gap-2 text-sm text-gray-200">
             <input type="radio" name="new-company-forge-policy" className="mt-0.5 h-4 w-4 flex-shrink-0 accent-brand-500"
               value={policy} checked={value.forge_policy === policy} disabled={capped(policy, ceiling) !== policy}
               onChange={() => onChange({ ...value, forge_policy: policy })} />
@@ -150,7 +150,7 @@ export function RemoteSyncChoice({ inspection, base, choice, onChange }: {
           </label>
         ))}
       </div>
-      <label className="flex items-start gap-2 text-[13px] text-gray-200">
+      <label className="flex items-start gap-2 text-sm text-gray-200">
         <input type="checkbox" className="mt-0.5 h-4 w-4 flex-shrink-0 rounded accent-brand-500"
           checked={value.sync_base} disabled={value.forge_policy === 'none' || !remote}
           onChange={event => onChange({ ...value, sync_base: event.target.checked })} />

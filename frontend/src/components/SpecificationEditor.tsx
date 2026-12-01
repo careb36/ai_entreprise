@@ -148,7 +148,7 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
       </label>
 
       <section aria-label={t('specifications.editor.requirements')} className="space-y-2">
-        <h3 className="text-sm font-semibold text-white">{t('specifications.editor.requirements')}</h3>
+        <h3 className="text-base font-semibold text-white">{t('specifications.editor.requirements')}</h3>
         <ul className="space-y-2">
           {body.requirements.map((requirement, i) => (
             <RequirementCard key={i} index={i} requirement={requirement}
@@ -163,8 +163,8 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
       </section>
 
       <section aria-label={t('specifications.editor.quality')} className="space-y-2">
-        <h3 className="text-sm font-semibold text-white">{t('specifications.editor.quality')}</h3>
-        <p className="text-xs text-gray-500">{t('specifications.editor.qualityHint')}</p>
+        <h3 className="text-base font-semibold text-white">{t('specifications.editor.quality')}</h3>
+        <p className="text-xs text-fg-subtle">{t('specifications.editor.qualityHint')}</p>
         <ul className="space-y-2">
           {body.quality.map((quality, i) => (
             <li key={i} className="flex items-start gap-2">
@@ -190,7 +190,7 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
       </section>
 
       <section aria-label={t('specifications.editor.constraints')} className="space-y-2">
-        <h3 className="text-sm font-semibold text-white">{t('specifications.editor.constraints')}</h3>
+        <h3 className="text-base font-semibold text-white">{t('specifications.editor.constraints')}</h3>
         <ul className="space-y-2">
           {body.constraints.map((constraint, i) => (
             <li key={i} className="flex items-center gap-2">
@@ -211,8 +211,8 @@ export function SpecificationEditor({ initial, onSave, onCancel, saving, error }
           {saving ? t('specifications.editor.saving') : t('specifications.editor.save')}
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className="btn btn-ghost">{t('common.cancel')}</button>
-        {!complete && <span className="text-xs text-gray-500">{t('specifications.editor.incomplete')}</span>}
-        {error && <span role="alert" className="text-sm text-red-300">{error}</span>}
+        {!complete && <span className="text-xs text-fg-subtle">{t('specifications.editor.incomplete')}</span>}
+        {error && <span role="alert" className="text-base text-red-300">{error}</span>}
       </div>
     </form>
   )

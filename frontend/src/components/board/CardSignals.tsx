@@ -14,8 +14,8 @@ import { Verdict } from '../Verdict'
  *   reviews). Dashed chips under a speech mark: an agent's word, not a fact.
  */
 
-const OBSERVED_CHIP = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset'
-const REPORTED_CHIP = 'inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-0.5 text-[11px] font-medium'
+const OBSERVED_CHIP = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1 ring-inset'
+const REPORTED_CHIP = 'inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-0.5 text-xs font-medium'
 
 const RISK_TONE: Record<string, string> = {
   high: 'bg-red-950/70 text-red-200 ring-red-700/60',
@@ -34,7 +34,7 @@ function GroupLabel({ icon: Icon, text, hint, compact }: {
 }) {
   return (
     <span title={hint}
-      className={compact ? 'sr-only' : 'mr-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500'}>
+      className={compact ? 'sr-only' : 'mr-0.5 inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-fg-subtle'}>
       <Icon size={11} aria-hidden="true" />{text}
     </span>
   )

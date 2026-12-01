@@ -55,7 +55,7 @@ export function SprintHealthChart({
   return (
     <Panel headingLevel={3} title={t('dashboard.sprintHealth', { defaultValue: 'Sprint Health' })}
       actions={healthScore !== null && (
-        <span className={`text-base font-semibold tabular-nums ${healthColor}`}>
+        <span className={`text-md font-semibold tabular-nums ${healthColor}`}>
           {healthScore}
         </span>
       )}>

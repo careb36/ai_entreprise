@@ -76,13 +76,13 @@ export default function HelpDesk() {
 }
 
 /** A field's label in the help desk's forms and filters: small, never below gray-400. */
-const FIELD_LABEL = 'mb-1 block text-[11px] font-medium text-gray-400'
+const FIELD_LABEL = 'mb-1 block text-xs font-medium text-gray-400'
 
 /** A load or save that failed, with its retry. */
 function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useTranslation()
   return (
-    <div role="alert" className="alert-error flex-wrap items-center gap-2 p-3 text-[13px]">
+    <div role="alert" className="alert-error flex-wrap items-center gap-2 p-3 text-sm">
       <CircleAlert size={15} aria-hidden="true" className="flex-shrink-0" />
       <span className="min-w-0 flex-1 break-words">{message}</span>
       <button type="button" onClick={onRetry} className="btn-tool text-red-200">{t('common.retry')}</button>
@@ -93,7 +93,7 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
 /** A spinner and its words, for a list or a ticket on its way. */
 function Loading({ label }: { label: string }) {
   return (
-    <div role="status" className="flex items-center gap-2 px-3 py-6 text-[13px] text-gray-400">
+    <div role="status" className="flex items-center gap-2 px-3 py-6 text-sm text-gray-400">
       <Loader2 size={15} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {label}
     </div>
   )
@@ -168,7 +168,7 @@ function TicketList({ filters, onFilters, selected, onSelect }: {
                       : '—'}</span>
                   <span className="ml-auto tabular-nums">{formatDate(ticket.created_at)}</span>
                 </span>
-                <span className="mt-1 block truncate text-[13px] font-semibold text-gray-100">{ticket.title}</span>
+                <span className="mt-1 block truncate text-sm font-semibold text-gray-100">{ticket.title}</span>
                 {ticket.reporter_email && <span className="text-meta block truncate">{ticket.reporter_email}</span>}
               </button>
             </li>
@@ -223,15 +223,15 @@ function TicketDetail({ ticket }: { ticket: SupportTicketDetail }) {
         <dl className="space-y-3">
           {fields.filter(field => field.value).map(field => (
             <div key={field.key}>
-              <dt className="text-[11px] font-medium text-gray-400">{field.label}</dt>
-              <dd className="mt-0.5 whitespace-pre-wrap break-words text-[13px] text-gray-200">{field.value}</dd>
+              <dt className="text-xs font-medium text-gray-400">{field.label}</dt>
+              <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-gray-200">{field.value}</dd>
             </div>
           ))}
         </dl>
         {ticket.triaged_by && (
           // The agent's triage is a claim: dashed, as the board's reported signals are.
-          <div className="rounded-lg border border-dashed border-surface-700 p-3 text-[13px]" aria-label={t('helpDesk.triage', { defaultValue: 'Triage' })}>
-            <p className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-gray-400">
+          <div className="rounded-lg border border-dashed border-surface-700 p-3 text-sm" aria-label={t('helpDesk.triage', { defaultValue: 'Triage' })}>
+            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-gray-400">
               <Bot size={12} aria-hidden="true" className="flex-shrink-0" />
               {t('helpDesk.triagedBy', { who: ticket.triaged_by, defaultValue: 'Triage by {{who}} (suggestions; the reporter chose the severity)' })}
             </p>
@@ -247,7 +247,7 @@ function TicketDetail({ ticket }: { ticket: SupportTicketDetail }) {
                 </p>
                 {ticket.agent_reply && (
                   <>
-                    <p className="mt-2 text-[11px] font-medium text-gray-400">{t('helpDesk.agentReply', { defaultValue: 'First reply sent to the reporter' })}</p>
+                    <p className="mt-2 text-xs font-medium text-gray-400">{t('helpDesk.agentReply', { defaultValue: 'First reply sent to the reporter' })}</p>
                     <p className="whitespace-pre-wrap break-words text-gray-200">{ticket.agent_reply}</p>
                   </>
                 )}
@@ -382,7 +382,7 @@ function UpdateForm({ ticket }: { ticket: SupportTicketDetail }) {
           {update.isPending ? t('helpDesk.saving', { defaultValue: 'Saving…' }) : t('helpDesk.save', { defaultValue: 'Save' })}
         </button>
         {update.isSuccess && (
-          <span role="status" className="flex items-center gap-1.5 text-[13px] text-emerald-300">
+          <span role="status" className="flex items-center gap-1.5 text-sm text-emerald-300">
             <CircleCheck size={14} aria-hidden="true" />
             {t('helpDesk.saved', { defaultValue: 'Ticket updated' })}
           </span>

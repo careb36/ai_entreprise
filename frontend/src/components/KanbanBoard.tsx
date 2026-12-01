@@ -182,9 +182,9 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
 
   if (!idNum) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-gray-500">
-        <AlertCircle size={28} className="text-gray-500" aria-hidden="true" />
-        <p className="text-sm text-gray-300">{t('kanban.noActiveSprint')}</p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-fg-subtle">
+        <AlertCircle size={28} className="text-fg-subtle" aria-hidden="true" />
+        <p className="text-base text-gray-300">{t('kanban.noActiveSprint')}</p>
       </div>
     )
   }
@@ -193,9 +193,9 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
 
   if (isError && !board) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-gray-500">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-fg-subtle">
         <AlertCircle size={28} className="text-red-400" aria-hidden="true" />
-        <p className="text-sm text-red-400">{t('kanban.error')}</p>
+        <p className="text-base text-red-400">{t('kanban.error')}</p>
         <button onClick={() => refetch()} className="btn-ghost btn-sm mt-1 flex items-center gap-1.5">
           <RefreshCw size={12} aria-hidden="true" />
           <span>{t('kanban.refresh')}</span>
@@ -206,9 +206,9 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
 
   if (!board) {
     return (
-      <div className="flex flex-1 items-center justify-center gap-2 py-12 text-gray-500">
+      <div className="flex flex-1 items-center justify-center gap-2 py-12 text-fg-subtle">
         <Loader2 className="animate-spin motion-reduce:animate-none" size={20} aria-hidden="true" />
-        <span className="text-sm">{t('kanban.loading')}</span>
+        <span className="text-base">{t('kanban.loading')}</span>
       </div>
     )
   }

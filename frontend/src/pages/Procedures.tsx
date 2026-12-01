@@ -85,12 +85,12 @@ function Standards() {
       {query.isError && <div className="p-3"><LoadError>{t('standards.loadError', { message: errorDetail(query.error) })}</LoadError></div>}
       {[...byArea.entries()].map(([area, items]) => (
         <div key={area} className="mt-2 border-t border-surface-700 first-of-type:border-t-0">
-          <h3 className="px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{t(`standards.areas.${area}`, { defaultValue: area })}</h3>
+          <h3 className="px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-wider text-gray-400">{t(`standards.areas.${area}`, { defaultValue: area })}</h3>
           <ul className="data-list">
             {items.map(standard => (
-              <li key={standard.id} className="data-row text-[13px] text-gray-300">
+              <li key={standard.id} className="data-row text-sm text-gray-300">
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="rounded-md bg-surface-800 px-1.5 py-0.5 font-mono text-[11px] text-brand-300">{standard.id}</code>
+                  <code className="rounded-md bg-surface-800 px-1.5 py-0.5 font-mono text-xs text-brand-300">{standard.id}</code>
                   <span className="font-semibold text-gray-100">{standard.title}</span>
                   {standard.roles.map(role => (
                     <span key={role} className="chip">{role === '*' ? t('procedures.everyRole') : role}</span>
@@ -102,7 +102,7 @@ function Standards() {
                   )}
                 </div>
                 <p className="mt-1 max-w-prose text-xs leading-relaxed text-gray-400">{standard.rule}</p>
-                {standard.checked && <p className="mt-0.5 text-[11px] text-emerald-300">{t('standards.checkedBy', { how: standard.checked })}</p>}
+                {standard.checked && <p className="mt-0.5 text-xs text-emerald-300">{t('standards.checkedBy', { how: standard.checked })}</p>}
               </li>
             ))}
           </ul>
@@ -122,7 +122,7 @@ function Section({ title, empty, items, render }: {
   return (
     <Panel title={title} count={<CountPill count={items.length} label={t('procedures.countLabel', { count: items.length })} />}>
       {items.length === 0
-        ? <p className="px-3 py-2.5 text-[13px] text-gray-400">{empty}</p>
+        ? <p className="px-3 py-2.5 text-sm text-gray-400">{empty}</p>
         : <ul className="data-list">{items.map(render)}</ul>}
     </Panel>
   )
@@ -142,7 +142,7 @@ function ProcedureRow({ procedure, actions }: { procedure: Procedure; actions: D
     <li className="data-row space-y-1.5 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="chip">{roleLabel}</span>
-        <span className="text-[13px] font-semibold text-gray-100">{procedure.title}</span>
+        <span className="text-sm font-semibold text-gray-100">{procedure.title}</span>
         <span className="text-meta tabular-nums">{t('procedures.version', { version: procedure.version, defaultValue: 'v{{version}}' })}</span>
         {look && result && (
           <span className="ml-auto">
@@ -150,7 +150,7 @@ function ProcedureRow({ procedure, actions }: { procedure: Procedure; actions: D
           </span>
         )}
       </div>
-      <p className="max-w-prose whitespace-pre-wrap break-words text-[13px] leading-relaxed text-gray-200">{procedure.body}</p>
+      <p className="max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-200">{procedure.body}</p>
       {procedure.rationale && (
         <p className="max-w-prose text-xs text-gray-400">
           {t('procedures.why', { why: procedure.rationale, defaultValue: 'Why: {{why}}' })}
@@ -266,7 +266,7 @@ function NewProcedure({ companyId }: { companyId: number }) {
             {t('procedures.create', { defaultValue: 'Put in force' })}
           </button>
           {create.isError && (
-            <span role="alert" className="text-[13px] text-red-300">
+            <span role="alert" className="text-sm text-red-300">
               {create.error instanceof ApiError && create.error.status === 409
                 ? t('procedures.duplicate', { defaultValue: 'That procedure is already in force or proposed.' })
                 : t('procedures.createError', { message: errorDetail(create.error), defaultValue: 'Could not save it: {{message}}' })}

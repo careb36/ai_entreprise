@@ -82,7 +82,7 @@ export function NavBar() {
       {/* Logo */}
       <Link to="/evidence" className="flex items-center gap-2 rounded-md hover:opacity-80 transition-opacity flex-shrink-0">
         <img src="/fabrique-icon.svg" alt="La Fabrique" width={26} height={26} className="rounded-md" />
-        <span className="text-[15px] font-black tracking-tight hidden xl:block">La Fabrique</span>
+        <span className="text-base font-black tracking-tight hidden xl:block">La Fabrique</span>
       </Link>
 
       {/* Desktop nav */}

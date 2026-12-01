@@ -52,7 +52,7 @@ export function RoutineRow({ routine, roles, readOnly, busy, handlers }: {
     <li className="rounded-xl border border-surface-700 bg-surface-900/40">
       <div className="flex flex-wrap items-start justify-between gap-2 p-3 text-xs">
         <div className="min-w-0 space-y-0.5">
-          <p className="text-[13px] font-medium text-gray-100">
+          <p className="text-sm font-medium text-gray-100">
             {routine.title}
             {!routine.enabled && <span className="ml-2 text-gray-400">{t('routines.disabled')}</span>}
           </p>

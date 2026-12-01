@@ -37,11 +37,11 @@ export default function Invitations() {
     <div className="page-container-reading space-y-4">
       <PageHeader title={t('invitations.title')} subtitle={t('invitations.subtitle')} />
       {byToken.isSuccess && (
-        <p role="status" className="alert-success items-center text-sm">
+        <p role="status" className="alert-success items-center text-base">
           <CircleCheck size={15} aria-hidden="true" className="flex-shrink-0" />{t('invitations.accepted')}
         </p>
       )}
-      {byToken.isError && <div role="alert" className="alert-error text-sm">{tokenError}</div>}
+      {byToken.isError && <div role="alert" className="alert-error text-base">{tokenError}</div>}
       <PendingInvitations showEmpty />
     </div>
   )

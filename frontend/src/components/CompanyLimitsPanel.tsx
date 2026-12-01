@@ -31,7 +31,7 @@ export default function CompanyLimitsPanel({ companyId, isOwner }: { companyId: 
   const save = useSetCompanyLimits(companyId)
   const [draft, setDraft] = React.useState<Draft | null>(null)
 
-  if (setting.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(setting.error)}</div>
+  if (setting.isError) return <div role="alert" className="alert-error text-base">{errorDetail(setting.error)}</div>
   if (!setting.data) return null
   const state = setting.data
   const current = draft ?? draftOf(state.limits)
@@ -49,7 +49,7 @@ export default function CompanyLimitsPanel({ companyId, isOwner }: { companyId: 
                 value={current[key]} placeholder={String(state.defaults[key])}
                 aria-describedby={`limit-${key}-range`}
                 onChange={e => setDraft({ ...current, [key]: e.target.value })}
-                className="w-full rounded border border-surface-700 bg-surface-900 px-1.5 py-0.5 text-gray-200" />
+                className="w-full rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-gray-200" />
               <span id={`limit-${key}-range`} className="block text-gray-400">
                 {t('companyLimits.range', {
                   deployment: state.defaults[key],
@@ -60,7 +60,7 @@ export default function CompanyLimitsPanel({ companyId, isOwner }: { companyId: 
             </label>
           ))}
         </fieldset>
-        {save.isError && <div role="alert" className="alert-error text-sm">{errorDetail(save.error)}</div>}
+        {save.isError && <div role="alert" className="alert-error text-base">{errorDetail(save.error)}</div>}
         {isOwner ? (
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-primary btn-sm" disabled={save.isPending || draft === null}

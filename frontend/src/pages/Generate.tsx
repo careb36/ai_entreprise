@@ -124,7 +124,7 @@ export default function Generate() {
               required
               rows={6}
               placeholder={t('generate.storyPlaceholder', 'As a user, I want to...')}
-              className="textarea w-full text-[13px]"
+              className="textarea w-full text-sm"
             />
             <p className="text-meta mt-1">{t('generate.interactionHint', 'Be specific about the desired behavior and edge cases')}</p>
           </div>
@@ -138,11 +138,11 @@ export default function Generate() {
               onChange={e => setConstraints(e.target.value)}
               rows={3}
               placeholder={t('generate.constraintsPlaceholder', 'e.g. Must use PostgreSQL, no external APIs, TypeScript only')}
-              className="textarea w-full text-[13px]"
+              className="textarea w-full text-sm"
             />
           </div>
 
-          {error && <div role="alert" className="alert-error text-[13px]">{error}</div>}
+          {error && <div role="alert" className="alert-error text-sm">{error}</div>}
 
           <div className="flex justify-end border-t border-surface-700 pt-3">
             <button

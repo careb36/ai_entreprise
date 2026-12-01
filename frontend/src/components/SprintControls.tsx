@@ -55,7 +55,7 @@ export function SprintStatusBanner({ sprint }: { sprint: SprintState }) {
   return (
     <div className={`rounded-xl border p-3 ${planned ? 'border-brand-500/40 bg-brand-500/10' : 'border-yellow-500/40 bg-yellow-500/10'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 text-sm">
+        <div className="min-w-0 text-base">
           <p className="font-medium text-white">
             {planned
               ? t('workControl.plannedTitle', { defaultValue: 'This sprint has not started' })
@@ -98,7 +98,7 @@ export function AutonomyControl({ companyId, canManage }: { companyId: number; c
         onChange={event => setAutonomy.mutate(Number(event.target.value), {
           onSuccess: () => toast.success(t('workControl.autonomySaved', { defaultValue: 'Autonomy level saved' })),
         })}
-        className="rounded border border-surface-700 bg-surface-900 px-1.5 py-0.5 text-xs text-gray-200">
+        className="rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-xs text-gray-200">
         {AUTONOMY_LEVELS.map(value => (
           <option key={value} value={value}>{t(`workControl.autonomyLevel.${value}`, { defaultValue: String(value) })}</option>
         ))}
@@ -111,7 +111,7 @@ function GitWorkflowControl({ companyId, canManage }: { companyId: number; canMa
   const { t } = useTranslation()
   const git = useGitWorkflow(companyId)
   const setGit = useSetGitWorkflow(companyId)
-  if (git.isLoading) return <span className="text-xs text-gray-500">{t('workControl.loading')}</span>
+  if (git.isLoading) return <span className="text-xs text-fg-subtle">{t('workControl.loading')}</span>
   if (git.isError) return <span className="text-xs text-red-400" title={String(git.error)}>{t('workControl.gitError', { defaultValue: 'Git settings unavailable' })}</span>
   if (!git.data) return null
   return (
@@ -188,12 +188,12 @@ export function SprintControls({ sprint }: { sprint: SprintState }) {
 export function StartChoice({ checked, humanLed, onChange }: { checked: boolean; humanLed: boolean; onChange: (value: boolean) => void }) {
   const { t } = useTranslation()
   return (
-    <label className="mt-3 flex items-start gap-2 text-sm text-gray-300">
+    <label className="mt-3 flex items-start gap-2 text-base text-gray-300">
       <input type="checkbox" checked={checked && !humanLed} disabled={humanLed}
         onChange={event => onChange(event.target.checked)} className="mt-0.5" />
       <span>
         {t('workControl.startNow', { defaultValue: 'Start Sprint 0 as soon as the company is created' })}
-        <span className="block text-xs text-gray-500">
+        <span className="block text-xs text-fg-subtle">
           {humanLed
             ? t('workControl.startNowHumanLed', { defaultValue: 'At level 1 you always start it yourself.' })
             : t('workControl.startNowHint', { defaultValue: 'Leave it unchecked to review the plan first and start it from the sprint page.' })}

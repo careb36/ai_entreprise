@@ -49,7 +49,7 @@ export default function ModelChoices({ companyId, canManage }: { companyId: numb
 
   if (settings.isLoading || !draft) {
     return settings.isError ? (
-      <div role="alert" className="alert-error text-sm">{errorDetail(settings.error)}</div>
+      <div role="alert" className="alert-error text-base">{errorDetail(settings.error)}</div>
     ) : (
       <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
         <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('common.loading')}
@@ -109,7 +109,7 @@ export default function ModelChoices({ companyId, canManage }: { companyId: numb
               const effective = data.effective[role]
               return (
                 <tr key={role} className={`${TR} align-top`}>
-                  <td className={`${TD} text-[13px] font-medium text-gray-100`}>{role}</td>
+                  <td className={`${TD} text-sm font-medium text-gray-100`}>{role}</td>
                   <td className={TD}>
                     <ModelSelect id={`model-role-${role}`} label={role} hideLabel value={draft.role_models[role] ?? ''}
                       emptyLabel={t('models.choices.companyDefault')} options={options} suggestion={suggestion}

@@ -14,8 +14,8 @@ export function AutonomyStep({ autonomyLevel, setAutonomyLevel }: {
   return (
   <div className="space-y-4">
     <div>
-      <h2 className="mb-1 text-base font-semibold text-gray-50">{t('companyNew.autonomyLevel')}</h2>
-      <p className="text-[13px] text-gray-400">{t('companyNew.autonomyDescription')}</p>
+      <h2 className="mb-1 text-md font-semibold text-gray-50">{t('companyNew.autonomyLevel')}</h2>
+      <p className="text-sm text-gray-400">{t('companyNew.autonomyDescription')}</p>
     </div>
 
     <div className="space-y-2">
@@ -35,7 +35,7 @@ export function AutonomyStep({ autonomyLevel, setAutonomyLevel }: {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] font-semibold text-gray-50">{level.label}</span>
+                  <span className="text-sm font-semibold text-gray-50">{level.label}</span>
                   {selected && <StatusBadge icon={Check} tone="brand" label={t('companyNew.selected')} />}
                 </div>
                 <p className="mt-1 text-xs text-gray-300">{level.desc}</p>

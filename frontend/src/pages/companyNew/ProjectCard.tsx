@@ -15,7 +15,7 @@ export function ProjectCard({ project }: { project: WorkspaceInspection }) {
   const { t } = useTranslation()
   if (!project.exists || !project.is_dir) {
     return (
-      <div role="alert" className="alert-error text-sm">
+      <div role="alert" className="alert-error text-base">
         <span className="break-all">
           {t(project.exists ? 'projectFolder.notFolder' : 'projectFolder.notFound', {
             host: project.host.hostname,
@@ -33,7 +33,7 @@ export function ProjectCard({ project }: { project: WorkspaceInspection }) {
       className="space-y-2 rounded-lg border border-surface-700 bg-surface-950/40 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Folder size={14} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
-        <span className="break-all text-[13px] font-semibold text-gray-100">{project.name}</span>
+        <span className="break-all text-sm font-semibold text-gray-100">{project.name}</span>
         <span className={`chip ${PROVIDER_BADGES[provider] ?? PROVIDER_BADGES.other}`} data-testid="project-provider">
           {t(`projectFolder.providers.${provider}`, { defaultValue: provider })}
         </span>

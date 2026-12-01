@@ -17,7 +17,7 @@ export default function ForgePolicyPanel({ companyId, isOwner }: { companyId: nu
   const setting = useForgePolicy(companyId)
   const change = useSetForgePolicy(companyId)
 
-  if (setting.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(setting.error)}</div>
+  if (setting.isError) return <div role="alert" className="alert-error text-base">{errorDetail(setting.error)}</div>
   if (!setting.data) return null
   const { forge_policy: stored, effective, ceiling } = setting.data
   const allowed = POLICIES.slice(0, POLICIES.indexOf(ceiling) + 1)
@@ -26,9 +26,9 @@ export default function ForgePolicyPanel({ companyId, isOwner }: { companyId: nu
       <fieldset className="space-y-3 p-3" disabled={!isOwner || change.isPending}>
         <legend className="sr-only">{t('forgePolicy.title')}</legend>
         <p className="text-xs text-gray-400">{t('forgePolicy.hint')}</p>
-        {change.isError && <div role="alert" className="alert-error text-sm">{errorDetail(change.error)}</div>}
+        {change.isError && <div role="alert" className="alert-error text-base">{errorDetail(change.error)}</div>}
         {POLICIES.map(policy => (
-          <label key={policy} className="flex items-start gap-2 text-[13px] text-gray-200">
+          <label key={policy} className="flex items-start gap-2 text-sm text-gray-200">
             <input
               type="radio"
               name="forge-policy"

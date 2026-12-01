@@ -47,7 +47,7 @@ function StatusLine({ run }: { run: OwnerActionRun }) {
     : run.status === 'succeeded' ? <CheckCircle2 size={13} aria-hidden="true" />
       : run.status === 'cancelled' ? <Ban size={13} aria-hidden="true" /> : <XCircle size={13} aria-hidden="true" />
   return (
-    <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-200">
+    <p className="flex items-center gap-1.5 text-base font-semibold text-gray-200">
       {icon}
       {t(`ownerActions.status.${run.status}`)}
       {run.cancel_requested_at && run.status === 'running' && ` · ${t('ownerActions.run.stopping')}`}

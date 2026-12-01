@@ -13,7 +13,7 @@ export const VERDICT_PRESENTATION: Record<AgentRunStatus, { className: string; I
 export function Verdict({ status, compact = false }: { status: AgentRunStatus; compact?: boolean }) {
   const { t } = useTranslation()
   const { className, Icon } = VERDICT_PRESENTATION[status]
-  const size = compact ? 'gap-1 px-1.5 py-0.5 text-[11px]' : 'gap-1.5 px-2.5 py-1 text-xs'
+  const size = compact ? 'gap-1 px-1.5 py-0.5 text-xs' : 'gap-1.5 px-2.5 py-1 text-xs'
   return (
     <span
       data-testid={`verdict-${status}`}

@@ -49,7 +49,7 @@ export function CollapsedCard({ item, sprintId }: { item: BacklogItem; sprintId:
       aria-label={label}
       title={label}
       style={{ transform: CSS.Transform.toString(transform), transition, touchAction: 'none' }}
-      className={`inline-flex h-6 w-10 flex-shrink-0 items-center justify-center gap-0.5 rounded text-[10px] font-semibold tabular-nums ring-1 ring-inset ${className} ${isDragging ? 'opacity-40' : ''} hover:brightness-125`}
+      className={`inline-flex h-6 w-10 flex-shrink-0 items-center justify-center gap-0.5 rounded text-xs font-semibold tabular-nums ring-1 ring-inset ${className} ${isDragging ? 'opacity-40' : ''} hover:brightness-125`}
     >
       <Icon size={9} aria-hidden="true" />
       <span aria-hidden="true">{item.id}</span>

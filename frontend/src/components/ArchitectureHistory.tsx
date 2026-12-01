@@ -47,17 +47,17 @@ export function ArchitectureHistory({ architecture }: { architecture: Architectu
       title={<span className="inline-flex items-center gap-2"><History size={14} aria-hidden="true" />{t('architectures.history.title')}</span>}
       count={versions.length > 0 ? <CountPill count={versions.length} label={t('architectures.history.countLabel', { count: versions.length })} /> : undefined}>
       {query.isLoading && (
-        <p className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-gray-400"><Spinner /> {t('architectures.history.loading')}</p>
+        <p className="flex items-center gap-2 px-3 py-2.5 text-sm text-gray-400"><Spinner /> {t('architectures.history.loading')}</p>
       )}
       {query.isError && (
-        <p className="px-3 py-2.5 text-[13px] text-gray-400">{t('architectures.history.loadError', { message: errorDetail(query.error) })}</p>
+        <p className="px-3 py-2.5 text-sm text-gray-400">{t('architectures.history.loadError', { message: errorDetail(query.error) })}</p>
       )}
       {!query.isLoading && !query.isError && versions.length === 0 && (
-        <p className="px-3 py-2.5 text-[13px] text-gray-400">{t('architectures.history.empty')}</p>
+        <p className="px-3 py-2.5 text-sm text-gray-400">{t('architectures.history.empty')}</p>
       )}
       <ol className="data-list">
         {versions.map(version => (
-          <li key={version.id} className="data-row flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-[13px]" aria-current={version.id === architecture.id ? 'page' : undefined}>
+          <li key={version.id} className="data-row flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm" aria-current={version.id === architecture.id ? 'page' : undefined}>
             {version.id === architecture.id ? (
               <span className="font-semibold tabular-nums text-white">{t('architectures.history.version', { version: version.version })}</span>
             ) : (

@@ -36,7 +36,7 @@ export default function CompanyTeams() {
         <LoadError onRetry={() => teams.refetch()}>{errorDetail(teams.error)}</LoadError>
       ) : teams.data ? (
         <div className="space-y-4">
-          {change.isError && <div role="alert" className="alert-error text-sm">{errorDetail(change.error)}</div>}
+          {change.isError && <div role="alert" className="alert-error text-base">{errorDetail(change.error)}</div>}
           <NewTeam change={change} />
           {teams.data.teams.length === 0 ? (
             <EmptyState icon={UsersRound} title={t('teams.none')} dashed />
@@ -131,7 +131,7 @@ function TeamCard({ team, members, change }: { team: Team; members: TeamCandidat
         <ul className="data-list">
           {inTeam.map(m => (
             <li key={m.user_id} className="data-row flex items-center justify-between gap-2 py-1.5">
-              <span className="text-[13px] text-gray-100">{m.full_name || m.email}</span>
+              <span className="text-sm text-gray-100">{m.full_name || m.email}</span>
               {sso ? <SsoMemberAction team={team} member={m} change={change} /> : (
                 <button type="button" className="btn-tool"
                   onClick={() => change.mutate({ kind: 'remove', teamId: team.id, userId: m.user_id })}>
@@ -183,7 +183,7 @@ function MemberRoles({ members, teams }: { members: TeamCandidate[]; teams: Team
           <tbody>
             {members.map(m => (
               <tr key={m.user_id} className={TR}>
-                <td className={`${TD} text-[13px] text-gray-100`}>{m.full_name || m.email}</td>
+                <td className={`${TD} text-sm text-gray-100`}>{m.full_name || m.email}</td>
                 <td className={TD}>{m.human_role}</td>
                 <td className={TD}>{m.effective_role ?? '—'}</td>
                 <td className={`${TD} text-gray-400`}>{m.team_ids.map(id => names.get(id) ?? `#${id}`).join(', ') || '—'}</td>

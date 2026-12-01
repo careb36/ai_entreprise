@@ -73,14 +73,14 @@ function StatePanel({ state, isOwner }: { state: RsiState; isOwner: boolean }) {
   return (
     <Panel title={t('rsi.state.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-[13px] text-gray-200">
+        <p className="text-sm text-gray-200">
           {state.stopped ? t('rsi.state.stopped') : state.may_start ? t('rsi.state.mayStart') : t('rsi.state.blocked', { why: state.why_not_start ?? '—' })}
         </p>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-surface-700 bg-surface-700 sm:grid-cols-3">
           {facts.map(fact => (
             <div key={fact.label} className="bg-surface-900 px-3 py-2">
               <dt className="text-meta">{fact.label}</dt>
-              <dd className="mt-0.5 text-[13px] font-semibold tabular-nums text-gray-100">{fact.value}</dd>
+              <dd className="mt-0.5 text-sm font-semibold tabular-nums text-gray-100">{fact.value}</dd>
             </div>
           ))}
         </dl>
@@ -135,14 +135,14 @@ function CycleRow({ cycle, isOwner }: { cycle: RsiCycle; isOwner: boolean }) {
       <td className={TD}>
         <div className="font-mono text-gray-100">{cycle.cycle_key}</div>
         {cycle.finding_id !== null && (
-          <Link to={`/company/findings/${cycle.finding_id}`} className="text-[11px] text-brand-300 hover:underline">{t('rsi.cycles.finding', { id: cycle.finding_id })}</Link>
+          <Link to={`/company/findings/${cycle.finding_id}`} className="text-xs text-brand-300 hover:underline">{t('rsi.cycles.finding', { id: cycle.finding_id })}</Link>
         )}
       </td>
       <td className={TD}>
         <StatusBadge icon={icon} tone={look.tone} label={t(`rsi.status.${cycle.status}`, { defaultValue: cycle.status })} />
         {cycle.decision && <div className="text-meta mt-0.5">{t(`findings.decision.${cycle.decision}`, { defaultValue: cycle.decision })}</div>}
       </td>
-      <td className={`${TD} font-mono text-[11px] text-gray-300`}>
+      <td className={`${TD} font-mono text-xs text-gray-300`}>
         <span title={cycle.baseline_sha ?? undefined}>{t('rsi.cycles.b', { sha: short(cycle.baseline_sha) })}</span><br />
         <span title={cycle.candidate_sha ?? undefined}>{t('rsi.cycles.c', { sha: short(cycle.candidate_sha) })}</span>
       </td>

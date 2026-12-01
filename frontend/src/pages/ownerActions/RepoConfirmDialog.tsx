@@ -13,7 +13,7 @@ function Commits({ commits, truncated }: { commits: OwnerActionCommit[]; truncat
       <ul className="max-h-40 space-y-0.5 overflow-y-auto font-mono text-xs text-gray-200">
         {commits.map(c => <li key={c.sha}>{short(c.sha)} {c.subject}</li>)}
       </ul>
-      {truncated && <p className="text-xs text-gray-500">{t('ownerActions.repo.more')}</p>}
+      {truncated && <p className="text-xs text-fg-subtle">{t('ownerActions.repo.more')}</p>}
     </section>
   )
 }
@@ -63,15 +63,15 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose() }}
         className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-none sm:rounded-xl">
-        <h2 id={titleId} className="text-sm font-semibold text-white">{t('ownerActions.confirm.title', { name })}</h2>
+        <h2 id={titleId} className="text-base font-semibold text-white">{t('ownerActions.confirm.title', { name })}</h2>
         {preview.action === 'push_main' && (
-          <p role="alert" className="flex items-start gap-1.5 rounded border border-amber-500/40 p-2 text-sm font-semibold text-amber-300">
+          <p role="alert" className="flex items-start gap-1.5 rounded border border-amber-500/40 p-2 text-base font-semibold text-amber-300">
             <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />{t('ownerActions.repo.publicWarning')}
           </p>
         )}
         <section aria-labelledby={`${titleId}-effect`} className="space-y-1">
           <h3 id={`${titleId}-effect`} className="text-xs font-semibold uppercase tracking-wide text-gray-400">{t('ownerActions.confirm.effect')}</h3>
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-200">
+          <ol className="list-decimal space-y-1 pl-5 text-base text-gray-200">
             {preview.effect.map(step => (
               <li key={step.key}>{t(`ownerActions.actions.${preview.action}.effect.${step.key}`, step.values)}</li>
             ))}
@@ -97,7 +97,7 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
           </section>
         )}
         {isClose && issue && (
-          <section className="space-y-2 text-sm text-gray-200">
+          <section className="space-y-2 text-base text-gray-200">
             <p>
               {t('ownerActions.repo.issue')}: {issue.url ? <a href={issue.url} target="_blank" rel="noreferrer" className="underline">#{issue.number} {issue.title}</a> : `#${issue.number} ${issue.title}`}
             </p>
@@ -133,7 +133,7 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
             <label htmlFor={`${titleId}-password`} className="block">{t('ownerActions.repo.stepUp')}</label>
             <input id={`${titleId}-password`} type="password" className="input w-full" autoComplete="current-password"
               value={password} onChange={e => setPassword(e.target.value)} aria-describedby={`${titleId}-password-hint`} />
-            <p id={`${titleId}-password-hint`} className="text-gray-500">{t('ownerActions.repo.stepUpHint')}</p>
+            <p id={`${titleId}-password-hint`} className="text-fg-subtle">{t('ownerActions.repo.stepUpHint')}</p>
           </div>
         )}
         {blockers.length > 0 && (

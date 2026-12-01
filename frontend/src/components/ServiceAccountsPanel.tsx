@@ -14,7 +14,7 @@ export default function ServiceAccountsPanel({ companyId }: { companyId: number 
   const { t } = useTranslation()
   const accounts = useServiceAccounts(companyId, true)
 
-  if (accounts.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(accounts.error)}</div>
+  if (accounts.isError) return <div role="alert" className="alert-error text-base">{errorDetail(accounts.error)}</div>
   if (!accounts.data) return null
   return (
     <Panel title={t('duties.accounts.title')}>

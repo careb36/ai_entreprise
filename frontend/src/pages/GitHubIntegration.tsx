@@ -108,7 +108,7 @@ function BindingForm({ companyId }: { companyId: number }) {
             </select>
           </label>
           {bind.isError && (
-            <div role="alert" className="alert-error items-center text-sm">
+            <div role="alert" className="alert-error items-center text-base">
               <span className="min-w-0 flex-1">{errorMessage}</span>
               <button type="button" onClick={submit} className="btn-tool">{t('common.retry')}</button>
             </div>
@@ -135,7 +135,7 @@ function WebhookInstructions({ binding, secret }: { binding: GitHubBinding; secr
   const payloadUrl = `${publicUrl || API_BASE}${WEBHOOK_PATH}`
   const settingsUrl = `https://github.com/${encodeURIComponent(binding.owner)}/${encodeURIComponent(binding.repo)}/settings/hooks/new`
   return (
-    <div role="status" className="space-y-2 rounded-md border border-emerald-700/50 bg-emerald-950/30 p-3 text-sm">
+    <div role="status" className="space-y-2 rounded-md border border-emerald-700/50 bg-emerald-950/30 p-3 text-base">
       <p className="flex items-center gap-1.5 font-medium text-emerald-300">
         <CircleCheck size={14} aria-hidden="true" className="flex-shrink-0" />
         {t('github.bound', { repo: `${binding.owner}/${binding.repo}`, defaultValue: '{{repo}} is connected. Now add the webhook in GitHub:' })}
@@ -216,7 +216,7 @@ function BackfillForm({ companyId }: { companyId: number }) {
             <input type="date" value={since} onChange={e => setSince(e.target.value)} className="input w-auto tabular-nums" />
           </label>
           {backfill.isError && (
-            <div role="alert" className="alert-error items-center text-sm">
+            <div role="alert" className="alert-error items-center text-base">
               <span className="min-w-0 flex-1">{errorMessage}</span>
               <button type="button" onClick={submit} className="btn-tool">{t('common.retry')}</button>
             </div>
@@ -229,7 +229,7 @@ function BackfillForm({ companyId }: { companyId: number }) {
           </div>
         </form>
         {result && (
-          <div role="status" className="space-y-1 rounded-md border border-surface-700 bg-surface-950/40 p-3 text-sm text-gray-200">
+          <div role="status" className="space-y-1 rounded-md border border-surface-700 bg-surface-950/40 p-3 text-base text-gray-200">
             <p>{t('github.imported', { ingested: result.ingested, skipped: result.skipped, defaultValue: '{{ingested}} recorded, {{skipped}} already recorded or excluded.' })}</p>
             {result.errors.length > 0 && (
               <ul className="list-disc pl-5 text-xs text-red-300">

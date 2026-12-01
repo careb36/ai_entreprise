@@ -20,7 +20,7 @@ function RunRow({ run }: { run: AgentRunListItem }) {
           <Verdict status={run.status} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-mono text-[13px] text-gray-100">{run.external_ref}</p>
+          <p className="truncate font-mono text-sm text-gray-100">{run.external_ref}</p>
           <p className="text-meta mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="chip">{run.producer}</span>
             {run.agent_role && <span>{run.agent_role}</span>}

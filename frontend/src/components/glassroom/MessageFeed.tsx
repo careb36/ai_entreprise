@@ -47,15 +47,15 @@ export function MessageFeed({
                   </div>
                 </div>
               ))}
-              <p className="text-center text-xs text-gray-600 pt-2">{t('glassroom.connecting')}</p>
+              <p className="text-center text-xs text-fg-subtle pt-2">{t('glassroom.connecting')}</p>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center h-full text-center px-6">
               <div className="w-14 h-14 rounded-2xl bg-surface-800 border border-surface-700 flex items-center justify-center mb-3">
                 <Bot size={24} className="text-brand-400 opacity-40" />
               </div>
-              <p className="text-sm font-semibold text-gray-400">{t('glassroom.waiting')}</p>
-              <p className="text-xs text-gray-600 mt-1 max-w-[220px]">{t('glassroom.emptyState')}</p>
+              <p className="text-base font-semibold text-gray-400">{t('glassroom.waiting')}</p>
+              <p className="text-xs text-fg-subtle mt-1 max-w-[220px]">{t('glassroom.emptyState')}</p>
             </div>
           )
         ) : (
@@ -86,7 +86,7 @@ export function MessageFeed({
         <div className="absolute bottom-14 left-1/2 -translate-x-1/2">
           <button
             onClick={() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-brand-600/90 text-white text-[11px] font-medium shadow-lg hover:bg-brand-500 transition-colors"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-brand-600/90 text-white text-xs font-medium shadow-lg hover:bg-brand-500 transition-colors"
           >
             <ChevronDown size={11} /> {t('glassroom.newMessages', { defaultValue: 'New messages' })}
           </button>
@@ -95,18 +95,18 @@ export function MessageFeed({
 
       {/* Status bar */}
       <div className="px-4 py-1.5 border-t border-surface-700/60 shrink-0 flex items-center gap-3 bg-surface-900">
-        <span className={`flex items-center gap-1.5 text-[10px] font-medium ${isConnected ? 'text-emerald-400' : 'text-gray-600'}`}>
+        <span className={`flex items-center gap-1.5 text-xs font-medium ${isConnected ? 'text-emerald-400' : 'text-fg-subtle'}`}>
           <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-surface-600'}`} />
           {isConnected ? t('glassroom.connected') : t('glassroom.disconnected')}
         </span>
-        <span className="text-[10px] text-gray-700">·</span>
-        <span className="text-[10px] text-gray-600 tabular-nums">
+        <span className="text-xs text-fg-subtle">·</span>
+        <span className="text-xs text-fg-subtle tabular-nums">
           {isFiltered ? `${filteredCount} / ${messages.length}` : messages.length} {t('glassroom.eventsLabel', 'Events').toLowerCase()}
         </span>
         {activeAgents.length > 0 && (
           <>
-            <span className="text-[10px] text-gray-700">·</span>
-            <span className="text-[10px] text-emerald-400 flex items-center gap-1">
+            <span className="text-xs text-fg-subtle">·</span>
+            <span className="text-xs text-emerald-400 flex items-center gap-1">
               <Loader2 size={9} className="animate-spin" />
               {t('glassroom.agentsWorkingCount', { count: activeAgents.length, defaultValue: '{{count}} working' })}
             </span>
@@ -114,8 +114,8 @@ export function MessageFeed({
         )}
         {sprintStatus === 'needs_split' && (
           <>
-            <span className="text-[10px] text-gray-700">·</span>
-            <span className="flex items-center gap-1 text-[10px] text-amber-400 font-medium">
+            <span className="text-xs text-fg-subtle">·</span>
+            <span className="flex items-center gap-1 text-xs text-amber-400 font-medium">
               <SplitSquareVertical size={9} />
               {t('glassroom.needsSplit')}
             </span>

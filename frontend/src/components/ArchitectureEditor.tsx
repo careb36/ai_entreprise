@@ -78,7 +78,7 @@ function Picker({ legend, options, selected, itemLabel, onChange }: {
     <fieldset className="space-y-1">
       <legend className="input-label">{legend}</legend>
       {options.length === 0 ? (
-        <p className="text-xs text-gray-500">{t('architectures.editor.nothingToPick')}</p>
+        <p className="text-xs text-fg-subtle">{t('architectures.editor.nothingToPick')}</p>
       ) : (
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           {options.map(option => (
@@ -224,7 +224,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
   return (
     <form aria-label={t('architectures.editor.formLabel')} onSubmit={e => { e.preventDefault(); if (complete) onSave(clean(body)) }}
       className="panel p-4 space-y-4">
-      <p className="text-xs text-gray-500">{t('architectures.editor.idsNote')}</p>
+      <p className="text-xs text-fg-subtle">{t('architectures.editor.idsNote')}</p>
       <label className="block">
         <span className="input-label">{t('architectures.editor.title')}</span>
         <input value={body.title} onChange={e => setBody({ ...body, title: e.target.value })} required maxLength={200} className="input w-full" />
@@ -235,7 +235,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
       </label>
 
       <section aria-label={t('architectures.modules.title')} className="space-y-2">
-        <h3 className="text-sm font-semibold text-white">{t('architectures.modules.title')}</h3>
+        <h3 className="text-base font-semibold text-white">{t('architectures.modules.title')}</h3>
         <ul className="space-y-2">
           {body.modules.map((module, i) => (
             <ModuleCard key={i} index={i} module={module} requirementIds={requirementIds}
@@ -250,7 +250,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
       </section>
 
       <section aria-label={t('architectures.interfaces.title')} className="space-y-2">
-        <h3 className="text-sm font-semibold text-white">{t('architectures.interfaces.title')}</h3>
+        <h3 className="text-base font-semibold text-white">{t('architectures.interfaces.title')}</h3>
         <ul className="space-y-2">
           {body.interfaces.map((iface, i) => (
             <InterfaceCard key={i} index={i} iface={iface} moduleNames={moduleNames}
@@ -264,7 +264,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
       </section>
 
       <section aria-label={t('architectures.decisions.title')} className="space-y-2">
-        <h3 className="text-sm font-semibold text-white">{t('architectures.decisions.title')}</h3>
+        <h3 className="text-base font-semibold text-white">{t('architectures.decisions.title')}</h3>
         <ul className="space-y-2">
           {body.decisions.map((decision, i) => (
             <DecisionCard key={i} index={i} decision={decision}
@@ -278,7 +278,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
       </section>
 
       <section aria-label={t('architectures.conventions.title')} className="space-y-2">
-        <h3 className="text-sm font-semibold text-white">{t('architectures.conventions.title')}</h3>
+        <h3 className="text-base font-semibold text-white">{t('architectures.conventions.title')}</h3>
         <ul className="space-y-2">
           {body.conventions.map((convention, i) => (
             <li key={i} className="flex items-center gap-2">
@@ -299,8 +299,8 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
           {saving ? t('specifications.editor.saving') : t('specifications.editor.save')}
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className="btn btn-ghost">{t('common.cancel')}</button>
-        {!complete && <span className="text-xs text-gray-500">{t('architectures.editor.incomplete')}</span>}
-        {error && <span role="alert" className="text-sm text-red-300">{error}</span>}
+        {!complete && <span className="text-xs text-fg-subtle">{t('architectures.editor.incomplete')}</span>}
+        {error && <span role="alert" className="text-base text-red-300">{error}</span>}
       </div>
     </form>
   )

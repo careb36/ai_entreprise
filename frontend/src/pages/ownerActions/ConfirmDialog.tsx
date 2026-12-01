@@ -33,12 +33,12 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         onKeyDown={event => { if (event.key === 'Escape' && !pending) onClose() }}
         className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-none sm:rounded-xl">
-        <h2 id={titleId} className="text-sm font-semibold text-white">
+        <h2 id={titleId} className="text-base font-semibold text-white">
           {t('ownerActions.confirm.title', { name: t(`ownerActions.actions.${preview.action}.title`) })}
         </h2>
         <section aria-labelledby={`${titleId}-effect`} className="space-y-1">
           <h3 id={`${titleId}-effect`} className="text-xs font-semibold uppercase tracking-wide text-gray-400">{t('ownerActions.confirm.effect')}</h3>
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-200">
+          <ol className="list-decimal space-y-1 pl-5 text-base text-gray-200">
             {preview.effect.map(step => (
               <li key={step.key}>{t(`ownerActions.actions.${preview.action}.effect.${step.key}`, step.values)}</li>
             ))}
@@ -46,7 +46,7 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
         </section>
         <section aria-labelledby={`${titleId}-cost`} className="space-y-1">
           <h3 id={`${titleId}-cost`} className="text-xs font-semibold uppercase tracking-wide text-gray-400">{t('ownerActions.confirm.cost')}</h3>
-          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-sm text-gray-200">
+          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-base text-gray-200">
             <dt className="text-gray-400">{t('ownerActions.confirm.models')}</dt>
             <dd>{preview.cost.models.join(', ')}</dd>
             <dt className="text-gray-400">{t('ownerActions.confirm.tokenBudget')}</dt>

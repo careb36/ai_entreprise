@@ -94,9 +94,9 @@ function PlanRow({ row }: { row: WstgRow }) {
   return (
     <tr className={`${TR} align-top`}>
       <td className={TD}>
-        <div className="text-[13px] text-gray-100">{row.name}</div>
+        <div className="text-sm text-gray-100">{row.name}</div>
         <div className="text-meta"><code className="font-mono">{row.id}</code> · {row.category}</div>
-        {row.claim && <div className="mt-0.5 text-[11px] text-gray-400">{t('securityTests.claimed')}</div>}
+        {row.claim && <div className="mt-0.5 text-xs text-gray-400">{t('securityTests.claimed')}</div>}
       </td>
       <td className={`${TD} text-gray-300`}>{row.mode ? t(`securityTests.mode.${row.mode}`) : '—'}</td>
       <td className={TD}><StatusBadge icon={look.icon} tone={look.tone} label={t(`securityTests.status.${row.status}`)} /></td>
@@ -112,14 +112,14 @@ function EvidenceCell({ evidence }: { evidence: WstgEvidence }) {
       <span>
         {t('securityTests.byVerifier')}{' '}
         {evidence.run_id != null && <Link to={`/evidence/${evidence.run_id}`} className="text-brand-300 hover:underline">{t('securityTests.run', { id: evidence.run_id })}</Link>}
-        {evidence.observation && <span className="block text-[11px] text-gray-400">{evidence.observation}</span>}
+        {evidence.observation && <span className="block text-xs text-gray-400">{evidence.observation}</span>}
       </span>
     )
   }
   return (
     <span>
       {t('securityTests.byReview', { role: evidence.reviewer_role ?? '—', date: evidence.reviewed_on ?? '—' })}
-      {evidence.artifact && <span className="block text-[11px] text-gray-400">{t('securityTests.artifact', { artifact: evidence.artifact })}</span>}
+      {evidence.artifact && <span className="block text-xs text-gray-400">{t('securityTests.artifact', { artifact: evidence.artifact })}</span>}
     </span>
   )
 }

@@ -49,8 +49,8 @@ export function BoardToolbar(props: BoardToolbarProps) {
     <div className="flex-shrink-0 space-y-2.5 border-b border-surface-700 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="truncate text-sm font-semibold text-gray-100">{props.title}</h2>
-          <span className="text-xs tabular-nums text-gray-500">{t('kanbanBoard.toolbar.total', { count: props.total })}</span>
+          <h2 className="truncate text-base font-semibold text-gray-100">{props.title}</h2>
+          <span className="text-xs tabular-nums text-fg-subtle">{t('kanbanBoard.toolbar.total', { count: props.total })}</span>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           <button type="button" className={`${TOOL} ${compact ? 'btn-tool-on' : ''}`}
@@ -77,12 +77,12 @@ export function BoardToolbar(props: BoardToolbarProps) {
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative flex w-full items-center sm:w-56">
           <span className="sr-only">{t('kanbanBoard.toolbar.search')}</span>
-          <Search size={13} aria-hidden="true" className="pointer-events-none absolute left-2.5 text-gray-500" />
+          <Search size={13} aria-hidden="true" className="pointer-events-none absolute left-2.5 text-fg-subtle" />
           <input ref={props.searchRef} type="search" value={filters.search}
             onChange={e => set({ search: e.target.value })}
             placeholder={t('kanbanBoard.toolbar.searchPlaceholder')} aria-keyshortcuts="/"
             className="input control-sm pl-8 pr-8" />
-          <kbd aria-hidden="true" className="pointer-events-none absolute right-2 hidden sm:block rounded border border-surface-600 px-1 text-[10px] text-gray-500">/</kbd>
+          <kbd aria-hidden="true" className="pointer-events-none absolute right-2 hidden sm:block rounded border border-surface-600 px-1 text-xs text-fg-subtle">/</kbd>
         </label>
         <label className="flex items-center gap-1.5 text-xs text-gray-400">
           <span className="sr-only">{t('kanbanBoard.toolbar.role')}</span>
@@ -107,7 +107,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
             <button type="button" className="btn-ghost btn-sm h-8 gap-1 px-2" onClick={() => onFiltersChange(EMPTY_FILTERS)}>
               <X size={12} aria-hidden="true" />{t('kanbanBoard.toolbar.clear')}
             </button>
-            <span className="text-xs tabular-nums text-gray-500">
+            <span className="text-xs tabular-nums text-fg-subtle">
               {t('kanbanBoard.toolbar.showing', { shown: props.shown, count: props.total })}
             </span>
           </>

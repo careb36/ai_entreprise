@@ -7,7 +7,7 @@ import { useClientBrief, useOverrideManagerDecision, type ManagerDecision } from
 function RefusalReason({ reason }: { reason?: string | null }) {
   const { t } = useTranslation()
   if (!reason) return null
-  return <p className="text-xs text-gray-500">{t('manager.refusal', { reason, defaultValue: 'Not decided alone: {{reason}}' })}</p>
+  return <p className="text-xs text-fg-subtle">{t('manager.refusal', { reason, defaultValue: 'Not decided alone: {{reason}}' })}</p>
 }
 
 /** The Manager agent's suggestion on an item: a claim, shown beside the client's choice. */
@@ -34,7 +34,7 @@ export function ClientBriefCard({ companyId }: { companyId: number }) {
   if (!brief.data) return null
   const { done, agent, waiting, cost } = brief.data
   return (
-    <section aria-label={t('manager.briefTitle', { defaultValue: 'Your brief' })} className="card p-4 text-sm text-gray-300">
+    <section aria-label={t('manager.briefTitle', { defaultValue: 'Your brief' })} className="card p-4 text-base text-gray-300">
       <h2 className="mb-1 font-semibold text-gray-200">{t('manager.briefTitle', { defaultValue: 'Your brief' })}</h2>
       <p>
         {t('manager.briefLine', {
@@ -78,7 +78,7 @@ function Decision({ decision, canManage }: { decision: ManagerDecision; canManag
   const override = useOverrideManagerDecision()
   return (
     <article className="card flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0 space-y-1 text-sm">
+      <div className="min-w-0 space-y-1 text-base">
         <p className="font-semibold text-gray-200">
           {t('manager.decided', {
             decision: decision.suggested_decision,
@@ -114,7 +114,7 @@ export function ManagerDecisions({ decisions, canManage }: { decisions: ManagerD
   if (decisions.length === 0) return null
   return (
     <section aria-labelledby="manager-decisions" className="space-y-3">
-      <h2 id="manager-decisions" className="text-base font-semibold text-white">
+      <h2 id="manager-decisions" className="text-md font-semibold text-white">
         {t('manager.decisionsTitle', { defaultValue: 'Decided by the Manager agent' })}
       </h2>
       {decisions.map(d => <Decision key={d.id} decision={d} canManage={canManage} />)}

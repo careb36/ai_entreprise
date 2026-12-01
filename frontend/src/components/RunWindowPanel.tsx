@@ -88,11 +88,11 @@ function IntervalRow({ interval, onChange, onRemove }: { interval: RunWindowInte
       ))}
       <label className="flex items-center gap-1">{t('runWindow.from')}
         <input type="time" value={interval.start} onChange={e => onChange({ ...interval, start: e.target.value })}
-          className="rounded border border-surface-700 bg-surface-900 px-1 text-gray-200" />
+          className="rounded border border-border-strong bg-surface-900 px-1 text-gray-200" />
       </label>
       <label className="flex items-center gap-1">{t('runWindow.to')}
         <input type="time" value={interval.end === '24:00' ? '00:00' : interval.end} onChange={e => onChange({ ...interval, end: e.target.value })}
-          className="rounded border border-surface-700 bg-surface-900 px-1 text-gray-200" />
+          className="rounded border border-border-strong bg-surface-900 px-1 text-gray-200" />
       </label>
       <button type="button" className="btn-ghost btn-sm" onClick={onRemove}>{t('runWindow.removeInterval')}</button>
     </div>
@@ -113,7 +113,7 @@ export default function RunWindowPanel({ companyId, isOwner }: { companyId: numb
   const preview = usePreviewRunWindow(companyId)
   const [draft, setDraft] = React.useState<Draft | null>(null)
 
-  if (setting.isError) return <div role="alert" className="alert-error text-sm">{errorDetail(setting.error)}</div>
+  if (setting.isError) return <div role="alert" className="alert-error text-base">{errorDetail(setting.error)}</div>
   if (!setting.data) return null
   const state = setting.data
   const current = draft ?? draftOf(state.run_window)
@@ -128,7 +128,7 @@ export default function RunWindowPanel({ companyId, isOwner }: { companyId: numb
         <fieldset className="space-y-2" disabled={!isOwner || save.isPending}>
           <legend className="sr-only">{t('runWindow.title')}</legend>
           {[OFF, ...Object.keys(state.presets), CUSTOM].map(mode => (
-            <label key={mode} className="flex items-start gap-2 text-[13px] text-gray-200">
+            <label key={mode} className="flex items-start gap-2 text-sm text-gray-200">
               <input type="radio" name="run-window-mode" className="mt-0.5 h-4 w-4 accent-brand-500" value={mode}
                 checked={current.mode === mode}
                 onChange={() => edit({ mode, intervals: mode === CUSTOM && !current.intervals.length ? [{ days: [...DAYS], start: '22:00', end: '06:00' }] : current.intervals })} />
@@ -145,7 +145,7 @@ export default function RunWindowPanel({ companyId, isOwner }: { companyId: numb
             <>
               <label className="flex items-center gap-2 text-xs text-gray-300">{t('runWindow.timezone')}
                 <input value={current.timezone} onChange={e => edit({ timezone: e.target.value })}
-                  className="rounded border border-surface-700 bg-surface-900 px-1.5 py-0.5 text-gray-200" />
+                  className="rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-gray-200" />
               </label>
               {current.mode === CUSTOM && (
                 <div className="space-y-2">
@@ -162,7 +162,7 @@ export default function RunWindowPanel({ companyId, isOwner }: { companyId: numb
               )}
               <label className="flex items-center gap-2 text-xs text-gray-300">{t('runWindow.calendar')}
                 <select value={current.calendar} onChange={e => edit({ calendar: e.target.value })}
-                  className="rounded border border-surface-700 bg-surface-900 px-1.5 py-0.5 text-gray-200">
+                  className="rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-gray-200">
                   <option value="">{t('runWindow.noCalendar')}</option>
                   {Object.entries(state.calendars).map(([key, calendar]) => (
                     <option key={key} value={key}>{calendar.name}</option>
@@ -171,13 +171,13 @@ export default function RunWindowPanel({ companyId, isOwner }: { companyId: numb
               </label>
               <label className="flex items-center gap-2 text-xs text-gray-300">{t('runWindow.dates')}
                 <input value={current.dates} placeholder="2026-12-31, 2027-01-01" onChange={e => edit({ dates: e.target.value })}
-                  className="flex-1 rounded border border-surface-700 bg-surface-900 px-1.5 py-0.5 text-gray-200" />
+                  className="flex-1 rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-gray-200" />
               </label>
             </>
           )}
         </fieldset>
         {(save.isError || preview.isError) && (
-          <div role="alert" className="alert-error text-sm">{errorDetail(save.error ?? preview.error)}</div>
+          <div role="alert" className="alert-error text-base">{errorDetail(save.error ?? preview.error)}</div>
         )}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-ghost btn-sm" disabled={preview.isPending}

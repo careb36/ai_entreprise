@@ -38,7 +38,7 @@ export default function SsoComplete() {
   if (!error) {
     return (
       <AuthCard>
-        <div role="status" className="flex items-center gap-3 text-[13px] text-gray-300">
+        <div role="status" className="flex items-center gap-3 text-sm text-gray-300">
           <Loader2 aria-hidden="true" className="flex-shrink-0 animate-spin text-brand-400 motion-reduce:animate-none" size={20} />
           <p>{t('sso.completing', { defaultValue: 'Signing you in…' })}</p>
         </div>
@@ -49,7 +49,7 @@ export default function SsoComplete() {
   const reason = KNOWN_ERRORS.has(error) ? error : 'unknown'
   return (
     <AuthCard title={t('sso.failedTitle', { defaultValue: 'Single sign-on did not complete' })}>
-      <p role="alert" className="alert-error mb-5 p-3 text-[13px]">
+      <p role="alert" className="alert-error mb-5 p-3 text-sm">
         <CircleAlert size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
         <span>{t(`sso.errors.${reason}`, { defaultValue: t('sso.errors.unknown', { defaultValue: 'The sign-in could not be completed. Try again.' }) })}</span>
       </p>

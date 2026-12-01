@@ -41,7 +41,7 @@ export function FindingStatusBadge({ status }: { status: FindingStatus }) {
 }
 
 function Sha({ value }: { value: string }) {
-  return <code title={value} className="font-mono text-[11px] text-gray-200">{value.slice(0, 12)}</code>
+  return <code title={value} className="font-mono text-xs text-gray-200">{value.slice(0, 12)}</code>
 }
 
 function Reason({ reason }: { reason: FindingReason | string }) {
@@ -56,11 +56,11 @@ function Reason({ reason }: { reason: FindingReason | string }) {
 
 export function FindingOutcomes({ outcomes, label }: { outcomes: FindingOutcome[]; label: string }) {
   const { t } = useTranslation()
-  if (outcomes.length === 0) return <p className="text-[13px] text-gray-400">{t('findings.outcomes.none')}</p>
+  if (outcomes.length === 0) return <p className="text-sm text-gray-400">{t('findings.outcomes.none')}</p>
   return (
     <div className="overflow-x-auto">
       <table aria-label={label} className="w-full text-left text-xs">
-        <thead className="text-[11px] uppercase tracking-wider text-gray-400">
+        <thead className="text-xs uppercase tracking-wider text-gray-400">
           <tr>
             <th scope="col" className="py-1.5 pr-3 font-medium">{t('findings.outcomes.cycle')}</th>
             <th scope="col" className="py-1.5 pr-3 font-medium">{t('findings.outcomes.decision')}</th>

@@ -26,7 +26,7 @@ export function SprintTeamPicker({
   return (
     <fieldset className="space-y-1.5 rounded-lg border border-surface-700 bg-surface-900/70 p-2.5">
       <legend className="px-1 text-xs font-semibold text-gray-100">{t('sprintTeam.title')}</legend>
-      <p className="text-[11px] text-gray-500">{t('sprintTeam.hint')}</p>
+      <p className="text-xs text-fg-subtle">{t('sprintTeam.hint')}</p>
       {hired.map(role => (
         <label key={role} className="flex items-start gap-2 text-xs text-gray-300">
           <input
@@ -39,11 +39,11 @@ export function SprintTeamPicker({
           <span className="min-w-0">
             {label(role)}
             {suggested.includes(role) && (
-              <span className="ml-1.5 text-[10px] text-brand-300">{t('sprintTeam.suggested')}</span>
+              <span className="ml-1.5 text-xs text-brand-300">{t('sprintTeam.suggested')}</span>
             )}
             {reasons[role] && (
               // The PO's reason: a claim for the Manager to weigh.
-              <span className="block text-[11px] text-sky-200/80">{t('sprintTeam.reason', { why: reasons[role] })}</span>
+              <span className="block text-xs text-sky-200/80">{t('sprintTeam.reason', { why: reasons[role] })}</span>
             )}
           </span>
         </label>
@@ -58,17 +58,17 @@ export function SprintTeamChips({ team, source }: { team?: string[] | null; sour
   const label = useRoleLabel()
   return (
     <div className="space-y-0.5">
-      <p className="flex flex-wrap items-center gap-1 text-[11px] text-gray-400" aria-label={t('sprintTeam.sprintLabel')}>
+      <p className="flex flex-wrap items-center gap-1 text-xs text-gray-400" aria-label={t('sprintTeam.sprintLabel')}>
         <span>{t('sprintTeam.sprintLabel')}</span>
         {team && team.length > 0
           ? team.map(role => (
               <span key={role} className="rounded-full border border-surface-700 bg-surface-900 px-2 py-0.5 text-gray-300">{label(role)}</span>
             ))
-          : <span className="text-gray-500">{t('sprintTeam.everyRole')}</span>}
+          : <span className="text-fg-subtle">{t('sprintTeam.everyRole')}</span>}
       </p>
       {source && TEAM_SOURCES.includes(source) && (
         // Who decided the team: evidence, not decoration.
-        <p className="text-[11px] text-gray-500">{t(`sprintTeam.source.${source}`)}</p>
+        <p className="text-xs text-fg-subtle">{t(`sprintTeam.source.${source}`)}</p>
       )}
     </div>
   )

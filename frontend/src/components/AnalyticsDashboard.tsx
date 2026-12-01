@@ -13,7 +13,7 @@ function HealthBadge({ score }: { score: number }) {
 
   return (
     <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border ${bg} group relative`}>
-      <span className={`text-xl font-semibold tabular-nums ${color}`}>{score}</span>
+      <span className={`text-lg font-semibold tabular-nums ${color}`}>{score}</span>
       <div>
         <p className="text-xs text-gray-400 leading-none">{t('analytics.healthScore')}</p>
         <p className="text-xs text-gray-400">/100</p>
@@ -138,7 +138,7 @@ function OrchestrationHealthSection({ companyId }: { companyId: number }) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Activity className="text-cyan-400" size={14} aria-hidden="true" />
-          <h3 className="text-[13px] font-semibold text-gray-100">{t('analytics.orchestration_health.title')}</h3>
+          <h3 className="text-sm font-semibold text-gray-100">{t('analytics.orchestration_health.title')}</h3>
           {anchor_date && (
             <span className="text-xs text-gray-400">
               ({t('analytics.orchestration_health.anchor_date')}: {anchor_date})
@@ -156,16 +156,16 @@ function OrchestrationHealthSection({ companyId }: { companyId: number }) {
           <div key={kpi.label} className="panel px-3 py-2.5">
             <p className="text-meta mb-2 font-semibold uppercase tracking-wide">{kpi.label}</p>
             {kpi.raw !== undefined ? (
-              <p className="text-xl font-semibold tabular-nums text-gray-100">{kpi.raw}</p>
+              <p className="text-lg font-semibold tabular-nums text-gray-100">{kpi.raw}</p>
             ) : (
               <div className="flex gap-4">
                 <div>
-                  <p className="text-[10px] text-indigo-400 font-semibold mb-0.5">{t('analytics.orchestration_health.pre_batch1')}</p>
-                  <p className="text-xl font-black text-white">{kpi.pre}</p>
+                  <p className="text-xs text-indigo-400 font-semibold mb-0.5">{t('analytics.orchestration_health.pre_batch1')}</p>
+                  <p className="text-lg font-black text-white">{kpi.pre}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-cyan-400 font-semibold mb-0.5">{t('analytics.orchestration_health.post_batch1')}</p>
-                  <p className="text-xl font-black text-white">{kpi.post}</p>
+                  <p className="text-xs text-cyan-400 font-semibold mb-0.5">{t('analytics.orchestration_health.post_batch1')}</p>
+                  <p className="text-lg font-black text-white">{kpi.post}</p>
                 </div>
               </div>
             )}
@@ -176,7 +176,7 @@ function OrchestrationHealthSection({ companyId }: { companyId: number }) {
 
       {/* Weekly trend chart or empty state */}
       {weeks.length === 0 ? (
-        <div className="panel p-6 text-center text-gray-400 text-sm">
+        <div className="panel p-6 text-center text-gray-400 text-base">
           {t('analytics.orchestration_health.empty')}
         </div>
       ) : (
@@ -240,7 +240,7 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
         <div className="flex items-center gap-2">
           <TrendingUp className="text-brand-400" size={16} aria-hidden="true" />
           <div>
-            <h2 className="text-[15px] font-semibold text-gray-100">{t('analytics.title')}</h2>
+            <h2 className="text-base font-semibold text-gray-100">{t('analytics.title')}</h2>
             <p className="text-xs text-gray-400">{t('analytics.subtitle')}</p>
           </div>
         </div>
@@ -259,7 +259,7 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
             <Zap size={14} className="text-brand-400" aria-hidden="true" />
             <p className="text-meta font-semibold uppercase tracking-wide">{t('analytics.tokensConsumed')}</p>
           </div>
-          <p className="text-xl font-semibold tabular-nums text-gray-100">{analytics.tokens_consumed.toLocaleString()}</p>
+          <p className="text-lg font-semibold tabular-nums text-gray-100">{analytics.tokens_consumed.toLocaleString()}</p>
         </div>
 
         <div className="panel px-3 py-2.5">
@@ -267,7 +267,7 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
             <CheckSquare size={14} className="text-status-success" aria-hidden="true" />
             <p className="text-meta font-semibold uppercase tracking-wide">{t('analytics.tasksCompleted')}</p>
           </div>
-          <p className="text-xl font-semibold tabular-nums text-gray-100">{done}</p>
+          <p className="text-lg font-semibold tabular-nums text-gray-100">{done}</p>
           {inProg > 0 && <p className="text-xs text-gray-400 mt-1">{inProg} {t('analytics.inProgress')}</p>}
         </div>
 
@@ -276,7 +276,7 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
             <XSquare size={14} className="text-status-error" aria-hidden="true" />
             <p className="text-meta font-semibold uppercase tracking-wide">{t('analytics.tasksFailed')}</p>
           </div>
-          <p className="text-xl font-semibold tabular-nums text-gray-100">{failed}</p>
+          <p className="text-lg font-semibold tabular-nums text-gray-100">{failed}</p>
         </div>
       </div>
 

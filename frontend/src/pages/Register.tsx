@@ -87,7 +87,7 @@ export default function Register() {
           />
         </label>
         {error && (
-          <p role="alert" className="alert-error p-3 text-[13px]">
+          <p role="alert" className="alert-error p-3 text-sm">
             <CircleAlert size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
             <span>{error}</span>
           </p>

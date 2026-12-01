@@ -35,18 +35,18 @@ export function ReviewPanel({ companyId, runId, canReview }: { companyId: number
 
   return (
     <section aria-labelledby="review-panel-title" className="card space-y-3 p-4">
-      <h2 id="review-panel-title" className="flex items-center gap-2 text-sm font-semibold text-white">
+      <h2 id="review-panel-title" className="flex items-center gap-2 text-base font-semibold text-white">
         <MessageSquare size={14} aria-hidden="true" />
         {t('review.panel.title')}
       </h2>
       {submitted.length > 0 && (
         <ol className="space-y-2" aria-label={t('review.panel.history')}>
           {submitted.map(review => (
-            <li key={review.id} className="rounded-lg border border-surface-700 p-2 text-sm">
+            <li key={review.id} className="rounded-lg border border-surface-700 p-2 text-base">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`badge ${EVENT_BADGES[review.event]}`}>{t(`review.event.${review.event}`)}</span>
                 <span className="text-gray-300">{review.author_name}</span>
-                <span className="text-xs text-gray-500">{t(`review.outcome.${review.outcome}`)}</span>
+                <span className="text-xs text-fg-subtle">{t(`review.outcome.${review.outcome}`)}</span>
               </div>
               {review.body && <p className="mt-1 whitespace-pre-wrap text-gray-300">{review.body}</p>}
             </li>
@@ -58,9 +58,9 @@ export function ReviewPanel({ companyId, runId, canReview }: { companyId: number
           <label className="block text-xs text-gray-400">
             {t('review.panel.bodyLabel')}
             <textarea value={body} onChange={e => setBody(e.target.value)} rows={3} maxLength={8000}
-              className="mt-1 w-full rounded border border-surface-700 bg-surface-900 p-2 text-sm text-gray-100" />
+              className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-gray-100" />
           </label>
-          <fieldset className="flex flex-wrap gap-4 text-sm text-gray-300">
+          <fieldset className="flex flex-wrap gap-4 text-base text-gray-300">
             <legend className="sr-only">{t('review.panel.decision')}</legend>
             {REVIEW_EVENTS.map(name => (
               <label key={name} className="flex items-center gap-1.5">
@@ -69,7 +69,7 @@ export function ReviewPanel({ companyId, runId, canReview }: { companyId: number
               </label>
             ))}
           </fieldset>
-          <p className="text-xs text-gray-500">{t(`review.panel.hint.${event}`)}</p>
+          <p className="text-xs text-fg-subtle">{t(`review.panel.hint.${event}`)}</p>
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={submit.isPending} className="btn btn-primary btn-sm flex items-center gap-1.5">
               {submit.isPending && <Loader2 size={13} className="animate-spin" />}
@@ -79,11 +79,11 @@ export function ReviewPanel({ companyId, runId, canReview }: { companyId: number
               <span className="text-xs text-gray-400">{t('review.panel.pendingComments', { count: pendingComments })}</span>
             )}
           </div>
-          {submit.isError && <p role="alert" className="text-sm text-red-300">{errorDetail(submit.error)}</p>}
-          {submit.isSuccess && <p role="status" className="text-sm text-emerald-300">{t(`review.outcome.${submit.data.outcome}`)}</p>}
+          {submit.isError && <p role="alert" className="text-base text-red-300">{errorDetail(submit.error)}</p>}
+          {submit.isSuccess && <p role="status" className="text-base text-emerald-300">{t(`review.outcome.${submit.data.outcome}`)}</p>}
         </form>
       ) : (
-        submitted.length === 0 && <p className="text-sm text-gray-500">{t('review.panel.none')}</p>
+        submitted.length === 0 && <p className="text-base text-fg-subtle">{t('review.panel.none')}</p>
       )}
     </section>
   )

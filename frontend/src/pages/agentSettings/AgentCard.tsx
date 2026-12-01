@@ -62,13 +62,13 @@ export function AgentCard({
           <Bot size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-gray-400" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-[13px] font-semibold text-gray-100">{name}</span>
+              <span className="truncate text-sm font-semibold text-gray-100">{name}</span>
               <span className="chip">{agent.role || '—'}</span>
               <span className="text-meta">{agent.seniority}</span>
               <span className="text-gray-400" aria-hidden="true">·</span>
-              <span className="truncate font-mono text-[11px] text-gray-300">{agent.model || '—'}</span>
+              <span className="truncate font-mono text-xs text-gray-300">{agent.model || '—'}</span>
               {modelInfo && (
-                <span className={`rounded-md px-1.5 text-[11px] leading-5 ${tierClass(modelInfo.tier)}`}>
+                <span className={`rounded-md px-1.5 text-xs leading-5 ${tierClass(modelInfo.tier)}`}>
                   {modelInfo.tier}
                 </span>
               )}
@@ -111,7 +111,7 @@ export function AgentCard({
           </fieldset>
 
           {!readOnly && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-700 pt-3">
-            <span className={`text-[11px] ${dirty ? 'text-amber-300' : 'text-gray-400'}`}>
+            <span className={`text-xs ${dirty ? 'text-amber-300' : 'text-gray-400'}`}>
               {dirty ? t('agentsConfig.dirtyHint') : t('agentsConfig.cleanHint')}
             </span>
             <div className="flex items-center gap-2">

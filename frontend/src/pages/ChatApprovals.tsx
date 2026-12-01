@@ -63,7 +63,7 @@ function ChatLinksPanel({ companyId }: { companyId: number }) {
           const linked = data.links.find(l => l.provider === provider)
           return (
             <li key={provider} className="data-row flex flex-wrap items-center gap-3">
-              <span className="w-16 text-[13px] font-semibold text-gray-100">{t(`chat.${provider}.name`)}</span>
+              <span className="w-16 text-sm font-semibold text-gray-100">{t(`chat.${provider}.name`)}</span>
               {linked ? (
                 <>
                   <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-xs text-gray-200">
@@ -88,13 +88,13 @@ function ChatLinksPanel({ companyId }: { companyId: number }) {
       {(code.data || code.isError) && (
         <div className="border-t border-surface-700 p-3">
           {code.data && (
-            <div role="status" className="text-sm text-gray-200">
+            <div role="status" className="text-base text-gray-200">
               <p>{t('chat.codeIntro')}</p>
               <code className="my-1 block font-mono text-lg tracking-widest text-gray-50">{code.data.code}</code>
               <p className="text-xs text-gray-400">{t(`chat.${code.data.provider}.codeHow`, { code: code.data.code })}</p>
             </div>
           )}
-          {code.isError && <div role="alert" className="alert-error text-sm">{errorDetail(code.error)}</div>}
+          {code.isError && <div role="alert" className="alert-error text-base">{errorDetail(code.error)}</div>}
         </div>
       )}
     </Panel>

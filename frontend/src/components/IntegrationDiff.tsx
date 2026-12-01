@@ -28,7 +28,7 @@ const ROW_CLASS: Record<PatchRow['kind'], string> = {
   add: 'bg-emerald-950/50 text-emerald-200',
   del: 'bg-red-950/50 text-red-200',
   context: 'text-gray-300',
-  note: 'text-gray-500 italic',
+  note: 'text-fg-subtle italic',
 }
 
 export function IntegrationCommentList({ sprintId, comments, canReview }: { sprintId: number; comments: IntegrationComment[]; canReview: boolean }) {
@@ -37,7 +37,7 @@ export function IntegrationCommentList({ sprintId, comments, canReview }: { spri
   return (
     <ul className="space-y-2">
       {comments.map(comment => (
-        <li key={comment.id} className={`rounded border border-surface-700 bg-surface-800 p-2 font-sans text-sm ${comment.resolved_at ? 'opacity-60' : ''}`}>
+        <li key={comment.id} className={`rounded border border-surface-700 bg-surface-800 p-2 font-sans text-base ${comment.resolved_at ? 'opacity-60' : ''}`}>
           <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
             <span className="font-semibold text-gray-200">{comment.author_name}</span>
             {comment.review_id !== null && <span>{t('integrationReview.comment.inReview', { id: comment.review_id })}</span>}
@@ -75,7 +75,7 @@ export function IntegrationCommentForm({ sprintId, integrationId, path, side, li
       <label className="block text-xs text-gray-400">
         {label}
         <textarea value={body} onChange={event => setBody(event.target.value)} rows={2} maxLength={4000}
-          className="mt-1 w-full rounded border border-surface-700 bg-surface-900 p-2 text-sm text-gray-100" />
+          className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-gray-100" />
       </label>
       <div className="flex items-center gap-2">
         <button type="submit" disabled={add.isPending || !body.trim()} className="btn btn-primary btn-sm flex items-center gap-1.5">
@@ -84,7 +84,7 @@ export function IntegrationCommentForm({ sprintId, integrationId, path, side, li
         </button>
         {onDone && <button type="button" onClick={onDone} className="btn btn-ghost btn-sm">{t('common.cancel')}</button>}
       </div>
-      {add.isError && <p role="alert" className="text-sm text-red-300">{errorDetail(add.error)}</p>}
+      {add.isError && <p role="alert" className="text-base text-red-300">{errorDetail(add.error)}</p>}
     </form>
   )
 }
@@ -100,12 +100,12 @@ function DiffFile({ sprintId, integrationId, file, comments, canReview }: {
     <details open className="rounded border border-surface-700">
       <summary className="cursor-pointer px-2 py-1 text-xs text-gray-300">
         <code>{file.path}</code>{' '}
-        <span className="text-gray-500">{t(`integrationReview.change.${file.change}`, { defaultValue: file.change })} {t('integrationReview.counts', { additions: file.additions, deletions: file.deletions })}</span>
+        <span className="text-fg-subtle">{t(`integrationReview.change.${file.change}`, { defaultValue: file.change })} {t('integrationReview.counts', { additions: file.additions, deletions: file.deletions })}</span>
       </summary>
       {file.omitted ? (
-        <p className="px-2 py-1 text-xs text-gray-500">{t(`integrationReview.omitted.${file.omitted}`, { defaultValue: file.omitted })}</p>
+        <p className="px-2 py-1 text-xs text-fg-subtle">{t(`integrationReview.omitted.${file.omitted}`, { defaultValue: file.omitted })}</p>
       ) : (
-        <table className="w-full font-mono text-[11px]">
+        <table className="w-full font-mono text-xs">
           <tbody>
             {rows.map((row, index) => {
               const where = target(row)
@@ -113,12 +113,12 @@ function DiffFile({ sprintId, integrationId, file, comments, canReview }: {
               const thread = where ? at(where.side, where.line) : []
               return [
                 <tr key={`r${index}`} className={ROW_CLASS[row.kind]}>
-                  <td className="w-10 select-none pr-1 text-right text-gray-600">{row.oldLine ?? ''}</td>
-                  <td className="w-10 select-none pr-1 text-right text-gray-600">{row.newLine ?? ''}</td>
+                  <td className="w-10 select-none pr-1 text-right text-fg-subtle">{row.oldLine ?? ''}</td>
+                  <td className="w-10 select-none pr-1 text-right text-fg-subtle">{row.newLine ?? ''}</td>
                   <td className="w-5">
                     {canReview && where && (
                       <button type="button" onClick={() => setOpen(key)} aria-label={t('integrationReview.comment.add', { path: file.path, line: where.line })}
-                        className="text-gray-500 hover:text-brand-300">
+                        className="text-fg-subtle hover:text-brand-300">
                         <MessageSquarePlus size={11} aria-hidden="true" />
                       </button>
                     )}

@@ -16,7 +16,7 @@ function FindingRow({ finding }: { finding: LoopFinding }) {
     <li className="data-row py-3">
       <article aria-labelledby={headingId} className="space-y-2.5">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 id={headingId} className="min-w-0 text-[13px] font-semibold text-gray-100">
+          <h3 id={headingId} className="min-w-0 text-sm font-semibold text-gray-100">
             <Link to={findingPath(finding.id)} className="rounded-sm hover:text-brand-300 hover:underline">{finding.title}</Link>
           </h3>
           <FindingStatusBadge status={finding.status} />

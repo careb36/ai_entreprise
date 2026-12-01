@@ -21,7 +21,7 @@ export function PendingInvitations({ showEmpty = false }: { showEmpty?: boolean 
   }
   if (mine.isError) {
     return (
-      <div role="alert" className="alert-error text-sm">
+      <div role="alert" className="alert-error text-base">
         {t('invitations.loadError', { message: errorDetail(mine.error) })}
       </div>
     )
@@ -37,7 +37,7 @@ export function PendingInvitations({ showEmpty = false }: { showEmpty?: boolean 
         {invitations.map(invitation => (
           <li key={invitation.id} className="data-row flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[13px] text-gray-100">
+              <p className="text-sm text-gray-100">
                 {t('invitations.summary', {
                   company: invitation.company_name || t('auth.companyPlaceholder', { id: invitation.company_id }),
                   role: t(`members.roles.${invitation.human_role}`),
@@ -64,12 +64,12 @@ export function PendingInvitations({ showEmpty = false }: { showEmpty?: boolean 
       {(respond.isError || respond.data?.status === 'accepted') && (
         <div className="border-t border-surface-700 p-3">
           {respond.isError && (
-            <div role="alert" className="alert-error text-sm">
+            <div role="alert" className="alert-error text-base">
               {t('invitations.respondError', { message: errorDetail(respond.error) })}
             </div>
           )}
           {respond.data?.status === 'accepted' && (
-            <p role="status" className="text-sm text-status-success">{t('invitations.accepted')}</p>
+            <p role="status" className="text-base text-status-success">{t('invitations.accepted')}</p>
           )}
         </div>
       )}

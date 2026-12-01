@@ -15,7 +15,7 @@ type TicketSummary = SupportTicket
 const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const
 
 // A field's label in the bug form: small, never below gray-400 on the dark panel.
-const LABEL = 'mb-1 block text-[11px] font-medium text-gray-400'
+const LABEL = 'mb-1 block text-xs font-medium text-gray-400'
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -261,7 +261,7 @@ export const SupportBot: React.FC = () => {
               )}
               <HeaderIcon size={15} aria-hidden="true" className="shrink-0 text-brand-300" />
               <div className="min-w-0">
-                <h3 className="truncate text-[13px] font-semibold text-gray-100">{headerTitle()}</h3>
+                <h3 className="truncate text-sm font-semibold text-gray-100">{headerTitle()}</h3>
                 <p className="text-meta">{t('support.online')}</p>
               </div>
             </div>
@@ -282,7 +282,7 @@ export const SupportBot: React.FC = () => {
             <div className="flex h-56 flex-col gap-2 overflow-y-auto bg-surface-950/60 p-3">
               {messages.map(m => (
                 <div key={m.id}
-                  className={`max-w-[90%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-[13px] leading-snug ${
+                  className={`max-w-[90%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm leading-snug ${
                     m.role === 'bot'
                       ? 'self-start rounded-tl-none border border-surface-700 bg-surface-800 text-gray-100'
                       : 'self-end rounded-tr-none bg-brand-600 text-white'
@@ -300,7 +300,7 @@ export const SupportBot: React.FC = () => {
                 <textarea ref={textareaRef} value={input} aria-label={t('support.inputLabel')}
                   onChange={handleInputChange} onKeyDown={handleKeyDown}
                   placeholder={t('support.inputPlaceholder')} rows={2}
-                  className="input flex-1 resize-none text-[13px]" />
+                  className="input flex-1 resize-none text-sm" />
                 <button type="button" aria-label={t('support.send')} onClick={handleSend} disabled={isSending || !input.trim()}
                   className="btn-primary self-end px-2.5">
                   <Send size={16} aria-hidden="true" />
@@ -320,20 +320,20 @@ export const SupportBot: React.FC = () => {
                   <span className={LABEL}>{t('support.form.title')} *</span>
                   <input value={title} onChange={e => setTitle(e.target.value)}
                     placeholder={t('support.form.titlePlaceholder')}
-                    className="input text-[13px]" />
+                    className="input text-sm" />
                 </label>
 
                 <label className="block">
                   <span className={LABEL}>{t('support.description')} *</span>
                   <textarea value={description} onChange={e => setDescription(e.target.value)}
                     placeholder={t('support.form.descPlaceholder')} rows={3}
-                    className="input resize-none text-[13px]" />
+                    className="input resize-none text-sm" />
                 </label>
 
                 <label className="block">
                   <span className={LABEL}>{t('support.severity')}</span>
                   <select value={severity} onChange={e => setSeverity(e.target.value as any)}
-                    className="select text-[13px]">
+                    className="select text-sm">
                     <option value="">{t('support.severityNotSure', { defaultValue: 'Not sure' })}</option>
                     {SEVERITIES.map(s => (
                       <option key={s} value={s}>{t(`support.${s}`)}</option>
@@ -345,7 +345,7 @@ export const SupportBot: React.FC = () => {
                   <span className={LABEL}>{t('support.emailToTrack')}</span>
                   <input type="email" value={reporterEmail} onChange={e => setReporterEmail(e.target.value)}
                     placeholder={t('support.emailPlaceholder', { defaultValue: 'you@company.com' })}
-                    className="input text-[13px]" />
+                    className="input text-sm" />
                   <span className="text-meta mt-1 block">{t('support.emailHint')}</span>
                 </label>
               </div>
@@ -392,10 +392,10 @@ export const SupportBot: React.FC = () => {
                   <button type="button" key={tk.ticket_num} onClick={() => loadTicketDetail(tk.ticket_num)}
                     className="data-row-link w-full text-left">
                     <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold text-brand-300">{tk.ticket_num}</span>
+                      <span className="font-mono text-xs font-semibold text-brand-300">{tk.ticket_num}</span>
                       <StatusBadge status={tk.status} />
                     </div>
-                    <p className="truncate text-[13px] text-gray-100">{tk.title}</p>
+                    <p className="truncate text-sm text-gray-100">{tk.title}</p>
                     <p className="text-meta mt-0.5 tabular-nums">
                       {relativeDate(tk.updated_at)}
                     </p>
@@ -416,7 +416,7 @@ export const SupportBot: React.FC = () => {
                   <div className="flex justify-center"><StatusBadge status={selectedTicket.status} /></div>
                   {selectedTicket.status === 'resolved' && selectedTicket.resolution && (
                     <div className="mt-2 rounded-md border border-emerald-800/50 bg-emerald-950/40 p-2 text-left">
-                      <p className="text-[11px] font-medium uppercase tracking-wide text-emerald-300">{t('support.resolution')}</p>
+                      <p className="text-xs font-medium uppercase tracking-wide text-emerald-300">{t('support.resolution')}</p>
                       <p className="mt-0.5 text-xs text-emerald-100">{selectedTicket.resolution}</p>
                     </div>
                   )}
@@ -424,7 +424,7 @@ export const SupportBot: React.FC = () => {
 
                 {/* Ticket info */}
                 <div>
-                  <p className="text-[13px] font-semibold text-gray-100">{selectedTicket.title}</p>
+                  <p className="text-sm font-semibold text-gray-100">{selectedTicket.title}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     {selectedTicket.severity && <span className="chip">{selectedTicket.severity}</span>}
                     {selectedTicket.category && <span className="chip">{selectedTicket.category}</span>}
@@ -441,14 +441,14 @@ export const SupportBot: React.FC = () => {
                 {selectedTicket.agent_reply && (
                   // The agent's reply is a claim: dashed, as the board's reported signals are.
                   <div className="rounded-lg border border-dashed border-surface-700 p-3">
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">{t('support.agentReply', { defaultValue: 'Reply from the Support agent' })}</p>
+                    <p className="text-xs font-medium uppercase tracking-wide text-gray-400">{t('support.agentReply', { defaultValue: 'Reply from the Support agent' })}</p>
                     <p className="mt-0.5 whitespace-pre-wrap text-xs text-gray-200">{selectedTicket.agent_reply}</p>
                   </div>
                 )}
 
                 {/* Timeline */}
                 <div className="space-y-2 border-t border-surface-700 pt-3">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">{t('support.timeline')}</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-gray-400">{t('support.timeline')}</p>
                   <div className="text-meta space-y-1.5">
                     <div className="flex items-start gap-2">
                       <Circle size={10} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-300" />

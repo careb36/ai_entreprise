@@ -52,10 +52,10 @@ export function ActionCard({ companyId, action }: { companyId: number; action: O
   return (
     <section className="card space-y-4 p-4" aria-labelledby={`${formId}-title`}>
       <header className="space-y-1">
-        <h2 id={`${formId}-title`} className="flex items-center gap-2 text-sm font-semibold text-white">
+        <h2 id={`${formId}-title`} className="flex items-center gap-2 text-base font-semibold text-white">
           <ClipboardCheck size={14} aria-hidden="true" />
           {t(`ownerActions.actions.${action.name}.title`)}
-          <span className="text-xs font-normal text-gray-500">{t('ownerActions.issue', { issue: action.issue })}</span>
+          <span className="text-xs font-normal text-fg-subtle">{t('ownerActions.issue', { issue: action.issue })}</span>
         </h2>
         <p className="text-xs text-gray-400">{t(`ownerActions.actions.${action.name}.description`)}</p>
         {!action.available && (
@@ -68,7 +68,7 @@ export function ActionCard({ companyId, action }: { companyId: number; action: O
           <input id={`${formId}-checkout`} className="input w-full" value={form.checkout_name}
             onChange={e => set('checkout_name', e.target.value)} aria-describedby={`${formId}-checkout-hint`}
             pattern={action.params.checkout_name?.pattern} required />
-          <p id={`${formId}-checkout-hint`} className="text-gray-500">{t('ownerActions.form.checkoutHint')}</p>
+          <p id={`${formId}-checkout-hint`} className="text-fg-subtle">{t('ownerActions.form.checkoutHint')}</p>
         </div>
         <label className="space-y-1 text-xs text-gray-300">
           <span>{t('ownerActions.form.scope')}</span>

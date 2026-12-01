@@ -79,7 +79,7 @@ function EventRow({ event, sprintId }: { event: SprintEvent; sprintId: number })
       {payload && (
         <details>
           <summary className="cursor-pointer text-gray-400">{t('sprintEvents.payload')}</summary>
-          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-950 p-2 font-mono text-[11px] text-gray-300">
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-950 p-2 font-mono text-xs text-gray-300">
             {JSON.stringify(payload, null, 2)}
           </pre>
         </details>

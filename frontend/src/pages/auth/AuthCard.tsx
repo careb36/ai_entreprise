@@ -15,7 +15,7 @@ export function AuthCard({ title, children, footer }: {
   return (
     <div className="flex min-h-full justify-center px-4 py-10 sm:items-center sm:py-16">
       <div className="w-full max-w-sm">
-        <p className="mb-5 flex items-center justify-center gap-2 text-[15px] font-semibold tracking-tight text-gray-100">
+        <p className="mb-5 flex items-center justify-center gap-2 text-base font-semibold tracking-tight text-gray-100">
           <img src="/fabrique-icon.svg" alt="" width={28} height={28} className="rounded-md" />
           {t('auth.productName', { defaultValue: 'La Fabrique' })}
         </p>
@@ -23,7 +23,7 @@ export function AuthCard({ title, children, footer }: {
           {title && <h1 className="page-title mb-5">{title}</h1>}
           {children}
         </div>
-        {footer && <p className="mt-4 text-center text-[13px] text-gray-400">{footer}</p>}
+        {footer && <p className="mt-4 text-center text-sm text-gray-400">{footer}</p>}
       </div>
     </div>
   )

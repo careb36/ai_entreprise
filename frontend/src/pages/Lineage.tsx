@@ -41,7 +41,7 @@ export default function Lineage() {
       />
 
       {capabilities && !capabilities.memory_graph && (
-        <p role="status" className="alert-warning items-center py-2.5 text-[13px]">
+        <p role="status" className="alert-warning items-center py-2.5 text-sm">
           <TriangleAlert size={15} aria-hidden="true" className="flex-shrink-0" />
           {t('lineage.unavailable', { defaultValue: 'File lineage needs the knowledge graph, which this deployment does not record.' })}
         </p>
@@ -65,7 +65,7 @@ export default function Lineage() {
           <Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('lineage.loading', { defaultValue: 'Loading decisions…' })}
         </div>
       ) : lineage.isError ? (
-        <div role="alert" className="alert-error items-center text-[13px]">
+        <div role="alert" className="alert-error items-center text-sm">
           <span>{t('lineage.error', { message: errorDetail(lineage.error), defaultValue: 'Could not load the lineage: {{message}}' })}</span>
           <button type="button" onClick={() => lineage.refetch()} className="btn-tool ml-auto">
             <RefreshCw size={13} aria-hidden="true" />{t('common.retry')}
@@ -97,7 +97,7 @@ export default function Lineage() {
                       </span>
                     )}
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-[13px] text-gray-200">
+                  <p className="whitespace-pre-wrap break-words text-sm text-gray-200">
                     {entry.decision || t('lineage.noSummary', { defaultValue: 'No summary recorded.' })}
                   </p>
                 </li>

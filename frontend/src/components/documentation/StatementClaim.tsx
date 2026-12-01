@@ -20,7 +20,7 @@ export function StatementClaim({ statement }: { statement: PersonStatement }) {
         {statement.recorded_at && (
           <time className="tabular-nums" dateTime={statement.recorded_at}>{new Date(statement.recorded_at).toLocaleString()}</time>
         )}
-        <span className="font-mono text-[11px] text-gray-400" title={t('documentation.personSections.digest')}>
+        <span className="font-mono text-xs text-gray-400" title={t('documentation.personSections.digest')}>
           {statement.statement_sha256.slice(0, 12)}
         </span>
       </figcaption>
