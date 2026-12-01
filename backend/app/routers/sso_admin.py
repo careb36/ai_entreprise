@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException
-from models import SsoConnection, SsoGroupMapping, User
+from models import ScimToken, ScimUser, SsoConnection, SsoGroupMapping, User
 from pydantic import Field
 from schemas import RequestModel
 from services.platform import sessions, sso_domains, sso_flow
@@ -239,6 +239,9 @@ async def delete_sso(
     issuer = row.issuer
     # The group pairs go with it (their foreign key cascades on Postgres).
     session.exec(delete(SsoGroupMapping).where(SsoGroupMapping.connection_id == row.id))
+    # So do its SCIM token and Users (issue #717): SCIM stops with it.
+    session.exec(delete(ScimToken).where(ScimToken.connection_id == row.id))
+    session.exec(delete(ScimUser).where(ScimUser.connection_id == row.id))
     session.delete(row)
     sso_domains.drop_all(session, company_id)
     _audit(session, company_id, actor, "sso_connection_deleted", issuer=issuer)

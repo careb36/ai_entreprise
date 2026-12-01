@@ -97,9 +97,8 @@ from models.code_graph import (
 )
 
 # ---------------------------------------------------------------------------
-# Import the SQLModel table models so their metadata is registered before
-# SQLModel.metadata.create_all() is called.  Only the subset actually used by
-# the sprint router / agent worker tests is listed here; adding more is safe.
+# Import the table models so their metadata is registered before create_all();
+# only the subset the tests use is listed here, and adding more is safe.
 # ---------------------------------------------------------------------------
 from models.company import (
     Agent,
@@ -229,8 +228,7 @@ def when_loaded(name, act):
 
 
 # What the process keeps by a row's id (or another key a later test reuses),
-# emptied after every test: the tables ``sqlite_session`` empties, and the
-# in-memory database of a test's own engine, hand out their ids again, so a
+# emptied after every test: emptied tables hand out their ids again, so a
 # later test's task 1 is not this test's. A module never loaded keeps nothing.
 # ``test_process_state.py`` fails on a module-level container of ``services``
 # that is neither here nor in its list of safe ones.
@@ -449,6 +447,8 @@ SQLModel.metadata.create_all(
         SsoFlowState.__table__,
         SsoDomain.__table__,
         SsoDomainCheck.__table__,
+        Company.metadata.tables["scim_tokens"],  # issue #717
+        Company.metadata.tables["scim_users"],
         DocumentationPack.__table__,
         SessionFamily.__table__,
         RefreshToken.__table__,
