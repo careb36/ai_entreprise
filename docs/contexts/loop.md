@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`.
+- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`
 
 ## How it works
 
@@ -302,8 +302,12 @@ instead, stays readable by id, and an Owner may unarchive it.
 - `refuted_undo.py`: without Git, a delivery the Verifier refutes is undone at
   once from the daemon's snapshot (`workspace.undo`, audited as
   `run_delivery_undone`), so the shared folder holds only verified work; a
-  file another task changed since is a conflict that touches nothing. The
-  next attempt is told it starts from the files as they were.
+  file another task changed since is a conflict that touches nothing. A file
+  already back to its bytes from before (QA's acceptance test, which
+  `delivery_checks.guard_test_files` writes back over the delivery's edit
+  before the Verifier refutes it) is no conflict: the daemon lists it as
+  `unchanged` and undoes the rest (issue #774). The next attempt is told it
+  starts from the files as they were.
 - `folder_baseline.py`: without Git, before a delivery's tests run, records
   which tests failed in the folder's latest run for another task whose
   delivery is still there (`test_baseline`), so the Verifier does not blame
@@ -418,6 +422,25 @@ instead, stays readable by id, and an Owner may unarchive it.
   one rework budget per task (`MAX_REWORKS`, or the company's `max_reworks`).
   A task assigned to QA is reviewed by the Architect, so no role reviews its
   own work (`worker/review._reviewer_role`; QA when no Architect is hired).
+- `worker/scope_review` (issue #782, point 2): the changes the task does not
+  ask for, which the Verifier's `out_of_scope` check lists with an id and its
+  hunk, are shown to QA after the observations; QA answers one line per block
+  (`SCOPE S1: ACCEPT — …` or `SCOPE S1: SEND BACK — …`, the words kept in
+  English). An approval that leaves a block undecided is a failed review,
+  retried like an answer without a verdict; an approval that sends one back
+  becomes `NEEDS WORK` with the blocks, their place and QA's reasons, so an
+  unasked change nobody accepted does not ship; a block both accepted and sent
+  back counts as sent back. QA's decisions are its claims, kept in the
+  `reviewed` event's payload (`scope_decisions`, with each block's key), never
+  in the Verifier's check. QA decides every block still open on the task
+  (`pending`), not only the latest attempt's: the latest run's blocks, then
+  each earlier run's while the daemon's diff of the task branch against its
+  base (`workspace.git.diff`, `branch_view.read_reply`) still shows its lines,
+  or cannot say; a block QA accepted in any review (its key) is closed. More
+  open blocks than `SHOWN` hold an approval for a person (area `scope`). The
+  blocks sent back come first in the review text, every place kept within
+  `NOTE_CHARS`, under the cuts the text goes through before the Developer
+  reads it.
 - `worker/review_hold`: whether an approved delivery waits for a person: a high
   risk tier or a protected path, the company's autonomy level, or a delivery
   that wrote no file (nothing the Verifier could check).

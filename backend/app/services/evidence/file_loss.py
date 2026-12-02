@@ -12,14 +12,19 @@ Verifier's body stays under its line limit and neither guard is forgotten
 when the other changes.
 
 It imports only ``tests_removed``, ``file_shrink`` and ``out_of_scope`` and nothing that calls
-the daemon, the loop, the tools or a producer.
+the daemon, the loop, the tools or a producer. ``out_of_scope`` reads the task's
+title and description and the acceptance criteria the task covers
+(``scope_text``), read from the specification row: what the task asks for is
+also what its criteria say.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from models import BacklogItem, Sprint
 from models.agent_run import AgentRun
+from models.specification import Specification
 from sqlmodel import Session
 
 from services.evidence import file_shrink, out_of_scope, tests_removed
@@ -60,7 +65,7 @@ def checks_and_holds(
             if not (isinstance(w, dict) and w.get("path") in shrunk)
         ],
     }
-    unasked = out_of_scope.check(rest, subject)
+    unasked = out_of_scope.check(rest, scope_text(session, run, subject))
 
     checks = [c for c in (lost_tests, shrunk_files, unasked) if c]
     holds: list[tuple[str, str]] = []
@@ -73,4 +78,37 @@ def checks_and_holds(
     return checks, holds
 
 
-__all__ = ["checks_and_holds"]
+def scope_text(session: Session, run: AgentRun, subject: str | None) -> str | None:
+    """The task's subject and the text of the acceptance criteria it covers
+    (each covered criterion's requirement title and description, and its
+    given, when and then). Only the subject without a specification."""
+    ref = run.external_ref or ""
+    prefix = file_shrink.TASK_REF
+    if not ref.startswith(prefix) or not ref[len(prefix) :].isdigit():
+        return subject
+    item = session.get(BacklogItem, int(ref[len(prefix) :]))
+    covers = getattr(item, "covers", None)
+    sprint = session.get(Sprint, item.sprint_id) if item is not None else None
+    spec_id = getattr(sprint, "specification_id", None)
+    spec = session.get(Specification, spec_id) if spec_id else None
+    if not isinstance(covers, list) or not covers or spec is None:
+        return subject
+    wanted = {str(c) for c in covers}
+    parts = [subject or ""]
+    for req in spec.requirements or []:
+        if not isinstance(req, dict):
+            continue
+        criteria = [
+            c
+            for c in req.get("criteria") or []
+            if isinstance(c, dict) and str(c.get("id")) in wanted
+        ]
+        if not criteria:
+            continue
+        parts += [str(req.get("title") or ""), str(req.get("description") or "")]
+        for c in criteria:
+            parts += [str(c.get(k) or "") for k in ("given", "when", "then")]
+    return " ".join(p for p in parts if p) or None
+
+
+__all__ = ["checks_and_holds", "scope_text"]

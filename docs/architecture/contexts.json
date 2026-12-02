@@ -108,6 +108,7 @@
         "doc_snippets",
         "fitness",
         "manifests",
+        "out_of_scope",
         "protected_check",
         "review_changes",
         "risk",
@@ -846,7 +847,8 @@
         "workspace"
       ],
       "test_out_of_scope.py": [
-        "evidence"
+        "evidence",
+        "loop"
       ],
       "test_outbox_replay.py": [
         "integrations"

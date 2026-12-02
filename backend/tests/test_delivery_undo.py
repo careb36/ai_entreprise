@@ -10,6 +10,7 @@ in ``tmp_path``, in a folder that is not a repository and in one that is.
 """
 
 import asyncio
+import hashlib
 import json
 import os
 import subprocess
@@ -140,6 +141,39 @@ def test_a_file_changed_after_the_delivery_is_a_conflict_and_nothing_changes(pro
     with pytest.raises(ReadError) as deleted:
         _undo(project, reply["snapshot"]["id"])
     assert "deleted since the delivery" in deleted.value.message
+
+
+def test_a_file_back_to_its_bytes_from_before_is_already_undone(project):
+    """Issue #774: the acceptance guard writes QA's test back over a refuted
+    delivery's edit of it; that file is no conflict, the rest is undone."""
+    reply = daemon.deliver_files(str(project), FILES)
+    (project / "app.py").write_text("print('old')\n", encoding="utf-8")
+
+    undone = _undo(project, reply["snapshot"]["id"])
+
+    assert undone["restored"] == []
+    assert undone["unchanged"] == [{"path": "app.py"}]
+    assert undone["removed"] == [{"path": "pkg/sub/new.py"}]
+    assert (project / "app.py").read_text() == "print('old')\n"
+    assert not (project / "pkg").exists()
+
+
+def test_a_deleted_file_back_with_its_bytes_from_before_is_already_undone(project):
+    original = (project / "app.py").read_bytes()
+    delete = {
+        "path": "app.py",
+        "delete": True,
+        "sha256_expected": hashlib.sha256(original).hexdigest(),
+    }
+    reply = daemon.deliver_files(str(project), [delete])
+    assert not (project / "app.py").exists()
+    (project / "app.py").write_bytes(original)
+
+    undone = _undo(project, reply["snapshot"]["id"])
+
+    assert undone["unchanged"] == [{"path": "app.py"}]
+    assert undone["restored"] == [] and undone["removed"] == []
+    assert (project / "app.py").read_bytes() == original
 
 
 def test_the_bytes_of_a_file_that_may_hold_secrets_are_never_kept(tmp_path):

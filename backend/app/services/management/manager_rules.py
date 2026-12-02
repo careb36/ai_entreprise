@@ -45,10 +45,22 @@ def _protected(facts: dict[str, Any]) -> str | None:
     return None
 
 
+def _person_only(facts: dict[str, Any]) -> str | None:
+    """A protected path, or changes the task does not ask for held for a
+    person (issue #782): a person decides; no rule accepts them."""
+    why = _protected(facts)
+    if why:
+        return why
+    scope = facts.get("scope_hold")
+    if scope:
+        return f"it holds changes the task does not ask for ({scope}): a person decides"
+    return None
+
+
 def _accept_delivery(facts, policy) -> str | None:
     if facts.get("frozen"):
         return "an operator froze the task"
-    why = _protected(facts)
+    why = _person_only(facts)
     if why:
         return why
     if not facts.get("human_led_hold"):
@@ -219,7 +231,7 @@ def _approve_architecture(facts, policy) -> str | None:
 def _accept_high_risk(facts, policy) -> str | None:
     if facts.get("frozen"):
         return "an operator froze the task"
-    why = _protected(facts)
+    why = _person_only(facts)
     if why:
         return why
     if facts.get("verdict") != "verified":

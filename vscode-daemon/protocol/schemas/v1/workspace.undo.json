@@ -44,6 +44,21 @@
           "items": {
             "type": "string"
           }
+        },
+        "unchanged": {
+          "type": "array",
+          "description": "Files that already held their bytes from before the delivery: nothing to put back (issue #774). An older daemon sends none.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
         }
       },
       "required": [

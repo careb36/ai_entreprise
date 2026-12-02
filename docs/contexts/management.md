@@ -40,6 +40,10 @@ a person decides.
   the agent stops applying it until a Manager saves the policy again.
 - A delivery that touches a protected path, for a company that hosts the
   factory, is never accepted by the agent, whatever its tier.
+- A delivery held for changes the task does not ask for (area `scope`: a
+  large unrelated deletion, or more such changes than QA decides one by one,
+  issue #782) is never accepted by a rule either: `scope_hold` in the facts,
+  from the Verifier's `out_of_scope` check or the review's hold note.
 - The self-improvement cycle's merge and resume are a signed-in Owner's only;
   every step fails closed.
 - Suggestions from the Reviewer, Support and intake agents never move the
