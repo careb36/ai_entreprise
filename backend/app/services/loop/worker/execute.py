@@ -154,12 +154,9 @@ def _developer_prompt(
             ),
             3,
         ),
-        # The files around the task's modules and earlier writes (#438); empty without seeds.
-        Section(
-            "related_code",
-            related.related_code_section(item, agent, company_id, engine=engine),
-            3,
-        ),
+        # The files around the task's modules, earlier writes and named paths
+        # (#438), with why it is there or not; empty without seeds.
+        related.section(item, agent, company_id, engine=engine),
     ]
     # The project wiki's pages for this task (claims, #445), before the vector
     # memory, which is only fetched when no page applies.

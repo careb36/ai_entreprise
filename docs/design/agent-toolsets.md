@@ -158,7 +158,9 @@ What stays with the role, and is not a matter of tools:
    checks a call before writing it instead of guessing.
    *Built* (`feat/navigation-and-lint-tools`): `services/tools/workspace_navigation.py`,
    through an optional `lookup` field on `workspace.related` (PROTOCOL.md
-   §5.7), offered when every daemon announces it.
+   §5.7), offered when every daemon announces it. With them since #438,
+   `workspace__related`: what a file or folder uses and what uses it, one or
+   two hops, tests marked ([`code-graph-context.md`](code-graph-context.md)).
 7. **Lint on demand.** The lint after an edit (`edit_lint`) runs only on the
    edited file. Offer `workspace__lint` (the stack profile's lint and type
    check, narrowed to given paths, in the sandbox) to every turn with X.

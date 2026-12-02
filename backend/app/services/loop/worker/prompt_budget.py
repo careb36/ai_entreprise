@@ -72,11 +72,17 @@ OFF_SETTING = "PROMPT_SECTIONS_OFF"
 
 @dataclass(frozen=True)
 class Section:
-    """One part of the prompt. ``priority`` 0 is required; a higher number is cut sooner."""
+    """One part of the prompt. ``priority`` 0 is required; a higher number is cut sooner.
+
+    ``outcome``, when the section's builder gives one, is why it holds what it
+    holds or is empty (the related code's, #438); ``fit`` keeps it on the
+    measure under ``section_outcomes``, empty or not, apart from what the
+    budget or ``PROMPT_SECTIONS_OFF`` did to the section."""
 
     name: str
     text: str
     priority: int = REQUIRED
+    outcome: dict[str, Any] | None = None
 
 
 def estimate_tokens(text: str) -> int:
@@ -216,4 +222,7 @@ def fit(
         "off": sorted(off),
         "off_dropped": dropped,
     }
+    outcomes = {s.name: s.outcome for s in sections if s.outcome is not None}
+    if outcomes:
+        measure["section_outcomes"] = outcomes
     return text, measure

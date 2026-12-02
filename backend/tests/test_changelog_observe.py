@@ -154,7 +154,7 @@ def test_the_developer_prompt_carries_it_and_it_can_be_turned_off(monkeypatch):
     for name in ("repository_section",):
         monkeypatch.setattr(worker_execute.developer_tools, name, lambda *a, **k: "")
     monkeypatch.setattr(
-        worker_execute.related, "related_code_section", lambda *a, **k: ""
+        worker_execute.related, "related_code", lambda *a, **k: ("", None)
     )
     monkeypatch.setattr(
         worker_execute.sprint_notes, "board_section", lambda *a, **k: ""

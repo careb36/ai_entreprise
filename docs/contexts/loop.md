@@ -246,10 +246,13 @@ instead, stays readable by id, and an Owner may unarchive it.
   `PROMPT_BUDGET` whole sections go, least important first, named under
   `## Left out of this prompt`; priority 0 (format, task, brief, review
   feedback) is never cut. The measure goes on the run's evidence as an
-  observation of the backend's own.
-- `worker/related`: the seeds of the `## Related code` section (the approved
-  architecture's modules for the task's requirements, files earlier runs
-  wrote).
+  observation of the backend's own; a section that gives an outcome (the
+  related code's) has it under `section_outcomes`, apart from the cut.
+- `worker/related`: the seeds of the `## Related code` section, by origin
+  (the approved architecture's modules for the task's requirements, files
+  earlier runs wrote, paths the task's text names: `task_paths`, which the
+  sprint board's notes share), and `section`, the prompt section with its
+  outcome ([design](../design/code-graph-context.md)).
 - `worker/wiki_section`: the company's wiki pages in force for the task.
 - `worker/sprint_notes`: writes a delivery's `NOTE … END` blocks to the sprint
   board and puts the relevant notes in the prompt.
