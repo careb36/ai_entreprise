@@ -16,6 +16,12 @@ decision of 2026-11-19: DOCX with python-docx, PDF with WeasyPrint as PDF/A-3b
   compile time and every identifier to the content, so an export of one pack
   in one status gives the same sha256, and the export's manifest
   (``pack_manifest.build_export``) can be checked against a file found later.
+- **An organisation's template** (``doc_template``, the version in force from
+  ``template_store``) changes presentation only: the cover's organisation, a
+  reference per document, page size and margins, font, colours, header and
+  footer, and the documents' order. It reaches no document's text. The cover
+  and the export's manifest name its version and sha256; without one the
+  export is the same bytes as before templates existed.
 - **Optional renderers degrade.** Each renderer's library is imported only
   when an export is asked for. A library or native library that is missing
   (WeasyPrint without Pango, for instance) makes that one format
@@ -31,7 +37,7 @@ from typing import Any
 
 from models import DocumentationPack
 
-from services.planning.project_docs import export_markdown, texts
+from services.planning.project_docs import doc_template, export_markdown, texts
 from services.planning.project_docs import pack_manifest as manifests
 from services.planning.project_docs.pack import file_name
 
@@ -53,6 +59,7 @@ LABELS: dict[str, dict[str, str]] = {
         "compiled_at": "Compiled at (UTC)",
         "inputs_sha256": "Inputs digest (sha256)",
         "manifest_sha256": "Pack manifest digest (sha256)",
+        "template": "Organisation template (version, sha256)",
         "contents": "Contents",
         "note": "Exported by La Fabrique from the stored pack: the same documents, "
         "citations, claim marks and person sections as the Markdown in the "
@@ -70,6 +77,7 @@ LABELS: dict[str, dict[str, str]] = {
         "compiled_at": "Compilado el (UTC)",
         "inputs_sha256": "Resumen de las entradas (sha256)",
         "manifest_sha256": "Resumen del manifiesto del paquete (sha256)",
+        "template": "Plantilla de la organización (versión, sha256)",
         "contents": "Contenido",
         "note": "Exportado por La Fabrique desde el paquete guardado: los mismos "
         "documentos, citas, marcas de afirmación y secciones para una persona "
@@ -99,6 +107,13 @@ class Document:
     key: str
     title: str
     blocks: list[export_markdown.Block]
+    # From the organisation's template, filled in. The header and footer are
+    # the runs between page numbers (``doc_template.page_parts``), split
+    # before filling so no filled value becomes a page field. Empty without
+    # a template.
+    reference: str = ""
+    header: tuple[str, ...] = ()
+    footer: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -115,6 +130,10 @@ class Source:
     mermaid_label: str
     documents: list[Document]
     identifier: str
+    # The organisation's template, normalised (``doc_template.normalize``),
+    # and its version; None without one.
+    template: dict[str, Any] | None = None
+    template_version: int | None = None
 
 
 @dataclass(frozen=True)
@@ -126,27 +145,90 @@ class Export:
     sha256: str
     renderer: str
     conformance: list[str]
+    # The template drawn with, and the template fields this format leaves out.
+    template: Template | None = None
+    not_applied: list[str] | None = None
 
 
 def labels(lang: str) -> dict[str, str]:
     return LABELS[texts.language(lang)]
 
 
-def export_file_name(pack: DocumentationPack, fmt: str) -> str:
-    return f"documentation-pack-{pack.id}-v{pack.version}.{fmt}"
+def export_file_name(
+    pack: DocumentationPack, fmt: str, template: Template | None = None
+) -> str:
+    """The file's name; with a template, its version too (``-t<n>``), so two
+    exports of one pack in different templates never share a name."""
+    suffix = f"-t{template.version}" if template is not None else ""
+    return f"documentation-pack-{pack.id}-v{pack.version}{suffix}.{fmt}"
 
 
-def source_of(pack: DocumentationPack) -> Source:
-    """The stored pack as a renderer reads it: parsed documents and the cover."""
+@dataclass(frozen=True)
+class Template:
+    """The template an export is drawn with: what ``template_store`` holds."""
+
+    version: int
+    template: dict[str, Any]
+    sha256: str
+    # The ``{project}`` value the version recorded when it was set: an export
+    # depends on no company field that can change after it (issue #694).
+    project: str = ""
+
+
+def _documents(
+    pack: DocumentationPack,
+    template: Template | None,
+    compiled: str,
+) -> list[Document]:
+    stored = [d for d in pack.documents or [] if isinstance(d, dict)]
+    if template is None:
+        return [
+            Document(
+                str(d.get("key")),
+                str(d.get("title") or file_name(str(d.get("key")))),
+                export_markdown.parse(str(d.get("markdown") or "")),
+            )
+            for d in stored
+        ]
+    t = template.template
+    by_key = {str(d.get("key")): d for d in stored}
+    keys = doc_template.ordered(list(by_key), t["document_order"])
+    out = []
+    for index, key in enumerate(keys, start=1):
+        doc = by_key[key]
+        title = str(doc.get("title") or file_name(key))
+        ref = doc_template.reference(t["reference_scheme"], index, key, pack.version)
+        values = {
+            "organisation": t["organisation"],
+            "project": template.project,
+            "document": title,
+            "reference": ref,
+            "version": str(pack.version),
+            "date": compiled[:10],
+        }
+        out.append(
+            Document(
+                key,
+                title,
+                export_markdown.parse(str(doc.get("markdown") or "")),
+                reference=ref,
+                header=doc_template.page_parts(t["header"], values),
+                footer=doc_template.page_parts(t["footer"], values),
+            )
+        )
+    return out
+
+
+def source_of(pack: DocumentationPack, template: Template | None = None) -> Source:
+    """The stored pack as a renderer reads it: parsed documents and the cover.
+
+    *template* changes presentation only. The export is a function of the
+    pack and the template version alone, both immutable once stored.
+    """
     lang = texts.language(pack.language)
     tr = labels(lang)
-    documents = []
-    for doc in pack.documents or []:
-        key = str(doc.get("key"))
-        title = str(doc.get("title") or file_name(key))
-        markdown = str(doc.get("markdown") or "")
-        documents.append(Document(key, title, export_markdown.parse(markdown)))
     built = manifests.build(pack)
+    documents = _documents(pack, template, built["compiled_at"])
     manifest_sha256 = manifests.digest(built)
     status = str(pack.status or "draft")
     cover = [
@@ -157,20 +239,26 @@ def source_of(pack: DocumentationPack) -> Source:
         (tr["inputs_sha256"], str(pack.inputs_sha256 or "")),
         (tr["manifest_sha256"], manifest_sha256),
     ]
+    seed = f"{manifest_sha256}:{status}"
+    if template is not None:
+        cover.append((tr["template"], f"{template.version} · {template.sha256}"))
+        seed = f"{seed}:{template.sha256}"
     return Source(
         language=lang,
         title=f"{tr['cover_title']} {pack.version}",
         compiled_at=built["compiled_at"],
         cover=cover,
         contents_heading=tr["contents"],
-        contents=[d.title for d in documents],
+        contents=[
+            f"{d.reference} · {d.title}" if d.reference else d.title for d in documents
+        ],
         note=tr["note"],
         mermaid_label=tr["mermaid"],
         documents=documents,
         # The file identifier: from the content, never random.
-        identifier=hashlib.sha256(f"{manifest_sha256}:{status}".encode()).hexdigest()[
-            :32
-        ],
+        identifier=hashlib.sha256(seed.encode()).hexdigest()[:32],
+        template=template.template if template else None,
+        template_version=template.version if template else None,
     )
 
 
@@ -185,7 +273,11 @@ def availability() -> dict[str, dict[str, Any]]:
     return out
 
 
-def export(pack: DocumentationPack, fmt: str) -> Export:
+def export(
+    pack: DocumentationPack,
+    fmt: str,
+    template: Template | None = None,
+) -> Export:
     """Render *pack* as *fmt*; ``ExportUnavailable`` when its renderer is missing."""
     from services.planning.project_docs import export_docx, export_pdf
 
@@ -195,13 +287,15 @@ def export(pack: DocumentationPack, fmt: str) -> Export:
     reason = module.unavailable_reason()
     if reason is not None:
         raise ExportUnavailable(fmt, reason)
-    data = module.render(source_of(pack))
+    data = module.render(source_of(pack, template))
     return Export(
         format=fmt,
         data=data,
-        file_name=export_file_name(pack, fmt),
+        file_name=export_file_name(pack, fmt, template),
         media_type=MEDIA_TYPES[fmt],
         sha256=hashlib.sha256(data).hexdigest(),
         renderer=module.renderer_name(),
         conformance=list(CONFORMANCE[fmt]),
+        template=template,
+        not_applied=list(module.TEMPLATE_NOT_APPLIED) if template else None,
     )

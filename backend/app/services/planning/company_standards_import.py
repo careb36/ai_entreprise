@@ -19,6 +19,11 @@
 6. **The draft.** Stored by ``platform.company_standards_setting``; nothing in
    force changes.
 
+``draft_from_bytes`` runs steps 3 to 6 for bytes the platform wrote rather
+than read (the ScrumMaster's proposal, the every-delivery migration:
+``contracts.company_standards_drafts``) at the same default-branch head, so
+such a draft has hashed guards and a dry run like any import.
+
 No daemon: ``ImportUnavailable`` (a 409), and no draft is created.
 """
 
@@ -166,13 +171,7 @@ async def import_draft(
     proposed_by: str | None = None,
 ):
     """Read, hash, validate, dry-run and store a draft (module docstring)."""
-    root = sandbox.project_path(session, company.id)
-    if not root:
-        raise ImportUnavailable(409, "The company has no project folder to read")
-    base = getattr(company, "git_base_branch", None) or ""
-    first = await _ask(
-        nats_client, {"workspace_root": root, "base": base, "paths": [schema.PATH]}
-    )
+    root, first = await _head(session, nats_client, company, [schema.PATH])
     commit = first["commit"]
     entry = (first.get("files") or [{}])[0]
     raw = _bytes(entry)
@@ -181,6 +180,91 @@ async def import_draft(
             409,
             f"{schema.PATH} is {entry.get('status') or 'missing'} at the head of the default branch ({commit[:12]})",
         )
+    fields = await _read_at(nats_client, root, commit, raw)
+    fields["sandbox_seen"] = fields["sandbox_seen"] or str(
+        first.get("sandbox_required") or ""
+    )
+    return setting.create_draft(
+        session,
+        company.id,
+        raw=raw,
+        source_commit=commit,
+        source_base=first.get("base"),
+        **fields,
+        by=by,
+        user_id=user_id,
+        proposed_by=proposed_by,
+    )
+
+
+async def present_at_head(
+    session: Session, nats_client: Any, company: Any, paths: list[str]
+) -> list[str]:
+    """Which of *paths* are regular files at the default branch's head."""
+    _root, reply = await _head(session, nats_client, company, paths)
+    return [
+        str(f.get("path"))
+        for f in reply.get("files") or []
+        if isinstance(f, dict) and f.get("status") == "present"
+    ]
+
+
+async def draft_from_bytes(
+    session: Session,
+    nats_client: Any,
+    company: Any,
+    raw: bytes,
+    *,
+    origin: str,
+    by: str,
+    source_path: str,
+    origin_evidence: dict[str, Any] | None = None,
+    origin_claim: str | None = None,
+):
+    """A draft whose bytes the platform wrote (an agent's proposal, the
+    every-delivery migration), read exactly like an import at the default
+    branch's head: its guards and baselines hashed here, its dry run on that
+    tree. Never activates anything."""
+    root, first = await _head(session, nats_client, company, [schema.PATH])
+    commit = first["commit"]
+    fields = await _read_at(nats_client, root, commit, raw)
+    fields["sandbox_seen"] = fields["sandbox_seen"] or str(
+        first.get("sandbox_required") or ""
+    )
+    return setting.create_draft(
+        session,
+        company.id,
+        raw=raw,
+        source_commit=commit,
+        source_base=first.get("base"),
+        **fields,
+        by=by,
+        user_id=None,
+        origin=origin,
+        source_path=source_path,
+        origin_evidence=origin_evidence,
+        origin_claim=origin_claim,
+    )
+
+
+async def _head(session: Session, nats_client: Any, company: Any, paths: list[str]):
+    """The project folder and the daemon's reply for *paths* at the head of
+    the default branch."""
+    root = sandbox.project_path(session, company.id)
+    if not root:
+        raise ImportUnavailable(409, "The company has no project folder to read")
+    base = getattr(company, "git_base_branch", None) or ""
+    reply = await _ask(
+        nats_client, {"workspace_root": root, "base": base, "paths": paths}
+    )
+    return root, reply
+
+
+async def _read_at(
+    nats_client: Any, root: str, commit: str, raw: bytes
+) -> dict[str, Any]:
+    """Steps 3 to 5 for *raw* at *commit*: parse, read and hash the guards
+    and baselines, dry-run; the fields of a draft."""
     parsed = schema.parse(raw)
     standards = parsed.standards
     specs = schema.guard_specs(standards)
@@ -219,21 +303,11 @@ async def import_draft(
     summary["tree_truncated"] = (
         bool(second.get("tree_truncated")) or len(targets) > DRY_RUN_MAX_FILES
     )
-    return setting.create_draft(
-        session,
-        company.id,
-        raw=raw,
-        source_commit=commit,
-        source_base=first.get("base"),
-        parsed=parsed.as_dict(),
-        guard_hashes=hashes,
-        baselines=baselines,
-        import_refusals=refusals,
-        dry_run=summary,
-        sandbox_seen=str(
-            second.get("sandbox_required") or first.get("sandbox_required") or ""
-        ),
-        by=by,
-        user_id=user_id,
-        proposed_by=proposed_by,
-    )
+    return {
+        "parsed": parsed.as_dict(),
+        "guard_hashes": hashes,
+        "baselines": baselines,
+        "import_refusals": refusals,
+        "dry_run": summary,
+        "sandbox_seen": str(second.get("sandbox_required") or ""),
+    }

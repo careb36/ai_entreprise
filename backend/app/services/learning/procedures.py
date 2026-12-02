@@ -21,7 +21,7 @@ from models import BacklogItem, Procedure, Sprint
 from models.procedure import ALL_ROLES
 from sqlmodel import Session, select
 
-from services.tasks import progress_snapshot, task_projection
+from services.tasks import progress_snapshot, standard_findings, task_projection
 
 BASELINE_SPRINTS = 2
 MEASURE_AFTER_SPRINTS = 2
@@ -29,6 +29,14 @@ MEASURE_AFTER_SPRINTS = 2
 REWORK_TOLERANCE = 0.25  # extra rework requests per task
 BLOCKED_TOLERANCE = 0.10  # extra share of blocked tasks
 GAP_TOLERANCE = 0.10  # extra share of tasks claimed done and not verified
+# A company standards version (issue #700, decision 2) is flagged, never
+# reverted alone, when the blocked share passes BLOCKED_TOLERANCE or the
+# share of its deliveries whose check was ``unverifiable`` passes this
+# tolerance (a company may set its own within the range), judged only over
+# at least STANDARDS_MIN_DELIVERIES deliveries. Rework never flags it.
+STANDARDS_UNVERIFIABLE_TOLERANCE = 0.20
+STANDARDS_TOLERANCE_RANGE = (0.05, 0.50)
+STANDARDS_MIN_DELIVERIES = 20
 MAX_PROPOSALS = 2
 TITLE_LIMIT = 120
 BODY_LIMIT = 2000
@@ -72,12 +80,22 @@ def board_metrics(session: Session, sprint_ids: list[int]) -> dict[str, Any]:
         if item.status == "blocked" and not records[item.id].awaits_risk_acceptance()
     )
     gap = progress_snapshot.claim_gap(session, sprint_ids)["gap"]
+    # Company standard findings per delivery (issue #700, decision 10): shown
+    # beside rework, never folded into it and never a reason to revert.
+    sprint = session.get(Sprint, sprint_ids[0]) if sprint_ids else None
+    findings = (
+        standard_findings.summary(session, sprint.company_id, sprint_ids)
+        if sprint is not None
+        else {"per_delivery": 0.0, "deliveries": 0}
+    )
     return {
         "sprints": len(sprint_ids),
         "tasks": tasks,
         "rework_per_task": round(rework / tasks, 3) if tasks else 0.0,
         "blocked_rate": round(blocked / tasks, 3) if tasks else 0.0,
         "claim_gap_rate": round(gap / tasks, 3) if tasks else 0.0,
+        "standard_findings_per_delivery": findings["per_delivery"],
+        "deliveries": findings["deliveries"],
     }
 
 
@@ -313,6 +331,12 @@ def _numbers(procedure: Procedure) -> str:
         numbers += (
             f", claimed but not verified {baseline['claim_gap_rate']} → "
             f"{outcome.get('claim_gap_rate', 0)}"
+        )
+    if "standard_findings_per_delivery" in baseline:
+        numbers += (
+            f", standard findings per delivery "
+            f"{baseline['standard_findings_per_delivery']} → "
+            f"{outcome.get('standard_findings_per_delivery', 0)}"
         )
     return numbers
 

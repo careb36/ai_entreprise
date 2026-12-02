@@ -8,6 +8,13 @@ the header row of every table repeats across pages; the document language is
 set on the defaults so a screen reader and the spelling checker read Spanish
 as Spanish.
 
+With an organisation's template (``doc_template``) the page size and margins,
+the body font and its size, the colour of the title, headings and table
+header rows, and the organisation's name on the cover follow it; each
+document is a section of its own whose page header and footer carry the
+template's text, ``{page}`` as Word's PAGE field. Every template field
+applies to DOCX (``TEMPLATE_NOT_APPLIED`` is empty).
+
 The bytes are reproducible: the core properties carry the pack's compile time,
 and the zip is rewritten with one fixed timestamp per entry (python-docx
 stamps each entry with the time of writing).
@@ -23,9 +30,12 @@ import zipfile
 from datetime import UTC, datetime
 from typing import Any
 
+from services.planning.project_docs import doc_template
 from services.planning.project_docs import export_markdown as md
 
 RENDERER = "python-docx"
+TEMPLATE_NOT_APPLIED: tuple[str, ...] = ()
+HEADING_STYLES = ("Title", "Heading 1", "Heading 2", "Heading 3")
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 LIST_STYLES = {False: "List Bullet", True: "List Number"}
 WORD_LANGUAGES = {"en": "en-GB", "es": "es-ES"}
@@ -97,13 +107,26 @@ def _repeat_header(row: Any) -> None:
     row._tr.get_or_add_trPr().append(header)
 
 
-def _table(document: Any, table: md.Table) -> None:
+def _shade(cell: Any, fill: str) -> None:
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    shading = OxmlElement("w:shd")
+    shading.set(qn("w:val"), "clear")
+    shading.set(qn("w:color"), "auto")
+    shading.set(qn("w:fill"), fill.lstrip("#"))
+    cell._tc.get_or_add_tcPr().append(shading)
+
+
+def _table(document: Any, table: md.Table, header_fill: str | None = None) -> None:
     grid = document.add_table(rows=1 + len(table.rows), cols=len(table.header))
     grid.style = "Table Grid"
     for row_index, cells in enumerate([table.header, *table.rows]):
         row = grid.rows[row_index]
         for cell, inlines in zip(row.cells, cells, strict=True):
             _runs(cell.paragraphs[0], inlines, bold=row_index == 0)
+            if row_index == 0 and header_fill:
+                _shade(cell, header_fill)
     _repeat_header(grid.rows[0])
 
 
@@ -129,6 +152,7 @@ def _blocks(
     mermaid_label: str,
     first_heading_breaks: bool,
     quoted: bool = False,
+    header_fill: str | None = None,
 ) -> None:
     for index, block in enumerate(blocks):
         if isinstance(block, md.Heading):
@@ -142,9 +166,16 @@ def _blocks(
         elif isinstance(block, md.ListBlock):
             _list(document, block)
         elif isinstance(block, md.Table):
-            _table(document, block)
+            _table(document, block, header_fill)
         elif isinstance(block, md.Quote):
-            _blocks(document, block.blocks, mermaid_label, False, quoted=True)
+            _blocks(
+                document,
+                block.blocks,
+                mermaid_label,
+                False,
+                quoted=True,
+                header_fill=header_fill,
+            )
         elif isinstance(block, md.Code):
             _code(document, block, mermaid_label)
 
@@ -189,13 +220,73 @@ def _fixed_zip(data: bytes) -> bytes:
     return out.getvalue()
 
 
+def _look(document: Any, template: dict[str, Any]) -> None:
+    """Page, font and colours from the organisation's template."""
+    from docx.shared import Mm, Pt, RGBColor
+
+    section = document.sections[0]
+    width, height = doc_template.PAGE_SIZES[template["page_size"]]
+    section.page_width, section.page_height = Mm(width), Mm(height)
+    margins = template["margins_mm"]
+    section.top_margin = Mm(margins["top"])
+    section.right_margin = Mm(margins["right"])
+    section.bottom_margin = Mm(margins["bottom"])
+    section.left_margin = Mm(margins["left"])
+    styles = document.styles
+    styles["Normal"].font.name = template["font_family"]
+    styles["Normal"].font.size = Pt(template["font_size_pt"])
+    colour = RGBColor.from_string(template["heading_colour"].lstrip("#"))
+    for name in HEADING_STYLES:
+        styles[name].font.name = template["font_family"]
+        styles[name].font.color.rgb = colour
+
+
+def _page_text(paragraph: Any, parts: tuple[str, ...]) -> None:
+    """*parts* as runs with Word's PAGE field between each two.
+
+    The parts come split already (``doc_template.page_parts``): the text in
+    them is never searched for a placeholder again.
+    """
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    for index, part in enumerate(parts):
+        if index:
+            field = OxmlElement("w:fldSimple")
+            field.set(qn("w:instr"), "PAGE")
+            run = OxmlElement("w:r")
+            shown = OxmlElement("w:t")
+            shown.text = "1"
+            run.append(shown)
+            field.append(run)
+            paragraph._p.append(field)
+        if part:
+            paragraph.add_run(_text(part))
+
+
+def _document_section(document: Any, doc: Any) -> None:
+    """A new page and section for *doc*, with the template's header and footer."""
+    from docx.enum.section import WD_SECTION
+
+    section = document.add_section(WD_SECTION.NEW_PAGE)
+    for part, text in ((section.header, doc.header), (section.footer, doc.footer)):
+        part.is_linked_to_previous = False
+        _page_text(part.paragraphs[0], text)
+
+
 def render(source: Any) -> bytes:
     """The pack (``export.Source``) as DOCX bytes."""
     from docx import Document
 
+    template = source.template
     document = Document()
     _styles(document, source.language)
+    if template:
+        _look(document, template)
     _core(document, source)
+    if template:
+        organisation = document.add_paragraph(style="Subtitle")
+        organisation.add_run(_text(template["organisation"]))
     document.add_paragraph(_text(source.title), style="Title")
     for label, value in source.cover:
         paragraph = document.add_paragraph()
@@ -206,7 +297,19 @@ def render(source: Any) -> bytes:
     for title in source.contents:
         document.add_paragraph(_text(title), style="List Bullet")
     for doc in source.documents:
-        _blocks(document, doc.blocks, source.mermaid_label, first_heading_breaks=True)
+        if template:
+            _document_section(document, doc)
+            _blocks(
+                document,
+                doc.blocks,
+                source.mermaid_label,
+                first_heading_breaks=False,
+                header_fill=template["table_header_colour"],
+            )
+        else:
+            _blocks(
+                document, doc.blocks, source.mermaid_label, first_heading_breaks=True
+            )
     buffer = io.BytesIO()
     document.save(buffer)
     return _fixed_zip(buffer.getvalue())

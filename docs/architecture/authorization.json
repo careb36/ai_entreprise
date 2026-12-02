@@ -287,6 +287,9 @@
     "GET /v1/companies/{company_id}/documentation/person-sections/{section}/history": {
       "access": "Viewer"
     },
+    "GET /v1/companies/{company_id}/documentation/template": {
+      "access": "Viewer"
+    },
     "GET /v1/companies/{company_id}/export": {
       "access": "Owner"
     },
@@ -877,6 +880,9 @@
     "POST /v1/companies/{company_id}/standards/deactivate": {
       "access": "Owner"
     },
+    "POST /v1/companies/{company_id}/standards/every_delivery/migrate": {
+      "access": "Manager"
+    },
     "POST /v1/companies/{company_id}/standards/exceptions": {
       "access": "Owner",
       "body": {
@@ -1191,6 +1197,12 @@
     "PUT /v1/companies/{company_id}/documentation/person-sections/{section}": {
       "access": "Manager"
     },
+    "PUT /v1/companies/{company_id}/documentation/template": {
+      "access": "Owner",
+      "body": {
+        "template": null
+      }
+    },
     "PUT /v1/companies/{company_id}/forge_policy": {
       "access": "Owner",
       "body": {
@@ -1225,6 +1237,12 @@
       "access": "Owner",
       "body": {
         "limits": null
+      }
+    },
+    "PUT /v1/companies/{company_id}/standards/tolerance": {
+      "access": "Owner",
+      "body": {
+        "unverifiable_tolerance": null
       }
     },
     "PUT /v1/companies/{company_id}/run_window": {

@@ -5,14 +5,14 @@ import { ChevronRight, FileSearch, ListFilter, RefreshCw, X } from 'lucide-react
 import { useAgentRuns } from '../hooks/useQueries'
 import { useAppStore } from '../store/useAppStore'
 import { Verdict, VERDICT_PRESENTATION } from '../components/Verdict'
-import { EmptyState, PageHeader, Panel, SegmentedFilter, Toolbar, type SegmentedOption } from '../components/ui'
+import { DateInput, EmptyState, PageHeader, Panel, SegmentedFilter, Toolbar, type SegmentedOption } from '../components/ui'
 import type { AgentRunListItem, AgentRunStatus } from '../services/api'
 
 const STATUSES = Object.keys(VERDICT_PRESENTATION) as AgentRunStatus[]
 
 /** One run: the Verifier's verdict first (what was observed), then what the producer submitted. */
 function RunRow({ run }: { run: AgentRunListItem }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   return (
     <li>
       <Link to={`/evidence/${run.id}`} className="data-row-link group flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
@@ -20,23 +20,22 @@ function RunRow({ run }: { run: AgentRunListItem }) {
           <Verdict status={run.status} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-mono text-sm text-gray-100">{run.external_ref}</p>
+          <p className="truncate font-mono text-sm text-fg">{run.external_ref}</p>
           <p className="text-meta mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="chip">{run.producer}</span>
             {run.agent_role && <span>{run.agent_role}</span>}
-            <span className="tabular-nums">{t('evidence.ingestedAt')}: {new Date(run.ingested_at).toLocaleString()}</span>
+            <span className="tabular-nums">{t('evidence.ingestedAt')}: {new Date(run.ingested_at).toLocaleString(i18n.language)}</span>
           </p>
           {run.latest_approval && (
-            <p className="mt-1 text-xs text-gray-300">
+            <p className="mt-1 text-xs text-fg-muted">
               {t('evidence.latestApproval')}: {t(`evidence.approval.${run.latest_approval.decision}`)}
               {' · '}{run.latest_approval.approver_name}
               {run.latest_approval.feedback ? ` — ${run.latest_approval.feedback}` : ''}
             </p>
           )}
         </div>
-        <span className="hidden flex-shrink-0 items-center gap-0.5 text-xs font-medium text-brand-300 group-hover:text-brand-200 sm:inline-flex">
-          {t('evidence.viewDetails')}<ChevronRight size={13} aria-hidden="true" />
-        </span>
+        {/* The whole row is the link: a chevron says so, without repeating "View evidence" on every row. */}
+        <ChevronRight size={16} aria-hidden="true" className="hidden flex-shrink-0 text-fg-subtle group-hover:text-accent sm:block" />
       </Link>
     </li>
   )
@@ -111,7 +110,7 @@ function EvidenceRuns({ companyId }: { companyId: number }) {
             testIdPrefix="summary"
             onChange={value => setStatus(value === 'all' || value === status ? '' : value)} />
         )}
-        <label className="flex items-center gap-1.5 text-xs text-gray-400">
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           <ListFilter size={13} aria-hidden="true" />
           <span className="sr-only">{t('evidence.producer')}</span>
           <select className="select control-sm w-auto pr-7" value={producer} onChange={event => setProducer(event.target.value)}>
@@ -119,20 +118,20 @@ function EvidenceRuns({ companyId }: { companyId: number }) {
             {producers.map(value => <option key={value} value={value}>{value}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-gray-400">
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           {t('evidence.ingestedAfter')}
-          <input className="input control-sm w-[7.75rem]" type="date" value={from} onChange={event => setFrom(event.target.value)} />
+          <DateInput size="sm" className="w-36" value={from} onChange={setFrom} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-gray-400">
+        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           {t('evidence.ingestedBefore')}
-          <input className="input control-sm w-[7.75rem]" type="date" value={until} onChange={event => setUntil(event.target.value)} />
+          <DateInput size="sm" className="w-36" value={until} onChange={setUntil} />
         </label>
       </Toolbar>
 
       <Panel title={t('evidence.runsTitle')}
         actions={<>
           {runs.length > 0 && (
-            <span className="text-xs tabular-nums text-gray-400">{t('evidence.showing', { shown: filteredRuns.length, total: runs.length })}</span>
+            <span className="text-xs tabular-nums text-fg-muted">{t('evidence.showing', { shown: filteredRuns.length, total: runs.length })}</span>
           )}
           {hasFilters && (
             <button type="button" onClick={clearFilters} className="btn-tool">

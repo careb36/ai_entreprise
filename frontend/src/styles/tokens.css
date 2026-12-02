@@ -14,11 +14,21 @@
  * 1.4.11, at least 3:1 against every surface); fg, fg-muted and fg-subtle for
  * text (fg-subtle is the floor: at least 4.5:1 on every surface); accent; and
  * one foreground, subtle background and emphasis fill per status, as
- * Atlassian's lozenges use them. Their contrast ratios are listed in
- * docs/contexts/frontend.md; change a value only with its ratio there.
+ * Atlassian's lozenges use them.
  *
- * Dark is the default theme. The light values are defined for the theme
- * switch to come; nothing sets `data-theme="light"` yet.
+ * Two themes, paired role by role the way Radix Colors pairs its light and
+ * dark scales: a role keeps its job in both (canvas the lowest layer, insets
+ * and code on it; surface the panels above it; fg-subtle the faintest text
+ * that still reads), and only its value changes. Every text pair clears
+ * WCAG 2.2 AA (1.4.3, 4.5:1) and every control edge, focus ring and chart
+ * line 3:1 (1.4.11) in both themes: `src/styles/tokens.contrast.test.ts`
+ * computes each pair from this file and fails below the floor, and the
+ * ratios are listed in docs/contexts/frontend.md.
+ *
+ * `public/theme-init.js` sets `data-theme` on <html> before the first paint:
+ * the person's choice (System, Light or Dark, in Settings → Appearance), and
+ * for System the operating system's `prefers-color-scheme`. Without it the
+ * page is dark.
  */
 
 :root {
@@ -99,51 +109,69 @@
 
   --color-focus-ring: #7c86f5;
 
+  /* Chart series: the first two categorical slots of the data-viz reference
+     palette, stepped for each theme's surface (3:1 against it, CVD ΔE > 25). */
+  --color-chart-1: #3987e5;
+  --color-chart-2: #d95926;
+
+  /* A native select's chevron, stroked in fg-muted. */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6adb9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.4);
   --shadow-raised: 0 8px 24px -4px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.04);
 }
 
-/* ── Light (defined, not switched on yet) ────────────────────────────────── */
+/* ── Light ───────────────────────────────────────────────────────────────────
+   After GitHub Primer's light theme, darkened where its values sat at the
+   4.5:1 floor (status text on its subtle background measured 4.52 to 4.57).
+   The canvas is a pale grey and the panels white, so an inset, a code block
+   or a table's header (canvas and canvas-subtle) still sits below the panel
+   it is in, as it does in the dark theme. */
 [data-theme='light'] {
   color-scheme: light;
 
-  --color-canvas: #ffffff;
-  --color-canvas-subtle: #f6f8fa;
+  --color-canvas: #f6f8fa;
+  --color-canvas-subtle: #f0f3f6;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-surface-hover: #f3f4f6;
+  --color-surface-hover: #e8ecf0;
   --color-border: #d1d9e0;
-  --color-border-strong: #818b98;
+  --color-border-strong: #737c89;
 
   --color-fg: #1f2328;
-  --color-fg-muted: #59636e;
-  --color-fg-subtle: #656d76;
+  --color-fg-muted: #505a66;
+  --color-fg-subtle: #5f6873;
   --color-fg-on-emphasis: #ffffff;
 
   --color-accent: #4338ca;
   --color-accent-emphasis: #4f46e5;
   --color-accent-emphasis-hover: #4338ca;
-  --color-accent-subtle: #eef2ff;
+  --color-accent-subtle: #e7ebff;
 
-  --color-success: #1a7f37;
+  --color-success: #17723a;
   --color-success-subtle: #dafbe1;
-  --color-success-emphasis: #1f883d;
-  --color-warning: #9a6700;
+  --color-success-emphasis: #1a7f37;
+  --color-warning: #8a5c00;
   --color-warning-subtle: #fff8c5;
   --color-warning-emphasis: #9a6700;
-  --color-danger: #d1242f;
+  --color-danger: #c21f2c;
   --color-danger-subtle: #ffebe9;
   --color-danger-emphasis: #cf222e;
   --color-danger-emphasis-hover: #a40e26;
-  --color-info: #0969da;
+  --color-info: #0a5bc4;
   --color-info-subtle: #ddf4ff;
   --color-info-emphasis: #0969da;
-  --color-neutral: #59636e;
-  --color-neutral-subtle: #eff2f5;
+  --color-neutral: #505a66;
+  --color-neutral-subtle: #eef1f4;
   --color-neutral-emphasis: #59636e;
 
   --color-focus-ring: #4f46e5;
+
+  --color-chart-1: #2370cd;
+  --color-chart-2: #c4501d;
+
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23505a66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   --shadow-sm: 0 1px 2px 0 rgb(31 35 40 / 0.08);
   --shadow-md: 0 3px 6px -1px rgb(31 35 40 / 0.12);

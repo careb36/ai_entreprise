@@ -21,20 +21,20 @@ export default function ProtectedPathsPanel({ companyId }: { companyId: number |
   return (
     <Panel title={t('duties.protectedPaths.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('duties.protectedPaths.hint')}</p>
+        <p className="text-xs text-fg-muted">{t('duties.protectedPaths.hint')}</p>
         {change.isError && <div role="alert" className="alert-error text-base">{errorDetail(change.error)}</div>}
-        <label className="flex items-center gap-2 text-sm text-gray-200">
-          <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded accent-brand-500" checked={enabled} disabled={change.isPending}
+        <label className="flex items-center gap-2 text-sm text-fg">
+          <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded accent-accent-emphasis" checked={enabled} disabled={change.isPending}
             onChange={e => change.mutate(e.target.checked)} />
           {t('duties.protectedPaths.label')}
         </label>
         <details>
-          <summary className="cursor-pointer rounded-sm text-xs text-gray-300 hover:text-white">
+          <summary className="cursor-pointer rounded-sm text-xs text-fg hover:text-fg">
             {t('duties.protectedPaths.list', { count: patterns.length })}
           </summary>
-          <ul className="mt-2 space-y-1 text-xs text-gray-400">
+          <ul className="mt-2 space-y-1 text-xs text-fg-muted">
             {patterns.map(p => (
-              <li key={p.pattern}><code className="font-mono text-gray-200">{p.pattern}</code> — {p.why}</li>
+              <li key={p.pattern}><code className="font-mono text-fg">{p.pattern}</code> — {p.why}</li>
             ))}
           </ul>
         </details>

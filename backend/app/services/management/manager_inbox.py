@@ -17,7 +17,7 @@ from models.agent_run import IN_HOUSE_PRODUCERS, TASK_WORKER_PRODUCER, Verificat
 from models.company import BusinessUnit
 from sqlmodel import Session, select
 
-from services.evidence import protected_check
+from services.evidence import out_of_scope, protected_check
 from services.loop.carry_over import carried_over, carry_mark, is_carry_over
 from services.loop.sprint_control import HUMAN_LED_REASON
 from services.tasks import task_projection
@@ -82,6 +82,7 @@ def run_facts(run: AgentRun | None, verification: Verification | None) -> dict:
         "run_id": run.id if run else None,
         "verification_id": verification.id if verification else None,
         "protected_paths": [],
+        "scope_hold": None,
     }
     if run is None:
         return facts
@@ -108,6 +109,9 @@ def run_facts(run: AgentRun | None, verification: Verification | None) -> dict:
         for check in checks:
             if check.get("name") == "risk_tier":
                 facts["risk_tier"] = check.get("tier")
+            if check.get("name") == out_of_scope.CHECK_NAME:
+                # A person decides (issue #782): no rule accepts it.
+                facts["scope_hold"] = out_of_scope.hold_reason(check)
             if check.get("name") == protected_check.CHECK_NAME:
                 facts["protected_paths"] = [
                     str(m.get("path"))
@@ -224,7 +228,12 @@ def _task_item(
         )
     record = record or task_projection.record_of(session, item)
     hold = record.awaits_risk_acceptance()
-    facts["human_led_hold"] = hold and HUMAN_LED_REASON in record.risk_hold_note()
+    note = record.risk_hold_note() if hold else ""
+    facts["human_led_hold"] = hold and HUMAN_LED_REASON in note
+    # The review held it for changes the task does not ask for (area scope,
+    # ``loop/worker/scope_review``): a person decides, whatever the run says.
+    if f"{out_of_scope.HOLD_AREA}: " in note and not facts.get("scope_hold"):
+        facts["scope_hold"] = "the review held it for changes the task does not ask for"
     # An operator froze it: still suggested on, never accepted alone.
     facts["frozen"] = record.next_step() == "frozen"
     covers = [c for c in item.covers or [] if isinstance(c, str)]
@@ -265,6 +274,8 @@ def _task_item(
             "Protected paths touched (a person reviews them): "
             + ", ".join(facts["protected_paths"][:20])
         )
+    if facts.get("scope_hold"):
+        lines.append(f"Held for a person (scope): {facts['scope_hold']}")
     if triage:
         lines.append(f"ScrumMaster's triage (a claim): {_json(triage)}")
     return {

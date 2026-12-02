@@ -54,7 +54,7 @@ function PolicyForm({ policy, change }: { policy: SodPolicy; change: Change }) {
           {MODES.map(m => <option key={m} value={m}>{t(`duties.policy.modes.${m}`)}</option>)}
         </select>
       </label>
-      <p className="text-xs text-gray-400">{t(`duties.policy.modeHint.${mode}`)}</p>
+      <p className="text-xs text-fg-muted">{t(`duties.policy.modeHint.${mode}`)}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="input-label">{t('duties.policy.interval')}</span>
@@ -78,19 +78,19 @@ function SoloException({ policy, change }: { policy: SodPolicy; change: Change }
 
   if (policy.solo_exception) {
     return (
-      <div className="space-y-2 rounded-md border border-amber-700/50 bg-amber-950/30 p-3 text-base">
-        <p className="flex items-center gap-1.5 font-medium text-amber-300">
+      <div className="space-y-2 rounded-md border border-warning/40 bg-warning-subtle p-3 text-base">
+        <p className="flex items-center gap-1.5 font-medium text-warning">
           <ShieldAlert size={14} aria-hidden="true" className="flex-shrink-0" />
           {policy.solo_in_force ? t('duties.solo.inForce') : t('duties.solo.notInForce', { count: policy.approvers })}
         </p>
-        <p className="text-gray-300">{t('duties.solo.reason', { reason: policy.solo_reason ?? '', by: policy.solo_granted_by ?? '—' })}</p>
+        <p className="text-fg">{t('duties.solo.reason', { reason: policy.solo_reason ?? '', by: policy.solo_granted_by ?? '—' })}</p>
         <button type="button" className="btn-tool border border-surface-700" disabled={change.isPending}
           onClick={() => change.mutate({ kind: 'withdraw' })}>{t('duties.solo.withdraw')}</button>
       </div>
     )
   }
   if (!policy.solo_eligible) {
-    return <p className="text-xs text-gray-400">{t('duties.solo.unavailable', { count: policy.approvers })}</p>
+    return <p className="text-xs text-fg-muted">{t('duties.solo.unavailable', { count: policy.approvers })}</p>
   }
   return (
     <form
@@ -101,8 +101,8 @@ function SoloException({ policy, change }: { policy: SodPolicy; change: Change }
         if (reason.trim().length >= 10) change.mutate({ kind: 'grant', reason: reason.trim() }, { onSuccess: () => setReason('') })
       }}
     >
-      <h3 className="text-sm font-semibold text-gray-100">{t('duties.solo.title')}</h3>
-      <p className="text-xs text-gray-400">{t('duties.solo.hint')}</p>
+      <h3 className="text-sm font-semibold text-fg">{t('duties.solo.title')}</h3>
+      <p className="text-xs text-fg-muted">{t('duties.solo.hint')}</p>
       <label className="block">
         <span className="input-label">{t('duties.solo.reasonLabel')}</span>
         <textarea className="input w-full" rows={2} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />

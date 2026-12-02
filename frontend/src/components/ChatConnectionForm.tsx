@@ -50,11 +50,11 @@ export default function ChatConnectionForm({ companyId, provider, initial }: Pro
   return (
     <Panel title={t(`${p}.title`)}>
       <form onSubmit={e => { e.preventDefault(); submit() }} className="space-y-3 p-3" aria-label={t(`${p}.title`)}>
-        <p className="text-xs text-gray-400">{t(`${p}.help`)}</p>
+        <p className="text-xs text-fg-muted">{t(`${p}.help`)}</p>
         {initial && (
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-fg-muted">
             {t('chat.inboundUrl')}{' '}
-            <code className="break-all rounded bg-surface-950/60 px-1 py-0.5 font-mono text-gray-200">{initial.inbound_url}</code>
+            <code className="break-all rounded bg-surface-950/60 px-1 py-0.5 font-mono text-fg">{initial.inbound_url}</code>
           </p>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -79,8 +79,8 @@ export default function ChatConnectionForm({ companyId, provider, initial }: Pro
               onChange={e => set('signing_secret', e.target.value)} placeholder={secretPlaceholder(initial?.has_signing_secret)} />
           </label>
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-200">
-          <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded accent-brand-500" checked={form.enabled} onChange={e => set('enabled', e.target.checked)} />
+        <label className="flex items-center gap-2 text-sm text-fg">
+          <input type="checkbox" className="h-4 w-4 flex-shrink-0 rounded accent-accent-emphasis" checked={form.enabled} onChange={e => set('enabled', e.target.checked)} />
           {t('chat.enabled')}
         </label>
         {save.isError && <div role="alert" className="alert-error text-base">{t('chat.saveError', { message: errorDetail(save.error) })}</div>}
@@ -104,7 +104,7 @@ export default function ChatConnectionForm({ companyId, provider, initial }: Pro
                 {test.isPending ? spinner : <FlaskConical size={13} aria-hidden="true" />}
                 {t('chat.test')}
               </button>
-              <button type="button" className="btn-tool border border-surface-700 hover:text-red-300" disabled={remove.isPending}
+              <button type="button" className="btn-tool border border-surface-700 hover:text-danger" disabled={remove.isPending}
                 onClick={() => { if (window.confirm(t('chat.deleteConfirm'))) remove.mutate() }}>
                 <Trash2 size={13} aria-hidden="true" />
                 {t('chat.delete')}
@@ -112,7 +112,7 @@ export default function ChatConnectionForm({ companyId, provider, initial }: Pro
             </>
           )}
           {save.isSuccess && (
-            <span role="status" className="inline-flex items-center gap-1 text-xs text-emerald-300">
+            <span role="status" className="inline-flex items-center gap-1 text-xs text-success">
               <CircleCheck size={13} aria-hidden="true" />{t('chat.saved')}
             </span>
           )}

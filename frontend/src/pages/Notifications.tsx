@@ -58,18 +58,18 @@ function Status({ setting, canManage }: { setting: WebhookSetting; canManage: bo
   const hook = setting.webhook
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><BellRing size={13} aria-hidden="true" className="text-gray-400" />{t('webhook.statusTitle')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><BellRing size={13} aria-hidden="true" className="text-fg-muted" />{t('webhook.statusTitle')}</span>}>
       <div className="space-y-2 p-3 text-xs">
         {!hook ? (
-          <p className="text-gray-400">{canManage ? t('webhook.noneManager') : t('webhook.none')}</p>
+          <p className="text-fg-muted">{canManage ? t('webhook.noneManager') : t('webhook.none')}</p>
         ) : (
           <>
-            <p className="break-all font-mono text-gray-100">{hook.url}</p>
-            <p className="text-gray-300">
+            <p className="break-all font-mono text-fg">{hook.url}</p>
+            <p className="text-fg">
               {hook.enabled ? t('webhook.on') : t('webhook.off')}
               {' · '}{hook.events.length > 0 ? t('webhook.eventsList', { events: hook.events.map(e => t(`webhook.events.${e}`, { defaultValue: e })).join(', ') }) : t('webhook.noEvents')}
             </p>
-            <p className="text-gray-400">
+            <p className="text-fg-muted">
               {hook.last_delivery_at
                 ? t('webhook.lastDelivery', {
                   when: new Intl.DateTimeFormat(i18n.language, DATE_TIME).format(new Date(hook.last_delivery_at)),
@@ -77,7 +77,7 @@ function Status({ setting, canManage }: { setting: WebhookSetting; canManage: bo
                 })
                 : t('webhook.noDelivery')}
             </p>
-            {hook.last_error && <p role="note" className="text-amber-300">{t('webhook.lastError', { error: hook.last_error })}</p>}
+            {hook.last_error && <p role="note" className="text-warning">{t('webhook.lastError', { error: hook.last_error })}</p>}
             {canManage && (
               <FormActions>
                 <button type="button" className="btn-tool border border-surface-700" disabled={ping.isPending} onClick={() => ping.mutate()}>
@@ -86,17 +86,17 @@ function Status({ setting, canManage }: { setting: WebhookSetting; canManage: bo
                 {ping.isSuccess && <SavedNote>{t('webhook.pinged')}</SavedNote>}
                 {confirming ? (
                   <span role="group" aria-label={t('webhook.confirmLabel')} className="inline-flex flex-wrap items-center gap-1">
-                    <span className="text-amber-300">{t('webhook.confirmDelete')}</span>
-                    <button type="button" className="btn-tool border border-red-700/60 text-red-300" disabled={change.isPending}
+                    <span className="text-warning">{t('webhook.confirmDelete')}</span>
+                    <button type="button" className="btn-tool border border-danger/40 text-danger" disabled={change.isPending}
                       onClick={() => change.mutate({ kind: 'remove' }, { onSettled: () => setConfirming(false) })}>{t('webhook.deleteConfirm')}</button>
                     <button type="button" className="btn-tool" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>
                   </span>
                 ) : (
-                  <button type="button" className="btn-tool hover:text-red-300" onClick={() => setConfirming(true)}>
+                  <button type="button" className="btn-tool hover:text-danger" onClick={() => setConfirming(true)}>
                     <Trash2 size={13} aria-hidden="true" />{t('webhook.delete')}
                   </button>
                 )}
-                {(ping.isError || change.isError) && <span role="alert" className="text-red-300">{errorDetail(ping.error ?? change.error)}</span>}
+                {(ping.isError || change.isError) && <span role="alert" className="text-danger">{errorDetail(ping.error ?? change.error)}</span>}
               </FormActions>
             )}
           </>
@@ -144,26 +144,26 @@ function WebhookForm({ setting }: { setting: WebhookSetting }) {
           <label htmlFor={ids.url} className="input-label">{t('webhook.url')}</label>
           <input id={ids.url} type="url" required value={url} onChange={event => setUrl(event.target.value)} placeholder={t('webhook.urlPlaceholder')}
             aria-invalid={Boolean(problem)} aria-describedby={ids.urlHint} className="input w-full font-mono text-xs" autoComplete="off" />
-          <p id={ids.urlHint} className={`text-meta ${problem ? 'text-red-300' : ''}`}>{problem ? t(`webhook.urlProblem.${problem}`) : t('webhook.urlHint')}</p>
+          <p id={ids.urlHint} className={`text-meta ${problem ? 'text-danger' : ''}`}>{problem ? t(`webhook.urlProblem.${problem}`) : t('webhook.urlHint')}</p>
         </div>
         <div>
           <label htmlFor={ids.secret} className="input-label">{secretNeeded ? t('webhook.secretRequired') : t('webhook.secretReplace')}</label>
           <input id={ids.secret} type="password" value={secret} required={secretNeeded} minLength={MIN_SECRET} autoComplete="new-password"
             onChange={event => setSecret(event.target.value)} aria-invalid={secretShort} aria-describedby={ids.secretHint} className="input w-full" />
-          <p id={ids.secretHint} className={`text-meta ${secretShort ? 'text-red-300' : ''}`}>{t('webhook.secretHint', { count: MIN_SECRET })}</p>
+          <p id={ids.secretHint} className={`text-meta ${secretShort ? 'text-danger' : ''}`}>{t('webhook.secretHint', { count: MIN_SECRET })}</p>
         </div>
         <fieldset className="space-y-1">
           <legend className="input-label">{t('webhook.eventsLabel')}</legend>
           {setting.events.map(event => (
-            <label key={event} className="flex items-center gap-2 text-xs text-gray-200">
-              <input type="checkbox" className="accent-brand-500" checked={events.includes(event)} onChange={() => toggle(event)} />
+            <label key={event} className="flex items-center gap-2 text-xs text-fg">
+              <input type="checkbox" className="accent-accent-emphasis" checked={events.includes(event)} onChange={() => toggle(event)} />
               {t(`webhook.events.${event}`, { defaultValue: event })}
             </label>
           ))}
           <p className="text-meta">{t('webhook.eventsHint')}</p>
         </fieldset>
-        <label htmlFor={ids.enabled} className="flex items-center gap-2 text-xs text-gray-200">
-          <input id={ids.enabled} type="checkbox" className="accent-brand-500" checked={enabled} onChange={event => setEnabled(event.target.checked)} />
+        <label htmlFor={ids.enabled} className="flex items-center gap-2 text-xs text-fg">
+          <input id={ids.enabled} type="checkbox" className="accent-accent-emphasis" checked={enabled} onChange={event => setEnabled(event.target.checked)} />
           {t('webhook.enabled')}
         </label>
         <FormActions>
@@ -171,7 +171,7 @@ function WebhookForm({ setting }: { setting: WebhookSetting }) {
             {change.isPending && <Spinner size={13} />}{t('common.save')}
           </button>
           {saved && <SavedNote>{t('webhook.saved')}</SavedNote>}
-          {change.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(change.error)}</span>}
+          {change.isError && <span role="alert" className="text-xs text-danger">{errorDetail(change.error)}</span>}
         </FormActions>
       </form>
     </Panel>

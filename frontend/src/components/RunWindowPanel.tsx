@@ -56,15 +56,15 @@ function windowOf(draft: Draft): RunWindow | null {
 
 function Preview({ status }: { status: RunWindowStatus }) {
   const { t } = useTranslation()
-  if (!status.run_window) return <p className="text-xs text-gray-400">{t('runWindow.offHint')}</p>
+  if (!status.run_window) return <p className="text-xs text-fg-muted">{t('runWindow.offHint')}</p>
   return (
-    <div className="space-y-1 text-xs text-gray-300">
+    <div className="space-y-1 text-xs text-fg">
       <p role="status">
         {status.open
           ? t('runWindow.openNow')
           : t('runWindow.closedNow', { time: status.next_open ? `${status.next_open.slice(0, 10)} ${status.next_open.slice(11, 16)}` : '—' })}
       </p>
-      <p className="text-gray-400">{t('runWindow.previewTitle', { zone: status.run_window.timezone })}</p>
+      <p className="text-fg-muted">{t('runWindow.previewTitle', { zone: status.run_window.timezone })}</p>
       <ul className="list-inside list-disc" aria-label={t('runWindow.previewTitle', { zone: status.run_window.timezone })}>
         {status.preview.map(span => <li key={span.from}>{spanLabel(span.from, span.to)}</li>)}
       </ul>
@@ -79,7 +79,7 @@ function IntervalRow({ interval, onChange, onRemove }: { interval: RunWindowInte
     days: interval.days.includes(day) ? interval.days.filter(d => d !== day) : [...interval.days, day],
   })
   return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-300">
+    <div className="flex flex-wrap items-center gap-2 text-xs text-fg">
       {DAYS.map(day => (
         <label key={day} className="flex items-center gap-1">
           <input type="checkbox" checked={interval.days.includes(day)} onChange={() => toggle(day)} />
@@ -88,11 +88,11 @@ function IntervalRow({ interval, onChange, onRemove }: { interval: RunWindowInte
       ))}
       <label className="flex items-center gap-1">{t('runWindow.from')}
         <input type="time" value={interval.start} onChange={e => onChange({ ...interval, start: e.target.value })}
-          className="rounded border border-border-strong bg-surface-900 px-1 text-gray-200" />
+          className="rounded border border-border-strong bg-surface-900 px-1 text-fg" />
       </label>
       <label className="flex items-center gap-1">{t('runWindow.to')}
         <input type="time" value={interval.end === '24:00' ? '00:00' : interval.end} onChange={e => onChange({ ...interval, end: e.target.value })}
-          className="rounded border border-border-strong bg-surface-900 px-1 text-gray-200" />
+          className="rounded border border-border-strong bg-surface-900 px-1 text-fg" />
       </label>
       <button type="button" className="btn-ghost btn-sm" onClick={onRemove}>{t('runWindow.removeInterval')}</button>
     </div>
@@ -124,28 +124,28 @@ export default function RunWindowPanel({ companyId, isOwner }: { companyId: numb
   return (
     <Panel title={t('runWindow.title')}>
       <div className="space-y-3 p-3">
-        <p className="text-xs text-gray-400">{t('runWindow.hint')}</p>
+        <p className="text-xs text-fg-muted">{t('runWindow.hint')}</p>
         <fieldset className="space-y-2" disabled={!isOwner || save.isPending}>
           <legend className="sr-only">{t('runWindow.title')}</legend>
           {[OFF, ...Object.keys(state.presets), CUSTOM].map(mode => (
-            <label key={mode} className="flex items-start gap-2 text-sm text-gray-200">
-              <input type="radio" name="run-window-mode" className="mt-0.5 h-4 w-4 accent-brand-500" value={mode}
+            <label key={mode} className="flex items-start gap-2 text-sm text-fg">
+              <input type="radio" name="run-window-mode" className="mt-0.5 h-4 w-4 accent-accent-emphasis" value={mode}
                 checked={current.mode === mode}
                 onChange={() => edit({ mode, intervals: mode === CUSTOM && !current.intervals.length ? [{ days: [...DAYS], start: '22:00', end: '06:00' }] : current.intervals })} />
               <span className="font-medium">{t(`runWindow.mode.${mode.replace(/[^a-z]/g, '_')}`, { defaultValue: mode })}</span>
             </label>
           ))}
           {preset && (
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-fg-muted">
               {t('runWindow.presetSource', { price: preset.off_peak_price, date: preset.read_on })}{' '}
               <a href={preset.source} target="_blank" rel="noreferrer" className="underline">{preset.source}</a>
             </p>
           )}
           {current.mode !== OFF && (
             <>
-              <label className="flex items-center gap-2 text-xs text-gray-300">{t('runWindow.timezone')}
+              <label className="flex items-center gap-2 text-xs text-fg">{t('runWindow.timezone')}
                 <input value={current.timezone} onChange={e => edit({ timezone: e.target.value })}
-                  className="rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-gray-200" />
+                  className="rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-fg" />
               </label>
               {current.mode === CUSTOM && (
                 <div className="space-y-2">
@@ -160,18 +160,18 @@ export default function RunWindowPanel({ companyId, isOwner }: { companyId: numb
                   </button>
                 </div>
               )}
-              <label className="flex items-center gap-2 text-xs text-gray-300">{t('runWindow.calendar')}
+              <label className="flex items-center gap-2 text-xs text-fg">{t('runWindow.calendar')}
                 <select value={current.calendar} onChange={e => edit({ calendar: e.target.value })}
-                  className="rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-gray-200">
+                  className="rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-fg">
                   <option value="">{t('runWindow.noCalendar')}</option>
                   {Object.entries(state.calendars).map(([key, calendar]) => (
                     <option key={key} value={key}>{calendar.name}</option>
                   ))}
                 </select>
               </label>
-              <label className="flex items-center gap-2 text-xs text-gray-300">{t('runWindow.dates')}
+              <label className="flex items-center gap-2 text-xs text-fg">{t('runWindow.dates')}
                 <input value={current.dates} placeholder="2026-12-31, 2027-01-01" onChange={e => edit({ dates: e.target.value })}
-                  className="flex-1 rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-gray-200" />
+                  className="flex-1 rounded border border-border-strong bg-surface-900 px-1.5 py-0.5 text-fg" />
               </label>
             </>
           )}
@@ -190,7 +190,7 @@ export default function RunWindowPanel({ companyId, isOwner }: { companyId: numb
           )}
         </div>
         <Preview status={shown} />
-        {!isOwner && <p className="text-xs text-gray-400">{t('runWindow.ownerOnly')}</p>}
+        {!isOwner && <p className="text-xs text-fg-muted">{t('runWindow.ownerOnly')}</p>}
       </div>
     </Panel>
   )

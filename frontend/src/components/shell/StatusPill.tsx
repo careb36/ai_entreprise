@@ -50,16 +50,16 @@ export function StatusPill({ t }: { t: Translate }) {
       {open && (
         <div id="service-status" role="dialog" aria-label={t('health.title', { defaultValue: 'Service status' })}
           className="fixed right-2 top-12 z-50 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface-raised p-3 text-xs shadow-raised md:absolute md:right-0 md:top-full md:mt-1">
-          <p className="mb-2 font-semibold text-gray-200">{t('health.title', { defaultValue: 'Service status' })}</p>
+          <p className="mb-2 font-semibold text-fg">{t('health.title', { defaultValue: 'Service status' })}</p>
           {deep.isLoading ? (
-            <p role="status" className="flex items-center gap-2 text-gray-400">
+            <p role="status" className="flex items-center gap-2 text-fg-muted">
               <Loader2 size={12} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('health.checking', { defaultValue: 'Checking services…' })}
             </p>
           ) : deep.isError || !deep.data ? (
-            <p role="alert" className="text-red-300">{t('health.error', { defaultValue: 'Could not check the services.' })}</p>
+            <p role="alert" className="text-danger">{t('health.error', { defaultValue: 'Could not check the services.' })}</p>
           ) : (
             <>
-              <p className="mb-2 text-gray-400">{t(`health.overall.${deep.data.status}`, { defaultValue: deep.data.status })}</p>
+              <p className="mb-2 text-fg-muted">{t(`health.overall.${deep.data.status}`, { defaultValue: deep.data.status })}</p>
               <ul className="space-y-1.5">
                 {HEALTH_COMPONENTS.filter(name => deep.data.components[name]).map(name => {
                   const component = deep.data.components[name]
@@ -68,9 +68,9 @@ export function StatusPill({ t }: { t: Translate }) {
                   return (
                     <li key={name}>
                       <span className="flex items-center gap-2">
-                        <span className={`h-2 w-2 shrink-0 rounded-full ${up ? 'bg-emerald-400' : off ? 'bg-gray-500' : 'bg-red-500'}`} aria-hidden="true" />
-                        <span className="text-gray-200">{t(`health.components.${name}`)}</span>
-                        <span className={`ml-auto ${up ? 'text-emerald-300' : off ? 'text-gray-400' : 'text-red-300'}`}>
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${up ? 'bg-success' : off ? 'bg-neutral-emphasis' : 'bg-danger'}`} aria-hidden="true" />
+                        <span className="text-fg">{t(`health.components.${name}`)}</span>
+                        <span className={`ml-auto ${up ? 'text-success' : off ? 'text-fg-muted' : 'text-danger'}`}>
                           {up ? t('health.up', { defaultValue: 'up' }) : off ? t('health.disabled', { defaultValue: 'off' }) : t('health.down', { defaultValue: 'down' })}
                         </span>
                       </span>

@@ -59,11 +59,43 @@ export interface IntegrationLocalMerge {
 /** What the daemon observed when it put a DevOps resolution in place (`conflict_resolution.resolve`). */
 export interface ResolutionObserved {
   commit: string | null
+  /** The daemon held it: every check passed but it drops lines it named, so a person decides. */
+  held?: boolean
   problems: string[]
-  file_checks: { path: string | null; ok: boolean | null; problems: string[] | null }[]
+  file_checks: ResolutionFileCheck[]
 }
 
-export const RESOLUTION_STATUSES = ['committed', 'refused', 'unusable', 'failed', 'checks_failed'] as const
+/** A line the daemon observed lost that the resolver had named, with the resolver's reason. */
+export interface ResolutionDrop {
+  side: 'ours' | 'theirs'
+  line: string
+  reason: string
+}
+
+/** One file's checks; the fields after `problems` come from daemons that measure them. */
+export interface ResolutionFileCheck {
+  path: string | null
+  ok: boolean | null
+  problems: string[] | null
+  /** The text outside the conflict regions is git's merge, byte for byte. */
+  outside_unchanged?: boolean | null
+  /**
+   * Tests either side holds (named with their suites, counted) and how many the
+   * resolution kept; null when not a test file. `unverifiable` says why they
+   * could not be counted, and the resolution was then refused.
+   */
+  tests?: { required: number | null; kept: number | null; missing: string[]; unverifiable?: string | null } | null
+  dropped?: ResolutionDrop[]
+}
+
+/** What the resolver proposed: a claim, never written unless the daemon committed it. */
+export interface ResolutionClaim {
+  files: { path: string; regions: (string | null)[] }[]
+  drops: (ResolutionDrop & { path: string })[]
+  truncated: boolean
+}
+
+export const RESOLUTION_STATUSES = ['committed', 'needs_person', 'refused', 'unusable', 'failed', 'checks_failed'] as const
 
 /**
  * One DevOps attempt at an integration's conflict (issue #781,
@@ -78,6 +110,7 @@ export interface ConflictResolution {
   files: string[] | null
   status: string
   reason?: string
+  claim?: ResolutionClaim
   observed?: ResolutionObserved
 }
 

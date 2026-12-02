@@ -15,17 +15,17 @@ export function StatementClaim({ statement }: { statement: PersonStatement }) {
   return (
     <figure className="rounded-md border border-dashed border-surface-600 px-3 py-2" data-testid="person-statement">
       <figcaption className="text-meta flex flex-wrap items-center gap-x-2 gap-y-1">
-        <MessageSquareQuote size={12} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
+        <MessageSquareQuote size={12} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />
         <span>{statement.withdrawn ? t('documentation.personSections.withdrawnBy', who) : t('documentation.personSections.claimBy', who)}</span>
         {statement.recorded_at && (
           <time className="tabular-nums" dateTime={statement.recorded_at}>{new Date(statement.recorded_at).toLocaleString()}</time>
         )}
-        <span className="font-mono text-xs text-gray-400" title={t('documentation.personSections.digest')}>
+        <span className="font-mono text-xs text-fg-muted" title={t('documentation.personSections.digest')}>
           {statement.statement_sha256.slice(0, 12)}
         </span>
       </figcaption>
       {statement.withdrawn
-        ? <p className="mt-1 text-xs italic text-gray-400">{t('documentation.personSections.withdrawn')}</p>
+        ? <p className="mt-1 text-xs italic text-fg-muted">{t('documentation.personSections.withdrawn')}</p>
         : <blockquote className={`mt-1 ${READABLE_TEXT}`}>{statement.text}</blockquote>}
     </figure>
   )

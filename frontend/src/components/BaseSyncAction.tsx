@@ -31,20 +31,20 @@ export function BaseSyncButton({ companyId }: { companyId: number }) {
         {t('remoteSync.syncAction')}
       </button>
       {result && SYNC_DONE.includes(result.outcome) && (
-        <span role="status" className="inline-flex items-center gap-1 text-xs text-emerald-300">
+        <span role="status" className="inline-flex items-center gap-1 text-xs text-success">
           <CircleCheck size={13} aria-hidden="true" />
           {t(`remoteSync.outcomes.${result.outcome}`, { count: result.behind ?? 0, base: result.base ?? '', remote: result.remote ?? '' })}
         </span>
       )}
       {result && !SYNC_DONE.includes(result.outcome) && (
-        <span role="alert" className="text-xs text-amber-300">
+        <span role="alert" className="text-xs text-warning">
           {t('remoteSync.refused', {
             outcome: t(`remoteSync.outcomes.${result.outcome}`, { defaultValue: result.outcome }),
             reason: result.reason ?? '',
           })}
         </span>
       )}
-      {sync.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(sync.error)}</span>}
+      {sync.isError && <span role="alert" className="text-xs text-danger">{errorDetail(sync.error)}</span>}
     </div>
   )
 }
@@ -56,8 +56,8 @@ export function BaseBehindNotice({ companyId, canManage }: { companyId: number; 
   const behind = status?.base_behind_remote ?? 0
   if (!status || status.state !== 'observed' || behind === 0 || (status.base_ahead_of_remote ?? 0) > 0) return null
   return (
-    <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-base">
-      <span className="text-amber-200">
+    <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning-subtle p-3 text-base">
+      <span className="text-warning">
         {t('remoteSync.behindNotice', { count: behind, base: status.base_ref ?? '', remote: status.base_remote ?? '' })}
       </span>
       {canManage && <BaseSyncButton companyId={companyId} />}

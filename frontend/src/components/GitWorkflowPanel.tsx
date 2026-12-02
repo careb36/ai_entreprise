@@ -40,31 +40,31 @@ export function BaseStatusNotes({ status }: { status: GitBaseStatus | undefined 
   const { t } = useTranslation()
   if (!status) return null
   if (status.state !== 'observed') {
-    return <p role="note" className="text-xs text-gray-400">{t('gitSettings.statusUnknown', { reason: status.reason ?? '' })}</p>
+    return <p role="note" className="text-xs text-fg-muted">{t('gitSettings.statusUnknown', { reason: status.reason ?? '' })}</p>
   }
   if (!status.is_repo) {
-    return <p role="alert" className="text-base text-amber-300">{t('gitSettings.notRepo', { path: status.path ?? '' })}</p>
+    return <p role="alert" className="text-base text-warning">{t('gitSettings.notRepo', { path: status.path ?? '' })}</p>
   }
   const behind = status.base_behind_remote ?? 0
   const ahead = status.base_ahead_of_remote ?? 0
   return (
     <div className="space-y-1 text-xs">
-      <p className="text-gray-400">
+      <p className="text-fg-muted">
         {t('gitSettings.isRepo', { path: status.path ?? '', base: status.base_ref ?? '', commit: (status.base_commit ?? '').slice(0, 12) })}
       </p>
       {behind > 0 && ahead > 0 && (
-        <p role="alert" className="text-base text-red-300">
+        <p role="alert" className="text-base text-danger">
           {t('gitSettings.diverged', { base: status.base_ref ?? '', remote: status.base_remote ?? '', ahead, behind })}
         </p>
       )}
       {behind > 0 && ahead === 0 && (
-        <p role="alert" className="text-base text-amber-300">
+        <p role="alert" className="text-base text-warning">
           {t('gitSettings.behind', { count: behind, base: status.base_ref ?? '', remote: status.base_remote ?? '' })}
         </p>
       )}
-      {!status.base_remote && <p className="text-gray-400">{t('gitSettings.localOnly')}</p>}
+      {!status.base_remote && <p className="text-fg-muted">{t('gitSettings.localOnly')}</p>}
       {status.remote_unreachable && (
-        <p role="note" className="text-amber-300">{t('gitSettings.remoteUnreachable', { remote: status.base_remote ?? '', reason: status.remote_unreachable })}</p>
+        <p role="note" className="text-warning">{t('gitSettings.remoteUnreachable', { remote: status.base_remote ?? '', reason: status.remote_unreachable })}</p>
       )}
     </div>
   )
@@ -79,15 +79,15 @@ function ChoiceFields({ value, disabled, repo, onChange }: {
   const { t } = useTranslation()
   return (
     <div className="space-y-2">
-      <label className="flex items-start gap-2 text-sm text-gray-200">
-        <input type="checkbox" className="mt-0.5 h-4 w-4 flex-shrink-0 rounded accent-brand-500" checked={value.git_workflow} disabled={disabled || !repo}
+      <label className="flex items-start gap-2 text-sm text-fg">
+        <input type="checkbox" className="mt-0.5 h-4 w-4 flex-shrink-0 rounded accent-accent-emphasis" checked={value.git_workflow} disabled={disabled || !repo}
           onChange={event => onChange({ ...value, git_workflow: event.target.checked })} />
         <span>
           {t('workControl.git')}
-          <span className="block text-xs text-gray-400">{t('workControl.gitHint')}</span>
+          <span className="block text-xs text-fg-muted">{t('workControl.gitHint')}</span>
         </span>
       </label>
-      <label className="block text-xs text-gray-400">
+      <label className="block text-xs text-fg-muted">
         {t('gitSettings.baseBranch')}
         <input type="text" className="input mt-1 w-full" value={value.git_base_branch ?? ''} disabled={disabled || !value.git_workflow}
           placeholder={t('gitSettings.basePlaceholder')}
@@ -117,7 +117,7 @@ export default function GitWorkflowPanel({ companyId, canManage }: { companyId: 
     return git.isError ? (
       <div role="alert" className="alert-error text-base">{errorDetail(git.error)}</div>
     ) : (
-      <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-gray-400">
+      <div role="status" className="panel flex items-center gap-2 px-3 py-3 text-xs text-fg-muted">
         <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> {t('common.loading')}
       </div>
     )
@@ -144,11 +144,11 @@ export default function GitWorkflowPanel({ companyId, canManage }: { companyId: 
                 : t('gitSettings.save')}
             </button>
             {saved && (
-              <span role="status" className="inline-flex items-center gap-1 text-xs text-emerald-300">
+              <span role="status" className="inline-flex items-center gap-1 text-xs text-success">
                 <CircleCheck size={13} aria-hidden="true" />{t('gitSettings.saved')}
               </span>
             )}
-            {save.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(save.error)}</span>}
+            {save.isError && <span role="alert" className="text-xs text-danger">{errorDetail(save.error)}</span>}
           </div>
         )}
       </div>
@@ -167,7 +167,7 @@ export function GitSetupChoice({ inspection, choice, onChange }: {
   const value = choice ?? gitChoiceFor(inspection, null)
   return (
     <div className="mt-3 space-y-2">
-      {!repo && <p role="note" className="text-xs text-amber-300">{inspection ? t('gitSettings.wizardNotRepo') : t('gitSettings.wizardUnobserved')}</p>}
+      {!repo && <p role="note" className="text-xs text-warning">{inspection ? t('gitSettings.wizardNotRepo') : t('gitSettings.wizardUnobserved')}</p>}
       <ChoiceFields value={{ ...value, git_workflow: repo && value.git_workflow }} disabled={false} repo={repo} onChange={onChange} />
     </div>
   )

@@ -25,14 +25,14 @@ export default function ForgePolicyPanel({ companyId, isOwner }: { companyId: nu
     <Panel title={t('forgePolicy.title')}>
       <fieldset className="space-y-3 p-3" disabled={!isOwner || change.isPending}>
         <legend className="sr-only">{t('forgePolicy.title')}</legend>
-        <p className="text-xs text-gray-400">{t('forgePolicy.hint')}</p>
+        <p className="text-xs text-fg-muted">{t('forgePolicy.hint')}</p>
         {change.isError && <div role="alert" className="alert-error text-base">{errorDetail(change.error)}</div>}
         {POLICIES.map(policy => (
-          <label key={policy} className="flex items-start gap-2 text-sm text-gray-200">
+          <label key={policy} className="flex items-start gap-2 text-sm text-fg">
             <input
               type="radio"
               name="forge-policy"
-              className="mt-0.5 h-4 w-4 flex-shrink-0 accent-brand-500"
+              className="mt-0.5 h-4 w-4 flex-shrink-0 accent-accent-emphasis"
               value={policy}
               checked={stored === policy}
               disabled={!allowed.includes(policy)}
@@ -40,15 +40,15 @@ export default function ForgePolicyPanel({ companyId, isOwner }: { companyId: nu
             />
             <span>
               <span className="font-medium">{t(`forgePolicy.${policy}.label`)}</span>
-              <span className="block text-xs text-gray-400">{t(`forgePolicy.${policy}.hint`)}</span>
+              <span className="block text-xs text-fg-muted">{t(`forgePolicy.${policy}.hint`)}</span>
             </span>
           </label>
         ))}
         {effective !== stored && (
-          <p role="note" className="text-xs text-amber-300">{t('forgePolicy.capped', { ceiling, effective })}</p>
+          <p role="note" className="text-xs text-warning">{t('forgePolicy.capped', { ceiling, effective })}</p>
         )}
         {change.isSuccess && <SavedNote>{t('execution.saved')}</SavedNote>}
-        {!isOwner && <p className="text-xs text-gray-400">{t('forgePolicy.ownerOnly')}</p>}
+        {!isOwner && <p className="text-xs text-fg-muted">{t('forgePolicy.ownerOnly')}</p>}
       </fieldset>
     </Panel>
   )

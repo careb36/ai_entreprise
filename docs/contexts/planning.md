@@ -8,8 +8,8 @@ it never runs a task. Read this before changing
 
 - **Folder:** `backend/app/services/planning/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md).
-- **Interface:** `arch_author`, `arch_check`, `changelog_order`, `document_approval`, `spec_check`, `spec_planning`, `sprint_planner`, `sprint_team`, `stack_detection`.
-- **Modules:** `adr_docs`, `already_done`, `arch_author`, `arch_check`, `arch_versions`, `changelog_order`, `company_standards_import`, `discovery_service`, `discovery_team`, `document_approval`, `file_overlap`, `intake_queue`, `intake_records`, `objective_text`, `planner_fallback`, `planning_reads`, `project_docs/`, `project_docs/c4`, `project_docs/c4_code`, `project_docs/checks`, `project_docs/closure`, `project_docs/collect`, `project_docs/collect_checks`, `project_docs/collect_code`, `project_docs/collect_plans`, `project_docs/collect_release`, `project_docs/collect_stakeholders`, `project_docs/collect_status`, `project_docs/collect_transition`, `project_docs/comms_docs`, `project_docs/control_docs`, `project_docs/domain_checks`, `project_docs/export`, `project_docs/export_docx`, `project_docs/export_markdown`, `project_docs/export_pdf`, `project_docs/final_docs`, `project_docs/iterations`, `project_docs/layout`, `project_docs/log_docs`, `project_docs/pack`, `project_docs/pack_manifest`, `project_docs/performance`, `project_docs/plan_checks`, `project_docs/quality_docs`, `project_docs/refs`, `project_docs/release_docs`, `project_docs/sanitize`, `project_docs/scope_docs`, `project_docs/security_docs`, `project_docs/specs`, `project_docs/stakeholder_docs`, `project_docs/statements`, `project_docs/status_docs`, `project_docs/texts`, `project_docs/texts_checks_en`, `project_docs/texts_checks_es`, `project_docs/texts_en`, `project_docs/texts_es`, `project_docs/texts_final_en`, `project_docs/texts_final_es`, `project_docs/texts_plans_en`, `project_docs/texts_plans_es`, `project_docs/texts_release_en`, `project_docs/texts_release_es`, `project_docs/texts_stakeholders_en`, `project_docs/texts_stakeholders_es`, `project_docs/texts_status_en`, `project_docs/texts_status_es`, `project_docs/texts_transition_en`, `project_docs/texts_transition_es`, `project_docs/texts_wstg_en`, `project_docs/texts_wstg_es`, `project_docs/transition`, `project_docs/transition_docs`, `project_docs/wstg_status`, `spec_author`, `spec_check`, `spec_diff`, `spec_impact`, `spec_planning`, `sprint_context`, `sprint_fallbacks`, `sprint_planner`, `sprint_prompts`, `sprint_team`, `stack_detection`, `task_size`, `wstg_plan`
+- **Interface:** `arch_author`, `arch_check`, `changelog_order`, `company_standards_import`, `document_approval`, `every_delivery_migration`, `spec_check`, `spec_planning`, `sprint_planner`, `sprint_team`, `stack_detection`
+- **Modules:** `adr_docs`, `already_done`, `arch_author`, `arch_check`, `arch_versions`, `changelog_order`, `company_standards_import`, `discovery_service`, `discovery_team`, `document_approval`, `every_delivery_migration`, `file_overlap`, `intake_queue`, `intake_records`, `objective_text`, `planner_fallback`, `planning_reads`, `project_docs/`, `project_docs/audit_access_docs`, `project_docs/audit_change_docs`, `project_docs/audit_controls`, `project_docs/audit_refs`, `project_docs/audit_risk_docs`, `project_docs/audit_scope_docs`, `project_docs/c4`, `project_docs/c4_code`, `project_docs/checks`, `project_docs/closure`, `project_docs/cobit_matrix`, `project_docs/collect`, `project_docs/collect_access`, `project_docs/collect_audit`, `project_docs/collect_checks`, `project_docs/collect_code`, `project_docs/collect_plans`, `project_docs/collect_release`, `project_docs/collect_stakeholders`, `project_docs/collect_status`, `project_docs/collect_transition`, `project_docs/comms_docs`, `project_docs/control_docs`, `project_docs/doc_template`, `project_docs/domain_checks`, `project_docs/export`, `project_docs/export_docx`, `project_docs/export_markdown`, `project_docs/export_pdf`, `project_docs/final_docs`, `project_docs/iterations`, `project_docs/layout`, `project_docs/log_docs`, `project_docs/pack`, `project_docs/pack_manifest`, `project_docs/performance`, `project_docs/plan_checks`, `project_docs/quality_docs`, `project_docs/refs`, `project_docs/release_docs`, `project_docs/sanitize`, `project_docs/scope_docs`, `project_docs/security_docs`, `project_docs/specs`, `project_docs/stakeholder_docs`, `project_docs/statements`, `project_docs/status_docs`, `project_docs/template_store`, `project_docs/texts`, `project_docs/texts_audit_en`, `project_docs/texts_audit_es`, `project_docs/texts_checks_en`, `project_docs/texts_checks_es`, `project_docs/texts_cobit_en`, `project_docs/texts_cobit_es`, `project_docs/texts_en`, `project_docs/texts_es`, `project_docs/texts_final_en`, `project_docs/texts_final_es`, `project_docs/texts_plans_en`, `project_docs/texts_plans_es`, `project_docs/texts_release_en`, `project_docs/texts_release_es`, `project_docs/texts_stakeholders_en`, `project_docs/texts_stakeholders_es`, `project_docs/texts_status_en`, `project_docs/texts_status_es`, `project_docs/texts_transition_en`, `project_docs/texts_transition_es`, `project_docs/texts_wstg_en`, `project_docs/texts_wstg_es`, `project_docs/transition`, `project_docs/transition_docs`, `project_docs/wstg_status`, `spec_author`, `spec_check`, `spec_diff`, `spec_impact`, `spec_planning`, `sprint_context`, `sprint_fallbacks`, `sprint_planner`, `sprint_prompts`, `sprint_team`, `stack_detection`, `task_size`, `wstg_plan`
 
 ## How it works
 
@@ -251,8 +251,14 @@ model for a team.
 `company_standards_import.py`: the daemon reads `.fabrique/standards.toml` at
 the head of the default branch (never a task branch); the backend hashes what
 it received, validates it, hashes each guard's files and dry-runs the
-standards before storing a draft. Design:
-[`COMPANY_STANDARDS.md`](../archive/design/COMPANY_STANDARDS.md).
+standards before storing a draft. `draft_from_bytes` does the same for bytes
+the platform wrote (the ScrumMaster's proposal, the every-delivery
+migration), at the same head. `every_delivery_migration.py` writes the
+company's every-delivery commands as command standards on top of the set in
+force (no id reused, a command already in force not written twice), each
+guarded by the files its command line names, else its folder's manifests,
+that exist at the head; once per company, when a Manager asks or at a close.
+Design: [`COMPANY_STANDARDS.md`](../archive/design/COMPANY_STANDARDS.md).
 
 ### The security test plan (OWASP WSTG)
 
@@ -272,7 +278,8 @@ the PMBOK Guide (8th edition). Design and threat model:
   `collect_*` modules add keys: `collect_status`, `collect_release`,
   `collect_plans`, `collect_stakeholders`, `collect_checks`,
   `collect_transition` and `collect_code` (the stored code graph, through the
-  tools interface; the pack never asks the daemon).
+  tools interface; the pack never asks the daemon), and, read last,
+  `collect_audit` with `collect_access` (the audit set's keys, below).
 - **Pack.** `pack.py` builds the documents, keeps each one's input digest and
   lints drift (`pack.lint`); its one model call is the charter's background
   (`write_prose`). `layout.py` places documents by domain, `refs.py` cites
@@ -288,6 +295,48 @@ the PMBOK Guide (8th edition). Design and threat model:
   `final_docs` with `closure`, `quality_docs`, `comms_docs`,
   `stakeholder_docs`, `transition_docs` with `transition`, and
   `security_docs`.
+- **The audit set** (issue #697): the ten documents an IT audit asks for,
+  after the Owner's structural summary of *Information Technology Control
+  and Audit* (5th ed.), in our wording; PCI DSS v4.0.1 requirements by number
+  only. `audit_controls` (the control matrix: a catalogue of the factory's
+  controls as data, `CONTROLS`, each a function over the snapshot returning
+  evidenced, exceptions or no record; the COBIT matrix maps its ids),
+  `audit_change_docs` (the change management evidence report and the test
+  evidence index with the release sign-off), `audit_access_docs` (the
+  segregation-of-duties matrix, the access review, the audit-trail extract),
+  `audit_risk_docs` (the findings register, the risk assessment) and
+  `audit_scope_docs` (the secure SDLC report, the scope and data-flow
+  statement), sharing `audit_refs`. Their keys: `access` and `sod`
+  (`collect_access`: members by role, API tokens without their name or last
+  use, access reviews, the access audit rows; each approval's
+  segregation-of-duties status computed from the records as
+  `management/sod_report` does, read again since planning imports neither
+  management nor loop; refusals; duties by role), `audit_chain` (what an
+  appended row cannot change: broken or not and the first break, the key, the
+  anchors' failures and verified kinds), `audit_chain_observed` (the status,
+  head, coverage and rows per action, shown and never an input of a digest:
+  the pack's own compile appends rows), `sdlc` (the Verifier's test and scan
+  outcomes per delivery, never their text) and `audit_seq` (the sequence
+  numbers of the release rows the transition set cites). A cause an agent or
+  a person stated and a cause the platform observed sit in separate columns
+  of the findings register. What only a person can state (controls outside
+  the factory, access outside it and the Owner's sign-off, the response to
+  findings, project risks and the targeted risk analysis, the data handled,
+  third parties and their attestations) is a person section; what the
+  factory does not record (an emergency change path, a threat model per
+  project, scan triage, an SBOM, a card-number scan of test data, payment
+  page script integrity, a signing key identifier) is said, never filled.
+- **The COBIT 2019 matrix** (issue #695, `cobit_matrix`): the objectives the
+  records bear on, by identifier and short name only (`OBJECTIVES`; no
+  description, practice, activity or output text of ISACA's), each mapped in
+  our reading (`MAPPING`) to the control matrix's controls and to person
+  sections. An objective's status is computed from its controls' statuses
+  (evidenced, partly evidenced, no record); one no control bears on is a
+  person's, and a filled person section is an attestation, a claim. No
+  capability level is computed: the rating is a qualified, independent
+  assessor's. The objectives targeted and the capability aimed at are a
+  person section. The Owner reads ISACA's usage guidelines before a pack
+  naming COBIT is published.
 - **Checks.** `checks.py` holds `CHECKS` per domain; `plan_checks` and
   `domain_checks` add more. A check is not computable, with its reason, when
   the records cannot decide.
@@ -296,13 +345,24 @@ the PMBOK Guide (8th edition). Design and threat model:
   chain. `export.py` renders DOCX (`export_docx`) or PDF/A (`export_pdf`) from
   our own parser (`export_markdown`), reproducibly, with no raw HTML, link or
   image.
+- **Organisation templates.** `doc_template.py` checks a template against a
+  closed schema (cover organisation, reference scheme, page, font, colours
+  with WCAG AA contrast, header and footer with fixed placeholders, document
+  order) and computes its sha256; `template_store.py` keeps each version as a
+  `documentation_template_set` row in the audit chain (no table), set by an
+  Owner at `PUT /v1/companies/{id}/documentation/template`, under a
+  per-company lock; a version pins the `{project}` value too. The export
+  draws with the version in force, or the one `?template_version=` names
+  (the download says which in `X-Template-Version`), and its manifest names it; the PDF leaves out the
+  header and footer (PDF/UA-1) and says so.
 - **Language.** Fixed strings come from `texts.py` in English and Spanish:
   `texts_en`, `texts_es`, `texts_status_en`, `texts_status_es`,
   `texts_release_en`, `texts_release_es`, `texts_final_en`, `texts_final_es`,
   `texts_plans_en`, `texts_plans_es`, `texts_stakeholders_en`,
   `texts_stakeholders_es`, `texts_checks_en`, `texts_checks_es`,
   `texts_transition_en`, `texts_transition_es`, `texts_wstg_en`,
-  `texts_wstg_es`.
+  `texts_wstg_es`, `texts_audit_en`, `texts_audit_es`, `texts_cobit_en`,
+  `texts_cobit_es`.
 
 ## See also
 

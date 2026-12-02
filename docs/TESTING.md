@@ -88,6 +88,12 @@ cd frontend && npx tsc --noEmit && npm run lint && npm run test:run && npm run b
   images without `alt`, unnamed buttons and links, unlabelled controls,
   clickable elements a keyboard cannot reach). Its baseline,
   `src/test/uiRulesBaseline.json`, only shrinks.
+- `src/styles/tokens.contrast.test.ts` holds both themes of
+  `src/styles/tokens.css` to WCAG 2.2 AA (4.5:1 for text, 3:1 for a control's
+  edge, the focus ring and a chart's marks) over every pair in
+  `src/test/contrast.ts`; `src/lib/theme.test.ts` runs `public/theme-init.js`,
+  the script that sets the theme before the first paint
+  ([`contexts/frontend.md`](contexts/frontend.md#themes)).
 - The layer rule is `scripts/check_frontend_architecture.py`
   ([`contexts/frontend.md`](contexts/frontend.md)).
 

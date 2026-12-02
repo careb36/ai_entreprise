@@ -14,7 +14,8 @@ A statement is a **claim** by the person who wrote it, never an observation:
   ``statements_status_report``, ``statements_release_plan``,
   ``statements_final_report``, ``statements_quality_plan``,
   ``statements_communications_plan``, ``statements_stakeholder_register``,
-  ``statements_transition``),
+  ``statements_transition``, the audit documents' ``statements_audit_*`` and
+  ``statements_cobit_matrix``),
   never inside a compiled field, so a builder
   cannot mistake it for a record and a check result never reads it;
 - the pack quotes it under its section with the author's company role and the
@@ -106,6 +107,44 @@ SECTIONS: dict[str, tuple[str, str, str]] = {
         "person.transition_handover",
         "person.transition_handover_what",
     ),
+    # The audit-ready documents (issue #697).
+    "audit_controls.outside": (
+        "audit_controls",
+        "person.audit_outside",
+        "person.audit_outside_what",
+    ),
+    "audit_access.outside": (
+        "audit_access",
+        "person.audit_access_outside",
+        "person.audit_access_outside_what",
+    ),
+    "audit_findings.response": (
+        "audit_findings",
+        "person.audit_response",
+        "person.audit_response_what",
+    ),
+    "audit_risk.register": (
+        "audit_risk",
+        "person.audit_risk_register",
+        "person.audit_risk_register_what",
+    ),
+    "audit_risk.targeted": (
+        "audit_risk",
+        "person.audit_targeted",
+        "person.audit_targeted_what",
+    ),
+    "audit_scope.data": ("audit_scope", "person.audit_data", "person.audit_data_what"),
+    "audit_scope.third_parties": (
+        "audit_scope",
+        "person.audit_third_parties",
+        "person.audit_third_parties_what",
+    ),
+    # The COBIT 2019 control matrix (issue #695).
+    "cobit_matrix.targets": (
+        "cobit_matrix",
+        "person.cobit_targets",
+        "person.cobit_targets_what",
+    ),
 }
 DOCUMENTS = (
     "charter",
@@ -118,6 +157,12 @@ DOCUMENTS = (
     "communications_plan",
     "stakeholder_register",
     "transition",
+    "audit_controls",
+    "audit_access",
+    "audit_findings",
+    "audit_risk",
+    "audit_scope",
+    "cobit_matrix",
 )
 
 

@@ -13,10 +13,16 @@ byte) and commits only when no marker is left, each file parses and every
 line both branches added is still there; otherwise nothing is written.
 
 What happened is kept on the integration, ``details["resolutions"]``: who
-resolved, the files and regions, the daemon's report (observed) and the
-commit. A refusal, a failed call or a failed check leaves the conflict
-waiting for a person as before; dropping either side's work is a person's
-decision. A committed resolution is followed by the integration again
+resolved, the files, what the resolver proposed (``claim``: each region's
+text and the lines it names as dropped, with its reasons) and, apart, the
+daemon's report (``observed``: per file the checks, the lines lost, whether
+the text outside the regions is git's merge, the tests kept) and the commit.
+A refusal, a failed call or a failed check leaves the conflict waiting for a
+person as before. Dropping either side's work is a person's decision: the
+resolver may name a line it drops and why, and when the daemon observes that
+every lost line was named and every other check holds, the attempt is
+``needs_person``: nothing is committed and a person sees the proposal beside
+the checks. A committed resolution is followed by the integration again
 (``integration_jobs``), which runs the whole suite on the result; publishing
 still waits for a person to merge.
 
@@ -52,6 +58,14 @@ DEVOPS_TIMEOUT_SECONDS = 180.0
 DEVOPS_MAX_TOKENS = 8000
 PROMPT_MAX_CHARS = 60_000
 REFUSE = "REFUSE:"
+# What a note keeps of the proposed region texts, all files together.
+CLAIM_MAX_CHARS = 20_000
+MAX_DROPS = 200
+_DROP = re.compile(
+    r"^=== (?P<path>\S+) drop (?P<side>ours|theirs)\n(?P<lines>.*?)"
+    r"^=== because (?P<reason>[^\n]+?)[ \t]*$",
+    re.DOTALL | re.MULTILINE,
+)
 _BLOCK = re.compile(
     r"^=== (?P<path>\S+) region (?P<n>\d+)\n(?P<text>.*?)^=== end\s*$",
     re.DOTALL | re.MULTILINE,
@@ -66,15 +80,24 @@ Write the text each region becomes. Keep the work of both sides: every line
 OURS or THEIRS added relative to BASE must still be there, combined so the code
 works. Do not change anything outside the regions; the platform keeps the rest
 of each file as git merged it and checks your answer (no conflict markers, the
-file parses, no line either side added is lost). If the two sides cannot both
-be kept, or you are unsure, answer only with a line "REFUSE: <why>" and a
-person decides.
+file parses, the text outside the regions is git's merge, no test is removed,
+no line either side added is lost). If a line one side added truly cannot be
+kept, name it in a drop block with the reason: the platform then commits
+nothing and a person decides with your proposal in view. If the two sides
+cannot both be kept, or you are unsure, answer only with a line
+"REFUSE: <why>" and a person decides.
 
 Answer with one block per region, in this exact form and nothing else:
 
 === <path> region <number>
 <the region's new text>
 === end
+
+and, only for a line you drop, one block per reason:
+
+=== <path> drop <ours or theirs>
+<each dropped line, exactly as that side wrote it>
+=== because <why it cannot be kept>
 
 The tasks: {tasks}
 
@@ -121,15 +144,43 @@ def prompt_for(conflict: dict[str, Any], tasks: list[dict[str, Any]] | None) -> 
     )[:PROMPT_MAX_CHARS]
 
 
+def _drops(text: str, paths: set[str]) -> tuple[dict[str, list[dict]], str | None]:
+    """The lines the answer names as dropped, per file, or a reason it cannot be used."""
+    drops: dict[str, list[dict]] = {}
+    count = 0
+    for m in _DROP.finditer(text):
+        path = m.group("path")
+        if path not in paths:
+            return {}, f"names dropped lines in {path}, which is not in conflict"
+        for line in m.group("lines").splitlines():
+            if line.strip():
+                count += 1
+                drops.setdefault(path, []).append(
+                    {
+                        "side": m.group("side"),
+                        "line": line,
+                        "reason": m.group("reason").strip()[:500],
+                    }
+                )
+    if count > MAX_DROPS:
+        return {}, f"names more than {MAX_DROPS} dropped lines"
+    return drops, None
+
+
 def parse(text: str, stages: list[dict[str, Any]]) -> tuple[list[dict], str | None]:
     """``(files, None)`` with each file's region texts in order, or ``([], why)``.
 
     Every region of every conflicted file must be answered exactly once; a
-    refusal, a missing or extra block is a reason, never a partial answer.
+    refusal, a missing or extra block is a reason, never a partial answer. A
+    file's ``drops`` are the lines the answer names as dropped (a claim the
+    daemon matches against what it observes lost).
     """
     stripped = (text or "").strip()
     if stripped.upper().startswith(REFUSE):
         return [], "the resolver refused: " + stripped[len(REFUSE) :].strip()[:300]
+    drops, why = _drops(text or "", {s["path"] for s in stages})
+    if why:
+        return [], why
     answers: dict[tuple[str, int], str] = {}
     for m in _BLOCK.finditer(text or ""):
         key = (m.group("path"), int(m.group("n")))
@@ -142,7 +193,10 @@ def parse(text: str, stages: list[dict[str, Any]]) -> tuple[list[dict], str | No
         texts = [answers.pop((stage["path"], n), None) for n in range(1, count + 1)]
         if any(t is None for t in texts):
             return [], f"not every region of {stage['path']} was answered"
-        files.append({"path": stage["path"], "regions": texts})
+        entry = {"path": stage["path"], "regions": texts}
+        if drops.get(stage["path"]):
+            entry["drops"] = drops[stage["path"]]
+        files.append(entry)
     if answers:
         return [], "answers for regions that are not in conflict"
     return files, None
@@ -173,6 +227,57 @@ def _ask(company_id: int, model: str, system: str | None, prompt: str) -> str:
         raise RuntimeError(f"the model call failed: {result!r}"[:300])
     choices = result.get("choices") or [{}]
     return str(((choices[0] or {}).get("message") or {}).get("content") or "")
+
+
+def claim_of(files: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the resolver proposed, kept apart from what the daemon observed.
+
+    Region texts are kept up to ``CLAIM_MAX_CHARS`` all together; past it a
+    text is ``None`` and ``truncated`` says so. The named drops are kept whole.
+    """
+    budget, truncated, kept = CLAIM_MAX_CHARS, False, []
+    for entry in files:
+        texts = []
+        for text in entry.get("regions") or []:
+            if len(text) <= budget:
+                texts.append(text)
+                budget -= len(text)
+            else:
+                texts.append(None)
+                truncated = True
+        kept.append({"path": entry["path"], "regions": texts})
+    drops = [
+        {"path": entry["path"], **drop}
+        for entry in files
+        for drop in entry.get("drops") or []
+    ]
+    return {"files": kept, "drops": drops, "truncated": truncated}
+
+
+def observed_of(report: dict[str, Any]) -> dict[str, Any]:
+    """The daemon's report as the note keeps it: observations only."""
+    keys = ("lost", "outside_unchanged", "tests", "dropped", "named_not_lost")
+    return {
+        "commit": report.get("commit"),
+        "held": bool(report.get("held")),
+        "problems": report.get("problems") or [],
+        "file_checks": [
+            {
+                "path": f.get("path"),
+                "ok": f.get("ok"),
+                "problems": f.get("problems"),
+                **{k: f[k] for k in keys if k in f},
+            }
+            for f in report.get("files") or []
+        ],
+    }
+
+
+def status_of(report: dict[str, Any]) -> str:
+    """``committed`` only with the daemon's commit; ``needs_person`` when it held the resolution."""
+    if report.get("ok") and report.get("commit"):
+        return "committed"
+    return "needs_person" if report.get("held") else "checks_failed"
 
 
 def attempts(session: Session, sprint_id: int) -> int:
@@ -231,6 +336,7 @@ async def resolve(nats_client: Any, engine: Any, row_id: int) -> dict[str, Any] 
     if why:
         status = "refused" if why.startswith("the resolver refused") else "unusable"
         return _keep(engine, row_id, {**note, "status": status, "reason": why})
+    note["claim"] = claim_of(files)
     try:
         report = await workspace_daemon.daemon_request(
             nats_client,
@@ -246,26 +352,22 @@ async def resolve(nats_client: Any, engine: Any, row_id: int) -> dict[str, Any] 
     except Exception as exc:  # noqa: BLE001 - A daemon that cannot resolve leaves it to a person.
         reason = str(getattr(exc, "message", "") or exc)[:300]
         return _keep(engine, row_id, {**note, "status": "failed", "reason": reason})
-    observed = {
-        "commit": report.get("commit"),
-        "problems": report.get("problems") or [],
-        "file_checks": [
-            {"path": f.get("path"), "ok": f.get("ok"), "problems": f.get("problems")}
-            for f in report.get("files") or []
-        ],
-    }
-    status = (
-        "committed" if report.get("ok") and report.get("commit") else "checks_failed"
+    return _keep(
+        engine,
+        row_id,
+        {**note, "status": status_of(report), "observed": observed_of(report)},
     )
-    return _keep(engine, row_id, {**note, "status": status, "observed": observed})
 
 
 __all__ = [
     "MAX_PER_SPRINT",
     "REQUESTED_BY",
     "attempts",
+    "claim_of",
+    "observed_of",
     "parse",
     "prompt_for",
     "resolvable",
     "resolve",
+    "status_of",
 ]

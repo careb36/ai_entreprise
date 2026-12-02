@@ -7,8 +7,8 @@ and the project wiki. Read this before changing
 
 - **Folder:** `backend/app/services/learning/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md).
-- **Interface:** `architect`, `findings`, `procedures`, `retrospective`, `scrum_master`, `wiki_compile`, `wiki_store`.
-- **Modules:** `architect`, `findings`, `procedures`, `retrospective`, `scrum_master`, `wiki_compile`, `wiki_sources`, `wiki_store`.
+- **Interface:** `architect`, `company_standards_measure`, `findings`, `procedures`, `retrospective`, `scrum_master`, `wiki_compile`, `wiki_store`.
+- **Modules:** `architect`, `company_standards_measure`, `findings`, `procedures`, `retrospective`, `scrum_master`, `wiki_compile`, `wiki_sources`, `wiki_store`.
 
 ## How it works
 
@@ -41,6 +41,21 @@ reverts a procedure under which it grew by more than `GAP_TOLERANCE`.
 A role's active procedures open its task prompt (`prompt_context`) and their
 titles close it (`delivery_checklist`, the prompt section of the same name), so
 they are read again just before the agent delivers.
+
+### Company standards measured
+
+`company_standards_measure.py` (issue #700, decision 2): the version in force
+is flagged to the Owners, never reverted alone, when the blocked share of the
+tasks pinned to it, over the two completed sprints after activation, is worse
+than the baseline by more than `BLOCKED_TOLERANCE`, or when the share of its
+deliveries whose check was `unverifiable` passes the company's tolerance
+(default `STANDARDS_UNVERIFIABLE_TOLERANCE`, 0.20, judged over at least
+`STANDARDS_MIN_DELIVERIES`, 20). The tolerances live in `procedures.py`, a
+protected module. Rework never flags it; a version that only removes or
+loosens standards is the Owner's decision. A flag prepares the revert as a
+draft (`platform/company_standards_proposals`); only an Owner activates it.
+The board's numbers also carry standard findings per delivery
+(`tasks/standard_findings`), recorded and never a reason to revert.
 
 ### The retrospective and triage
 

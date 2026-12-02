@@ -134,6 +134,20 @@ describe('GitHubIntegration', () => {
     })
   })
 
+  it('imports nothing with the earlier date while the field holds no date', async () => {
+    const fetch = stubApi({
+      '/v1/integrations/github/backfill': [() => response(200, { ingested: 0, skipped: 0, errors: [] })],
+    }, false)
+    renderAs('Owner')
+    const section = screen.getByRole('region', { name: 'Import past pull requests' })
+    fillRepo(section)
+    const since = within(section).getByLabelText('Updated since (optional)')
+    fireEvent.change(since, { target: { value: '2026-09-01' } })
+    fireEvent.change(since, { target: { value: '09/99/2026' } })
+    fireEvent.click(within(section).getByRole('button', { name: 'Import' }))
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('/backfill'))).toBe(false)
+  })
+
   it('asks to connect a repository before importing it', async () => {
     stubApi({ '/v1/integrations/github/backfill': [() => response(404, { detail: 'not bound' })] })
     renderAs('Manager')

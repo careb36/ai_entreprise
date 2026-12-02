@@ -236,12 +236,14 @@ def resolve_merge(worktree: Path, ref: str, branch: str) -> Optional[List[Dict[s
         if marked is None or len(marked.encode()) > git_resolve.MAX_FILE_BYTES:
             return None
         content, method = resolve_file(path, marked, base, ours, theirs)
-        if content is None or not git_resolve._check_file(worktree, path, content)["ok"]:
+        # A union-json resolution may rewrite the file as json.dumps does; its own
+        # check is the merged document, so the text outside the regions is not compared.
+        if content is None or not git_resolve._check_file(worktree, path, content, compare_outside=False)["ok"]:
             return None
         proposed[path] = content
         resolved.append({"path": path, "method": method})
     for path, content in proposed.items():
-        (worktree / path).write_text(content, encoding="utf-8")
+        git_resolve.write_exact(worktree / path, content)
     run_git(["add", "--", *sorted(proposed)], worktree)
     name, email = COMMITTER
     said = ", ".join(f"{r['method']} {r['path']}" for r in resolved)

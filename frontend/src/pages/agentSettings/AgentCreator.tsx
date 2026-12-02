@@ -20,7 +20,7 @@ export function AgentCreator({ newAgent, setNewAgent, models, creating, onClose,
   return (
     <div id="agent-creator" className="scroll-mt-20">
       <Panel
-        className="border-brand-700/50"
+        className="border-accent/40"
         title={t('agentsConfig.addAgent')}
         actions={
           <button

@@ -87,7 +87,8 @@ describe('Dashboard Spanish localization', () => {
   it('renders Spanish empty-state, KPI, scope and stream labels without repeating the shell', () => {
     renderDashboard()
 
-    expect(screen.getByText('Centro de mando de sprints con IA')).toBeInTheDocument()
+    // The sprint page names the sprint; the overview repeats no title of its own.
+    expect(screen.queryByText('Centro de mando de sprints con IA')).not.toBeInTheDocument()
     expect(screen.getAllByText('No hay sprint activo')).toHaveLength(2)
     expect(screen.getByText('Aún no se han visto agentes.')).toBeInTheDocument()
     expect(screen.getByText('Tareas del sprint')).toBeInTheDocument()
@@ -145,7 +146,7 @@ describe('Dashboard Spanish localization', () => {
     })
     renderDashboard(9)
 
-    expect(screen.getByRole('heading', { name: 'External company' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'External company' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'External sprint' })).toBeInTheDocument()
     expect(screen.getByText('External goal')).toBeInTheDocument()
     expect(screen.getByText('Requiere división')).toBeInTheDocument()
@@ -159,7 +160,9 @@ describe('Dashboard Spanish localization', () => {
     expect(screen.getByTitle('Bloqueado: 25%')).toBeInTheDocument()
     expect(screen.getByTitle('Restante: 25%')).toBeInTheDocument()
     expect(screen.getByText('Necesita atención')).toBeInTheDocument()
-    expect(screen.getByText('Revisión necesaria')).toBeInTheDocument()
+    // One of four blocked: the health says so in words from the board, in the KPI and the chart.
+    expect(screen.getByText('Requiere atención: 1 de 4 tareas bloqueadas')).toBeInTheDocument()
+    expect(screen.getByText('1 de 4 bloqueadas')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '2 agentes' })).toHaveTextContent('2')
     expect(screen.getByText('Desarrollador')).toBeInTheDocument()
     expect(screen.getByText('inactivo')).toBeInTheDocument()
@@ -352,7 +355,7 @@ describe('Dashboard Spanish localization', () => {
         <MemoryRouter><Dashboard sprintId={null} /></MemoryRouter>
       </I18nextProvider>,
     )
-    expect(screen.getByText('AI Sprint command center')).toBeInTheDocument()
+    expect(screen.getByText('Sprint Tasks')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Generate Plan' })).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Describe the sprint goal…')).toBeInTheDocument()
     expect(screen.queryByText(/dashboard\./)).not.toBeInTheDocument()

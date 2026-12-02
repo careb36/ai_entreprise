@@ -15,11 +15,8 @@
 New tables and a nullable column only: nothing existing changes, and the sync
 does nothing until an Owner stores a credential and enables it.
 
-Numbered 0070 on top of #801's 0068, since #803 also adds a 0068 that will be
-renumbered 0069; the chain is re-pointed when they land.
-
 Revision ID: 0070
-Revises: 0068
+Revises: 0069
 Create Date: 2026-12-01 22:00:00 UTC
 """
 
@@ -31,7 +28,7 @@ import sqlmodel
 from alembic import op
 
 revision = "0070"
-down_revision = "0068"
+down_revision = "0069"
 branch_labels = None
 depends_on = None
 

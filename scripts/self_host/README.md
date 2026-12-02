@@ -13,6 +13,7 @@ OpenHands with OpenHands (design only, no code taken).
 | `fixtures/issue-535-architecture.json` | The Architect's revision of La Fabrique's architecture for that specification: the covers of #535's requirements, the interfaces and the decision it adds. The product keeps #469's covers (`earlier_covers`). |
 | `snapshot.py` | How the `records` step reads the snapshot: a local folder here, through the daemon when an owner action runs the harness from the app (`docs/design/owner-actions.md`). |
 | `sandbox_mode.py` | `--container-mode` and the `sandbox` step: which sandbox the run's code actually ran in, from the daemon's replies (issue #701). |
+| `run_record.py` | The record of one container-mode run: its ids and the sandbox the daemon reported, re-read through the API by the recorder, written as a file a person commits under `runs/`, and checked by `verify` (issue #701). |
 | `spec_source.py` | What the `issue` step runs on: #535 by default, or a `--spec` file checked with the product's `spec_check`; the `measure` step. |
 | `specs/folder-lint-specification.json` | The first manual iteration's finding (`docs/design/rsi-loop.md`, §7): the lint after an edit runs the edited file's folder's linter. EARS-style criteria and its `target_measure`. `folder-lint-architecture.json` beside it is the revision. |
 | `measures/test_folder_lint.py` | That finding's target measure: one test per criterion, written by a person. It fails on `main` (2026-11-16) and should pass once the sprint's change is in. |
@@ -51,7 +52,7 @@ python3 scripts/self_host/self_host.py --api <backend URL> --checkout <path> [--
 | `records` | Posts and approves La Fabrique's specification and architecture; reads `GET /v1/architectures/{id}/document` and `/adrs?first_number=12` and compares them with the snapshot's files; writes the document through the daemon and checks git sees no change. |
 | `issue` | Posts and approves the #535 specification (with `--spec FILE`, that file instead, see below); opens the next version of La Fabrique's architecture for it (`POST /v1/companies/{id}/architecture/revisions`, which keeps each module's #469 covers), writes the fixture's change into it and approves it, so both specifications share one architecture record; asks the PO for a plan (`POST /v1/plan_sprint`: the acceptance tests first) and starts the sprint on it. |
 | `wait` | Polls until the sprint completes (`--timeout`), and reports its `integration_state`. |
-| `sandbox` | Reads the sandbox the daemon reported in its reply to each test run of the sprint (`GET /v1/agent_runs?company_id=…&sprint_id=…&limit=500`, then each run's verifications, `evidence.test_run.sandbox`) and labels the run with it, apart from what was asked (below); a `--container-mode` run the daemon did not report in an isolated container exits 5. |
+| `sandbox` | Reads every sandbox the daemon reported in its replies to the commands of each run of the sprint (`GET /v1/agent_runs?company_id=…&sprint_id=…&limit=500`, then each run's verifications: `evidence.test_run.sandbox` and each `command_runs` record's) and labels the run with them, apart from what was asked (below); a `--container-mode` run the daemon did not report in an isolated container for every command exits 5, and so does a sprint whose runs fill that page of 500 (older runs unread: `not observed`). |
 | `review` | Waits while the sprint's `integration_state` reads `integrating` (completed is not finished before that), then lists the task branches, the tasks waiting for a person and the sprint's integration; `--accept TEXT` accepts the tasks the risk tier holds for a person (never one blocked for triage), `--merge` records an approving review of the integration (its text the `--accept` comment, else a default; reported under `integration_review`, refused like any approval by the person who started the sprint) and then merges the integration into `main` locally (refused while its suite fails, and, when the company requires an approval, without one). |
 | `pack` | Compiles the documentation pack (#530) in English and in Spanish and reports what each could not say; `--prose` asks the TechWriter for the charter's background. |
 | `measure` | Asked by name only, never part of `all`, and only with `--spec`. Runs the file's `target_measure` (this repository's copy) with pytest on the `backend/` of `--build` (the snapshot by default), in the workspace daemon's container sandbox (below), from the image `--grading-image` names (default `FABRIQUE_GRADING_IMAGE`). The report keeps the exit status, `result` (`pass`, `fail` or `unmeasured`, with `reason`), `passed`, `isolation`, the sandbox applied and the sha256 of the output, computed by the harness. The exit status is 3 when the measure fails and 4 when it is unmeasured. No API call. |
@@ -118,6 +119,73 @@ From the app: an Owner runs the same steps as the owner action
 steps in-process as her, the daemon makes the snapshot under its own root
 (`FABRIQUE_SELF_HOST_ROOT`), and the run's ids and sandbox report are recorded
 as observations on the run.
+
+### The run's record (`run_record.py`, issue #701)
+
+A run's report and the owner action's panel say what the run saw while it
+ran; neither is a file anyone can check later. `run_record.py record`
+re-reads the run through the API, with an API token of the self-hosting
+company, and writes one JSON file: the company and sprint ids (an archived
+sprint included), the sprint's status, integration state (once it no longer
+reads `integrating`, at most `--settle-timeout` seconds, 600 by default;
+`integration_settled` says whether it did), latest integration (status and
+commit) and tasks per status (counts only, never a title an agent wrote), the
+sprint's agent run ids, the company's sandbox setting (`sandbox.asked`) and,
+apart from it, every sandbox the daemon reported in its replies to each run's
+commands: the root test run's and each folder's install, suite and check
+(`sandbox.runs`, each with its source, kind and folder and the image's
+content ID; `sandbox.observed`, `observed_by: daemon`). `container_mode` is
+true only when there is at least one reply and every reply reported an
+isolated container, as in the `sandbox` step, whose reader it reuses. The
+agent runs route returns the newest 500 runs at most: a sprint whose runs
+fill that page is not recorded (exit 1, nothing written), since an older run
+it hides may have run on the host.
+
+With `--owner-action-run FILE` (the run as
+`GET /v1/owner_actions/self_host_container_run/runs/<run id>?company_id=<id>`
+returns it to the signed-in Owner; that route refuses API tokens, so save it
+from the browser), the record keeps the run's id, status, exit status, the
+category of its reason (never its text, which can carry a path) and the
+tokens the platform observed, and compares the run's own observations with
+the re-read: a company, sprint, agent-run list or observed mode that differs
+is listed under `disagreements`. `--harness-report FILE` (the harness's
+`--report`) names the ids when they are not given and is compared the same
+way. The snapshot's commits (`head`, `source_head`) come from either; its
+path never does, since a path on the owner's computer names her.
+
+`digest` is the sha256 of the record's canonical JSON without that field,
+computed by the recorder; `verify` computes it again, checks the schema down
+to the sprint's fields and each reply (every reply's run among
+`agent_run_ids`), and computes the sandbox summary again from the recorded
+replies, so a stored `observed` or `container_mode` the replies do not give
+is refused. `--require-container` also refuses a record with no reply, a
+reply that is not an isolated container, or a disagreement with its run. The
+digest finds an edit made after the record
+was written; it is no signature (anyone can compute it again), so the
+record's authority is the API it was read from and the review of the change
+that commits it. `record` exits 0 (container mode, consistent), 5
+(not container mode), 6 (disagreements), 1 (an API error or a full page of
+runs, nothing written);
+`verify` exits 0, 1 (not sound) or 5 (refused by `--require-container`).
+`backend/tests/test_self_host_run_record.py` verifies every file committed
+under `runs/` with `--require-container`'s rules.
+
+After a run of the owner action (the run panel shows its company and sprint
+ids):
+
+```bash
+export FABRIQUE_API_TOKEN=…   # Settings, API tokens, in the self-hosting company (Owner or Manager)
+python3 scripts/self_host/run_record.py record --api http://localhost:8000 \
+  --owner-action-run ~/Downloads/owner-action-run.json \
+  --out scripts/self_host/runs/run-<run id>.json
+python3 scripts/self_host/run_record.py verify --require-container \
+  scripts/self_host/runs/run-<run id>.json
+```
+
+or after the harness (`--report run.json`), `--harness-report run.json`
+instead of `--owner-action-run`. Commit the file on a branch and land it as
+any change. The e2e's step 9d records its own run the same way and verifies
+it, with `--require-container` in the container job.
 
 ### A finding's specification (`--spec`)
 

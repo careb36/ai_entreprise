@@ -119,6 +119,7 @@ def test_conflicts_resolutions_and_their_outcome_are_counted_from_the_rows():
     assert result["resolved_without_person_share"] == 0.6
     assert result["agent_attempts"] == {
         "committed": 3,
+        "needs_person": 0,
         "refused": 1,
         "unusable": 0,
         "failed": 0,

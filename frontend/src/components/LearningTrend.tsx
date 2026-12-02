@@ -22,9 +22,10 @@ const BAR_WIDTH = 8
 const BAR_GAP = 2
 const SPARK_HEIGHT = 32
 const DATA_END_RADIUS = 3
-// Past sprints in the de-emphasis step of the brand ramp, the latest in the accent.
-const PAST_FILL = '#3730a3'
-const LATEST_FILL = '#818cf8'
+// The latest sprint in the accent, the past ones in its half step: one hue,
+// repainted by the theme (tokens.css), at least 2:1 against the surface.
+const PAST_FILL = 'fill-accent/50'
+const LATEST_FILL = 'fill-accent'
 
 function columnPath(x: number, top: number, bottom: number, width: number) {
   const r = Math.min(DATA_END_RADIUS, width / 2, Math.max(0, bottom - top))
@@ -54,8 +55,7 @@ function Sparkline({ points, pick, format, label, reference }: {
           <path
             key={point.id}
             d={columnPath(x, SPARK_HEIGHT - height, SPARK_HEIGHT, BAR_WIDTH)}
-            fill={latest ? LATEST_FILL : PAST_FILL}
-            className="hover:opacity-80 focus:opacity-80"
+            className={`${latest ? LATEST_FILL : PAST_FILL} hover:opacity-80 focus:opacity-80`}
             tabIndex={0}
           >
             <title>{`${point.name}: ${format(value)}`}</title>
@@ -73,7 +73,7 @@ function Delta({ change, format }: { change: number; format: (value: number) => 
   const Icon = change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : Minus
   // Lower is better: a drop is good news, a rise is not. The arrow carries the
   // direction too, so the colour is never the only signal.
-  const tone = change > 0 ? 'text-red-300' : change < 0 ? 'text-emerald-300' : 'text-fg-subtle'
+  const tone = change > 0 ? 'text-danger' : change < 0 ? 'text-success' : 'text-fg-subtle'
   return (
     <p className={`flex items-center gap-1 text-xs ${tone}`}>
       <Icon size={12} aria-hidden="true" />
@@ -95,8 +95,8 @@ function Tile({ label, points, pick, format, reference = null }: {
   return (
     <div className="card flex items-end justify-between gap-4 p-4">
       <div className="min-w-0">
-        <p className="text-xs text-gray-400">{label}</p>
-        <p className="mt-1 text-xl font-semibold text-white">{format(pick(latest))}</p>
+        <p className="text-xs text-fg-muted">{label}</p>
+        <p className="mt-1 text-xl font-semibold text-fg">{format(pick(latest))}</p>
         {previous && <Delta change={pick(latest) - pick(previous)} format={format} />}
         <BenchReferenceLine reference={reference} format={format} />
       </div>
@@ -113,8 +113,8 @@ function SecondAttemptsCard({ sprints }: { sprints: SprintSummary[] }) {
   const unbriefedDone = tally.done - tally.briefed_done
   return (
     <div className="card space-y-1 p-4">
-      <p className="text-xs text-gray-400">{t('sprints.secondAttempts', { defaultValue: 'Second attempts that got done' })}</p>
-      <p className="text-xl font-semibold text-white">
+      <p className="text-xs text-fg-muted">{t('sprints.secondAttempts', { defaultValue: 'Second attempts that got done' })}</p>
+      <p className="text-xl font-semibold text-fg">
         {t('sprints.ofTotal', { done: tally.done, total: tally.total, defaultValue: '{{done}} of {{total}}' })}
       </p>
       <p className="text-xs text-fg-subtle">
@@ -140,8 +140,8 @@ function AdviceCard({ tally, title, split }: {
   if (tally.advised.total === 0) return null
   return (
     <div className="card space-y-1 p-4">
-      <p className="text-xs text-gray-400">{title}</p>
-      <p className="text-xl font-semibold text-white">
+      <p className="text-xs text-fg-muted">{title}</p>
+      <p className="text-xl font-semibold text-fg">
         {t('sprints.ofTotal', { done: tally.advised.done, total: tally.advised.total, defaultValue: '{{done}} of {{total}}' })}
       </p>
       <p className="text-xs text-fg-subtle">
@@ -167,7 +167,7 @@ export function LearningTrend({ sprints, benchCards }: { sprints: SprintSummary[
   return (
     <section aria-label={title} className="space-y-2">
       <div>
-        <h2 className="text-base font-semibold text-white">{title}</h2>
+        <h2 className="text-base font-semibold text-fg">{title}</h2>
         <p className="text-xs text-fg-subtle">
           {t('sprints.learningHint', { defaultValue: 'Per closed sprint, oldest to newest. These are the numbers that keep or revert a procedure; lower is better.' })}
         </p>

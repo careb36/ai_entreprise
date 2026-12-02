@@ -6,9 +6,9 @@
  * cell of figures).
  */
 export const TABLE = 'w-full text-left text-xs'
-export const TH = 'px-3 py-2 text-xs font-medium text-gray-400'
+export const TH = 'px-3 py-2 text-xs font-medium text-fg-muted'
 export const TR = 'border-t border-surface-700'
-export const TD = 'px-3 py-2 align-middle text-gray-200'
+export const TD = 'px-3 py-2 align-middle text-fg'
 
 /** A long block of text: a readable line length, relaxed leading. */
-export const READABLE_TEXT = 'max-w-prose whitespace-pre-wrap break-words text-base leading-relaxed text-gray-200'
+export const READABLE_TEXT = 'max-w-prose whitespace-pre-wrap break-words text-base leading-relaxed text-fg'

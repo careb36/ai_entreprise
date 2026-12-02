@@ -33,6 +33,9 @@ export function notificationLink(notice: PersonalNotification): string {
       return sprintId ? `/sprints/${sprintId}/tasks/${notice.subject.id}` : '/governance'
     case 'integration_waiting':
       return sprintId ? `/sprints/${sprintId}` : '/governance'
+    case 'standards_flagged':
+    case 'standards_proposed':
+      return '/company/procedures'
     default:
       return '/governance'
   }
@@ -95,24 +98,24 @@ export function NotificationList() {
               const maxHours = notice.security ? SECURITY_MAX_HOURS : Infinity
               return (
                 <li key={notice.id}
-                  className={`rounded border p-3 ${notice.read_at ? 'border-surface-700' : 'border-brand-500/60 bg-surface-800/60'}`}>
+                  className={`rounded border p-3 ${notice.read_at ? 'border-surface-700' : 'border-accent/40 bg-surface-800/60'}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1 text-base">
-                      <p className="flex flex-wrap items-center gap-2 text-gray-100">
+                      <p className="flex flex-wrap items-center gap-2 text-fg">
                         {notice.security && (
-                          <span className="inline-flex items-center gap-1 rounded bg-red-900/50 px-1.5 py-0.5 text-xs font-semibold text-red-200">
+                          <span className="inline-flex items-center gap-1 rounded bg-danger-subtle px-1.5 py-0.5 text-xs font-semibold text-danger">
                             <ShieldAlert size={12} aria-hidden="true" />{t('personalNotifications.security')}
                           </span>
                         )}
                         <span>{kindLabel(notice.kind)}</span>
-                        {!notice.read_at && <span className="text-xs text-brand-300">{t('personalNotifications.unread')}</span>}
+                        {!notice.read_at && <span className="text-xs text-accent">{t('personalNotifications.unread')}</span>}
                       </p>
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-fg-muted">
                         <time dateTime={notice.created_at ?? undefined}>{when(notice.created_at)}</time>
                         {otherCompany && ` · ${t('personalNotifications.company', { id: notice.company_id })}`}
                         {notice.snoozed_until && ` · ${t('personalNotifications.snoozedUntil', { date: when(notice.snoozed_until) })}`}
                       </p>
-                      <Link to={notificationLink(notice)} className="text-xs text-brand-300 underline"
+                      <Link to={notificationLink(notice)} className="text-xs text-accent underline"
                         onClick={() => { if (notice.company_id !== companyId) setCompany(notice.company_id, companyLabel(memberships, notice.company_id, t)) }}>
                         {t('personalNotifications.open')}
                       </Link>
@@ -130,7 +133,7 @@ export function NotificationList() {
                           {t('personalNotifications.unsnooze')}
                         </button>
                       ) : (
-                        <label className="flex items-center gap-1 text-xs text-gray-300">
+                        <label className="flex items-center gap-1 text-xs text-fg">
                           <span>{t('personalNotifications.snooze')}</span>
                           <select className="select control-sm w-auto pr-7" value="" disabled={snooze.isPending}
                             onChange={event => {

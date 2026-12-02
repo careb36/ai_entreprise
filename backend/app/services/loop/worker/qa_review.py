@@ -3,7 +3,8 @@
 The review cycle (``review``) hands ``_qa_review`` each ``in_review`` task that
 passed its checks and the delivery gate: the review prompt (``review_prompt.build``),
 the QA model's answer after its reads (``_call_llm_for_review``; only ``APPROVED:``
-or ``NEEDS WORK:`` is a verdict), the hold for a person on an approved delivery
+or ``NEEDS WORK:`` is a verdict, and an approval decides every change the task
+does not ask for, ``scope_review``), the hold for a person on an approved delivery
 (``_person_hold``: a high risk tier, the company's autonomy level, or a
 delivery that wrote no file), the rework budget (``_rework_budget``), the
 verdict's events, messages and
@@ -32,7 +33,7 @@ from services.loop import sprint_control
 from services.loop.answers import REVIEW_MAX_TOKENS
 from services.loop.answers import llm_content as _llm_content
 from services.loop.answers import llm_failure as _llm_failure
-from services.loop.worker import close, execute, messages, review_prompt
+from services.loop.worker import close, execute, messages, review_prompt, scope_review
 from services.loop.worker.qa_review_reads import answer as review_answer
 from services.loop.worker.review_hold import person_hold as _person_hold
 from services.models import model_routing
@@ -110,9 +111,23 @@ async def _qa_review(
 ) -> None:
     """QA reviews one delivery; a task QA leaves blocked joins ``quality_gate_blocked_ids``."""
     # The task branch as the daemon reads it: every attempt, not only this one.
-    branch = await review_prompt.task_branch(session, nats_client, item, sprint)
+    branch, branch_reply = await review_prompt.task_branch_view(
+        session, nats_client, item, sprint
+    )
+    # The changes the task does not ask for still open on the branch, decided
+    # one by one; more than QA decides wait for a person (issue #782).
+    scope_blocks, scope_overflow = scope_review.pending(
+        session, sprint.company_id, item.id, branch_reply
+    )
     prompt_text = review_prompt.build(
-        session, item, sprint, reviewer_dict, deliverable, qa_review_failures, branch
+        session,
+        item,
+        sprint,
+        reviewer_dict,
+        deliverable,
+        qa_review_failures,
+        branch,
+        scope_blocks,
     )
 
     try:
@@ -155,10 +170,16 @@ async def _qa_review(
                 "reviewer answered without APPROVED:/NEEDS WORK: — "
                 f"{normalized_review[:120]!r}"
             )
-        needs_work = verdict == RESULT_NEEDS_WORK
+        # An approval with a block undecided raises (a failed review); one
+        # with a block sent back needs work (``scope_review.apply``).
+        normalized_review, needs_work, scope_decisions = scope_review.apply(
+            normalized_review, verdict == RESULT_NEEDS_WORK, scope_blocks
+        )
         risk_hold, risk_check = await _person_hold(
             session, item, sprint, deliverable, needs_work
         )
+        if scope_overflow and not needs_work:
+            risk_hold, risk_check = True, scope_review.held(risk_check, scope_overflow)
         limit = rework_limit(session, sprint.company_id)
         previous_reworks, autopilot_rework_allowed, review_status = _rework_budget(
             task_record, reviewer_dict, needs_work, risk_hold, limit
@@ -177,6 +198,7 @@ async def _qa_review(
             risk_check=risk_check,
             quality_gate_blocked_ids=quality_gate_blocked_ids,
             limit=limit,
+            scope_decisions=scope_decisions,
         )
         if escalation is not None:
             await asyncio.to_thread(
@@ -243,8 +265,13 @@ def _record_verdict(
     risk_check: dict[str, Any] | None,
     quality_gate_blocked_ids: set[int],
     limit: int | None = None,
+    scope_decisions: list[dict[str, Any]] | None = None,
 ) -> AgentMessage | None:
-    """The verdict's events and messages, committed; the escalation to triage, if any."""
+    """The verdict's events and messages, committed; the escalation to triage, if any.
+
+    *scope_decisions* are QA's decisions on the changes the task does not ask
+    for: its claims, kept in the ``reviewed`` event apart from the Verifier's check.
+    """
     # The verdict, then what it leads to: each an event and its comment.
     task_events.record(
         session,
@@ -254,7 +281,10 @@ def _record_verdict(
         author=reviewer_dict["name"],
         status=review_status,
         text=normalized_review[:2000],
-        payload={"verdict": "needs_work" if needs_work else "approved"},
+        payload={
+            "verdict": "needs_work" if needs_work else "approved",
+            **({"scope_decisions": scope_decisions} if scope_decisions else {}),
+        },
     )
     if needs_work and autopilot_rework_allowed:
         task_events.record(

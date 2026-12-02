@@ -92,10 +92,16 @@ the daemon observed.
 - `conflict_resolution.py`: when an integration stops at a conflict, asks the
   DevOps agent for the text of each conflict region (or a refusal) and hands
   it to the daemon's `workspace.git.resolve`, which commits only when no
-  marker is left, each file parses and both sides' added lines are kept.
-  Each attempt is kept in `details["resolutions"]` (the daemon's report as
-  `observed`); anything but a commit leaves the conflict to a person. At most
-  `MAX_PER_SPRINT` attempts per sprint. Design and threat model:
+  marker is left, each file parses, the text outside the regions is git's
+  merge byte for byte, no test either side holds is lost and both sides'
+  added lines are kept. DevOps may name a line it drops, with a reason; when
+  the daemon observes that every lost line was named and every other check
+  holds, the attempt is `needs_person` and nothing is committed. Each attempt
+  is kept in `details["resolutions"]`: what DevOps proposed as `claim` (each
+  region's text, capped at `CLAIM_MAX_CHARS`, and the named drops) and the
+  daemon's report as `observed`, never in the same field. Anything but a
+  commit leaves the conflict to a person, who sees the proposal beside the
+  checks on the sprint page. At most `MAX_PER_SPRINT` attempts per sprint. Design and threat model:
   [`design/merge-conflict-resolution.md`](../design/merge-conflict-resolution.md).
 - `conflict_metrics.py`: a company's conflict metrics, read from its
   integration rows only (`GET /v1/companies/{id}/integration/conflict_metrics`):

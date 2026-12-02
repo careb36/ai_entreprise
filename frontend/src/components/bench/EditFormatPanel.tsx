@@ -49,16 +49,16 @@ export function EditFormatPanel({ data }: { data: BenchEditFormats }) {
   return (
     <Panel title={t('bench.editFormats.title')}>
       <div className="space-y-2 p-3 text-xs">
-        <p className="text-gray-400">{t('bench.editFormats.note')}</p>
-        {data.requested && <p className="text-gray-300">{t('bench.editFormats.requested', { format: data.requested })}</p>}
+        <p className="text-fg-muted">{t('bench.editFormats.note')}</p>
+        {data.requested && <p className="text-fg">{t('bench.editFormats.requested', { format: data.requested })}</p>}
         {deliveries && (
-          <p className="text-gray-300">
+          <p className="text-fg">
             {t('bench.editFormats.deliveries', {
               wellFormed: count(deliveries.well_formed),
               observed: count(deliveries.observed),
               missing: count(deliveries.missing),
             })}{' '}
-            <span className="text-gray-400">{t('bench.editFormats.wellFormedShare')}: </span>
+            <span className="text-fg-muted">{t('bench.editFormats.wellFormedShare')}: </span>
             <MeasureValue measure={deliveries.well_formed_rate} format={share} />
           </p>
         )}

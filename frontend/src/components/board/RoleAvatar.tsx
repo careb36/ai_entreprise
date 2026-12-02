@@ -10,14 +10,14 @@ export function RoleAvatar({ role, size = 'md' }: { role: string | null | undefi
   const box = size === 'sm' ? 'h-5 w-5 text-xs' : 'h-6 w-6 text-xs'
   if (!role) {
     return (
-      <span aria-hidden="true" className={`${box} inline-flex flex-shrink-0 items-center justify-center rounded-full bg-surface-700 text-gray-400`}>
+      <span aria-hidden="true" className={`${box} inline-flex flex-shrink-0 items-center justify-center rounded-full bg-surface-700 text-fg-muted`}>
         <UserRound size={size === 'sm' ? 10 : 12} />
       </span>
     )
   }
   if (role.toLowerCase() === 'system') {
     return (
-      <span aria-hidden="true" className={`${box} inline-flex flex-shrink-0 items-center justify-center rounded-full bg-surface-700 text-gray-300 ring-1 ring-surface-600`}>
+      <span aria-hidden="true" className={`${box} inline-flex flex-shrink-0 items-center justify-center rounded-full bg-surface-700 text-fg ring-1 ring-surface-600`}>
         <Bot size={size === 'sm' ? 10 : 12} />
       </span>
     )

@@ -57,11 +57,11 @@ export const QuotaPanel: React.FC = () => {
               const pct = unit.limit > 0 ? Math.min(100, Math.round((unit.used / unit.limit) * 100)) : 0
               const isWarning = pct >= 80 && pct < 100
               const isExceeded = unit.limit > 0 && unit.used >= unit.limit
-              const barColor = isExceeded ? 'bg-status-error' : isWarning ? 'bg-yellow-500' : 'bg-brand-500'
+              const barColor = isExceeded ? 'bg-status-error' : isWarning ? 'bg-warning' : 'bg-accent-emphasis'
               return (
                 <li key={unit.id ?? unit.unit} className="data-row">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-gray-100">{unit.unit}</span>
+                    <span className="text-sm font-semibold text-fg">{unit.unit}</span>
                     <div className="flex flex-wrap items-center gap-2">
                       {isExceeded && <StatusBadge icon={OctagonX} tone="danger" label={t('governance.quotaExceeded')} />}
                       {isWarning && !isExceeded && <StatusBadge icon={AlertTriangle} tone="warning" label={t('governance.quotaWarning')} />}
@@ -122,12 +122,12 @@ export const QuotaPanel: React.FC = () => {
                   {/* The bar's column takes the chart's height, so its percentage has something to measure. */}
                   <div className="flex min-h-0 w-full flex-1 items-end">
                     <div
-                      className="w-full rounded-t bg-brand-500/70 transition-all motion-reduce:transition-none"
+                      className="w-full rounded-t bg-accent-emphasis transition-all motion-reduce:transition-none"
                       style={{ height: `${Math.max(2, (d.tokens / maxTokens) * 100)}%` }}
                       title={t('governance.dayTokens', { date: d.date, tokens: d.tokens.toLocaleString() })}
                     />
                   </div>
-                  <span className="mt-4 origin-left rotate-[-45deg] whitespace-nowrap text-xs tabular-nums text-gray-400">{d.date.slice(5)}</span>
+                  <span className="mt-4 origin-left rotate-[-45deg] whitespace-nowrap text-xs tabular-nums text-fg-muted">{d.date.slice(5)}</span>
                 </div>
               ))}
             </div>

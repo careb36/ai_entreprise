@@ -6,6 +6,7 @@ snapshot and a pack read back for the drift lint. The tests are
 ``test_project_docs``, which re-exports them.
 """
 
+from audit_docs_helpers import audit_keys
 from services.planning.project_docs import (
     collect_plans,
     pack,
@@ -450,6 +451,7 @@ def _snapshot():
         "communications": _communications(),
         "stakeholders": _stakeholders(),
         "transition": [_transition()],
+        **audit_keys(),
     }
 
 

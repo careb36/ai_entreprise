@@ -393,6 +393,11 @@ chain, never in a label.
 
 `scripts/self_host/self_host.py` builds a "La Fabrique" company on a snapshot
 of this repository ([`scripts/self_host/README.md`](../scripts/self_host/README.md)).
+After a container-mode run (the owner action `self_host_container_run`, or
+`--container-mode`), record it with `scripts/self_host/run_record.py record`
+and commit the file under `scripts/self_host/runs/` (README, The run's
+record): its ids and sandbox are re-read through the API, never copied from
+the run's report.
 
 ### Run a self-improvement cycle
 

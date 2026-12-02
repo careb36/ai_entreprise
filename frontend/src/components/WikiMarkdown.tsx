@@ -17,7 +17,7 @@ export function safeWikiUrl(url: string): string {
  * from a page), and links open apart, without a referrer, only to safe URLs.
  */
 export function WikiMarkdown({ text, className }: { text: string; className?: string }) {
-  const base = 'prose prose-invert prose-sm max-w-none break-words'
+  const base = 'prose prose-sm max-w-none break-words'
   return (
     <div className={className ? `${base} ${className}` : base}>
       <ReactMarkdown

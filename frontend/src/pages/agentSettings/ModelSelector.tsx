@@ -20,7 +20,7 @@ function ModelRecommendationPanel({
 
   if (!recommendation.primary) {
     return (
-      <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
+      <div className="rounded-lg border border-warning/40 bg-warning-subtle p-3 text-xs text-warning">
         {t('agentsConfig.noRecommendation')}
       </div>
     )
@@ -30,23 +30,23 @@ function ModelRecommendationPanel({
   const isActive = activeModelId === primary.id
 
   return (
-    <div className="rounded-lg border border-brand-500/20 bg-brand-500/5 p-3 space-y-2">
+    <div className="rounded-lg border border-accent/40 bg-accent-subtle p-3 space-y-2">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand-300">
+          <p className="text-xs font-semibold text-accent">
             {t('agentsConfig.recommendedModel')}
           </p>
           <div className="mt-1 flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-base text-white">{primary.id}</span>
+            <span className="font-mono text-base text-fg">{primary.id}</span>
             <span className={`rounded-md px-1.5 text-xs leading-5 ${tierClass(primary.tier)}`}>
               {primary.provider} · {primary.tier}
             </span>
           </div>
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-1 text-xs text-fg-muted">
             {t(`agentsConfig.recommendationReasons.${recommendation.reasonKey}`)}
           </p>
           {!recommendation.primaryInCatalogue && (
-            <p className="mt-1 text-xs text-amber-300">
+            <p className="mt-1 text-xs text-warning">
               {t('agentsConfig.recommendationNotInCatalog', { model: primary.id })}
             </p>
           )}
@@ -55,7 +55,7 @@ function ModelRecommendationPanel({
           type="button"
           onClick={() => onApply(primary.id)}
           disabled={isActive}
-          className="rounded-lg border border-brand-500/30 bg-brand-500/10 px-2.5 py-1.5 text-xs font-semibold text-brand-200 disabled:opacity-50"
+          className="rounded-lg border border-accent/40 bg-accent-subtle px-2.5 py-1.5 text-xs font-semibold text-accent disabled:opacity-50"
         >
           <span className="inline-flex items-center gap-1">
             <Sparkles size={12} />
@@ -66,13 +66,13 @@ function ModelRecommendationPanel({
 
       {recommendation.alternatives.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-gray-400">{t('agentsConfig.alternatives')}</span>
+          <span className="text-fg-muted">{t('agentsConfig.alternatives')}</span>
           {recommendation.alternatives.map(model => (
             <button
               key={model.id}
               type="button"
               onClick={() => onApply(model.id)}
-              className="rounded-md border border-surface-700 bg-surface-800 px-1.5 leading-5 text-gray-300 hover:border-surface-600"
+              className="rounded-md border border-surface-700 bg-surface-800 px-1.5 leading-5 text-fg hover:border-surface-600"
             >
               {model.id}
             </button>
@@ -137,18 +137,18 @@ export function ModelSelector({
           <ConnectionModelOptgroups options={connectionOptions} />
         </select>
         {connectionChoice ? (
-          <p className="mt-2 text-xs text-gray-400">{t('agentsConfig.connectionModelHint', { connection: connectionChoice.connection })}</p>
+          <p className="mt-2 text-xs text-fg-muted">{t('agentsConfig.connectionModelHint', { connection: connectionChoice.connection })}</p>
         ) : modelInfo ? (
           <div className="mt-2 flex items-center gap-2 flex-wrap">
             <span className={`rounded-md px-1.5 text-xs leading-5 ${tierClass(modelInfo.tier)}`}>
               {modelInfo.provider} · {modelInfo.tier}
             </span>
-            <span className="text-xs text-gray-400">{modelInfo.description}</span>
+            <span className="text-xs text-fg-muted">{modelInfo.description}</span>
           </div>
         ) : draft.model ? (
-          <p className="mt-2 text-xs text-amber-300">{t('agentsConfig.customModelHint')}</p>
+          <p className="mt-2 text-xs text-warning">{t('agentsConfig.customModelHint')}</p>
         ) : (
-          <p className="mt-2 text-xs text-gray-400">
+          <p className="mt-2 text-xs text-fg-muted">
             {t('agentsConfig.defaultForRoleHint', { defaultValue: "Uses the server's default model for this role." })}
           </p>
         )}

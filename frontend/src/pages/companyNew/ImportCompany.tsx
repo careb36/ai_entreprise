@@ -58,7 +58,7 @@ function Result({ result, onOpen }: { result: CompanyImportResult; onOpen: () =>
   const { t } = useTranslation()
   return (
     <div className="space-y-3" role="status">
-      <p className="text-base text-gray-200">
+      <p className="text-base text-fg">
         {t('companyImport.created', {
           name: result.company_name,
           agents: result.created.agents,
@@ -66,25 +66,25 @@ function Result({ result, onOpen }: { result: CompanyImportResult; onOpen: () =>
           routines: result.created.routines,
         })}
       </p>
-      {result.routines_off && <p className="text-xs text-gray-400">{t('companyImport.routinesOff')}</p>}
+      {result.routines_off && <p className="text-xs text-fg-muted">{t('companyImport.routinesOff')}</p>}
       {!result.digest_matches && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-300">
+        <p className="flex items-start gap-1.5 text-xs text-warning">
           <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
           {t('companyImport.digestMismatch')}
         </p>
       )}
       {result.to_set_up.length > 0 && (
         <section className="space-y-1">
-          <h4 className="text-xs font-semibold text-gray-200">{t('companyImport.toSetUp')}</h4>
-          <ul className="list-disc space-y-0.5 pl-5 text-xs text-gray-300">
+          <h4 className="text-xs font-semibold text-fg">{t('companyImport.toSetUp')}</h4>
+          <ul className="list-disc space-y-0.5 pl-5 text-xs text-fg">
             {result.to_set_up.map((item, i) => <li key={i}>{setUpLine(item, t)}</li>)}
           </ul>
         </section>
       )}
       {result.skipped.length > 0 && (
         <section className="space-y-1">
-          <h4 className="text-xs font-semibold text-gray-200">{t('companyImport.skipped')}</h4>
-          <ul className="list-disc space-y-0.5 pl-5 text-xs text-gray-300">
+          <h4 className="text-xs font-semibold text-fg">{t('companyImport.skipped')}</h4>
+          <ul className="list-disc space-y-0.5 pl-5 text-xs text-fg">
             {result.skipped.map((item, i) => (
               <li key={i}><code>{item.what}</code>: {item.why}</li>
             ))}
@@ -140,7 +140,7 @@ export function ImportCompany({ onOpen }: { onOpen: (companyId: number, name: st
   const result = importing.data
   return (
     <section aria-labelledby="company-import-title" className="panel space-y-3 p-4">
-      <h2 id="company-import-title" className="flex items-center gap-1.5 text-base font-semibold text-gray-100">
+      <h2 id="company-import-title" className="flex items-center gap-1.5 text-base font-semibold text-fg">
         <FileUp size={14} aria-hidden="true" />
         {t('companyImport.title')}
       </h2>
@@ -148,17 +148,17 @@ export function ImportCompany({ onOpen }: { onOpen: (companyId: number, name: st
         <Result result={result} onOpen={() => onOpen(result.company_id, result.company_name)} />
       ) : (
         <>
-          <p className="text-xs text-gray-400">{t('companyImport.hint')}</p>
+          <p className="text-xs text-fg-muted">{t('companyImport.hint')}</p>
           <div className="space-y-1">
-            <label htmlFor="company-import-file" className="block text-xs text-gray-300">
+            <label htmlFor="company-import-file" className="block text-xs text-fg">
               {t('companyImport.file')}
             </label>
             <input id="company-import-file" type="file" accept={ACCEPT} onChange={pick} className="text-xs" />
           </div>
-          {readError && <p className="text-xs text-red-400" role="alert">{t(readError)}</p>}
+          {readError && <p className="text-xs text-danger" role="alert">{t(readError)}</p>}
           {picked && (
             <div className="space-y-1">
-              <label htmlFor="company-import-name" className="block text-xs text-gray-300">
+              <label htmlFor="company-import-name" className="block text-xs text-fg">
                 {t('companyImport.name')}
               </label>
               <input id="company-import-name" className="input w-full" value={name} maxLength={200}
@@ -166,7 +166,7 @@ export function ImportCompany({ onOpen }: { onOpen: (companyId: number, name: st
             </div>
           )}
           {importing.isError && (
-            <p className="text-xs text-red-400" role="alert">
+            <p className="text-xs text-danger" role="alert">
               {t('companyImport.failed', { message: errorDetail(importing.error) })}
             </p>
           )}

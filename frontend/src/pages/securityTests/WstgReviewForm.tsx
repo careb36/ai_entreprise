@@ -4,7 +4,7 @@ import { ClipboardCheck } from 'lucide-react'
 import { errorDetail } from '../../services/api'
 import { useRecordWstgReview, type WstgResult, type WstgRow } from '../../services/securityTests'
 import { useAppStore } from '../../store/useAppStore'
-import { FormActions, Panel, SavedNote, Spinner } from '../../components/ui'
+import { DateInput, FormActions, Panel, SavedNote, Spinner } from '../../components/ui'
 
 const RESULTS: WstgResult[] = ['pass', 'fail', 'not_applicable']
 
@@ -43,7 +43,7 @@ export function WstgReviewForm({ rows }: { rows: WstgRow[] }) {
   }
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><ClipboardCheck size={13} aria-hidden="true" className="text-gray-400" />{t('securityTests.form.title')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><ClipboardCheck size={13} aria-hidden="true" className="text-fg-muted" />{t('securityTests.form.title')}</span>}>
       <form className="space-y-3 p-3" aria-label={t('securityTests.form.title')} onSubmit={event => { event.preventDefault(); submit() }}>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -60,7 +60,7 @@ export function WstgReviewForm({ rows }: { rows: WstgRow[] }) {
           </div>
           <div>
             <label htmlFor={ids.date} className="input-label">{t('securityTests.form.date')}</label>
-            <input id={ids.date} type="date" required max={today()} value={form.reviewed_on} onChange={set('reviewed_on')} className="input w-full" />
+            <DateInput id={ids.date} required max={today()} value={form.reviewed_on} onChange={value => set('reviewed_on')({ target: { value } })} className="w-full" />
           </div>
           <div>
             <label htmlFor={ids.name} className="input-label">{t('securityTests.form.reviewer')}</label>
@@ -81,7 +81,7 @@ export function WstgReviewForm({ rows }: { rows: WstgRow[] }) {
             {record.isPending && <Spinner size={13} />}{t('securityTests.form.submit')}
           </button>
           {saved && <SavedNote>{t('securityTests.form.saved', { id: saved })}</SavedNote>}
-          {record.isError && <span role="alert" className="text-xs text-red-300">{t('securityTests.form.error', { message: errorDetail(record.error) })}</span>}
+          {record.isError && <span role="alert" className="text-xs text-danger">{t('securityTests.form.error', { message: errorDetail(record.error) })}</span>}
         </FormActions>
       </form>
     </Panel>

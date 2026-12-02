@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, RefreshCw, Search, X } from 'lucide-react'
-import { SegmentedFilter, Toolbar as BarGroup, type SegmentedOption } from '../../components/ui'
+import { Button, Input, SegmentedFilter, Toolbar as BarGroup, type SegmentedOption } from '../../components/ui'
 
 const ALL = '__all__'
 
@@ -29,12 +29,13 @@ export function Toolbar({
   ]
   return (
     <BarGroup label={t('agentsConfig.toolbarLabel')} sticky>
-      <div className="relative min-w-[220px] flex-1">
-        <Search size={13} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-        <input
+      <div className="relative min-w-56 flex-1">
+        <Search size={13} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted" />
+        <Input
+          size="sm"
           type="search"
           aria-label={t('agentsConfig.searchPlaceholder')}
-          className="input control-sm w-full pl-8 pr-8"
+          className="pl-8 pr-8"
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
           placeholder={t('agentsConfig.searchPlaceholder')}
@@ -44,7 +45,7 @@ export function Toolbar({
             type="button"
             aria-label={t('agentsConfig.clearSearch')}
             onClick={() => setSearchQuery('')}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-200"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-fg-muted hover:text-fg"
           >
             <X size={13} aria-hidden="true" />
           </button>
@@ -54,14 +55,11 @@ export function Toolbar({
         <SegmentedFilter label={t('agentsConfig.roleFilterLabel')} options={options} value={activeRoleFilter ?? ALL}
           onChange={value => setActiveRoleFilter(prev => (value === ALL || prev === value ? null : value))} />
       )}
-      <button type="button" onClick={() => refetch()} className="btn-tool">
-        <RefreshCw size={13} aria-hidden="true" />{t('agentsConfig.refresh')}
-      </button>
+      <Button variant="ghost" size="sm" icon={RefreshCw} onClick={() => refetch()}>{t('agentsConfig.refresh')}</Button>
       {!readOnly && (
-        <button type="button" onClick={onToggleCreator} aria-expanded={creatorOpen} className="btn-primary btn-sm h-8">
-          {creatorOpen ? <X size={13} aria-hidden="true" /> : <Plus size={13} aria-hidden="true" />}
+        <Button variant={creatorOpen ? 'secondary' : 'primary'} icon={creatorOpen ? X : Plus} onClick={onToggleCreator} aria-expanded={creatorOpen}>
           {creatorOpen ? t('agentsConfig.closeCreator') : t('agentsConfig.newAgent')}
-        </button>
+        </Button>
       )}
     </BarGroup>
   )

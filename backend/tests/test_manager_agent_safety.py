@@ -324,3 +324,35 @@ def test_a_row_that_moved_without_a_new_situation_is_tried_again(
     assert row.action_state == manager_agent.DONE and len(attempts) == 2
     sqlite_session.refresh(item)
     assert item.status == "done"
+
+
+def test_a_scope_hold_is_never_accepted_by_a_rule():
+    """Issue #782: more changes the task does not ask for than QA decides, or
+    a large unrelated deletion, wait for a person; ``accept_high_risk`` and
+    ``accept_delivery`` never accept them alone."""
+    blocks = [
+        {"id": f"S{i}", "path": "src/a.css", "kind": "changed", "removed": 1}
+        for i in range(1, 12)
+    ]
+    scope = {"name": "out_of_scope", "outcome": "pass", "held": True, "blocks": blocks}
+    run = AgentRun(producer="task_worker", claims={"files": ["src/a.css"]})
+    verified = Verification(verdict="verified", checks=[scope])
+    held = manager_agent.run_facts(run, verified)
+    assert "11 blocks the task does not ask for" in held["scope_hold"]
+    quiet = manager_agent.run_facts(run, Verification(verdict="verified", checks=[]))
+    assert quiet["scope_hold"] is None
+    good = {
+        "verdict": "verified",
+        "risk_tier": "low",
+        "files": 1,
+        "criteria": 2,
+        "all_criterion_tests_pass": True,
+        "standards_secret": False,
+        "human_led_hold": True,
+        "sprint_status": "active",
+    }
+    policy = manager_policy.Policy(rules=["accept_high_risk", "accept_delivery"])
+    for rule in ("accept_high_risk", "accept_delivery"):
+        assert manager_policy._rule_holds(rule, good, policy) is None
+        why = manager_policy._rule_holds(rule, {**good, "scope_hold": "x"}, policy)
+        assert why and "a person decides" in why

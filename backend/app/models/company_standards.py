@@ -54,6 +54,15 @@ class CompanyStandardSet(SQLModel, table=True):
     sandbox_seen: str | None = None
     # An account's email, or ``agent:ScrumMaster`` for an agent's proposal.
     proposed_by: str | None = None
+    # "import" | "agent" | "revert" | "every_delivery" (migration 0069).
+    origin: str = "import"
+    # What the platform recorded when it wrote the draft: an observation.
+    origin_evidence: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    # The proposing agent's own words: a claim, never read as evidence.
+    origin_claim: str | None = Field(default=None, sa_column=Column(Text))
+    # The flagged version a ``revert`` draft undoes.
+    reverts_id: int | None = None
+    flagged_at: datetime | None = None
     imported_by: str | None = None
     imported_by_user_id: int | None = Field(default=None, foreign_key="users.id")
     imported_at: datetime = Field(default_factory=_utcnow)
@@ -68,8 +77,9 @@ class CompanyStandardSet(SQLModel, table=True):
     supersedes_id: int | None = None
     ended_by: str | None = None
     ended_at: datetime | None = None
-    # Measured after activation (the next pull request): the numbers before,
-    # the numbers over tasks pinned to this version, and what they said.
+    # Measured after activation (``learning/company_standards_measure.py``):
+    # the numbers before, the numbers over tasks pinned to this version, and
+    # what they said (``kept``, ``flagged``, ``owner_decision``).
     baseline: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     measurement: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     result: str | None = None

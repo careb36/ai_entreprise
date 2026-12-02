@@ -13,8 +13,8 @@ interface LoadingSkeletonProps {
 export function LoadingSkeleton({ message, className = '' }: LoadingSkeletonProps) {
   return (
     <div role="status" className={`empty-state ${className}`}>
-      <Loader2 size={22} aria-hidden="true" className="animate-spin text-brand-400 motion-reduce:animate-none" />
-      {message && <p className="text-sm text-gray-400">{message}</p>}
+      <Loader2 size={22} aria-hidden="true" className="animate-spin text-accent motion-reduce:animate-none" />
+      {message && <p className="text-sm text-fg-muted">{message}</p>}
     </div>
   )
 }
@@ -34,7 +34,7 @@ export function TableSkeleton({ rows = 5 }: { rows?: number }) {
     <div aria-hidden="true" className="panel data-list overflow-hidden">
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="px-3 py-2.5">
-          <div className="h-5 animate-pulse rounded bg-surface-800 motion-reduce:animate-none" />
+          <div className="h-5 animate-pulse rounded bg-surface-hover motion-reduce:animate-none" />
         </div>
       ))}
     </div>
