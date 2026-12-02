@@ -297,3 +297,44 @@ def test_the_folders_suites_report_their_sandbox_on_each_record():
         )
         is None
     )
+
+
+def test_the_runs_label_reads_every_reply_not_only_the_main_one(
+    tmp_path, monkeypatch, capsys
+):
+    """PR #808 review: a host install beside a container suite ran the
+    delivery's code on the host, so the run is mixed, never container mode.
+    A record the integration copied onto its test run is counted once."""
+    host_install = {"kind": "install", "folder": "backend", "sandbox": HOST_REPLY}
+    suite = {"kind": "test", "folder": "backend", "sandbox": CONTAINER_REPLY}
+    verification = {
+        "id": 7,
+        "evidence": {
+            "test_run": {"summary_of": "command_runs", "command_runs": [suite]},
+            "command_runs": [suite, host_install],
+        },
+    }
+    replies = sandbox_mode.replies_of(verification)
+    assert [(r["source"], r["kind"], r["mode"]) for r in replies] == [
+        ("command_runs", "test", "container"),
+        ("command_runs", "install", "host"),
+    ]
+    code, report = _run(
+        tmp_path, monkeypatch, capsys, {1: [verification]}, "--container-mode"
+    )
+    assert code == 5
+    assert report["sandbox"]["observed"] == "mixed"
+    assert report["sandbox"]["modes"] == {"container": 1, "host": 1}
+
+
+def test_a_sprint_whose_runs_fill_the_apis_page_is_not_observed(
+    tmp_path, monkeypatch, capsys
+):
+    """PR #808 review: the route returns the newest RUNS_LIMIT runs; a full
+    page may hide an older host run, so the step does not label the run."""
+    full = {rid: [_verification(rid, CONTAINER_REPLY)] for rid in range(1, 501)}
+    code, report = _run(tmp_path, monkeypatch, capsys, full, "--container-mode")
+    seen = report["sandbox"]
+    assert code == 5
+    assert seen["observed"] == "not observed" and seen["container_mode"] is False
+    assert "at least 500 agent runs" in seen["note"]
