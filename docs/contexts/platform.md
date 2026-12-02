@@ -8,8 +8,8 @@ knows nothing of tasks, runs or a company's decisions.
 
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
-- **Interface:** `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_setting`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_review`, `company_standards_setting`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_marks`, `scim_protocol`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`
+- **Interface:** `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_proposals`, `company_standards_setting`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_marks`, `scim_protocol`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
 - **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`. `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
@@ -234,6 +234,21 @@ second Owner confirms. A draft with a refusal is refused, and so is a
 `command` standard unless commands run isolated. An exception is the only
 way around a standard: reasoned, compensated, 1 to 90 days, approved by a
 second Owner. Design: [`COMPANY_STANDARDS.md`](../archive/design/COMPANY_STANDARDS.md).
+
+A draft's `origin` (migration 0069) says who wrote it: a person's `import`,
+the ScrumMaster's `agent` proposal, the platform's `revert`, or the
+`every_delivery` migration; `origin_evidence` is what the platform recorded,
+`origin_claim` an agent's words, never in the same field. An agent's or the
+platform's draft has no person as its importer, so any Owner may activate it;
+a migration a person asked for is that person's import for four-eyes.
+Activation fixes the baseline sprints. `company_standards_proposals.py` (part
+3) is what may happen without an Owner: a measurement stored, a version
+flagged with a `revert` draft copied from the version it replaced (same bytes
+and hashes) and a `standards_flagged` notice to the Owners, a
+`standards_proposed` notice for a draft no person wrote, and the Owner's
+`unverifiable` tolerance, audited. Activating a revert ends the flagged
+version as `reverted` and is audited as `company_standards_reverted` (ISO/IEC
+27001:2022 A.8.32: a control changes only through a recorded human decision).
 
 ### Personal notifications
 

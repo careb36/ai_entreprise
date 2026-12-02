@@ -28,7 +28,12 @@ from models.agent_run import TASK_WORKER_PRODUCER
 from sqlmodel import Session, select
 
 from services.contracts import board_notes, tool_demand
-from services.tasks import sprint_board, task_events, task_projection
+from services.tasks import (
+    sprint_board,
+    standard_findings,
+    task_events,
+    task_projection,
+)
 
 logger = logging.getLogger("fabrique-task-worker")
 
@@ -183,6 +188,13 @@ def build(engine: Any, sprint_id: int) -> dict[str, Any]:
                 "rework_cycles": rework_count,
                 "qa_failures": qa_fail_count,
                 "blocked_reasons": blocked_reasons[:5],
+                # Company standard findings per delivery (issue #700,
+                # decision 10): its own number, never folded into rework.
+                "standard_findings": standard_findings.per_sprint(
+                    session, sprint.company_id, [sprint_id]
+                ).get(sprint_id)
+                if sprint
+                else None,
                 **board_summary(session, sprint_id, list(items)),
                 **demand_summary(session, sprint, list(items)),
             }
@@ -203,6 +215,13 @@ def summary(metrics: dict[str, Any]) -> str:
     ]
     for reason in metrics.get("blocked_reasons") or []:
         lines.append(f"  • {reason}")
+    found = metrics.get("standard_findings") or {}
+    if found.get("deliveries"):  # Observations, counted apart from rework.
+        lines.append(
+            f"- Company standard findings: {found.get('findings', 0)} in "
+            f"{found['deliveries']} deliveries ({found.get('per_delivery', 0)} "
+            "per delivery; counted apart from rework)"
+        )
     if metrics.get("tool_demand") is not None:  # Observations, beside the counts.
         lines.append(tool_demand.summary_line(metrics["tool_demand"]))
     notes = (metrics.get("board_notes") or {}).get("total", 0)

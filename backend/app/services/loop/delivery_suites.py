@@ -7,7 +7,11 @@ After the root's test run (``delivery_checks._run_tests``), a delivery runs:
   files are the daemon's report of what it wrote, never the agent's list);
   a file in no folder runs the root's suite when there is one, and every
   folder's otherwise;
-- the commands the company runs on every delivery (``every_delivery``).
+- the commands the company runs on every delivery (``every_delivery``),
+  deprecated (issue #700, decision 6): each record carries the notice, and
+  a command the task's pinned company standards already run as a
+  ``command`` standard in the same folder is not run twice
+  (``every_delivery_retired``).
 
 Each runs through ``workspace.execute`` (``delivery_commands.run_in_folder``)
 in the sandbox the company's policy names (``DELIVERY_SANDBOX``), as ``cd <folder> && <command>`` since the
@@ -26,10 +30,13 @@ command records nothing new.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
+from services.contracts import company_standards_drafts as drafts
 from services.evidence import command_runs, criteria_tests, wstg_tests
-from services.workspace import delivery_commands
+from services.loop import company_standards_delivery
+from services.workspace import delivery_commands, stack_roots
 from services.workspace.project_profile import Context
 from services.workspace.workspace_daemon import TEST_OUTPUT_TAIL_CHARS
 
@@ -66,6 +73,7 @@ async def run(ctx: Context, root_command: str | None) -> None:
             "reason": why,
             "without_suite": [f["folder"] for f in chosen if not f.get("test")],
         }
+    commands = await _not_retired(ctx, commands)
     for entry in commands:
         record, _output = await delivery_commands.run_in_folder(
             ctx,
@@ -75,9 +83,52 @@ async def run(ctx: Context, root_command: str | None) -> None:
             box,
             unavailable,
         )
+        record["deprecated"] = stack_roots.EVERY_DELIVERY_DEPRECATION
         _append(evidence, record)
     if not root_command and suites:
         summarise(evidence, suites)
+
+
+async def _not_retired(
+    ctx: Context, commands: list[dict[str, str]]
+) -> list[dict[str, str]]:
+    """The every-delivery commands the task's pinned company standards do not
+    already enforce (issue #700, decision 6: one mechanism). A command is
+    retired only when a pinned standard runs the same command in the same
+    folder, is ``blocking`` and applies to every delivery (no ``paths``):
+    anything less, and the legacy command still runs (fail closed). The ones
+    left out are listed in ``evidence["every_delivery_retired"]`` with the
+    standard that runs them."""
+    item_id = ctx.sprint.get("item_id")
+    if not commands or item_id is None:
+        return commands
+    try:
+        pin = await asyncio.to_thread(
+            company_standards_delivery.pinned,
+            ctx.engine,
+            ctx.company().get("id"),
+            item_id,
+        )
+    except Exception:  # noqa: BLE001 - Run them all: never fewer checks on a failed read.
+        return commands
+    standards = (pin or {}).get("standards") or []
+    kept, retired = [], []
+    for entry in commands:
+        standard = next(
+            (
+                s.get("id")
+                for s in standards
+                if drafts.replaces_every_delivery(s, entry)
+            ),
+            None,
+        )
+        if standard:
+            retired.append({**entry, "standard": standard, "set_id": pin.get("set_id")})
+        else:
+            kept.append(entry)
+    if retired:
+        ctx.evidence["every_delivery_retired"] = retired
+    return kept
 
 
 def summarise(

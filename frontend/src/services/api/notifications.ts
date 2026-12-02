@@ -7,6 +7,8 @@ export type NotificationKind =
   | 'sso_domain_lapsed'
   | 'review_requested'
   | 'integration_waiting'
+  | 'standards_flagged'
+  | 'standards_proposed'
 
 export type NotificationState = 'unread' | 'snoozed' | 'all'
 

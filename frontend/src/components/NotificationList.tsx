@@ -33,6 +33,9 @@ export function notificationLink(notice: PersonalNotification): string {
       return sprintId ? `/sprints/${sprintId}/tasks/${notice.subject.id}` : '/governance'
     case 'integration_waiting':
       return sprintId ? `/sprints/${sprintId}` : '/governance'
+    case 'standards_flagged':
+    case 'standards_proposed':
+      return '/company/procedures'
     default:
       return '/governance'
   }

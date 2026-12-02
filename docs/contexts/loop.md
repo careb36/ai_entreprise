@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`.
+- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`
 
 ## How it works
 
@@ -353,13 +353,29 @@ instead, stays readable by id, and an Owner may unarchive it.
   `container` or `bwrap`, or the daemon's floor), in a folder that is not
   shell-safe, with the delivery tests off or when the files were not
   written; `not_run` says why.
+- `worker/standards_round` (issue #700, part 3): after the procedures round
+  at a sprint's close (`procedures_round.learn`). It measures the version in
+  force (`learning/company_standards_measure`) and tells the team when the
+  numbers flagged it (its revert waits as a draft) or kept it. It turns the
+  ScrumMaster's `STANDARD` blocks from the same answer into drafts read at
+  the default branch's head like an import, citing the retrospective's
+  numbers apart from the agent's reason (a claim). A block that adds a
+  `command`, does not parse, or repeats a version reverted, rejected or
+  waiting is dropped with the reason. Once per company it writes the
+  every-delivery commands as a draft (`planning/every_delivery_migration`).
+  Nothing it does changes what is in force: an Owner activates.
 - `worker/changelog_prompt`: a task whose title or description names the
   changelog or a fragment gets the `changelog_diff` prompt section: describe
   only what the diff shows, calling `workspace__git` `changed` and `diff`
   first. Off with `PROMPT_SECTIONS_OFF=changelog_diff`.
 - `delivery_suites.py`: runs the suites of the folders the delivery wrote in and
   the company's every-delivery commands in the sandbox, for the Verifier's
-  `required_commands` check.
+  `required_commands` check. `every_delivery` is deprecated (issue #700,
+  decision 6): each record carries the notice, and a command the task's
+  pinned standards already run as a `command` standard in the same folder
+  is not run twice (`evidence["every_delivery_retired"]`).
+- `worker/review_evidence`: QA's review also lists each company standard
+  finding the Verifier recorded, with where it is (decision 10).
 - `delivery_autofix.py`: before the tests, runs the project's own fixer (ESLint
   when its lint script runs it, Ruff when configured; safe fixes only) on the
   files the delivery wrote, in the sandbox; what changed (the daemon's

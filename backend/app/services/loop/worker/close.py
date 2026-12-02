@@ -409,8 +409,10 @@ def _complete_sprint_and_plan_follow_up(
         return result
 
 
-async def _learn_from_close(sprint_id: int, retro_metrics: dict[str, Any]) -> None:
-    """The retrospective message to the team, then the procedures round."""
+async def _learn_from_close(
+    sprint_id: int, retro_metrics: dict[str, Any], nats_client: Any = None
+) -> None:
+    """The retrospective message to the team, then the learning rounds."""
     await asyncio.to_thread(
         messages._post_message,
         company_id=retro_metrics["company_id"],
@@ -422,24 +424,8 @@ async def _learn_from_close(sprint_id: int, retro_metrics: dict[str, Any]) -> No
         kind="retrospective",
         body=_format_retrospective_summary(retro_metrics),
     )
-    # Measure procedures before proposing; learning never blocks closing.
-    try:
-        await asyncio.to_thread(
-            procedures_round._evaluate_procedures,
-            retro_metrics["company_id"],
-            sprint_id,
-        )
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Procedure evaluation failed for sprint=%s: %s", sprint_id, exc)
-    try:
-        await asyncio.to_thread(
-            procedures_round._propose_procedures,
-            retro_metrics["company_id"],
-            sprint_id,
-            retro_metrics,
-        )
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Procedure proposal failed for sprint=%s: %s", sprint_id, exc)
+    # Learning never blocks closing (``procedures_round.learn``).
+    await procedures_round.learn(nats_client, sprint_id, retro_metrics)
 
 
 def _observe_effort(sprint_id: int) -> int:
@@ -569,7 +555,7 @@ async def _finalize_sprint_if_ready(nats_client: NATSClient, sprint_id: int) -> 
     if result.get("reason") == RECLOSED:
         retro_metrics = None  # learned once, at the first close
     if retro_metrics and retro_metrics.get("company_id") is not None:
-        await _learn_from_close(sprint_id, retro_metrics)
+        await _learn_from_close(sprint_id, retro_metrics, nats_client)
         # The project wiki: compiled from the sprint's evidence, linted (#445).
         await wiki_close.after_close(nats_client, sprint_id, retro_metrics)
 

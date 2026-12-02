@@ -86,6 +86,13 @@ KINDS: dict[str, Kind] = {
     # A sprint's integration stopped and waits for a person (conflict,
     # failing suite, missing branch, daemon unreachable or refused): Manager+.
     "integration_waiting": Kind(False, "sprint_integration", ("sprint_id",)),
+    # The numbers flagged the company's standards version in force, and a
+    # revert waits as a draft (issue #700, decision 2): the Owners.
+    "standards_flagged": Kind(False, "company_standard_set", ()),
+    # A standards draft written by an agent or by the platform (the
+    # ScrumMaster's proposal, the every-delivery migration) waits for an
+    # Owner (issue #700, decisions 6 and 9): the Owners.
+    "standards_proposed": Kind(False, "company_standard_set", ()),
 }
 
 

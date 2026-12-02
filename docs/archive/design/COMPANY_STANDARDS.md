@@ -11,10 +11,13 @@ review. The second delivers slices 3 and 4: the Verifier's
 (migration `0066`), the prompt section, `command` standards run in the
 delivery's sandbox, the guards hashed again at delivery (an edited guard is
 `unverifiable` and holds the delivery), the hold on a delivery that edits the
-file or a guard, and the exceptions in force applied. The measurement and
-revert proposals (decision 2), the every-delivery migration (decision 6),
-the ScrumMaster's drafts (decision 9), the board's count of findings
-(decision 10), the page and the self-import come next (slices 5 to 7). · Part of issue #555 (finding F8, "there are no per-company
+file or a guard, and the exceptions in force applied. The third delivers the
+measurement with the flag and the revert prepared as a draft (decision 2,
+migration `0069`), the every-delivery migration and its deprecation
+(decision 6), the ScrumMaster's drafts (decision 9, in-backend kinds only),
+the board's count of findings per delivery (decision 10) and the Procedures
+page (slices 5 and 6). La Fabrique importing its own set in the self-hosting
+harness (slice 7) comes next. · Part of issue #555 (finding F8, "there are no per-company
 standards to import") · SDL practice 3: the threat model is §10, written with
 the `threat-model` skill.
 

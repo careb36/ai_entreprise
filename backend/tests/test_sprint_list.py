@@ -120,6 +120,7 @@ def test_member_lists_own_sprints_newest_first_with_progress(
             "blocked": 0,
             "rework": 0,
             "contradiction_rework": 0,
+            "standard_findings": {"deliveries": 0, "findings": 0, "per_delivery": 0.0},
             "second_attempts": {"total": 0, "done": 0, "briefed": 0, "briefed_done": 0},
             "architect_advice": {
                 "advised": {"total": 0, "done": 0, "rework": 0},
@@ -147,6 +148,7 @@ def test_member_lists_own_sprints_newest_first_with_progress(
             "blocked": 1,
             "rework": 2,
             "contradiction_rework": 0,
+            "standard_findings": {"deliveries": 0, "findings": 0, "per_delivery": 0.0},
             "second_attempts": {"total": 0, "done": 0, "briefed": 0, "briefed_done": 0},
             "architect_advice": {
                 "advised": {"total": 0, "done": 0, "rework": 0},

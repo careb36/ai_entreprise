@@ -210,7 +210,21 @@ id, anywhere, is refused whole.
   a delivery that edits the standards file itself. A failure an exception in
   force covers stays visible, marked excepted, and does not block.
 
-Measuring a version and proposing its revert, the ScrumMaster's proposals,
-the board's count of standard findings, moving the every-delivery commands
-into standards and the Procedures page come in later pull requests of issue
-#700.
+- **Measured, never reverted alone.** At each sprint's close the version in
+  force is measured. When the blocked share of its tasks, or the share of its
+  deliveries left unverifiable (20 % by default, an Owner may set the
+  company's own, judged from 20 deliveries), passes its tolerance, the Owners
+  are told and the revert to the previous version waits as a draft; only an
+  Owner activates it. More rework alone never flags a stricter standard.
+- **Proposed by the ScrumMaster.** At a retrospective the ScrumMaster may
+  propose a standard the platform checks itself (never a `command`). It is a
+  draft, its reason a claim shown apart, until an Owner activates it.
+- **Findings counted.** A standard of severity `finding` that failed is
+  counted per delivery on the board, beside rework and never in it, and QA's
+  review lists each one.
+- **Every-delivery commands.** `every_delivery` is deprecated: its commands
+  are written as a draft of `command` standards for an Owner to activate,
+  and it is removed in the next release.
+
+The Procedures page shows the company's set beside the catalogue, with what
+was measured, the drafts waiting for an Owner and the history.

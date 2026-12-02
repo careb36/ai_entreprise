@@ -1598,6 +1598,8 @@
     "blockedCount_other": "{{count}} blocked",
     "reworkCount_one": "{{count}} rework request",
     "reworkCount_other": "{{count}} rework requests",
+    "standardFindings_one": "{{count}} standard finding in {{deliveries}} deliveries ({{perDelivery}} per delivery)",
+    "standardFindings_other": "{{count}} standard findings in {{deliveries}} deliveries ({{perDelivery}} per delivery)",
     "learningTitle": "Is the company learning?",
     "learningHint": "Per closed sprint, oldest to newest. These are the numbers that keep or revert a procedure; lower is better.",
     "reworkPerTask": "Rework requests per task",
@@ -5150,6 +5152,8 @@
       "sso_domain_lapsed": "A single sign-on domain is no longer verified",
       "review_requested": "A delivery waits for a person to accept it",
       "integration_waiting": "A sprint's integration waits for a person",
+      "standards_flagged": "The numbers flagged the company's standards in force; a revert waits for an Owner",
+      "standards_proposed": "A company standards draft waits for an Owner",
       "other": "A notification"
     },
     "security": "Security notice",
@@ -5700,6 +5704,74 @@
         "description": "How La Fabrique looks to you in this browser. Every member keeps their own choice."
       }
     }
+  },
+  "companyStandards": {
+    "title": "Company standards",
+    "subtitle": "Checks this company adds to the catalogue, imported from .fabrique/standards.toml on the default branch. They never relax the catalogue. A Manager imports a draft; a different person, an Owner, puts it in force.",
+    "import": "Import from the repository",
+    "loading": "Loading the company's standards…",
+    "loadError": "Could not load the company's standards: {{message}}",
+    "actionError": "The change was not made: {{message}}",
+    "inForce": "The company's set in force",
+    "none": "No company standards in force: the catalogue alone.",
+    "flagged": "Flagged by the numbers ({{reasons}}). Nothing was reverted: its revert waits below as a draft for an Owner.",
+    "notMeasured": "Not measured yet.",
+    "measured": "Measured by the platform: {{deliveries}} deliveries, {{unverifiable}} unverifiable (flagged above {{tolerance}}, judged from {{min}} deliveries); {{findings}} standard findings per delivery, counted apart from rework.",
+    "blocked": "Blocked share of the tasks pinned to it: {{blocked}} of {{tasks}} tasks.",
+    "deactivate": "Deactivate: the catalogue alone",
+    "everyDelivery_one": "{{count}} every-delivery command is deprecated and is removed in the next release. It moves into a command standard: write it as a draft, review its guards, and an Owner activates it.",
+    "everyDelivery_other": "{{count}} every-delivery commands are deprecated and are removed in the next release. They move into command standards: write them as a draft, review their guards, and an Owner activates it.",
+    "migrate": "Write them as a draft",
+    "drafts": "Drafts waiting for an Owner",
+    "noDrafts": "No draft waiting.",
+    "history": "History",
+    "version": "v{{version}}",
+    "hashes": "sha256 {{sha}} · commit {{commit}}",
+    "activatedBy": "activated by {{who}}",
+    "endedBy": "ended by {{who}}",
+    "revertOf": "Restores the version before v{{version}}, which the numbers flagged.",
+    "claim": "Why, as the agent put it (a claim, not checked): {{why}}",
+    "failsOnSource": "Fails on the default branch already: {{ids}}",
+    "refusals": "Why it cannot be put in force",
+    "singleOwnerReason": "Reason, only if you are the only Owner and wrote this draft",
+    "activate": "Put in force",
+    "reject": "Reject",
+    "tolerance": "Unverifiable deliveries that flag a version, in percent (judged from {{min}} deliveries)",
+    "saveTolerance": "Save",
+    "defaultTolerance": "Back to the default ({{value}})",
+    "status": {
+      "draft": "Draft",
+      "active": "In force",
+      "superseded": "Superseded",
+      "reverted": "Reverted",
+      "rejected": "Rejected"
+    },
+    "origin": {
+      "import": "Imported",
+      "agent": "Proposed by the ScrumMaster",
+      "revert": "Revert prepared by the platform",
+      "every_delivery": "From every-delivery commands"
+    },
+    "result": {
+      "kept": "Kept by the numbers",
+      "flagged": "Flagged",
+      "owner_decision": "Owner's decision"
+    },
+    "kind": {
+      "command": "Command",
+      "forbid_pattern": "Forbidden pattern",
+      "require_together": "Changed together",
+      "max_lines": "Line limit",
+      "forbid_path": "Forbidden path"
+    },
+    "severity": {
+      "blocking": "Blocking",
+      "finding": "Finding"
+    },
+    "guards": "Guards (hashed by the platform): {{paths}}",
+    "paths": "Applies when a delivery touches: {{paths}}",
+    "loadingDraft": "Loading the full draft to review…",
+    "draftError": "Could not load the full draft, so it cannot be put in force: {{message}}"
   },
   "dateInput": {
     "placeholder": "mm/dd/yyyy",

@@ -49,6 +49,11 @@ class Company(SQLModel, table=True):
     # DELIVERY_SANDBOX. The environment variables a sandboxed run may see, by
     # name (the values stay on the daemon's machine); none by default.
     delivery_sandbox: str | None = None
+    # The share of deliveries whose ``company_standards`` check may be
+    # ``unverifiable`` before the version in force is flagged to the Owners
+    # (issue #700, decision 2); NULL: the default in
+    # ``services/learning/procedures.py``. A signed-in Owner sets it.
+    standards_unverifiable_tolerance: float | None = None
     sandbox_env: list[Any] | None = Field(default=None, sa_column=Column(JSON))
     # The company's overrides of the detected stack profile
     # (services/stack_profiles.py): install, test, lint, start, e2e, port,

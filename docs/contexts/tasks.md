@@ -8,8 +8,8 @@ has the detail.
 
 - **Folder:** `backend/app/services/tasks/`
 - **May import:** [contracts](contracts.md), [platform](platform.md).
-- **Interface:** `board`, `dependencies`, `progress_snapshot`, `relations`, `sprint_board`, `task_events`, `task_projection`, `task_records`.
-- **Modules:** `board`, `dependencies`, `events`, `progress`, `progress_snapshot`, `relations`, `saved_views`, `similarity`, `sprint_board`, `task_events`, `task_filter`, `task_hold`, `task_projection`, `task_records`.
+- **Interface:** `board`, `dependencies`, `progress_snapshot`, `relations`, `sprint_board`, `standard_findings`, `task_events`, `task_projection`, `task_records`.
+- **Modules:** `board`, `dependencies`, `events`, `progress`, `progress_snapshot`, `relations`, `saved_views`, `similarity`, `sprint_board`, `standard_findings`, `task_events`, `task_filter`, `task_hold`, `task_projection`, `task_records`.
 
 ## How it works
 
@@ -124,6 +124,16 @@ or a Manager's; a locked one a Manager's. Design:
 with a digest the backend computes and writes into the audit chain; a row is
 never edited, and a reopened sprint gets the next `close_number`. `claim_gap`
 is the number the procedures are measured against ([learning](learning.md)).
+
+### Company standard findings
+
+`standard_findings.py` (issue #700, decision 10): standard findings per
+delivery, read from each task-worker verification's `company_standards`
+check (its `findings`, which leave out an excepted one), never from a
+producer's word. The sprints' list, the procedures' numbers and the
+retrospective show it beside rework, never folded into it; it never reverts
+a procedure. `of_version` gives every delivery one standards version judged,
+for its measurement.
 
 ### Typed relations between tasks
 
