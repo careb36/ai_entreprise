@@ -63,12 +63,12 @@ function PlatformBadge({ comment }: { comment: ReviewComment }) {
   return (
     <span className="flex items-center gap-1">
       {comment.external_url ? (
-        <a href={comment.external_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-brand-300 hover:underline">
+        <a href={comment.external_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-accent hover:underline">
           {label}
           <ExternalLink size={11} aria-hidden="true" />
         </a>
       ) : label}
-      {comment.external_state && <span className="badge bg-gray-800 text-gray-300">{t(`review.comment.state.${comment.external_state}`, { defaultValue: comment.external_state })}</span>}
+      {comment.external_state && <span className="badge bg-neutral-subtle text-fg">{t(`review.comment.state.${comment.external_state}`, { defaultValue: comment.external_state })}</span>}
     </span>
   )
 }
@@ -81,21 +81,21 @@ export function CommentThread({ comments }: { comments: ReviewComment[] }) {
     <ul className="space-y-2">
       {comments.map(comment => (
         <li key={comment.id} className={`rounded border border-surface-700 bg-surface-800 p-2 font-sans text-base ${comment.resolved_at ? 'opacity-60' : ''}`}>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
-            <span className="font-semibold text-gray-200">{comment.author_name}</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+            <span className="font-semibold text-fg">{comment.author_name}</span>
             {comment.source && <PlatformBadge comment={comment} />}
             {comment.review_id !== null && <span>{t('review.comment.inReview', { id: comment.review_id })}</span>}
-            {comment.review_id === null && !comment.resolved_at && <span className="text-amber-300">{t('review.comment.pending')}</span>}
+            {comment.review_id === null && !comment.resolved_at && <span className="text-warning">{t('review.comment.pending')}</span>}
             {comment.resolved_at && <span>{t('review.comment.resolved')}</span>}
             {review?.canComment && !comment.resolved_at && comment.review_id === null && (
               <button type="button" onClick={() => resolve.mutate(comment.id)} disabled={resolve.isPending}
-                className="ml-auto flex items-center gap-1 text-gray-400 hover:text-gray-200">
+                className="ml-auto flex items-center gap-1 text-fg-muted hover:text-fg">
                 <CheckCircle2 size={12} aria-hidden="true" />
                 {t('review.comment.resolve')}
               </button>
             )}
           </div>
-          <p className="mt-1 whitespace-pre-wrap text-gray-100">{comment.body}</p>
+          <p className="mt-1 whitespace-pre-wrap text-fg">{comment.body}</p>
         </li>
       ))}
     </ul>
@@ -114,10 +114,10 @@ export function CommentForm({ path, side, line, onDone }: { path: string; side: 
   }
   return (
     <form onSubmit={send} className="space-y-2 font-sans">
-      <label className="block text-xs text-gray-400">
+      <label className="block text-xs text-fg-muted">
         {t('review.comment.label', { line })}
         <textarea autoFocus value={body} onChange={event => setBody(event.target.value)} rows={3} maxLength={4000}
-          className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-gray-100" />
+          className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-fg" />
       </label>
       <div className="flex items-center gap-2">
         <button type="submit" disabled={add.isPending || !body.trim()} className="btn btn-primary btn-sm flex items-center gap-1.5">
@@ -126,7 +126,7 @@ export function CommentForm({ path, side, line, onDone }: { path: string; side: 
         </button>
         <button type="button" onClick={onDone} className="btn btn-ghost btn-sm">{t('common.cancel')}</button>
       </div>
-      {add.isError && <p role="alert" className="text-base text-red-300">{errorDetail(add.error)}</p>}
+      {add.isError && <p role="alert" className="text-base text-danger">{errorDetail(add.error)}</p>}
     </form>
   )
 }

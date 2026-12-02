@@ -40,12 +40,12 @@ export default function CompanySelect() {
                   onClick={() => selectCompany(company_id)}
                   className="data-row-link group flex w-full items-center gap-3 text-left"
                 >
-                  <Building2 size={15} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-100">
+                  <Building2 size={15} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">
                     {companyLabel(memberships, company_id, t)}
                   </span>
                   <span className="chip">{human_role}</span>
-                  <ChevronRight size={14} aria-hidden="true" className="flex-shrink-0 text-gray-400 group-hover:text-brand-300" />
+                  <ChevronRight size={14} aria-hidden="true" className="flex-shrink-0 text-fg-muted group-hover:text-accent" />
                 </button>
               </li>
             ))}

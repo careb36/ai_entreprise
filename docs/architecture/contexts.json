@@ -106,6 +106,7 @@
         "doc_snippets",
         "fitness",
         "manifests",
+        "out_of_scope",
         "protected_check",
         "review_changes",
         "risk",
@@ -840,8 +841,12 @@
       "test_git_resolve.py": [
         "workspace"
       ],
+      "test_js_test_scan.py": [
+        "workspace"
+      ],
       "test_out_of_scope.py": [
-        "evidence"
+        "evidence",
+        "loop"
       ],
       "test_outbox_replay.py": [
         "integrations"
@@ -857,6 +862,9 @@
       ],
       "test_documentation_router.py": [
         "loop"
+      ],
+      "test_documentation_template_router.py": [
+        "planning"
       ],
       "test_duplicate_detection.py": [
         "loop"
@@ -1205,6 +1213,15 @@
       "test_project_docs.py": [
         "planning"
       ],
+      "test_project_docs_audit.py": [
+        "planning"
+      ],
+      "test_project_docs_audit_collect.py": [
+        "planning"
+      ],
+      "test_project_docs_cobit.py": [
+        "planning"
+      ],
       "test_project_docs_code_level.py": [
         "planning"
       ],
@@ -1239,6 +1256,9 @@
         "planning"
       ],
       "test_project_docs_status.py": [
+        "planning"
+      ],
+      "test_project_docs_template.py": [
         "planning"
       ],
       "test_project_docs_transition.py": [
@@ -1866,6 +1886,18 @@
       ],
       "test_personal_notifications.py": [
         "integrations"
+      ],
+      "test_scim_deprovisioning.py": [
+        "platform"
+      ],
+      "test_scim_integrity.py": [
+        "platform"
+      ],
+      "test_scim_protocol.py": [
+        "platform"
+      ],
+      "test_scim_provisioning.py": [
+        "platform"
       ]
     }
   }

@@ -27,7 +27,7 @@ export const SkeletonBase: React.FC<BaseSkeletonProps> = ({
   const getAnimationClasses = () => {
     switch (animation) {
       case 'wave':
-        return 'relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/10 before:to-transparent';
+        return 'relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-fg/10 before:to-transparent';
       case 'none':
         return '';
       case 'pulse':
@@ -49,7 +49,7 @@ export const SkeletonBase: React.FC<BaseSkeletonProps> = ({
       aria-live="polite"
       aria-busy="true"
       aria-label={ariaLabel}
-      className={`bg-slate-700/50 dark:bg-slate-800/60 ${getVariantClasses()} ${getAnimationClasses()} ${className}`.trim()}
+      className={`bg-surface-hover/50 dark:bg-surface-raised/60 ${getVariantClasses()} ${getAnimationClasses()} ${className}`.trim()}
       style={computedStyle}
       data-testid="skeleton-base"
       {...rest}

@@ -37,29 +37,29 @@ export default function SodReportPanel({ companyId }: { companyId: number | null
           return (
             <div key={s} className="bg-surface-900 px-3 py-2">
               <dt className="text-meta flex items-center gap-1"><Icon size={11} aria-hidden="true" />{t(`duties.report.status.${s}`)}</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-gray-100">{data.summary[s]}</dd>
+              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-fg">{data.summary[s]}</dd>
             </div>
           )
         })}
       </dl>
       <div className="space-y-4 py-3">
         <div>
-          <h3 className="flex items-center gap-1.5 px-3 text-sm font-semibold text-gray-100">
-            <TriangleAlert size={13} aria-hidden="true" className="text-gray-400" />{t('duties.report.violations')}
+          <h3 className="flex items-center gap-1.5 px-3 text-sm font-semibold text-fg">
+            <TriangleAlert size={13} aria-hidden="true" className="text-fg-muted" />{t('duties.report.violations')}
           </h3>
           {data.violations.length === 0
-            ? <p className="px-3 pt-1 text-xs text-gray-400">{t('duties.report.noViolations')}</p>
+            ? <p className="px-3 pt-1 text-xs text-fg-muted">{t('duties.report.noViolations')}</p>
             : <Approvals rows={data.violations} label={t('duties.report.violations')} />}
         </div>
         <details>
-          <summary className="mx-3 cursor-pointer rounded-sm text-xs text-gray-300 hover:text-white">
+          <summary className="mx-3 cursor-pointer rounded-sm text-xs text-fg hover:text-fg">
             {t('duties.report.allApprovals', { count: data.approvals.length })}
           </summary>
           <Approvals rows={data.approvals} label={t('duties.report.allApprovalsLabel')} />
         </details>
         <Matrix matrix={data.matrix} />
         {data.refusals.length > 0 && (
-          <p className="px-3 text-xs text-gray-400">{t('duties.report.refusals', { count: data.refusals.length })}</p>
+          <p className="px-3 text-xs text-fg-muted">{t('duties.report.refusals', { count: data.refusals.length })}</p>
         )}
       </div>
     </Panel>
@@ -111,7 +111,7 @@ function Matrix({ matrix }: { matrix: SodReport['matrix'] }) {
   return (
     <div className="overflow-x-auto">
       <table className={TABLE} aria-label={t('duties.report.matrix')}>
-        <caption className="px-3 pb-1 text-left text-sm font-semibold text-gray-100">{t('duties.report.matrix')}</caption>
+        <caption className="px-3 pb-1 text-left text-sm font-semibold text-fg">{t('duties.report.matrix')}</caption>
         <thead>
           <tr>
             <th className={TH}>{t('duties.report.who')}</th>
@@ -125,12 +125,12 @@ function Matrix({ matrix }: { matrix: SodReport['matrix'] }) {
               <td className={TD}>
                 {row.name}
                 {row.flag && (
-                  <span className="ml-1.5 inline-flex items-center gap-1 text-xs text-amber-300">
+                  <span className="ml-1.5 inline-flex items-center gap-1 text-xs text-warning">
                     <ShieldAlert size={11} aria-hidden="true" />{t('duties.report.both')}
                   </span>
                 )}
               </td>
-              <td className={`${TD} text-gray-400`}>{row.role}</td>
+              <td className={`${TD} text-fg-muted`}>{row.role}</td>
               {matrix.duties.map(d => <td key={d} className={`${TD} text-right tabular-nums`}>{row.counts[d]}</td>)}
             </tr>
           ))}

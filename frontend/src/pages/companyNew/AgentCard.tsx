@@ -27,19 +27,19 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-surface-700 text-gray-300">
+          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border border-surface-700 text-fg">
             <Bot size={15} aria-hidden="true" />
           </span>
           <div className="min-w-0">
             {agent.name ? (
               <>
-                <p className="text-sm font-semibold text-gray-100">{agent.name}</p>
-                <p className="text-xs text-gray-400">{roleInfo.label} · {roleInfo.desc}</p>
+                <p className="text-sm font-semibold text-fg">{agent.name}</p>
+                <p className="text-xs text-fg-muted">{roleInfo.label} · {roleInfo.desc}</p>
               </>
             ) : (
               <>
-                <p className="text-sm font-semibold text-gray-100">{roleInfo.label}</p>
-                <p className="text-xs text-gray-400">{roleInfo.desc}</p>
+                <p className="text-sm font-semibold text-fg">{roleInfo.label}</p>
+                <p className="text-xs text-fg-muted">{roleInfo.desc}</p>
               </>
             )}
           </div>
@@ -52,7 +52,7 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
           )}
           {canRemove && (
             <button onClick={() => onRemove(index)}
-              className="btn-tool px-2 hover:text-red-300"
+              className="btn-tool px-2 hover:text-danger"
               type="button" aria-label={t('companyNew.removeAgent')} title={t('companyNew.removeAgent')}><X size={13} aria-hidden="true" /></button>
           )}
         </div>
@@ -113,7 +113,7 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
           )}
         </select>
         {modelInfo && (
-          <p className="mt-1 text-xs text-gray-400">{modelInfo.description}</p>
+          <p className="mt-1 text-xs text-fg-muted">{modelInfo.description}</p>
         )}
       </div>
 
@@ -132,7 +132,7 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
           <button type="button"
             onClick={() => setShowPrompt(v => !v)}
             aria-expanded={showPrompt}
-            className="flex items-center gap-1 rounded-sm text-xs text-gray-400 hover:text-gray-200">
+            className="flex items-center gap-1 rounded-sm text-xs text-fg-muted hover:text-fg">
             {showPrompt ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
             {t('companyNew.systemPrompt')}
           </button>
@@ -142,7 +142,7 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
               value={agent.system_prompt}
               onChange={e => onUpdate(index, 'system_prompt', e.target.value)}
               rows={4}
-              className="textarea w-full text-xs mt-1 text-gray-300 font-mono"
+              className="textarea w-full text-xs mt-1 text-fg font-mono"
             />
           )}
         </div>
@@ -155,8 +155,8 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
           <input id={`${id}-budget`} type="range" min={100000} max={5000000} step={100000}
             value={agent.token_budget ?? 500000}
             onChange={e => onUpdate(index, 'token_budget', parseInt(e.target.value))}
-            className="flex-1 accent-brand-500" />
-          <span className="w-20 text-right font-mono text-xs tabular-nums text-brand-300">
+            className="flex-1 accent-accent-emphasis" />
+          <span className="w-20 text-right font-mono text-xs tabular-nums text-accent">
             {t('companyNew.thousandTokens', { count: (agent.token_budget ?? 500000) / 1000 })}
           </span>
         </div>
@@ -166,10 +166,10 @@ export function AgentCard({ agent, index, onUpdate, onRemove, canRemove, availab
       <div className="flex flex-wrap gap-1.5 pt-1">
         <span className={`chip ${senInfo.color}`}>{senInfo.label}</span>
         <span className="chip">{roleInfo.label}</span>
-        {agent.specialty && <span className="chip border-brand-700/50 text-brand-300">{agent.specialty}</span>}
+        {agent.specialty && <span className="chip border-accent/40 text-accent">{agent.specialty}</span>}
       </div>
       {agent.reasoning && (
-        <p className="flex items-start gap-1.5 border-t border-surface-700 pt-2 text-xs italic text-gray-400">
+        <p className="flex items-start gap-1.5 border-t border-surface-700 pt-2 text-xs italic text-fg-muted">
           <Lightbulb size={13} aria-hidden="true" className="mt-px flex-shrink-0 not-italic" />{agent.reasoning}
         </p>
       )}

@@ -54,6 +54,11 @@ RSI_CYCLE_START = "rsi-cycle-start"
 SSO_DOMAIN_RECHECK = "sso-domain-recheck"
 RUN_WINDOW_RELEASE = "run-window-release"
 SSO_GROUPS = "sso-groups"
+# Transaction locks of SCIM (issue #717): one company's Owner removals, one
+# connection's token issue and revocation, one SCIM resource's write.
+COMPANY_OWNERS = "company-owners"
+SCIM_TOKEN = "scim-token"
+SCIM_USER = "scim-user"
 
 _local_lock = threading.Lock()
 _local_held: set[int] = set()

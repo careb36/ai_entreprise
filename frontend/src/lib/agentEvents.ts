@@ -305,12 +305,12 @@ export function normalizeSSEEvent(raw: Record<string, unknown>): AgentEvent | nu
 }
 
 const ROLE_COLOR_SEQUENCE = [
-  'bg-sky-500/15 text-sky-200 border-sky-400/30',
-  'bg-emerald-500/15 text-emerald-200 border-emerald-400/30',
-  'bg-amber-500/15 text-amber-200 border-amber-400/30',
-  'bg-rose-500/15 text-rose-200 border-rose-400/30',
-  'bg-cyan-500/15 text-cyan-200 border-cyan-400/30',
-  'bg-lime-500/15 text-lime-200 border-lime-400/30',
+  'bg-info-subtle text-info border-info/40',
+  'bg-success-subtle text-success border-success/40',
+  'bg-warning-subtle text-warning border-warning/40',
+  'bg-danger-subtle text-danger border-danger/40',
+  'bg-info-subtle text-info border-info/40',
+  'bg-success-subtle text-success border-success/40',
 ]
 
 export function assignRolePalette(palettes: Record<string, string>, role: string): string {
@@ -318,15 +318,15 @@ export function assignRolePalette(palettes: Record<string, string>, role: string
 
   const normalizedRole = role.trim().toLowerCase()
   const seededPalettes: Record<string, string> = {
-    po: 'bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/30',
-    productowner: 'bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/30',
-    architect: 'bg-indigo-500/15 text-indigo-200 border-indigo-400/30',
-    scrummaster: 'bg-violet-500/15 text-violet-200 border-violet-400/30',
-    dev: 'bg-sky-500/15 text-sky-200 border-sky-400/30',
-    developer: 'bg-sky-500/15 text-sky-200 border-sky-400/30',
-    qa: 'bg-emerald-500/15 text-emerald-200 border-emerald-400/30',
-    devops: 'bg-orange-500/15 text-orange-200 border-orange-400/30',
-    system: 'bg-slate-500/15 text-slate-200 border-slate-400/30',
+    po: 'bg-accent-subtle text-accent border-accent/40',
+    productowner: 'bg-accent-subtle text-accent border-accent/40',
+    architect: 'bg-accent-subtle text-accent border-accent/40',
+    scrummaster: 'bg-accent-subtle text-accent border-accent/40',
+    dev: 'bg-info-subtle text-info border-info/40',
+    developer: 'bg-info-subtle text-info border-info/40',
+    qa: 'bg-success-subtle text-success border-success/40',
+    devops: 'bg-warning-subtle text-warning border-warning/40',
+    system: 'bg-neutral-emphasis/15 text-fg border-border-strong/30',
   }
 
   const seeded = seededPalettes[normalizedRole]

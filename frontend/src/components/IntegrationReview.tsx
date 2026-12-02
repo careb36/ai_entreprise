@@ -20,9 +20,9 @@ import { REVIEW_EVENTS } from './ReviewPanel'
 import { IntegrationCommentForm, IntegrationCommentList, IntegrationDiffView } from './IntegrationDiff'
 
 const EVENT_BADGES: Record<ReviewEvent, string> = {
-  comment: 'bg-gray-800 text-gray-300',
-  approve: 'bg-emerald-900/60 text-emerald-300',
-  request_changes: 'bg-red-900/60 text-red-300',
+  comment: 'bg-surface-raised text-fg',
+  approve: 'bg-success-subtle text-success',
+  request_changes: 'bg-danger-subtle text-danger',
 }
 
 function GateSetting({ companyId, sprintId }: { companyId: number; sprintId: number }) {
@@ -31,11 +31,11 @@ function GateSetting({ companyId, sprintId }: { companyId: number; sprintId: num
   const change = useSetIntegrationReviewRequired(companyId, sprintId)
   const required = setting.data?.required ?? false
   return (
-    <label className="flex items-center gap-2 text-xs text-gray-300">
+    <label className="flex items-center gap-2 text-xs text-fg">
       <input type="checkbox" checked={required} disabled={setting.isLoading || change.isPending}
         onChange={event => change.mutate(event.target.checked)} />
       {t('integrationReview.setting.label')}
-      {change.isError && <span role="alert" className="text-red-300">{errorDetail(change.error)}</span>}
+      {change.isError && <span role="alert" className="text-danger">{errorDetail(change.error)}</span>}
     </label>
   )
 }
@@ -51,9 +51,9 @@ export function IntegrationReview({ sprintId, companyId, canReview, canConfigure
   const [event, setEvent] = useState<ReviewEvent>('comment')
   const [body, setBody] = useState('')
 
-  if (reviews.isLoading) return <div role="status" className="text-xs text-gray-400">{t('common.loading')}</div>
+  if (reviews.isLoading) return <div role="status" className="text-xs text-fg-muted">{t('common.loading')}</div>
   if (reviews.isError || !reviews.data || reviews.data.integration_id === null) {
-    return <p role="alert" className="text-xs text-red-300">{t('integrationReview.loadError')}</p>
+    return <p role="alert" className="text-xs text-danger">{t('integrationReview.loadError')}</p>
   }
   const data = reviews.data
   const integrationId = data.integration_id as number
@@ -65,19 +65,19 @@ export function IntegrationReview({ sprintId, companyId, canReview, canConfigure
 
   return (
     <section aria-labelledby="integration-review-title" className="space-y-3 border-t border-surface-700 pt-3">
-      <h4 id="integration-review-title" className="flex items-center gap-2 text-base font-semibold text-white">
+      <h4 id="integration-review-title" className="flex items-center gap-2 text-base font-semibold text-fg">
         <ShieldCheck size={14} aria-hidden="true" />
         {t('integrationReview.title')}
       </h4>
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-fg-muted">
         {data.required
           ? t(data.approved ? 'integrationReview.gate.approved' : 'integrationReview.gate.waiting')
           : t('integrationReview.gate.off')}
       </p>
       {data.published_url && (
-        <p className="flex items-center gap-1 text-xs text-gray-400">
+        <p className="flex items-center gap-1 text-xs text-fg-muted">
           {t('integrationReview.published')}
-          <a href={data.published_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-brand-300 hover:underline">
+          <a href={data.published_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-accent hover:underline">
             {t('integrationReview.publishedLink')}
             <ExternalLink size={11} aria-hidden="true" />
           </a>
@@ -90,11 +90,11 @@ export function IntegrationReview({ sprintId, companyId, canReview, canConfigure
             <li key={review.id} className="rounded-lg border border-surface-700 p-2 text-base">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`badge ${EVENT_BADGES[review.event]}`}>{t(`review.event.${review.event}`)}</span>
-                <span className="text-gray-300">{review.author_name}</span>
+                <span className="text-fg">{review.author_name}</span>
                 <span className="text-xs text-fg-subtle">{t(`integrationReview.outcome.${review.outcome}`)}</span>
                 <code className="text-xs text-fg-subtle">{review.commit.slice(0, 7)}</code>
               </div>
-              {review.body && <p className="mt-1 whitespace-pre-wrap text-gray-300">{review.body}</p>}
+              {review.body && <p className="mt-1 whitespace-pre-wrap text-fg">{review.body}</p>}
             </li>
           ))}
         </ol>
@@ -106,12 +106,12 @@ export function IntegrationReview({ sprintId, companyId, canReview, canConfigure
         {showDiff ? t('integrationReview.hideDiff') : t('integrationReview.showDiff')}
       </button>
       {showDiff && (diff.isLoading ? (
-        <div role="status" className="text-xs text-gray-400">{t('integrationReview.readingDiff')}</div>
+        <div role="status" className="text-xs text-fg-muted">{t('integrationReview.readingDiff')}</div>
       ) : diff.isError || !diff.data ? (
-        <p role="alert" className="text-xs text-red-300">{errorDetail(diff.error)}</p>
+        <p role="alert" className="text-xs text-danger">{errorDetail(diff.error)}</p>
       ) : (
         <>
-          {diff.data.truncated && <p className="text-xs text-amber-300">{t('integrationReview.truncated')}</p>}
+          {diff.data.truncated && <p className="text-xs text-warning">{t('integrationReview.truncated')}</p>}
           <IntegrationDiffView sprintId={sprintId} integrationId={integrationId} files={diff.data.files}
             comments={data.comments} canReview={canReview} />
         </>
@@ -120,12 +120,12 @@ export function IntegrationReview({ sprintId, companyId, canReview, canConfigure
         <>
           <IntegrationCommentForm sprintId={sprintId} integrationId={integrationId} path={null} side="new" line={null} />
           <form onSubmit={send} className="space-y-2">
-            <label className="block text-xs text-gray-400">
+            <label className="block text-xs text-fg-muted">
               {t('integrationReview.bodyLabel')}
               <textarea value={body} onChange={e => setBody(e.target.value)} rows={3} maxLength={8000}
-                className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-gray-100" />
+                className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-fg" />
             </label>
-            <fieldset className="flex flex-wrap gap-4 text-base text-gray-300">
+            <fieldset className="flex flex-wrap gap-4 text-base text-fg">
               <legend className="sr-only">{t('integrationReview.decision')}</legend>
               {REVIEW_EVENTS.map(name => (
                 <label key={name} className="flex items-center gap-1.5">
@@ -141,11 +141,11 @@ export function IntegrationReview({ sprintId, companyId, canReview, canConfigure
                 {t('integrationReview.submit')}
               </button>
               {data.open_comments > 0 && (
-                <span className="text-xs text-gray-400">{t('integrationReview.pendingComments', { count: data.open_comments })}</span>
+                <span className="text-xs text-fg-muted">{t('integrationReview.pendingComments', { count: data.open_comments })}</span>
               )}
             </div>
-            {submit.isError && <p role="alert" className="text-base text-red-300">{errorDetail(submit.error)}</p>}
-            {submit.isSuccess && <p role="status" className="text-base text-emerald-300">{t(`integrationReview.outcome.${submit.data.outcome}`)}</p>}
+            {submit.isError && <p role="alert" className="text-base text-danger">{errorDetail(submit.error)}</p>}
+            {submit.isSuccess && <p role="status" className="text-base text-success">{t(`integrationReview.outcome.${submit.data.outcome}`)}</p>}
           </form>
         </>
       )}

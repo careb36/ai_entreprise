@@ -34,22 +34,22 @@ export function ConfigHistory({ agentId, companyId, readOnly }: {
 
   return (
     <section aria-labelledby={`history-${agentId}`} className="space-y-2 border-t border-surface-700 pt-3">
-      <h3 id={`history-${agentId}`} className="flex items-center gap-1.5 text-xs font-semibold text-gray-200">
+      <h3 id={`history-${agentId}`} className="flex items-center gap-1.5 text-xs font-semibold text-fg">
         <History size={13} aria-hidden="true" />
         {t('agentHistory.title')}
       </h3>
       {revisions.length === 0 ? (
-        <p className="text-xs text-gray-400">{t('agentHistory.empty')}</p>
+        <p className="text-xs text-fg-muted">{t('agentHistory.empty')}</p>
       ) : (
         <ol className="space-y-2">
           {revisions.map(rev => (
             <li key={rev.revision_id} className="rounded-lg border border-surface-700 p-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-gray-200">
+                <p className="text-fg">
                   {rev.source === 'rollback'
                     ? t('agentHistory.rollbackOf', { id: rev.rolled_back_from })
                     : t('agentHistory.changed', { fields: rev.changed.join(', ') })}
-                  <span className="ml-2 text-gray-400">
+                  <span className="ml-2 text-fg-muted">
                     {t('agentHistory.byAt', { by: rev.by || '—', at: localTime(rev.at) })}
                   </span>
                 </p>
@@ -68,14 +68,14 @@ export function ConfigHistory({ agentId, companyId, readOnly }: {
                   </button>
                 )}
               </div>
-              {rev.reason && <p className="mt-1 text-gray-300">{t('agentHistory.reason', { reason: rev.reason })}</p>}
+              {rev.reason && <p className="mt-1 text-fg">{t('agentHistory.reason', { reason: rev.reason })}</p>}
               <details className="mt-1">
-                <summary className="cursor-pointer text-gray-400">{t('agentHistory.details')}</summary>
+                <summary className="cursor-pointer text-fg-muted">{t('agentHistory.details')}</summary>
                 <dl className="mt-1 space-y-1">
                   {rev.changed.map(field => (
                     <div key={field}>
-                      <dt className="font-mono text-gray-300">{field}</dt>
-                      <dd className="whitespace-pre-wrap break-words text-gray-400">
+                      <dt className="font-mono text-fg">{field}</dt>
+                      <dd className="whitespace-pre-wrap break-words text-fg-muted">
                         {shown(rev.from[field])} → {shown(rev.to[field])}
                       </dd>
                     </div>
@@ -88,7 +88,7 @@ export function ConfigHistory({ agentId, companyId, readOnly }: {
       )}
       {rollback.isError && <p role="alert" className="alert-error text-xs">{errorDetail(rollback.error)}</p>}
       {rollback.isSuccess && rollback.data.changed_since.length > 0 && (
-        <p role="status" className="text-xs text-amber-300">
+        <p role="status" className="text-xs text-warning">
           {t('agentHistory.changedSince', { fields: rollback.data.changed_since.join(', ') })}
         </p>
       )}

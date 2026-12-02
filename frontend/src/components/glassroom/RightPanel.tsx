@@ -12,13 +12,11 @@ import {
 
 // ── Right panel: agent detail ─────────────────────────────────────────────────
 
-export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCount, isConnected, sprintTasks, healthEntries, autonomyTree, quotaTelemetry, lastRetro }: {
+export function RightPanel({ sprintId, agentStates, activeAgents = [], sprintTasks, healthEntries, autonomyTree, quotaTelemetry, lastRetro }: {
   sprintId: string
   agentStates: Record<string, { role: string; fsmState: string; currentActivity: string; color: string; lastSeen: string; lastTaskTitle?: string; lastTaskId?: number; lastSemanticType?: string }>
   /** The runs in flight now, from the backend: the only source of "working". */
   activeAgents?: ActiveAgent[]
-  messageCount: number
-  isConnected: boolean
   sprintTasks: SprintTaskEntry[]
   healthEntries: HealthPanelEntry[]
   autonomyTree: TaskAutonomyEntry[]
@@ -36,9 +34,9 @@ export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCo
   const entries = [...rows.values()]
 
   return (
-    <div className="w-full border-l lg:border-l border-t lg:border-t-0 border-surface-700/60 bg-surface-950 flex flex-col lg:min-h-0 lg:w-auto lg:min-w-0 max-h-none lg:max-h-none overflow-visible lg:overflow-y-auto lg:overflow-x-hidden xl:pb-24">
-      <div className="p-3 border-b border-surface-700/60">
-        <p className="text-xs font-semibold text-fg-subtle uppercase tracking-wider">{t('glassroom.liveStateTitle')}</p>
+    <div className="w-full border-l lg:border-l border-t lg:border-t-0 border-border bg-canvas flex flex-col lg:min-h-0 lg:w-auto lg:min-w-0 overflow-visible lg:overflow-y-auto lg:overflow-x-hidden">
+      <div className="border-b border-border px-3 py-2.5">
+        <h2 className="text-sm font-semibold text-fg">{t('glassroom.liveStateTitle')}</h2>
       </div>
 
       <HealthPanel entries={healthEntries} />
@@ -47,14 +45,15 @@ export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCo
       <SprintTaskPanel tasks={sprintTasks} sprintId={sprintId} />
       <TaskAutonomyTree tasks={autonomyTree} />
 
-      <div className="py-2 space-y-px shrink-0">
+      <section className="shrink-0 space-y-px py-2">
+        <h3 className="px-3 pb-1 text-sm font-semibold text-fg">{t('glassroom.agentActivityTitle')}</h3>
         {entries.length === 0 ? (
-          <p className="text-xs text-fg-subtle px-3 py-2 italic">{t('glassroom.noAgentActivity')}</p>
+          <p className="px-3 py-2 text-xs text-fg-subtle">{t('glassroom.noAgentActivity')}</p>
         ) : (
           entries.map(({ identity, activity, lastTaskTitle }) => {
             const run = activeAgents.find(agent => agent.identity.key === identity.key)
             return (
-              <div key={identity.key} className="px-3 py-2 hover:bg-surface-800/40 transition-colors">
+              <div key={identity.key} className="px-3 py-2">
                 <div className="flex items-center gap-2 mb-1">
                   <AgentAvatar identity={identity} size="sm" />
                   <span className={`text-xs font-semibold ${identity.color} truncate flex-1`}>
@@ -62,20 +61,20 @@ export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCo
                   </span>
                 </div>
                 <div className="ml-7">
-                  <span className={`inline-block text-xs font-medium px-1.5 py-0.5 rounded-full ${
-                    run ? 'bg-emerald-500/10 text-emerald-400' : 'bg-surface-800 text-fg-subtle'
+                  <span className={`inline-block rounded border px-1.5 text-xs font-medium leading-5 ${
+                    run ? 'border-success/30 bg-success-subtle text-success' : 'border-border bg-neutral-subtle text-fg-muted'
                   }`}>
                     {run
                       ? t(run.kind === 'review' ? 'glassroom.agentState.reviewing' : 'glassroom.agentState.working')
                       : t('glassroom.agentState.idle')}
                   </span>
                   {(run?.taskTitle || lastTaskTitle) && (
-                    <p className="text-xs text-fg-subtle mt-1 break-words leading-tight">
+                    <p className="mt-1 break-words text-xs text-fg-muted">
                       {run?.taskTitle || lastTaskTitle}
                     </p>
                   )}
                   {activity && (
-                    <p className="text-xs text-fg-subtle mt-0.5 break-words leading-tight line-clamp-2">
+                    <p className="mt-0.5 line-clamp-2 break-words text-xs text-fg-subtle">
                       {t('glassroom.lastActivity', { text: activity })}
                     </p>
                   )}
@@ -84,22 +83,8 @@ export function RightPanel({ sprintId, agentStates, activeAgents = [], messageCo
             )
           })
         )}
-      </div>
+      </section>
 
-      {/* Stats footer */}
-      <div className="p-3 border-t border-surface-700/60 space-y-1.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-fg-subtle">{t('glassroom.healthLabels.stream')}</span>
-          <span className={`flex items-center gap-1 font-medium ${isConnected ? 'text-emerald-400' : 'text-red-400'}`}>
-            <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'}`} />
-            {isConnected ? t('glassroom.streamStatus.live', 'Live') : t('glassroom.streamStatus.off', 'Off')}
-          </span>
-        </div>
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-fg-subtle">{t('glassroom.eventsLabel', 'Events')}</span>
-          <span className="text-gray-400 font-medium tabular-nums">{messageCount}</span>
-        </div>
-      </div>
     </div>
   )
 }

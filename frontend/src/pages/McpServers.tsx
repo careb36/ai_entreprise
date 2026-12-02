@@ -71,14 +71,14 @@ function ServerRow({ server, canManage }: { server: McpServer; canManage: boolea
   return (
     <li className="data-row space-y-2 px-3 py-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium text-gray-100">{server.name}</span>
+        <span className="text-sm font-medium text-fg">{server.name}</span>
         <code className="chip font-mono">{server.transport}</code>
         <StatusBadge icon={look.icon} tone={look.tone} label={t(`mcp.state.${state}`)} />
       </div>
-      {target && <code className="block break-all font-mono text-xs text-gray-300">{target}</code>}
-      {server.description && <p className="text-gray-300">{server.description}</p>}
-      {server.start_refused && <p role="note" className="text-amber-300">{t('mcp.refused', { reason: server.start_refused })}</p>}
-      <p className="text-gray-400">
+      {target && <code className="block break-all font-mono text-xs text-fg">{target}</code>}
+      {server.description && <p className="text-fg">{server.description}</p>}
+      {server.start_refused && <p role="note" className="text-warning">{t('mcp.refused', { reason: server.start_refused })}</p>}
+      <p className="text-fg-muted">
         {server.roles.length > 0 ? t('mcp.roles', { roles: server.roles.join(', ') }) : t('mcp.allRoles')}
         {' · '}
         {server.secrets_readable
@@ -107,15 +107,15 @@ function ServerRow({ server, canManage }: { server: McpServer; canManage: boolea
           </button>
           {confirming ? (
             <span role="group" aria-label={t('mcp.confirmLabel', { name: server.name })} className="inline-flex flex-wrap items-center gap-1">
-              <span className="text-amber-300">{t('mcp.confirmRemove', { name: server.name })}</span>
-              <button type="button" className="btn-tool border border-red-700/60 text-red-300" disabled={change.isPending}
+              <span className="text-warning">{t('mcp.confirmRemove', { name: server.name })}</span>
+              <button type="button" className="btn-tool border border-danger/40 text-danger" disabled={change.isPending}
                 onClick={() => change.mutate({ kind: 'remove', serverId: server.id }, { onSettled: () => setConfirming(false) })}>
                 {t('mcp.removeConfirm')}
               </button>
               <button type="button" className="btn-tool" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>
             </span>
           ) : (
-            <button type="button" className="btn-tool hover:text-red-300" aria-label={t('mcp.removeNamed', { name: server.name })} onClick={() => setConfirming(true)}>
+            <button type="button" className="btn-tool hover:text-danger" aria-label={t('mcp.removeNamed', { name: server.name })} onClick={() => setConfirming(true)}>
               <Trash2 size={13} aria-hidden="true" />{t('mcp.remove')}
             </button>
           )}
@@ -124,13 +124,13 @@ function ServerRow({ server, canManage }: { server: McpServer; canManage: boolea
       {canManage && <p className="text-meta">{t('mcp.toolsHint')}</p>}
       {tools.data && (
         <ul className="space-y-0.5 rounded-md border border-surface-700 p-2" aria-label={t('mcp.toolsOf', { name: server.name })}>
-          {tools.data.tools.length === 0 ? <li className="text-gray-400">{t('mcp.noTools')}</li> : tools.data.tools.map(tool => (
-            <li key={tool.name}><code className="font-mono text-gray-200">{tool.name}</code>{tool.description ? <span className="text-gray-400"> — {tool.description}</span> : null}</li>
+          {tools.data.tools.length === 0 ? <li className="text-fg-muted">{t('mcp.noTools')}</li> : tools.data.tools.map(tool => (
+            <li key={tool.name}><code className="font-mono text-fg">{tool.name}</code>{tool.description ? <span className="text-fg-muted"> — {tool.description}</span> : null}</li>
           ))}
         </ul>
       )}
-      {change.isError && <p role="alert" className="text-red-300">{errorDetail(change.error)}</p>}
-      {tools.isError && <p role="alert" className="text-red-300">{errorDetail(tools.error)}</p>}
+      {change.isError && <p role="alert" className="text-danger">{errorDetail(change.error)}</p>}
+      {tools.isError && <p role="alert" className="text-danger">{errorDetail(tools.error)}</p>}
     </li>
   )
 }
@@ -162,13 +162,13 @@ function AddServers() {
         <label htmlFor={ids.field} className="input-label">{t('mcp.addLabel')}</label>
         <textarea id={ids.field} rows={8} value={text} spellCheck={false} autoComplete="off" onChange={event => setText(event.target.value)}
           aria-invalid={Boolean(problem)} aria-describedby={ids.hint} placeholder={t('mcp.addPlaceholder')} className="input w-full font-mono text-xs" />
-        <p id={ids.hint} className={`text-meta ${problem ? 'text-red-300' : ''}`}>{problem ? t(`mcp.parse.${problem}`) : t('mcp.addHint')}</p>
+        <p id={ids.hint} className={`text-meta ${problem ? 'text-danger' : ''}`}>{problem ? t(`mcp.parse.${problem}`) : t('mcp.addHint')}</p>
         <FormActions>
           <button type="submit" className="btn-tool border border-surface-700" disabled={change.isPending || !parsed || Boolean(problem)}>
             {change.isPending && <Spinner size={13} />}{t('mcp.add')}
           </button>
           {added && <SavedNote>{t('mcp.added')}</SavedNote>}
-          {change.isError && <span role="alert" className="text-xs text-red-300">{errorDetail(change.error)}</span>}
+          {change.isError && <span role="alert" className="text-xs text-danger">{errorDetail(change.error)}</span>}
         </FormActions>
       </form>
     </Panel>

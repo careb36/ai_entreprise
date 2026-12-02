@@ -43,7 +43,7 @@ export function WstgReviewForm({ rows }: { rows: WstgRow[] }) {
   }
 
   return (
-    <Panel title={<span className="flex items-center gap-1.5"><ClipboardCheck size={13} aria-hidden="true" className="text-gray-400" />{t('securityTests.form.title')}</span>}>
+    <Panel title={<span className="flex items-center gap-1.5"><ClipboardCheck size={13} aria-hidden="true" className="text-fg-muted" />{t('securityTests.form.title')}</span>}>
       <form className="space-y-3 p-3" aria-label={t('securityTests.form.title')} onSubmit={event => { event.preventDefault(); submit() }}>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -81,7 +81,7 @@ export function WstgReviewForm({ rows }: { rows: WstgRow[] }) {
             {record.isPending && <Spinner size={13} />}{t('securityTests.form.submit')}
           </button>
           {saved && <SavedNote>{t('securityTests.form.saved', { id: saved })}</SavedNote>}
-          {record.isError && <span role="alert" className="text-xs text-red-300">{t('securityTests.form.error', { message: errorDetail(record.error) })}</span>}
+          {record.isError && <span role="alert" className="text-xs text-danger">{t('securityTests.form.error', { message: errorDetail(record.error) })}</span>}
         </FormActions>
       </form>
     </Panel>

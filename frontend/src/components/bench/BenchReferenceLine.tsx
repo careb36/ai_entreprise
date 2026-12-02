@@ -17,11 +17,11 @@ export function BenchReferenceLine({ reference, format }: {
   const { t, i18n } = useTranslation()
   if (!reference) return null
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-gray-400" data-testid="bench-reference">
+    <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-fg-muted" data-testid="bench-reference">
       <FlaskConical size={12} aria-hidden="true" className="shrink-0" />
       <span>{t('bench.reference.value', { value: format(reference.value) })}</span>
       <span className="text-fg-subtle">{t('bench.reference.date', { date: formatStamp(reference.stamp, i18n.language) })}</span>
-      <Link to="/bench" className="rounded-sm text-brand-300 hover:text-brand-200">{t('bench.reference.link')}</Link>
+      <Link to="/bench" className="rounded-sm text-accent hover:text-accent">{t('bench.reference.link')}</Link>
     </p>
   )
 }
@@ -39,6 +39,6 @@ export function SparkReferenceRule({ value, max, width, height }: {
   const y = max > 0 ? height - (value / max) * height : height
   return (
     <line x1={0} x2={width} y1={y} y2={y} stroke="currentColor" strokeWidth={1} strokeDasharray="3 2"
-      className="text-gray-300" aria-hidden="true" data-testid="bench-reference-rule" />
+      className="text-fg" aria-hidden="true" data-testid="bench-reference-rule" />
   )
 }

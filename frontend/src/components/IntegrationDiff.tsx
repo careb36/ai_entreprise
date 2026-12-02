@@ -24,10 +24,10 @@ function target(row: PatchRow): { side: CommentSide; line: number } | null {
 }
 
 const ROW_CLASS: Record<PatchRow['kind'], string> = {
-  hunk: 'bg-surface-800 text-gray-400',
-  add: 'bg-emerald-950/50 text-emerald-200',
-  del: 'bg-red-950/50 text-red-200',
-  context: 'text-gray-300',
+  hunk: 'bg-surface-800 text-fg-muted',
+  add: 'bg-success-subtle text-success',
+  del: 'bg-danger-subtle text-danger',
+  context: 'text-fg',
   note: 'text-fg-subtle italic',
 }
 
@@ -38,20 +38,20 @@ export function IntegrationCommentList({ sprintId, comments, canReview }: { spri
     <ul className="space-y-2">
       {comments.map(comment => (
         <li key={comment.id} className={`rounded border border-surface-700 bg-surface-800 p-2 font-sans text-base ${comment.resolved_at ? 'opacity-60' : ''}`}>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
-            <span className="font-semibold text-gray-200">{comment.author_name}</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+            <span className="font-semibold text-fg">{comment.author_name}</span>
             {comment.review_id !== null && <span>{t('integrationReview.comment.inReview', { id: comment.review_id })}</span>}
-            {comment.review_id === null && !comment.resolved_at && <span className="text-amber-300">{t('integrationReview.comment.pending')}</span>}
+            {comment.review_id === null && !comment.resolved_at && <span className="text-warning">{t('integrationReview.comment.pending')}</span>}
             {comment.resolved_at && <span>{t('integrationReview.comment.resolved')}</span>}
             {canReview && !comment.resolved_at && comment.review_id === null && (
               <button type="button" onClick={() => resolve.mutate(comment.id)} disabled={resolve.isPending}
-                className="ml-auto flex items-center gap-1 text-gray-400 hover:text-gray-200">
+                className="ml-auto flex items-center gap-1 text-fg-muted hover:text-fg">
                 <CheckCircle2 size={12} aria-hidden="true" />
                 {t('integrationReview.comment.resolve')}
               </button>
             )}
           </div>
-          <p className="mt-1 whitespace-pre-wrap text-gray-100">{comment.body}</p>
+          <p className="mt-1 whitespace-pre-wrap text-fg">{comment.body}</p>
         </li>
       ))}
     </ul>
@@ -72,10 +72,10 @@ export function IntegrationCommentForm({ sprintId, integrationId, path, side, li
   const label = line === null ? t('integrationReview.comment.labelGeneral') : t('integrationReview.comment.label', { path, line })
   return (
     <form onSubmit={send} className="space-y-2 font-sans">
-      <label className="block text-xs text-gray-400">
+      <label className="block text-xs text-fg-muted">
         {label}
         <textarea value={body} onChange={event => setBody(event.target.value)} rows={2} maxLength={4000}
-          className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-gray-100" />
+          className="mt-1 w-full rounded border border-border-strong bg-surface-900 p-2 text-base text-fg" />
       </label>
       <div className="flex items-center gap-2">
         <button type="submit" disabled={add.isPending || !body.trim()} className="btn btn-primary btn-sm flex items-center gap-1.5">
@@ -84,7 +84,7 @@ export function IntegrationCommentForm({ sprintId, integrationId, path, side, li
         </button>
         {onDone && <button type="button" onClick={onDone} className="btn btn-ghost btn-sm">{t('common.cancel')}</button>}
       </div>
-      {add.isError && <p role="alert" className="text-base text-red-300">{errorDetail(add.error)}</p>}
+      {add.isError && <p role="alert" className="text-base text-danger">{errorDetail(add.error)}</p>}
     </form>
   )
 }
@@ -98,7 +98,7 @@ function DiffFile({ sprintId, integrationId, file, comments, canReview }: {
   const at = (side: CommentSide, line: number) => comments.filter(c => c.path === file.path && c.side === side && c.line === line)
   return (
     <details open className="rounded border border-surface-700">
-      <summary className="cursor-pointer px-2 py-1 text-xs text-gray-300">
+      <summary className="cursor-pointer px-2 py-1 text-xs text-fg">
         <code>{file.path}</code>{' '}
         <span className="text-fg-subtle">{t(`integrationReview.change.${file.change}`, { defaultValue: file.change })} {t('integrationReview.counts', { additions: file.additions, deletions: file.deletions })}</span>
       </summary>
@@ -118,7 +118,7 @@ function DiffFile({ sprintId, integrationId, file, comments, canReview }: {
                   <td className="w-5">
                     {canReview && where && (
                       <button type="button" onClick={() => setOpen(key)} aria-label={t('integrationReview.comment.add', { path: file.path, line: where.line })}
-                        className="text-fg-subtle hover:text-brand-300">
+                        className="text-fg-subtle hover:text-accent">
                         <MessageSquarePlus size={11} aria-hidden="true" />
                       </button>
                     )}

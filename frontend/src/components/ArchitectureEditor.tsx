@@ -63,7 +63,7 @@ function clean(body: ArchitectureBody): ArchitectureBody {
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className="btn btn-ghost btn-sm shrink-0 text-gray-400 hover:text-red-300">
+    <button type="button" onClick={onClick} aria-label={label} title={label} className="btn btn-ghost btn-sm shrink-0 text-fg-muted hover:text-danger">
       <X size={14} aria-hidden="true" />
     </button>
   )
@@ -82,7 +82,7 @@ function Picker({ legend, options, selected, itemLabel, onChange }: {
       ) : (
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           {options.map(option => (
-            <label key={option} className="flex items-center gap-1 text-xs text-gray-200">
+            <label key={option} className="flex items-center gap-1 text-xs text-fg">
               <input type="checkbox" checked={selected.includes(option)} aria-label={itemLabel(option)}
                 onChange={e => onChange(toggle(selected, option, e.target.checked))} />
               <span>{option}</span>
@@ -103,7 +103,7 @@ function ModuleCard({ index, module, others, requirementIds, onChange, onRemove 
   return (
     <li className="rounded-lg border border-surface-700 bg-surface-900/60 p-3 space-y-3">
       <div className="flex items-start gap-2">
-        <h4 className="flex-1 text-xs font-semibold uppercase tracking-wider text-gray-400">{t('architectures.editor.module', { n })}</h4>
+        <h4 className="flex-1 text-xs font-semibold text-fg-muted">{t('architectures.editor.module', { n })}</h4>
         {onRemove && <RemoveButton label={t('architectures.editor.removeModule', { n })} onClick={onRemove} />}
       </div>
       <div className="flex flex-wrap gap-2 sm:flex-nowrap">
@@ -139,7 +139,7 @@ function InterfaceCard({ index, iface, moduleNames, onChange, onRemove }: {
   return (
     <li className="rounded-lg border border-surface-700 bg-surface-900/60 p-3 space-y-3">
       <div className="flex items-start gap-2">
-        <h4 className="flex-1 text-xs font-semibold uppercase tracking-wider text-gray-400">{t('architectures.editor.interface', { n })}</h4>
+        <h4 className="flex-1 text-xs font-semibold text-fg-muted">{t('architectures.editor.interface', { n })}</h4>
         <RemoveButton label={t('architectures.editor.removeInterface', { n })} onClick={onRemove} />
       </div>
       <div className="flex flex-wrap gap-2 sm:flex-nowrap">
@@ -184,7 +184,7 @@ function DecisionCard({ index, decision, onChange, onRemove }: {
   return (
     <li className="rounded-lg border border-surface-700 bg-surface-900/60 p-3 space-y-3">
       <div className="flex items-start gap-2">
-        <h4 className="flex-1 text-xs font-semibold uppercase tracking-wider text-gray-400">{t('architectures.editor.decision', { n })}</h4>
+        <h4 className="flex-1 text-xs font-semibold text-fg-muted">{t('architectures.editor.decision', { n })}</h4>
         <RemoveButton label={t('architectures.editor.removeDecision', { n })} onClick={onRemove} />
       </div>
       <label className="block">
@@ -235,7 +235,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
       </label>
 
       <section aria-label={t('architectures.modules.title')} className="space-y-2">
-        <h3 className="text-base font-semibold text-white">{t('architectures.modules.title')}</h3>
+        <h3 className="text-base font-semibold text-fg">{t('architectures.modules.title')}</h3>
         <ul className="space-y-2">
           {body.modules.map((module, i) => (
             <ModuleCard key={i} index={i} module={module} requirementIds={requirementIds}
@@ -250,7 +250,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
       </section>
 
       <section aria-label={t('architectures.interfaces.title')} className="space-y-2">
-        <h3 className="text-base font-semibold text-white">{t('architectures.interfaces.title')}</h3>
+        <h3 className="text-base font-semibold text-fg">{t('architectures.interfaces.title')}</h3>
         <ul className="space-y-2">
           {body.interfaces.map((iface, i) => (
             <InterfaceCard key={i} index={i} iface={iface} moduleNames={moduleNames}
@@ -264,7 +264,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
       </section>
 
       <section aria-label={t('architectures.decisions.title')} className="space-y-2">
-        <h3 className="text-base font-semibold text-white">{t('architectures.decisions.title')}</h3>
+        <h3 className="text-base font-semibold text-fg">{t('architectures.decisions.title')}</h3>
         <ul className="space-y-2">
           {body.decisions.map((decision, i) => (
             <DecisionCard key={i} index={i} decision={decision}
@@ -278,7 +278,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
       </section>
 
       <section aria-label={t('architectures.conventions.title')} className="space-y-2">
-        <h3 className="text-base font-semibold text-white">{t('architectures.conventions.title')}</h3>
+        <h3 className="text-base font-semibold text-fg">{t('architectures.conventions.title')}</h3>
         <ul className="space-y-2">
           {body.conventions.map((convention, i) => (
             <li key={i} className="flex items-center gap-2">
@@ -300,7 +300,7 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
         </button>
         <button type="button" onClick={onCancel} disabled={saving} className="btn btn-ghost">{t('common.cancel')}</button>
         {!complete && <span className="text-xs text-fg-subtle">{t('architectures.editor.incomplete')}</span>}
-        {error && <span role="alert" className="text-base text-red-300">{error}</span>}
+        {error && <span role="alert" className="text-base text-danger">{error}</span>}
       </div>
     </form>
   )

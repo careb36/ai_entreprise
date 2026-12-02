@@ -12,14 +12,14 @@ export function PermRow({ icon: Icon, label, desc, permKey, value, options, onCh
   return (
     <li className="data-row flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <Icon size={16} aria-hidden="true" className="flex-shrink-0 text-gray-400" />
+        <Icon size={16} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />
         <div className="min-w-0">
-          <p className="text-sm font-medium text-gray-100">{label}</p>
-          <p className="text-xs text-gray-400">{desc}</p>
+          <p className="text-sm font-medium text-fg">{label}</p>
+          <p className="text-xs text-fg-muted">{desc}</p>
         </div>
       </div>
       <div className="flex flex-shrink-0 items-center gap-2">
-        <span className={`w-20 text-right text-xs font-medium ${current?.color ?? 'text-gray-400'}`}>
+        <span className={`w-20 text-right text-xs font-medium ${current?.color ?? 'text-fg-muted'}`}>
           {localizedPermission(t, value)}
         </span>
         <select value={value} aria-label={label} onChange={e => onChange(permKey, e.target.value)}

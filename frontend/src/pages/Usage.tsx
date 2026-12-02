@@ -73,17 +73,17 @@ export default function Usage() {
         <>
           <form onSubmit={e => e.preventDefault()}>
             <Toolbar label={t('usage.filters')}>
-              <label className="flex items-center gap-1.5 text-xs text-gray-400">
+              <label className="flex items-center gap-1.5 text-xs text-fg-muted">
                 {t('usage.since')}
                 <DateInput size="sm" className="w-36" value={range.since}
                   onChange={since => setRange(r => ({ ...r, since }))} />
               </label>
-              <label className="flex items-center gap-1.5 text-xs text-gray-400">
+              <label className="flex items-center gap-1.5 text-xs text-fg-muted">
                 {t('usage.until')}
                 <DateInput size="sm" className="w-36" value={range.until}
                   onChange={until => setRange(r => ({ ...r, until }))} />
               </label>
-              <label className="flex items-center gap-1.5 text-xs text-gray-400">
+              <label className="flex items-center gap-1.5 text-xs text-fg-muted">
                 {t('usage.period')}
                 <select className="select control-sm w-auto pr-7" value={period} onChange={e => setPeriod(e.target.value as UsagePeriod)}>
                   {PERIODS.map(p => <option key={p} value={p}>{t(`usage.periods.${p}`)}</option>)}
@@ -100,7 +100,7 @@ export default function Usage() {
           {exporter.isError && <div role="alert" className="alert-error text-sm">{errorDetail(exporter.error)}</div>}
           {usage.isLoading ? (
             <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="panel flex items-center justify-center p-6">
-              <Loader2 className="animate-spin text-brand-400 motion-reduce:animate-none" size={18} aria-hidden="true" />
+              <Loader2 className="animate-spin text-accent motion-reduce:animate-none" size={18} aria-hidden="true" />
             </div>
           ) : usage.isError ? (
             <div role="alert" className="alert-error text-sm">{errorDetail(usage.error)}</div>
@@ -125,9 +125,9 @@ function Cost({ numbers, locale }: { numbers: UsageNumbers; locale: string }) {
   const shown = formatCostCents(numbers.cost_cents, locale)
   return (
     <span>
-      {shown ?? <span className="text-gray-400">{t('usage.costUnknown')}</span>}
+      {shown ?? <span className="text-fg-muted">{t('usage.costUnknown')}</span>}
       {numbers.cost_unknown_turns > 0 && shown !== null && (
-        <span className="text-xs font-normal text-gray-400"> {t('usage.plusUnknown', { count: numbers.cost_unknown_turns })}</span>
+        <span className="text-xs font-normal text-fg-muted"> {t('usage.plusUnknown', { count: numbers.cost_unknown_turns })}</span>
       )}
     </span>
   )
@@ -146,7 +146,7 @@ function Totals({ totals, locale }: { totals: UsageNumbers; locale: string }) {
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
       {tiles.map(([label, value]) => (
         <div key={label} className="panel flex flex-col-reverse px-3 py-2.5">
-          <dd className="mt-1 text-lg font-semibold leading-tight tabular-nums text-gray-100">{value}</dd>
+          <dd className="mt-1 text-lg font-semibold leading-tight tabular-nums text-fg">{value}</dd>
           <dt className="text-meta font-medium">{label}</dt>
         </div>
       ))}
@@ -159,7 +159,7 @@ function rowLabel(row: UsageRow, dimension: UsageDimension, t: (key: string) => 
   return row.label ?? String(row.key)
 }
 
-const TH = 'px-3 py-2 text-xs font-medium text-gray-400'
+const TH = 'px-3 py-2 text-xs font-medium text-fg-muted'
 const TD = 'px-3 py-2 text-right tabular-nums'
 
 function UsageTable({ report, dimension, onDimension, locale }: {
@@ -176,7 +176,7 @@ function UsageTable({ report, dimension, onDimension, locale }: {
         <div role="tablist" aria-label={t('usage.groupBy')} className="segmented">
           {USAGE_DIMENSIONS.map(d => (
             <button key={d} type="button" role="tab" aria-selected={dimension === d}
-              className={`segmented-item ${dimension === d ? 'bg-surface-700 text-white shadow-sm hover:bg-surface-700' : ''}`}
+              className={`segmented-item ${dimension === d ? 'bg-surface-700 text-fg shadow-sm hover:bg-surface-700' : ''}`}
               onClick={() => onDimension(d)}>
               {t(`usage.dimensions.${d}`)}
             </button>
@@ -203,10 +203,10 @@ function UsageTable({ report, dimension, onDimension, locale }: {
                 <th className={`${TH} text-right`} scope="col">{t('usage.columns.cost')}</th>
               </tr>
             </thead>
-            <tbody className="text-gray-300">
+            <tbody className="text-fg">
               {rows.map(row => (
-                <tr key={String(row.key)} className="border-t border-surface-700 transition-colors hover:bg-surface-800/40 motion-reduce:transition-none">
-                  <td className="px-3 py-2 text-sm text-gray-100">{rowLabel(row, dimension, t)}</td>
+                <tr key={String(row.key)} className="border-t border-surface-700 transition-colors hover:bg-surface-hover motion-reduce:transition-none">
+                  <td className="px-3 py-2 text-sm text-fg">{rowLabel(row, dimension, t)}</td>
                   <td className={TD}>{row.tasks}</td>
                   <td className={TD}>{row.rework}</td>
                   <td className={TD}>{row.runs}</td>

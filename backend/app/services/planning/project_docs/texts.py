@@ -18,8 +18,12 @@ from collections.abc import Callable
 from typing import Any
 
 from services.planning.project_docs import (
+    texts_audit_en,
+    texts_audit_es,
     texts_checks_en,
     texts_checks_es,
+    texts_cobit_en,
+    texts_cobit_es,
     texts_en,
     texts_es,
     texts_final_en,
@@ -45,10 +49,13 @@ DEFAULT_LANGUAGE = "en"
 # (``status_docs``), the release and iteration plan's (``release_docs``) and
 # the final report's (``final_docs``) live in their own modules; so do the
 # quality and communications plans' (``texts_plans_*``) and the stakeholder
-# register's (``texts_stakeholders_*``), the domain checks' (``texts_checks_*``)
-# and the ITIL transition set's (``texts_transition_*``).
+# register's (``texts_stakeholders_*``), the domain checks' (``texts_checks_*``),
+# the ITIL transition set's (``texts_transition_*``), the ten audit-ready
+# documents' (``texts_audit_*``) and the COBIT 2019 matrix's (``texts_cobit_*``).
 TEXTS: dict[str, dict[str, str]] = {
     "en": {
+        **texts_audit_en.TEXTS,
+        **texts_cobit_en.TEXTS,
         **texts_plans_en.TEXTS,
         **texts_checks_en.TEXTS,
         **texts_stakeholders_en.TEXTS,
@@ -60,6 +67,8 @@ TEXTS: dict[str, dict[str, str]] = {
         **texts_transition_en.TEXTS,
     },
     "es": {
+        **texts_audit_es.TEXTS,
+        **texts_cobit_es.TEXTS,
         **texts_plans_es.TEXTS,
         **texts_checks_es.TEXTS,
         **texts_stakeholders_es.TEXTS,

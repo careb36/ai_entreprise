@@ -116,10 +116,11 @@ def render(reply: dict[str, Any], branch: str, limit: int) -> str | None:
     return "".join(parts)
 
 
-async def read(
-    nats_client: Any, spec: dict[str, Any], branch: str, limit: int
-) -> str | None:
-    """The rendered diff of *spec*, or ``None`` when the daemon cannot give it."""
+async def read_reply(
+    nats_client: Any, spec: dict[str, Any], branch: str
+) -> dict[str, Any] | None:
+    """The daemon's diff of *spec* as it answered, or ``None`` when it cannot
+    give it or read another commit."""
     try:
         reply = await daemon_request(
             nats_client, DIFF_SUBJECT, spec, timeout=DIFF_TIMEOUT_SECONDS
@@ -130,4 +131,12 @@ async def read(
     if reply.get("commit") != spec.get("commit"):
         logger.warning("branch view of %s: the daemon read another commit", branch)
         return None
-    return render(reply, branch, limit)
+    return reply
+
+
+async def read(
+    nats_client: Any, spec: dict[str, Any], branch: str, limit: int
+) -> str | None:
+    """The rendered diff of *spec*, or ``None`` when the daemon cannot give it."""
+    reply = await read_reply(nats_client, spec, branch)
+    return render(reply, branch, limit) if reply is not None else None

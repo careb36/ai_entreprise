@@ -48,8 +48,10 @@ from pydantic import Field
 from schemas import STRICT, LoginRequest, RequestModel, UserCreateRequest
 from security import limiter
 from services.platform import (
+    locks,
     login_throttle,
     password_change,
+    scim_marks,
     sessions,
     sso_flow,
     teams,
@@ -416,6 +418,9 @@ async def remove_member(
     session is not company-scoped (``docs/archive/design/SESSIONS.md``, S5).
     """
     require_company_role(session, caller, company_id, "Owner")
+    # One Owner removal at a time per company, held to the commit, so two at
+    # once cannot both pass the last-Owner count (issue #717).
+    locks.in_transaction(session, locks.COMPANY_OWNERS, company_id)
     member = session.exec(
         select(CompanyMember).where(
             CompanyMember.company_id == company_id,
@@ -444,6 +449,8 @@ async def remove_member(
         by=f"human:{caller.email}" if caller else "human:anonymous",
         actor_id=caller.id if caller else None,
     )
+    # An Owner's removal is not SCIM's to reverse (issue #717).
+    scim_marks.owner_changed(session, company_id, user_id)
     session.commit()
     ended = sessions.revoke_users(session, [user_id], "member_removed")
     AgentService().audit_interaction(

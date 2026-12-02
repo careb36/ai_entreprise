@@ -75,7 +75,7 @@ export function TaskEditForm({ task, sprintId }: Props) {
         <input className="input w-full" value={reason} maxLength={500} placeholder={t('taskEdit.reasonPlaceholder')}
           onChange={e => setReason(e.target.value)} />
       </label>
-      <label className="flex items-center gap-2 text-xs text-gray-300">
+      <label className="flex items-center gap-2 text-xs text-fg">
         <input type="checkbox" checked={sendBack} onChange={e => setSendBack(e.target.checked)} />
         {t('taskEdit.sendBack')}
       </label>

@@ -91,7 +91,7 @@ in `backend/tests/test_check_frontend_architecture.py`).
   groups kept in `localStorage` under `fabrique-sidebar`, read and written in
   `try`/`catch`), `CompanySwitcher.tsx` at its top, `Topbar.tsx` (48px: where
   you are, search, language, the services' health as a dot, notifications,
-  the support assistant, `UserMenu.tsx` with Log out), `CommandPalette.tsx`
+  the support assistant, `UserMenu.tsx` with Appearance and Log out), `CommandPalette.tsx`
   (⌘K / Ctrl+K: pages, sprints and tasks by name or `#number`; an ARIA
   combobox over a listbox), and `useMenuButton.ts` (the menu button pattern).
   A new page gets a line in `navItems.ts`, which puts it in the sidebar and
@@ -102,9 +102,11 @@ in `backend/tests/test_check_frontend_architecture.py`).
   sub-navigation beside one page per setting; each page has a `PageHeader`
   (title and one line on what it changes) and one form with one Save, or
   saves as a choice is made and says so. `components/shell/settingsSections.ts`
-  lists the pages as data in five groups (Company, Agents and models,
-  Delivery, Integrations, and the Danger zone last and alone, where deleting
-  the company needs its name typed back); the sub-navigation, the sidebar's
+  lists the pages as data in six groups (Company, Agents and models,
+  Delivery, Integrations, Personal: what each member sets for themselves,
+  whatever their role and with or without a company, today Appearance; and
+  the Danger zone last and alone, where deleting the company needs its name
+  typed back); the sub-navigation, the sidebar's
   Settings group (one entry per group, current on any of its pages) and the
   command palette (every page) read it. Below 1024px the sub-navigation is a
   menu above the page. `LEGACY_SETTINGS_ROUTES` maps each former
@@ -140,7 +142,24 @@ in `backend/tests/test_check_frontend_architecture.py`).
   healthy, and the score's inputs are written beside it.
 - **A task's conversation:** `components/Conversation.tsx` with `comments`:
   the board comments no message already says join the messages in time order
-  (`lib/threadNotes.ts`); a person's comments stay in `TaskComments`.
+  (`lib/threadNotes.ts`); a person's comments stay in `TaskComments`, whose
+  form stays closed until wanted.
+- **A task's page:** `pages/TaskDetails.tsx`. A blocked task carries its one
+  action in the header (`components/TaskUnblock.tsx`): Send back to work, with
+  the reason the agent reads, or Accept for a high-risk delivery QA approved;
+  under the header, why it waits, from the backend's reading of its record
+  (`observed.hold`). The notes written are the Review inbox's
+  (`lib/sendBack.ts`), so the backend reads both alike. A frozen task offers
+  no action: the operator releases it.
+- **A run's evidence:** `pages/EvidenceDetail.tsx` and `pages/evidenceDetail/`.
+  The verdict first and large, with the checks it rests on counted; then the
+  claim (dashed, `ClaimList`: text, paths as code, rows, never raw JSON; each
+  field named under `machineNames.claimKey`) beside the observation (solid,
+  `CheckList`: refuted first, each check named under `machineNames.check`
+  with its raw name as code); the verification history read as a diff
+  against the previous verification (`lib/verificationDiff.ts`); the human
+  review with no preselected decision and the approver's name started from
+  the session (still a typed claim); the cost and the audit signatures last.
 - **The sprint planner:** `components/QuickLaunch.tsx` (the plan preview),
   with `PlannerFallback` (a plan made without the model) and `AlreadyDoneNote`
   (what the PO says is already done, labelled as its claim, beside the files
@@ -148,7 +167,23 @@ in `backend/tests/test_check_frontend_architecture.py`).
 - **The live view:** `components/GlassRoom.tsx` and `components/glassroom/`,
   over SSE (`services/api/stream.ts`). From 1024px the Live tab fills `<main>`
   and stops there: the feed and the side columns scroll inside it, and
-  following the newest message scrolls the feed only (`pinToBottom`).
+  following the newest message scrolls the feed only (`pinToBottom`). It uses
+  the design system like every page (issue #793, phase 7): its top bar names
+  the sprint by its name (the id only while the board loads), says whether the
+  stream is connected in a word, and holds the filters as `Input` and
+  `Select`; no second header repeats it. Every agent's avatar has the same
+  neutral look (initials and name say who it is; no role borrows a status
+  colour), the live figures are one list of labelled rows instead of a tile
+  per figure, section headings are sentence case, and an absolute path in a
+  message reads as its last two segments with the whole path on hover
+  (`lib/shortPaths.ts`).
+- **Agents, documentation, specifications, wiki, findings** (phase 7): an
+  empty list carries its way to fill it inside the `EmptyState` (Compile from
+  the records, New page, Write one yourself, the self-improvement settings);
+  the Agents page lists one agent per role as one list and groups by role only
+  once a role has two, says "task runs" (what its activity counts) and shows
+  no cost the record does not keep; a specification or architecture that
+  cannot be shown is still a page, with its trail, the reason and the way back.
 - **The desktop app:** `frontend/electron/`, outside the layers. The packaged
   app serves `dist/` on `127.0.0.1` and forwards `/v1/*` to the backend, so the
   page and the API share an origin; the main window stays on that origin and
@@ -158,42 +193,97 @@ in `backend/tests/test_check_frontend_architecture.py`).
 
 `styles/tokens.css` holds every colour, size, radius and shadow as a CSS
 variable named the way Tailwind 4's `@theme` names it (issue #793), and
-`tailwind.config.js` maps each utility to one. Dark is the default theme; the
-light values are defined under `[data-theme='light']` and nothing switches to
-them yet.
+`tailwind.config.js` maps each utility to one. It holds two themes, dark
+(`:root, [data-theme='dark']`) and light (`[data-theme='light']`); see
+[Themes](#themes) for how one is chosen.
 
 - **Colour roles** (after GitHub Primer): `canvas` (the page), `surface`,
   `surface-raised`, `surface-hover`; `border` (decorative) and `border-strong`
   (the edge of an input, select or secondary button); text `fg`, `fg-muted`,
   `fg-subtle`; `accent` (links, focus) and `accent-emphasis` (the primary
   fill); `success`, `warning`, `danger`, `info`, `neutral`, each with
-  `-subtle` (a badge's background) and `-emphasis` (a solid fill). The older
-  `surface-950` … `surface-600` read the same roles.
+  `-subtle` (a badge's background) and `-emphasis` (a solid fill); `chart-1`
+  and `chart-2`, a chart's two series. The older `surface-950` …
+  `surface-600` read the same roles.
 - **Type** (after IBM Carbon, with Linear's 13px step): `text-xs` 12/16,
   `text-sm` 13/20 (dense UI), `text-base` 14/20 (body), `text-md` 16/24,
   `text-lg` 20/28, `text-xl` 24/32. Nothing is smaller than 12px.
 - **Spacing** is a multiple of `--spacing` (4px); radii `xs` 2, `sm` 4, `md` 6,
   `lg` 8, `xl` 12; shadows `sm`, `md`, `raised` (menus and dialogs only).
 - **The lint holds it**: `eslint.config.mjs` refuses an arbitrary font size
-  (`text-[11px]`) and `text-gray-500`/`600`/`700` in any string, and
-  `src/uiRules.test.ts` refuses the same in the stylesheets.
+  (`text-[11px]`), `text-gray-500`/`600`/`700`, any Tailwind palette colour
+  (`text-red-300`, `bg-gray-800`, `border-brand-500/40`, `text-white`) and an
+  arbitrary one (`bg-[#818cf8]`) in any string, and a hex colour in an SVG
+  `fill` or `stroke` (a chart takes `fill-chart-1`, `stroke-border`,
+  `fill-fg-muted`); `src/uiRules.test.ts` refuses the first two in the
+  stylesheets. No file is exempt. The `.btn` classes render the
+  `Button` sizes (32px, `.btn-sm` 28px) for an element that cannot be one;
+  labels are sentence case, never `uppercase`.
 
-Contrast, dark theme (WCAG 2.2 AA: 4.5:1 for text, 3:1 for a control's edge
-and the focus ring):
+Contrast (WCAG 2.2 AA: 4.5:1 for text, 1.4.3; 3:1 for a control's edge, the
+focus ring and a chart's marks, 1.4.11). `src/styles/tokens.contrast.test.ts`
+reads both themes from `tokens.css` and checks every pair the interface draws
+(`src/test/contrast.ts`, 86 per theme), compositing a translucent background
+over its layer first; `CONTRAST_REPORT=/tmp/contrast.md npx vitest run
+src/styles/tokens.contrast.test.ts` writes them all to that file. A token changes only
+with its test passing.
 
-| Pair | Ratio |
-|---|---|
-| `fg` on `canvas` / `surface` / `surface-raised` | 15.84 / 14.75 / 13.60 |
-| `fg-muted` on `canvas` / `surface` / `surface-raised` / `surface-hover` | 8.61 / 8.02 / 7.39 / 6.61 |
-| `fg-subtle` on `canvas` / `surface` / `surface-raised` / `surface-hover` | 6.28 / 5.85 / 5.39 / 4.83 |
-| `accent` (links) on `canvas` / `surface` | 7.16 / 6.67 |
-| white on `accent-emphasis` / `danger-emphasis` | 6.29 / 5.02 |
-| `border-strong` on `canvas` / `surface` / `surface-raised` | 4.08 / 3.80 / 3.50 |
-| `focus-ring` on `canvas` / `surface` | 6.09 / 5.68 |
-| status text on its `-subtle` background: success, warning, danger, info, neutral | 6.14, 6.22, 5.13, 5.08, 6.12 |
+| Pair | Dark | Light |
+|---|---|---|
+| `fg` on `canvas` / `surface` / `surface-raised` / `surface-hover` | 15.84 / 14.75 / 13.60 / 12.18 | 14.84 / 15.80 / 15.80 / 13.31 |
+| `fg-muted` on the same | 8.61 / 8.02 / 7.39 / 6.61 | 6.59 / 7.01 / 7.01 / 5.90 |
+| `fg-subtle` on the same | 6.28 / 5.85 / 5.39 / 4.83 | 5.31 / 5.65 / 5.65 / 4.76 |
+| `accent` (links) on `canvas` / `surface` / `surface-hover` | 7.16 / 6.67 / 5.50 | 7.42 / 7.90 / 6.66 |
+| white on `accent-emphasis` / `danger-emphasis` / `success-emphasis` / `warning-emphasis` / `info-emphasis` / `neutral-emphasis` | 6.29 / 5.02 / 4.63 / 4.65 / 5.03 / 6.68 | 6.29 / 5.36 / 5.08 / 4.87 / 5.19 / 6.11 |
+| status text on its `-subtle` background over `surface`: success, warning, danger, info, neutral | 6.17, 6.25, 5.17, 5.10, 6.15 | 5.38, 5.40, 5.19, 5.58, 6.18 |
+| the same over `surface-raised` (the lowest) | 5.60, 5.68, 4.72, 4.64, 5.58 | 5.38, 5.40, 5.19, 5.58, 6.18 |
+| status text on any layer, the lowest (on `surface-hover`) | 5.23 (danger) | 4.90 (warning) |
+| `border-strong` on `canvas` / `canvas-subtle` / `surface` / `surface-raised` | 4.08 / 3.96 / 3.80 / 3.50 | 3.97 / 3.79 / 4.22 / 4.22 |
+| `focus-ring` on the same | 6.09 / 5.92 / 5.68 / 5.23 | 5.91 / 5.65 / 6.29 / 6.29 |
+| `chart-1`, `chart-2` on `canvas` / `surface` | 5.34, 5.00 / 4.97, 4.66 | 4.62, 4.37 / 4.92, 4.65 |
 
-Light theme: `fg-subtle` 5.25 on white and 4.77 on `surface-hover`,
-`border-strong` 3.45, status text on its subtle background 4.52 to 5.44.
+## Themes
+
+Two themes, dark and light, and each person's choice between System, Light
+and Dark (issue #793, phase 8).
+
+- **The standard and the sources.** Contrast is WCAG 2.2 AA (above). The
+  roles are GitHub Primer's functional tokens and the light values start from
+  Primer's light theme, darkened where Primer sat at the 4.5:1 floor (its
+  status text on a subtle background measured 4.52 to 4.57). The two themes
+  are paired role by role, the way Radix Colors pairs a light and a dark
+  scale step by step: a role keeps its job and only its value changes. So the
+  light canvas is a pale grey (`#f6f8fa`) under white panels, and an inset, a
+  code block (`bg-surface-950`) or a table's header (`canvas-subtle`) still
+  sits below the panel it is in, as in the dark theme. The chart series are
+  the first two slots of the data-viz reference palette, stepped for each
+  theme's surface and validated with its checker (CVD ΔE 26.8 dark, 25.3
+  light; 3:1 against the surface); the C4 diagrams keep the C4 notation's own
+  box colours in both themes, with their edges in the theme's tokens.
+- **Choosing.** Settings → Appearance (`pages/settings/AppearanceSettings.tsx`,
+  `/settings/appearance`, also in the user menu) offers System (the default),
+  Light and Dark as radio cards, each with a miniature drawn in that theme's
+  own tokens (an element with `data-theme` redefines them for its subtree).
+  The choice shows at once and is kept in `localStorage` under
+  `fabrique-theme`, by user id (`{"7": "light"}`), so two people on one
+  browser keep their own; reads and writes are in `try`/`catch`, and when the
+  browser refuses the page says the choice lasts until it is closed. System
+  follows `prefers-color-scheme` as the operating system changes it; no
+  preference reads as dark.
+- **No flash.** `public/theme-init.js`, a classic script in `index.html`'s
+  head before the stylesheet and the app, reads the signed-in person
+  (`fabrique-auth-storage`) and their choice and sets `data-theme` and
+  `color-scheme` on `<html>` before the first paint. It is a file of the
+  page's own origin, which the desktop app's `script-src 'self'` allows where
+  an inline script would not be. `lib/theme.ts` writes what it reads, and
+  `lib/theme.test.ts` runs the script against it for every stored value.
+- **In the app.** `store/useThemeStore.ts` holds the choice and the resolved
+  theme and puts it on `<html>`; `hooks/useThemeSync.ts`, mounted once in
+  `App`, loads the person's own choice when someone signs in or out and
+  follows the system's changes. Markdown takes the theme's colours (the
+  typography plugin's `--tw-prose-*` mapped to the tokens; no `prose-invert`),
+  a select's chevron is `--select-chevron`, and a chart's marks, axes and
+  labels are token classes (`fill-chart-1`, `stroke-border`, `fill-fg-muted`).
 
 ## Statuses on the Live page and the board
 
@@ -228,7 +318,7 @@ the sources; the logic is in `components/glassroom/liveStatus.ts` and
 | column, card actions menu | `status` | The task's status is its column; the card's actions menu (`board/CardMenu.tsx`) moves it to another column, never offering its own. |
 | hold chip | `observed.hold.kind` | `person` waits for a person; `dependency` waits for the tasks listed (`#30`); `retry_pending` and `review_pending` the worker runs on its own; `frozen`; `risk_hold` waits for a person to accept the risk; `run_window` ready, held until the window opens. |
 | Needs a person | `observed.waits_for_person` | Only a person releases the hold (person, risk hold, frozen); a dependency wait is not one. |
-| left edge | `status` and the hold | Red for blocked, amber for blocked by a dependency, sky for a pending retry or review. |
+| left edge | `status` and the hold | Danger for blocked, warning for blocked by a dependency, info for a pending retry or review. |
 | paused banner | `pause_kind`, `pause_reason` | The kind's title and what to do, then the reason as recorded. |
 | `x / y done`, blocked, rework requests (Sprints list) | `GET /v1/sprints` | Done and total tasks, tasks blocked now, and every rework request made over the sprint. |
 
@@ -262,6 +352,7 @@ component is named.
 | `/settings/sandbox`, `/settings/research` | `ExecutionSettings` (`SandboxSettings`, `ResearchSettings`) |
 | `/settings/security-tests` | `SecurityTests` |
 | `/settings/notifications`, `/settings/chat`, `/settings/github`, `/settings/mcp`, `/settings/api-tokens` | `Notifications` (the webhook), `ChatApprovals`, `GitHubIntegration`, `McpServers`, `ApiTokens` |
+| `/settings/appearance` | `settings/AppearanceSettings` (the person's theme: System, Light or Dark) |
 | `/company/models`, `/company/model-catalog`, `/company/project`, `/company/execution`, `/company/mcp`, `/company/self-improvement`, `/company/security-tests`, `/company/notifications`, `/company/chat`, `/company/github`, `/company/api-tokens` | redirect to their Settings page (`LEGACY_SETTINGS_ROUTES`), query and fragment kept |
 | `/company/routines` | `Routines` (with `pages/routines/`): the company's scheduled tasks, run now with values, revisions and restore |
 | `/company/owner-actions` | `OwnerActions` (with `pages/ownerActions/`): the Owner's catalogue of actions, the confirmation dialog with cost and effect (`ConfirmDialog`, which sends back the preview's digest), a run's live status, cancel, and the ids it recorded with a copy button (`RunPanel`). `land_branch`, `push_main` and `close_issue` use `RepoActionCard` (a branch or an issue picked from the backend's options, never typed) and `RepoConfirmDialog` (the commits, diffstat and protected paths, the password of a protected land, the PUBLIC warning of a push, the editable comment that is previewed again before Confirm, and the blockers that keep Confirm disabled); [design](../design/owner-actions.md) |

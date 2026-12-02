@@ -53,6 +53,17 @@ def test_the_same_records_give_the_same_bytes():
         "checks",
         "wstg_checklist",
         "security_report",
+        "audit_controls",
+        "audit_changes",
+        "audit_sod",
+        "audit_access",
+        "audit_trail",
+        "audit_sdlc",
+        "audit_findings",
+        "audit_risk",
+        "audit_scope",
+        "audit_tests",
+        "cobit_matrix",
         "c4",
     ]
 

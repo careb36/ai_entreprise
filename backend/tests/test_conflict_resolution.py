@@ -169,3 +169,79 @@ def test_the_job_integrates_again_only_after_a_commit_and_stops_at_the_limit(
     monkeypatch.setattr(conflict_resolution, "resolve", bounded)
     asyncio.run(integration_jobs.resolve_and_retry(None, engine, sprint.id, row))
     assert len(attempts) == 2
+
+
+DROP = "=== page.py drop theirs\nwide = True\n=== because side replaces it\n"
+ONE_SIDE = "=== page.py region 1\nside = True\n=== end\n"
+
+
+def test_a_named_drop_is_parsed_as_a_claim_for_the_daemon():
+    files, why = conflict_resolution.parse(ONE_SIDE + DROP, STAGES)
+    assert why is None
+    assert files == [
+        {
+            "path": "page.py",
+            "regions": ["side = True\n"],
+            "drops": [
+                {"side": "theirs", "line": "wide = True", "reason": "side replaces it"}
+            ],
+        }
+    ]
+    elsewhere = DROP.replace("page.py", "other.py")
+    assert (
+        "not in conflict" in conflict_resolution.parse(ONE_SIDE + elsewhere, STAGES)[1]
+    )
+
+
+def test_the_claim_is_kept_apart_from_what_the_daemon_observed(
+    monkeypatch, sqlite_session
+):
+    # Every check held but the resolution drops a line it named: the daemon
+    # commits nothing and a person decides, with the proposal in view.
+    _sprint, row = _rows(sqlite_session)
+    dropped = {"side": "theirs", "line": "wide = True", "reason": "side replaces it"}
+    held = {
+        "ok": False,
+        "held": True,
+        "commit": None,
+        "problems": [],
+        "files": [
+            {
+                "path": "page.py",
+                "ok": True,
+                "problems": [],
+                "lost": {"theirs": ["wide = True"]},
+                "outside_unchanged": True,
+                "tests": None,
+                "dropped": [dropped],
+                "named_not_lost": [],
+                "held": True,
+            }
+        ],
+    }
+    engine, sent = _setup(monkeypatch, sqlite_session, ONE_SIDE + DROP, held)
+    note = asyncio.run(conflict_resolution.resolve(None, engine, row.id))
+    assert note["status"] == "needs_person"
+    assert sent[0][1]["files"][0]["drops"] == [dropped]
+    assert note["claim"] == {
+        "files": [{"path": "page.py", "regions": ["side = True\n"]}],
+        "drops": [{"path": "page.py", **dropped}],
+        "truncated": False,
+    }
+    (check,) = note["observed"]["file_checks"]
+    assert note["observed"]["held"] is True and note["observed"]["commit"] is None
+    assert check["outside_unchanged"] is True and check["dropped"] == [dropped]
+    # The note's claim and observation never share a field.
+    assert not set(note["claim"]) & set(note["observed"])
+
+
+def test_a_long_proposal_is_kept_up_to_the_cap():
+    big = "x" * (conflict_resolution.CLAIM_MAX_CHARS + 1)
+    claim = conflict_resolution.claim_of(
+        [{"path": "a.py", "regions": ["short\n", big]}]
+    )
+    assert claim["files"][0]["regions"] == ["short\n", None]
+    assert claim["truncated"] is True
+    assert conflict_resolution.status_of({"ok": True, "commit": "c"}) == "committed"
+    assert conflict_resolution.status_of({"ok": False, "held": True}) == "needs_person"
+    assert conflict_resolution.status_of({"ok": False}) == "checks_failed"

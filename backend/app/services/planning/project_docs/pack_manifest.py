@@ -98,6 +98,7 @@ def build_export(
     data: bytes,
     renderer: str,
     conformance: list[str],
+    template: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The manifest of one export of *pack*: the pack's files and the export's own.
 
@@ -105,6 +106,11 @@ def build_export(
     and listed as one more file (``export/<file name>``), so ``verify`` checks
     a downloaded DOCX or PDF beside the Markdown. ``pack_manifest_sha256`` is
     the digest of the pack's own manifest, the one the audit chain holds.
+    *template*, when the export was drawn with an organisation's template, is
+    ``{version, sha256, project, not_applied}``: the version and the digest
+    the backend computed when it was set, the ``{project}`` value it pinned,
+    and the fields this format leaves out. Without
+    one the key is absent, so the manifest is the one exports had before.
     """
     built = build(pack)
     files = [
@@ -116,18 +122,27 @@ def build_export(
         },
     ]
     files.sort(key=lambda f: f["path"])
+    described: dict[str, Any] = {
+        "format": fmt,
+        "path": f"{EXPORT_DIRECTORY}/{file_name}",
+        "renderer": renderer,
+        # What the file declares; the design says which of it is verified.
+        "conformance": list(conformance),
+    }
+    if template is not None:
+        described["template"] = {
+            "version": template["version"],
+            "sha256": template["sha256"],
+            # The {project} value the version pinned: part of what drew the file.
+            "project": template.get("project", ""),
+            "not_applied": sorted(template.get("not_applied") or []),
+        }
     return {
         **built,
         "type": EXPORT_MANIFEST_TYPE,
         "version": MANIFEST_VERSION,
         "pack_manifest_sha256": digest(built),
-        "export": {
-            "format": fmt,
-            "path": f"{EXPORT_DIRECTORY}/{file_name}",
-            "renderer": renderer,
-            # What the file declares; the design says which of it is verified.
-            "conformance": list(conformance),
-        },
+        "export": described,
         "files": files,
     }
 

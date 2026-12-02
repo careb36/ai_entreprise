@@ -79,30 +79,30 @@ function Standards() {
     byArea.set(standard.area, [...(byArea.get(standard.area) ?? []), standard])
   }
   return (
-    <Panel title={<span className="inline-flex items-center gap-2"><ShieldCheck size={14} className="text-brand-300" aria-hidden="true" />{t('standards.title')}</span>}>
+    <Panel title={<span className="inline-flex items-center gap-2"><ShieldCheck size={14} className="text-accent" aria-hidden="true" />{t('standards.title')}</span>}>
       <p className="text-meta max-w-prose px-3 pt-2">{t('standards.subtitle')}</p>
       {query.isLoading && <div className="px-3"><LoadingLine>{t('standards.loading')}</LoadingLine></div>}
       {query.isError && <div className="p-3"><LoadError>{t('standards.loadError', { message: errorDetail(query.error) })}</LoadError></div>}
       {[...byArea.entries()].map(([area, items]) => (
         <div key={area} className="mt-2 border-t border-surface-700 first-of-type:border-t-0">
-          <h3 className="px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-wider text-gray-400">{t(`standards.areas.${area}`, { defaultValue: area })}</h3>
+          <h3 className="px-3 pb-1 pt-2.5 text-xs font-semibold text-fg-muted">{t(`standards.areas.${area}`, { defaultValue: area })}</h3>
           <ul className="data-list">
             {items.map(standard => (
-              <li key={standard.id} className="data-row text-sm text-gray-300">
+              <li key={standard.id} className="data-row text-sm text-fg">
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="rounded-md bg-surface-800 px-1.5 py-0.5 font-mono text-xs text-brand-300">{standard.id}</code>
-                  <span className="font-semibold text-gray-100">{standard.title}</span>
+                  <code className="rounded-md bg-neutral-subtle px-1.5 py-0.5 font-mono text-xs text-accent">{standard.id}</code>
+                  <span className="font-semibold text-fg">{standard.title}</span>
                   {standard.roles.map(role => (
                     <span key={role} className="chip">{role === '*' ? t('procedures.everyRole') : role}</span>
                   ))}
                   {standard.checked && (
-                    <span className="status-badge border-emerald-700/50 bg-emerald-950/50 text-emerald-300" title={standard.checked}>
+                    <span className="status-badge border-success/40 bg-success-subtle text-success" title={standard.checked}>
                       <ShieldCheck size={11} aria-hidden="true" className="flex-shrink-0" />{t('standards.checked')}
                     </span>
                   )}
                 </div>
-                <p className="mt-1 max-w-prose text-xs leading-relaxed text-gray-400">{standard.rule}</p>
-                {standard.checked && <p className="mt-0.5 text-xs text-emerald-300">{t('standards.checkedBy', { how: standard.checked })}</p>}
+                <p className="mt-1 max-w-prose text-xs leading-relaxed text-fg-muted">{standard.rule}</p>
+                {standard.checked && <p className="mt-0.5 text-xs text-success">{t('standards.checkedBy', { how: standard.checked })}</p>}
               </li>
             ))}
           </ul>
@@ -122,7 +122,7 @@ function Section({ title, empty, items, render }: {
   return (
     <Panel title={title} count={<CountPill count={items.length} label={t('procedures.countLabel', { count: items.length })} />}>
       {items.length === 0
-        ? <p className="px-3 py-2.5 text-sm text-gray-400">{empty}</p>
+        ? <p className="px-3 py-2.5 text-sm text-fg-muted">{empty}</p>
         : <ul className="data-list">{items.map(render)}</ul>}
     </Panel>
   )
@@ -142,7 +142,7 @@ function ProcedureRow({ procedure, actions }: { procedure: Procedure; actions: D
     <li className="data-row space-y-1.5 py-3">
       <div className="flex flex-wrap items-center gap-2">
         <span className="chip">{roleLabel}</span>
-        <span className="text-sm font-semibold text-gray-100">{procedure.title}</span>
+        <span className="text-sm font-semibold text-fg">{procedure.title}</span>
         <span className="text-meta tabular-nums">{t('procedures.version', { version: procedure.version, defaultValue: 'v{{version}}' })}</span>
         {look && result && (
           <span className="ml-auto">
@@ -150,9 +150,9 @@ function ProcedureRow({ procedure, actions }: { procedure: Procedure; actions: D
           </span>
         )}
       </div>
-      <p className="max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-gray-200">{procedure.body}</p>
+      <p className="max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-fg">{procedure.body}</p>
       {procedure.rationale && (
-        <p className="max-w-prose text-xs text-gray-400">
+        <p className="max-w-prose text-xs text-fg-muted">
           {t('procedures.why', { why: procedure.rationale, defaultValue: 'Why: {{why}}' })}
         </p>
       )}
@@ -172,7 +172,7 @@ function ProcedureRow({ procedure, actions }: { procedure: Procedure; actions: D
             </button>
           ))}
           {decide.isError && (
-            <span role="alert" className="text-xs text-red-300">
+            <span role="alert" className="text-xs text-danger">
               {decide.error instanceof ApiError && decide.error.status === 409
                 ? t('procedures.changed', { defaultValue: 'Someone already decided this one. Reload to see it.' })
                 : t('procedures.decideError', { message: errorDetail(decide.error), defaultValue: 'Could not save the decision: {{message}}' })}
@@ -194,7 +194,7 @@ function Numbers({ baseline, outcome, status }: {
   if (!baseline) return null
   const measured = outcome && ['kept', 'reverted'].includes(outcome.result ?? '') ? outcome : null
   return (
-    <p className="flex items-start gap-1.5 text-xs tabular-nums text-gray-400">
+    <p className="flex items-start gap-1.5 text-xs tabular-nums text-fg-muted">
       <Gauge size={12} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
       <span>
         {t('procedures.before', {
@@ -239,7 +239,7 @@ function NewProcedure({ companyId }: { companyId: number }) {
   return (
     <Panel title={t('procedures.newTitle', { defaultValue: 'Write a procedure' })}>
       <form onSubmit={e => { e.preventDefault(); submit() }} className="space-y-3 p-3">
-        <p className="max-w-prose text-xs text-gray-400">
+        <p className="max-w-prose text-xs text-fg-muted">
           {t('procedures.newHint', { defaultValue: 'It is in force at once, and measured like the ones the ScrumMaster proposes.' })}
         </p>
         <div className="grid gap-3 sm:grid-cols-[auto_1fr]">
@@ -266,7 +266,7 @@ function NewProcedure({ companyId }: { companyId: number }) {
             {t('procedures.create', { defaultValue: 'Put in force' })}
           </button>
           {create.isError && (
-            <span role="alert" className="text-sm text-red-300">
+            <span role="alert" className="text-sm text-danger">
               {create.error instanceof ApiError && create.error.status === 409
                 ? t('procedures.duplicate', { defaultValue: 'That procedure is already in force or proposed.' })
                 : t('procedures.createError', { message: errorDetail(create.error), defaultValue: 'Could not save it: {{message}}' })}

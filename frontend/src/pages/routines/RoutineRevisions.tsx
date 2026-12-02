@@ -24,10 +24,10 @@ export function RoutineRevisions({ routineId, current, readOnly, restoring, onRe
       {(revisions.data?.revisions ?? []).map(rev => (
         <li key={rev.number} className="rounded-lg border border-surface-700 p-2 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-gray-200">
+            <p className="text-fg">
               {t('routines.revisions.number', { number: rev.number })}
-              {rev.number === current && <span className="ml-2 text-brand-300">{t('routines.revisions.current')}</span>}
-              <span className="ml-2 text-gray-400">
+              {rev.number === current && <span className="ml-2 text-accent">{t('routines.revisions.current')}</span>}
+              <span className="ml-2 text-fg-muted">
                 {rev.change_summary ?? ''}{rev.created_at ? ` · ${localTime(rev.created_at)}` : ''}
               </span>
             </p>
@@ -43,8 +43,8 @@ export function RoutineRevisions({ routineId, current, readOnly, restoring, onRe
             )}
           </div>
           <details className="mt-1">
-            <summary className="cursor-pointer text-gray-400">{t('routines.revisions.show')}</summary>
-            <pre className="mt-1 whitespace-pre-wrap break-words text-gray-400">{rev.snapshot.description || '—'}</pre>
+            <summary className="cursor-pointer text-fg-muted">{t('routines.revisions.show')}</summary>
+            <pre className="mt-1 whitespace-pre-wrap break-words text-fg-muted">{rev.snapshot.description || '—'}</pre>
           </details>
         </li>
       ))}
