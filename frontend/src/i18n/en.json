@@ -3632,6 +3632,34 @@
         "transition_handover": {
           "title": "Handover (ITIL transition set)",
           "what": "Who takes each release over (operations, support, the client), what they receive, the workarounds for its known errors, and when the handover is complete."
+        },
+        "audit_controls_outside": {
+          "title": "Controls performed outside the factory (control matrix)",
+          "what": "The controls the project relies on that La Fabrique does not operate (backups and restores, incident response, business continuity, physical security, the code host's and the cloud's own access controls), each with its owner and where its evidence is kept."
+        },
+        "audit_access_outside": {
+          "title": "Access outside the factory and the Owner's sign-off (access review)",
+          "what": "Who has access to what the factory does not manage (the code host, the cloud accounts, the CI, the computer that runs the workspace daemon), when it was last reviewed, and the Owner's sign-off of this review."
+        },
+        "audit_findings_response": {
+          "title": "Recommendations and management response (findings register)",
+          "what": "For each open finding, by its id: the recommendation, the management response, the person who owns it, the target date and how the retest will be judged."
+        },
+        "audit_risk_register": {
+          "title": "Project risks beyond each delivery (risk assessment)",
+          "what": "The risks of the project as a whole (business, staffing, suppliers, regulation, security), each with its likelihood, impact, treatment and owner, read against what the records observe."
+        },
+        "audit_risk_targeted": {
+          "title": "Targeted risk analysis (risk assessment)",
+          "what": "For each control the project performs periodically (the access review, anchoring, the security tests), the frequency chosen and why it is enough for the risk (PCI DSS 12.3.1)."
+        },
+        "audit_scope_data": {
+          "title": "Data the project handles (scope statement)",
+          "what": "Which data the project stores, processes or transmits (card data, personal data, other regulated data), how it is classified, and which regulations and standards apply."
+        },
+        "audit_scope_third_parties": {
+          "title": "Third parties and their attestations (scope statement)",
+          "what": "Every third party that handles the project's data or can affect its security, the service each provides, and the attestation each gave (a PCI DSS attestation of compliance, a SOC 2 report, an ISO/IEC 27001 certificate) with its date."
         }
       }
     },

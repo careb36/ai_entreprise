@@ -687,6 +687,13 @@ manifest is signed and its digest chained at compile time.
   set follows (change enablement, release management, problem management and
   its known errors, the handover; #696), summarised in our own words; no text,
   definition or table of ITIL is reproduced.
+- ***Information Technology Control and Audit*** (A. R. Otero, 5th ed., CRC
+  Press, 2019): the list of the ten documents an IT audit asks for and the
+  fields of a finding (condition, criterion, cause, effect, recommendation,
+  response), from the Owner's structural summary in her own words (#697); no
+  text of the book is reproduced or was read by a model.
+- **PCI DSS v4.0.1** (PCI SSC): requirement numbers only, as the summary
+  maps them to the audit set (#697); no requirement text is reproduced.
 - **COBIT** (ISACA): named as a later phase; nothing taken.
 
 ## Extension points and next phases
@@ -719,7 +726,8 @@ manifest of the pack; the manifest, the export and templates without a logo
 are built, see Phase 4 below), the COBIT governance matrix (phase 5; the ITIL transition set is done,
 `transition.md`, #696), and bench grading of packs against person-written expectations.
 The C4 code level from the stored code graph is built (issue #693, under
-"Architecture diagrams, C4").
+"Architecture diagrams, C4"). The ten audit-ready documents are built too
+(issue #697, under "Later phases: audit-ready documents").
 
 ## Phase 4: the signed manifest, export and organisation templates
 
@@ -998,11 +1006,15 @@ Auditors of IT general controls, and assessors where a project handles card
 data, ask for a different set from a PMO's. The Owner's structural summary of
 *Information Technology Control and Audit* (A. R. Otero, 5th ed., CRC Press,
 2019) and of a PCI DSS v4.0.1 guide (NHI Mgmt Group, 2026), written in our own
-words, names ten. None is built in phase 1; each fits the same extension
+words, names ten. They are built (issue #697, "The audit set" below); each fits the same extension
 points (a builder over the snapshot, its inputs for the drift digest, sources
-per row, person sections where a decision is a person's), and every one shows
-the result of verifying the audit chain (`GET /v1/audit/chain`) and the task
-event chains it draws on. The book's text is not stored or used for
+per row, person sections where a decision is a person's). The design asked
+every one to show the result of verifying the audit chain (`GET
+/v1/audit/chain`) and the task event chains it draws on; as built, the
+audit-trail extract and the control matrix show the audit chain's
+verification, and the other documents cite task events and audit rows by
+their chain hashes without verifying the task event chains again (a
+follow-up). The book's text is not stored or used for
 retrieval (its copyright page forbids it); PCI DSS requirement text belongs to
 PCI SSC and is not reproduced: requirements are cited by number only.
 
@@ -1025,6 +1037,56 @@ an emergency-change path, a backout plan and security-impact note per change,
 an SBOM per release, a findings lifecycle) is listed in the summary's
 recommendations and belongs to its own issues; the documents report the gap
 as "No source recorded" until then.
+
+### The audit set (built, issue #697)
+
+The ten documents are built, one file each under `docs/project/`, in English
+and Spanish. Since #542 and #543 landed, the chain's anchors, the
+segregation-of-duties rule and the access review are records, so they are
+read rather than reported missing. The documents are not placed in a PMBOK
+domain (their `domain` is empty, like the C4 document): each says it is one
+of the ten audit-ready documents and names the PCI DSS v4.0.1 requirements
+it bears on by number. The index credits the book and PCI DSS without text.
+
+| Document (file) | Built from | Person sections | Said, never filled |
+|---|---|---|---|
+| Control matrix (`audit_controls.md`) | the catalogue `audit_controls.CONTROLS`: 15 controls in change management (CM-1 to CM-5), segregation of duties (SD-1), access (AC-1 to AC-3), logging and integrity (LG-1, LG-2), development and testing (DV-1 to DV-3) and problem handling (PB-1), each with its owner (a role), how it is checked, its PCI DSS numbers and a status computed from the records it cites: evidenced, exceptions, or no record | controls performed outside the factory | - |
+| Change management evidence report (`audit_changes.md`) | `transition` (each task a release delivered: covers, the Verifier's reading at integration with its tier, the review's approval by role and time, publication or local merge, undo), the producer's role from the board, `audit_seq` (the release rows' sequence numbers, so the count is tied to the chain), `sod` (an approver who asked for the work); exceptions apart: no approval, suite not passing, released over a refuted or unverifiable reading, approver who asked for the work | - | an emergency change path |
+| Segregation-of-duties matrix (`audit_sod.md`) | `sod`: the policy (mode, approvals held, single-person exception, never its reason), duties per identity (people by effective role now, agents by role: request, plan, deliver, verify, approve, release), each approval's status (separated, violation, exception, unattributed, not a person) computed from the records as `management/sod_report` does, the `sod_refused` rows | - | - |
+| Access review (`audit_access.md`) | `access`: members by effective role, API tokens (id, role, creator's role, created, expires, revoked; never the name or the last use), each completed access review (due, completed, on time, by, counts, its audit row), the review's interval and inactivity threshold, the audit rows that granted or removed access (counted by action, never their details) | access outside the factory and the Owner's sign-off | - |
+| Audit-trail extract (`audit_trail.md`) | `audit_chain` (an input: broken or not with the first break, the key configured, anchoring on, anchors that no longer match, kinds the backend verified) and `audit_chain_observed` (shown, never an input: status, keyed mode, breaks, rows, head, coverage, actions with their first sequence number and rows), the audit rows the other audit documents cite | - | a signing key identifier |
+| Secure SDLC report (`audit_sdlc.md`) | the specification, the architecture's decisions, the releases' reviews, `sdlc` (the Verifier's `tests_run` and `secops` scan outcomes per delivery, never their text), the WSTG statuses; then per release its deliveries' outcomes | - | a threat model per project, scan triage, an SBOM, a script integrity check of payment pages, a card-number scan of test data |
+| Findings register (`audit_findings.md`) | blocked, escalated and held events; refuted readings with the Verifier's checks that did not pass (`sdlc`); failed WSTG tests; releases whose suite did not pass. Condition, criterion (a factory rule or the test), cause observed, cause stated (a claim: a block reason, a review note), effect, status (open, carried to a later sprint, closed) and the retest that closed it | recommendations and management response | - |
+| Risk assessment (`audit_risk.md`) | deliveries by risk tier, risk holds, holds and high-risk readings left open (`closure`) | project risks beyond each delivery; targeted risk analysis | - |
+| Scope and data-flow statement (`audit_scope.md`) | the architecture's modules and interfaces (an interface no module consumes crosses the boundary), the stack discovery, the channels on (`communications`), the code hosts releases were published to, the LLM proxy's providers (a factory rule), and La Fabrique as a connected system (a factory rule) | data the project handles; third parties and their attestations | - |
+| Test evidence index and release sign-off (`audit_tests.md`) | per criterion of the documented specifications: the covering tasks, the Verifier's `tests_run` outcome and verdict on their latest delivery, the release's suite, the person's approval in the integration review | - | - |
+
+**What moves and what does not.** Compiling, approving and writing a pack
+append rows to the chain, and so does every agent action. A document whose
+digest moved with the chain could never be approved, so the chain's head,
+row count, coverage and per-action counts are `audit_chain_observed`: shown
+as verified at compile time and listed under no document's `inputs` (as
+`code_graph_observed_at` is). Only what an appended row cannot change is an
+input: whether the chain is broken and its first break, the key, the
+anchors' failures and the kinds verified. A first compile makes the chain
+go from `empty` to `intact`; that changes nothing hashed. A break, a
+withdrawn key or a failing anchor makes the control matrix and the extract
+stale. API tokens' last use is left out for the same reason.
+
+**Claims and observations.** The verdicts, tiers, check outcomes, suite exit
+codes, commits and audit rows are observations the platform made. A block
+reason is what an agent wrote and a WSTG review note is what a person wrote:
+the findings register quotes them in the "cause stated" column, never in
+"cause observed". The Verifier's check observations quote a tool's output and
+are not read; only the outcome and the number of findings are.
+
+**Threat model (addition).** T11 · B5→B1/B3 · I: the access and
+segregation-of-duties records carry people's names, addresses, a token's name
+and an exception's free-text reason; the pack is written to a repository that
+may be shared. Mitigation: `collect_access` reduces every person to a code
+(a role now, `former`, `agent`, `no_account`) and reads no name, address,
+token name, reason, review item or audit row detail; a test asserts none of
+them reaches the snapshot (`test_project_docs_audit_collect.py`).
 
 ### A COBIT 2019 evidence matrix per project
 
