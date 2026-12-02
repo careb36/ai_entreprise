@@ -152,9 +152,17 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   `fabrique/task-<id>` branch, the platform's autofix, #782), `git_resolve.py`
   (`workspace.git.resolve`: a sprint merge conflict resolved with the whole
   text of each conflicted file, committed only when no marker is left, each
-  file parses and every line both branches added is kept; otherwise aborted
-  and nothing written, #781; `conflict_stages` gives base, ours and theirs,
-  which the integration's conflict report carries as `stages`), `git_overlap.py`
+  file parses, the text outside the conflict regions is git's merge byte for
+  byte, no test either side holds is lost and every line both branches added
+  is kept; lines the resolver names as dropped, with a reason, are matched
+  against what was lost and, when every check else holds, the resolution is
+  `held` for a person and nothing is committed; otherwise aborted and nothing
+  written, #781; the checks are in `git_resolve_checks.py`, the JS and TS
+  test inventory in `js_test_scan.py` (comments and strings skipped, tests
+  named by suite and counted, `unverifiable` refused); line endings are kept
+  as git wrote them; `conflict_stages`
+  gives base, ours and theirs, which the integration's conflict report carries
+  as `stages`), `git_overlap.py`
   (`workspace.git.overlap`: per other task branch, whether merging it with a
   task branch would conflict and in which files, and the files both changed,
   by `git merge-tree --write-tree` with no worktree, ref or checkout touched;
@@ -162,7 +170,9 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   (the deterministic resolvers the sprint integration tries before reporting a
   conflict: identical sides, union of `changelog.d/` lines, JSON merged key by
   key; committed only when every conflicted file of the merge resolves and
-  passes `git_resolve`'s checks, PROTOCOL.md §5.13), `delivery_journal.py`
+  passes `git_resolve`'s checks, except the outside-the-regions comparison: a
+  `union-json` file may be written again as `json.dumps` writes it, and its
+  own check is the merged document, PROTOCOL.md §5.13), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `sandbox.py`,
   `sandbox_image.py` (which image ran, by content ID), `sandbox_cache.py`

@@ -5562,12 +5562,25 @@
     "checkPassed": "checks passed",
     "checkFailed": "checks failed",
     "notChecked": "The daemon did not check this answer: nothing was written.",
+    "claimTitle": "What DevOps proposed (a claim)",
+    "region": "{{path}}, region {{number}}",
+    "regionNotKept": "Not kept: the proposal was longer than the platform stores.",
+    "namedDrops": "Lines DevOps names as dropped",
+    "namedDrop": "Drops a line {{side}} added in {{path}}:",
+    "outsideKept": "the rest of the file is git's merge, byte for byte",
+    "outsideChanged": "changes text git merged on its own",
+    "testsKept": "tests kept: {{kept}} of {{required}}",
+    "testsUnverifiable": "the tests could not be counted, so nothing was committed",
+    "observedDrops": "Lines the daemon observed dropped",
+    "observedDrop": "Dropped, a line {{side}} added:",
+    "held": "Every check passed, but the resolution drops lines it named. Nothing was committed: a person decides.",
     "status": {
       "committed": "committed",
       "refused": "refused, a person decides",
       "unusable": "answer unusable",
       "failed": "call failed",
-      "checks_failed": "checks failed"
+      "checks_failed": "checks failed",
+      "needs_person": "a person decides"
     }
   },
   "conflictMetrics": {

@@ -5562,12 +5562,25 @@
     "checkPassed": "comprobaciones superadas",
     "checkFailed": "comprobaciones fallidas",
     "notChecked": "El daemon no comprobó esta respuesta: no se escribió nada.",
+    "claimTitle": "Lo que propuso DevOps (una afirmación)",
+    "region": "{{path}}, región {{number}}",
+    "regionNotKept": "No se guardó: la propuesta superaba lo que la plataforma almacena.",
+    "namedDrops": "Líneas que DevOps declara descartadas",
+    "namedDrop": "Descarta una línea que añadió {{side}} en {{path}}:",
+    "outsideKept": "el resto del archivo es la fusión de git, byte a byte",
+    "outsideChanged": "cambia texto que git fusionó por su cuenta",
+    "testsKept": "pruebas conservadas: {{kept}} de {{required}}",
+    "testsUnverifiable": "no se pudieron contar las pruebas, así que no se confirmó nada",
+    "observedDrops": "Líneas que el daemon observó descartadas",
+    "observedDrop": "Descartada, una línea que añadió {{side}}:",
+    "held": "Todas las comprobaciones pasaron, pero la resolución descarta líneas que declaró. No se confirmó nada: decide una persona.",
     "status": {
       "committed": "confirmada",
       "refused": "rechazada, decide una persona",
       "unusable": "respuesta inutilizable",
       "failed": "la llamada falló",
-      "checks_failed": "comprobaciones fallidas"
+      "checks_failed": "comprobaciones fallidas",
+      "needs_person": "decide una persona"
     }
   },
   "conflictMetrics": {

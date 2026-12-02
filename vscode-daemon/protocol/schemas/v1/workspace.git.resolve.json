@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:fabrique:daemon-protocol:v1:workspace.git.resolve",
   "title": "workspace.git.resolve",
-  "description": "A sprint merge conflict resolved and verified (no markers, parses, both sides kept), committed all or nothing (git_resolve.py, issue #781).",
+  "description": "A sprint merge conflict resolved and verified (no markers, parses, the rest as git merged it, no test lost, both sides kept or the drops named and held for a person), committed all or nothing (git_resolve.py, git_resolve_checks.py, issue #781).",
   "x-protocol-version": 1,
   "x-subject": "workspace.git.resolve",
   "x-kind": "request",
@@ -41,6 +41,35 @@
                 "maxItems": 40,
                 "items": {
                   "type": "string"
+                }
+              },
+              "drops": {
+                "type": "array",
+                "maxItems": 200,
+                "description": "Lines the resolver names as dropped, with its reason: a claim. When every lost line is named and every other check holds, nothing is committed and the reply says held.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "side": {
+                      "enum": [
+                        "ours",
+                        "theirs"
+                      ]
+                    },
+                    "line": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  },
+                  "required": [
+                    "side",
+                    "line",
+                    "reason"
+                  ]
                 }
               }
             },
@@ -107,6 +136,31 @@
               },
               "lost": {
                 "type": "object"
+              },
+              "outside_unchanged": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "The text outside the conflict regions is git's merge, byte for byte."
+              },
+              "tests": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "required, kept and missing tests (Python, JS/TS test files), named with their class or suites and counted; unverifiable names why they could not be counted (the resolution is then refused); null when not a test file."
+              },
+              "dropped": {
+                "type": "array",
+                "description": "Lost lines the resolver had named, with its reason."
+              },
+              "named_not_lost": {
+                "type": "array",
+                "description": "Lines named as dropped that are still there."
+              },
+              "held": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -121,6 +175,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "held": {
+          "type": "boolean",
+          "description": "Every check held but the resolution drops lines it named: nothing committed, a person decides."
         }
       },
       "required": [

@@ -25,8 +25,15 @@ Only when every check passes is the merge committed, as La Fabrique, with a
 message naming the resolver. Otherwise it is aborted and nothing is written
 to the branch, not even the files that passed (CodeRabbit's all-or-nothing):
 the reply lists what failed, per file, for the backend to send back or hold
-for a person. A line a resolution drops on purpose is still a failure here:
-dropping either side's work is a person's decision.
+for a person. A resolution may name a line it drops, with a reason (``drops``, a claim):
+when every lost line was named and every other check holds, nothing is
+committed either; the reply says ``held`` and the resolution waits for a
+person (dropping either side's work is a person's decision). A lost line it
+did not name is a failure.
+
+Two more observations (``git_resolve_checks``): outside the conflict regions
+the file is git's merge byte for byte, also for a whole-file ``content``; and
+no test either side holds is lost, unless a side deleted it.
 
 ``conflict_stages`` gives the base, ours and theirs of each conflicted file
 (git's index stages 1, 2 and 3) and its conflict ``regions`` (diff3 style,
@@ -44,10 +51,12 @@ from difflib import SequenceMatcher
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional
 
+from git_resolve_checks import match_drops, missing_tests, outside_regions, valid_drops
 from git_workspace import COMMITTER, WORKTREES_DIR, GitError, _out, admin_dir, run_git, valid_branch
 
 _SPRINT_BRANCH = re.compile(r"^fabrique/sprint-\d{1,12}$")
-_MARKER = re.compile(r"^(<{7}|={7}|>{7}|\|{7})( |$)", re.MULTILINE)
+# A marker line, also with CRLF endings (git writes CRLF markers in a CRLF file).
+_MARKER = re.compile(r"^(<{7}|={7}|>{7}|\|{7})( |\r?$)", re.MULTILINE)
 MAX_FILES = 50
 MAX_FILE_BYTES = 1_000_000
 MAX_STAGE_CHARS = 60_000
@@ -88,23 +97,39 @@ def _stage(worktree: Path, number: int, path: str) -> Optional[str]:
     return result.stdout if result.returncode == 0 else None
 
 
-# One conflict region in diff3 style: ours, the merge base, theirs.
+# One conflict region in diff3 style: ours, the merge base, theirs (LF or CRLF lines).
 _REGION = re.compile(
-    r"^<{7}[^\n]*\n(?P<ours>.*?)^\|{7}[^\n]*\n(?P<base>.*?)^={7}\n(?P<theirs>.*?)^>{7}[^\n]*(?:\n|\Z)",
+    r"^<{7}[^\n]*\n(?P<ours>.*?)^\|{7}[^\n]*\n(?P<base>.*?)^={7}\r?\n(?P<theirs>.*?)^>{7}[^\n]*(?:\n|\Z)",
     re.S | re.M,
 )
+_MARKER_LINE = re.compile(r"^(<{7}|\|{7}|={7}|>{7})[^\n]*\n?", re.M)
 CONTEXT_LINES = 3
 MAX_REGIONS = 40
 
 
 def _diff3(worktree: Path, path: str) -> Optional[str]:
-    """The conflicted file with diff3 markers (``ours``, base, ``theirs``), or ``None``."""
+    """The conflicted file with diff3 markers (``ours``, base, ``theirs``), or ``None``.
+
+    Read as bytes, so its line endings (CRLF included) stay as git wrote them.
+    """
     if run_git(["checkout", "--conflict=diff3", "--", path], worktree, check=False).returncode != 0:
         return None
     try:
-        return (worktree / path).read_text(encoding="utf-8")
+        return (worktree / path).read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError):
         return None
+
+
+def newline_of(text: str) -> str:
+    """``\r\n`` when most of *text*'s lines (marker lines left out) end so, else ``\n``."""
+    body = _MARKER_LINE.sub("", text)
+    crlf = body.count("\r\n")
+    return "\r\n" if crlf and crlf * 2 > body.count("\n") else "\n"
+
+
+def write_exact(path: Path, content: str) -> None:
+    """*content* written as it is: no newline translated, on any platform."""
+    path.write_bytes(content.encode("utf-8"))
 
 
 def regions_of(text: str) -> List[Dict[str, str]]:
@@ -123,9 +148,12 @@ def apply_regions(text: str, replacements: List[str]) -> Optional[str]:
     found = list(_REGION.finditer(text))
     if len(found) != len(replacements) or not all(isinstance(r, str) for r in replacements):
         return None
+    newline = newline_of(text)
     parts, last = [], 0
     for m, new in zip(found, replacements):
-        parts += [text[last:m.start()], new if not new or new.endswith("\n") else new + "\n"]
+        if newline == "\r\n":  # A region of a CRLF file keeps the file's line endings.
+            new = re.sub(r"(?<!\r)\n", "\r\n", new)
+        parts += [text[last:m.start()], new if not new or new.endswith("\n") else new + newline]
         last = m.end()
     return "".join(parts) + text[last:]
 
@@ -197,7 +225,10 @@ def parse_error(path: str, text: str) -> Optional[str]:
     return None
 
 
-def _check_file(worktree: Path, path: str, resolved: str) -> Dict[str, Any]:
+def _check_file(worktree: Path, path: str, resolved: str, drops: Optional[List[Dict[str, str]]] = None,
+                *, compare_outside: bool = True) -> Dict[str, Any]:
+    """What the platform observes of *resolved*; *compare_outside* is off only for
+    the daemon's own deterministic resolvers (``git_auto_resolve``)."""
     base, ours, theirs = (_stage(worktree, n, path) for n in (1, 2, 3))
     problems = []
     markers = len(_MARKER.findall(resolved))
@@ -206,11 +237,28 @@ def _check_file(worktree: Path, path: str, resolved: str) -> Dict[str, Any]:
     error = parse_error(path, resolved)
     if error:
         problems.append(f"does not parse: {error}")
+    outside: Optional[bool] = None
+    marked = _diff3(worktree, path) if compare_outside else None
+    if compare_outside:
+        outside = marked is not None and outside_regions(marked, resolved, _REGION) is not None
+    if outside is False:
+        problems.append("changes text git merged on its own, outside the conflict regions"
+                        if marked is not None else "git's merge of this file could not be read to compare")
     lost = lost_lines(base or "", ours or "", theirs or "", resolved, path)
-    for side, lines in lost.items():
+    named = match_drops(lost, drops or [], _same_line(path))
+    for side, lines in named["undeclared"].items():
         shown = " | ".join(lines[:SHOWN_LINES])
         problems.append(f"drops {len(lines)} line(s) {side} added: {shown}")
-    return {"path": path, "ok": not problems, "problems": problems, "lost": lost}
+    tests = missing_tests(path, base, ours, theirs, resolved)
+    if tests and tests["unverifiable"]:
+        # Fail closed: tests that cannot be counted are never reported kept.
+        problems.append(f"the tests could not be counted: {tests['unverifiable']}")
+    elif tests and tests["missing"]:
+        shown = ", ".join(tests["missing"][:SHOWN_LINES])
+        problems.append(f"removes {len(tests['missing'])} test(s) a side holds: {shown}")
+    return {"path": path, "ok": not problems, "problems": problems, "lost": lost,
+            "outside_unchanged": outside, "tests": tests, "dropped": named["dropped"],
+            "named_not_lost": named["not_lost"], "held": not problems and bool(named["dropped"])}
 
 
 def _abort(worktree: Path) -> None:
@@ -234,15 +282,20 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
     )
     conflicted = [f for f in _out(["diff", "--name-only", "--diff-filter=U"], worktree).splitlines() if f]
     report: Dict[str, Any] = {"branch": branch, "merged": ref, "source": tip, "parent": parent,
-                              "conflicted": conflicted, "commit": None, "files": [], "problems": []}
+                              "conflicted": conflicted, "commit": None, "files": [], "problems": [], "held": False}
     if merge.returncode == 0 or not conflicted:
         _abort(worktree)
         report["problems"].append("no conflict to resolve: integrate merges this branch on its own")
         return report
     proposed: Dict[str, str] = {}
+    drops: Dict[str, List[Dict[str, str]]] = {}
     for entry in files[:MAX_FILES] if isinstance(files, list) else []:
         path = _inside(entry.get("path")) if isinstance(entry, dict) else None
         content = entry.get("content") if isinstance(entry, dict) else None
+        named = valid_drops(entry.get("drops")) if isinstance(entry, dict) else []
+        if named is None:
+            report["problems"].append(f"{path or entry.get('path')!r}: the named drops are malformed")
+            continue
         if path in conflicted and content is None and isinstance(entry.get("regions"), list):
             # The text of each conflict region, in order: the rest is git's merge, unchanged.
             marked = _diff3(worktree, path)
@@ -254,6 +307,7 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
             report["problems"].append(f"refused: {entry.get('path') if isinstance(entry, dict) else entry!r}")
             continue
         proposed[path] = content
+        drops[path] = named
     extra = sorted(set(proposed) - set(conflicted))
     missing = sorted(set(conflicted) - set(proposed))
     if extra:
@@ -262,19 +316,25 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
         report["problems"].append(f"leaves conflicted files unresolved: {', '.join(missing)}")
     for path in conflicted:
         if path in proposed:
-            report["files"].append(_check_file(worktree, path, proposed[path]))
+            report["files"].append(_check_file(worktree, path, proposed[path], drops.get(path, [])))
     if report["problems"] or not all(f["ok"] for f in report["files"]):
         _abort(worktree)
         report["ok"] = False
         return report
+    if any(f["held"] for f in report["files"]):
+        # Every check held, but the resolution drops lines it named: a person decides.
+        _abort(worktree)
+        report["ok"], report["held"] = False, True
+        return report
     for path, content in proposed.items():
-        (worktree / path).write_text(content, encoding="utf-8")
+        write_exact(worktree / path, content)
     run_git(["add", "--", *sorted(proposed)], worktree)
     run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
          "commit", "--no-verify", "-m",
          f"Merge {ref} into {branch}\n\nConflicts resolved by {resolver or 'a resolver'}; "
-         "verified by La Fabrique (markers, parse, both sides kept).\n\nFabrique-Resolution: "
+         "verified by La Fabrique (markers, parse, both sides kept, "
+         "the rest as git merged it, no test lost).\n\nFabrique-Resolution: "
          f"{', '.join(sorted(proposed))}"],
         worktree,
     )
