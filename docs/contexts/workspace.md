@@ -145,7 +145,9 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   abilities), `host_folders.py` (folder picker and `workspace.inspect`).
 - Delivery: `delivery.py`, `file_edits.py` (SEARCH/REPLACE edits, syntax check
   before writing), `file_diff.py`, `file_hash.py` (`workspace.hash`),
-  `delivery_snapshot.py` (snapshots and `workspace.undo`), `git_commit.py`
+  `delivery_snapshot.py` (snapshots and `workspace.undo`; a file already
+  back to its bytes from before the delivery is `unchanged`, not a conflict,
+  #774), `git_commit.py`
   (`workspace.git.commit`: named files committed as they are on disk on a
   `fabrique/task-<id>` branch, the platform's autofix, #782), `git_resolve.py`
   (`workspace.git.resolve`: a sprint merge conflict resolved with the whole

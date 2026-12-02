@@ -302,8 +302,12 @@ instead, stays readable by id, and an Owner may unarchive it.
 - `refuted_undo.py`: without Git, a delivery the Verifier refutes is undone at
   once from the daemon's snapshot (`workspace.undo`, audited as
   `run_delivery_undone`), so the shared folder holds only verified work; a
-  file another task changed since is a conflict that touches nothing. The
-  next attempt is told it starts from the files as they were.
+  file another task changed since is a conflict that touches nothing. A file
+  already back to its bytes from before (QA's acceptance test, which
+  `delivery_checks.guard_test_files` writes back over the delivery's edit
+  before the Verifier refutes it) is no conflict: the daemon lists it as
+  `unchanged` and undoes the rest (issue #774). The next attempt is told it
+  starts from the files as they were.
 - `folder_baseline.py`: without Git, before a delivery's tests run, records
   which tests failed in the folder's latest run for another task whose
   delivery is still there (`test_baseline`), so the Verifier does not blame

@@ -12,7 +12,12 @@ took before writing (``vscode-daemon/delivery_snapshot.py``, the same
 ``workspace.undo`` a Manager asks for, ``services/release/delivery_undo.py``).
 The daemon puts a file back only while it still holds the bytes the delivery
 wrote; when another task changed one since, it refuses the whole undo as a
-conflict, nothing is touched and the task's comment says so. The daemon's
+conflict, nothing is touched and the task's comment says so. A file that
+holds its bytes from before the delivery again is no conflict (``unchanged``):
+a delivery that edits QA's acceptance test is refuted after
+``delivery_checks.guard_test_files`` has written QA's test back, and until
+#774 that restore made the whole undo a conflict, so the rest of the refuted
+delivery stayed in the folder. The daemon's
 answer is audited as ``run_delivery_undone`` like a Manager's undo, which is
 how ``undone`` (and the release context's ``snapshot_of``) tell it was undone,
 and the next attempt is told it starts from the files as they were.
@@ -84,6 +89,9 @@ def record(
         "snapshot": reply.get("snapshot"),
         "restored": list(reply.get("restored") or []),
         "removed": list(reply.get("removed") or []),
+        # Already back to their bytes from before (the acceptance guard's
+        # restore of QA's test, issue #774); an older daemon sends none.
+        "unchanged": [u for u in reply.get("unchanged") or [] if isinstance(u, dict)],
         "reason": "refuted",
     }
     AgentService().audit_interaction(
@@ -102,9 +110,11 @@ def record(
 
 def _comment(result: dict[str, Any]) -> str:
     restored, removed = len(result["restored"]), len(result["removed"])
+    unchanged = len(result["unchanged"])
+    already = f" ({unchanged} already as before)" if unchanged else ""
     return (
-        f"{UNDONE_PREFIX}: {restored} file(s) put back and {removed} removed; "
-        "the folder is as it was before this attempt."
+        f"{UNDONE_PREFIX}: {restored} file(s) put back and {removed} removed"
+        f"{already}; the folder is as it was before this attempt."
     )
 
 
