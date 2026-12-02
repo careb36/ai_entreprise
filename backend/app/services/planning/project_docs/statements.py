@@ -14,7 +14,8 @@ A statement is a **claim** by the person who wrote it, never an observation:
   ``statements_status_report``, ``statements_release_plan``,
   ``statements_final_report``, ``statements_quality_plan``,
   ``statements_communications_plan``, ``statements_stakeholder_register``,
-  ``statements_transition`` and the audit documents' ``statements_audit_*``),
+  ``statements_transition``, the audit documents' ``statements_audit_*`` and
+  ``statements_cobit_matrix``),
   never inside a compiled field, so a builder
   cannot mistake it for a record and a check result never reads it;
 - the pack quotes it under its section with the author's company role and the
@@ -138,6 +139,12 @@ SECTIONS: dict[str, tuple[str, str, str]] = {
         "person.audit_third_parties",
         "person.audit_third_parties_what",
     ),
+    # The COBIT 2019 control matrix (issue #695).
+    "cobit_matrix.targets": (
+        "cobit_matrix",
+        "person.cobit_targets",
+        "person.cobit_targets_what",
+    ),
 }
 DOCUMENTS = (
     "charter",
@@ -155,6 +162,7 @@ DOCUMENTS = (
     "audit_findings",
     "audit_risk",
     "audit_scope",
+    "cobit_matrix",
 )
 
 

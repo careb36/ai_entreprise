@@ -3660,6 +3660,10 @@
         "audit_scope_third_parties": {
           "title": "Third parties and their attestations (scope statement)",
           "what": "Every third party that handles the project's data or can affect its security, the service each provides, and the attestation each gave (a PCI DSS attestation of compliance, a SOC 2 report, an ISO/IEC 27001 certificate) with its date."
+        },
+        "cobit_matrix_targets": {
+          "title": "Objectives targeted and the capability aimed at (COBIT 2019 matrix)",
+          "what": "Which COBIT 2019 objectives the organisation targets for this project (from its design factors), the capability level it aims at for each, and who will assess it."
         }
       }
     },
@@ -5566,12 +5570,25 @@
     "checkPassed": "checks passed",
     "checkFailed": "checks failed",
     "notChecked": "The daemon did not check this answer: nothing was written.",
+    "claimTitle": "What DevOps proposed (a claim)",
+    "region": "{{path}}, region {{number}}",
+    "regionNotKept": "Not kept: the proposal was longer than the platform stores.",
+    "namedDrops": "Lines DevOps names as dropped",
+    "namedDrop": "Drops a line {{side}} added in {{path}}:",
+    "outsideKept": "the rest of the file is git's merge, byte for byte",
+    "outsideChanged": "changes text git merged on its own",
+    "testsKept": "tests kept: {{kept}} of {{required}}",
+    "testsUnverifiable": "the tests could not be counted, so nothing was committed",
+    "observedDrops": "Lines the daemon observed dropped",
+    "observedDrop": "Dropped, a line {{side}} added:",
+    "held": "Every check passed, but the resolution drops lines it named. Nothing was committed: a person decides.",
     "status": {
       "committed": "committed",
       "refused": "refused, a person decides",
       "unusable": "answer unusable",
       "failed": "call failed",
-      "checks_failed": "checks failed"
+      "checks_failed": "checks failed",
+      "needs_person": "a person decides"
     }
   },
   "conflictMetrics": {

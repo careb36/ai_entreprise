@@ -34,7 +34,14 @@ from sqlmodel import Session, select
 UNSETTLED = ("running", "pending")
 PASSED = ("tests_passed", "untested")
 HOLDING = ("tests_failed", "incomplete", "error")
-ATTEMPT_STATUSES = ("committed", "refused", "unusable", "failed", "checks_failed")
+ATTEMPT_STATUSES = (
+    "committed",
+    "needs_person",
+    "refused",
+    "unusable",
+    "failed",
+    "checks_failed",
+)
 REVERTED_UNMEASURED = (
     "Whether a resolution commit is still an ancestor of a later integration "
     "commit is not recorded, so reverts are not measured."

@@ -846,6 +846,9 @@
       "test_git_resolve.py": [
         "workspace"
       ],
+      "test_js_test_scan.py": [
+        "workspace"
+      ],
       "test_out_of_scope.py": [
         "evidence",
         "loop"
@@ -1222,6 +1225,9 @@
         "planning"
       ],
       "test_project_docs_audit_collect.py": [
+        "planning"
+      ],
+      "test_project_docs_cobit.py": [
         "planning"
       ],
       "test_project_docs_code_level.py": [

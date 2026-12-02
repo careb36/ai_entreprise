@@ -694,7 +694,11 @@ manifest is signed and its digest chained at compile time.
   text of the book is reproduced or was read by a model.
 - **PCI DSS v4.0.1** (PCI SSC): requirement numbers only, as the summary
   maps them to the audit set (#697); no requirement text is reproduced.
-- **COBIT** (ISACA): named as a later phase; nothing taken.
+- **COBIT 2019** (ISACA): the identifiers and short names of fourteen
+  governance and management objectives, as names (#695); the mapping of the
+  factory's controls to them is ours, and no description, practice,
+  activity, output or metric text is reproduced. The Owner checks ISACA's
+  usage guidelines before release.
 
 ## Extension points and next phases
 
@@ -1129,6 +1133,41 @@ output text.
   status and integrity reports (BAI10.04, BAI10.05); a control-deficiency
   register (MEA02.04); an incident and hold trend (DSS02.07); an SBOM per
   release (BAI03.04).
+
+#### What is built (issue #695)
+
+A first slice, `cobit_matrix.md` (`project_docs/cobit_matrix.py`), narrower
+than the design above:
+
+- **Rows are objectives, not practices.** Fourteen objectives the records
+  bear on (APO10, APO12, APO13, APO14, BAI02, BAI03, BAI06, BAI07, DSS02,
+  DSS03, DSS04, DSS05, DSS06, MEA02), each by its identifier and short name
+  only (`OBJECTIVES`). Practice ids, activities, outputs and metrics are not
+  used: their text is ISACA's, and even their ids invite paraphrase.
+- **The mapping is ours** (`MAPPING`): each objective lists the control
+  matrix's controls (#697) whose records bear on it, and the person sections
+  that state what the records cannot (third parties for APO10, data for
+  APO14, controls outside the factory for DSS04, risks for APO12, access
+  outside the factory for DSS05). A test holds the mapping to known controls
+  and sections.
+- **Status from the controls, never written**: evidenced when every mapped
+  control is evidenced, partly evidenced when some are or they show
+  exceptions, no record when none has one, a person's when no control maps
+  to the objective. A filled person section is shown as that person's
+  statement, a claim; it never turns an objective evidenced.
+- **No capability level.** The design's evidence-supported ceiling needs
+  activity-level evidence and COBIT's per-level activity lists, which are
+  ISACA's text; it is left out, and the document says no level is computed
+  and that the rating belongs to a qualified, independent assessor. The
+  objectives the organisation targets and the capability it aims at are a
+  person section (`cobit_matrix.targets`).
+- **Inputs** are the control matrix's, plus the person sections it reports
+  on, so a change in any control's records makes the matrix stale.
+
+**Before release:** the Owner reads ISACA's usage guidelines for COBIT
+(isaca.org/COBITuse) and decides whether identifiers and short names may be
+published in a generated document; until then the document should be
+treated as a draft for internal use.
 
 ## Security test plan and checklist (OWASP WSTG, issue #539)
 

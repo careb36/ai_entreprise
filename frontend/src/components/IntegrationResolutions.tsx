@@ -3,19 +3,81 @@
  * newest first, beside the integration they were made on. The resolver's
  * answer, and a refusal's reason, is a claim; the per-file checks and the
  * commit are what the workspace daemon observed, and only a `committed`
- * attempt was written to the sprint branch.
+ * attempt was written to the sprint branch. What the resolver proposed (each
+ * region's text, the lines it names as dropped and why) is shown apart from
+ * the daemon's checks, so a person deciding a `needs_person` attempt sees both.
  */
 import { useTranslation } from 'react-i18next'
-import { Ban, CheckCircle2, CircleAlert, FileWarning, ShieldCheck, XCircle } from 'lucide-react'
-import type { ConflictResolution, IntegrationHistoryEntry } from '../services/integration'
+import { Ban, CheckCircle2, CircleAlert, FileWarning, ShieldCheck, UserCheck, XCircle } from 'lucide-react'
+import type {
+  ConflictResolution, IntegrationHistoryEntry, ResolutionClaim, ResolutionFileCheck,
+} from '../services/integration'
 import { StatusBadge, type StatusLook, statusLook } from './ui'
 
 const LOOKS: Record<string, StatusLook> = {
   committed: { icon: CheckCircle2, tone: 'success' },
+  needs_person: { icon: UserCheck, tone: 'warning' },
   refused: { icon: Ban, tone: 'warning' },
   unusable: { icon: FileWarning, tone: 'warning' },
   failed: { icon: XCircle, tone: 'danger' },
   checks_failed: { icon: CircleAlert, tone: 'danger' },
+}
+
+/** The resolver's proposal: a claim, written to the branch only if the daemon committed it. */
+function Claim({ claim }: { claim: ResolutionClaim }) {
+  const { t } = useTranslation()
+  return (
+    <details className="rounded border border-surface-700 px-2 py-1">
+      <summary className="cursor-pointer text-fg">{t('conflictResolution.claimTitle')}</summary>
+      <div className="mt-1 space-y-1.5">
+        {claim.files.map(file => file.regions.map((text, i) => (
+          <div key={`${file.path}-${i}`}>
+            <p className="text-fg-muted">
+              {t('conflictResolution.region', { path: file.path, number: i + 1 })}
+            </p>
+            {text === null
+              ? <p className="text-meta">{t('conflictResolution.regionNotKept')}</p>
+              : <pre className="overflow-x-auto whitespace-pre rounded bg-surface-900 p-1.5 font-mono text-fg">{text}</pre>}
+          </div>
+        )))}
+        {claim.drops.length > 0 && (
+          <ul className="list-disc pl-5 text-warning" aria-label={t('conflictResolution.namedDrops')}>
+            {claim.drops.map((drop, i) => (
+              <li key={i}>
+                {t('conflictResolution.namedDrop', { path: drop.path, side: drop.side })}{' '}
+                <code className="font-mono">{drop.line}</code>: {drop.reason}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
+  )
+}
+
+/** What the daemon measured of one file beyond pass or fail, when it measured it. */
+function Measured({ check }: { check: ResolutionFileCheck }) {
+  const { t } = useTranslation()
+  const facts: string[] = []
+  if (check.outside_unchanged === true) facts.push(t('conflictResolution.outsideKept'))
+  if (check.outside_unchanged === false) facts.push(t('conflictResolution.outsideChanged'))
+  if (check.tests?.unverifiable) facts.push(t('conflictResolution.testsUnverifiable'))
+  else if (check.tests) facts.push(t('conflictResolution.testsKept', { kept: check.tests.kept, required: check.tests.required }))
+  if (facts.length === 0 && !check.dropped?.length) return null
+  return (
+    <div className="pl-5 text-fg-muted">
+      {facts.length > 0 && <p>{facts.join(' · ')}</p>}
+      {(check.dropped?.length ?? 0) > 0 && (
+        <ul className="list-disc pl-5 text-warning" aria-label={t('conflictResolution.observedDrops')}>
+          {check.dropped?.map((drop, i) => (
+            <li key={i}>
+              {t('conflictResolution.observedDrop', { side: drop.side })} <code className="font-mono">{drop.line}</code>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
 }
 
 function Attempt({ attempt }: { attempt: ConflictResolution }) {
@@ -41,6 +103,7 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
           <span className="font-medium text-fg">{t('conflictResolution.reason')}</span> {attempt.reason}
         </p>
       )}
+      {attempt.claim && <Claim claim={attempt.claim} />}
       {observed ? (
         <div className="space-y-1">
           <p className="flex items-center gap-1.5 text-fg-muted">
@@ -50,6 +113,7 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
               <> · {t('conflictResolution.commit')} <code className="font-mono text-fg">{observed.commit.slice(0, 7)}</code></>
             )}
           </p>
+          {observed.held && <p className="text-warning">{t('conflictResolution.held')}</p>}
           {observed.problems.length > 0 && (
             <ul className="list-disc pl-5 text-danger" aria-label={t('conflictResolution.problems')}>
               {observed.problems.map((p, i) => <li key={i}>{p}</li>)}
@@ -58,7 +122,8 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
           {observed.file_checks.length > 0 && (
             <ul className="space-y-0.5" aria-label={t('conflictResolution.fileChecks')}>
               {observed.file_checks.map((check, i) => (
-                <li key={`${check.path}-${i}`} className="flex flex-wrap items-center gap-2">
+                <li key={`${check.path}-${i}`}>
+                <div className="flex flex-wrap items-center gap-2">
                   {check.ok
                     ? <CheckCircle2 size={12} aria-hidden="true" className="text-success" />
                     : <XCircle size={12} aria-hidden="true" className="text-danger" />}
@@ -69,6 +134,8 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
                   {(check.problems?.length ?? 0) > 0 && (
                     <span className="text-danger">{check.problems?.join('; ')}</span>
                   )}
+                </div>
+                <Measured check={check} />
                 </li>
               ))}
             </ul>
