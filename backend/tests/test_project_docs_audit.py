@@ -196,7 +196,12 @@ def test_the_trail_shows_the_verification_and_a_new_row_moves_no_digest():
         "broken": True,
         "first_break": {"seq": 7, "reason": "hash_mismatch"},
     }
-    assert _stale(stored, broken) == {"audit_trail", "audit_controls", "index"}
+    assert _stale(stored, broken) == {
+        "audit_trail",
+        "audit_controls",
+        "cobit_matrix",  # #695 reads the control matrix
+        "index",
+    }
     md = _docs(broken)[0]["audit_trail"]["markdown"]
     assert "The chain is broken" in md
     assert "Break at sequence number 7: the row or its place was altered" in md

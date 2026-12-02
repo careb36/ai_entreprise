@@ -3658,6 +3658,10 @@
         "audit_scope_third_parties": {
           "title": "Terceros y sus certificaciones (declaración de alcance)",
           "what": "Cada tercero que maneja datos del proyecto o puede afectar a su seguridad, el servicio que presta y la certificación que aportó (una declaración de cumplimiento de PCI DSS, un informe SOC 2, un certificado ISO/IEC 27001) con su fecha."
+        },
+        "cobit_matrix_targets": {
+          "title": "Objetivos elegidos y capacidad buscada (matriz COBIT 2019)",
+          "what": "Qué objetivos de COBIT 2019 elige la organización para este proyecto (según sus factores de diseño), el nivel de capacidad que busca en cada uno y quién lo evaluará."
         }
       }
     },

@@ -63,6 +63,7 @@ def test_the_same_records_give_the_same_bytes():
         "audit_risk",
         "audit_scope",
         "audit_tests",
+        "cobit_matrix",
         "c4",
     ]
 
