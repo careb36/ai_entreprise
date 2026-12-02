@@ -316,10 +316,11 @@
 
 @layer components {
   /* A native select's chevron (components/ui/Field `Select`, and `.select`): the
-     platform's arrow is hidden by `appearance-none`. The stroke is fg-muted. */
+     platform's arrow is hidden by `appearance-none`. The stroke is each
+     theme's fg-muted (`--select-chevron`, tokens.css). */
   .ui-select-chevron,
   .select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6adb9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: var(--select-chevron);
     background-repeat: no-repeat;
     background-position: right 0.5rem center;
     background-size: 1rem;

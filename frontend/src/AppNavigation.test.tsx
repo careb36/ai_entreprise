@@ -187,13 +187,14 @@ describe('app shell', () => {
     })
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
-    const invitations = screen.getByRole('menuitem', { name: 'Invitations' })
-    invitations.focus()
-    fireEvent.keyDown(invitations, { key: 'ArrowDown' })
+    // Appearance is the last item before the language one.
+    const appearance = screen.getByRole('menuitem', { name: 'Appearance' })
+    appearance.focus()
+    fireEvent.keyDown(appearance, { key: 'ArrowDown' })
     const logout = screen.getByRole('menuitem', { name: 'Log out' })
     expect(logout).toHaveFocus()
     fireEvent.keyDown(logout, { key: 'ArrowUp' })
-    expect(invitations).toHaveFocus()
+    expect(appearance).toHaveFocus()
   })
 
   // Members, Usage and Audit anchors follow the company's effective role (GitHub, in Settings, too:

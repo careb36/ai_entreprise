@@ -134,6 +134,7 @@ slowapi limits, per client address unless noted, stored in `RATE_LIMIT_STORAGE_U
 | `REGISTER_RATE_LIMIT` | `5/minute` | `POST /v1/auth/register`. |
 | `REFRESH_RATE_LIMIT` | `30/minute` | `POST /v1/auth/refresh`. |
 | `SSO_RATE_LIMIT` | `20/minute` | SSO start, callback and exchange. |
+| `SCIM_RATE_LIMIT` | `300/minute` | Every `/v1/scim/v2/…` route (an identity provider's SCIM client; issue #717). |
 | `CHAT_RATE_LIMIT` | `120/minute` | Public Slack and Teams endpoints. |
 | `GIT_CHECK_RATE_LIMIT` | `10/minute` | `POST /v1/workspace/git_check`, per account. |
 | `TRUSTED_PROXY_IPS` | `""` | Reverse proxies whose `X-Forwarded-For` is believed (addresses or CIDR). Empty trusts none, so behind a proxy every limit keys on the proxy. A malformed entry stops startup. See [`docs/OPERATIONS.md`](OPERATIONS.md), Behind a reverse proxy. |

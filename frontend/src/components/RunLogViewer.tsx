@@ -27,8 +27,8 @@ function Sha({ label, value }: { label: string; value: string | null | undefined
   const { t } = useTranslation()
   return (
     <div className="min-w-0">
-      <dt className="text-meta text-gray-400">{label}</dt>
-      <dd className="break-all font-mono text-xs text-gray-300">{value || t('runLogs.notRecorded')}</dd>
+      <dt className="text-meta">{label}</dt>
+      <dd className="break-all font-mono text-xs text-fg">{value || t('runLogs.notRecorded')}</dd>
     </div>
   )
 }
@@ -60,14 +60,14 @@ function LogBody({ companyId, runId, log }: { companyId: number; runId: number; 
   }, [served])
 
   if (query.isLoading) {
-    return <p role="status" className="flex items-center gap-2 p-3 text-xs text-gray-400"><Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />{t('runLogs.reading')}</p>
+    return <p role="status" className="flex items-center gap-2 p-3 text-xs text-fg-muted"><Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />{t('runLogs.reading')}</p>
   }
   if (query.isError || !served) {
     const refused = refusalOf(query.error)
     return (
       <div className="space-y-2 p-3">
         <IntegrityBadge integrity={refused.integrity} />
-        <p role="alert" className="text-xs text-gray-300">{t(`runLogs.refused.${refused.integrity}`)} {refused.reason}</p>
+        <p role="alert" className="text-xs text-fg">{t(`runLogs.refused.${refused.integrity}`)} {refused.reason}</p>
         <dl><Sha label={t('runLogs.recordedSha')} value={refused.recordedSha256 ?? log.recorded_sha256} /></dl>
       </div>
     )
@@ -77,7 +77,7 @@ function LogBody({ companyId, runId, log }: { companyId: number; runId: number; 
     <div className="space-y-3 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <IntegrityBadge integrity={served.integrity} />
-        <span className="text-meta tabular-nums text-gray-400">{t('runLogs.observedBy', { size: served.size, by: served.observedBy ?? '—' })}</span>
+        <span className="text-meta tabular-nums">{t('runLogs.observedBy', { size: served.size, by: served.observedBy ?? '—' })}</span>
         {href && (
           <a href={href} download={served.filename} className="btn-tool ml-auto">
             <Download size={14} aria-hidden="true" />{t('runLogs.download')}
@@ -92,21 +92,21 @@ function LogBody({ companyId, runId, log }: { companyId: number; runId: number; 
         <label htmlFor={searchId} className="sr-only">{t('runLogs.search')}</label>
         <input id={searchId} type="search" className="input control-sm min-w-0 flex-1" placeholder={t('runLogs.search')}
           value={search} onChange={event => { setSearch(event.target.value); setPage(0) }} />
-        <span role="status" className="text-meta tabular-nums text-gray-400">
+        <span role="status" className="text-meta tabular-nums">
           {t('runLogs.lines', { count: matches.length, total: lines.length })}
         </span>
         <button type="button" className="btn-tool" disabled={current === 0} onClick={() => setPage(current - 1)} aria-label={t('runLogs.previous')}>
           <ChevronLeft size={14} aria-hidden="true" />
         </button>
-        <span className="text-meta tabular-nums text-gray-400">{t('runLogs.page', { page: current + 1, pages })}</span>
+        <span className="text-meta tabular-nums">{t('runLogs.page', { page: current + 1, pages })}</span>
         <button type="button" className="btn-tool" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} aria-label={t('runLogs.next')}>
           <ChevronRight size={14} aria-hidden="true" />
         </button>
       </div>
-      <pre data-testid="run-log-lines" className="max-h-[32rem] overflow-auto rounded-md border border-surface-700 bg-surface-950 p-2 font-mono text-xs leading-5 text-gray-200">
+      <pre data-testid="run-log-lines" className="max-h-[32rem] overflow-auto rounded-md border border-surface-700 bg-surface-950 p-2 font-mono text-xs leading-5 text-fg">
         {shown.map(line => (
           <div key={line.number} className="flex gap-3">
-            <span aria-hidden="true" className="w-12 flex-shrink-0 select-none text-right tabular-nums text-gray-400">{line.number}</span>
+            <span aria-hidden="true" className="w-12 flex-shrink-0 select-none text-right tabular-nums text-fg-muted">{line.number}</span>
             <span className="whitespace-pre-wrap break-all">{line.text}</span>
           </div>
         ))}
@@ -131,25 +131,25 @@ export function RunLogViewer({ companyId, runId }: { companyId: number; runId: n
   return (
     <Panel title={t('runLogs.title')} count={<CountPill count={logs.length} label={t('runLogs.count', { count: logs.length })} />}>
       {logsQuery.isLoading ? <div className="skeleton m-3 h-12 rounded" /> :
-        logsQuery.isError ? <p role="alert" className="p-3 text-xs text-red-300">{t('runLogs.loadError')}</p> :
+        logsQuery.isError ? <p role="alert" className="p-3 text-xs text-danger">{t('runLogs.loadError')}</p> :
           logs.length === 0 ? <EmptyState icon={FileText} title={t('runLogs.empty')} description={t('runLogs.emptyHint')} /> : (
             <ul className="data-list">
               {logs.map(log => (
                 <li key={log.id} className="data-row">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="chip">{log.source}</span>
-                    <span className="text-xs font-medium text-white">{log.stream ?? t('runLogs.noStream')}</span>
+                    <span className="text-xs font-medium text-fg">{log.stream ?? t('runLogs.noStream')}</span>
                     {typeof log.recorded_size === 'number' && (
-                      <span className="text-meta tabular-nums text-gray-400">{t('runLogs.size', { size: log.recorded_size })}</span>
+                      <span className="text-meta tabular-nums">{t('runLogs.size', { size: log.recorded_size })}</span>
                     )}
-                    {log.truncated_by_daemon && <span className="text-meta text-amber-300">{t('runLogs.truncated')}</span>}
+                    {log.truncated_by_daemon && <span className="text-meta text-warning">{t('runLogs.truncated')}</span>}
                     {log.openable ? (
                       <button type="button" className={`btn-tool ml-auto ${open === log.id ? 'btn-tool-on' : ''}`} aria-expanded={open === log.id}
                         onClick={() => setOpen(open === log.id ? null : log.id)}>
                         {t(open === log.id ? 'runLogs.close' : 'runLogs.open')}
                       </button>
                     ) : (
-                      <span className="ml-auto text-meta text-gray-400">{t('runLogs.notKept', { reason: log.reason ?? '' })}</span>
+                      <span className="ml-auto text-meta">{t('runLogs.notKept', { reason: log.reason ?? '' })}</span>
                     )}
                   </div>
                   {open === log.id && (readInPieces(log) && whole !== log.id

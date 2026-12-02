@@ -30,6 +30,7 @@ from sqlalchemy import update
 from sqlmodel import Session, select
 
 from services.contracts.emails import normalize_email
+from services.platform import scim_marks
 from services.platform.agent_service import AgentService
 from services.platform.teams import ROLE_RANK
 
@@ -188,6 +189,8 @@ def join(session: Session, invitation: CompanyInvitation, user: User) -> str:
             human_role=invitation.human_role,
         )
     )
+    # An Owner's decision supersedes a SCIM deactivation (issue #717).
+    scim_marks.owner_changed(session, invitation.company_id, user.id)
     return invitation.human_role
 
 

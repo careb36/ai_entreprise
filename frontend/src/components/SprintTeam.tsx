@@ -43,7 +43,7 @@ export function SprintTeamPicker({
             )}
             {reasons[role] && (
               // The PO's reason: a claim for the Manager to weigh.
-              <span className="block text-xs text-info/80">{t('sprintTeam.reason', { why: reasons[role] })}</span>
+              <span className="block text-xs text-info">{t('sprintTeam.reason', { why: reasons[role] })}</span>
             )}
           </span>
         </label>

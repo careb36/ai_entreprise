@@ -46,6 +46,8 @@ from sqlmodel import Session, select
 from services.platform import (
     api_tokens,
     company_standards_review,
+    locks,
+    scim_marks,
     sessions,
     sod,
     sso_group_review,
@@ -266,6 +268,8 @@ def _remove_member(
     by: str | None = None,
     actor_id: int | None = None,
 ) -> str:
+    # The same per-company lock as every Owner removal (issue #717).
+    locks.in_transaction(session, locks.COMPANY_OWNERS, company_id)
     member = session.exec(
         select(CompanyMember).where(
             CompanyMember.company_id == company_id, CompanyMember.user_id == user_id
@@ -284,6 +288,7 @@ def _remove_member(
             raise ReviewRefused(409, "The company's last Owner cannot be removed")
     session.delete(member)
     teams.drop_memberships(session, company_id, user_id, by=by, actor_id=actor_id)
+    scim_marks.owner_changed(session, company_id, user_id)
     return member.human_role
 
 

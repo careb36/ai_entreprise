@@ -24,7 +24,7 @@ export function ReasonText({ text }: { text: string }) {
   return (
     <>
       {parts.map((part, index) => index % 2 === 1
-        ? <code key={index} className="rounded bg-surface-raised px-1 font-mono text-xs text-fg">{part}</code>
+        ? <code key={index} className="rounded bg-neutral-subtle px-1 font-mono text-xs text-fg">{part}</code>
         : <Fragment key={index}>{part}</Fragment>)}
     </>
   )

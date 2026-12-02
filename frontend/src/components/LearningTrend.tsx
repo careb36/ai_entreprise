@@ -22,9 +22,10 @@ const BAR_WIDTH = 8
 const BAR_GAP = 2
 const SPARK_HEIGHT = 32
 const DATA_END_RADIUS = 3
-// Past sprints in the de-emphasis step of the brand ramp, the latest in the accent.
-const PAST_FILL = '#3730a3'
-const LATEST_FILL = '#818cf8'
+// The latest sprint in the accent, the past ones in its half step: one hue,
+// repainted by the theme (tokens.css), at least 2:1 against the surface.
+const PAST_FILL = 'fill-accent/50'
+const LATEST_FILL = 'fill-accent'
 
 function columnPath(x: number, top: number, bottom: number, width: number) {
   const r = Math.min(DATA_END_RADIUS, width / 2, Math.max(0, bottom - top))
@@ -54,8 +55,7 @@ function Sparkline({ points, pick, format, label, reference }: {
           <path
             key={point.id}
             d={columnPath(x, SPARK_HEIGHT - height, SPARK_HEIGHT, BAR_WIDTH)}
-            fill={latest ? LATEST_FILL : PAST_FILL}
-            className="hover:opacity-80 focus:opacity-80"
+            className={`${latest ? LATEST_FILL : PAST_FILL} hover:opacity-80 focus:opacity-80`}
             tabIndex={0}
           >
             <title>{`${point.name}: ${format(value)}`}</title>

@@ -39,7 +39,13 @@ from sqlalchemy import delete, func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from services.platform import oidc, sso_connections, sso_domains, sso_group_sync
+from services.platform import (
+    oidc,
+    scim_marks,
+    sso_connections,
+    sso_domains,
+    sso_group_sync,
+)
 from services.platform.agent_service import AgentService
 
 STATE_TTL = timedelta(minutes=10)
@@ -378,6 +384,13 @@ def resolve_identity(
             )
     if not member and not conn.auto_join:
         raise oidc.SsoError("not_a_member", "not a member and auto-join is off")
+    # Deprovisioned over SCIM (issue #717): auto-join does not undo it.
+    if (
+        not member
+        and user is not None
+        and scim_marks.deprovisioned(session, conn.id, user.id)
+    ):
+        raise oidc.SsoError("not_a_member", "deprovisioned by the provider over SCIM")
 
     cleared = False
     if user is None:
@@ -443,13 +456,17 @@ def owner_has_signed_in(session: Session, conn: SsoConnection) -> bool:
     )
 
 
-def _break_glass_email(email: str | None) -> bool:
-    listed = {
+def break_glass_emails() -> set[str]:
+    """The operator's break-glass list (``SSO_BREAK_GLASS_EMAILS``), lowercased."""
+    return {
         e.strip().lower()
         for e in str(_settings().SSO_BREAK_GLASS_EMAILS).split(",")
         if e.strip()
     }
-    return (email or "").lower() in listed
+
+
+def _break_glass_email(email: str | None) -> bool:
+    return (email or "").lower() in break_glass_emails()
 
 
 def _break_glass(user: User) -> bool:

@@ -18,7 +18,11 @@ project under ``FABRIQUE_SNAPSHOT_STATE`` (default
 Undo is all or nothing: every file must still lead to where it was written
 (inside the project, no VCS metadata, no symlink along the way) and hold the
 bytes the delivery left; a file changed or deleted since is a conflict and
-nothing is touched. Otherwise each file gets its bytes back, or is removed
+nothing is touched. A file that already holds its bytes from before the
+delivery again is no conflict: there is nothing to put back, and the reply
+lists it as ``unchanged`` (the acceptance guard writes QA's test back over a
+refuted delivery's edit of it before the worker undoes the rest, issue #774).
+Otherwise each file gets its bytes back, or is removed
 when the delivery created it (with the folders it created, once empty), and
 the ref is deleted, so a second undo finds no snapshot.
 
@@ -285,14 +289,20 @@ def _undo_locked(root: Path, snapshot_id: Any, resolve) -> Dict[str, Any]:
     ref = REF_PREFIX + manifest["id"]
     # Staged before anything changes: each target, the delivery's bytes now on
     # disk (to roll back to) and the bytes to put back.
-    staged, conflicts = [], []
+    staged, conflicts, unchanged = [], [], []
     for n, entry in enumerate(entries):
         target = _safe_target(root, entry.get("path"), resolve)
         current = target.read_bytes() if target is not None and target.is_file() else None
         deleted = entry.get("existed") and entry.get("after_sha256") is None
         if target is None:
             conflicts.append(f"{entry.get('path')} (no longer leads to the file written)")
-        elif deleted:  # The delivery deleted it: undone only while it is still gone.
+            continue
+        if entry.get("existed") and current is not None and _sha256(current) == entry.get("before_sha256"):
+            # Already holds what the undo would put back (the acceptance guard
+            # wrote QA's test back over the delivery's edit, issue #774).
+            unchanged.append({"path": entry["path"]})
+            continue
+        if deleted:  # The delivery deleted it: undone only while it is still gone.
             if current is not None or target.exists():
                 conflicts.append(f"{entry['path']} (created again since the delivery deleted it)")
             elif not _writable(target.parent if target.parent.is_dir() else root):
@@ -347,7 +357,7 @@ def _undo_locked(root: Path, snapshot_id: Any, resolve) -> Dict[str, Any]:
             except OSError:
                 break
     _git(store, ["update-ref", "-d", ref])
-    return {"ok": True, "snapshot": manifest["id"], "restored": restored, "removed": removed}
+    return {"ok": True, "snapshot": manifest["id"], "restored": restored, "removed": removed, "unchanged": unchanged}
 
 
 def _undo(root: str, data: Dict[str, Any], resolve) -> Dict[str, Any]:

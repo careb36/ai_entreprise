@@ -72,7 +72,7 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
         )}
         <ManagerSuggestion suggestion={task.suggestion} />
         {task.triage && (
-          <p className="break-words text-xs text-info/80">
+          <p className="break-words text-xs text-info">
             <span className="font-semibold">
               {task.triage.decision === 'retry'
                 ? t('inbox.triageRetry', { defaultValue: 'ScrumMaster: another attempt in the next sprint.' })

@@ -42,10 +42,10 @@ export function MessageFeed({
             <div className="flex flex-col gap-4 p-4 animate-pulse motion-reduce:animate-none">
               {[80, 60, 95, 45, 70].map((w, i) => (
                 <div key={i} className="flex gap-3 items-start">
-                  <div className="w-8 h-8 rounded-md bg-surface-raised shrink-0" />
+                  <div className="w-8 h-8 rounded-md bg-surface-hover shrink-0" />
                   <div className="flex-1 space-y-2">
                     <div className="h-2.5 bg-surface-700 rounded-full" style={{ width: `${w}%` }} />
-                    <div className="h-2 bg-surface-800 rounded-full" style={{ width: `${w * 0.6}%` }} />
+                    <div className="h-2 bg-surface-hover rounded-full" style={{ width: `${w * 0.6}%` }} />
                   </div>
                 </div>
               ))}

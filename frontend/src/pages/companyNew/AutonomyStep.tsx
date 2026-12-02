@@ -27,7 +27,7 @@ export function AutonomyStep({ autonomyLevel, setAutonomyLevel }: {
             onClick={() => setAutonomyLevel(level.value)}
             aria-pressed={selected}
             className={`w-full rounded-lg border p-3 text-left transition-colors motion-reduce:transition-none
-              ${selected ? 'border-accent bg-accent-subtle ring-1 ring-inset ring-accent/40' : 'border-surface-700 bg-surface-950/30 hover:border-surface-600 hover:bg-surface-800/40'}`}>
+              ${selected ? 'border-accent bg-accent-subtle ring-1 ring-inset ring-accent/40' : 'border-surface-700 bg-surface-950/30 hover:border-surface-600 hover:bg-surface-hover'}`}>
             <div className="flex items-start gap-3">
               <span className={`mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md border
                 ${selected ? 'border-accent/40 text-accent' : 'border-surface-700 text-fg'}`}>

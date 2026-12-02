@@ -125,6 +125,9 @@ a security decision.
 - the retired `/v1/approve_task` (answers 410)
 - refused without their signature, ticket or state: the GitHub webhook, the
   Slack and Teams endpoints, the SSO callback and the Glassroom stream
+- refused without the connection's own SCIM bearer token: the SCIM 2.0
+  routes under `/v1/scim/v2/{connection_id}` (issue #717,
+  [`docs/design/scim.md`](docs/design/scim.md))
 
 **Known gaps.**
 

@@ -106,6 +106,7 @@
         "doc_snippets",
         "fitness",
         "manifests",
+        "out_of_scope",
         "protected_check",
         "review_changes",
         "risk",
@@ -838,7 +839,8 @@
         "workspace"
       ],
       "test_out_of_scope.py": [
-        "evidence"
+        "evidence",
+        "loop"
       ],
       "test_outbox_replay.py": [
         "integrations"
@@ -1878,6 +1880,18 @@
       ],
       "test_personal_notifications.py": [
         "integrations"
+      ],
+      "test_scim_deprovisioning.py": [
+        "platform"
+      ],
+      "test_scim_integrity.py": [
+        "platform"
+      ],
+      "test_scim_protocol.py": [
+        "platform"
+      ],
+      "test_scim_provisioning.py": [
+        "platform"
       ]
     }
   }

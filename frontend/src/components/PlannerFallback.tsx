@@ -31,11 +31,11 @@ export function PlannerFallbackNote({ fallback, onRetry, retryLabel, busy = fals
       </p>
       <p>{t(`plannerFallback.reasons.${reason}`)}</p>
       {fallback.detail && (
-        <p className="break-words font-mono text-xs text-warning/80">
+        <p className="break-words font-mono text-xs text-warning">
           {t('plannerFallback.observed', { detail: fallback.detail })}
         </p>
       )}
-      <p className="text-warning/80">{t('plannerFallback.kept')}</p>
+      <p className="text-warning">{t('plannerFallback.kept')}</p>
       {unplannedItems.length > 0 && (
         <p>{t('plannerFallback.unplanned', { count: unplannedItems.length, items: unplannedItems.join('; ') })}</p>
       )}

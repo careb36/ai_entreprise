@@ -15,7 +15,9 @@ answer, QA reads the run's whole files (``review_digest.for_review``).
 
 After the delivery come the Verifier's checks and the end of the test
 output (``review_evidence``): what the platform observed, which QA was never
-shown before (issue #766).
+shown before (issue #766). Then the changes the task does not ask for, each
+with its hunk, which QA accepts or sends back one by one (``scope_review``,
+issue #782).
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ from services.learning import procedures
 from services.loop import review_digest
 from services.loop.answers import review_format_reminder as _review_format_reminder
 from services.loop.carry_over import previous_attempt_context
-from services.loop.worker import review_evidence
+from services.loop.worker import review_evidence, scope_review
 from services.planning import spec_planning
 from services.platform import forge_policy_setting
 from services.workspace import branch_view
@@ -52,8 +54,15 @@ def build(
     deliverable: str,
     qa_review_failures: int,
     branch: str | None = None,
+    scope_blocks: list[dict[str, Any]] | None = None,
 ) -> str:
-    """What QA is asked about one delivery, with the task's context and procedures."""
+    """What QA is asked about one delivery, with the task's context and procedures.
+
+    *scope_blocks* are the changes the task does not ask for that QA decides
+    one by one (``scope_review``); read from the latest verification when not given.
+    """
+    if scope_blocks is None:
+        scope_blocks = scope_review.blocks(session, sprint.company_id, item.id)
     if branch:
         shown = (
             f"{branch}\n\n--- THIS ATTEMPT'S MESSAGE (the agent's claim) ---\n"
@@ -79,6 +88,7 @@ def build(
                 else ""
             )
             + review_evidence.section(session, sprint.company_id, item.id)
+            + scope_review.section(scope_blocks)
             + "\n\nProvide a brief review (2-3 sentences). If acceptable, start with 'APPROVED:'. "
             "If not, start with 'NEEDS WORK:' and explain what's missing."
             + _review_format_reminder(qa_review_failures)
@@ -107,9 +117,18 @@ async def task_branch(
     session: Session, nats_client: Any, item: BacklogItem, sprint: Sprint
 ) -> str | None:
     """The task branch as the daemon reads it, or ``None`` without a committed delivery."""
+    return (await task_branch_view(session, nats_client, item, sprint))[0]
+
+
+async def task_branch_view(
+    session: Session, nats_client: Any, item: BacklogItem, sprint: Sprint
+) -> tuple[str | None, dict[str, Any] | None]:
+    """The task branch as text for QA and the daemon's reply it was rendered
+    from (``scope_review`` reads which changes are still on the branch);
+    ``(None, None)`` without a committed delivery or an answer."""
     run = _latest_run(session, sprint.company_id, item.id)
     if run is None:
-        return None
+        return None, None
     verification = session.exec(
         select(Verification)
         .where(Verification.agent_run_id == run.id)
@@ -120,10 +139,12 @@ async def task_branch(
         git, forge_policy_setting.effective(session, sprint.company_id)
     )
     if spec is None:
-        return None
-    return await branch_view.read(
-        nats_client, spec, str(git.get("branch") or ""), review_digest.REVIEW_CHARS
-    )
+        return None, None
+    name = str(git.get("branch") or "")
+    reply = await branch_view.read_reply(nats_client, spec, name)
+    if reply is None:
+        return None, None
+    return branch_view.render(reply, name, review_digest.REVIEW_CHARS), reply
 
 
 def _latest_run(session: Session, company_id: int, item_id: int) -> AgentRun | None:
