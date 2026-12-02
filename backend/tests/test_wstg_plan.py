@@ -416,7 +416,10 @@ def test_drift_follows_the_wstg_records():
     documents, _ = pack.build_documents(snapshot)
     after = {d["key"]: d["input_sha256"] for d in documents}
     changed = {k for k in before if before[k] != after[k]}
-    assert changed == {"wstg_checklist", "security_report", "checks", "index"}
+    # The audit set (#697) reads the security tests too: a control, the
+    # secure SDLC report and the findings register.
+    audit = {"audit_controls", "audit_sdlc", "audit_findings"}
+    assert changed == {"wstg_checklist", "security_report", "checks", "index", *audit}
 
 
 def test_the_security_check_is_measured_against_the_specifications_target():

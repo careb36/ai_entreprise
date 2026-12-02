@@ -3630,6 +3630,34 @@
         "transition_handover": {
           "title": "Traspaso (conjunto de transición ITIL)",
           "what": "Quién se hace cargo de cada entrega (operaciones, soporte, el cliente), qué recibe, las soluciones provisionales para sus errores conocidos y cuándo se completa el traspaso."
+        },
+        "audit_controls_outside": {
+          "title": "Controles que se aplican fuera de la fábrica (matriz de controles)",
+          "what": "Los controles de los que depende el proyecto y que La Fabrique no aplica (copias de seguridad y restauraciones, respuesta a incidentes, continuidad del negocio, seguridad física, los controles de acceso propios del alojamiento de código y de la nube), cada uno con su responsable y dónde se guarda su evidencia."
+        },
+        "audit_access_outside": {
+          "title": "Accesos fuera de la fábrica y conformidad del Owner (revisión de accesos)",
+          "what": "Quién tiene acceso a lo que la fábrica no gestiona (el alojamiento de código, las cuentas en la nube, la CI, el equipo que ejecuta el daemon del espacio de trabajo), cuándo se revisó por última vez, y la conformidad del Owner con esta revisión."
+        },
+        "audit_findings_response": {
+          "title": "Recomendaciones y respuesta de la dirección (registro de hallazgos)",
+          "what": "Para cada hallazgo abierto, por su id: la recomendación, la respuesta de la dirección, la persona responsable, la fecha prevista y cómo se juzgará la nueva prueba."
+        },
+        "audit_risk_register": {
+          "title": "Riesgos del proyecto más allá de cada entrega (evaluación de riesgos)",
+          "what": "Los riesgos del proyecto en su conjunto (negocio, personal, proveedores, normativa, seguridad), cada uno con su probabilidad, impacto, tratamiento y responsable, leídos frente a lo que observan los registros."
+        },
+        "audit_risk_targeted": {
+          "title": "Análisis de riesgos específico (evaluación de riesgos)",
+          "what": "Para cada control que el proyecto aplica de forma periódica (la revisión de accesos, el anclaje, las pruebas de seguridad), la frecuencia elegida y por qué basta para el riesgo (PCI DSS 12.3.1)."
+        },
+        "audit_scope_data": {
+          "title": "Datos que maneja el proyecto (declaración de alcance)",
+          "what": "Qué datos almacena, procesa o transmite el proyecto (datos de tarjetas, datos personales, otros datos regulados), cómo se clasifican y qué normas y estándares aplican."
+        },
+        "audit_scope_third_parties": {
+          "title": "Terceros y sus certificaciones (declaración de alcance)",
+          "what": "Cada tercero que maneja datos del proyecto o puede afectar a su seguridad, el servicio que presta y la certificación que aportó (una declaración de cumplimiento de PCI DSS, un informe SOC 2, un certificado ISO/IEC 27001) con su fecha."
         }
       }
     },

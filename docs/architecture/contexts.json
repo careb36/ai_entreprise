@@ -1207,6 +1207,12 @@
       "test_project_docs.py": [
         "planning"
       ],
+      "test_project_docs_audit.py": [
+        "planning"
+      ],
+      "test_project_docs_audit_collect.py": [
+        "planning"
+      ],
       "test_project_docs_code_level.py": [
         "planning"
       ],

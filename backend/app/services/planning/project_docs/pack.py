@@ -30,6 +30,11 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from services.planning.project_docs import (
+    audit_access_docs,
+    audit_change_docs,
+    audit_controls,
+    audit_risk_docs,
+    audit_scope_docs,
     c4,
     checks,
     comms_docs,
@@ -138,6 +143,7 @@ def _index(snapshot: dict[str, Any], documents: list[dict[str, Any]]) -> dict[st
         tr("index.c4"),
         tr("index.wstg"),
         tr("index.itil"),
+        tr("index.audit"),
     ]
     title = tr("index.title")
     lines = [f"# {title}", "", f"_{tr('generated_note')}_", "", *body, ""]
@@ -183,6 +189,17 @@ def build_documents(
         checks.document(snapshot),
         security_docs.checklist(snapshot),
         security_docs.report(snapshot),
+        # The ten audit-ready documents (issue #697).
+        audit_controls.document(snapshot),
+        audit_change_docs.changes(snapshot),
+        audit_access_docs.segregation(snapshot),
+        audit_access_docs.access_review(snapshot),
+        audit_access_docs.trail(snapshot),
+        audit_scope_docs.sdlc(snapshot),
+        audit_risk_docs.findings_register(snapshot),
+        audit_risk_docs.risk_assessment(snapshot),
+        audit_scope_docs.scope(snapshot),
+        audit_change_docs.tests(snapshot),
         c4.document(snapshot, diagrams),
     ]
     return [_index(snapshot, documents), *documents], diagrams
