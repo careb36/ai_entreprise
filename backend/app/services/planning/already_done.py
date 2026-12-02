@@ -65,7 +65,7 @@ PART_CHARS, EVIDENCE_CHARS, PATH_CHARS = 300, 500, 300
 # Path-like words in the evidence: with a folder, or a file name with an extension.
 _PATHISH = re.compile(r"[\w.-]+(?:/[\w.-]+)+/?|[\w-]+\.[A-Za-z]{1,5}\b")
 _READ_TOOLS = ("read", "git")
-_SEARCH_TOOLS = ("search", "find_file", "definition", "references")
+_SEARCH_TOOLS = ("search", "find_file", "definition", "references", "related")
 
 
 def clean_path(value: Any) -> str:

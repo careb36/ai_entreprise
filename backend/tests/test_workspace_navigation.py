@@ -1,4 +1,4 @@
-"""``workspace__definition`` and ``workspace__references`` (issue #766).
+"""``workspace__definition``, ``workspace__references`` and ``workspace__related`` (issues #766, #438).
 
 The daemon's ``workspace.related`` with ``lookup`` (``vscode-daemon/
 code_lookup.py``) runs for real against a project in ``tmp_path``, through a
@@ -220,6 +220,7 @@ def test_nothing_is_offered_until_every_daemon_announces_it(project):
         box = _box(project)  # Nothing heard yet (right after a restart).
         assert "workspace__definition" not in box.tools
         assert "workspace__references" not in box.tools
+        assert "workspace__related" not in box.tools
         obs, _ = _ask(box, "definition", name="Store")
         assert obs["is_error"] and obs["reason"] == "unknown tool"
         older = {
@@ -259,7 +260,8 @@ def test_the_read_only_toolboxes_offer_navigation_but_not_the_lint(
             developer_tools.read_tools(1),
             review_tools.read_only_toolbox(1, 2, engine=None, rounds=3),
         ):
-            assert {"workspace__definition", "workspace__references"} <= set(box.tools)
+            navigation = {"definition", "references", "related"}
+            assert {f"workspace__{t}" for t in navigation} <= set(box.tools)
             assert "workspace__lint" not in box.tools
             assert "workspace__edit" not in box.tools
     finally:
@@ -270,3 +272,84 @@ def test_the_daemon_announces_the_lookup_feature():
     assert "lookup" in abilities.FEATURES["workspace.related"]
     assert workspace_navigation.SUBJECT == "workspace.related"
     assert workspace_navigation.FEATURE == "lookup"
+
+
+# --- workspace__related: the walk from a file or folder (#438) ----------------
+
+
+def test_related_walks_both_ways_and_marks_the_tests(project, announced):
+    (project / "tests").mkdir()
+    (project / "tests" / "test_store.py").write_text(
+        "from pkg.store import Store\n\n\ndef test_it():\n"
+        "    assert Store('u').get_item(1) == 1\n"
+    )
+    daemon = _Daemon()
+    box = _box(project, daemon)
+    assert box.tools["workspace__related"]["read_only"] is True
+    obs, text = _ask(box, "related", path="pkg/store.py")
+    assert not obs["is_error"] and obs["read_only"] is True
+    assert obs["related"] == {"path": "pkg/store.py", "hops": 1, "direction": "both"}
+    payload = daemon.calls[-1][1]
+    assert payload["seeds"] == ["pkg/store.py"] and payload["hops"] == 1
+    assert "lookup" not in payload
+    files = {f["path"]: f for f in obs["files"]}
+    assert files["pkg/store.py"]["hop"] == 0 and files["pkg/db.py"]["hop"] == 1
+    assert len(files["pkg/store.py"]["sha256"]) == 64
+    assert text.startswith("Around pkg/store.py, 1 hop, both directions")
+    assert "\npkg/store.py (start) [sha256 " in text
+    assert "  uses: pkg/db.py (connect_database)" in text
+    assert (
+        "  used by: pkg/api.py (Store, get_item); "
+        "tests/test_store.py [test] (Store, get_item)"
+    ) in text
+    assert "secrets.py" not in text and MARKER not in text
+
+
+def test_related_follows_one_direction_for_two_hops(project, announced):
+    (project / "pkg" / "cli.py").write_text(
+        "from pkg.api import handle_request\nhandle_request('k')\n"
+    )
+    box = _box(project)
+    _, text = _ask(box, "related", path="pkg/store.py", direction="used_by", hops=2)
+    assert text.startswith("Around pkg/store.py, 2 hops, what uses it")
+    assert "\npkg/api.py (1 hop)" in text
+    assert "  used by: pkg/cli.py (handle_request)" in text
+    assert "uses:" not in text and "pkg/db.py (1 hop)" not in text
+    _, text = _ask(box, "related", path="pkg/store.py", direction="uses", hops="2")
+    assert "\npkg/db.py (1 hop)" in text and "  uses: nothing" in text
+    assert "used by" not in text and "pkg/api.py (1 hop)" not in text
+
+
+def test_related_takes_a_folder_and_refuses_what_it_cannot_walk(project, announced):
+    daemon = _Daemon()
+    box = _box(project, daemon)
+    _, text = _ask(box, "related", path="web/")
+    assert "\nweb/app.tsx (start)" in text and "\nweb/util.ts (start)" in text
+    _, text = _ask(box, "related", path="pkg/nothing.py")
+    assert text == (
+        "pkg/nothing.py is not a source file or folder the daemon's parse reads."
+    )
+    asked = len(daemon.calls)
+    for arguments in (
+        {},
+        {"path": "pkg/store.py", "hops": 3},
+        {"path": "pkg/store.py", "hops": True},
+        {"path": "pkg/store.py", "direction": "sideways"},
+        {"path": "pkg/store.py", "direction": ["uses"]},
+        {"path": "../outside.py"},
+        {"path": ".env"},
+    ):
+        obs, text = _ask(box, "related", **arguments)
+        assert obs["is_error"] and text.startswith("Error:"), arguments
+    assert len(daemon.calls) == asked  # refused before the daemon was asked
+
+
+def test_related_is_bounded_and_never_reads_a_reply_without_a_walk(
+    project, announced, monkeypatch
+):
+    monkeypatch.setattr(workspace_navigation, "WALK_ROWS_SHOWN", 1)
+    _, text = _ask(_box(project), "related", path="web")
+    assert "[1 more files reached; give a narrower `path`]" in text
+    box = _box(project, lambda subject, payload, timeout: {"partial": False})
+    obs, text = _ask(box, "related", path="pkg/store.py")
+    assert obs["is_error"] and "does not serve the code graph" in text

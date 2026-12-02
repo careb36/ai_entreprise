@@ -1,4 +1,4 @@
-"""``workspace__definition`` and ``workspace__references``: code navigation as tools (issue #766).
+"""``workspace__definition``, ``workspace__references`` and ``workspace__related``: code navigation as tools (issues #766, #438).
 
 The daemon keeps the project's reference graph (``workspace.related``,
 ``vscode-daemon/code_graph.py``) and reads signatures
@@ -32,8 +32,18 @@ files the reply named with their sha256 as the daemon read them, and what the
 bounds left out. What the model concludes from it stays a claim; the graph is
 a parse (a name used is not a call proven).
 
+A third, ``workspace__related`` (issue #438, third slice), walks the same
+graph from a file or folder (``workspace.related`` with ``seeds``, the walk
+the prompt's related-code section uses; no new subject): what it uses (what
+it depends on), what uses it, or both, one or two hops away, each file with
+the names that tie it and its sha256, test files marked by the repository
+map's rule (``code_graph.is_test_path``). It is offered with the other two:
+a daemon that announces ``lookup`` serves the walk, which came first. The
+idea of a walk the agent steers by direction and hops is LocAgent's
+``TraverseGraph`` (arXiv 2503.09089); no code was taken.
+
 ``workspace__lint`` (``workspace_lint``) is offered beside them in execution
-turns; ``schemas`` and ``run`` serve all three for ``WorkspaceToolbox``.
+turns; ``schemas`` and ``run`` serve all four for ``WorkspaceToolbox``.
 """
 
 from __future__ import annotations
@@ -42,6 +52,7 @@ from typing import Any
 
 from services.evidence.context_read import redact_secrets
 from services.tools import mcp_tools, workspace_lint
+from services.tools.code_graph import is_test_path
 from services.tools.developer_tool_schemas import SERVER
 from services.tools.workspace_git import clean_path
 from services.workspace import daemon_liveness
@@ -50,11 +61,18 @@ SUBJECT = "workspace.related"
 FEATURE = "lookup"
 DEFINITION = "definition"
 REFERENCES = "references"
-NAVIGATION = (DEFINITION, REFERENCES)
+RELATED = "related"
+NAVIGATION = (DEFINITION, REFERENCES, RELATED)
 TOOLS = (*NAVIGATION, workspace_lint.TOOL)
 TIMEOUT_SECONDS = 20.0
 MAX_FILES = 20
 MAX_NAME = 200
+# The walk: files the daemon may reach (its cap is 60), files shown with
+# their edges, names shown per edge.
+WALK_MAX_FILES = 30
+WALK_ROWS_SHOWN = 15
+WALK_NAMES_SHOWN = 4
+DIRECTIONS = {"both": ("uses", "used_by"), "uses": ("uses",), "used_by": ("used_by",)}
 
 
 def offered() -> bool:
@@ -119,9 +137,44 @@ REFERENCES_SCHEMA = {
 }
 
 
+RELATED_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": _name(RELATED),
+        "description": (
+            "The files around a file or folder in the project's reference "
+            "graph: what it uses (depends on), what uses it, or both, one or "
+            "two hops away, each with the names that tie them; test files are "
+            "marked. Find what a change could break and which tests to run. "
+            "Read-only."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "A file or folder, relative to the project root.",
+                },
+                "direction": {
+                    "type": "string",
+                    "enum": list(DIRECTIONS),
+                    "description": "uses (what it depends on), used_by (what depends on it) or both (default).",
+                },
+                "hops": {
+                    "type": "integer",
+                    "enum": [1, 2],
+                    "description": "How far to walk: 1 (default) or 2.",
+                },
+            },
+            "required": ["path"],
+        },
+    },
+}
+
+
 def schemas(box: Any) -> list[dict[str, Any]]:
     """The navigation schemas when offered, and the lint's when offered."""
-    navigation = [DEFINITION_SCHEMA, REFERENCES_SCHEMA]
+    navigation = [DEFINITION_SCHEMA, REFERENCES_SCHEMA, RELATED_SCHEMA]
     out = navigation if getattr(box, "navigation", False) else []
     return out + workspace_lint.schemas(box)
 
@@ -282,8 +335,130 @@ def navigate(
     return _references_text(name, path, lookup, partial)
 
 
+def _walk_request(arguments: dict[str, Any]) -> tuple[str, int, str]:
+    raw_path = arguments.get("path")
+    if raw_path in (None, ""):
+        raise ValueError(
+            "`path` is required: a file or folder relative to the project root"
+        )
+    path = clean_path(raw_path)
+    hops = arguments.get("hops", 1)
+    if hops in (None, ""):
+        hops = 1
+    if isinstance(hops, bool) or hops not in (1, 2, "1", "2"):
+        raise ValueError("`hops` must be 1 or 2")
+    direction = arguments.get("direction") or "both"
+    if not isinstance(direction, str) or direction not in DIRECTIONS:
+        raise ValueError("`direction` must be uses, used_by or both")
+    return path, int(hops), direction
+
+
+def _edge_text(edge: dict[str, Any]) -> str:
+    mark = " [test]" if is_test_path(edge["path"]) else ""
+    names = [str(n) for n in edge.get("names") or []][:WALK_NAMES_SHOWN]
+    return f"{edge['path']}{mark}" + (f" ({', '.join(names)})" if names else "")
+
+
+def _walk_text(
+    path: str, hops: int, direction: str, files: list[dict[str, Any]], partial: bool
+) -> str:
+    seeds = [f for f in files if f.get("seed")]
+    if not seeds:
+        text = f"{path} is not a source file or folder the daemon's parse reads."
+    else:
+        keys = DIRECTIONS[direction]
+        seen = {f["path"] for f in seeds}
+        near = {
+            e["path"]
+            for f in seeds
+            for key in keys
+            for e in f.get(key) or []
+            if isinstance(e, dict) and isinstance(e.get("path"), str)
+        } - seen
+        rows = seeds + (
+            [f for f in files if f.get("hop") == 1 and f["path"] in near]
+            if hops == 2
+            else []
+        )
+        label = {
+            "both": "both directions",
+            "uses": "what it uses",
+            "used_by": "what uses it",
+        }
+        plural = "s" if hops > 1 else ""
+        head = (
+            f"Around {path}, {hops} hop{plural}, {label[direction]} (the daemon's "
+            "parse of the files on disk now; a name used is not a call proven):"
+        )
+        lines = [head]
+        for row in rows[:WALK_ROWS_SHOWN]:
+            where = "start" if row.get("seed") else "1 hop"
+            mark = " [test]" if is_test_path(row["path"]) else ""
+            lines.append(
+                f"{row['path']}{mark} ({where}) [sha256 {_short(row.get('sha256'))}]"
+            )
+            for key in keys:
+                edges = [
+                    e
+                    for e in row.get(key) or []
+                    if isinstance(e, dict) and isinstance(e.get("path"), str)
+                ]
+                more = row.get(f"more_{key}") or 0
+                shown = "; ".join(_edge_text(e) for e in edges) or "nothing"
+                extra_text = f" [+{more} more]" if more else ""
+                lines.append(
+                    f"  {'uses' if key == 'uses' else 'used by'}: {shown}{extra_text}"
+                )
+        if len(rows) > WALK_ROWS_SHOWN:
+            lines.append(
+                f"[{len(rows) - WALK_ROWS_SHOWN} more files reached; give a narrower `path`]"
+            )
+        text = "\n".join(lines)
+    if partial:
+        text += (
+            "\n[the project is larger than the daemon walked; some files are not in it]"
+        )
+    return redact_secrets("related", text)
+
+
+def walk(box: Any, arguments: dict[str, Any], extra: dict[str, Any]) -> str:
+    """One ``workspace__related`` call: the text the model sees."""
+    if not getattr(box, "navigation", False):
+        raise RuntimeError("the workspace daemon does not announce code navigation")
+    path, hops, direction = _walk_request(arguments)
+    extra["related"] = {"path": path, "hops": hops, "direction": direction}
+    reply = box.requester(
+        SUBJECT,
+        {
+            "workspace_root": box.workspace_root,
+            "seeds": [path],
+            "hops": hops,
+            "max_files": WALK_MAX_FILES,
+        },
+        TIMEOUT_SECONDS,
+    )
+    if not isinstance(reply, dict) or not isinstance(reply.get("files"), list):
+        raise RuntimeError("the workspace daemon does not serve the code graph")  # noqa: TRY004 - The daemon's reply, as navigate says it.
+    files = [
+        f
+        for f in reply["files"]
+        if isinstance(f, dict) and isinstance(f.get("path"), str)
+    ]
+    partial = bool(reply.get("partial"))
+    extra.update(
+        files=[
+            {k: f.get(k) for k in ("path", "sha256", "hop")}
+            for f in files[:WALK_MAX_FILES]
+        ],
+        partial=partial,
+    )
+    return _walk_text(path, hops, direction, files, partial)
+
+
 def run(box: Any, tool: str, arguments: dict[str, Any], extra: dict[str, Any]) -> str:
     """One call of a navigation tool or the lint (``workspace_lint``)."""
     if tool == workspace_lint.TOOL:
         return workspace_lint.run(box, arguments, extra)
+    if tool == RELATED:
+        return walk(box, arguments, extra)
     return navigate(box, tool, arguments, extra)

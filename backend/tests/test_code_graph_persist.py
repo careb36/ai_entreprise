@@ -127,7 +127,7 @@ def bound(project, monkeypatch, sqlite_session):
     developer_tools.bind(object(), object(), lambda company_id: str(project))
     monkeypatch.setattr(developer_tools, "_request_from_thread", daemon)
     monkeypatch.setattr(
-        related, "seeds_for", lambda session, company_id, item_id: ["pkg/store.py"]
+        related, "seeds_by_origin", lambda s, c, i: {"architecture": ["pkg/store.py"]}
     )
     yield daemon, engine
     daemon.release.set()

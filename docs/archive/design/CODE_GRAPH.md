@@ -120,6 +120,10 @@ turned into a fact, and the Verifier does not read the section.
 
 ## Later slices
 
+The third slice (seeds the task names, the tests to run, why the section is
+absent, and `workspace__related`) is in
+[`../../design/code-graph-context.md`](../../design/code-graph-context.md).
+
 - **Measuring.** Whether the section helps is measured, not assumed: the
   bench's reference specifications (#316) with and without it, and the
   `prompt_sections` measure on each run's evidence (#443) for its weight and

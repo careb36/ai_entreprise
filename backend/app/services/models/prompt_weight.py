@@ -33,20 +33,40 @@ def _int(value: Any) -> int:
     return value if isinstance(value, int) and value > 0 else 0
 
 
+def _count_outcomes(counts: dict[str, dict[str, Any]], measure: dict[str, Any]) -> None:
+    """Add the measure's ``section_outcomes`` (#438) to *counts*: per section,
+    how many prompts it was ``included`` in and, per named reason, ``omitted``."""
+    outcomes = measure.get("section_outcomes")
+    if not isinstance(outcomes, dict):
+        return
+    for name, outcome in outcomes.items():
+        if not isinstance(outcome, dict) or not isinstance(name, str):
+            continue
+        entry = counts.setdefault(name, {"included": 0, "omitted": {}})
+        if outcome.get("status") == "included":
+            entry["included"] += 1
+        else:
+            reason = str(outcome.get("reason") or "unknown")
+            entry["omitted"][reason] = entry["omitted"].get(reason, 0) + 1
+
+
 def summarize(measures: Iterable[dict[str, Any] | None]) -> dict[str, Any]:
     """The measures added up: per section its characters, tokens, share of the
     sections' tokens, how many prompts carried it and how many times the
-    budget left it out, heaviest first."""
+    budget left it out, heaviest first; and ``outcomes``, why a section that
+    says so was in a prompt or not (the related code's reasons, #438)."""
     calls = 0
     tokens = 0
     system_tokens = 0
     by_name: dict[str, dict[str, Any]] = {}
+    outcomes: dict[str, dict[str, Any]] = {}
     for measure in measures:
         if measure is None:
             continue
         calls += 1
         tokens += _int(measure.get("tokens"))
         system_tokens += _int(measure.get("system_tokens"))
+        _count_outcomes(outcomes, measure)
         for section in measure["sections"]:
             if not isinstance(section, dict) or not section.get("name"):
                 continue
@@ -75,6 +95,7 @@ def summarize(measures: Iterable[dict[str, Any] | None]) -> dict[str, Any]:
         "tokens": tokens,
         "system_tokens": system_tokens,
         "sections": sections,
+        "outcomes": outcomes,
         "estimate": "chars/4",
     }
 

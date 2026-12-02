@@ -231,7 +231,7 @@ def test_the_developer_prompt_carries_the_board_section(monkeypatch):
     monkeypatch.setattr(
         execute.developer_tools, "repository_section", lambda *a, **k: ""
     )
-    monkeypatch.setattr(execute.related, "related_code_section", lambda *a, **k: "")
+    monkeypatch.setattr(execute.related, "related_code", lambda *a, **k: ("", None))
     text, _feedback, measure = execute._developer_prompt(
         {"id": 1, "title": "T", "comments": []},
         {"role": "Developer"},
