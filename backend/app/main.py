@@ -84,6 +84,7 @@ from routers.sprint_crud import router as sprint_crud_router
 from routers.sprint_progress import router as sprint_progress_router
 from routers.sso import router as sso_router
 from routers.sso_admin import router as sso_admin_router
+from routers.sso_directory import router as sso_directory_router
 from routers.sso_domains import router as sso_domains_router
 from routers.sso_groups import router as sso_groups_router
 from routers.sso_link import router as sso_link_router
@@ -190,6 +191,7 @@ setup_metrics(app)
 app.include_router(auth_router)
 app.include_router(sso_router)
 app.include_router(sso_admin_router)
+app.include_router(sso_directory_router)
 app.include_router(sso_domains_router)
 app.include_router(sso_groups_router)
 app.include_router(sso_link_router)

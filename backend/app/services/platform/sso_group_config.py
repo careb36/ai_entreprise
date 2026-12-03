@@ -4,13 +4,15 @@
 ``save`` takes the whole configuration: whether the mapping is on, the claim,
 the cap and the list of ``(group value, team)`` pairs. A pair is refused on
 save when its team is of another company, Owner-managed or above the cap
-(R16); for Google it is refused until the Directory sync of #716 exists
-(R17); for Entra's ``groups`` claim its value must be a GUID, stored
+(R16); for Google it is refused until the connection's Directory sync is
+enabled (R17, #716), and its value is a group address, stored lower-cased;
+for Entra's ``groups`` claim its value must be a GUID, stored
 lower-cased (R17, G15). A new pair to a Manager team is not created: it
 becomes a pending proposal that a second Owner decides
 (``sso_group_approvals``, R23). A removed pair takes away, in the same
-transaction, the memberships that it alone justified (``remove_pairs``, R20);
-a new pair changes nothing until each person's next sign-in (R21); turning
+transaction, the memberships that it alone justified by the latest applied
+observation of any source (``remove_pairs``, R20); a new pair changes
+nothing until each person's next sign-in or directory sync (R21); turning
 the mapping off changes no membership (R22). One ``sso_group_mapping_updated``
 audit row records the change, committed with it.
 """
@@ -32,7 +34,7 @@ from models import (
 )
 from sqlmodel import Session, select
 
-from services.platform import sso_group_sync, teams
+from services.platform import sso_directory, sso_group_sync, teams
 from services.platform import sso_groups as rules
 from services.platform.agent_service import AgentService
 
@@ -100,7 +102,11 @@ def remove_pairs(
         for row in members:
             if row.user_id in kept:
                 continue
-            last = sso_group_sync.last_applied(session, conn.id, row.user_id)
+            # The latest applied observation of any source: a sign-in's or
+            # the directory sync's (#716).
+            last = sso_group_sync.last_applied(
+                session, conn.id, row.user_id, source=None
+            )
             if last is None or not rules.justified_only_by(
                 last.matched_values, pair.group_value, still_mapped.get(team.id, set())
             ):
@@ -117,7 +123,7 @@ def remove_pairs(
 def _clean_pairs(
     session: Session, conn: SsoConnection, claim: str, cap: str, pairs: list[dict]
 ) -> dict[tuple[str, int], Team]:
-    if pairs and conn.preset == "google":
+    if pairs and conn.preset == "google" and not sso_directory.enabled(session, conn):
         raise rules.GroupConfigError(
             422,
             "groups_unavailable: Google's ID token carries no groups; they need "
@@ -309,7 +315,9 @@ def view(session: Session, conn: SsoConnection) -> dict[str, Any]:
         "group_role_cap": conn.group_role_cap,
         "proposed_claim": rules.proposed_claim(conn.preset),
         "compares_lower": rules.compares_lower(conn.preset, conn.groups_claim),
-        "groups_available": conn.preset != "google",
+        "groups_available": conn.preset != "google"
+        or sso_directory.enabled(session, conn),
+        "directory_sync": sso_directory.summary(session, conn),
         "caps": list(rules.CAPS),
         "max_pairs": rules.MAX_PAIRS,
         "mappings": [

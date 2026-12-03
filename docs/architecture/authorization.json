@@ -1367,6 +1367,22 @@
     "DELETE /v1/companies/{company_id}/sso/scim/token": {
       "access": "Owner",
       "why": "A signed-in Owner, never an API token."
+    },
+    "GET /v1/companies/{company_id}/sso/directory-sync": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token; never the directory credential's secret (issue #716)."
+    },
+    "PUT /v1/companies/{company_id}/sso/directory-sync": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token: who reads the company's directory is a person's decision (issue #716)."
+    },
+    "DELETE /v1/companies/{company_id}/sso/directory-sync": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token (issue #716)."
+    },
+    "POST /v1/companies/{company_id}/sso/directory-sync/release-guard": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token: lets the next run apply the removals the guard held (issue #716)."
     }
   }
 }

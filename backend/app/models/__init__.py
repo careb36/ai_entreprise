@@ -74,6 +74,7 @@ from .sso import (
     SsoFlowState,
     SsoIdentity,
 )
+from .sso_directory import SsoDirectorySync, SsoDirectorySyncRun
 from .sso_groups import (
     SsoGroupMapping,
     SsoGroupObservation,
@@ -157,6 +158,8 @@ __all__ = [
     "SprintIntegration",
     "SprintProgressSnapshot",
     "SsoConnection",
+    "SsoDirectorySync",
+    "SsoDirectorySyncRun",
     "SsoDomain",
     "SsoDomainCheck",
     "SsoFlowState",

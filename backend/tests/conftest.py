@@ -19,13 +19,11 @@ from unittest import mock
 
 import pytest
 
-# The daemon tests load ``vscode-daemon/daemon.py`` by path, which does not put
-# its directory on ``sys.path`` the way ``python daemon.py`` does at runtime.
-# Without this, the daemon cannot import its sibling ``nats_scope``.
+# The daemon tests load ``vscode-daemon/daemon.py`` by path: its directory goes
+# on ``sys.path`` as ``python daemon.py`` puts it, so it imports ``nats_scope``.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vscode-daemon"))
-# The Verifier benchmark lives in ``bench/verifier`` (ADR 0015), outside the
-# backend, and runs the backend's own code; its test imports ``verifier.run``.
-# Appended, not prepended: nothing under ``bench/`` may shadow a backend module.
+# The Verifier benchmark (``bench/verifier``, ADR 0015) runs the backend's code;
+# appended, not prepended: nothing under ``bench/`` may shadow a backend module.
 sys.path.append(str(Path(__file__).resolve().parents[2] / "bench"))
 
 
@@ -449,6 +447,8 @@ SQLModel.metadata.create_all(
         SsoDomainCheck.__table__,
         Company.metadata.tables["scim_tokens"],  # issue #717
         Company.metadata.tables["scim_users"],
+        Company.metadata.tables["sso_directory_syncs"],  # issue #716
+        Company.metadata.tables["sso_directory_sync_runs"],
         DocumentationPack.__table__,
         SessionFamily.__table__,
         RefreshToken.__table__,

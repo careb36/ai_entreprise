@@ -1,5 +1,6 @@
-"""Applying a connection's group mapping at an SSO sign-in (issue #703;
-``docs/archive/design/SSO_GROUP_MAPPING.md``, R1–R14).
+"""Applying a connection's group mapping: at an SSO sign-in (issue #703;
+``docs/archive/design/SSO_GROUP_MAPPING.md``, R1–R14), and for the directory
+group sync (issue #716; ``docs/design/sso-group-sync.md``).
 
 ``apply_sign_in`` runs inside ``sso_flow.finish_login``, after the identity is
 resolved and before the ``sso_sign_in`` audit row commits the sign-in: the
@@ -8,6 +9,12 @@ row are committed together with it, or rolled back with it (R13). It reads the
 groups only from the ID token ``oidc.validate_id_token`` has just validated and
 makes no network request (R2). Under the advisory lock ``sso-groups`` of the
 company and person, two sign-ins never interleave (R10).
+
+The directory sync (``sso_directory_sync``) reads the directory off the
+sign-in path and applies its reading through the same two steps,
+``evaluate_for`` and ``record``, under the same lock: the same rules, the
+same periods and the same ``sso_group_sync`` audit row, with the sync as the
+actor (``directory_actor``) and the observation's source ``directory_sync``.
 
 The observation table is append-only: an update or a delete is refused
 before the database is touched, as the membership history's is (#711).
@@ -28,12 +35,15 @@ from models import (
     TeamMember,
     User,
 )
-from sqlalchemy import event
+from sqlalchemy import event, func
 from sqlmodel import Session, select
 
 from services.platform import locks, teams
 from services.platform import sso_groups as rules
 from services.platform.agent_service import AgentService
+
+SIGN_IN = "sign_in"
+DIRECTORY_SYNC = "directory_sync"
 
 
 class ObservationRefused(RuntimeError):
@@ -51,8 +61,13 @@ def _refuse_deletes(_mapper, _connection, _row) -> None:
 
 
 def actor(connection_id: int) -> str:
-    """Who the mapping's changes are written by, in periods and audit rows."""
+    """Who the mapping's changes at sign-in are written by, in periods and audit rows."""
     return f"sso-mapping:{connection_id}"
+
+
+def directory_actor(connection_id: int) -> str:
+    """Who the directory sync's changes are written by (issue #716)."""
+    return f"sso-directory-sync:{connection_id}"
 
 
 def _now() -> datetime:
@@ -102,42 +117,61 @@ def in_force(session: Session, model, company_id: int, user_id: int) -> set[int]
 
 
 def last_applied(
-    session: Session, connection_id: int, user_id: int
+    session: Session, connection_id: int, user_id: int, source: str | None = SIGN_IN
 ) -> SsoGroupObservation | None:
-    """The person's latest applied sign-in observation on the connection."""
+    """The person's latest applied observation on the connection: of the
+    sign-in by default (R10, by the token's ``iat``), or of any source when
+    *source* is ``None`` (R20, by when it was observed)."""
+    query = select(SsoGroupObservation).where(
+        SsoGroupObservation.connection_id == connection_id,
+        SsoGroupObservation.user_id == user_id,
+        SsoGroupObservation.applied == True,
+    )
+    if source == SIGN_IN:
+        query = query.where(SsoGroupObservation.source == SIGN_IN).order_by(
+            SsoGroupObservation.token_iat.desc(), SsoGroupObservation.id.desc()
+        )
+    else:
+        if source is not None:
+            query = query.where(SsoGroupObservation.source == source)
+        query = query.order_by(
+            SsoGroupObservation.observed_at.desc(), SsoGroupObservation.id.desc()
+        )
+    return session.exec(query).first()
+
+
+def newest_applied_at(
+    session: Session, connection_id: int, user_id: int
+) -> datetime | None:
+    """When the person's newest applied observation (any source) was made."""
     return session.exec(
-        select(SsoGroupObservation)
-        .where(
+        select(func.max(SsoGroupObservation.observed_at)).where(
             SsoGroupObservation.connection_id == connection_id,
             SsoGroupObservation.user_id == user_id,
-            SsoGroupObservation.source == "sign_in",
             SsoGroupObservation.applied == True,
         )
-        .order_by(SsoGroupObservation.token_iat.desc(), SsoGroupObservation.id.desc())
-    ).first()
+    ).one()
 
 
-def apply_sign_in(
-    session: Session, conn: SsoConnection, user: User, claims: dict
-) -> SsoGroupObservation | None:
-    """Evaluate the mapping for *user*'s sign-in on *conn* (R1); the
-    observation written, ``None`` when the mapping is off (R22)."""
-    if not conn.groups_enabled:
-        return None
+def evaluate_for(
+    session: Session,
+    conn: SsoConnection,
+    user_id: int,
+    reading: rules.ClaimReading,
+    *,
+    is_stale: bool = False,
+) -> tuple[rules.Outcome, dict[int, rules.TeamInfo]]:
+    """What the mapping does with *reading* for *user_id* now (R4–R11): the
+    outcome and the teams the connection maps. Reads only; the caller holds
+    the ``sso-groups`` lock when it means to write the outcome."""
     company_id = conn.company_id
-    locks.in_transaction(session, locks.SSO_GROUPS, f"{company_id}:{user.id}")
-    reading = rules.read_claim(
-        claims,
-        conn.groups_claim,
-        lower=rules.compares_lower(conn.preset, conn.groups_claim),
-    )
     pairs = mappings_of(session, conn.id)
     infos = team_infos(session, [p.team_id for p in pairs])
     member = (
         session.exec(
             select(CompanyMember.id).where(
                 CompanyMember.company_id == company_id,
-                CompanyMember.user_id == user.id,
+                CompanyMember.user_id == user_id,
             )
         ).first()
         is not None
@@ -145,12 +179,10 @@ def apply_sign_in(
     current = set(
         session.exec(
             select(TeamMember.team_id).where(
-                TeamMember.company_id == company_id, TeamMember.user_id == user.id
+                TeamMember.company_id == company_id, TeamMember.user_id == user_id
             )
         ).all()
     )
-    token_iat = _iat(claims)
-    previous = last_applied(session, conn.id, user.id)
     outcome = rules.evaluate(
         reading,
         company_id=company_id,
@@ -158,17 +190,38 @@ def apply_sign_in(
         mappings=[(p.group_value, p.team_id) for p in pairs],
         teams=infos,
         current=current,
-        excluded=in_force(session, SsoTeamExclusion, company_id, user.id),
-        exceptions=in_force(session, SsoManualException, company_id, user.id),
+        excluded=in_force(session, SsoTeamExclusion, company_id, user_id),
+        exceptions=in_force(session, SsoManualException, company_id, user_id),
         is_member=member,
-        is_stale=rules.stale(token_iat, previous.token_iat if previous else None),
+        is_stale=is_stale,
     )
+    return outcome, infos
+
+
+def record(
+    session: Session,
+    conn: SsoConnection,
+    user_id: int,
+    reading: rules.ClaimReading,
+    outcome: rules.Outcome,
+    infos: dict[int, rules.TeamInfo],
+    *,
+    source: str,
+    by: str,
+    observed_at: datetime,
+    token_iat: datetime | None = None,
+    details: dict | None = None,
+) -> tuple[SsoGroupObservation, list[dict]]:
+    """Write the observation, the memberships and their periods, and the
+    ``sso_group_sync`` audit row when it is due (R12–R14); not committed.
+    The observation and the changes made."""
+    company_id = conn.company_id
     observation = SsoGroupObservation(
         company_id=company_id,
         connection_id=conn.id,
-        user_id=user.id,
-        source="sign_in",
-        observed_at=_now(),
+        user_id=user_id,
+        source=source,
+        observed_at=observed_at,
         token_iat=token_iat,
         claim_name=conn.groups_claim,
         state=reading.state,
@@ -181,23 +234,22 @@ def apply_sign_in(
     )
     session.add(observation)
     session.flush()
-    by = actor(conn.id)
     changes = []
     for team_id in outcome.add:
         team = session.get(Team, team_id)
         session.add(
             TeamMember(
-                company_id=company_id, team_id=team_id, user_id=user.id, added_by=by
+                company_id=company_id, team_id=team_id, user_id=user_id, added_by=by
             )
         )
         teams.open_membership(
-            session, team, user.id, by=by, observation_id=observation.id
+            session, team, user_id, by=by, observation_id=observation.id
         )
         changes.append(_change(infos[team_id], "added", outcome.because[team_id]))
     for team_id in outcome.remove:
         row = session.exec(
             select(TeamMember).where(
-                TeamMember.team_id == team_id, TeamMember.user_id == user.id
+                TeamMember.team_id == team_id, TeamMember.user_id == user_id
             )
         ).first()
         if row is not None:
@@ -206,7 +258,7 @@ def apply_sign_in(
             session,
             company_id,
             team_id=team_id,
-            user_id=user.id,
+            user_id=user_id,
             by=by,
             observation_id=observation.id,
         )
@@ -216,8 +268,48 @@ def apply_sign_in(
         if skip["team_id"] in infos:
             changes.append(_change(infos[skip["team_id"]], "skipped", skip["reason"]))
     if outcome.audited(reading.state):
-        _audit(session, conn, user, claims, reading, outcome, observation, changes)
+        _audit(
+            session, conn, user_id, by, reading, outcome, observation, changes, details
+        )
     session.flush()
+    return observation, changes
+
+
+def apply_sign_in(
+    session: Session, conn: SsoConnection, user: User, claims: dict
+) -> SsoGroupObservation | None:
+    """Evaluate the mapping for *user*'s sign-in on *conn* (R1); the
+    observation written, ``None`` when the mapping is off (R22)."""
+    if not conn.groups_enabled:
+        return None
+    locks.in_transaction(session, locks.SSO_GROUPS, f"{conn.company_id}:{user.id}")
+    reading = rules.read_claim(
+        claims,
+        conn.groups_claim,
+        lower=rules.compares_lower(conn.preset, conn.groups_claim),
+    )
+    token_iat = _iat(claims)
+    previous = last_applied(session, conn.id, user.id)
+    outcome, infos = evaluate_for(
+        session,
+        conn,
+        user.id,
+        reading,
+        is_stale=rules.stale(token_iat, previous.token_iat if previous else None),
+    )
+    observation, _ = record(
+        session,
+        conn,
+        user.id,
+        reading,
+        outcome,
+        infos,
+        source=SIGN_IN,
+        by=actor(conn.id),
+        observed_at=_now(),
+        token_iat=token_iat,
+        details={"issuer": claims.get("iss"), "subject": claims.get("sub")},
+    )
     return observation
 
 
@@ -231,19 +323,19 @@ def _change(team: rules.TeamInfo, action: str, because) -> dict:
     }
 
 
-def _audit(session, conn, user, claims, reading, outcome, observation, changes):
-    """The ``sso_group_sync`` row, committed with the sign-in (R13)."""
+def _audit(session, conn, user_id, by, reading, outcome, observation, changes, details):
+    """The ``sso_group_sync`` row, committed with the caller's transaction (R13)."""
     AgentService().audit_interaction(
         session=session,
         company_id=conn.company_id,
         interaction_id=f"sso:{conn.id}",
-        agent_id=actor(conn.id),
+        agent_id=by,
         action="sso_group_sync",
         details={
             "connection_id": conn.id,
-            "user_id": user.id,
-            "issuer": claims.get("iss"),
-            "subject": claims.get("sub"),
+            "user_id": user_id,
+            **(details or {}),
+            "source": observation.source,
             "claim_name": conn.groups_claim,
             "claim_state": reading.state,
             "matched_values": outcome.matched,

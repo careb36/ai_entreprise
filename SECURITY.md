@@ -45,7 +45,7 @@ Trust boundaries:
 5. **Services ↔ PostgreSQL/Neo4j:** unauthorized queries, data leaks.
 6. **CI ↔ registry and cluster:** malicious images, leaked secrets.
 7. **Backend ↔ NATS ↔ daemon ↔ the user's disk:** whoever can publish a request can make the daemon write files and run commands (§8.3, §8.6).
-8. **Backend ↔ identity providers and DNS:** forged ID tokens, cross-company assertions, SSRF (`docs/archive/design/SSO.md`).
+8. **Backend ↔ identity providers and DNS:** forged ID tokens, cross-company assertions, SSRF (`docs/archive/design/SSO.md`). The directory group sync calls Microsoft Graph and the Google Directory API at hosts fixed in code, with each connection's own read-only credential (Fernet-encrypted, never returned), off the sign-in path; a failure changes nothing and a run removing too many at once is held (`docs/design/sso-group-sync.md`, issue #716).
 9. **Backend ↔ Slack and Teams:** forged or replayed interactions (`docs/archive/design/CHAT_APPROVALS.md`).
 10. **Local software ↔ the desktop app's local server:** DNS rebinding, cross-origin calls (`docs/archive/design/SESSIONS.md`).
 11. **Backend ↔ timestamping authority and customer anchors:** an insider re-signing the audit chain (`docs/archive/design/AUDIT_ANCHORS.md`).
@@ -92,6 +92,8 @@ and `docs/archive/design/SSO.md`.
 - **SSO:** OpenID Connect with PKCE, `state` and nonce; asymmetric ID token
   signatures only (`services/platform/oidc.py`). The role always comes from
   La Fabrique's membership. Allowed domains are verified by DNS TXT.
+  A connection's directory credential (Graph or Google, issue #716) can
+  only read groups; it is encrypted and refused without `FERNET_SECRET_KEY`.
 
 **Known gaps.** No DNSSEC validation. A Bearer access token from
 `"token_delivery": "bearer"` cannot be revoked by logout (it lives 15

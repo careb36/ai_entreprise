@@ -19,7 +19,10 @@ the provider asserted and the outcome.
 
 When the connection maps groups to teams, ``sso_group_sync.apply_sign_in``
 sets the person's SSO-managed team memberships from the token's claim in the
-same transaction (issue #703); a link from inside a session never does.
+same transaction (issue #703); a link from inside a session never does. The
+sign-in also records the directory's id of the person from the validated
+token (``directory_id``), which the directory group sync asks the directory
+by (issue #716); it calls no directory and reads none of the sync's state.
 
 The same callback also finishes a link begun inside a signed-in session
 (``sso_link``): ``take_state`` consumes either kind of state, and
@@ -422,8 +425,38 @@ def resolve_identity(
         session.add(user)
     identity.email = email
     identity.last_login_at = _now()
+    identity.directory_id = directory_id(conn, claims)
     session.add(identity)
     return user, outcome, cleared
+
+
+def directory_id(conn: SsoConnection, claims: dict) -> str | None:
+    """The directory's immutable id of the person in validated *claims*, for
+    the directory group sync (issue #716): Entra's ``oid``, only when the
+    token's ``tid`` is the connection's tenant; Google's ``sub``, which is
+    the Directory API's user id. Read from the token, never fetched."""
+    if conn.preset == "entra":
+        oid, tid = claims.get("oid"), claims.get("tid")
+        if (
+            isinstance(oid, str)
+            and isinstance(tid, str)
+            and sso_connections.TENANT_RE.match(oid.lower())
+            and conn.tenant
+            and tid.lower() == conn.tenant.lower()
+        ):
+            return oid.lower()
+        return None
+    if conn.preset == "google":
+        subject = claims.get("sub")
+        if (
+            isinstance(subject, str)
+            and subject.isascii()
+            and subject.isdigit()
+            and len(subject) <= 64
+        ):
+            return subject
+        return None
+    return None
 
 
 def exchange_handoff(session: Session, code: str | None) -> User:

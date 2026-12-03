@@ -121,6 +121,8 @@ Each company's connection is stored by its Owner, not in the environment. Design
 | `SSO_DOMAIN_RECHECK_HOURS` | `24` | How often each domain's TXT record is checked again. `0` turns it off, and with it the 14-day lapse of a verified domain that gets no definite answer. |
 | `SSO_DNS_TIMEOUT_SECONDS` | `5` | Deadline of one lookup. |
 | `SSO_DNS_NAMESERVERS` | `""` | Comma-separated resolver IPs. Empty: the system's. |
+| `SSO_GROUP_SYNC_INTERVAL_MINUTES` | `60` | How often each connection's directory group sync (Microsoft Graph or the Google Directory API) reads the directory, off the sign-in path. `0` turns every sync off; memberships then stay as last applied. Design: [`docs/design/sso-group-sync.md`](design/sso-group-sync.md) (issue #716). |
+| `SSO_GROUP_SYNC_REQUESTS_PER_MINUTE` | `120` | Requests one connection's sync run may send a minute. A throttled run (`429`) ends, changes nothing and backs off from 5 minutes to 6 hours. |
 
 ### Rate limits
 

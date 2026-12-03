@@ -200,12 +200,36 @@ _la-fabrique-verify.acme.com.  TXT  "la-fabrique-domain-verification=<token>"
 
 ### Groups mapped to teams
 
-Mapped teams change only at SSO sign-in
-([`design/SSO_GROUP_MAPPING.md`](archive/design/SSO_GROUP_MAPPING.md)). If nothing
+Mapped teams change at SSO sign-in
+([`design/SSO_GROUP_MAPPING.md`](archive/design/SSO_GROUP_MAPPING.md)) and,
+where an Owner enabled it, at the directory group sync. If nothing
 changes, read the last observation's `state` (`absent`, `malformed`,
-`overage`, `skipped`). For Entra overage (over 200 groups), use app roles or
-*groups assigned to the application*. To remove someone at once, use the
-break-glass exclusion on the team page.
+`overage`, `skipped`). For Entra overage (over 200 groups), use app roles,
+*groups assigned to the application*, or the directory sync. To remove
+someone at once, use the break-glass exclusion on the team page.
+
+### Directory group sync (Microsoft Graph, Google Directory)
+
+Off the sign-in path, every `SSO_GROUP_SYNC_INTERVAL_MINUTES` (60)
+([`design/sso-group-sync.md`](design/sso-group-sync.md)). The Owner stores a
+read-only credential with `PUT /v1/companies/{id}/sso/directory-sync`
+(`FERNET_SECRET_KEY` must be set). Least privilege:
+
+| Provider | Setup |
+|---|---|
+| Microsoft Entra ID | A separate app registration with only the **application** permissions `User.ReadBasic.All` and `GroupMember.Read.All`, admin consent, a client secret. The mapping uses the `groups` claim with group object ids. |
+| Google Workspace | A service account key (JSON). In the Admin console, domain-wide delegation for its client id with only `https://www.googleapis.com/auth/admin.directory.group.readonly`, acting as (`subject`) an admin whose role only reads groups. Mappings name group addresses. |
+
+A person is synced once they have signed in through SSO after the upgrade
+(the sign-in records their directory id). `GET …/directory-sync` shows the
+state and the last runs: `failing` with a reason (`token_refused`,
+`unauthorized`, `forbidden`: fix the credential or its permissions;
+`throttled`: it waits on its own; `unreachable`: outbound HTTPS to the
+provider's hosts), `skipped` (`claim_not_groups`, `groups_disabled`,
+`no_mappings`, `connection_disabled`, `provider_mismatch`), `held`
+(`removal_guard`: a run would remove over 20% of the mapped memberships;
+check the directory, then `POST …/directory-sync/release-guard`) or `stale`
+(no successful run for 24 hours). A failure changes no membership.
 
 ### Break-glass: the provider is down or misconfigured
 
@@ -355,6 +379,15 @@ verified domains set unverified without an Owner asking:
 `definite_negative` (the record is gone or wrong) or `lapsed_unconfirmed`
 (14 days without a definite answer; check the resolvers and
 `SSO_DNS_NAMESERVERS`).
+
+Directory group sync: alert on `fabrique_sso_group_sync_stale_connections`
+above 0, on rising `fabrique_sso_group_sync_runs_total{outcome="failed"}`
+(the `reason` label names why), on `outcome="held"` (an Owner must look),
+and on `fabrique_sso_group_sync_cycles_total{outcome="failed"}`.
+`fabrique_sso_group_sync_requests_total{outcome="throttled"}` shows the
+provider throttling; `fabrique_sso_group_sync_memberships_total{action}`
+counts what the sync changed. Which company is in the runs and the audit
+chain, never in a label.
 
 ## Run La Fabrique on itself
 
