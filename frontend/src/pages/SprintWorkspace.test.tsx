@@ -194,6 +194,20 @@ describe('workspace sprint validation', () => {
     expect(within(tabs).getByRole('tab', { name: 'Overview' })).toHaveAttribute('href', '/sprints/8')
   })
 
+  it.each([
+    ['board', 'page-container-full'], ['live', 'page-container-full'], ['', 'page-container'],
+    ['analytics', 'page-container'], ['conversation', 'page-container-reading'], ['notes', 'page-container-reading'],
+  ])('gives the %s tab the named page width %s (issue #780, REQ-1)', async (tab, width) => {
+    vi.spyOn(api, 'getSprintBoard').mockResolvedValue(board)
+    const view = setup('8', tab)
+    await screen.findByRole('tabpanel')
+    const page = view.container.firstElementChild as HTMLElement
+    const tokens = page.className.split(/\s+/)
+    expect(tokens).toContain(width)
+    expect(tokens.filter(token => token.startsWith('page-container'))).toEqual([width])
+    expect(tokens.some(token => token.startsWith('max-w-'))).toBe(false)
+  })
+
   it.each(['bogus', 'overview', 'tasks'])('falls back to Overview for the unknown tab %s', async tab => {
     vi.spyOn(api, 'getSprintBoard').mockResolvedValue(board)
     setup('8', tab)

@@ -335,7 +335,8 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
 
       {/* ── Main grid ───────────────────────────────────────────────
           One column on a phone, three from lg, four from 2xl. The sprint
-          card keeps two of them and the roster column takes the rest. */}
+          card keeps two of them; from 2xl the roster and the system panel
+          take one column each, so the fourth column is never left empty. */}
       <div data-testid="main-grid" className="grid grid-cols-1 gap-4 lg:grid-cols-3 2xl:grid-cols-4">
 
         {/* Sprint card — takes 2 cols */}
@@ -366,8 +367,8 @@ export default function SprintOverview({ sprintId }: { sprintId: number | null }
           <QuickLaunch onSuccess={id => setActiveSprint(id)} />
         </div>
 
-        {/* Right column: agent roster + system status */}
-        <div className="space-y-4">
+        {/* Right column: agent roster + system status, side by side from 2xl */}
+        <div data-testid="side-column" className="space-y-4 2xl:col-span-2 2xl:grid 2xl:grid-cols-2 2xl:items-start 2xl:gap-4 2xl:space-y-0">
           <Panel headingLevel={3}
             title={<span className="flex items-center gap-1.5"><Bot size={13} aria-hidden="true" className="text-accent" />{t('dashboard.agentRoster', { defaultValue: 'Agent Roster' })}</span>}
             count={hasAgents
