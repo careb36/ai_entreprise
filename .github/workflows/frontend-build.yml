@@ -38,7 +38,7 @@ jobs:
     needs: changes
     # A broken filter runs the build rather than skipping it.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     defaults:

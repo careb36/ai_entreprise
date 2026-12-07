@@ -39,7 +39,7 @@ concurrency:
 jobs:
   probe:
     name: Build amd64+arm64 (arm64 under QEMU)
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
