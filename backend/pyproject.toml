@@ -54,6 +54,11 @@ google-re2 = "1.1.20251105"
 # come from the image's distribution packages (backend/Dockerfile).
 python-docx = "^1.2"
 weasyprint = "^70"
+# The cover's logo is re-encoded by the backend (issue #694,
+# project_docs/doc_logo.py). Already installed with WeasyPrint; declared
+# because the backend imports it. MIT-CMU, accepted on 2026-11-20
+# (.github/licence-exceptions.txt).
+pillow = "^13"
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.1.1,<10.0.0"

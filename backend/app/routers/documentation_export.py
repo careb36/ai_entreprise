@@ -27,7 +27,10 @@ stored version never changes. The download says which version drew it
 the version in force. So a client asks for the manifest with the version its
 download named, and a template saved or a company renamed in between cannot
 make the manifest sign other bytes. A version that does not exist, or whose
-stored digest no longer matches, is a 404.
+stored digest no longer matches, is a 404. A version naming a logo draws the
+PNG kept under that sha256 (``logo_store``) only once its bytes hash to it
+again; otherwise the export is a 409. The manifest lists the logo's sha256,
+hashed over the bytes drawn.
 """
 
 import asyncio
@@ -39,8 +42,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from models import User
 from services.planning.project_docs import export as exports
+from services.planning.project_docs import logo_store, template_store
 from services.planning.project_docs import pack_manifest as manifests
-from services.planning.project_docs import template_store
 from sqlmodel import Session
 
 from routers.documentation import _load
@@ -74,8 +77,17 @@ def _template(
             raise HTTPException(status_code=404, detail="No such template version")
     if found is None or found.template is None:
         return None
+    logo = None
+    if found.template.get("logo"):
+        # Hashed again over the stored bytes: never drawn on the stored digest.
+        logo = logo_store.verified_png(session, company_id, found.template["logo"])
+        if logo is None:
+            raise HTTPException(
+                status_code=409,
+                detail="The template's logo is missing or no longer matches its sha256",
+            )
     return exports.Template(
-        found.version, found.template, found.sha256, project=found.project
+        found.version, found.template, found.sha256, project=found.project, logo=logo
     )
 
 
@@ -156,6 +168,7 @@ async def export_manifest(
                 "sha256": template.sha256,
                 "project": template.project,
                 "not_applied": rendered.not_applied or [],
+                "logo": template.logo,
             }
             if template
             else None

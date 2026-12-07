@@ -19,7 +19,9 @@ decision of 2026-11-19: DOCX with python-docx, PDF with WeasyPrint as PDF/A-3b
 - **An organisation's template** (``doc_template``, the version in force from
   ``template_store``) changes presentation only: the cover's organisation, a
   reference per document, page size and margins, font, colours, header and
-  footer, and the documents' order. It reaches no document's text. The cover
+  footer, the documents' order and a logo on the cover (the PNG the backend
+  re-encoded, ``doc_logo``; the caller hands its bytes in after checking
+  their sha256). It reaches no document's text. The cover
   and the export's manifest name its version and sha256; without one the
   export is the same bytes as before templates existed.
 - **Optional renderers degrade.** Each renderer's library is imported only
@@ -37,7 +39,12 @@ from typing import Any
 
 from models import DocumentationPack
 
-from services.planning.project_docs import doc_template, export_markdown, texts
+from services.planning.project_docs import (
+    doc_logo,
+    doc_template,
+    export_markdown,
+    texts,
+)
 from services.planning.project_docs import pack_manifest as manifests
 from services.planning.project_docs.pack import file_name
 
@@ -134,6 +141,11 @@ class Source:
     # and its version; None without one.
     template: dict[str, Any] | None = None
     template_version: int | None = None
+    # The template's logo: the PNG, its size on the cover in millimetres and
+    # its text alternative (the organisation's name). None without one.
+    logo: bytes | None = None
+    logo_mm: tuple[float, float] | None = None
+    logo_alt: str = ""
 
 
 @dataclass(frozen=True)
@@ -173,6 +185,9 @@ class Template:
     # The ``{project}`` value the version recorded when it was set: an export
     # depends on no company field that can change after it (issue #694).
     project: str = ""
+    # The PNG the template's ``logo`` names, read by the caller from
+    # ``logo_store.verified_png`` (its sha256 recomputed); None without one.
+    logo: bytes | None = None
 
 
 def _documents(
@@ -219,6 +234,17 @@ def _documents(
     return out
 
 
+def _logo_of(template: Template | None) -> bytes | None:
+    """The logo to draw: the bytes given, only if they hash to the template's ``logo``."""
+    named = (template.template.get("logo") or "") if template is not None else ""
+    given = template.logo if template is not None else None
+    if not named:
+        return None
+    if given is None or hashlib.sha256(given).hexdigest() != named:
+        raise ValueError("the template names a logo whose bytes were not given")
+    return given
+
+
 def source_of(pack: DocumentationPack, template: Template | None = None) -> Source:
     """The stored pack as a renderer reads it: parsed documents and the cover.
 
@@ -243,6 +269,7 @@ def source_of(pack: DocumentationPack, template: Template | None = None) -> Sour
     if template is not None:
         cover.append((tr["template"], f"{template.version} · {template.sha256}"))
         seed = f"{seed}:{template.sha256}"
+    logo = _logo_of(template)
     return Source(
         language=lang,
         title=f"{tr['cover_title']} {pack.version}",
@@ -259,6 +286,9 @@ def source_of(pack: DocumentationPack, template: Template | None = None) -> Sour
         identifier=hashlib.sha256(seed.encode()).hexdigest()[:32],
         template=template.template if template else None,
         template_version=template.version if template else None,
+        logo=logo,
+        logo_mm=doc_logo.display_mm(logo) if logo else None,
+        logo_alt=template.template["organisation"] if logo and template else "",
     )
 
 

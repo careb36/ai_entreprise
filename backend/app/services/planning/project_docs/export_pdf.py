@@ -19,14 +19,19 @@ escaped, no markup from a record) and lets WeasyPrint lay it out.
 - **An organisation's template** (``doc_template``) sets the page size and
   margins, the font (an embedded DejaVu family) and its size, the colour of
   headings and table header rows, the organisation on the cover and each
-  document's reference in the contents. Its page header and footer are not
+  document's reference in the contents, and its logo on the cover as a
+  tagged ``Figure`` whose ``Alt`` is the organisation's name (PDF/UA-1 asks
+  every figure for an alternative). Its page header and footer are not
   drawn, for the reason above; ``TEMPLATE_NOT_APPLIED`` names them, and the
   export's manifest says so.
 - **Reproducible**: the dates are the pack's compile time; the table-header
   ids WeasyPrint draws from memory addresses are renumbered in document order
   (``_finish``), and the file identifier is the hash of the content.
 - **Nothing is fetched**: the URL fetcher refuses every URL, so no font, image
-  or stylesheet can be pulled from a network or the disk by the content.
+  or stylesheet can be pulled from a network or the disk by the content. The
+  one exception is the template's logo: the fetcher answers exactly the
+  ``data:`` URL this module wrote for it with the bytes it was handed, and
+  opens nothing.
 
 WeasyPrint (BSD-3-Clause) needs Pango and HarfBuzz from the system; it is
 imported only when a PDF is rendered, and a missing native library makes PDF
@@ -35,6 +40,7 @@ export unavailable with the library's message, never the backend.
 
 from __future__ import annotations
 
+import base64
 import html
 import os
 import threading
@@ -209,6 +215,7 @@ def template_css(template: dict[str, Any]) -> str:
         f"h1, h2, h3, h4, h5, h6 {{ color: {template['heading_colour']}; }}\n"
         f"th {{ background: {template['table_header_colour']}; }}\n"
         ".cover .organisation { font-size: 13pt; font-weight: bold; }\n"
+        ".cover img.logo { display: block; margin: 0 0 6pt 0; }\n"
         # The heading colour is checked against white: a heading inside a
         # quote gets a white background, not the quote's grey, so the
         # contrast the schema checked is the contrast drawn.
@@ -226,6 +233,13 @@ def html_of(source: Any) -> str:
         if template
         else ""
     )
+    if source.logo:
+        width, height = source.logo_mm
+        organisation = (
+            f'<img class="logo" src="{_e(logo_url(source.logo))}" '
+            f'alt="{_e(source.logo_alt)}" '
+            f'style="width: {width:g}mm; height: {height:g}mm">' + organisation
+        )
     cover = "".join(
         f'<p><strong>{_e(label)}:</strong> <span class="value">{_e(value)}</span></p>'
         for label, value in source.cover
@@ -250,6 +264,28 @@ def html_of(source: Any) -> str:
 
 def _refuse(url: str, *args: Any, **kwargs: Any) -> Any:
     raise ValueError("the export fetches nothing")
+
+
+def logo_url(png: bytes) -> str:
+    """The ``data:`` URL the cover names the logo by; only the fetcher reads it."""
+    return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+
+
+def _fetcher(logo: bytes | None) -> Any:
+    """A fetcher that opens nothing: it answers the logo's own URL, else refuses."""
+    from weasyprint.urls import URLFetcher, URLFetcherResponse
+
+    expected = logo_url(logo) if logo else None
+
+    class _OnlyTheLogo(URLFetcher):
+        def fetch(self, url: str, headers: Any = None) -> Any:
+            if expected is not None and url == expected:
+                return URLFetcherResponse(
+                    url, logo, {"Content-Type": "image/png"}, status=200
+                )
+            return _refuse(url)
+
+    return _OnlyTheLogo()
 
 
 def _finish(document: Any, pdf: Any) -> None:
@@ -299,7 +335,7 @@ def render(source: Any) -> bytes:
         os.environ["SOURCE_DATE_EPOCH"] = _epoch(source.compiled_at)
         try:
             document = weasyprint.HTML(
-                string=html_of(source), url_fetcher=_refuse
+                string=html_of(source), url_fetcher=_fetcher(source.logo)
             ).render()
             return document.write_pdf(
                 pdf_variant=VARIANT,

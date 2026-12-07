@@ -13,6 +13,7 @@ import { C4DiagramView } from '../components/C4DiagramView'
 import { ManifestDownload } from '../components/documentation/ManifestDownload'
 import { ExportDownloads } from '../components/documentation/ExportDownloads'
 import { PersonSections } from '../components/documentation/PersonSections'
+import { TemplatePanel } from '../components/documentation/TemplatePanel'
 import { PackMarkdown } from '../components/PackMarkdown'
 import { Button, Checkbox, EmptyState, LoadError, LoadingLine, PageHeader, Panel, Select, StatusBadge, type StatusTone, Toolbar } from '../components/ui'
 import { useCurrentRole } from '../hooks/useQueries'
@@ -21,6 +22,7 @@ import {
   DOC_LANGUAGES, type DocLanguage, type DocumentationPack, type LintFinding, PackConflict,
   useApprovePack, useCompilePack, useDocLanguage, usePack, usePacks, useSetDocLanguage, useWritePack,
 } from '../services/documentation'
+import { useDocumentationTemplate } from '../services/documentationTemplate'
 import { useAppStore } from '../store/useAppStore'
 
 const DIAGRAMS_TAB = '__diagrams'
@@ -77,6 +79,9 @@ function PackView({ pack, canManage, isOwner }: { pack: DocumentationPack; canMa
   const doc = pack.documents.find(d => d.key === tab)
   const approveError = approve.error instanceof PackConflict ? approve.error.findings : []
   const look = PACK_STATUS_LOOK[pack.status] ?? PACK_STATUS_LOOK.draft
+  // The template version the page shows pins the downloads and their manifests.
+  const template = useDocumentationTemplate(pack.company_id)
+  const templateVersion = template.data ? (template.data.current?.version ?? 0) : undefined
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-fg">
@@ -90,7 +95,7 @@ function PackView({ pack, canManage, isOwner }: { pack: DocumentationPack; canMa
           </Button>
         )}
         <ManifestDownload packId={pack.id} />
-        <ExportDownloads packId={pack.id} />
+        <ExportDownloads packId={pack.id} templateVersion={templateVersion} />
         {canManage && pack.status === 'approved' && (
           <Button size="sm" icon={FolderOutput} loading={write.isPending} onClick={() => write.mutate(pack.id)}>
             {t('documentation.write')}
@@ -208,6 +213,9 @@ export default function Documentation() {
               </Select>
             </label>
           </Toolbar>
+          {companyId !== null && (
+            <TemplatePanel companyId={companyId} isOwner={role === 'Owner'} documentKeys={pack.data?.documents.map(d => d.key) ?? []} />
+          )}
           {pack.isLoading && <LoadingLine>{t('documentation.loading')}</LoadingLine>}
           {pack.isError && <LoadError>{t('documentation.loadError', { message: errorDetail(pack.error) })}</LoadError>}
           {pack.data && <PackView key={pack.data.id} pack={pack.data} canManage={canManage} isOwner={role === 'Owner'} />}
