@@ -1,0 +1,3 @@
+Fixed
+
+* **A local e2e run in a reused `E2E_WORKDIR` no longer fails step 9 on the last run's files.** `scripts/e2e/run.sh` kept the project, web, snapshot and audit folders of an earlier run. The greeting's prompt then listed `src/add_greeting_counter.py` in its repository map, and the check "QA wrote the acceptance tests first" dropped every prompt line that said `counter` anywhere, the greeting's own included, so it failed with "integer expression expected" although the order was right. The script now empties those folders before it starts, and the check leaves out only the counter's task by its title (`backend/tests/test_e2e_workdir.py`). CI was not affected: each job's work folder starts empty.
