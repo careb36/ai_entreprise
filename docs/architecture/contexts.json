@@ -692,6 +692,9 @@
       "test_code_graph_context.py": [
         "loop"
       ],
+      "test_code_graph_edges.py": [
+        "tools"
+      ],
       "test_code_graph_persist.py": [
         "loop"
       ],
