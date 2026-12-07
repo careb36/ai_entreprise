@@ -13,7 +13,10 @@ before logos existed.
 import base64
 import hashlib
 import io
+import os
 import re
+import shutil
+import subprocess
 import zipfile
 
 import pytest
@@ -248,7 +251,30 @@ def test_the_pdf_draws_the_logo_as_a_tagged_figure_and_stays_reproducible():
     assert re.search(rb"/Alt\s*[(<]", text)
     assert re.search(rb"/Subtype\s*/Image", text)
     assert b"/SMask" not in text
+    # PDF/A allows no interpolated image (ISO 19005-3, 6.2.8).
+    assert b"/Interpolate true" not in text and b"/Interpolate false" in text
     assert first.conformance == ["PDF/A-3b", "PDF/UA-1"]
+
+
+@needs_pdf
+def test_verapdf_passes_the_pdf_with_a_logo(tmp_path):
+    command = os.environ.get("VERAPDF") or shutil.which("verapdf")
+    if not command:
+        pytest.skip("veraPDF is not installed here; the ISO validation did not run")
+    target = tmp_path / "logo.pdf"
+    target.write_bytes(exports.export(_pack(), "pdf", _with_logo(_logo())).data)
+    for flavour in ("3b", "ua1"):
+        result = subprocess.run(
+            [command, "-f", flavour, "--format", "text", str(target)],
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+        assert re.search(r"^PASS ", result.stdout, re.MULTILINE), (
+            flavour,
+            result.stdout,
+        )
 
 
 # --- the routes ------------------------------------------------------------------

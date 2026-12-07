@@ -984,7 +984,12 @@ that follows:
   the DOCX, and a tagged `Figure` with `Alt` in the PDF, as PDF/UA-1 asks.
   The PDF's fetcher answers only the `data:` URL the renderer wrote for the
   logo, with the bytes it was given, and still refuses every other URL. The
-  manifest adds `export.template.logo_sha256`, hashed over the bytes drawn.
+  logo is drawn with `image-rendering: crisp-edges`, because WeasyPrint
+  otherwise writes `/Interpolate true`, which PDF/A forbids (ISO 19005-3,
+  6.2.8). veraPDF 1.30.4 passed the test pack with a logo for `3b` and `ua1`
+  when this was built (`test_verapdf_passes_the_pdf_with_a_logo`, skipped
+  where veraPDF is absent). The manifest adds `export.template.logo_sha256`,
+  hashed over the bytes drawn.
   Pillow was accepted as a licence exception on 2026-11-20 and was already
   installed with WeasyPrint; the upload answers 503 if it cannot load.
 - **The form.** The Documentation page has a Template panel. Every member

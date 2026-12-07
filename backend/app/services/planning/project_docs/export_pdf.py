@@ -215,7 +215,10 @@ def template_css(template: dict[str, Any]) -> str:
         f"h1, h2, h3, h4, h5, h6 {{ color: {template['heading_colour']}; }}\n"
         f"th {{ background: {template['table_header_colour']}; }}\n"
         ".cover .organisation { font-size: 13pt; font-weight: bold; }\n"
-        ".cover img.logo { display: block; margin: 0 0 6pt 0; }\n"
+        # PDF/A (ISO 19005-3, 6.2.8) allows no image /Interpolate true, which
+        # WeasyPrint writes for image-rendering: auto.
+        ".cover img.logo { display: block; margin: 0 0 6pt 0; "
+        "image-rendering: crisp-edges; }\n"
         # The heading colour is checked against white: a heading inside a
         # quote gets a white background, not the quote's grey, so the
         # contrast the schema checked is the contrast drawn.
