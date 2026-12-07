@@ -119,7 +119,11 @@ beside the quotas, and the refused suggestions with their `refusal_reason`.
   (`workspace.self_host.checkout`, a folder name only); the harness's other
   steps (`scripts/self_host`) run in a worker thread with `in_process_api.py`,
   ASGI requests to the running application carrying the Owner's
-  `InProcessPrincipal` ([platform](platform.md)), no token minted. Before
+  `InProcessPrincipal` ([platform](platform.md)), no token minted. Its
+  `standards` step imports La Fabrique's own `.fabrique/standards.toml` as a
+  draft (issue #700, slice 7); the run keeps the draft's version, status,
+  hashes and refusal codes (`STANDARDS_KEYS`) and never activates it: the
+  Owner who ran it imported it, so another Owner decides. Before
   each call it checks the cancel request and the tokens the platform recorded
   for the self-hosting company against the run's budget; over it, or on
   cancel, it stops the sprint.

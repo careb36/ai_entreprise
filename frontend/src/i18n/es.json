@@ -5451,7 +5451,7 @@
     "actions": {
       "self_host_container_run": {
         "title": "Corrida de autohospedaje en modo contenedor",
-        "description": "Ejecuta una vez el harness de autohospedaje con --container-mode (checkout, company, records, issue, wait, sandbox) y registra los ids de la corrida.",
+        "description": "Ejecuta una vez el harness de autohospedaje con --container-mode (checkout, company, standards, records, issue, wait, sandbox) y registra los ids de la corrida; los estándares propios de La Fabrique se importan como borrador que decide otro Owner.",
         "effect": {
           "copy": "El daemon copia el repositorio de La Fabrique en la carpeta {{name}} bajo su propia raíz y la confirma como un repositorio nuevo.",
           "company": "Crea o encuentra la empresa \"La Fabrique\" sobre esa copia, con el sandbox de contenedor.",

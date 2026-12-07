@@ -11,6 +11,7 @@ OpenHands with OpenHands (design only, no code taken).
 | `render_docs.py` | Renders `docs/ARCHITECTURE.md` and `docs/adr/0012`… from `docs/architecture/architecture.json`; `--write` writes them. |
 | `fixtures/issue-535-specification.json` | Issue #535 written as a specification, in the PO's shape (EARS-style criteria, after Kiro; design only). It specifies the issue and does not implement it. |
 | `fixtures/issue-535-architecture.json` | The Architect's revision of La Fabrique's architecture for that specification: the covers of #535's requirements, the interfaces and the decision it adds. The product keeps #469's covers (`earlier_covers`). |
+| `own_standards.py` | The `standards` step: La Fabrique's own `.fabrique/standards.toml` (the design's §9 example adapted to this repository, as its header says) imported as a draft for an Owner to activate (issue #700, slice 7). |
 | `snapshot.py` | How the `records` step reads the snapshot: a local folder here, through the daemon when an owner action runs the harness from the app (`docs/design/owner-actions.md`). |
 | `sandbox_mode.py` | `--container-mode` and the `sandbox` step: which sandbox the run's code actually ran in, from the daemon's replies (issue #701). |
 | `run_record.py` | The record of one container-mode run: its ids and the sandbox the daemon reported, re-read through the API by the recorder, written as a file a person commits under `runs/`, and checked by `verify` (issue #701). |
@@ -49,6 +50,7 @@ python3 scripts/self_host/self_host.py --api <backend URL> --checkout <path> [--
 |---|---|
 | `checkout` | Copies the files git tracks (or would track) in this repository to `--checkout` and commits them there as `main` of a fresh repository. Never the live checkout and never a `git worktree` of it: the Git workflow makes a branch per task, and a worktree shares the live repository's branches. |
 | `company` | `POST /v1/init_company` "La Fabrique" with the snapshot as its project, the Git workflow on `main`, the roles of the loop (PO, Architect, Developer, QA, ScrumMaster, TechWriter); the stack profile (`--profile`, `folders` by default) names La Fabrique's suites per folder as CI runs them (`backend/` pytest through Poetry, `frontend/` tsc, lint and vitest, `llm-proxy/` pytest, `vscode-daemon/` its own suite, `vscode-daemon/tests`; it ran the backend's whole suite again, twice per delivery that touched both), each with its install, and three commands every delivery runs (`scripts/check_architecture.py`, `check_frontend_architecture.py`, `check_file_sizes.py`); a delivery runs the suites of the folders the daemon saw it write in, every one for a file outside them (self-hosting retrospective, F5). `--profile sprint-tests` (the e2e's, whose sandbox has none of these toolchains) names one root command instead (`--test-command`). Either way the root's install, lint, start and e2e are off; the sandbox is `--sandbox` (`container` by default). No foundation sprint is planned: the daemon observes the snapshot to be a repository with code, so `init_company` skips it (retrospective F8, fixed) and the response says `foundation_sprint.reason: repository_with_code`; the harness's own sprint comes from the specification (step `issue`). |
+| `standards` | Imports La Fabrique's own company standards, `.fabrique/standards.toml` (issue #700, slice 7; `own_standards.py`): `POST /v1/companies/{id}/standards/import`, so the daemon reads the file and its guards at the snapshot's `main` and the backend hashes, validates and dry-runs them into a draft. A version with the snapshot's sha256 (computed by the harness only to find it; the backend's hash is the record) is found again instead. The report keeps the version, its status, the backend's `sha256` and whether it matches the snapshot's, the refusal codes, `fails_on_source`, the sandbox the daemon reported, and for each every-delivery command the standard that replaces it in this version and in the set in force. A 409 (no daemon, no file) is `import_refused` and the run goes on. It never activates: a signed-in Owner who did not import it does, on the Procedures page (command standards only with the `container` or `bwrap` sandbox). From then on each new task pins the set and the loop runs `LF-ARCH-1`, `LF-ARCH-2` and `LF-SIZE-1` instead of the three every-delivery commands (`every_delivery_retired`); the profile keeps naming them until `every_delivery` is removed, for tasks pinned before. |
 | `records` | Posts and approves La Fabrique's specification and architecture; reads `GET /v1/architectures/{id}/document` and `/adrs?first_number=12` and compares them with the snapshot's files; writes the document through the daemon and checks git sees no change. |
 | `issue` | Posts and approves the #535 specification (with `--spec FILE`, that file instead, see below); opens the next version of La Fabrique's architecture for it (`POST /v1/companies/{id}/architecture/revisions`, which keeps each module's #469 covers), writes the fixture's change into it and approves it, so both specifications share one architecture record; asks the PO for a plan (`POST /v1/plan_sprint`: the acceptance tests first) and starts the sprint on it. |
 | `wait` | Polls until the sprint completes (`--timeout`), and reports its `integration_state`. |
@@ -276,11 +278,15 @@ Out of scope for the e2e; this is how an owner runs it.
    ```bash
    export FABRIQUE_API_TOKEN=…            # from Settings, API tokens
    python3 scripts/self_host/self_host.py --api http://localhost:8000 \
-     --checkout ~/src/la-fabrique-self --steps checkout,company,records
+     --checkout ~/src/la-fabrique-self --steps checkout,company,standards,records
    ```
 
    The report must say `document_matches: true`, `adr_differences: []` and
-   `written_unchanged_in_git: true`.
+   `written_unchanged_in_git: true`, and under `standards`: `status: draft`,
+   `refusals: []`, `fails_on_source: []`, `sha256_matches_snapshot: true` and
+   `replaces_every_delivery: true`. Then a second person, an Owner, signed in,
+   reads the draft on the Procedures page (each command verbatim, its guards
+   and dry run) and activates it; the token that imported it cannot.
 4. Specify a real issue: in the web app, open the company, Specification, and
    let the PO draft it from the issue's text (answer its questions; approve
    when the check passes), then let the Architect revise the architecture
