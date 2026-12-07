@@ -302,11 +302,11 @@ def test_labels_stay_bounded_whatever_the_caller_passes():
     sso_metrics.record_recheck_failure("directory", "okta", "something-new")
     assert _failures("directory", "unknown", "internal") == before + 1
     sso_metrics.record_recheck_failure("domain", None, "unavailable")
-    sso_metrics.record_recheck_failure("password", "entra", "not_found")
+    sso_metrics.record_recheck_failure("unlisted", "entra", "not_found")
     assert (
         REGISTRY.get_sample_value(
             FAILURES,
-            {"check": "password", "provider": "entra", "reason_class": "internal"},
+            {"check": "unlisted", "provider": "entra", "reason_class": "internal"},
         )
         is None
     )
