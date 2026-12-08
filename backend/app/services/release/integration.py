@@ -33,12 +33,16 @@ from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.integration import WAITS_FOR_A_PERSON, SprintIntegration
 from sqlmodel import Session, create_engine, select
 
-from services.evidence import command_runs
 from services.loop import delivery_checks
 from services.planning.spec_planning import acceptance_summaries
 from services.platform import forge_policy_setting, locks
 from services.platform.agent_service import AgentService
-from services.release import integration_events, integration_queue
+from services.release import (
+    conflict_metrics,
+    integration_checks,
+    integration_events,
+    integration_queue,
+)
 from services.workspace import workspace_daemon
 
 BRANCH_PREFIX = "fabrique/task-"
@@ -273,6 +277,8 @@ def integration_spec(
         "forge_policy": forge_policy_setting.effective(session, company.id),
         # This attempt's own snapshot worktree on the daemon; a retry gets another.
         "attempt": secrets.token_hex(8),
+        # Committed resolutions: still in the branch's history? (#781 point 7)
+        "ancestry": conflict_metrics.resolution_commits(session, sprint_id),
     }
     context = {
         "company_id": company.id,
@@ -314,6 +320,7 @@ async def _run_suite(
         return {"command": None, "reason": "the daemon named no worktree at the commit"}
     # An empty acceptance asks for per-test lines, so the failing tests are named.
     evidence: dict[str, Any] = {"workspace_root": worktree, "acceptance": {"all": []}}
+    changed = reply.get("changed_files")
     await delivery_checks.run_delivery_tests(
         nats_client,
         {"id": context["sprint_id"], "company_id": context["company_id"]},
@@ -321,11 +328,17 @@ async def _run_suite(
         engine,
         # The tests alone: the integration's status reads only the test run.
         application=False,
+        # Type check and lint on the merged tree, judged on these (#781 point 4).
+        static_files=changed if isinstance(changed, list) else None,
     )
     test_run = dict(evidence.get("test_run") or {})
     test_run.pop("criteria", None)
-    if evidence.get("command_runs"):  # The folders' suites, required checks (F5).
+    if evidence.get("command_runs"):  # Suites, required and static checks (F5).
         test_run["command_runs"] = evidence["command_runs"]
+    if evidence.get("static_expected"):
+        test_run["static_expected"] = evidence["static_expected"]
+    if not isinstance(changed, list):
+        test_run["static_reason"] = integration_checks.NO_CHANGED_FILES
     if test_run.get("command") and test_run.get("exit_code") is not None:
         test_run["commit"] = reply.get("commit")
     test_run["workspace_root"] = worktree
@@ -342,8 +355,10 @@ def status_of(
     test_run = test_run or {}
     exit_code = test_run.get("exit_code")
     failed = isinstance(exit_code, int) and exit_code != 0
-    if test_run.get("timed_out") or failed or command_runs.failed(test_run):
+    if test_run.get("timed_out") or failed or integration_checks.suite_failed(test_run):
         return "tests_failed"
+    if integration_checks.static_failed(test_run):  # Type check or lint (#781).
+        return "checks_failed"
     return "tests_passed" if exit_code == 0 else "untested"
 
 
@@ -414,7 +429,8 @@ def record(
         "details": details
         | integration_queue.details(reply, task_of)
         | {"left_out": context["left_out"]}
-        | {k: reply[k] for k in ("base_status", "base_merge") if reply.get(k)},
+        | {k: reply[k] for k in ("base_status", "base_merge") if reply.get(k)}
+        | conflict_metrics.ancestry_details(reply),
     }
     row = session.get(SprintIntegration, job.id) if job is not None else None
     if row is None:

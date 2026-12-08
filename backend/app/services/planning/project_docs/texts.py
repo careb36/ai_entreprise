@@ -126,6 +126,7 @@ _STATUS_ES = {
     "low": "bajo",
     "tests_passed": "pruebas superadas",
     "tests_failed": "pruebas fallidas",
+    "checks_failed": "comprobaciones fallidas",
     "untested": "sin pruebas",
     "conflict": "conflicto",
     "incomplete": "incompleta",

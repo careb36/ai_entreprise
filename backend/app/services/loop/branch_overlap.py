@@ -10,9 +10,17 @@ worktree, no ref touched). Each conflict is written on both tasks' records
 as the System's ``integration`` event, with the files and both commits in
 ``payload["overlap"]``, rendered with ``board.OVERLAP_PREFIX``: an
 observation on branches, never a verdict, so it does not move either task.
-Nothing is rebased or merged: the people and agents reading the timelines
-decide, as the Mergify and agent-PR studies suggest (detect early, serialise
-on purpose).
+Nothing is rebased or merged at that moment (the other task may be running).
+
+Acting on it (point 1): once one of the two tasks is done, the other's next
+attempt starts from a worktree into which the daemon merged the done task's
+branch (``git_workflow.task_spec``'s ``update_from``, merged by
+``workspace.console.prepare``), so the later task builds on the earlier
+one's change before it delivers: serialised on purpose, always a merge,
+never a rebase (the Mergify and agent-PR studies: detect early, serialise).
+What the daemon did is ``record_updates``: a merge with its source and merge
+commits, or a conflict with its files and nothing written, as the System's
+``integration`` event (``payload["branch_update"]``), once per source commit.
 
 Only when every daemon announces the subject, and in the background: the
 check never fails, delays or changes the delivery. The same conflict (the
@@ -46,6 +54,9 @@ _GONE = ("discarded", "cancelled")
 # A check running in the background, removed by its own done callback.
 _TASKS: set[asyncio.Task] = set()
 _QUIET = {name: False for name in task_events.FLAG_NAMES} | {"verdict": None}
+# What the daemon did with an ``update_from`` branch that is worth a note.
+UPDATED = ("merged", "resolved")
+_KEPT = ("branch", "state", "source", "parent", "commit", "files", "resolved")
 
 
 def schedule(
@@ -111,6 +122,85 @@ async def check(
     except Exception as exc:  # noqa: BLE001 - An observation that failed is only logged.
         logger.warning("Branch overlap check failed for task %s: %s", item_id, exc)
         return []
+
+
+def update_text(entry: dict[str, Any]) -> str:
+    """The note on a task about an overlapping branch merged into it, or not."""
+    branch, source = entry.get("branch"), str(entry.get("source") or "")[:12]
+    if entry.get("state") in UPDATED:
+        how = ""
+        if entry.get("state") == "resolved":
+            methods = sorted(
+                {
+                    str(r.get("method"))
+                    for r in entry.get("resolved") or []
+                    if isinstance(r, dict)
+                }
+            )
+            how = f", its conflict resolved by rule ({', '.join(methods)})"
+        return (
+            f"{board.OVERLAP_PREFIX}merged {branch} (at {source}) into this task's "
+            f"branch before this attempt, as {str(entry.get('commit') or '')[:12]}"
+            f"{how}: the done task it overlapped, so this task builds on its change "
+            "before it delivers. A merge, never a rebase; observed by the daemon."
+        )
+    return (
+        f"{board.OVERLAP_PREFIX}merging {branch} (at {source}) into this task's "
+        f"branch before this attempt conflicted in "
+        f"{_files(list(entry.get('files') or []))}; the merge was aborted and "
+        "nothing was written. The sprint's integration will meet the conflict."
+    )
+
+
+def _update_seen(session: Session, task_id: int, entry: dict[str, Any]) -> bool:
+    for event in task_events.for_task(session, task_id):
+        seen = (event.payload or {}).get("branch_update")
+        if (
+            isinstance(seen, dict)
+            and seen.get("branch") == entry.get("branch")
+            and seen.get("source") == entry.get("source")
+            and seen.get("state") == entry.get("state")
+        ):
+            return True
+    return False
+
+
+def record_updates(engine: Any, item_id: int | None, prepared: Any) -> list[str]:
+    """Write what the daemon did with the task's ``update_from`` branches; the
+    branches written about. Never raises: an observation that failed is logged."""
+    entries = prepared.get("updated") if isinstance(prepared, dict) else None
+    if item_id is None or engine is None or not isinstance(entries, list):
+        return []
+    written: list[str] = []
+    try:
+        with Session(engine) as session:
+            item = session.get(BacklogItem, item_id)
+            for entry in entries:
+                if item is None or not isinstance(entry, dict):
+                    continue
+                if entry.get("state") not in (*UPDATED, "conflict"):
+                    continue
+                kept = {k: entry[k] for k in _KEPT if k in entry}
+                if _update_seen(session, item_id, kept):
+                    continue
+                task_events.record(
+                    session,
+                    item,
+                    "integration",
+                    task_events.SYSTEM,
+                    text=update_text(entry),
+                    payload={
+                        "branch_update": kept
+                        | {"observed": True, "subject": "workspace.console.prepare"}
+                    },
+                    flags=_QUIET,
+                )
+                written.append(str(entry.get("branch")))
+            session.commit()
+    except Exception as exc:  # noqa: BLE001 - Never fails the attempt.
+        logger.warning("Branch update not recorded for task %s: %s", item_id, exc)
+        return []
+    return written
 
 
 def _files(files: list[str]) -> str:

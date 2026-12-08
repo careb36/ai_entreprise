@@ -16,6 +16,18 @@ with git's words. With a git older than 2.38 every branch is
 ``unverifiable``, with the reason: nothing was checked.
 
 Only ``fabrique/task-<id>`` branches, at most ``MAX_OTHERS`` others.
+
+``update_from`` acts on what was observed (point 1): when a task's worktree
+is prepared for its next attempt (``console_run.prepare``), the branches of
+the done tasks it was seen to conflict with are merged into it on purpose,
+so it builds on their change before it delivers. Always a merge, never a
+rebase. A conflict ``merge-tree`` saw comes back at that merge unless a side
+changed since, so the deterministic resolvers try it first
+(``git_auto_resolve``: identical sides, changelog fragments, JSON keys such
+as the i18n catalogues), with the same checks as at the integration. A merge
+neither can make is aborted, nothing is written, and the conflicted files are
+reported, never raised: the attempt runs as before and the sprint's
+integration meets the conflict (its DevOps resolver, then a person).
 """
 
 import asyncio
@@ -23,7 +35,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from git_workspace import GitError, _out, run_git
+import git_auto_resolve
+from git_workspace import GitError, _out, merge_one, merge_state, run_git
 
 _TASK_BRANCH = re.compile(r"^fabrique/task-\d{1,12}$")
 _VERSION = re.compile(r"(\d+)\.(\d+)")
@@ -100,6 +113,46 @@ def overlap(workspace_root: str, branch: str, others: List[Any]) -> Dict[str, An
             continue
         reply["results"].append({"branch": other, "commit": theirs, **_compare(folder, mine, theirs)})
     return reply
+
+
+def update_from(root: Path, worktree: Path, branches: Any) -> List[Dict[str, Any]]:
+    """Merge each of *branches* into *worktree*, what git observed for each.
+
+    ``merged`` (with the source commit, the parent and the merge commit),
+    ``resolved`` (the same, a conflict resolved by rule, with each file's
+    method), ``already`` (in ``HEAD``), ``missing``, ``refused`` (not a task
+    branch) or ``conflict`` (aborted, with the conflicted files; ``HEAD``
+    unchanged).
+    """
+    named = list(dict.fromkeys(b for b in branches if isinstance(b, str)))[:MAX_OTHERS] if isinstance(branches, list) else []
+    observed: List[Dict[str, Any]] = []
+    for ref in named:
+        state = merge_state(root, worktree, ref) if _TASK_BRANCH.match(ref) else "skip"
+        if state != "todo":
+            observed.append({"branch": ref, "state": "refused" if state == "skip" else state})
+            continue
+        source = _commit(root, ref)
+        parent = _out(["rev-parse", "HEAD"], worktree)
+        result = merge_one(worktree, ref, f"Merge {ref} (an overlapping task's branch, before this task delivers)")
+        if result.returncode == 0:
+            observed.append({"branch": ref, "state": "merged", "source": source, "parent": parent,
+                             "commit": _out(["rev-parse", "HEAD"], worktree)})
+            continue
+        listed = run_git(["diff", "--name-only", "-z", "--diff-filter=U"], worktree, check=False).stdout
+        branch = _out(["rev-parse", "--abbrev-ref", "HEAD"], worktree)
+        how = git_auto_resolve.resolve_merge(worktree, ref, branch) if listed else None
+        if how:
+            observed.append({"branch": ref, "state": "resolved", "source": source, "parent": parent,
+                             "commit": _out(["rev-parse", "HEAD"], worktree), "resolved": how})
+            continue
+        run_git(["merge", "--abort"], worktree, check=False)
+        observed.append({
+            "branch": ref, "state": "conflict", "source": source, "parent": parent,
+            "files": sorted(f for f in listed.split("\0") if f)[:MAX_FILES],
+            "head_unchanged": _out(["rev-parse", "HEAD"], worktree) == parent,
+            "message": ((result.stderr or "") + (result.stdout or "")).strip()[-500:],
+        })
+    return observed
 
 
 async def handle_overlap(nc, msg, reply, request_body) -> None:

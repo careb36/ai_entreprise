@@ -600,6 +600,9 @@
       "test_branch_overlap.py": [
         "loop"
       ],
+      "test_branch_update.py": [
+        "loop"
+      ],
       "test_brief_mail.py": [
         "management"
       ],
@@ -1104,6 +1107,9 @@
       ],
       "test_memory_tenancy.py": [
         "models"
+      ],
+      "test_merged_tree_checks.py": [
+        "release"
       ],
       "test_metric_matches.py": [
         "evidence",

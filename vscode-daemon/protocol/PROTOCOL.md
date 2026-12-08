@@ -212,7 +212,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.signatures` | request | `signatures.py` | `workspace_root`, `wanted` (`path`, `names`) | `files` (per file `status`, `sha256`, per name `found` / `unknown` / `missing`) |
 | `workspace.related` | request | `code_graph.py`, `code_lookup.py`, `project_facts.py`, `manifest_deps.py` | `workspace_root`, `seeds`, `hops`?, `max_files`?, `lookup`? (§5.7, §5.10) | `files` (`path`, `sha256`, `hop`, `seed`, `uses`, `used_by`), `partial`, `seeds_matched`, `seeds_unmatched`; with `lookup`, `lookup` (§5.7, §5.10) |
 | `workspace.graph` | request | `code_graph.py` | `workspace_root`, `known` (path to sha256), `max_files`? | `files` (`path`, `sha256`, `status`, `defs`, `refs`, `truncated`) for the files whose sha256 the backend does not hold, `unchanged`, `removed`, `more`, `partial` |
-| `workspace.console.prepare` | request | `console_run.py` | `workspace_root`, `git`, `private_git`? (§5.1.5) | `ok`, `worktree`, `branch`, `head`, `guard`, `private_git`, … |
+| `workspace.console.prepare` | request | `console_run.py`, `git_overlap.py` | `workspace_root`, `git` (with `update_from`?, §5.13), `private_git`? (§5.1.5) | `ok`, `worktree`, `branch`, `head`, `updated`, `guard`, `private_git`, … |
 | `workspace.console.collect` | request | `console_run.py` | `workspace_root`, `head`, `guard` | `ok`, `files`, `refused`, `restored`, … |
 | `workspace.sandbox.image` | request | `stack_image.py` | `workspace_root` | `image` (the tag, or `null` with `error`), `toolchains`, `dockerfile_sha256`, `built`, `build_ms` (§5.1.3) |
 | `workspace.sandbox.reset` | request | `sandbox_cache.py` | `workspace_root`, `scope`? | `volume`, `volume_reset`, `quarantine_cleared`, `environment_reset` (§5.1.2), … |
@@ -231,7 +231,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.git.reviews` | request | `platform_reviews.py` | `workspace_root`, `url`, `provider`, `forge_policy`? (§5.3) | `ok`, `url`, `comments`, `truncated` |
 | `workspace.git.read_at` | request | `git_read_at.py` | `workspace_root`, `base`?, `commit`?, `paths`?, `folders`?, `list`?, `worktree`? | `ok`, `commit`, `worktree`?, `base`, `files` (per path `status` and `content_b64`), `folders` (every file under each, sorted), `tree`?, `sandbox_required` (§5.5) |
 | `workspace.app.check` | request | `app_run.py`, `browser_probe.py`, `security_probe.py`, `run_logs.py` | `workspace_root`, `start_command`, `port`, `probe_path`?, `e2e_command`?, `sandbox`?, `browser_probe`?, `security_probe`?, `full_log`? | `listening`, probes, the e2e run, `browser_probe`?, `security_probe`?, `full_log`?, or `error` |
-| `workspace.git.integrate` | request | `sprint_integration.py`, `git_auto_resolve.py` | `workspace_root`, `branch`, `merge`, `depends_on`? (§5.13), `forge_policy`? (§5.3) | `ok`, the integration branch and its merges, `conflict` (the first) and `conflicts`, `skipped`, `resolved` (§5.13), `forge_policy`, `remote_contacted` |
+| `workspace.git.integrate` | request | `sprint_integration.py`, `git_auto_resolve.py` | `workspace_root`, `branch`, `merge`, `depends_on`? (§5.13), `ancestry`? (§5.13), `forge_policy`? (§5.3) | `ok`, the integration branch and its merges, `conflict` (the first) and `conflicts`, `skipped`, `resolved`, `changed_files`, `ancestry` (§5.13), `forge_policy`, `remote_contacted` |
 | `workspace.deliver` | JetStream, consumed | `daemon.py` | — | A delivery queued while the daemon was offline: `job_id`, `workspace_root`, `files`, `git`? |
 | `workspace.delivered` | JetStream, published | `daemon.py` | — | The `workspace.generate` reply with `job_id`, `company_id`, `sprint_id`, `item_id`, `host` |
 | `glassroom.*` | published | `daemon.py` | — | A status line on `glassroom.<sprint_id>` |
@@ -782,6 +782,26 @@ with `path` and `method`) and the merge's entry in `merged` carries
 `resolved`. A daemon from before this ignores `depends_on`, stops at the
 first conflict and sends neither list; the backend reads `conflict` alone
 then.
+
+The reply also carries `changed_files`, the files the sprint branch changed
+against its base (`git diff --name-only`, at most 5000, with
+`changed_files_truncated`), on which the backend judges the merged tree's
+type check and lint (point 4). The request may name `ancestry`, the commits
+of the sprint's committed conflict resolutions; the reply answers each at the
+integrated commit: `in_history` (`git merge-base --is-ancestor`), `reverted`
+(a later commit's message says "This reverts commit <sha>", as `git revert`
+writes it; `reverted_by`), `not_in_history`, or `absent` (no such object;
+nothing guessed). A daemon from before this sends neither; the backend then
+runs no type check or lint on the merged tree and says why.
+
+`workspace.console.prepare`'s `git` may carry `update_from`: the branches of
+done tasks this task was observed to conflict with (point 1). After `merge`,
+each is merged into the task's worktree (a merge, never a rebase); a conflict
+is resolved by the rules above when every file resolves, else aborted with
+`HEAD` unchanged. `updated` reports each: `merged` or `resolved` (`source`,
+`parent`, `commit`; `resolved` with each file's method), `already`,
+`missing`, `refused` (not a task branch) or `conflict` (`files`,
+`head_unchanged`). An older daemon ignores the field and sends no `updated`.
 
 ## 6. Conformance fixtures
 

@@ -4580,6 +4580,7 @@
     "status": {
       "tests_passed": "tests passed",
       "tests_failed": "tests failed",
+      "checks_failed": "type check or lint failed",
       "untested": "not tested",
       "conflict": "conflict",
       "incomplete": "incomplete",
@@ -5589,6 +5590,20 @@
       "failed": "call failed",
       "checks_failed": "checks failed",
       "needs_person": "a person decides"
+    },
+    "mergedChecks": "Checks on the merged tree (integration #{{id}}), observed by the platform",
+    "mergedChecksPending": "No integration has run on the merged tree since: nothing checked yet.",
+    "check": {
+      "tests": "tests",
+      "typecheck": "type check",
+      "lint": "lint",
+      "check": "required check",
+      "install": "install"
+    },
+    "checkOutcome": {
+      "pass": "passed",
+      "refuted": "failed, a person decides",
+      "unverifiable": "could not run"
     }
   },
   "conflictMetrics": {
@@ -5605,8 +5620,8 @@
     "held": "Agent resolutions held",
     "heldHint": "{{held}} held, {{kept}} kept, {{awaiting}} awaiting the next integration",
     "reverted": "Agent resolutions reverted",
-    "unmeasured": "not measured",
-    "unmeasuredHint": "Whether a resolution commit stayed in later integrations is not recorded."
+    "revertedHint": "{{reverted}} reverted or gone from the branch, {{inHistory}} still in its history, {{unobserved}} not observed yet",
+    "unmeasured": "not measured"
   },
   "shell": {
     "search": "Search or jump to…",

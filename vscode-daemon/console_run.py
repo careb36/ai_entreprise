@@ -9,8 +9,9 @@ delivery commits in) and the run goes through ``workspace.execute`` with the
 company's sandbox and command policy, so this module only prepares and reads.
 
 - ``workspace.console.prepare`` ``{workspace_root, git}``: the task's worktree,
-  made like a delivery's (the prerequisites' branches merged), put back at its
-  ``HEAD``; the answer carries ``head`` and a ``guard``: the sha256 of the
+  made like a delivery's (the prerequisites' branches merged, then the
+  ``update_from`` branches of done tasks it overlaps, ``git_overlap``, each
+  reported in ``updated``), put back at its ``HEAD``; the answer carries ``head`` and a ``guard``: the sha256 of the
   repository's metadata a hook or a config could hide in (``config``,
   ``hooks``, ``info``, of the common git dir and of the worktree's own), as
   they were before the run.
@@ -63,6 +64,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 import forge_gate
+import git_overlap
 import git_workspace
 import project_lock
 import workspace_read
@@ -238,6 +240,8 @@ def prepare(workspace_root: str, data: Dict[str, Any], resolve=None) -> Dict[str
                 restore_pointer(worktree, admin)
             _put_back(worktree, admin, "HEAD")
             merged = git_workspace.merge_branches(root, worktree, [str(b) for b in spec.get("merge") or []])
+            # Done tasks it was seen to conflict with, merged on purpose (#781 point 1).
+            updated = git_overlap.update_from(root, worktree, spec.get("update_from") or [])
             head = git(worktree, admin, ["rev-parse", "HEAD"]).stdout.strip()
             _put_back(worktree, admin, head)
             taken = guard(worktree, admin)
@@ -247,7 +251,7 @@ def prepare(workspace_root: str, data: Dict[str, Any], resolve=None) -> Dict[str
                 private_repository(worktree, branch, head)
             return {
                 "ok": True, "repository": str(root), "worktree": str(worktree), "branch": branch,
-                "head": head, "merged": merged, "guard": taken,
+                "head": head, "merged": merged, "updated": updated, "guard": taken,
                 "pointer_restored": restored, "private_git": private, **started,
             }
     except (OSError, git_workspace.GitError) as exc:

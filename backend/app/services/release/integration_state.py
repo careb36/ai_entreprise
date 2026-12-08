@@ -30,7 +30,7 @@ from sqlmodel import Session, select
 
 INTEGRATING = ("running", "pending")
 INTEGRATED = ("tests_passed", "untested")
-FAILED = ("tests_failed", "conflict", "incomplete", "error")
+FAILED = ("tests_failed", "checks_failed", "conflict", "incomplete", "error")
 STATES = ("none", "integrating", "integrated", "failed")
 
 

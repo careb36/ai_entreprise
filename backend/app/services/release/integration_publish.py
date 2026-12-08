@@ -33,6 +33,7 @@ from sqlmodel import Session
 
 from services.evidence.review_changes import run_changes, workspace_file
 from services.platform.agent_service import AgentService
+from services.release import integration_checks
 from services.release.git_publish import (
     MAX_BODY_CHARS,
     MAX_TITLE_CHARS,
@@ -149,6 +150,15 @@ def _integration_lines(row: SprintIntegration) -> list[str]:
         lines.append(
             f"**Test suite on the integrated branch:** not run ({_cell(test_run.get('reason') or 'no test run')})"
         )
+    # The type check and the lint on the merged tree, each observed (#781).
+    for check in integration_checks.summary(test_run):
+        if check["check"] in ("lint", "typecheck"):
+            lines.append(
+                f"**{_cell(check['check'])} on the integrated branch:** "
+                f"{_cell(check['outcome'])}: {_cell(check['observation'])[:300]}"
+            )
+    if integration_checks.note(test_run):
+        lines.append(f"Type check and lint: {_cell(integration_checks.note(test_run))}")
     return lines
 
 
