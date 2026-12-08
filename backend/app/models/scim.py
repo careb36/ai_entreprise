@@ -11,6 +11,11 @@
   the resource's write counter, when SCIM took the membership away and the
   tombstone a DELETE leaves. Whether the person is active is not stored
   here: it is observed from the company's membership.
+- ``ScimGroup`` and ``ScimGroupMember`` — a group the provider pushed and
+  who it says is in it (both the provider's claims, kept as it said them).
+  They change teams only through the group mapping
+  (``services/platform/scim_group_sync.py``); a group never makes anyone a
+  member of the company.
 """
 
 from datetime import UTC, datetime
@@ -76,3 +81,34 @@ class ScimUser(SQLModel, table=True):
     deleted_at: datetime | None = None
     created_at: datetime | None = Field(default_factory=_utcnow)
     updated_at: datetime | None = Field(default_factory=_utcnow)
+
+
+class ScimGroup(SQLModel, table=True):
+    __tablename__ = "scim_groups"
+    __table_args__ = (UniqueConstraint("connection_id", "display_name"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    connection_id: int = Field(
+        foreign_key="sso_connections.id", ondelete="CASCADE", index=True
+    )
+    scim_id: str = Field(unique=True, index=True)  # uuid4 hex
+    display_name: str  # the provider's claim, at most 256 characters
+    external_id: str | None = None  # the provider's claim
+    version: int = 1  # every SCIM write moves it, by a conditional update
+    created_at: datetime | None = Field(default_factory=_utcnow)
+    updated_at: datetime | None = Field(default_factory=_utcnow)
+
+
+class ScimGroupMember(SQLModel, table=True):
+    __tablename__ = "scim_group_members"
+    __table_args__ = (UniqueConstraint("group_id", "user_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    connection_id: int = Field(
+        foreign_key="sso_connections.id", ondelete="CASCADE", index=True
+    )
+    group_id: int = Field(foreign_key="scim_groups.id", ondelete="CASCADE", index=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    added_at: datetime | None = Field(default_factory=_utcnow)

@@ -9,7 +9,7 @@ knows nothing of tasks, runs or a company's decisions.
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
 - **Interface:** `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_proposals`, `company_standards_setting`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_marks`, `scim_protocol`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
 - **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`, `directory_client` (Microsoft Graph and the Google Directory API, fixed hosts, for the directory group sync; issue #716). `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
@@ -182,6 +182,21 @@ sprint closes once.
   token issue and revocation take `locks.SCIM_TOKEN`; a resource write takes
   `locks.SCIM_USER` and is a conditional update on its version (412 on a
   lost race). Design and threat model: [`scim.md`](../design/scim.md).
+- **SCIM Groups and discovery** (`scim_groups.py`, `scim_group_sync.py`,
+  `scim_group_protocol.py`, `scim_schemas.py`; router `scim_groups.py`;
+  issue #717): a pushed Group is the provider's claim (`scim_groups`,
+  `scim_group_members`, migration `0074`). Its members are resolved only
+  among the connection's live SCIM Users (never break-glass; anything else
+  refuses the request), at most 1000 groups per connection and 5000 members
+  per group. It reaches teams only through the group mapping:
+  `scim_group_sync` evaluates the people whose groups changed, when the
+  group's value is mapped, through `sso_group_sync.evaluate_for` and
+  `record` (cap, SSO-managed teams only, exclusions and manual exceptions
+  kept), with `source = scim` and `scim-token:<id>` as the actor. A team is
+  emptied of someone only when every value mapped to it is a pushed group's
+  (`group_not_pushed`); a DELETE forgets the group and removes nobody. A
+  write takes `locks.SCIM_GROUP`, then each person's `locks.SSO_GROUPS` in
+  account order. `Schemas` and `ResourceTypes` describe only what is read.
 - **Teams** (`teams.py`): `effective_role` is pure. Every membership change
   opens or closes a history period. Design:
   [`TEAMS_AND_USAGE.md`](../archive/design/TEAMS_AND_USAGE.md).

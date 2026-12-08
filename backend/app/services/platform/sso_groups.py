@@ -74,6 +74,9 @@ GROUPS_DISABLED = "groups_disabled"
 # directory (its 404), or a newer observation was applied after the read.
 NOT_IN_DIRECTORY = "not_in_directory"
 STALE_READ = "stale_read"
+# SCIM Groups' own (issue #717): a team mapped from a value no pushed group
+# carries is not emptied by what the pushed groups say (absent, not empty).
+GROUP_NOT_PUSHED = "group_not_pushed"
 # What makes an evaluation worth an audit row beyond a change (R13).
 AUDITED_SKIPS = frozenset({STALE_TOKEN, ROLE_ABOVE_CAP, EXCLUDED})
 AUDITED_STATES = frozenset({OVERAGE, MALFORMED})
@@ -97,6 +100,19 @@ def compares_lower(preset: str, claim: str) -> bool:
     """Entra group ids (GUIDs) and Google group addresses (#716) are compared
     lower-cased; anything else exactly (R17)."""
     return (preset == "entra" and claim == DEFAULT_CLAIM) or preset == "google"
+
+
+def scim_group_value(
+    preset: str, claim: str, display_name: str, external_id: str | None
+) -> str:
+    """The value a SCIM Group is matched by against the mapping (issue #717):
+    for Entra group ids and Google group addresses, the group's
+    ``externalId`` (Entra's default mapping sends the group's object id
+    there), lower-cased; otherwise its ``displayName``, exactly, as Okta's
+    ``groups`` claim names a group."""
+    if compares_lower(preset, claim):
+        return (external_id or display_name).lower()
+    return display_name
 
 
 def proposed_claim(preset: str) -> str:
@@ -282,13 +298,17 @@ def evaluate(
     is_member: bool = True,
     is_stale: bool = False,
     enabled: bool = True,
+    known: frozenset[str] | None = None,
 ) -> Outcome:
     """What the mapping does with *reading* (R4–R11); pure.
 
     *mappings* are the connection's active pairs (a pending approval is not
     one); *teams* the teams they name; *current* the person's teams;
     *excluded* and *exceptions* the teams where an exclusion or a manual
-    exception of theirs is in force.
+    exception of theirs is in force. *known*, for SCIM Groups, is the values
+    of every group the provider pushed: a team with a mapped value outside it
+    gets nobody removed (``group_not_pushed``), since that group's members
+    were never said.
     """
     out = Outcome()
     mapped: dict[int, set[str]] = {}
@@ -330,7 +350,9 @@ def evaluate(
                 out.add.append(team_id)
                 out.because[team_id] = hits
         elif not hits and team_id in current:
-            if team_id in exceptions:
+            if known is not None and not mapped[team_id] <= known:
+                out.skipped.append({"team_id": team_id, "reason": GROUP_NOT_PUSHED})
+            elif team_id in exceptions:
                 out.skipped.append({"team_id": team_id, "reason": MANUAL_EXCEPTION})
             else:
                 out.remove.append(team_id)
