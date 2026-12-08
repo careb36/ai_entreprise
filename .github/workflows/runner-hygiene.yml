@@ -16,9 +16,9 @@
 
 name: Runner Hygiene
 
+# Manual only since the self-hosted runners were retired (2026-12-07): a
+# GitHub-hosted runner is a fresh machine per job, with no disk to bound.
 on:
-  schedule:
-    - cron: "23 5 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   hygiene:
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Report the disk before
