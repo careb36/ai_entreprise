@@ -150,7 +150,13 @@ in `backend/tests/test_check_frontend_architecture.py`).
   under the header, why it waits, from the backend's reading of its record
   (`observed.hold`). The notes written are the Review inbox's
   (`lib/sendBack.ts`), so the backend reads both alike. A frozen task offers
-  no action: the operator releases it.
+  no action: the operator releases it. Under the evidence, the Workflow panel
+  (`components/TaskWorkflow.tsx`, `services/workflows.ts`; issue #829,
+  [`WORKFLOWS.md`](../WORKFLOWS.md) slice 1) shows, when opened, the
+  workflow that applies (the built-in while nothing is configured), each
+  step's state with its runs, Verification and events, the budgets and the
+  terminal guard's reasons, every one the backend's; what a step produces
+  keeps claims dashed apart from observations.
 - **A run's evidence:** `pages/EvidenceDetail.tsx` and `pages/evidenceDetail/`.
   The verdict first and large, with the checks it rests on counted; then the
   claim (dashed, `ClaimList`: text, paths as code, rows, never raw JSON; each

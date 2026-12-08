@@ -13,6 +13,8 @@ vi.mock('../components/TaskRelations', () => ({ TaskRelations: () => <div data-t
 vi.mock('../components/CostSummary', () => ({ TaskCostCard: () => <div data-testid="aside-cost" /> }))
 vi.mock('../components/RunSecretsPanel', () => ({ RunSecretsPanel: () => <div data-testid="aside-run-secrets" /> }))
 vi.mock('../components/TaskEventLog', () => ({ TaskEventLog: () => <div data-testid="aside-event-log" /> }))
+// The workflow panel keeps its own tests (components/TaskWorkflow.test.tsx).
+vi.mock('../components/TaskWorkflow', () => ({ TaskWorkflow: () => <div data-testid="main-workflow" /> }))
 vi.mock('../services/cost', async importOriginal => ({
   ...(await importOriginal<typeof import('../services/cost')>()),
   useTaskCost: vi.fn(() => ({ data: undefined })),
@@ -72,6 +74,8 @@ describe('REQ-2.1: the task page puts its secondary panels beside the main colum
     const main = screen.getByRole('main')
     expect(within(main).getByRole('region', { name: 'Evidence' })).toBeInTheDocument()
     expect(within(main).getByRole('region', { name: 'Comments' })).toBeInTheDocument()
+    // The workflow sits under the evidence it reads (docs/WORKFLOWS.md, slice 1).
+    expect(within(main).getByTestId('main-workflow')).toBeInTheDocument()
     // One conversation: the board's comments join it instead of a Timeline that repeated it.
     expect(within(main).queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
 

@@ -1857,8 +1857,14 @@
       "test_work_control.py": [
         "release"
       ],
+      "test_workflow_definitions.py": [
+        "contracts"
+      ],
       "test_workflow_pinning.py": [
         "repo"
+      ],
+      "test_workflow_view.py": [
+        "loop"
       ],
       "test_workspace_delete_delivery.py": [
         "workspace"

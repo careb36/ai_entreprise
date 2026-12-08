@@ -97,6 +97,7 @@ from routers.teams import router as teams_router
 from routers.usage import router as usage_router
 from routers.webhooks import router as webhooks_router
 from routers.wiki import router as wiki_router
+from routers.workflows import router as workflows_router
 from routers.workspace import router as workspace_router
 from security import cors_allows_credentials, get_cors_origins, setup_security
 from services.integrations import (
@@ -230,6 +231,7 @@ app.include_router(task_views_router)
 app.include_router(notifications_router)
 app.include_router(sprint_progress_router)
 app.include_router(task_relations_router)
+app.include_router(workflows_router)
 app.include_router(wiki_router)
 app.include_router(procedures_router)
 app.include_router(reviews_router)
