@@ -61,7 +61,7 @@ jobs:
       contents: read
       actions: write   # upload-artifact
       issues: write    # the nightly regression issue
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       # Same reasons as the e2e: the venv is shared between steps, and Poetry
@@ -188,7 +188,7 @@ jobs:
       contents: read
       actions: write   # upload-artifact
       issues: write    # the nightly regression issue
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     # Bounds the wall-clock of the whole run; BENCH_TIMEOUT bounds each sprint.
     timeout-minutes: 120
     env:
@@ -374,7 +374,7 @@ jobs:
     permissions:
       contents: read
       actions: read    # download-artifact for tonight's card
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       regressed: ${{ steps.watch.outputs.regressed }}
@@ -452,7 +452,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}

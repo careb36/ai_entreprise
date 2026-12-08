@@ -32,7 +32,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     # Un cuelgue de red en `poetry install` dejó este job 40 minutos parado sin
     # que nadie se enterara (el default son 6 horas). El job entero tarda ~5
     # minutos, así que cortar a los 20 convierte un cuelgue en un fallo visible.
