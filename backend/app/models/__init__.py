@@ -39,7 +39,7 @@ from .company import (
     User,
 )
 from .company_standards import CompanyStandardException, CompanyStandardSet
-from .documentation import DocumentationPack
+from .documentation import DocumentationLogo, DocumentationPack
 from .event import TaskEvent
 from .finding import Finding
 from .github import GitHubRepoBinding
@@ -120,6 +120,7 @@ __all__ = [
     "CompanyStandardException",
     "CompanyStandardSet",
     "CompanyWebhook",
+    "DocumentationLogo",
     "DocumentationPack",
     "Finding",
     "GitHubRepoBinding",

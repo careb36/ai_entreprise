@@ -726,7 +726,7 @@ domain are done too (#692: approval before work, backlog churn, iterations on
 time, usage against the quota, sprint teams). The stakeholder register from members, teams and
 approvals plus a person's external list is done too (`stakeholder_register.md`,
 #691). After that: DOCX/PDF export and organisation templates (phase 4, with a signed
-manifest of the pack; the manifest, the export and templates without a logo
+manifest of the pack; the manifest, the export and templates with their logo
 are built, see Phase 4 below), the COBIT governance matrix (phase 5; the ITIL transition set is done,
 `transition.md`, #696), and bench grading of packs against person-written expectations.
 The C4 code level from the stored code graph is built (issue #693, under
@@ -737,7 +737,8 @@ The C4 code level from the stored code graph is built (issue #693, under
 
 Issue #694. The first slice built the manifest; the second builds the DOCX and
 PDF export on the dependency decision below; the third builds organisation
-templates, without the logo (see "Organisation templates" below).
+templates; the fourth adds the logo and the template form (see "Organisation
+templates" below).
 
 ### The signed manifest (built)
 
@@ -941,7 +942,7 @@ their Mermaid source, or drawn from their data in a later step. The export is
 built from the stored pack, so it carries the same citations, claims marks and
 person sections; its bytes' sha256 enters the manifest.
 
-### Organisation templates (built, without the logo)
+### Organisation templates (built)
 
 A template lets an organisation make a pack look like its own documents. It
 changes presentation, never content.
@@ -958,8 +959,46 @@ that follows:
   configuration revisions are (`services/loop/agent_config_history.py`): no
   migration, and a version cannot be edited afterwards. A row whose digest
   does not match its template is not used.
-- **No logo yet.** Re-encoding an uploaded image needs Pillow, which is still
-  a licence exception pending the owner's decision; a logo is a later slice.
+- **The logo** (`project_docs/doc_logo.py`, `project_docs/logo_store.py`,
+  migration 0071). An Owner uploads a PNG or JPEG, base64 in JSON, to
+  `POST /v1/companies/{id}/documentation/template/logo`; Viewers read it back
+  at `GET .../template/logo/{sha256}`. The backend never keeps the uploaded
+  bytes. Following the OWASP File Upload Cheat Sheet it allowlists the
+  formats by decoding them (Pillow tries the PNG and JPEG decoders only; the
+  name and content type are never read, and SVG is never decoded), refuses
+  more than 1 MB or 4096 pixels a side before decoding any pixel (a
+  decompression-bomb warning is an error), and writes a fresh RGB PNG of at
+  most 800 x 400 pixels: first frame, EXIF orientation applied, flattened on
+  white, with no EXIF, ICC, text or animation chunk. The sha256 is the
+  backend's, over the re-encoded bytes. Each image is one
+  `documentation_logos` row per company and digest, never edited, and its
+  upload is a `documentation_logo_uploaded` audit row holding the digest.
+  This is a table, not the audit chain, so images stay out of the audit log
+  that every audit reader loads. A template names the logo in `logo` (a
+  sha256). Saving refuses a digest that is not a logo of the company, and a
+  template with no logo leaves the field out, so a version saved before
+  logos keeps its digest. The export hashes the stored bytes again before
+  drawing them (a 409 when they no longer match). It draws the logo first on
+  the cover, in a 60 x 20 mm box, with the organisation's name as its
+  alternative text (WCAG 2.1 technique H37 for a logo): Word's Alt Text in
+  the DOCX, and a tagged `Figure` with `Alt` in the PDF, as PDF/UA-1 asks.
+  The PDF's fetcher answers only the `data:` URL the renderer wrote for the
+  logo, with the bytes it was given, and still refuses every other URL. The
+  logo is drawn with `image-rendering: crisp-edges`, because WeasyPrint
+  otherwise writes `/Interpolate true`, which PDF/A forbids (ISO 19005-3,
+  6.2.8). veraPDF 1.30.4 passed the test pack with a logo for `3b` and `ua1`
+  when this was built (`test_verapdf_passes_the_pdf_with_a_logo`, skipped
+  where veraPDF is absent). The manifest adds `export.template.logo_sha256`,
+  hashed over the bytes drawn.
+  Pillow was accepted as a licence exception on 2026-11-20 and was already
+  installed with WeasyPrint; the upload answers 503 if it cannot load.
+- **The form.** The Documentation page has a Template panel. Every member
+  sees the version in force, its sha256 and the recent versions. An Owner
+  edits each field, uploads a logo, saves, or turns templates off, and the
+  backend's 422 is shown as it says. The DOCX and PDF downloads and their
+  manifests are pinned to the version the page shows
+  (`?template_version=`), so a manifest always signs the file downloaded
+  beside it.
 - **Fonts** are the DejaVu Sans and Serif families the image installs, so the
   PDF/A can embed them; another family needs its package in the image and a
   licence that allows embedding.
