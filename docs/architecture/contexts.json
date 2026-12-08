@@ -884,6 +884,9 @@
       "test_e2e_ports.py": [
         "repo"
       ],
+      "test_e2e_workdir.py": [
+        "repo"
+      ],
       "test_edit_blocks.py": [
         "evidence",
         "loop"
@@ -1250,6 +1253,9 @@
         "planning"
       ],
       "test_project_docs_language.py": [
+        "planning"
+      ],
+      "test_project_docs_logo.py": [
         "planning"
       ],
       "test_project_docs_manifest.py": [

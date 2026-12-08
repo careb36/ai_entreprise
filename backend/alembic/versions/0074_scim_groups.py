@@ -15,7 +15,7 @@ The revision id was chosen to be unique among open pull requests; it may be
 renumbered when it lands after another migration.
 
 Revision ID: 0074
-Revises: 0070
+Revises: 0071
 Create Date: 2026-12-08 12:00:00 UTC
 """
 
@@ -27,7 +27,7 @@ import sqlmodel
 from alembic import op
 
 revision = "0074"
-down_revision = "0070"
+down_revision = "0071"
 branch_labels = None
 depends_on = None
 
