@@ -198,12 +198,31 @@ Google mappings once enabled, encryption required).
 - The rate is per connection and per replica's cycle; a provider-wide quota
   shared by many companies on one app is the provider's to enforce.
 
-## Open questions
+## Decisions (2026-12-07)
 
-- Should the guard's threshold be an Owner setting, as Okta allows?
-- Certificate credentials for Entra (recommended by Microsoft over secrets)?
-- App roles through `appRoleAssignments` (needs `Application.Read.All` to
-  read the role values: a wider scope)?
+The three questions this document left open, decided under issue #684
+(`docs/archive/design/SSO.md`, decision 8). None changes code in that issue.
+
+- **The removal guard stays fixed** (`GUARD_RATIO` 20%, at least
+  `GUARD_MIN` removals), not an Owner setting. The guard protects the
+  company from a wrong answer of its own directory; the Owner who would
+  lower it is the one who releases a held run, so a setting adds no second
+  look, only a way to switch the look off. A held run already costs one
+  Owner action. (NIST SP 800-53 Rev. 5 AC-2(4) and SI-10: automated
+  account changes checked for plausibility before they apply; Okta's
+  safeguard default, as above.)
+- **Certificate credentials for Entra: yes, as the next slice** of the
+  sync, accepted beside client secrets, which stay supported. A
+  certificate (`private_key_jwt`, RFC 7523 §2.2) proves possession without
+  sending a shared secret, as Microsoft recommends for applications. Not
+  built yet: no customer has asked, and the secret path is encrypted at
+  rest and never returned. (OWASP ASVS 5.0 V13.3, service credentials;
+  RFC 7523.)
+- **App roles are not read.** `appRoleAssignments` needs
+  `Application.Read.All`, a tenant-wide read beyond the group read the
+  sync needs, and app roles would map to company roles, which no provider
+  sets here (T5 of `SSO.md`). Groups mapped to SSO-managed teams cover the
+  need. (NIST SP 800-53 Rev. 5 AC-6, least privilege; OWASP ASVS 5.0 V8.)
 
 ## What was taken, and from where
 

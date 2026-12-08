@@ -411,7 +411,12 @@ def test_a_region_of_a_crlf_file_keeps_its_line_endings(repo):
     worktree = _crlf_conflict(repo)
     # The regions git reports keep the file's CRLF endings.
     merge = ["merge", "--no-ff", "--no-commit", "fabrique/task-2"]
-    subprocess.run(["git", *merge], cwd=worktree, capture_output=True, check=False)
+    # With an identity: a GitHub-hosted runner has no global one, and git
+    # refuses the merge before it reaches the conflict.
+    ident = ["-c", "user.name=Ana", "-c", "user.email=ana@example.com"]
+    subprocess.run(
+        ["git", *ident, *merge], cwd=worktree, capture_output=True, check=False
+    )
     (region,) = git_resolve.regions_of(git_resolve._diff3(worktree, "page.py") or "")
     assert region["theirs"] == "wide = True\r\n"
     git(worktree, "merge", "--abort")

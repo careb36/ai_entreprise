@@ -45,6 +45,22 @@ const TAB_LABELS: Record<SprintTab, { key: string; defaultValue: string }> = {
   analytics: { key: 'sprint.tabs.analytics', defaultValue: 'Analytics' },
 }
 
+/**
+ * The named page width of each tab (issue #780, REQ-1; styles/index.css): the
+ * board and the Live view are workspaces and take the whole screen, the
+ * overview and the analytics are dashboards that grow up to 112rem, and the
+ * conversation and the board notes are read as text, so they keep a reading
+ * measure (WCAG 2.2, 1.4.8 Visual Presentation).
+ */
+const SPRINT_TAB_WIDTH: Record<SprintTab, 'page-container' | 'page-container-reading' | 'page-container-full'> = {
+  overview: 'page-container',
+  board: 'page-container-full',
+  live: 'page-container-full',
+  conversation: 'page-container-reading',
+  notes: 'page-container-reading',
+  analytics: 'page-container',
+}
+
 export function sprintPath(id: number | string, tab: SprintTab = 'overview') {
   return tab === 'overview' ? `/sprints/${id}` : `/sprints/${id}/${tab}`
 }
@@ -171,79 +187,77 @@ export const SprintWorkspace: React.FC = () => {
 
   const board = boardQuery.data
   const sprintName = board?.sprint.sprint_name || t('workspace.sprintLabel', { id: sprintId, defaultValue: 'Sprint #{{id}}' })
-  // The overview's own page-container caps it (REQ-3.2), so its shell is wide too.
-  const wide = tab === 'board' || tab === 'live' || tab === 'overview'
   const fill = tab === 'live'
 
   return (
-    // On the Live tab the page fills <main> and stops there: the feed and the
-    // side columns scroll inside it, never a page scroll around a feed scroll.
-    <div className={`bg-surface-950 px-4 pb-24 pt-4 text-fg lg:px-6 ${fill ? 'lg:flex lg:h-full lg:flex-col lg:pb-4' : ''}`}>
-      <div className={`mx-auto min-w-0 space-y-4 ${wide ? 'max-w-[1920px]' : 'max-w-6xl'} ${fill ? 'lg:flex lg:min-h-0 lg:w-full lg:flex-1 lg:flex-col' : ''}`}>
-        <PageHeader
-          breadcrumbs={[{ label: sprintsLabel, to: '/sprints' }, { label: sprintName }]}
-          title={<span className="block truncate">{sprintName}</span>}
-          meta={board?.sprint.status ? <SprintStatusBadge status={board.sprint.status} integrationState={board.sprint.integration_state} /> : undefined}
-          actions={board && <AutonomyControl companyId={board.sprint.company_id} canManage={canManage} />}
-        />
-        {board && board.sprint.company_id !== companyId && (
-          <div role="alert" className="alert-error items-center p-3">
-            {t('workspace.otherCompany', { defaultValue: 'This sprint belongs to another company. This view is read-only.' })}
-            {' '}
-            <Link to="/companies/select" className="underline">{t('workspace.selectCompany', { defaultValue: 'Select company' })}</Link>
-          </div>
-        )}
-        {boardQuery.isError && (
-          <div role="alert" className="alert-error items-center p-3">
-            {terminalMessage ?? t('workspace.refreshFailed', { defaultValue: 'Failed to refresh this sprint. Showing the last loaded view.' })}
-            {!noAccess && !notFound && (
-              <button type="button" className="btn-tool ml-auto" onClick={() => boardQuery.refetch()}>
-                <RefreshCw size={13} aria-hidden="true" />{t('common.retry', { defaultValue: 'Retry' })}
-              </button>
-            )}
-          </div>
-        )}
-        {board && <SprintTeamChips team={board.sprint.team} source={board.sprint.team_source} />}
-        {board && <SprintStatusBanner sprint={board.sprint} />}
-        {board?.sprint.status === 'planned' && <BaseBehindNotice companyId={board.sprint.company_id} canManage={canManage} />}
-        {board && <RunWindowBadge sprint={board.sprint} />}
-        <div className="flex flex-wrap items-end gap-2 border-b border-surface-700">
-          <SprintTabs sprintId={sprintId} selected={tab} />
-          {tab === 'board' && board && (
-            <div className="ml-auto pb-1">
-              <SprintControls sprint={board.sprint} />
-            </div>
+    // The tab picks one of the named page widths (issue #780, REQ-1); nothing
+    // here adds a max-w-* of its own. On the Live tab the page fills <main>
+    // and stops there: the feed and the side columns scroll inside it, never
+    // a page scroll around a feed scroll.
+    <div className={`${SPRINT_TAB_WIDTH[tab]} min-w-0 space-y-4 text-fg ${fill ? 'lg:flex lg:h-full lg:flex-col lg:pb-4' : ''}`}>
+      <PageHeader
+        breadcrumbs={[{ label: sprintsLabel, to: '/sprints' }, { label: sprintName }]}
+        title={<span className="block truncate">{sprintName}</span>}
+        meta={board?.sprint.status ? <SprintStatusBadge status={board.sprint.status} integrationState={board.sprint.integration_state} /> : undefined}
+        actions={board && <AutonomyControl companyId={board.sprint.company_id} canManage={canManage} />}
+      />
+      {board && board.sprint.company_id !== companyId && (
+        <div role="alert" className="alert-error items-center p-3">
+          {t('workspace.otherCompany', { defaultValue: 'This sprint belongs to another company. This view is read-only.' })}
+          {' '}
+          <Link to="/companies/select" className="underline">{t('workspace.selectCompany', { defaultValue: 'Select company' })}</Link>
+        </div>
+      )}
+      {boardQuery.isError && (
+        <div role="alert" className="alert-error items-center p-3">
+          {terminalMessage ?? t('workspace.refreshFailed', { defaultValue: 'Failed to refresh this sprint. Showing the last loaded view.' })}
+          {!noAccess && !notFound && (
+            <button type="button" className="btn-tool ml-auto" onClick={() => boardQuery.refetch()}>
+              <RefreshCw size={13} aria-hidden="true" />{t('common.retry', { defaultValue: 'Retry' })}
+            </button>
           )}
         </div>
-        <div id="sprint-panel" role="tabpanel" aria-labelledby={`sprint-tab-${tab}`} className={`min-w-0 ${fill ? 'lg:min-h-0 lg:flex-1' : ''}`}>
-          {!board ? (
-            <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="space-y-2">
-              {[0, 1, 2].map(index => <div key={index} className="skeleton h-14 rounded-xl motion-reduce:animate-none" />)}
-            </div>
-          ) : tab === 'board' ? (
-            <BoardPanel sprintId={sprintId} companyId={board?.sprint.company_id ?? null} />
-          ) : tab === 'live' ? (
-            <LivePanel sprintId={sprintId} />
-          ) : tab === 'conversation' ? (
-            <Conversation companyId={board.sprint.company_id} sprintId={sprintId} live={board.sprint.status === 'active'} />
-          ) : tab === 'notes' ? (
-            <BoardNotes sprintId={sprintId} canManage={canManage && board.sprint.company_id === companyId}
-              live={board.sprint.status === 'active'} />
-          ) : tab === 'analytics' ? (
-            <AnalyticsDashboard sprintId={sprintId} />
-          ) : (
-            <div className="space-y-4">
-              <SprintOverview sprintId={sprintId} />
-              <SprintEventLog sprintId={sprintId} />
-              <SprintProgress sprintId={sprintId} live={board.sprint.status === 'active'}
-                specificationId={board.sprint.specification_id} />
-              <SprintIntegration sprintId={sprintId} companyId={board.sprint.company_id}
-                canReview={canManage && board.sprint.company_id === companyId}
-                canConfigure={role === 'Owner' && board.sprint.company_id === companyId} />
-              <SprintRelations sprintId={sprintId} />
-            </div>
-          )}
-        </div>
+      )}
+      {board && <SprintTeamChips team={board.sprint.team} source={board.sprint.team_source} />}
+      {board && <SprintStatusBanner sprint={board.sprint} />}
+      {board?.sprint.status === 'planned' && <BaseBehindNotice companyId={board.sprint.company_id} canManage={canManage} />}
+      {board && <RunWindowBadge sprint={board.sprint} />}
+      <div className="flex flex-wrap items-end gap-2 border-b border-surface-700">
+        <SprintTabs sprintId={sprintId} selected={tab} />
+        {tab === 'board' && board && (
+          <div className="ml-auto pb-1">
+            <SprintControls sprint={board.sprint} />
+          </div>
+        )}
+      </div>
+      <div id="sprint-panel" role="tabpanel" aria-labelledby={`sprint-tab-${tab}`} className={`min-w-0 ${fill ? 'lg:min-h-0 lg:flex-1' : ''}`}>
+        {!board ? (
+          <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="space-y-2">
+            {[0, 1, 2].map(index => <div key={index} className="skeleton h-14 rounded-xl motion-reduce:animate-none" />)}
+          </div>
+        ) : tab === 'board' ? (
+          <BoardPanel sprintId={sprintId} companyId={board?.sprint.company_id ?? null} />
+        ) : tab === 'live' ? (
+          <LivePanel sprintId={sprintId} />
+        ) : tab === 'conversation' ? (
+          <Conversation companyId={board.sprint.company_id} sprintId={sprintId} live={board.sprint.status === 'active'} />
+        ) : tab === 'notes' ? (
+          <BoardNotes sprintId={sprintId} canManage={canManage && board.sprint.company_id === companyId}
+            live={board.sprint.status === 'active'} />
+        ) : tab === 'analytics' ? (
+          <AnalyticsDashboard sprintId={sprintId} />
+        ) : (
+          <div className="space-y-4">
+            <SprintOverview sprintId={sprintId} />
+            <SprintEventLog sprintId={sprintId} />
+            <SprintProgress sprintId={sprintId} live={board.sprint.status === 'active'}
+              specificationId={board.sprint.specification_id} />
+            <SprintIntegration sprintId={sprintId} companyId={board.sprint.company_id}
+              canReview={canManage && board.sprint.company_id === companyId}
+              canConfigure={role === 'Owner' && board.sprint.company_id === companyId} />
+            <SprintRelations sprintId={sprintId} />
+          </div>
+        )}
       </div>
     </div>
   )

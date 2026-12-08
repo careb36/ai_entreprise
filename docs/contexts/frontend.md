@@ -242,6 +242,20 @@ with its test passing.
 | `focus-ring` on the same | 6.09 / 5.92 / 5.68 / 5.23 | 5.91 / 5.65 / 6.29 / 6.29 |
 | `chart-1`, `chart-2` on `canvas` / `surface` | 5.34, 5.00 / 4.97, 4.66 | 4.62, 4.37 / 4.92, 4.65 |
 
+## Page widths
+
+A page's root names one of three widths, defined once in
+`src/styles/index.css` (issue #780): `page-container-reading` for forms and
+documents (at most 56rem), `page-container` for lists, tables and dashboards
+(at most 112rem) and `page-container-full` for the sprint board and the Live
+view (no cap). All three share the gutter. A page never adds a `max-w-*` to
+its container or to a wrapper around its content; `pages/pageWidths.test.ts`
+reads every page's source to hold that. The sprint page picks the width per
+tab (`SPRINT_TAB_WIDTH` in `pages/SprintWorkspace.tsx`). From Tailwind's `xl`
+the task page puts relations, cost, run secrets and the event log in an
+`<aside>` beside the main column; the app shell's `<main>` stays the only main
+landmark.
+
 ## Themes
 
 Two themes, dark and light, and each person's choice between System, Light

@@ -199,13 +199,13 @@ def test_the_dependency_audit_covers_both_lockfiles_and_the_frontend():
     assert "npm audit --package-lock-only --omit=dev --audit-level=high" in text
 
 
-def test_the_pull_request_scans_run_on_pull_requests_and_the_self_hosted_runner():
+def test_the_pull_request_scans_run_on_pull_requests_and_a_hosted_runner():
     data = _security_scan()
     assert "pull_request" in data["on"]
     for name in ("secrets-pr", "sast-pr"):
         job = data["jobs"][name]
         assert job["if"] == "github.event_name == 'pull_request'"
-        assert job["runs-on"] == ["self-hosted", "linux", "x64", "lafabrique"]
+        assert job["runs-on"] == "ubuntu-latest"
     gitleaks = _run(data["jobs"]["secrets-pr"])
     assert '--log-opts "${BASE_SHA}..${HEAD_SHA}"' in gitleaks
     assert "sha256sum -c -" in gitleaks and "--exit-code 1" in gitleaks

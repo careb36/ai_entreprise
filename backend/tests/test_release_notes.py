@@ -246,10 +246,10 @@ _TAG_ACTIONS = (
 
 
 @pytest.mark.parametrize("name", ["release.yml", "images.yml"])
-def test_the_workflow_runs_on_the_self_hosted_runner_and_pins_checkout(name):
+def test_the_workflow_runs_on_a_github_hosted_runner_and_pins_checkout(name):
     data = _workflow(name)
     for job in data["jobs"].values():
-        assert job["runs-on"] == ["self-hosted", "linux", "x64", "lafabrique"]
+        assert job["runs-on"] == "ubuntu-latest"
         uses = [step["uses"] for step in job["steps"] if "uses" in step]
         assert uses and uses[0].startswith("actions/checkout@")
         assert all(

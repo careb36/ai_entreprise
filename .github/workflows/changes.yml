@@ -59,7 +59,7 @@ on:
 
 jobs:
   filter:
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     # The step checks the pull request out and diffs it against its merge base.
     # No third-party filter action: the repository's allowlist admits only
