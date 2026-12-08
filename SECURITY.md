@@ -37,7 +37,7 @@ Trust boundaries:
 3. **API ↔ agents:** prompt injection, unsafe tool choice, exfiltration.
 4. **Agents ↔ external tools:** tool-call abuse, leaked secrets.
 5. **Services ↔ PostgreSQL/Neo4j:** unauthorized queries, data leaks.
-6. **CI ↔ registry and cluster:** malicious images, leaked secrets. The self-hosted runners, on the daemon's machine, were retired on 2026-12-07; #820 moves every workflow to GitHub-hosted runners (§5.3).
+6. **CI ↔ registry and cluster:** malicious images, leaked secrets. The self-hosted runners, on the daemon's machine, were retired on 2026-12-07; since #820 (2026-12-08) every workflow runs on GitHub-hosted runners (§5.3).
 7. **Backend ↔ NATS ↔ daemon ↔ the user's disk:** whoever can publish a request can make the daemon write files and run commands (§8.3, §8.6).
 8. **Backend ↔ identity providers and DNS:** forged ID tokens, cross-company assertions, SSRF (`docs/archive/design/SSO.md`). The directory group sync calls Microsoft Graph and the Google Directory API at hosts fixed in code, with each connection's own read-only credential (Fernet-encrypted, never returned), off the sign-in path; a failure changes nothing and a run removing too many at once is held (`docs/design/sso-group-sync.md`, issue #716). The provider's SCIM 2.0 calls come in with the connection's own bearer token, stored as sha256, shown once and rotated by issuing it again; it cannot reach another connection or the last Owner (`services/platform/scim_tokens.py`, `docs/design/scim.md`, issue #717).
 9. **Backend ↔ Slack and Teams:** forged or replayed interactions (`docs/archive/design/CHAT_APPROVALS.md`).
@@ -215,18 +215,18 @@ admission (target).
 Signed commits are a target. On 2026-12-08 `main` had no classic branch
 protection and one ruleset, which blocks deletion and force-push only: no
 check and no review is required (#834). The self-hosted runners, which shared
-the daemon's machine, were retired on 2026-12-07; #820 moves CI to
-GitHub-hosted runners and waits for the owner.
+the daemon's machine, were retired on 2026-12-07; since #820 (2026-12-08) CI
+runs on GitHub-hosted runners.
 
 ### 5.4 Open advisories and their triage
 
-*Read on 2026-12-08 at `669b1bf`; the numbers are in §17.2.*
+*Read on 2026-12-08 at `f8e788a`; the numbers are in §17.2.*
 
 Triage by surface. `vite`, `vitest`, `esbuild`, `electron` and the
 electron-builder chain never reach the built `dist/` bundle, so an advisory
 there matters for a compromised build machine, not for a visitor (E-19). A
 runtime advisory is fixed by a lock update in the week it is read: `filelock`
-in `llm-proxy/poetry.lock` is fixed by #820. Majors held back in
+in `llm-proxy/poetry.lock` was fixed by #820. Majors held back in
 `.github/dependabot.yml` are entries of §17.1.
 
 ## 6. Container and Kubernetes Hardening
@@ -607,7 +607,7 @@ An entry past its review date goes back to the owner. *Read on 2026-12-08;
 | E-18 | `pypi:numpy`, includes Zlib | Permissive, attribution only; through onnxruntime (proxy) | Review | 2027-11-20 | Owner, by delegation, 2026-11-20 |
 | E-19 | npm advisories in the build toolchain: `tar` < 8.0.2 (high), `glob`, `rimraf`, `temp`, `@electron/asar` and the electron-builder packages (moderate) | Desktop packaging only, never in `dist/`; `npm audit --omit=dev` is 0 | electron-builder 27, or a tested `tar` 8 override (#839) | 2027-02-28 (proposed) | Not recorded |
 | E-20 | Semgrep `use-defused-xml` silenced by `nosemgrep` in `scripts/bench/junit_xml.py` and `vscode-daemon/document_text.py` | expat handlers refuse every DTD and entity declaration before expansion, in the document's own encoding; held by `backend/tests/test_bench_grading.py` and `vscode-daemon/tests/test_document_text.py` | `defusedxml` becomes a dependency there | 2027-06-08 (proposed) | Not recorded |
-| E-21 | Pull requests merge without CI | The runners were retired on 2026-12-07 and `main` requires no check (§5.3); #814, #816 and #783 merged with their checks queued. Meanwhile this review ran the scans locally at `669b1bf` (§17.2) | #820 merges and required checks return (#834) | 2026-12-15 (proposed) | Not recorded |
+| E-21 | `main` requires no check, so a pull request can merge before its scans finish | Between the runners' retirement (2026-12-07) and #820, #783 and #814 to #818 merged with their security checks queued or cancelled. Since #820 the checks run again and passed on `main` at `f8e788a`; this review also ran the scans locally (§17.2) | Required checks on `main` (#834) | 2026-12-15 (proposed) | Not recorded |
 
 Closed: E-10 (vite majors ignore removed), E-12 (`react-router-dom` 7.18.5
 carries the fix), E-14 (`pip-audit` and `npm audit` now fail the job).
@@ -618,21 +618,22 @@ carries the fix), E-14 (`pip-audit` and `npm audit` now fail the job).
 ### 17.2 Security metrics
 
 A number not read is marked so, never estimated. The commands are in the
-`sdl-program` skill. *Read on 2026-12-08 at `669b1bf`, before this review's
-fixes unless the row says so; the previous reading was 2026-11-18.*
+`sdl-program` skill. *Read on 2026-12-08 at `669b1bf` and again at `f8e788a`
+(after #815, #817, #818 and #820 merged), before this review's fixes unless
+the row says so; the previous reading was 2026-11-18.*
 
 | Metric | Value | 2026-11-18 |
 |---|---|---|
 | Open security issues | 9, all opened by this review: medium #834–#837, #842; low #838–#841 | 0 |
 | Open Dependabot alerts | Not read (403); GitHub reports open alerts on `main` (#841) | Not read |
-| Python advisories (`pip-audit`, three locks) | Backend 0, daemon 0; llm-proxy 30 in `filelock` 4.2.12 (5 medium, 25 low), fixed by #820 | 0 |
+| Python advisories (`pip-audit`, three locks) | 0 at `f8e788a`; at `669b1bf`, llm-proxy had 30 in `filelock` 4.2.12 (5 medium, 25 low), fixed by #820 | 0 |
 | npm advisories, runtime / with dev | 0 / 13 (1 critical, 2 high, 10 moderate); 11 after this review (1 high, 10 moderate; E-19) | 0 / 0 |
 | Trivy, CRITICAL and HIGH, fixed (weekly flags, run locally) | 0 | 0 (2026-11-16) |
 | Code-scanning alerts | Not read (403; E-08) | Not available |
 | Weekly baseline | 11-23 passed; 11-30 failed (1 gitleaks, 1 Semgrep: fixed by #833); 12-07 cancelled (no runner) | Failed (gitleaks) |
 | gitleaks findings in history | 28, all triaged (E-15); 0 live credentials | 27 |
 | Time to fix | No security issue closed since 2026-11-18. The 11-30 findings were never filed; fixed by #833 after 8 days (the Semgrep one, Medium, past its week) | Median 12.7 h |
-| Dependency age (direct, behind latest) | Backend 16 (major: `cryptography` 51, #815; `sqlmodel`, E-06); llm-proxy 8, no major; daemon 0; frontend 17 (majors: React and Tailwind, held; `typescript` 7) | Partly read |
+| Dependency age (direct, behind latest, at `f8e788a`) | Backend 15 (`sqlmodel` held, E-06; `cryptography` 51 arrived with #815); llm-proxy 8, no major; daemon 0; frontend 11 (majors: React and Tailwind, held; `typescript` 7) | Partly read |
 | Actions not pinned by sha | 1 (E-13) | 1 |
 | Audit chain health | Not read (no staging deployment) | Not read |
 | Penetration test (§16) | None on file (#837) | None |
@@ -641,7 +642,7 @@ fixes unless the row says so; the previous reading was 2026-11-18.*
 
 **Agents** follow `CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`
 and §11, and use the skills `threat-model`, `sdl-review` and `sdl-program`.
-`AGENTS.md` (CI) still names the self-hosted label; it changes with #820
+`AGENTS.md` (CI) still tells agents to keep the retired self-hosted label
 (#834). **People** start with `CONTRIBUTING.md`, Security onboarding.
 
 **Practice.** Threat models this period: `docs/design/scim.md` (#801),
