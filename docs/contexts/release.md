@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
+- **Modules:** `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
 
 ## How it works
 
@@ -109,7 +109,17 @@ the daemon observed.
   resolved without a person (a committed DevOps resolution or a deterministic
   one in `details["resolved"]`), and committed resolutions `held` (the
   sprint's next settled integration waits for a person), `kept` or
-  `awaiting`. Reverts are `unmeasured`: ancestry is not recorded.
+  `awaiting`. Reverts: each later integration sends the committed
+  resolutions' commits and the daemon answers whether each is still in the
+  branch's history or a later commit reverts it (`details["ancestry"]`);
+  `reverted`, `in_history` or `unobserved`, never guessed.
+- `integration_checks.py`: the checks on the merged tree, each an
+  observation (#781 point 4): the suite, and the folders' `lint` and
+  `typecheck` run at the integrated commit and judged on the files the
+  daemon saw the sprint change (`changed_files`). A failed type check or
+  lint with a passing suite is `checks_failed`, which waits for a person like
+  `tests_failed`; `summary` is what the sprint page shows beside DevOps's
+  resolution.
 - `integration_jobs.py`: the job that survives a restart; after a closed
   sprint's integration, `resolve_and_retry` integrates again while DevOps's
   resolution is committed; `retry_loop` retries
@@ -121,8 +131,8 @@ the daemon observed.
 - `integration_events.py`: each task's part in the integration as a task
   event; the task's status does not change.
 
-`conflict`, `tests_failed`, `incomplete`, `pending` and `error` wait for a
-person in the inbox.
+`conflict`, `tests_failed`, `checks_failed`, `incomplete`, `pending` and
+`error` wait for a person in the inbox.
 
 ### A person's review of the integration
 

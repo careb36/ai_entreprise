@@ -4624,6 +4624,7 @@
     "status": {
       "tests_passed": "pruebas aprobadas",
       "tests_failed": "pruebas fallidas",
+      "checks_failed": "falló la comprobación de tipos o el lint",
       "untested": "sin probar",
       "conflict": "conflicto",
       "incomplete": "incompleta",
@@ -5633,6 +5634,20 @@
       "failed": "la llamada falló",
       "checks_failed": "comprobaciones fallidas",
       "needs_person": "decide una persona"
+    },
+    "mergedChecks": "Comprobaciones del árbol fusionado (integración #{{id}}), observadas por la plataforma",
+    "mergedChecksPending": "No ha corrido ninguna integración sobre el árbol fusionado desde entonces: nada comprobado todavía.",
+    "check": {
+      "tests": "pruebas",
+      "typecheck": "comprobación de tipos",
+      "lint": "lint",
+      "check": "comprobación obligatoria",
+      "install": "instalación"
+    },
+    "checkOutcome": {
+      "pass": "superada",
+      "refuted": "fallida, decide una persona",
+      "unverifiable": "no se pudo ejecutar"
     }
   },
   "conflictMetrics": {
@@ -5649,8 +5664,8 @@
     "held": "Resoluciones del agente retenidas",
     "heldHint": "{{held}} retenidas, {{kept}} conservadas, {{awaiting}} esperan la siguiente integración",
     "reverted": "Resoluciones del agente revertidas",
-    "unmeasured": "no medido",
-    "unmeasuredHint": "No se registra si el commit de una resolución siguió en integraciones posteriores."
+    "revertedHint": "{{reverted}} revertidas o fuera de la rama, {{inHistory}} siguen en su historial, {{unobserved}} sin observar todavía",
+    "unmeasured": "no medido"
   },
   "shell": {
     "search": "Buscar o ir a…",

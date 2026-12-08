@@ -46,6 +46,8 @@ KEPT = (
     "branch",
     "head",
     "merged",
+    # Overlapping done tasks' branches merged on purpose, or why not (#781).
+    "updated",
     "pointer_restored",
     "private_git",
     "base_commit",

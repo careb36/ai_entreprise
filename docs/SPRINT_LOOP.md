@@ -152,7 +152,11 @@ the LangGraph graph is only an optional kickoff conversation.
    the background whether that branch would conflict with each other task
    branch of the sprint (`workspace.git.overlap`, `git merge-tree`); each
    conflict is an observation on both tasks' timelines
-   (`services/loop/branch_overlap.py`, issue #781), never a verdict.
+   (`services/loop/branch_overlap.py`, issue #781), never a verdict. Once
+   one of the two is done, the other's next attempt starts from a worktree
+   into which the daemon merged the done task's branch (`update_from`;
+   merge, never rebase; a conflict resolved by rule or aborted with nothing
+   written), recorded on its timeline.
 4. Optionally (`DELIVERY_TESTS_ENABLED`) the daemon runs the project's tests via
    `workspace.execute` and returns the exit status. Before them, the project's
    own fixer (ESLint or Ruff, when the project declares it) runs on the files

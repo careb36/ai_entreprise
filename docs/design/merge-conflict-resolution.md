@@ -81,6 +81,23 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    `details["resolved"]` (per merge, each file and its method). No new
    dependency (no Mergiraf); `git rerere` is not used.
 
+7. **The merged tree is type checked and linted (point 4).** At the
+   integrated commit the integration runs the project's test command and the
+   folders' suites, as before, and now each folder's `lint` and `typecheck`
+   (`loop/delivery_static`: the commands the company set or the project's
+   own files declare; one that may rewrite files is refused). They are judged
+   on the files the daemon saw the sprint change against its base
+   (`sprint_integration.changed_files`), as reviewdog's `-filter-mode=file`
+   judges a delivery's: an error in one of those files fails the check;
+   errors only in other files pass with a note. Each run is the daemon's exit
+   status and the output the backend hashed, kept in
+   `test_run["command_runs"]` (kind `static`); `release/integration_checks.py`
+   reads them. A failed suite is `tests_failed`; a suite that passed with a
+   failed type check or lint is `checks_failed`. Both wait for a person: not
+   published on their own, not approvable, not merged locally. An older
+   daemon that does not list the changed files runs neither, and the test
+   run says so (`static_reason`).
+
 At most three resolutions are attempted per sprint
 (`conflict_resolution.MAX_PER_SPRINT`).
 
@@ -93,13 +110,22 @@ nothing per merge, checks before committing) and GitHub's conflict editor
 The sprint integration panel lists each attempt (`details["resolutions"]`,
 returned with the plan's `history`): the resolver, the status, the reason it
 gave, and the daemon's checks per file and commit, the agent's answer marked
-as a claim. `services/release/conflict_metrics.py` measures, per company and
+as a claim. Beside them are the checks on the merged tree (`history[].checks`,
+`integration_checks.summary`: the tests, the type check and the lint, each an
+observation): the integration's own, or, after a committed resolution, those
+of the integration that followed it. `services/release/conflict_metrics.py` measures, per company and
 from the integration rows only, conflicts per sprint, the share resolved
 without a person (a committed DevOps resolution, or a deterministic one in
 `details["resolved"]`) and the committed resolutions held (the sprint's next
-settled integration waits for a person). Reverts are `unmeasured`: whether a
-resolution commit stays an ancestor of later integration commits is not
-recorded, and it is never guessed (#781 point 7).
+settled integration waits for a person). Reverts (point 7): every later
+integration of the sprint sends the committed resolutions' commits, and the
+daemon answers at the integrated commit whether each is still in the branch's
+history (`git merge-base --is-ancestor`) and whether a later commit says it
+reverts it (`git revert`'s "This reverts commit <sha>"),
+`details["ancestry"]`. The latest observation decides `reverted` (reverted,
+or gone from the history) or `in_history`; a resolution no later integration
+observed, or whose commit the repository does not hold, is `unobserved`,
+never guessed. A revert written by hand without git's message is not seen.
 
 ## Threat model (STRIDE, the resolver as the adversary)
 
@@ -137,6 +163,20 @@ resolver, and anything in the branches it reads, is untrusted.
   tasks with the files and both commits: an observation, never a verdict,
   written once per pair and files. In the background, only when every
   daemon announces the subject; it never fails or delays the delivery.
+- **Acting on it** (`git_workflow.task_spec`'s `update_from`,
+  `vscode-daemon/git_overlap.update_from`): once one of the two tasks is
+  done, the other's next attempt starts from a worktree into which the
+  daemon merged the done task's branch when it prepared it
+  (`workspace.console.prepare`), so the later task builds on the earlier
+  one's change before it delivers. Always a merge, never a rebase. A
+  textual conflict `merge-tree` saw comes back at that merge unless a side
+  changed since, so the deterministic resolvers of point 2 try it (the
+  i18n catalogues are the common case); a merge neither can make is aborted,
+  nothing is written, and the integration meets the conflict as before.
+  Only done tasks: a branch in review may still be discarded, and its work
+  must not reach the sprint through another task. What the daemon did is the
+  System's `integration` event on the task (`branch_overlap.record_updates`,
+  `payload["branch_update"]`), once per source commit.
 
 Reference: the agent-PR studies and Mergify's merge-queue notes cited in the
 issue (`git merge-tree` after each write catches overlap early; ownership
@@ -148,15 +188,27 @@ prevents textual conflicts only).
   the proposal, the named drops and the checks, and resolves by hand (or
   integrates again after editing a task branch). A one-click accept would be
   a release under segregation of duties and is left for its own change.
-- The type check and lint as separate observations on the merged tree: the
-  integration runs the project's test command and the folders' required
-  checks (`command_runs`); a project that wants them names them there.
+- A type check or lint error in a file the sprint did not change, caused by
+  one it did (a renamed function still called from an untouched file), is
+  only noted, not failed: telling it from an error the base already had needs
+  the same check run at the base (a baseline), which is not built.
+- Resolving the conflict of an `update_from` merge on the task branch (by the
+  task's own agent, or DevOps through `workspace.git.resolve`, which accepts
+  only the sprint branch): today it is left to the integration.
+- A procedure change to the resolver kept or reverted on these metrics
+  (`services/learning/`): the resolver's prompt does not read the company's
+  procedures (`release` may not import `learning`), and `learning` cannot read
+  the integration rows' metrics (`conflict_metrics` is in `release`). Moving
+  the metric computation to `contracts` and passing the DevOps procedures to
+  the resolver is its own change.
 
 - Deterministic resolvers for other shapes: lock files, generated files,
   `git rerere`, a structured (AST) merge (point 2 covers identical sides,
-  changelog fragments and JSON keys only).
-- Giving a file to one task instead of ordering the tasks, and rebasing (by
-  merge) the later task on the earlier one's branch on purpose when an
-  overlap is observed: today the overlap is only recorded (point 1).
+  changelog fragments and JSON keys only). `git rerere` replays a resolution
+  a person recorded in the same repository; the integration runs in a fresh
+  worktree per sprint and every recorded resolution would be a person's
+  claim the daemon cannot check, so it adds little over the checks of point
+  3. Mergiraf (GPL-3.0) would be a new native dependency of the daemon.
+- Giving a file to one task instead of ordering the tasks (point 1).
 - Merging each task as it finishes rather than when the sprint closes (the
   queue of point 6 runs at integration).

@@ -26,7 +26,7 @@ from services.contracts.manifest import close_unterminated_block
 from services.learning import procedures
 from services.learning.architect import track_record as architect_track_record
 from services.learning.architect import track_record_context as architect_record_context
-from services.loop import edit_plan, sprint_control, task_routing
+from services.loop import branch_overlap, edit_plan, sprint_control, task_routing
 from services.loop.answers import BRIEF_MAX_TOKENS
 from services.loop.answers import llm_content as _llm_content
 from services.loop.answers import llm_failure as _llm_failure
@@ -281,6 +281,7 @@ def _execute_task(
     prepared = developer_tools.enter_task_worktree(
         company_id, item.get("id"), engine=engine
     )
+    branch_overlap.record_updates(engine, item.get("id"), prepared)  # #781 point 1
     user_prompt, _rework_feedback, measure = _developer_prompt(
         item,
         agent,

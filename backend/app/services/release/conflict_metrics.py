@@ -13,14 +13,21 @@ reverted on these numbers (2026-10-18 amendment).
 - **Resolved without a person:** conflicts with a ``committed`` DevOps
   resolution or a deterministic one.
 - **Held:** a committed DevOps resolution whose sprint's next settled
-  integration waits for a person (``tests_failed``, ``incomplete``,
-  ``error``, or a conflict on the same task branch again). A later conflict
-  on another branch says nothing about this one; the integration after it
-  does. ``running`` and ``pending`` are not settled. With no settled
+  integration waits for a person (``tests_failed``, ``checks_failed``,
+  ``incomplete``, ``error``, or a conflict on the same task branch again). A
+  later conflict on another branch says nothing about this one; the
+  integration after it does. ``running`` and ``pending`` are not settled. With no settled
   integration after it, the resolution is ``awaiting``; otherwise ``kept``.
-- **Reverted:** ``unmeasured``. It would need to know whether the resolution
-  commit is still an ancestor of a later integration commit, and git's
-  ancestry is not recorded on the rows; it is never guessed.
+- **Reverted:** each later integration of the sprint sends the committed
+  resolutions' commits (``resolution_commits``) and the daemon answers, at
+  the integrated commit, whether each is still in the branch's history and
+  whether a later commit says it reverts it (``git revert``'s "This reverts
+  commit <sha>"), kept in ``details["ancestry"]``. The latest observation
+  decides: ``reverted`` (reverted, or no longer in the history: the branch
+  was reset or recreated without it) or ``in_history``; a resolution no
+  later integration observed, or whose commit the repository does not hold
+  (``absent``), is ``unobserved``, never guessed. Residual: a revert written
+  by hand, without git's message, reads as ``in_history``.
 """
 
 from __future__ import annotations
@@ -33,7 +40,7 @@ from sqlmodel import Session, select
 
 UNSETTLED = ("running", "pending")
 PASSED = ("tests_passed", "untested")
-HOLDING = ("tests_failed", "incomplete", "error")
+HOLDING = ("tests_failed", "checks_failed", "incomplete", "error")
 ATTEMPT_STATUSES = (
     "committed",
     "needs_person",
@@ -42,10 +49,15 @@ ATTEMPT_STATUSES = (
     "failed",
     "checks_failed",
 )
-REVERTED_UNMEASURED = (
-    "Whether a resolution commit is still an ancestor of a later integration "
-    "commit is not recorded, so reverts are not measured."
+REVERTED_HOW = (
+    "Observed by the daemon at each later integration of the sprint: whether "
+    "the resolution commit is still in the branch's history, and whether a "
+    "later commit says it reverts it. A revert written by hand without git's "
+    "message is not seen."
 )
+# What the daemon may answer per commit (``sprint_integration.ancestry``).
+ANCESTRY_STATES = ("in_history", "reverted", "not_in_history", "absent")
+MAX_ANCESTRY = 50
 
 
 def _entries(row: SprintIntegration, key: str) -> list[dict[str, Any]]:
@@ -78,6 +90,61 @@ def _outcome(later: list[SprintIntegration], key: str | None) -> str:
     return "awaiting"
 
 
+def _committed(row: SprintIntegration) -> list[str]:
+    """The commits of the row's committed DevOps resolutions, as the daemon observed them."""
+    return [
+        str(commit)
+        for note in _entries(row, "resolutions")
+        if note.get("status") == "committed"
+        and isinstance(note.get("observed"), dict)
+        and isinstance(commit := note["observed"].get("commit"), str)
+        and commit
+    ]
+
+
+def resolution_commits(session: Session, sprint_id: int) -> list[str]:
+    """The sprint's committed resolution commits, oldest first, for the daemon to check."""
+    rows = session.exec(
+        select(SprintIntegration)
+        .where(SprintIntegration.sprint_id == sprint_id)
+        .order_by(SprintIntegration.created_at, SprintIntegration.id)
+    ).all()
+    commits = [c for row in rows for c in _committed(row)]
+    return list(dict.fromkeys(commits))[-MAX_ANCESTRY:]
+
+
+def ancestry_details(reply: dict[str, Any]) -> dict[str, Any]:
+    """The daemon's ``ancestry`` answer as kept on the row, only its known shape."""
+    entries = reply.get("ancestry")
+    if not isinstance(entries, list):
+        return {}
+    kept = [
+        {
+            k: e[k]
+            for k in ("commit", "state", "reverted_by")
+            if isinstance(e.get(k), str)
+        }
+        for e in entries[:MAX_ANCESTRY]
+        if isinstance(e, dict) and e.get("state") in ANCESTRY_STATES
+    ]
+    return {"ancestry": kept, "ancestry_at": reply.get("commit")} if kept else {}
+
+
+def _reverted(later: list[SprintIntegration], commit: str | None) -> str:
+    """``reverted``, ``in_history`` or ``unobserved`` for a resolution commit."""
+    for row in reversed(later):
+        for entry in _entries(row, "ancestry"):
+            if commit and entry.get("commit") == commit:
+                state = entry.get("state")
+                if state in ("reverted", "not_in_history"):
+                    return "reverted"
+                if state == "in_history":
+                    return "in_history"
+                if state == "absent":  # The latest says nothing: not guessed.
+                    return "unobserved"
+    return "unobserved"
+
+
 def _share(part: int, whole: int) -> float | None:
     return round(part / whole, 4) if whole else None
 
@@ -91,6 +158,7 @@ def compute(company_id: int, rows: Iterable[SprintIntegration]) -> dict[str, Any
 
     attempts = dict.fromkeys(ATTEMPT_STATUSES, 0)
     outcomes = {"held": 0, "kept": 0, "awaiting": 0}
+    reverts = {"reverted": 0, "in_history": 0, "unobserved": 0}
     deterministic = 0
     per_sprint = []
     for sprint_id, sprint_rows in by_sprint.items():
@@ -115,6 +183,8 @@ def compute(company_id: int, rows: Iterable[SprintIntegration]) -> dict[str, Any
                     if key is not None:
                         resolved.add(key)
                     outcomes[_outcome(sprint_rows[index + 1 :], key)] += 1
+                    commit = (note.get("observed") or {}).get("commit")
+                    reverts[_reverted(sprint_rows[index + 1 :], commit)] += 1
             for entry in _entries(row, "resolved"):
                 deterministic += 1
                 key = _branch_key(entry)
@@ -152,8 +222,13 @@ def compute(company_id: int, rows: Iterable[SprintIntegration]) -> dict[str, Any
             "committed": attempts["committed"],
             "held_share": _share(outcomes["held"], settled),
         },
-        "reverted": "unmeasured",
-        "reverted_why": REVERTED_UNMEASURED,
+        "reverted": {
+            **reverts,
+            "share": _share(
+                reverts["reverted"], reverts["reverted"] + reverts["in_history"]
+            ),
+        },
+        "reverted_how": REVERTED_HOW,
         "per_sprint": sorted(per_sprint, key=lambda s: s["sprint_id"]),
     }
 
@@ -166,4 +241,4 @@ def for_company(session: Session, company_id: int) -> dict[str, Any]:
     return compute(company_id, rows)
 
 
-__all__ = ["compute", "for_company"]
+__all__ = ["ancestry_details", "compute", "for_company", "resolution_commits"]

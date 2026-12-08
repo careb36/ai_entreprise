@@ -2,8 +2,9 @@
 
 ``services/release/conflict_metrics.py`` counts conflicts per sprint, the
 share resolved without a person and the agent resolutions later held, from
-``SprintIntegration`` rows only; reverts are not recorded, so they are
-``unmeasured``, never guessed.
+``SprintIntegration`` rows only; reverts from the daemon's ancestry check at
+later integrations (``details["ancestry"]``), ``unobserved`` until one ran,
+never guessed.
 """
 
 from __future__ import annotations
@@ -57,7 +58,12 @@ def test_nothing_recorded_measures_nothing():
     assert result["conflicts_per_sprint"] is None
     assert result["resolved_without_person_share"] is None
     assert result["agent_resolutions"]["held_share"] is None
-    assert result["reverted"] == "unmeasured"
+    assert result["reverted"] == {
+        "reverted": 0,
+        "in_history": 0,
+        "unobserved": 0,
+        "share": None,
+    }
 
 
 def test_conflicts_resolutions_and_their_outcome_are_counted_from_the_rows():
@@ -210,3 +216,90 @@ def test_the_endpoint_reads_only_the_companys_integrations(test_client, sqlite_s
     assert body["conflicts"] == 1
     assert body["agent_resolutions"]["awaiting"] == 1
     assert body["measured_from"] == "sprint_integrations"
+
+
+def _ancestry(*entries):
+    return {"ancestry": [{"commit": c, "state": s} for c, s in entries]}
+
+
+def _resolved(sprint_id, *notes):
+    task = notes[0]["task_id"]
+    return _row(
+        sprint_id,
+        "conflict",
+        0,
+        conflict=_conflict(task),
+        details={"resolutions": list(notes)},
+    )
+
+
+def test_reverts_are_read_from_the_daemons_ancestry_at_later_integrations():
+    c1, c2, c3, c4 = ("1" * 40, "2" * 40, "3" * 40, "4" * 40)
+    rows = [
+        # Sprint 1: c1 committed; a later integration sees it in the history.
+        _resolved(1, _note(2, "committed", c1)),
+        _row(1, "tests_passed", 1, details=_ancestry((c1, "in_history"))),
+        # Sprint 2: in the history, then a later commit reverts it: the latest decides.
+        _resolved(2, _note(3, "committed", c2)),
+        _row(2, "tests_passed", 1, details=_ancestry((c2, "in_history"))),
+        _row(2, "tests_passed", 2, details=_ancestry((c2, "reverted"))),
+        # Sprint 3: c3 gone from the branch (reset); c4 not in the repository: not guessed.
+        _resolved(3, _note(4, "committed", c3), _note(5, "committed", c4)),
+        _row(
+            3,
+            "tests_passed",
+            1,
+            details=_ancestry((c3, "not_in_history"), (c4, "absent")),
+        ),
+        # Sprint 4: committed, no integration after it.
+        _resolved(4, _note(6, "committed", "5" * 40)),
+    ]
+    reverted = conflict_metrics.compute(1, rows)["reverted"]
+    assert reverted == {
+        "reverted": 2,
+        "in_history": 1,
+        "unobserved": 2,
+        "share": 0.6667,
+    }
+
+
+def test_the_resolution_commits_are_sent_and_only_the_known_answer_is_kept(
+    sqlite_session,
+):
+    company = Company(company_name="Ancestry", git_workflow=True)
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    sprint = Sprint(company_id=company.id, sprint_name="S", status="completed")
+    sqlite_session.add(sprint)
+    sqlite_session.commit()
+    first = _resolved(sprint.id, _note(2, "committed", "a" * 40), _note(2, "refused"))
+    second = _resolved(
+        sprint.id, _note(3, "committed", "b" * 40), _note(3, "committed", "a" * 40)
+    )
+    second.created_at = T0 + timedelta(minutes=1)
+    for row in (first, second):
+        row.company_id = company.id
+        sqlite_session.add(row)
+    sqlite_session.commit()
+
+    assert conflict_metrics.resolution_commits(sqlite_session, sprint.id) == [
+        "a" * 40,
+        "b" * 40,
+    ]
+    kept = conflict_metrics.ancestry_details(
+        {
+            "commit": "c" * 40,
+            "ancestry": [
+                {"commit": "a" * 40, "state": "reverted", "reverted_by": "d" * 40},
+                {"commit": "b" * 40, "state": "verified by the agent"},
+                "junk",
+            ],
+        }
+    )
+    assert kept == {
+        "ancestry": [
+            {"commit": "a" * 40, "state": "reverted", "reverted_by": "d" * 40}
+        ],
+        "ancestry_at": "c" * 40,
+    }
+    assert conflict_metrics.ancestry_details({"ancestry": "no"}) == {}
