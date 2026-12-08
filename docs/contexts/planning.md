@@ -258,6 +258,9 @@ company's every-delivery commands as command standards on top of the set in
 force (no id reused, a command already in force not written twice), each
 guarded by the files its command line names, else its folder's manifests,
 that exist at the head; once per company, when a Manager asks or at a close.
+It is deferred (a 409, nothing marked migrated) while a draft imported from
+the company's own `.fabrique/standards.toml`, without refusals, runs one of
+the commands: the Owner decides that draft first (slice 7).
 Design: [`COMPANY_STANDARDS.md`](../archive/design/COMPANY_STANDARDS.md).
 
 ### The security test plan (OWASP WSTG)

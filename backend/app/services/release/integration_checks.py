@@ -1,0 +1,111 @@
+"""The checks on a sprint's merged tree, each its own observation (issue #781, point 4).
+
+A clean merge, or a conflict resolution the daemon verified, can still break
+the project: two tasks that never touched the same lines may not type check
+together (a semantic conflict). The integration runs, at the integrated
+commit, the project's test command and the folders' suites, and now the
+folders' ``lint`` and ``typecheck`` commands as well, the ones the company
+set or the project's own files declare (``loop/delivery_static.runs``),
+judged on the files the daemon saw the sprint change against its base
+(``vscode-daemon/sprint_integration.changed_files``), as reviewdog's
+``-filter-mode=file`` does: an error in one of those files fails the check;
+errors only in other files pass with a note. Each run is the daemon's exit
+status and the output the backend hashed, kept in ``test_run["command_runs"]``
+(kind ``static``, ``check``); an agent's word about it is never read.
+
+A failed suite is ``tests_failed``; a suite that passed with a failed type
+check or lint is ``checks_failed``. Both wait for a person: the integration
+is not published on its own, approved or merged locally.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
+from services.evidence import command_runs
+
+STATIC = "static"
+# What a record is called on the page: the static check's own name, else its kind.
+_KIND_CHECK = {"suite": "tests", "every_delivery": "check", "install": "install"}
+NO_CHANGED_FILES = (
+    "the daemon did not report the files the sprint changed (an older daemon): "
+    "the type check and the lint were not run on the merged tree"
+)
+
+
+def _records(test_run: dict[str, Any] | None) -> list[dict[str, Any]]:
+    runs = (test_run or {}).get("command_runs")
+    return [r for r in runs if isinstance(r, dict)] if isinstance(runs, list) else []
+
+
+def suite_failed(test_run: dict[str, Any] | None) -> bool:
+    """Whether a folder's suite or a required command (not a static check) failed."""
+    return command_runs.failed(
+        {"command_runs": [r for r in _records(test_run) if r.get("kind") != STATIC]}
+    )
+
+
+def static_failed(test_run: dict[str, Any] | None) -> bool:
+    """Whether the type check or the lint found an error in a file the sprint changed."""
+    return any(
+        command_runs.outcome_of(r)[0] == VERDICT_REFUTED
+        for r in _records(test_run)
+        if r.get("kind") == STATIC
+    )
+
+
+def _root(test_run: dict[str, Any]) -> dict[str, Any] | None:
+    """The project's own test command, when it ran as itself."""
+    command = test_run.get("command")
+    if not command or test_run.get("summary_of") == "command_runs":
+        return None
+    code = test_run.get("exit_code")
+    if test_run.get("timed_out"):
+        outcome, text = VERDICT_REFUTED, f"`{command}` did not finish in time"
+    elif isinstance(code, int) and not isinstance(code, bool):
+        outcome = "pass" if code == 0 else VERDICT_REFUTED
+        text = f"`{command}` exited {code}"
+    else:
+        outcome = VERDICT_UNVERIFIABLE
+        text = f"`{command}` not run: {test_run.get('reason') or 'no exit status'}"
+    return {
+        "check": "tests",
+        "folder": "",
+        "command": command,
+        "exit_code": code,
+        "outcome": outcome,
+        "observation": text,
+    }
+
+
+def summary(test_run: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Each check on the merged tree as the page shows it: ``check`` (tests,
+    lint, typecheck, check), folder, command, exit status, ``outcome`` and the
+    backend's sentence about it. Empty when nothing ran."""
+    test_run = test_run or {}
+    rows = [r for r in [_root(test_run)] if r]
+    for record in _records(test_run):
+        kind = record.get("kind")
+        check = record.get("check") if kind == STATIC else _KIND_CHECK.get(kind, kind)
+        outcome, text = command_runs.outcome_of(record)
+        rows.append(
+            {
+                "check": str(check or "check"),
+                "folder": record.get("folder") or "",
+                "command": record.get("command"),
+                "exit_code": record.get("exit_code"),
+                "outcome": outcome,
+                "observation": text,
+                "output_sha256": record.get("output_sha256"),
+            }
+        )
+    return rows
+
+
+def note(test_run: dict[str, Any] | None) -> str | None:
+    """Why the type check and the lint did not run on the merged tree, when known."""
+    return (test_run or {}).get("static_reason")
+
+
+__all__ = ["NO_CHANGED_FILES", "note", "static_failed", "suite_failed", "summary"]

@@ -9,7 +9,13 @@ import type { IntegrationHistoryEntry } from '../services/integration'
 import { queryClient } from '../lib/queryClient'
 
 const history: IntegrationHistoryEntry[] = [
-  { id: 8, status: 'tests_passed', trigger: 'sprint_closed', commit: 'f'.repeat(40), created_at: '', resolutions: [] },
+  {
+    id: 8, status: 'checks_failed', trigger: 'sprint_closed', commit: 'f'.repeat(40), created_at: '', resolutions: [],
+    checks: [
+      { check: 'tests', folder: '', command: 'npm test', exit_code: 0, outcome: 'pass', observation: '`npm test` exited 0' },
+      { check: 'typecheck', folder: 'web', command: 'tsc --noEmit', exit_code: 2, outcome: 'refuted', observation: 'error TS6133 in page.tsx' },
+    ],
+  },
   {
     id: 7, status: 'conflict', trigger: 'sprint_closed', commit: null, created_at: '',
     resolutions: [
@@ -42,7 +48,7 @@ const metrics: Metrics = {
   deterministic_resolutions: 1,
   agent_attempts: { committed: 2, refused: 1, unusable: 0, failed: 0, checks_failed: 1 },
   agent_resolutions: { committed: 2, held: 1, kept: 1, awaiting: 0, held_share: 0.5 },
-  reverted: 'unmeasured',
+  reverted: { reverted: 1, in_history: 3, unobserved: 1, share: 0.25 },
   per_sprint: [],
 }
 
@@ -61,7 +67,24 @@ describe('DevOps conflict resolutions on the sprint integration', () => {
     expect(within(section).getByText('a line THEIRS added is gone')).toBeInTheDocument()
     expect(within(section).getAllByRole('list', { name: i18n.t('conflictResolution.fileChecks') })).toHaveLength(2)
     // Integration 8 has no attempt and is not shown.
-    expect(within(section).queryByText(i18n.t('conflictResolution.onIntegration', { id: 8, status: i18n.t('integrationReview.status.tests_passed') }))).not.toBeInTheDocument()
+    expect(within(section).queryByText(i18n.t('conflictResolution.onIntegration', { id: 8, status: i18n.t('integrationReview.status.checks_failed') }))).not.toBeInTheDocument()
+  })
+
+  it('shows the checks on the merged tree after a committed resolution, observed', () => {
+    render(<IntegrationResolutions history={history} />)
+    // Integration 7's committed resolution: integration 8 ran on its merged tree.
+    const checks = screen.getByRole('list', { name: i18n.t('conflictResolution.mergedChecks', { id: 8 }) })
+    expect(within(checks).getByText(i18n.t('conflictResolution.check.typecheck'))).toBeInTheDocument()
+    expect(within(checks).getByText(i18n.t('conflictResolution.checkOutcome.refuted'))).toBeInTheDocument()
+    expect(within(checks).getByText('error TS6133 in page.tsx')).toBeInTheDocument()
+    expect(within(checks).getByText('web/')).toBeInTheDocument()
+    // Integration 6 had no committed resolution: no merged-tree checks under it.
+    expect(screen.getAllByText(i18n.t('conflictResolution.mergedChecks', { id: 8 }))).toHaveLength(1)
+  })
+
+  it('says when no integration ran on the merged tree yet', () => {
+    render(<IntegrationResolutions history={history.slice(1)} />)
+    expect(screen.getByText(i18n.t('conflictResolution.mergedChecksPending'))).toBeInTheDocument()
   })
 
   it('shows a held proposal apart from what the daemon measured', () => {
@@ -128,7 +151,7 @@ describe('the company merge-conflict metrics', () => {
     vi.restoreAllMocks()
   })
 
-  it('is labelled observed and says reverts are not measured', async () => {
+  it('is labelled observed and gives the reverted share from the ancestry', async () => {
     const get = vi.spyOn(conflictMetricsApi, 'get').mockResolvedValue(metrics)
     render(
       <QueryClientProvider client={queryClient}>
@@ -141,6 +164,20 @@ describe('the company merge-conflict metrics', () => {
     expect(within(panel).getByText('1.25')).toBeInTheDocument()
     expect(within(panel).getByText('60%')).toBeInTheDocument()
     expect(within(panel).getByText('50%')).toBeInTheDocument()
+    expect(within(panel).getByText('25%')).toBeInTheDocument()
+    expect(within(panel).getByText(i18n.t('conflictMetrics.revertedHint', { reverted: 1, inHistory: 3, unobserved: 1 }))).toBeInTheDocument()
+  })
+
+  it('says not measured before any resolution was observed again', async () => {
+    vi.spyOn(conflictMetricsApi, 'get').mockResolvedValue({
+      ...metrics, reverted: { reverted: 0, in_history: 0, unobserved: 2, share: null },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ConflictMetrics companyId={4} />
+      </QueryClientProvider>,
+    )
+    const panel = await screen.findByRole('region', { name: i18n.t('conflictMetrics.title') })
     expect(within(panel).getByText(i18n.t('conflictMetrics.unmeasured'))).toBeInTheDocument()
   })
 })

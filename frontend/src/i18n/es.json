@@ -4648,6 +4648,7 @@
     "status": {
       "tests_passed": "pruebas aprobadas",
       "tests_failed": "pruebas fallidas",
+      "checks_failed": "falló la comprobación de tipos o el lint",
       "untested": "sin probar",
       "conflict": "conflicto",
       "incomplete": "incompleta",
@@ -5519,7 +5520,7 @@
     "actions": {
       "self_host_container_run": {
         "title": "Corrida de autohospedaje en modo contenedor",
-        "description": "Ejecuta una vez el harness de autohospedaje con --container-mode (checkout, company, records, issue, wait, sandbox) y registra los ids de la corrida.",
+        "description": "Ejecuta una vez el harness de autohospedaje con --container-mode (checkout, company, standards, records, issue, wait, sandbox) y registra los ids de la corrida; los estándares propios de La Fabrique se importan como borrador que decide otro Owner.",
         "effect": {
           "copy": "El daemon copia el repositorio de La Fabrique en la carpeta {{name}} bajo su propia raíz y la confirma como un repositorio nuevo.",
           "company": "Crea o encuentra la empresa \"La Fabrique\" sobre esa copia, con el sandbox de contenedor.",
@@ -5657,6 +5658,20 @@
       "failed": "la llamada falló",
       "checks_failed": "comprobaciones fallidas",
       "needs_person": "decide una persona"
+    },
+    "mergedChecks": "Comprobaciones del árbol fusionado (integración #{{id}}), observadas por la plataforma",
+    "mergedChecksPending": "No ha corrido ninguna integración sobre el árbol fusionado desde entonces: nada comprobado todavía.",
+    "check": {
+      "tests": "pruebas",
+      "typecheck": "comprobación de tipos",
+      "lint": "lint",
+      "check": "comprobación obligatoria",
+      "install": "instalación"
+    },
+    "checkOutcome": {
+      "pass": "superada",
+      "refuted": "fallida, decide una persona",
+      "unverifiable": "no se pudo ejecutar"
     }
   },
   "conflictMetrics": {
@@ -5673,8 +5688,8 @@
     "held": "Resoluciones del agente retenidas",
     "heldHint": "{{held}} retenidas, {{kept}} conservadas, {{awaiting}} esperan la siguiente integración",
     "reverted": "Resoluciones del agente revertidas",
-    "unmeasured": "no medido",
-    "unmeasuredHint": "No se registra si el commit de una resolución siguió en integraciones posteriores."
+    "revertedHint": "{{reverted}} revertidas o fuera de la rama, {{inHistory}} siguen en su historial, {{unobserved}} sin observar todavía",
+    "unmeasured": "no medido"
   },
   "shell": {
     "search": "Buscar o ir a…",

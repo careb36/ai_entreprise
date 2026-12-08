@@ -3,7 +3,8 @@
  * `GET /v1/companies/{id}/integration/conflict_metrics`. The backend reads
  * them from its recorded integrations only (`services/release/conflict_metrics.py`):
  * what git and the daemon answered, never an agent's message, so every number
- * is an observation. Reverts are not recorded and come back `unmeasured`.
+ * is an observation. Reverts are the daemon's ancestry check of each committed
+ * resolution at the sprint's later integrations.
  */
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
@@ -35,8 +36,15 @@ export interface ConflictMetrics {
     /** Held over held and kept; none before one settled. */
     held_share: number | null
   }
-  reverted: 'unmeasured' | number
-  reverted_why?: string
+  /** Committed agent resolutions by the daemon's ancestry check at later integrations. */
+  reverted: {
+    reverted: number
+    in_history: number
+    unobserved: number
+    /** Reverted over reverted and still in history; none before one was observed. */
+    share: number | null
+  }
+  reverted_how?: string
   per_sprint: ConflictMetricsSprint[]
 }
 
