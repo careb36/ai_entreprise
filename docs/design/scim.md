@@ -232,12 +232,27 @@ authorization matrix covers every new route.
   directory sync off for it.
 - A rename re-evaluates up to `MAX_GROUP_MEMBERS` people in one request.
 
-## Open questions
+## Decisions (2026-12-07)
 
-- Should an Owner be able to opt a connection into deprovisioning only,
-  with provisioning off even when auto-join is on?
-- Should a deprovisioned person's sessions end only in the company that
-  deprovisioned them, once sessions are company-scoped?
+The two questions this document left open, decided under issue #684
+(`docs/archive/design/SSO.md`, decision 7). Neither changes code today.
+
+- **No deprovisioning-only switch.** Provisioning follows auto-join, and
+  that stays the one statement of whether this company's IdP may create
+  members, by sign-in or by SCIM. A second switch for the same decision
+  could disagree with the first, and the Owner would have to read both to
+  know who can be created. An Owner who wants deprovisioning only turns
+  auto-join off: SCIM then still deactivates and deletes, and a POST or a
+  reactivation answers 403 (`scim_users._may_provision`). (NIST SP 800-53 Rev. 5 AC-2: one
+  documented condition for creating accounts; ISO/IEC 27001:2022 A.5.16.)
+- **Once sessions are company-scoped, a deprovisioning ends only that
+  company's sessions.** A company's IdP governs access to that company;
+  ending the person's sessions in another company is acting on a tenant it
+  has no say over. Until then, sessions are not company-scoped, so ending
+  them all stays the fail-closed choice, as an Owner's removal does
+  (Residual risks). (ISO/IEC 27001:2022 A.5.18, access removed where it
+  was granted; OWASP ASVS 5.0 V8, authorization enforced per tenant; NIST
+  SP 800-63B §7.1, session termination by the party that holds it.)
 
 ## Standards
 

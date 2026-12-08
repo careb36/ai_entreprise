@@ -370,6 +370,17 @@ works on a hash vector. Fix: `docker compose build llm-proxy`, or
 `EMBEDDING_PROVIDER=local-hash` if short of memory (about 400 MB per proxy
 worker).
 
+Periodic SSO re-checks, one series to alert on:
+`fabrique_sso_recheck_failures_total{check, provider, reason_class}` counts
+each failed scheduled domain re-check (`check="domain"`) and each failed
+directory sync run (`check="directory"`), by the connection's provider and a
+class that says who acts: `definite_negative` and `configuration` (an Owner
+fixes the record or the connection), `transient` (DNS or the directory did
+not answer: check the network and resolvers), `bad_answer` and `internal`
+(read the detailed counters below and the logs). A rising
+`increase(...[1h])` on any class is the alert; the detailed counters say
+exactly why.
+
 SSO domain re-checks: alert on rising
 `fabrique_sso_domain_rechecks_total{reason="unavailable"}` (DNS broken), any
 `fabrique_sso_domain_recheck_cycles_total{outcome="failed"}`, and

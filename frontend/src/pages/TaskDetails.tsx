@@ -233,7 +233,9 @@ export default function TaskDetails() {
   return (
     <div className="page-container">
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <main className="space-y-4">
+        {/* The main column is a plain block: the app shell's <main> is the one
+            main landmark (WCAG 2.2, 1.3.1; axe landmark-no-duplicate-main). */}
+        <div data-testid="task-main-column" className="min-w-0 space-y-4">
           <div className="space-y-2">
             {/* Keyed by task: a send-back draft for one task never carries over to the next one opened. */}
             <TaskHeader key={task.id} task={task} canManage={canManage}
@@ -322,9 +324,9 @@ export default function TaskDetails() {
           <TaskComments task={task} />
           {companyId !== null && <Conversation companyId={companyId} taskId={task.id} comments={task.comments} />}
 
-        </main>
+        </div>
 
-        <aside aria-label={t('taskDetails.asideLabel', { defaultValue: 'Task resources' })} className="space-y-4">
+        <aside aria-label={t('taskDetails.asideLabel', { defaultValue: 'Task resources' })} className="min-w-0 space-y-4">
           {companyId !== null && <TaskRelations taskId={task.id} />}
           {companyId !== null && <TaskCostCard taskId={task.id} />}
           {companyId !== null && <RunSecretsPanel companyId={companyId} taskId={task.id} />}
