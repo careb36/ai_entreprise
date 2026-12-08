@@ -44,6 +44,7 @@ from services.platform.agent_service import AgentService
 
 SIGN_IN = "sign_in"
 DIRECTORY_SYNC = "directory_sync"
+SCIM = "scim"  # SCIM Groups (issue #717; scim_group_sync)
 
 
 class ObservationRefused(RuntimeError):
@@ -160,6 +161,7 @@ def evaluate_for(
     reading: rules.ClaimReading,
     *,
     is_stale: bool = False,
+    known: frozenset[str] | None = None,
 ) -> tuple[rules.Outcome, dict[int, rules.TeamInfo]]:
     """What the mapping does with *reading* for *user_id* now (R4–R11): the
     outcome and the teams the connection maps. Reads only; the caller holds
@@ -194,6 +196,7 @@ def evaluate_for(
         exceptions=in_force(session, SsoManualException, company_id, user_id),
         is_member=member,
         is_stale=is_stale,
+        known=known,
     )
     return outcome, infos
 

@@ -3392,6 +3392,30 @@
         "verified_elsewhere": "El registro verificado de otra empresa para este dominio sigue publicado."
       }
     },
+    "scim": {
+      "title": "Aprovisionamiento SCIM",
+      "intro": "Tu proveedor de identidad usa SCIM 2.0 para dar de baja aquí a las personas en cuanto se van y para llevar los grupos a los equipos gestionados por SSO mediante la asignación de grupos. Dale el endpoint y el token de abajo. El token se muestra una sola vez; emitir uno nuevo invalida el anterior al instante.",
+      "baseUrl": "Endpoint SCIM",
+      "token": "Token",
+      "issued": "Emitido el {{when}} por {{who}}",
+      "none": "Sin token: SCIM está desactivado para esta conexión.",
+      "lastUsed": "Último uso",
+      "neverUsed": "Nunca",
+      "issue": "Emitir token",
+      "rotate": "Rotar token",
+      "revoke": "Revocar token",
+      "rotateConfirm": "¿Emitir un token nuevo? El actual deja de funcionar al instante, así que el proveedor de identidad necesita el nuevo de inmediato.",
+      "revokeConfirm": "¿Revocar el token SCIM? El proveedor de identidad no podrá dar de baja ni de alta a nadie hasta que se emita uno nuevo.",
+      "newTitle": "Nuevo token SCIM",
+      "shownOnce": "Cópialo ahora y pégalo en el proveedor de identidad. Solo se muestra esta vez y no se guarda de forma que podamos volver a mostrarlo.",
+      "secretLabel": "Token",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "dismiss": "Descartar el token",
+      "ssoRequired": "Esta empresa exige el inicio de sesión único: inicia sesión a través de él para emitir un token SCIM.",
+      "issueError": "No se pudo emitir el token: {{message}}",
+      "revokeError": "No se pudo revocar el token: {{message}}"
+    },
     "groups": {
       "title": "Grupos asignados a equipos",
       "intro": "En cada inicio de sesión por SSO, los grupos del ID token fijan la pertenencia de la persona a los equipos gestionados por SSO asignados aquí, y a ningún otro. Si falta el claim, no cambia nada; una lista vacía quita.",

@@ -44,3 +44,31 @@ export function useDeleteSso(companyId: number | null) {
     onSuccess: () => client.invalidateQueries({ queryKey: ssoKey(companyId) }),
   })
 }
+
+const scimKey = (companyId: number | null) => ['sso', companyId, 'scim'] as const
+
+/** The SCIM endpoint and the live token's dates (never its value), for an Owner. */
+export function useScimSettings(companyId: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: scimKey(companyId),
+    queryFn: () => api.getScim(companyId as number),
+    enabled: enabled && companyId !== null,
+  })
+}
+
+/** Issue or rotate the SCIM token; the caller keeps the value it is shown once. */
+export function useIssueScimToken(companyId: number | null) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.issueScimToken(companyId as number),
+    onSuccess: () => client.invalidateQueries({ queryKey: scimKey(companyId) }),
+  })
+}
+
+export function useRevokeScimToken(companyId: number | null) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.revokeScimToken(companyId as number),
+    onSuccess: () => client.invalidateQueries({ queryKey: scimKey(companyId) }),
+  })
+}

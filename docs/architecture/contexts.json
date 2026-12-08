@@ -1902,6 +1902,12 @@
       "test_personal_notifications.py": [
         "integrations"
       ],
+      "test_scim_group_mapping.py": [
+        "platform"
+      ],
+      "test_scim_groups.py": [
+        "platform"
+      ],
       "test_scim_deprovisioning.py": [
         "platform"
       ],

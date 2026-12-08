@@ -81,28 +81,30 @@ def _require_schema(body: dict[str, Any], schema: str) -> None:
         raise ScimError(400, f"schemas: must name {schema}", "invalidSyntax")
 
 
-def _attribute(name: str) -> str:
-    """*name* without the core User schema's URN prefix, lowercased
-    (attribute names are case-insensitive, RFC 7643 §2.1)."""
+def _attribute(name: str, schema: str = USER_SCHEMA) -> str:
+    """*name* without *schema*'s URN prefix, lowercased (attribute names
+    are case-insensitive, RFC 7643 §2.1)."""
     lowered = name.strip().lower()
-    prefix = USER_SCHEMA.lower() + ":"
+    prefix = schema.lower() + ":"
     return lowered.removeprefix(prefix)
 
 
-def parse_filter(text: str | None) -> tuple[str, str] | None:
+def parse_filter(
+    text: str | None,
+    attributes: dict[str, str] = FILTER_ATTRIBUTES,
+    schema: str = USER_SCHEMA,
+) -> tuple[str, str] | None:
     """``(attribute, value)`` of ``<attribute> eq "<value>"``; ``None`` for
-    no filter. Only ``userName``, ``externalId`` and ``id`` with ``eq``:
-    what providers send to match a person (RFC 7644 §3.4.2.2)."""
+    no filter. Only *attributes* (for Users ``userName``, ``externalId`` and
+    ``id``) with ``eq``: what providers send to match a resource (RFC 7644
+    §3.4.2.2)."""
     if text is None or not text.strip():
         return None
     match = _FILTER_RE.match(text) if len(text) <= 2 * MAX_VALUE_CHARS else None
-    attribute = FILTER_ATTRIBUTES.get(_attribute(match.group(1))) if match else None
+    attribute = attributes.get(_attribute(match.group(1), schema)) if match else None
     if match is None or attribute is None:
-        raise ScimError(
-            400,
-            'only userName, externalId or id with "eq" is supported',
-            "invalidFilter",
-        )
+        names = ", ".join(sorted(attributes.values()))
+        raise ScimError(400, f'only {names} with "eq" is supported', "invalidFilter")
     try:
         value = json.loads(match.group(2))
     except json.JSONDecodeError as exc:  # an escape JSON does not know: "a\q"

@@ -3392,6 +3392,30 @@
         "verified_elsewhere": "Another company's verified record of this domain is still published."
       }
     },
+    "scim": {
+      "title": "SCIM provisioning",
+      "intro": "Your identity provider uses SCIM 2.0 to remove people here as soon as they leave, and to push groups onto SSO-managed teams through the group mapping. Give it the endpoint and the token below. The token is shown once; issuing a new one stops the old one at once.",
+      "baseUrl": "SCIM endpoint",
+      "token": "Token",
+      "issued": "Issued {{when}} by {{who}}",
+      "none": "No token: SCIM is off for this connection.",
+      "lastUsed": "Last used",
+      "neverUsed": "Never",
+      "issue": "Issue token",
+      "rotate": "Rotate token",
+      "revoke": "Revoke token",
+      "rotateConfirm": "Issue a new token? The current one stops working at once, so the identity provider needs the new one straight away.",
+      "revokeConfirm": "Revoke the SCIM token? The identity provider can no longer remove or add anyone until a new token is issued.",
+      "newTitle": "New SCIM token",
+      "shownOnce": "Copy it now and paste it into the identity provider. It is shown only this once and is not stored in a form we can show again.",
+      "secretLabel": "Token",
+      "copy": "Copy",
+      "copied": "Copied",
+      "dismiss": "Dismiss the token",
+      "ssoRequired": "This company requires single sign-on: sign in through it to issue a SCIM token.",
+      "issueError": "The token could not be issued: {{message}}",
+      "revokeError": "The token could not be revoked: {{message}}"
+    },
     "groups": {
       "title": "Groups mapped to teams",
       "intro": "On each SSO sign-in, the groups in the ID token set the person's membership in the SSO-managed teams mapped below, and in no other team. An absent claim changes nothing; an empty list removes.",
