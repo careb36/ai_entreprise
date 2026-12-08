@@ -44,7 +44,7 @@ jobs:
     # The status check's name, for branch protection: unique across the
     # workflows (file-sizes.yml also has a job `check`).
     name: protected-paths
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read

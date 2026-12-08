@@ -10,9 +10,8 @@ name: Security baseline – secrets, SAST, dependencies
 # Dependency Check in Monitor). Findings from this baseline
 # are tracked by the factory instead of being silently ignored.
 #
-# SECURITY_RUNS_ON is a repository variable containing a JSON runner selector.
-# The four repositories with self-hosted runners set it to their runner labels;
-# Monitor keeps the GitHub-hosted default until a runner or billing is fixed.
+# It runs on a GitHub-hosted runner. The SECURITY_RUNS_ON variable that once
+# sent it to a self-hosted runner is no longer read (runners retired 2026-12-07).
 
 on:
   schedule:
@@ -32,7 +31,7 @@ concurrency:
 jobs:
   secrets:
     name: Secrets (gitleaks)
-    runs-on: ${{ fromJSON(vars.SECURITY_RUNS_ON || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout full history
@@ -64,7 +63,7 @@ jobs:
 
   sast:
     name: SAST (Semgrep)
-    runs-on: ${{ fromJSON(vars.SECURITY_RUNS_ON || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -104,7 +103,7 @@ jobs:
 
   dependencies:
     name: Dependencies (Trivy)
-    runs-on: ${{ fromJSON(vars.SECURITY_RUNS_ON || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout

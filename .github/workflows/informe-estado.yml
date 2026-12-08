@@ -35,7 +35,7 @@ permissions:
 jobs:
   solicitar:
     name: Solicitar informe
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:
