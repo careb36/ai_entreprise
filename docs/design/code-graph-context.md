@@ -169,4 +169,5 @@ them.
   linked to the files and symbols its run touched, so the walk can bring the
   decisions behind a file; each link with its own source.
 - **More edges**: `touched`, `refuted` and the tasks' `depends_on` stored as
-  edges, as listed in the earlier slices.
+  edges. Built in the fourth slice:
+  [`code-graph-edges.md`](code-graph-edges.md).

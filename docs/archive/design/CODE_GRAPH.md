@@ -71,8 +71,9 @@ turned into a fact, and the Verifier does not read the section.
     reader can tell whether the verification was of the content stored now):
     source `verification`, an observation copied from the Verifier's records.
   The task's own `depends_on` between tasks and `touched` (a run to the
-  files it changed, already readable from `evidence/touched.py`) are not
-  stored yet.
+  files it changed, already readable from `evidence/touched.py`) were not
+  stored in this slice; the fourth slice stores them
+  ([`code-graph-edges.md`](../../design/code-graph-edges.md)).
 - **When it is updated.** Before a Developer's `## Related code` section,
   the task worker starts `code_graph.persist_soon` (`services/loop/worker/related.py`):
   in a background thread, one sync of the company's project folder with the
@@ -132,7 +133,9 @@ absent, and `workspace__related`) is in
 - **More edges.** `depends_on` between tasks (`task_relations`), `touched`
   (a run to the files the daemon observed it change) and `refuted` (a
   verification to a run), and the architecture's `depends_on` checked
-  against the file edges, each still with its own source.
+  against the file edges, each still with its own source. The first three
+  are built in the fourth slice:
+  [`../../design/code-graph-edges.md`](../../design/code-graph-edges.md).
 - **Sharing parses.** A worktree's unchanged files could point at the
   project's rows by sha256, so a worktree's section could read the store
   too, instead of being computed on demand.
