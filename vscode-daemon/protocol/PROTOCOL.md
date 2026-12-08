@@ -596,7 +596,7 @@ bytes (`binary: true`), which the backend never shows as text.
 - **DOCX** (`document_text.py`, standard library only): `word/document.xml`,
   one line per paragraph, a heading style as `#` marks, tabs and line breaks
   kept. The part is at most 30 MiB uncompressed and a DTD or entity
-  declaration is refused (415), so no entity expands.
+  declaration is refused in any encoding (415), so no entity expands.
 - **PDF** is refused (415, "PDF text extraction is not available on this
   daemon yet"): none of the daemon's dependencies reads PDF.
 

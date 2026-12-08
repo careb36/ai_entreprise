@@ -2,12 +2,10 @@
 
 **Owner:** the repository owner accepts risk; every contributor and agent meets this policy.
 **Applies to:** the FastAPI backend, the React frontend, the LangGraph agents, the workspace daemon and NATS, PostgreSQL, Neo4j, the LLM proxy and the Kubernetes manifests.
-**Last reviewed:** 2026-11-18 (§5.4 and §17), 2026-11-15 (the rest), with the `sdl-program` skill.
+**Last reviewed:** 2026-12-08, the whole file, by the security programme maintainer role (an agent running the `sdl-program` skill, issue #833); the owner accepts it.
 
 A control that cites a file is built. A control without a file, or marked
 **target**, is a rule the code does not meet yet.
-
----
 
 ## Reporting a vulnerability
 
@@ -16,14 +14,12 @@ Report it privately: this repository's **Security** tab → **Advisories** →
 open a public issue, pull request or discussion. Include the component, the
 version or commit, the impact and the steps to reproduce.
 
-The owner must enable private reporting (Settings → Code security). Until it
-is on, open a public issue that says only "security report, please contact
-me", with no detail.
+Private reporting is **off** (read on 2026-12-08; #835): the owner turns it
+on in Settings → Code security. Until then, open a public issue that says only
+"security report, please contact me", with no detail.
 
 We triage against the severity table in §9.2, fix on `main` and cut a patch
 release (§15).
-
----
 
 ## 1. Purpose and Scope
 
@@ -31,8 +27,6 @@ This policy is binding for every agent, service and pull request that touches
 the API, the frontend, agent graphs, prompts and tools, the databases, the
 workspace daemon and its bus, container images, Kubernetes manifests
 (`deployment/k8s/`) and CI.
-
----
 
 ## 2. Threat Model Overview
 
@@ -43,9 +37,9 @@ Trust boundaries:
 3. **API ↔ agents:** prompt injection, unsafe tool choice, exfiltration.
 4. **Agents ↔ external tools:** tool-call abuse, leaked secrets.
 5. **Services ↔ PostgreSQL/Neo4j:** unauthorized queries, data leaks.
-6. **CI ↔ registry and cluster:** malicious images, leaked secrets.
+6. **CI ↔ registry and cluster:** malicious images, leaked secrets. The self-hosted runners, on the daemon's machine, were retired on 2026-12-07; #820 moves every workflow to GitHub-hosted runners (§5.3).
 7. **Backend ↔ NATS ↔ daemon ↔ the user's disk:** whoever can publish a request can make the daemon write files and run commands (§8.3, §8.6).
-8. **Backend ↔ identity providers and DNS:** forged ID tokens, cross-company assertions, SSRF (`docs/archive/design/SSO.md`). The directory group sync calls Microsoft Graph and the Google Directory API at hosts fixed in code, with each connection's own read-only credential (Fernet-encrypted, never returned), off the sign-in path; a failure changes nothing and a run removing too many at once is held (`docs/design/sso-group-sync.md`, issue #716).
+8. **Backend ↔ identity providers and DNS:** forged ID tokens, cross-company assertions, SSRF (`docs/archive/design/SSO.md`). The directory group sync calls Microsoft Graph and the Google Directory API at hosts fixed in code, with each connection's own read-only credential (Fernet-encrypted, never returned), off the sign-in path; a failure changes nothing and a run removing too many at once is held (`docs/design/sso-group-sync.md`, issue #716). The provider's SCIM 2.0 calls come in with the connection's own bearer token, stored as sha256, shown once and rotated by issuing it again; it cannot reach another connection or the last Owner (`services/platform/scim_tokens.py`, `docs/design/scim.md`, issue #717).
 9. **Backend ↔ Slack and Teams:** forged or replayed interactions (`docs/archive/design/CHAT_APPROVALS.md`).
 10. **Local software ↔ the desktop app's local server:** DNS rebinding, cross-origin calls (`docs/archive/design/SESSIONS.md`).
 11. **Backend ↔ timestamping authority and customer anchors:** an insider re-signing the audit chain (`docs/archive/design/AUDIT_ANCHORS.md`).
@@ -53,8 +47,6 @@ Trust boundaries:
 
 Frameworks: OWASP Top 10 for LLM Applications, OWASP ASVS 4.0, NIST SSDF.
 The generated threat model is `docs/threat_model.md`.
-
----
 
 ## 3. Authentication and Authorization
 
@@ -159,8 +151,6 @@ Tokens live only in `HttpOnly` cookies or memory, never in web storage
 (`frontend/src/store/useAuthStore.test.ts`). Build-time variables hold no
 secrets. CORS never uses `*` with credentials.
 
----
-
 ## 4. Secret Handling
 
 - No secrets in source, Dockerfiles, manifests, logs or frontend bundles.
@@ -170,12 +160,12 @@ secrets. CORS never uses `*` with credentials.
   ignores.
 - Stored secrets (provider keys, MCP secrets, run secrets, project
   credentials) are encrypted with `FERNET_SECRET_KEY`. Without it they are
-  stored with a `plaintext:` prefix and the backend warns.
+  stored with a `plaintext:` prefix and the backend warns; an SSO directory
+  credential is refused instead (`services/platform/sso_directory.py`).
+  Tokens the platform issues (API, SCIM) are kept as sha256 only.
 - Detection: gitleaks with `.gitleaks.toml` runs in the pre-commit hook, on
   every pull request's commits and weekly over the full history. A
   confirmed exposure starts the incident process (§9).
-
----
 
 ## 5. Dependency and Supply Chain Security
 
@@ -188,23 +178,23 @@ secrets. CORS never uses `*` with credentials.
 - Every third-party action is pinned by commit sha
   (`backend/tests/test_workflow_pinning.py`); no workflow names a `docker://` image.
 
-### 5.2 Scanning
+### 5.2 Scanning: the baseline
 
-Every pull request runs `.github/workflows/security-scan.yml`:
+What the workflows enforce (`security-scan.yml` on every pull request and on
+Mondays; `security-baseline.yml` on Mondays), read on 2026-12-08:
 
-- `pip-audit` over the backend, proxy and daemon locks, and
-  `npm audit --omit=dev --audit-level=high`. Both fail the job. Exceptions
-  live only in `.github/pip-audit-ignore.txt`, each with a reason and a
-  review date that fails the job once passed.
-- The licence scan (§5.3).
-- gitleaks over the pull request's commits.
-- Semgrep, failing on findings the pull request adds.
-- Trivy over the files (SARIF, not gating; §17.1, E-08).
+| Check | Pull request | Weekly | Fails the job on |
+|---|---|---|---|
+| `pip-audit`, backend, proxy and daemon locks | yes | yes | any advisory not in `.github/pip-audit-ignore.txt` (reason and review date) |
+| `npm audit --omit=dev`, frontend lock | yes | yes | high or critical; dev dependencies are not audited (#839) |
+| Licence scan (§5.3) | yes | yes | an unknown or disallowed runtime licence |
+| gitleaks (`.gitleaks.toml`) | the PR's commits | full history | any finding |
+| Semgrep `p/security-audit`, ERROR | findings the PR adds | full scan | any finding |
+| Trivy, files | SARIF only (E-08) | CRITICAL, HIGH, fixed | weekly only |
 
-Weekly, `.github/workflows/security-baseline.yml` runs Trivy failing on
-CRITICAL and HIGH, and full Semgrep and gitleaks scans. Dependabot covers
-pip, npm, docker, compose and Actions. A dynamic scan (DAST) of the running
-API is a target, not built.
+A failed job blocks a merge only when `main` requires it, and on 2026-12-08
+it required none (§5.3, E-21). Dependabot covers pip, npm, docker,
+compose and Actions. A dynamic scan (DAST) of the running API is a target.
 
 ### 5.3 Supply Chain
 
@@ -222,24 +212,22 @@ Neither has run on a real tag yet. No cluster verifies signatures at
 admission (target).
 
 **Repository.** `.github/CODEOWNERS` covers the paths that decide security.
-Signed commits are a target. The self-hosted runner shares its machine with
-the daemon (`docs/archive/design/SELF_HOSTED_RUNNER.md`).
+Signed commits are a target. On 2026-12-08 `main` had no classic branch
+protection and one ruleset, which blocks deletion and force-push only: no
+check and no review is required (#834). The self-hosted runners, which shared
+the daemon's machine, were retired on 2026-12-07; #820 moves CI to
+GitHub-hosted runners and waits for the owner.
 
 ### 5.4 Open advisories and their triage
 
-*Read on 2026-11-18 at commit `8ddbe9f`.*
+*Read on 2026-12-08 at `669b1bf`; the numbers are in §17.2.*
 
-- `npm audit`, with and without dev dependencies: 0 advisories.
-- `pip-audit` over all Python locks: passed; no ignore entries.
-- The weekly Trivy scan of 2026-11-16: no critical or high finding.
-- Open Dependabot alerts: not read (the API answered 403).
-
-Triage by surface. `vite`, `vitest`, `esbuild` and `electron` never reach the
-built `dist/` bundle, so an advisory there matters for a compromised build
-machine, not for a visitor. Majors held back in `.github/dependabot.yml` are
-entries of §17.1.
-
----
+Triage by surface. `vite`, `vitest`, `esbuild`, `electron` and the
+electron-builder chain never reach the built `dist/` bundle, so an advisory
+there matters for a compromised build machine, not for a visitor (E-19). A
+runtime advisory is fixed by a lock update in the week it is read: `filelock`
+in `llm-proxy/poetry.lock` is fixed by #820. Majors held back in
+`.github/dependabot.yml` are entries of §17.1.
 
 ## 6. Container and Kubernetes Hardening
 
@@ -256,12 +244,10 @@ block privileged pods and unknown registries.
 
 ### 6.3 Where the code stands
 
-Not met yet. The Dockerfiles use base images by tag and run as root.
+Not met yet (#842). The Dockerfiles use base images by tag and run as root.
 `deployment/k8s/backend.yaml` uses `:latest`, no `securityContext` and no
 NetworkPolicy. The sandbox containers that run agent code do drop every
 capability (§8.3).
-
----
 
 ## 7. Data Privacy and Database Security
 
@@ -296,8 +282,6 @@ to be installed (GDPR art. 25 and 28; ISO/IEC 27001 A.5.19–A.5.23; NIST SP
 | A forge (GitHub, GitLab, Bitbucket) | Branches and pull requests | The company's forge policy, set by an Owner, audited |
 | An MCP server | What a tool call sends | The operator's allowlist and a Manager's registration (§8.7) |
 
----
-
 ## 8. LLM and Agent Security
 
 ### 8.1 Prompt Injection
@@ -328,7 +312,9 @@ whether it runs and the sandbox decides where.
 **The sandbox is the boundary** (`vscode-daemon/sandbox.py`; modes in
 `docs/CONFIGURATION.md`):
 
-- `host` (default): no isolation.
+- `host`: no isolation. `DELIVERY_SANDBOX` defaults to `container`
+  (`backend/app/config.py`); a company chooses `host` only with an Owner's
+  acknowledgement.
 - `container`: an ephemeral container with only the worktree mounted,
   network off by default, resource limits, every capability dropped,
   `no-new-privileges`, and the image pinned by content ID.
@@ -362,8 +348,10 @@ refuses what it cannot read. `FABRIQUE_COMMAND_DENY` adds a local deny list a
 request cannot relax. Test commands come from repository markers, never from
 a model.
 
-**What remains open:** `host` is the default; the backend sends no per-company command
-policy; there is no egress allowlist. Until these close, treat
+**What remains open:** the daemon reads a request that names no sandbox as
+`host` unless `FABRIQUE_SANDBOX_REQUIRED` raises it; the backend sends no
+per-company command policy; there is no egress allowlist (the container's
+network is off unless `DELIVERY_SANDBOX_NETWORK`). Until these close, treat
 `workspace.execute` as privileged and set the sandbox as in §10.8.
 
 ### 8.4 LangGraph-Specific
@@ -408,15 +396,13 @@ A Manager registers a company's MCP servers (`services/tools/mcp_policy.py`;
   connection. No setting allows a private host.
 - Secrets are encrypted and listed by name only.
 
----
-
 ## 9. Incident Response
 
 ### 9.1 Reporting
 
-Report privately as described in "Reporting a vulnerability" at the top. Do
-not open a public issue. Include the component, time, impact and steps to
-reproduce.
+Report privately as described in "Reporting a vulnerability" at the top
+(private reporting is off until #835). The contact is the repository owner;
+there is no mailbox and no on-call rota.
 
 ### 9.2 Severity Levels
 
@@ -427,7 +413,9 @@ reproduce.
 | Medium | Missing security headers, excessive logging, misconfiguration | 1 week |
 | Low | Best-practice deviations, low-impact issues | Next sprint |
 
-Changing this table is an owner decision.
+Changing this table is an owner decision. A security issue carries a
+`severity:<level>` label from it (created on 2026-12-08); its clock starts
+when the finding is read, not when the issue is opened.
 
 ### 9.3 Process
 
@@ -438,13 +426,20 @@ Changing this table is an owner decision.
 5. **Recover:** restore from clean backups, monitor closely.
 6. **Learn:** blameless retro, update this file and §17.3, add a regression test.
 
-### 9.4 Immediate Actions for LLM Incidents
+### 9.4 First actions by incident type
 
-Suspend the agent or tool. Freeze its state and logs. Revoke and rotate its
-credentials. Find whether the injection came from external data or user
-input. Check whether output was rendered unsafely or executed.
+| Incident | First actions | Where |
+|---|---|---|
+| A key or token leaked | Rotate it; revoke API and SCIM tokens by id; read the audit chain for its use since the leak | `docs/OPERATIONS.md`, Rotate keys; NATS passwords: Securing the bus, step 6; a SCIM token: issue it again |
+| The daemon's machine is compromised | Stop the daemon; rotate `NATS_DAEMON_PASSWORD` and that machine's git credentials; review the deliveries since (`workspace.undo`); restart with `FABRIQUE_SANDBOX_REQUIRED=container` | §8.3, §8.6; Securing the bus |
+| A malicious dependency | Pin the last good version through the lock tooling, rebuild the images, rotate what the component could read, cut a patch release with a `### Security` line | §5, §15; `docs/OPERATIONS.md`, Releasing |
+| An agent ran harmful code or followed injected instructions | Suspend the agent or tool; freeze its state and logs; rotate its credentials; find whether the injection came from external data or user input; check whether output was rendered or executed | §8 |
+| The audit chain does not verify | A `hash_mismatch` outside a key rotation, or an `anchor_mismatch`: archive the chain, compare with the anchors | `docs/OPERATIONS.md`, Archiving the audit chain |
 
----
+### 9.5 Rehearsal
+
+None on record (#840). Once a year, walk one row of §9.4 on staging and
+record the date, what failed and the follow-up issues here.
 
 ## 10. Security Review Checklist for Agents and PRs
 
@@ -514,8 +509,6 @@ Before the stack serves anyone but the person running it (variables in
 - [ ] **MCP servers.** `MCP_STDIO_ALLOWED_COMMANDS` empty, or only fixed server binaries in a directory the backend cannot write, never an interpreter, package runner or shell; `MCP_HTTP_ALLOWED_HOSTS` empty unless a server cannot speak https (§8.7).
 - [ ] **Sandbox.** With `DELIVERY_TESTS_ENABLED`, `DELIVERY_SANDBOX=container` (or each company's mode) and `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine.
 
----
-
 ## 11. Secure Coding Rules for All Agents
 
 1. **Never trust input**, from users, APIs, files or models.
@@ -530,27 +523,19 @@ Before the stack serves anyone but the person running it (variables in
 10. **Design for audit.** Every action traces to a user and a tool call.
 11. **A claim is not an observation** (`docs/POSITIONING.md`): a claim and an observation never share a field, an agent's report of its own test run is a claim, and a hash or signature is never accepted from the party being recorded.
 
----
-
 ## 12. Audit Guide for Security Agent
 
 Audit against §3, §4, §5, §8 and §10, using the `sdl-review` skill for a
 change and the `sdl-program` skill for the whole programme.
 
----
-
 ## 13. References
 
 OWASP Top 10 for LLM Applications, OWASP ASVS, OWASP WSTG, NIST SSDF, Microsoft SDL.
-
----
 
 ## 14. Contact
 
 GitHub private vulnerability reporting (see the top of this file). There is
 no security mailbox.
-
----
 
 ## 15. Supported Versions and Security Releases
 
@@ -576,8 +561,6 @@ How a fix ships:
 
 Operators upgrade by `docs/OPERATIONS.md`, Upgrade.
 
----
-
 ## 16. Yearly Person-Led Penetration Test
 
 Once a year, and before a release that changes authentication, roles or the
@@ -592,9 +575,8 @@ OWASP WSTG. Scope:
 6. **The deployment:** TLS, headers, `/metrics` and `/docs` exposure, cookie flags.
 
 Each finding carries its WSTG id, §9.2 severity, steps and a fix, becomes an
-issue, and ships with a test.
-
----
+issue, and ships with a test. None is on file; the first is due before the
+first release and adds SCIM and the directory sync to scope 2 (#837).
 
 ## 17. Security Programme: Exceptions, Metrics and Training
 
@@ -603,56 +585,68 @@ a release. Entries proposed by an agent need the owner's acceptance.
 
 ### 17.1 Exception register
 
-An entry past its review date goes back to the owner. *Read on 2026-11-18.*
+An entry past its review date goes back to the owner. *Read on 2026-12-08;
+"proposed" dates wait for the owner's acceptance in the review's PR.*
 
-| Id | What | Why | Review by |
-|---|---|---|---|
-| E-01 | `pypi:cffi`, licence MIT-0 | Not on the allowlist; comes in through `pynacl` and `cryptography` | 2026-12-31 (owner decision open) |
-| E-02 | `pypi:psycopg2-binary`, LGPL | Used unmodified and dynamically by the backend and proxy | 2026-12-31 (owner decision open) |
-| E-03 | `pypi:regex`, Apache-2.0 AND CNRI-Python | CNRI-Python not on the allowlist; comes in through `tiktoken` | 2026-12-31 (owner decision open) |
-| E-04 | `npm:caniuse-lite`, CC-BY-4.0 | Build-time data via `autoprefixer`, listed in `dependencies`; not in the bundle | 2026-12-31 (owner decision open) |
-| E-05 | `npm:cldrjs`, UNKNOWN | Declares MIT in a legacy field the lockfile does not record | 2026-12-31 (owner decision open) |
-| E-06 | Dependabot ignores `sqlmodel` updates | 0.0.48+ needs timezone-aware datetimes; `backend/app` still uses `datetime.utcnow()` | Not set |
-| E-07 | Dependabot ignores React 19 majors | React 19 breaks `tsc` and the frontend tests | Not set |
-| E-08 | Trivy on pull requests does not gate; SARIF is not stored | Code scanning is not enabled; the weekly baseline gates on CRITICAL and HIGH | Not set |
-| E-09 | Dependabot ignores Tailwind majors | Tailwind 4 needs a config migration | Not set |
-| E-11 | Dependabot ignores Python base image minor and major | Dependencies lack wheels for newer Pythons | Not set |
-| E-13 | SLSA generator referenced by tag, not sha | The generator runs only from a release tag; `test_workflow_pinning.py` allows only this one | Not set |
-| E-15 | gitleaks exceptions for 27 findings | Fixtures, examples or false positives, no live credential. History-only ones ignored by fingerprint (`.gitleaksignore`); the 4 in `backend/tests/test_standards.py` by exact path AND value (`.gitleaks.toml`) | 2027-02-18 (proposed) |
+| Id | What | Why, and the mitigation meanwhile | Ends when | Review by | Accepted by |
+|---|---|---|---|---|---|
+| E-01 | `pypi:cffi`, MIT-0 | Not on the allowlist; through `pynacl` and `cryptography` | Owner decision (#838) | 2026-12-31; the `licences` job fails after | Open |
+| E-02 | `pypi:psycopg2-binary`, LGPL | Used unmodified and dynamically by the backend and proxy | Owner decision (#838) | 2026-12-31 | Open |
+| E-03 | `pypi:regex`, Apache-2.0 AND CNRI-Python | CNRI-Python not on the allowlist; through `tiktoken` | Owner decision (#838) | 2026-12-31 | Open |
+| E-04 | `npm:caniuse-lite`, CC-BY-4.0 | Build-time data via `autoprefixer`; not in the bundle | Owner decision (#838) | 2026-12-31 | Open |
+| E-05 | `npm:cldrjs`, UNKNOWN | Declares MIT in a legacy field the lockfile does not record | Owner decision (#838) | 2026-12-31 | Open |
+| E-06 | Dependabot ignores `sqlmodel` | The models keep naive UTC (`datetime.now(UTC).replace(tzinfo=None)`; no `datetime.utcnow()` is left, #603); 0.0.48+ needs timezone-aware columns (`.github/dependabot.yml`, not re-tested). No advisory on 0.0.38 | Timezone-aware columns | 2027-03-08 (proposed) | Not recorded |
+| E-07 | Dependabot ignores React 19 majors | React 19 breaks `tsc` and the frontend tests (not re-tested). No advisory on 18.3.1 | A React 19 migration | 2027-03-08 (proposed) | Not recorded |
+| E-08 | Trivy on pull requests does not gate; SARIF storage unknown | Code scanning unreadable (403); the weekly baseline gates on CRITICAL and HIGH | Code scanning on, or the PR job gating (#841) | 2027-03-08 (proposed) | Not recorded |
+| E-09 | Dependabot ignores Tailwind majors | Tailwind 4 needs a config migration (#463). No advisory on 3.4.19 | The migration | 2027-03-08 (proposed) | Not recorded |
+| E-11 | Dependabot ignores Python base image minor and major | Dependencies lack wheels for newer Pythons; 3.12 patches still arrive | Wheels for 3.13+ | 2027-03-08 (proposed) | Not recorded |
+| E-13 | SLSA generator referenced by tag, not sha | It runs only from a release tag; `test_workflow_pinning.py` allows only this one | Upstream supports a sha | 2027-03-08 (proposed) | Not recorded |
+| E-15 | gitleaks exceptions for 28 findings | Fixtures, examples or false positives, no live credential: 20 history fingerprints (`.gitleaksignore`; one added by #833), the rest by exact path AND value or the `docs/API.md` path (`.gitleaks.toml`) | Each stays one finding or one value | 2027-02-18 (proposed) | Not recorded |
+| E-16 | `pypi:pillow`, MIT-CMU | Permissive, attribution only; through WeasyPrint | Review | 2027-11-20 | Owner, by delegation (company standards), 2026-11-20 |
+| E-17 | `pypi:pyphen`, GPL OR LGPL OR MPL 1.1 | Taken under MPL 1.1, unmodified; through WeasyPrint | Review | 2027-11-20 | Owner, by delegation, 2026-11-20 |
+| E-18 | `pypi:numpy`, includes Zlib | Permissive, attribution only; through onnxruntime (proxy) | Review | 2027-11-20 | Owner, by delegation, 2026-11-20 |
+| E-19 | npm advisories in the build toolchain: `tar` < 8.0.2 (high), `glob`, `rimraf`, `temp`, `@electron/asar` and the electron-builder packages (moderate) | Desktop packaging only, never in `dist/`; `npm audit --omit=dev` is 0 | electron-builder 27, or a tested `tar` 8 override (#839) | 2027-02-28 (proposed) | Not recorded |
+| E-20 | Semgrep `use-defused-xml` silenced by `nosemgrep` in `scripts/bench/junit_xml.py` and `vscode-daemon/document_text.py` | expat handlers refuse every DTD and entity declaration before expansion, in the document's own encoding; held by `backend/tests/test_bench_grading.py` and `vscode-daemon/tests/test_document_text.py` | `defusedxml` becomes a dependency there | 2027-06-08 (proposed) | Not recorded |
+| E-21 | Pull requests merge without CI | The runners were retired on 2026-12-07 and `main` requires no check (§5.3); #814, #816 and #783 merged with their checks queued. Meanwhile this review ran the scans locally at `669b1bf` (§17.2) | #820 merges and required checks return (#834) | 2026-12-15 (proposed) | Not recorded |
 
 Closed: E-10 (vite majors ignore removed), E-12 (`react-router-dom` 7.18.5
 carries the fix), E-14 (`pip-audit` and `npm audit` now fail the job).
 
-**Open owner decisions:** the five licence exceptions (E-01 to E-05) before
-2026-12-31; review dates and acceptors for E-06 to E-09, E-11 and E-13; E-15;
-and whether "Require review from Code Owners" is meant to be on for `main`
-(the branch protection and the rulesets disagree).
+**Open owner decisions:** E-01 to E-05 (#838); every "proposed" date and
+"not recorded" acceptor; required checks and Code Owners review (#834); #835.
 
 ### 17.2 Security metrics
 
 A number not read is marked so, never estimated. The commands are in the
-`sdl-program` skill.
+`sdl-program` skill. *Read on 2026-12-08 at `669b1bf`, before this review's
+fixes unless the row says so; the previous reading was 2026-11-18.*
 
-*Read on 2026-11-18 at commit `8ddbe9f`.*
-
-| Metric | Value |
-|---|---|
-| Open security issues | 0 |
-| Open issues by severity | Not measurable: no §9.2 severity labels |
-| Open Dependabot alerts | Not read (403) |
-| Frontend and Python advisories | 0 |
-| Code-scanning alerts | Not available (E-08) |
-| gitleaks findings in history | 27, all triaged (E-15); 0 live credentials |
-| Time to fix (`security` label, closed 2026-10-30 to 2026-11-18) | Median 12.7 h, worst 26.6 h |
-| Actions not pinned by sha | 1 (E-13) |
-| Audit chain health | Not read (no staging deployment) |
-| Penetration test (§16) | None on file |
+| Metric | Value | 2026-11-18 |
+|---|---|---|
+| Open security issues | 9, all opened by this review: medium #834–#837, #842; low #838–#841 | 0 |
+| Open Dependabot alerts | Not read (403); GitHub reports open alerts on `main` (#841) | Not read |
+| Python advisories (`pip-audit`, three locks) | Backend 0, daemon 0; llm-proxy 30 in `filelock` 4.2.12 (5 medium, 25 low), fixed by #820 | 0 |
+| npm advisories, runtime / with dev | 0 / 13 (1 critical, 2 high, 10 moderate); 11 after this review (1 high, 10 moderate; E-19) | 0 / 0 |
+| Trivy, CRITICAL and HIGH, fixed (weekly flags, run locally) | 0 | 0 (2026-11-16) |
+| Code-scanning alerts | Not read (403; E-08) | Not available |
+| Weekly baseline | 11-23 passed; 11-30 failed (1 gitleaks, 1 Semgrep: fixed by #833); 12-07 cancelled (no runner) | Failed (gitleaks) |
+| gitleaks findings in history | 28, all triaged (E-15); 0 live credentials | 27 |
+| Time to fix | No security issue closed since 2026-11-18. The 11-30 findings were never filed; fixed by #833 after 8 days (the Semgrep one, Medium, past its week) | Median 12.7 h |
+| Dependency age (direct, behind latest) | Backend 16 (major: `cryptography` 51, #815; `sqlmodel`, E-06); llm-proxy 8, no major; daemon 0; frontend 17 (majors: React and Tailwind, held; `typescript` 7) | Partly read |
+| Actions not pinned by sha | 1 (E-13) | 1 |
+| Audit chain health | Not read (no staging deployment) | Not read |
+| Penetration test (§16) | None on file (#837) | None |
 
 ### 17.3 Training notes
 
 **Agents** follow `CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`
 and §11, and use the skills `threat-model`, `sdl-review` and `sdl-program`.
-**People** start with `CONTRIBUTING.md`, Security onboarding.
+`AGENTS.md` (CI) still names the self-hosted label; it changes with #820
+(#834). **People** start with `CONTRIBUTING.md`, Security onboarding.
+
+**Practice.** Threat models this period: `docs/design/scim.md` (#801),
+`sso-group-sync.md` (#810), `merge-conflict-resolution.md` (#781). The
+templates of #800 are closed-schema data; the logo of #822 parses images.
 
 **Lessons from this repository** (add one when an incident teaches something):
 
@@ -662,3 +656,5 @@ and §11, and use the skills `threat-model`, `sdl-review` and `sdl-program`.
   Agent output is untrusted wherever it is rendered.
 - **#525:** console assistants ran commands on the host, past the sandbox.
   Every path that runs a command goes through the same policy.
+- **#833:** a byte search for `<!DOCTYPE` let a UTF-16 document's entities
+  expand. Check input as the parser will read it, with the parser's own hooks.

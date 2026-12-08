@@ -1,0 +1,7 @@
+Security
+
+* **Security programme review of 2026-12-08 (issue #833).** `SECURITY.md` is brought up to date with the `sdl-program` skill. It records that private vulnerability reporting is off (#835) and that `main` requires no check while CI waits for #820 (#834). §5.2 is now a table of what each security workflow checks and fails on. §8.3 says `DELIVERY_SANDBOX` defaults to `container`. §9 gains first actions per incident type and a rehearsal record (none yet, #840). The exception register now gives each entry its mitigation, end condition, review date and acceptor, and adds E-16 to E-21: the three licences accepted on 2026-11-20, the build-toolchain npm advisories, the `nosemgrep` suppressions and the merges without CI. The metrics were read again on 2026-12-08, each with its source, and the training notes gain this period's threat models and one lesson. Two findings of the weekly baseline of 2026-11-30 are fixed here:
+  - gitleaks: the fake key in `backend/tests/test_board_tools.py` is joined at run time, and `.gitleaksignore` names the history commit;
+  - Semgrep: see the daemon entry of the same issue.
+
+  `frontend/package-lock.json` takes `npm audit fix` (npm 11, development dependencies only): `cross-spawn` 7.1.2 (a critical advisory), `minimatch` 11.0.11 and `tar` 7.5.24. Eleven advisories remain in the electron-builder chain (E-19, #839). `.github/copilot-instructions.md` now names ruff and the security rules. The gaps are issues #834 to #842, labelled with the new `severity:*` labels from §9.2.
