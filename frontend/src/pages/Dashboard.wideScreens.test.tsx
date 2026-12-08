@@ -78,6 +78,24 @@ describe('Dashboard wide screens (REQ-3)', () => {
     expect(hasClass(grid, '2xl:grid-cols-4')).toBe(true)
   })
 
+  it('REQ-3.1 the four 2xl columns are all filled', () => {
+    // The sprint card spans two columns; the side column spans the other two
+    // and puts the roster and the system panel side by side, so no column of
+    // the 2xl grid stays empty.
+    renderDashboard()
+    const grid = screen.getByTestId('main-grid')
+    const side = screen.getByTestId('side-column')
+    expect(side.parentElement).toBe(grid)
+    expect(hasClass(side, '2xl:col-span-2')).toBe(true)
+    expect(hasClass(side, '2xl:grid-cols-2')).toBe(true)
+    const spans = Array.from(grid.children).map(child => {
+      const token = (child as HTMLElement).className.split(/\s+/).find(t => t.startsWith('2xl:col-span-'))
+        ?? (child as HTMLElement).className.split(/\s+/).find(t => t.startsWith('lg:col-span-'))
+      return token ? Number(token.split('-').pop()) : 1
+    })
+    expect(spans.reduce((sum, span) => sum + span, 0)).toBe(4)
+  })
+
   it('REQ-3.2 the dashboard uses page-container and sets no width of its own', () => {
     // REQ-3.2: the dashboard's page container uses page-container (the named
     // width for lists and dashboards, REQ-1). It must not add its own max-w-*,
