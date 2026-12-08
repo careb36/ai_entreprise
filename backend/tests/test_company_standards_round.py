@@ -21,6 +21,8 @@ from models import AgentMessage, PersonalNotification, Sprint
 from services.contracts import company_standards as cs
 from services.loop import delivery_suites
 from services.loop.worker import standards_round
+from services.planning import company_standards_import as importer
+from services.planning import every_delivery_migration as migration
 from services.platform import company_standards_setting as setting
 from services.workspace import stack_roots
 from sod_helpers import _person, auth_on  # noqa: F401 - an autouse fixture
@@ -266,6 +268,71 @@ def test_every_delivery_commands_are_written_once_as_a_draft(
         == stack_roots.EVERY_DELIVERY_DEPRECATION
     )
     assert listed["measuring"]["min_deliveries"] == 20
+
+
+def _imported(session, company, raw: bytes, by):
+    parsed = cs.parse(raw)
+    return setting.create_draft(
+        session,
+        company.id,
+        raw=raw,
+        source_commit="d" * 40,
+        source_base="main",
+        parsed=parsed.as_dict(),
+        guard_hashes={},
+        baselines={},
+        import_refusals=[],
+        dry_run={"fails_on_source": []},
+        sandbox_seen="container",
+        by=by.email,
+        user_id=by.id,
+    )
+
+
+def test_the_migration_waits_while_the_company_s_own_import_runs_a_command(
+    sqlite_session, world
+):
+    """Slice 7: a company that wrote its every-delivery commands into its
+    own file has that import waiting for an Owner; the platform defers its
+    own draft, marks nothing migrated, and migrates once the Owner rejected
+    the import. A refused import defers nothing."""
+    company, _current, _sprint, _headers = world
+    company.stack_profile = {"every_delivery": COMMANDS}
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    manager, _ = _person(sqlite_session, company.id, "Manager")
+    owner, _ = _person(sqlite_session, company.id, "Owner")
+    refused = _imported(
+        sqlite_session, company, IN_FORCE + f"\n[[standard]]\n{RUN}\n".encode(), manager
+    )
+    refused.import_refusals = [{"code": "guard_missing", "message": "x"}]
+    sqlite_session.add(refused)
+    own = _imported(
+        sqlite_session, company, IN_FORCE + f"\n[[standard]]\n{RUN}\n".encode(), manager
+    )
+    sqlite_session.commit()
+    assert setting.refusals_of(own) == []
+
+    assert (
+        asyncio.run(standards_round.migrate_every_delivery(_Nats(), company.id)) is None
+    )
+    assert not migration.migrated(sqlite_session, company.id)
+    assert {r.origin for r in setting.versions(sqlite_session, company.id)} == {
+        "import"
+    }
+    with pytest.raises(importer.ImportUnavailable) as refusal:
+        asyncio.run(migration.migrate(sqlite_session, _Nats(), company, COMMANDS))
+    assert f"v{own.version}" in refusal.value.detail
+    assert f"v{refused.version}" not in refusal.value.detail
+
+    setting.reject(sqlite_session, company.id, own.version, owner)
+    sqlite_session.commit()
+    version = asyncio.run(standards_round.migrate_every_delivery(_Nats(), company.id))
+    draft = setting.find(sqlite_session, company.id, version)
+    assert draft.origin == "every_delivery"
+    assert [e["command"] for e in draft.origin_evidence["every_delivery"]] == [
+        e["command"] for e in COMMANDS
+    ]
 
 
 def test_a_command_the_pinned_standards_run_is_not_run_twice(monkeypatch):

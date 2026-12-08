@@ -30,6 +30,13 @@
                 "type": "string"
               }
             },
+            "update_from": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Done tasks' branches this task was observed to conflict with (issue #781, point 1), merged into the worktree after merge; a conflict is resolved by rule or aborted, never raised. An older daemon ignores it."
+            },
             "forge_policy": {
               "type": "string",
               "enum": [
@@ -69,6 +76,13 @@
           "type": "string"
         },
         "merged": {},
+        "updated": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Per update_from branch: branch, state (merged, resolved, already, missing, refused, conflict), source, parent, commit, resolved (each file's method) or files (conflicted, with nothing written)."
+        },
         "guard": {
           "type": "object"
         },

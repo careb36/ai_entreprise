@@ -71,6 +71,10 @@ OUTCOMES = {
 NOT_APPROVABLE = {
     "conflict": "The integration stopped at a conflict: integrate again once it is resolved",
     "tests_failed": "The suite failed on the integrated branch: it cannot be approved",
+    "checks_failed": (
+        "The type check or the lint failed on the integrated branch: "
+        "it cannot be approved"
+    ),
 }
 GATE_DETAIL = (
     "This company merges an integration only once a person approved it: "

@@ -35,7 +35,7 @@ jobs:
     # there also holds CHANGELOG.md and the docs the backend suite reads, so
     # nearly every pull request would run the bench. Read by
     # scripts/changed_paths.py, the same script and glob rules as changes.yml.
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
@@ -81,7 +81,7 @@ jobs:
     # The same stack as an e2e job (Postgres, NATS, the backend and the
     # daemon), so it takes an e2e slot once the variable E2E_RUNS_ON names the
     # label (docs/OPERATIONS.md, Runner capacity); unset, any runner.
-    runs-on: ${{ fromJSON(vars.E2E_RUNS_ON || '["self-hosted","linux","x64","lafabrique"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       POETRY_VIRTUALENVS_PATH: ${{ github.workspace }}/.poetry-backend

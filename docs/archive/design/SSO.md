@@ -6,8 +6,13 @@ Amended 2026-11-18 for the DNS verification of allowed domains (T16–T24,
 again written before the code) · Amended 2026-11-18 for linking an identity
 from inside a signed-in session (T25–T33, written with the tests, before the
 code; T31's single transaction and T33 added after the sdl-review) · The
-mapping of the provider's groups to teams (issue #703) is designed in
-[`SSO_GROUP_MAPPING.md`](SSO_GROUP_MAPPING.md), not built
+mapping of the provider's groups to teams (issue #703, built) is designed in
+[`SSO_GROUP_MAPPING.md`](SSO_GROUP_MAPPING.md), the directory group sync
+(#716, built) in [`sso-group-sync.md`](../../design/sso-group-sync.md) and
+SCIM (#717, first slice built) in [`scim.md`](../../design/scim.md) ·
+Amended 2026-12-07 (issue #684): the decisions brought up to date with what
+is built, the questions still open answered, and periodic re-check failures
+counted in `/metrics` (decisions 6 to 9)
 
 ## What is built
 
@@ -82,7 +87,7 @@ check rows are the observation; the status is derived only from the latter.
 | T3 | B8 | S | Email used as the join key lets one IdP take over an account | M | H | High | New: identity is `(issuer, sub)`; email links an existing account only once, only when `email_verified` is not false and the domain is allowed; a linked identity never moves by email (`sso_flow.resolve_identity`) |
 | T15 | B8 | E | **Cross-tenant takeover** (found by the sdl-review of the first draft): any Owner can run their own IdP, list another company's domain and assert a victim's verified email; linking by email would hand them the victim's account and every company it belongs to — even after inviting the victim into their own company first | H | H | Critical | New: an existing account is linked by email only when it is a member of this connection's company **and of no other company**; auto-join never adopts an existing account (`account_exists`, `link_refused`); a domain can be listed by one company's connection only (first come); tests for an account outside the company, in another company too, and the invite-then-assert attack |
 | T4 | B1 | E | Account pre-hijacking: someone registers `victim@corp` with a password before the victim, and an Owner invites that account | M | H | High | New: an account linked by email becomes SSO-only (password cleared) unless it is an Owner of the company (the break-glass path); recorded in the audit row; test |
-| T5 | B8 | E | IdP-asserted role or group grants access | L | H | High | New: no claim is read for authorization; new members get the connection's default role, Viewer or Manager, never Owner (validated on save; test). Issue #703 will read a groups claim to set membership of SSO-managed teams only, within the company and up to a cap (`SSO_GROUP_MAPPING.md`, G1, G2; not built) |
+| T5 | B8 | E | IdP-asserted role or group grants access | L | H | High | New: no claim is read for authorization; new members get the connection's default role, Viewer or Manager, never Owner (validated on save; test). Issue #703 reads a groups claim (and #716 the directory) to set membership of SSO-managed teams only, within the company and up to a cap (`SSO_GROUP_MAPPING.md`, G1, G2; built); the company role is still never read from the provider |
 | T6 | B8 | E | A company claims a public mail domain (`gmail.com`) and auto-joins strangers | M | M | Medium | New: public mail domains refused in `allowed_domains`; auto-join off by default; the allowed domains still only admit people the company's own IdP authenticated |
 | T7 | B1 | E | A Manager, Viewer or API token changes the connection | L | H | High | New: every config route requires a signed-in human Owner (API tokens refused even with the Owner role); tests |
 | T8 | B1 | I | The client secret leaks through the API, logs or audit | M | H | High | Existing: Fernet at rest (`crypto.py`). New: `serialize` returns `has_client_secret` only; the audit row records which fields changed, never values; test that no response contains the secret |
@@ -176,21 +181,25 @@ unlink another company's.
   members it would refuse, and removing a member here
   (`DELETE /v1/company/{id}/members/{user_id}`, Owner) revokes theirs, at once
   (access tokens carry their family and are checked on every request).
-  Removing someone **only at the IdP** still ends nothing: their session
-  lasts until its absolute expiry (`REFRESH_TOKEN_ABSOLUTE_DAYS`, 7) unless an
-  Owner removes them here, or the IdP deprovisions them over SCIM (#717). A Bearer
-  access token from `"token_delivery": "bearer"` is not in a family and lives
-  `ACCESS_TOKEN_EXPIRE_MINUTES` (15).
+  Removing someone **only at the IdP** ends their access here at once when
+  the company has given its IdP a SCIM token (#717, built: deactivation
+  revokes the membership, the person's API tokens in the company and every
+  session). Without SCIM it still ends nothing: their session lasts until its
+  absolute expiry (`REFRESH_TOKEN_ABSOLUTE_DAYS`, 7) unless an Owner removes
+  them here; the directory group sync (#716) removes only the SSO-managed
+  team memberships its mapping justified, never the company membership. A
+  Bearer access token from `"token_delivery": "bearer"` is not in a family
+  and lives `ACCESS_TOKEN_EXPIRE_MINUTES` (15).
 - Domain verification (T16–T24) trusts the resolver's answer: the backend does
   not validate DNSSEC itself. An operator who needs that names a validating
   resolver in `SSO_DNS_NAMESERVERS`.
 - A domain that changes hands stays verified for its previous company until
   the next re-check (at most `SSO_DOMAIN_RECHECK_HOURS` plus 15 minutes), or
   until the new holder proves it, which re-checks the old claim at once.
-- During the grace period (`SSO_LEGACY_DOMAIN_GRACE`, 30 days from the
-  upgrade by default) a legacy domain carries the risk T16 describes, as it
-  did before; the Owner verifies it in the meantime, and turning the grace off
-  ends it at once.
+- During the grace period (`SSO_LEGACY_DOMAIN_GRACE_DAYS`, 14 days from the
+  upgrade, and only on a deployment that has a legacy domain; decision 4) a
+  legacy domain carries the risk T16 describes, as it did before; the Owner
+  verifies it in the meantime, and turning the grace off ends it at once.
 - An identity linked while its domain was verified keeps signing in after the
   record lapses (on purpose, T21); removing the member is how an Owner ends
   that.
@@ -240,10 +249,19 @@ unlink another company's.
 The owner delegated these decisions on 2026-11-19 ("the app is corporate and must scale: decide with the highest standards"). #684 tracks them, #717 is SCIM.
 
 1. **API tokens under SSO-only sign-in: yes.** When a company requires SSO, a new API token can be minted only from a session that signed in through SSO, so a token is never stronger than the sign-in that made it. Tokens minted before the requirement keep working until they expire or are revoked, and the access review lists them as "minted without SSO". (NIST SP 800-63B §4 and 800-63C: credential issuance bound to the authenticated session; ISO/IEC 27001:2022 A.5.17.) *Built:* `POST /v1/auth/tokens` answers 403 `sso_session_required` unless the request's server-side session family has `method = "sso"`; each minting is audited `api_token_created` with that method, and the access review flags a working token with no such SSO row `created_without_sso` (no migration).
-2. **Multi-tenant Entra (`common`, `organizations`): still refused.** Each company's connection is pinned to its own tenant id, and a token from any other tenant is refused. This closes the cross-tenant confusion Microsoft documents for multi-tenant apps that do not validate `tid`. A future need for B2B guests would be a list of named, allowed tenants, never `common`.
-3. **SCIM deprovisioning: yes, deprovisioning first** (#717). Server-side sessions (#524) mean a deprovisioned account loses every session at once. Until SCIM lands, the reviewed directory sync (#716) is the stopgap. *Built (first slice):* `/v1/scim/v2/{connection_id}` with a per-connection token; deactivation ends the membership, the person's API tokens in the company and every session at once ([`docs/design/scim.md`](../../design/scim.md)). Groups are not pushed yet.
-4. **Legacy domain grace: off for new deployments, 14 days elsewhere.** `SSO_LEGACY_DOMAIN_GRACE` defaults to `false` when the deployment has no legacy domain, which is every new one. Where it is on, `SSO_LEGACY_DOMAIN_GRACE_DAYS` becomes 14, down from 30. Unverified ownership is a standing risk, so its window should be short. *Built:* unset `SSO_LEGACY_DOMAIN_GRACE` means on only where a legacy row exists (`sso_domains.legacy_grace`).
-5. **A verified domain whose re-checks never get a definite answer: lapses after 14 days.** A transient failure still changes nothing on the day. After 14 days without a definite positive answer the domain becomes unverified (`lapsed_unconfirmed`), the Owners are notified (personal notifications, #683) and the change is audited. Every failed re-check is counted in `/metrics` by reason (#684). (ISO/IEC 27001:2022 A.8.16 monitoring; fail closed on prolonged uncertainty.) *Built:* `sso_domains.check` measures the 14 days from `verified_at`, the last definite positive answer; each lapse is counted in `fabrique_sso_domain_lapses_total{reason}`.
+2. **Multi-tenant Entra (`common`, `organizations`, `consumers`): refused, confirmed 2026-12-07.** Each company's connection is pinned to its own tenant id, and a token from any other tenant is refused. This closes the cross-tenant confusion Microsoft documents for multi-tenant apps that do not validate `tid`. A future need for B2B guests would be a list of named, allowed tenants, each its own trust agreement, never `common`. (NIST SP 800-63C §5: the relying party trusts a named IdP under an agreement, not any IdP a shared endpoint answers for; OWASP ASVS 5.0 V10, the OIDC client checks the token's issuer against the one it expects.) *Built:* `sso_connections.issuer_for` takes the `entra` preset's tenant only as a GUID ("multi-tenant issuers are not supported"), so the issuer the ID token must carry names that one tenant; the directory sync (#716) also reads only the connection's own tenant, keyed by `oid` with `tid`.
+3. **SCIM deprovisioning: yes, deprovisioning first** (#717). Server-side sessions (#524) mean a deprovisioned account loses every session at once. *Built (first slice):* `/v1/scim/v2/{connection_id}` with a per-connection token; deactivation ends the membership, the person's API tokens in the company and every session at once ([`docs/design/scim.md`](../../design/scim.md)). The reviewed directory sync (#716) is built too, for groups only ([`sso-group-sync.md`](../../design/sso-group-sync.md)). *Decided 2026-12-07:* SCIM `Groups` are not built until a customer's provider can send groups no other way: groups already arrive from the token's claim and from the directory sync, both through the one evaluation of `SSO_GROUP_MAPPING.md`, and a third writer of the same memberships adds a source of disagreement, not a control. When it is built it goes through that evaluation with SCIM as the actor. (RFC 7643 §4.2 and RFC 7644 §4: `Group` is optional, and `ServiceProviderConfig` says what is supported.)
+4. **Legacy domain grace: off for new deployments, 14 days elsewhere** (#661 had set 30). `SSO_LEGACY_DOMAIN_GRACE` defaults to `false` when the deployment has no legacy domain, which is every new one. Where it is on, `SSO_LEGACY_DOMAIN_GRACE_DAYS` becomes 14, down from 30. Unverified ownership is a standing risk, so its window should be short. (NIST SP 800-53 Rev. 5 AC-2: accounts are created only under the stated, verified conditions; the grace is a temporary exception, so it is time-boxed, and absent where nothing needs it.) *Built:* unset `SSO_LEGACY_DOMAIN_GRACE` means on only where a legacy row exists (`sso_domains.legacy_grace`).
+5. **A verified domain whose re-checks never get a definite answer: lapses after 14 days.** A transient failure still changes nothing on the day. After 14 days without a definite positive answer the domain becomes unverified (`lapsed_unconfirmed`), the Owners are notified (personal notifications, #683) and the change is audited. Every failed re-check is counted in `/metrics` by reason (#684). (ISO/IEC 27001:2022 A.8.16 monitoring; fail closed on prolonged uncertainty.) *Built:* `sso_domains.check` measures the 14 days from `verified_at`, the last definite positive answer; each lapse is counted in `fabrique_sso_domain_lapses_total{reason}`, and each failed scheduled re-check in the series of decision 6.
+
+## Decisions (2026-12-07)
+
+Issue #684 asked for the rest to be settled, with SCIM (#717) and the directory group sync (#716) merged. Each is decided against a named standard; none needs a migration.
+
+6. **Periodic re-check failures: one counter, by provider and reason class.** `fabrique_sso_recheck_failures_total{check, provider, reason_class}` counts each failure of a periodic SSO re-check: `check="domain"`, the scheduled DNS re-check (`trigger="recheck"`; an Owner's check and a conflict's re-check are not periodic and are not in it), and `check="directory"`, a failed run of the directory group sync. `provider` is the connection's preset (`entra`, `google`, `generic`; `unknown` once the connection is gone or for a value outside the set). `reason_class` says who acts: `definite_negative` (the record is gone or wrong: the Owner), `transient` (DNS or the directory did not answer, or throttled: wait, then the network), `configuration` (the connection's credential or permissions: the Owner), `bad_answer` (an answer the backend could not read) and `internal` (anything else, including a reason the table does not know yet). Every series exists from zero, 24 in all; no label names a company, a domain or a person, which stay in `sso_domain_checks`, the sync runs and the audit chain. The detailed counters (`fabrique_sso_domain_rechecks_total`, `fabrique_sso_group_sync_runs_total`) keep the exact reason; this one is the series to alert on. (Google SRE, *Monitoring Distributed Systems*: alert on symptoms with few, bounded labels; Prometheus naming and label guidance: no unbounded label values; ISO/IEC 27001:2022 A.8.16.) *Built:* `sso_metrics.record_recheck_failure`, called from `sso_domains.check` and `sso_directory_sync.finish`; `tests/test_sso_recheck_failures_metrics.py`.
+7. **SCIM's two open questions** are answered in [`scim.md`](../../design/scim.md), "Decisions (2026-12-07)": no separate deprovisioning-only switch (auto-join is the one statement of whether the IdP may create members), and once sessions are company-scoped a deprovisioning ends only that company's sessions.
+8. **The directory group sync's three open questions** are answered in [`sso-group-sync.md`](../../design/sso-group-sync.md), "Decisions (2026-12-07)": the removal guard stays fixed, certificate credentials for Entra are the next slice, and app roles are not read.
+9. **SAML and phase 6 stay out** until a customer asks for them, as #684 states. OIDC covers both presets and the generic connection; a SAML parser is a large attack surface for no present user (OWASP ASVS 5.0 V1, attack surface reduction).
 
 ## Design
 
@@ -275,7 +293,8 @@ The owner delegated these decisions on 2026-11-19 ("the app is corporate and mus
   Each re-check (`recheck` or `conflict`) and each cycle of the loop is
   counted for `/metrics` by outcome and a fixed set of reasons, never by
   company, domain or person (`sso_metrics.py`, issue #684;
-  `docs/OPERATIONS.md`, Read `/health` and `/metrics`).
+  `docs/OPERATIONS.md`, Read `/health` and `/metrics`); a failed scheduled
+  re-check is also counted by provider and reason class (decision 6).
   The record: `_la-fabrique-verify.<domain>` TXT
   `la-fabrique-domain-verification=<token>`: a token in a TXT record, as
   Google Workspace, Microsoft 365 and GitHub verify domains, under a prefix
@@ -297,10 +316,12 @@ The owner delegated these decisions on 2026-11-19 ("the app is corporate and mus
   state's kind. Frontend: `pages/Account.tsx` and
   `components/SsoIdentities.tsx`.
 
-- **Group mapping** (issue #703, not built; migration `0053`): the
+- **Group mapping** (issue #703, built; migration `0054`): the
   threat model (G1–G22), data model, EARS rules and the owner's
   decisions of 2026-11-19 are in
-  [`SSO_GROUP_MAPPING.md`](SSO_GROUP_MAPPING.md).
+  [`SSO_GROUP_MAPPING.md`](SSO_GROUP_MAPPING.md). The directory group sync
+  (#716, migration `0070`) and SCIM (#717, migration `0068`) have their own
+  documents under `docs/design/`.
 
 ## What was taken from AixleHQ/flow (Apache-2.0, design only)
 

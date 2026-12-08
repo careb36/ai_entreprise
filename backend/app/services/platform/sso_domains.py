@@ -18,7 +18,9 @@ company first re-checks the older claim (``trigger="conflict"``), which
 releases it only on a definite negative. ``recheck_due`` looks every domain
 up again each ``SSO_DOMAIN_RECHECK_HOURS``; ``run_rechecks`` is its loop,
 one replica at a time. Each re-check, and each cycle of that loop, is
-counted for ``/metrics`` (``sso_metrics``).
+counted for ``/metrics`` (``sso_metrics``); a failed scheduled re-check is
+also counted by the connection's provider and a reason class
+(``fabrique_sso_recheck_failures_total``, issue #684).
 
 A verified domain that stops being verified without an Owner asking (a
 re-check or a conflict's definite negative) is a lapse: every Owner of the
@@ -47,7 +49,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from logging_config import setup_logger
-from models import SsoDomain, SsoDomainCheck
+from models import SsoConnection, SsoDomain, SsoDomainCheck
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
@@ -289,6 +291,14 @@ def unconfirmed_too_long(row: SsoDomain, now: datetime) -> bool:
     return last is not None and now - last >= timedelta(days=UNCONFIRMED_LAPSE_DAYS)
 
 
+def _provider(session: Session, company_id: int) -> str | None:
+    """The preset of the company's connection, the provider label of a failed
+    re-check (``None`` once the connection is gone)."""
+    return session.exec(
+        select(SsoConnection.preset).where(SsoConnection.company_id == company_id)
+    ).first()
+
+
 def check(
     session: Session, row: SsoDomain, *, trigger: str, requested_by: str | None = None
 ) -> dict[str, Any]:
@@ -334,6 +344,10 @@ def check(
     row.last_checked_at, row.last_outcome = now, outcome
     session.add(row)
     sso_metrics.record_domain_recheck(trigger, outcome)
+    if trigger == "recheck" and outcome != "verified":
+        sso_metrics.record_recheck_failure(
+            "domain", _provider(session, row.company_id), outcome
+        )
     lapsed = before == "verified" and row.status != "verified"
     if lapsed and trigger != "owner":
         notify_lapsed(session, row, reason)

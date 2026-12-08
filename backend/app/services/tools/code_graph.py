@@ -64,7 +64,7 @@ from sqlmodel import Session
 from services.contracts.verdicts import VERDICT_REFUTED
 from services.evidence import touched
 from services.evidence.context_read import redact_secrets
-from services.tools import code_graph_store
+from services.tools import code_graph_edges, code_graph_store
 from services.workspace.workspace_daemon import no_responders
 
 logger = logging.getLogger("fabrique-task-worker")
@@ -448,7 +448,7 @@ def persist(
         logger.info("The code graph of %s was not stored: %s", root, exc)
         return None
     try:
-        code_graph_store.record_edges(
+        code_graph_edges.record_edges(
             store,
             engine,
             company_id,

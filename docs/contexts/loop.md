@@ -398,12 +398,19 @@ instead, stays readable by id, and an Owner may unarchive it.
   `payload["overlap"]` (`observed: true`): an observation that moves no task
   and is never a verdict; the same conflict is written once per task. Never
   fails or delays the delivery; a git older than 2.38 is logged as
-  unverifiable. No automatic rebase. Issue #781, point 1.
+  unverifiable. Once one of the two is done, the other's next attempt starts
+  from a worktree into which the daemon merged the done task's branch
+  (`workspace/git_workflow.task_spec`'s `update_from`, merged at
+  `workspace.console.prepare`; merge, never rebase; a conflict resolved by
+  rule or aborted with nothing written); `record_updates` writes what the
+  daemon did on the task (`payload["branch_update"]`), once per source
+  commit. Issue #781, point 1.
 - `delivery_static.py`: runs the stack profile's `lint` and `typecheck` in each
   folder the delivery wrote in (the root's for a file in no folder), records
   what had to run in `static_expected`, and refuses a lint that may rewrite
   files (`edit_lint.writes_files`). Nothing runs without a report of the
-  files written (a sprint's integration). Issue #782.
+  files written; a sprint's integration passes the files the daemon saw the
+  sprint change against its base (`changed`, issue #781 point 4). Issue #782.
 - `docs_checks.py`: for a delivery that writes documentation, runs the stack
   profile's `docs_build` in the sandbox and looks up the project names its
   fenced snippets use in the daemon's code graph, for the Verifier's
