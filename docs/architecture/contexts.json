@@ -1563,6 +1563,10 @@
       "test_self_host_company_rules.py": [
         "repo"
       ],
+      "test_self_host_standards.py": [
+        "planning",
+        "workspace"
+      ],
       "test_self_host_sandbox_mode.py": [
         "repo"
       ],

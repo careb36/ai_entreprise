@@ -16,8 +16,11 @@ measurement with the flag and the revert prepared as a draft (decision 2,
 migration `0069`), the every-delivery migration and its deprecation
 (decision 6), the ScrumMaster's drafts (decision 9, in-backend kinds only),
 the board's count of findings per delivery (decision 10) and the Procedures
-page (slices 5 and 6). La Fabrique importing its own set in the self-hosting
-harness (slice 7) comes next. · Part of issue #555 (finding F8, "there are no per-company
+page (slices 5 and 6). The fourth delivers slice 7: La Fabrique's own set
+as `.fabrique/standards.toml` (§9.4), imported by the self-hosting harness's
+`standards` step and by the owner action, and the every-delivery migration
+deferred while a company's own imported draft runs one of its commands. ·
+Part of issue #555 (finding F8, "there are no per-company
 standards to import") · SDL practice 3: the threat model is §10, written with
 the `threat-model` skill.
 
@@ -470,6 +473,34 @@ checkable part and a judgement part:
 | "A page's one `<h1>` is `PageHeader`" | A candidate `forbid_pattern` over `<h1` in `pages/`, imported only if the dry run passes on `main` (or with a `baseline` if the existing pages still have one) |
 | "A page is restyled by using the primitives, not by new one-off classes" | A procedure for `FrontendDeveloper`; QA's opinion about it is a claim |
 
+### 9.4 The file La Fabrique imports (slice 7)
+
+The repository's own `.fabrique/standards.toml` starts from §9.1 and differs
+where §9.1 did not match the repository (its header lists each):
+
+| Standard | Change | Why |
+|---|---|---|
+| `LF-ARCH-1`, `LF-ARCH-2`, `LF-SIZE-1` | No `paths` | They replace the three every-delivery commands, and a command standard retires one only when it is blocking and applies to every delivery (`replaces_every_delivery`). A test-only delivery still runs the dependency rule, which reads `backend/tests`. |
+| `LF-I18N-1`, `LF-I18N-2` | One `require_together` each way | §9.1's rule says "and the other way round" but checked one way. |
+| `LF-I18N-3` | Renumbered | §9.1's `LF-I18N-2`. |
+| `LF-LINT-1` | `poetry run ruff …`; guard `backend/pyproject.toml` only | The sandbox installs ruff into the backend's virtualenv, not on `PATH`; `pyproject.toml` pins it exactly, and `poetry.lock` nears the daemon's 1 MiB read-back cap. |
+| `LF-DOC-1` | `then = docs/architecture/contexts.json` | A new backend test is registered there; `docs/TESTING.md` does not list each file. |
+| `LF-DOC-2` | `then = changelog.d/*.md` | A change records itself as a fragment (`changelog.d/README.md`). |
+
+The harness (`scripts/self_host/own_standards.py`, step `standards`) asks the
+product to import it, finds the version again by the snapshot's sha256 on a
+later run, and reports the draft's refusals, `fails_on_source` and which
+every-delivery command each standard replaces. It never activates: a
+signed-in Owner who did not import it does (decision 8). Until then, and for
+tasks pinned before, the every-delivery commands keep running; the
+company's profile keeps naming them until `every_delivery` is removed (fail
+closed: OWASP ASVS 4.0.3 V1.4; a control is not removed before its
+replacement is in force, ISO/IEC 27001:2022 A.8.32). While an imported draft
+without refusals runs one of the every-delivery commands, the platform's own
+migration (decision 6) is deferred, marks nothing migrated, and runs at a
+later close once the Owner has decided: activated, the commands in force are
+filtered out; rejected, every command is migrated.
+
 ## 10. Threat model
 
 Written with the `threat-model` skill; boundaries by id from its
@@ -603,7 +634,7 @@ evidence carries the pinned version per task.
 6. The Procedures page shows the company's set beside the catalogue, with
    its history (new component files; strings in both languages).
 7. La Fabrique imports its own set (§9) in the self-hosting harness,
-   replacing the every-delivery commands it names today.
+   replacing the every-delivery commands it names today (built: §9.4).
 
 Existing `every_delivery` commands keep working; slice 7 shows how a
 company moves them into standards, and Q6 asks whether to retire them.

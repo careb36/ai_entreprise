@@ -1,7 +1,7 @@
 """The job of ``self_host_container_run`` (issue #701, ``docs/design/owner-actions.md``).
 
-Runs the self-hosting harness's steps ``checkout, company, records, issue,
-wait, sandbox`` with ``--container-mode`` from inside the backend, as the
+Runs the self-hosting harness's steps ``checkout, company, standards,
+records, issue, wait, sandbox`` with ``--container-mode`` from inside the backend, as the
 Owner who started it, and records what the platform observed:
 
 - ``checkout`` goes through the daemon (``workspace.self_host.checkout``):
@@ -49,7 +49,22 @@ from services.workspace import workspace_daemon
 
 logger = logging.getLogger(__name__)
 
-STEPS = "company,records,issue,wait"  # checkout first, through the daemon; sandbox added by --container-mode
+STEPS = "company,standards,records,issue,wait"  # checkout first, through the daemon; sandbox added by --container-mode
+# What the run keeps of the ``standards`` step's report: ids, statuses,
+# hashes the backend computed and refusal codes, never a rule's text.
+STANDARDS_KEYS = (
+    "version",
+    "status",
+    "imported",
+    "sha256",
+    "sha256_matches_snapshot",
+    "source_commit",
+    "refusals",
+    "fails_on_source",
+    "ready",
+    "replaces_every_delivery",
+    "file",
+)
 BUDGET_CHECK_SECONDS = 15.0
 DAEMON_SECONDS = 60.0
 EXIT_API_ERROR = 1
@@ -156,6 +171,7 @@ class Job:
     def observations(self) -> dict[str, Any]:
         r = self.report
         records = r.get("records") or {}
+        standards = r.get("standards") or {}
         issue = r.get("issue") or {}
         wait = r.get("wait") or {}
         out: dict[str, Any] = {
@@ -165,6 +181,9 @@ class Job:
             "sandbox_asked": (r.get("company") or {}).get("sandbox"),
             "specification_id": records.get("specification_id"),
             "architecture_id": records.get("architecture_id"),
+            # La Fabrique's own standards file imported as a draft (issue
+            # #700, slice 7): never activated here; another Owner decides.
+            "standards": {k: standards[k] for k in STANDARDS_KEYS if k in standards},
             "records_document_matches": records.get("document_matches"),
             "records_written_unchanged_in_git": records.get("written_unchanged_in_git"),
             "issue_specification_id": issue.get("specification_id"),

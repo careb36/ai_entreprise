@@ -5495,7 +5495,7 @@
     "actions": {
       "self_host_container_run": {
         "title": "Self-hosting run in container mode",
-        "description": "Runs the self-hosting harness once with --container-mode (checkout, company, records, issue, wait, sandbox) and records the run's ids.",
+        "description": "Runs the self-hosting harness once with --container-mode (checkout, company, standards, records, issue, wait, sandbox) and records the run's ids; La Fabrique's own company standards are imported as a draft another Owner decides.",
         "effect": {
           "copy": "The daemon copies the La Fabrique repository into the folder {{name}} under its own root and commits it as a fresh repository.",
           "company": "Creates or finds the \"La Fabrique\" company on that snapshot, with the container sandbox.",
