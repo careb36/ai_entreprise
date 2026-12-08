@@ -85,15 +85,17 @@ the LangGraph graph is only an optional kickoff conversation.
    `services/loop/worker/board_record.py`), and so does the Developer's turn
    on a rework, beside its own tools.
    With the company's Git workflow on, before the first turn the worker asks
-   the daemon for the task's worktree (`workspace.console.prepare` with
+   the daemon for the task's worktree (`workspace.git.prepare` when every
+   daemon announces that subject, else `workspace.console.prepare` with
    `private_git: false`: branch `fabrique/task-<id>` from the base, the done
    prerequisites merged, put back at its head) and every tool of the attempt
-   (reads, the repository map, edits, move and delete, `run_tests`) runs
-   there, from the first attempt; the person's checkout is never written and
-   the delivery commits in that same worktree. Only when every daemon
-   announces the `private_git` feature; otherwise a first attempt reads the
-   person's checkout without the write tools, as before. The daemon's reply
-   is kept as `tools_offered.task_worktree`
+   (reads, the repository map, edits, move, delete, rename and folder
+   deletion, `run_tests`) runs there, from the first attempt; the person's
+   checkout is never written and the delivery commits in that same worktree.
+   Only when every daemon announces one of the two; otherwise a first attempt
+   reads the person's checkout without the write tools, as before. The
+   daemon's reply, with the subject asked, is kept as
+   `tools_offered.task_worktree`
    ([design](design/first-attempt-in-task-worktree.md)).
    The prompt asks for every file as a fenced block with `path=<relative path>`;
    on rework it also carries the pending `NEEDS WORK:` feedback. It also carries
@@ -137,9 +139,13 @@ the LangGraph graph is only an optional kickoff conversation.
    carries SEARCH/REPLACE edits instead, `services/contracts/edit_blocks.py`; the daemon
    applies them exactly and writes a `.py` or `.json` file only if it still
    parses, `vscode-daemon/file_edits.py`). A file the edit tool emptied and
-   deleted (`workspace__delete`) travels as a `delete` entry with the hash the
+   deleted (`workspace__delete`), or the old path of a renamed one
+   (`workspace__rename`), travels as a `delete` entry with the hash the
    daemon reported, and the daemon removes it only while it still holds those
-   bytes ([design](design/move-and-delete-files.md)). The worker sends them to the
+   bytes; a folder that existed before the session and that the edit tool
+   emptied and deleted (`workspace__delete_folder`) travels last as a
+   `delete_folder` entry, removed only while it is an empty real folder
+   ([design](design/move-and-delete-files.md)). The worker sends them to the
    VS Code daemon with a NATS **request** on `workspace.generate`, targeting the
    company's project (`ProjectDiscovery.project_path`, recorded at company creation;
    `AGENT_WORKSPACE_ROOT` is the fallback). The daemon replies per file with the

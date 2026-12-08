@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:fabrique:daemon-protocol:v1:workspace.edit",
   "title": "workspace.edit",
-  "description": "One checked edit, move of lines or deletion of an emptied file in the task's working copy (workspace_edit.py, workspace_move.py, §5.1.4).",
+  "description": "One checked edit, move of lines, deletion of an emptied file, rename of a whole file or deletion of a folder in the task's working copy (workspace_edit.py, workspace_move.py, workspace_tree.py, §5.1.4, §5.1.6).",
   "x-protocol-version": 1,
   "x-subject": "workspace.edit",
   "x-kind": "request",
@@ -36,9 +36,11 @@
           "enum": [
             "edit",
             "move",
-            "delete"
+            "delete",
+            "rename",
+            "delete_folder"
           ],
-          "description": "edit (the default), move or delete (§5.1.4)."
+          "description": "edit (the default), move or delete (§5.1.4), rename or delete_folder (§5.1.6, each announced as a feature)."
         },
         "to_path": {
           "type": "string"
@@ -128,7 +130,150 @@
         },
         {
           "$ref": "#/$defs/delete"
+        },
+        {
+          "$ref": "#/$defs/rename"
+        },
+        {
+          "$ref": "#/$defs/delete_folder"
         }
+      ]
+    },
+    "rename": {
+      "type": "object",
+      "description": "A whole file moved to a new path, the same bytes read back there before the original was removed (§5.1.6).",
+      "properties": {
+        "op": {
+          "const": "rename"
+        },
+        "path": {
+          "type": "string"
+        },
+        "to_path": {
+          "type": "string"
+        },
+        "moved_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "lines": {
+          "type": "integer"
+        },
+        "checked": {},
+        "source": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "sha256_before": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sha256_after": {
+              "type": "null"
+            },
+            "deleted": {
+              "const": true
+            }
+          },
+          "required": [
+            "path",
+            "sha256_before"
+          ]
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "sha256_before": {
+              "type": "null"
+            },
+            "sha256_after": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "lines": {
+              "type": "integer"
+            },
+            "created": {
+              "const": true
+            }
+          },
+          "required": [
+            "path",
+            "sha256_after"
+          ]
+        }
+      },
+      "required": [
+        "op",
+        "path",
+        "to_path",
+        "moved_sha256",
+        "source",
+        "target"
+      ]
+    },
+    "delete_folder": {
+      "type": "object",
+      "description": "A folder removed once nothing was left in it but folders and files the session created (§5.1.6).",
+      "properties": {
+        "op": {
+          "const": "delete_folder"
+        },
+        "path": {
+          "type": "string"
+        },
+        "deleted": {
+          "const": true
+        },
+        "existed": {
+          "type": "boolean",
+          "description": "Whether the folder existed before the session: only such a folder is delivered as a deletion."
+        },
+        "folders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Every folder removed, deepest first."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "lines": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "path",
+              "sha256"
+            ]
+          },
+          "description": "The files the session had created there, removed with it, with the sha256 the daemon read."
+        }
+      },
+      "required": [
+        "op",
+        "path",
+        "deleted",
+        "folders",
+        "files"
       ]
     },
     "move": {

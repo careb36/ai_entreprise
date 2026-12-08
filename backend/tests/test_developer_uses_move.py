@@ -74,13 +74,15 @@ def test_the_tools_offered_and_withheld_are_recorded_with_why(project):
     assert offer["withheld"] == {
         "workspace__move": workspace_edits.NOT_HEARD,
         "workspace__delete": workspace_edits.NOT_HEARD,
+        "workspace__rename": workspace_edits.not_heard("rename"),
+        "workspace__delete_folder": workspace_edits.not_heard("delete_folder"),
     }
     plain = _box(project, can_edit=False)
     workspace_edits.offer_move(plain)
     assert set(workspace_edits.offered(plain)["withheld"].values()) == {
         workspace_edits.NOT_HERE
     }
-    assert len(workspace_edits.offered(plain)["withheld"]) == 3
+    assert len(workspace_edits.offered(plain)["withheld"]) == 5
     assert workspace_edits.offered(None) == {}
     evidence = workspace_edits.observe_tools({}, {"tools_offered": offer})
     assert evidence["tools_offered"] == offer
@@ -101,7 +103,8 @@ def test_a_split_is_pointed_to_the_move_tool_only_when_it_is_offered(
     prompt = model.requests[0]["messages"][1]["content"]
     assert developer_tool_schemas.MOVE_NOTE in prompt
     assert "workspace__move" in agent["tools_offered"]["names"]
-    assert agent["tools_offered"]["withheld"] == {}
+    withheld = set(agent["tools_offered"]["withheld"])
+    assert not withheld & {"workspace__move", "workspace__delete"}
 
     box.can_move = False
     model = _Model([_answer("Done.")])

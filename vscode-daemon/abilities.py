@@ -47,6 +47,7 @@ SUBJECTS = (
     "workspace.git.integrate",
     "workspace.git.merge",
     "workspace.git.overlap",
+    "workspace.git.prepare",
     "workspace.git.publish",
     "workspace.git.read_at",
     "workspace.git.resolve",
@@ -79,10 +80,16 @@ FEATURES = {
     # task's worktree without a private repository, for the Developer's tools
     # (§5.1.5, docs/design/first-attempt-in-task-worktree.md).
     "workspace.console.prepare": _FORGE + ("private_git",),
-    # An emptied file deleted by a delivery (docs/design/move-and-delete-files.md).
-    "workspace.generate": _FORGE + ("delete",),
-    "workspace.edit": ("delete", "move"),
+    # An emptied file, and an emptied folder (issue #832), deleted by a
+    # delivery (docs/design/move-and-delete-files.md).
+    "workspace.generate": _FORGE + ("delete", "delete_folder"),
+    # Lines moved, an emptied file deleted, a whole file renamed and a folder
+    # deleted in the edit session (workspace_move.py, workspace_tree.py, §5.1.4, §5.1.6).
+    "workspace.edit": ("delete", "move", "rename", "delete_folder"),
     "workspace.git.base_status": _FORGE,
+    # The task's worktree for the Developer's tools, on a subject of its own
+    # (§5.1.7, issue #832): the subject is the ability; the policy is enforced.
+    "workspace.git.prepare": _FORGE,
     # The agents' read-only views of a task's repository (git_view.py, §5.6),
     # and the blame view, announced apart so an older daemon is never asked it.
     "workspace.git.diff": _FORGE + ("view", "blame"),

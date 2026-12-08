@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fabrique:daemon-protocol:v1:workspace.git.prepare",
+  "title": "workspace.git.prepare",
+  "description": "A task's worktree for the Developer's tools, clean at its HEAD, git's own pointer kept and never a private repository (console_run.prepare_for_tools, PROTOCOL.md section 5.1.7, issue #832). The same worktree workspace.console.prepare makes with private_git false. A failure is `ok: false` with `error`.",
+  "x-protocol-version": 1,
+  "x-subject": "workspace.git.prepare",
+  "x-kind": "request",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "workspace_root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An absolute path on the daemon's machine."
+        },
+        "git": {
+          "type": "object",
+          "properties": {
+            "branch": {
+              "type": "string",
+              "description": "A fabrique/task-<id> branch."
+            },
+            "base": {
+              "type": "string"
+            },
+            "merge": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "forge_policy": {
+              "type": "string",
+              "enum": [
+                "none",
+                "fetch",
+                "publish"
+              ],
+              "description": "The company's forge policy (issue #727, PROTOCOL.md section 5.3). Missing or unknown reads as none; capped by the daemon's FORGE_POLICY_MAX."
+            }
+          }
+        },
+        "forge_policy": {
+          "type": "string",
+          "enum": [
+            "none",
+            "fetch",
+            "publish"
+          ],
+          "description": "The same policy at the top, as on every workspace.git.* request; the daemon applies the git part's."
+        }
+      },
+      "required": [
+        "workspace_root",
+        "git"
+      ]
+    },
+    "reply": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "merged": {},
+        "guard": {
+          "type": "object"
+        },
+        "pointer_restored": {},
+        "private_git": {
+          "const": false
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ok"
+      ]
+    }
+  }
+}

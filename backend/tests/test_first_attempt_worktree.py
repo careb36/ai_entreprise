@@ -30,7 +30,8 @@ daemon = console_producer_helpers.daemon
 SPEC = {"branch": "fabrique/task-1", "base": "", "forge_policy": "none"}
 ENGINE = object()  # Never opened: the spec and the sandbox are stubbed.
 MOVE = {("workspace.edit", "move"), ("workspace.edit", "delete")}
-MOVE |= {("workspace.generate", "delete")}
+MOVE |= {("workspace.generate", "delete"), ("workspace.edit", "rename")}
+MOVE |= {("workspace.edit", "delete_folder"), ("workspace.generate", "delete_folder")}
 
 
 class _Requester(agent_tools_helpers._Requester):
@@ -41,9 +42,11 @@ class _Requester(agent_tools_helpers._Requester):
         self.payloads = []
 
     def __call__(self, subject, payload, timeout):
-        if subject == "workspace.console.prepare":
+        if subject in ("workspace.console.prepare", "workspace.git.prepare"):
             self.subjects.append(subject)
             self.payloads.append(payload)
+            if subject == "workspace.git.prepare":
+                return console_run.prepare_for_tools(payload["workspace_root"], payload)
             return console_run.prepare(payload["workspace_root"], payload)
         return super().__call__(subject, payload, timeout)
 
@@ -150,6 +153,39 @@ def test_a_first_attempt_offers_edit_and_move_in_the_task_s_worktree(wired, repo
 
     task_worktree.leave()
     assert task_worktree.prepared_for(1, 1) is None
+
+
+def test_the_dedicated_subject_never_makes_a_private_repository(repo):
+    """``workspace.git.prepare`` (issue #832): the tools' worktree, whatever is asked."""
+    before = _checkout_state(repo)
+    prepared = console_run.prepare_for_tools(
+        str(repo), {"git": SPEC, "private_git": True}
+    )
+    assert prepared["ok"], prepared
+    assert prepared["private_git"] is False
+    assert (Path(prepared["worktree"]) / ".git").is_file()  # git's own pointer
+    assert _checkout_state(repo) == before
+    refused = console_run.prepare_for_tools(str(repo), {"git": {"branch": "main"}})
+    assert refused["ok"] is False and "not a task branch" in refused["error"]
+
+
+def test_a_daemon_that_announces_the_dedicated_subject_is_asked_there(wired, repo):
+    requester, announced = wired
+    announced.add((task_worktree.GIT_SUBJECT, None))
+
+    prepared = developer_tools.enter_task_worktree(1, 1, engine=ENGINE)
+
+    assert prepared["ok"] is True and prepared["subject"] == "workspace.git.prepare"
+    assert requester.subjects == ["workspace.git.prepare"]
+    payload = requester.payloads[0]
+    assert "private_git" not in payload
+    assert payload["forge_policy"] == payload["git"]["forge_policy"] == "none"
+    assert developer_tools.tool_root(1, 1, engine=ENGINE) == prepared["worktree"]
+    # Without it, the console producers' subject as before.
+    announced.discard((task_worktree.GIT_SUBJECT, None))
+    assert task_worktree.subject_to_ask() == "workspace.console.prepare"
+    announced.discard((task_worktree.SUBJECT, task_worktree.FEATURE))
+    assert task_worktree.subject_to_ask() is None
 
 
 def test_an_older_daemon_keeps_today_s_behaviour(wired, repo):

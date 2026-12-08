@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:fabrique:daemon-protocol:v1:workspace.edit.finish",
   "title": "workspace.edit.finish",
-  "description": "The final texts of a session's edits; the originals are back on disk (workspace_edit.py).",
+  "description": "The final texts of a session's edits; the originals are back on disk (workspace_edit.py). `folders`: the folders that existed before the session and that it left deleted, put back (§5.1.6).",
   "x-protocol-version": 1,
   "x-subject": "workspace.edit.finish",
   "x-kind": "request",
@@ -32,6 +32,34 @@
           "type": "array",
           "items": {
             "type": "object"
+          }
+        },
+        "folders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "folder": {
+                "const": true
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "restored": {
+                "type": "boolean"
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "folder",
+              "deleted"
+            ]
           }
         }
       },

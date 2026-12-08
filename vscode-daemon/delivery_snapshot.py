@@ -26,6 +26,11 @@ Otherwise each file gets its bytes back, or is removed
 when the delivery created it (with the folders it created, once empty), and
 the ref is deleted, so a second undo finds no snapshot.
 
+A folder the delivery removed (a ``delete_folder`` entry, a folder the edit
+session emptied, ``workspace_tree.py``) is kept as ``folder: true`` and made
+again by the undo before any file is put back into it; one that is there
+again already is ``unchanged``, and anything else at its path is a conflict.
+
 Only the files the delivery changed are in the snapshot: created, or with
 other bytes than before (a file written with the same bytes is left out), once
 per file however its path was spelled (``app.py`` and ``./app.py``), with the
@@ -150,6 +155,12 @@ def _before(root: Path, store: Path, files: list, resolve) -> Tuple[Dict[str, Di
         if resolve(str(root), requested) in (None, root):
             continue  # write_files refuses it: nothing changes there.
         target = _safe_target(root, requested, resolve)
+        if file_info.get("delete_folder") is True:  # An emptied folder: no bytes to keep.
+            if target is not None and target.is_dir():
+                key = keys[requested] = target.relative_to(root).as_posix()
+                entries[key] = {"path": key, "existed": True, "folder": True,
+                                "before_blob": None, "before_sha256": None}
+            continue  # Otherwise write_files refuses it: nothing changes there.
         if target is None:
             raise SnapshotError(f"{requested} is reached through a symlink or an unusual path")
         key = keys[requested] = target.relative_to(root).as_posix()
@@ -175,13 +186,14 @@ def _changed(entries: Dict[str, Dict[str, Any]], keys: Dict[str, str], results: 
     after: Dict[str, Any] = {}
     for result in results:
         key = keys.get(result.get("path"))
-        if result.get("status") in ("written", "deleted") and key is not None:
-            # ``None``: the delivery deleted the file (``workspace_move.py``).
+        if result.get("status") in ("written", "deleted", "deleted_folder") and key is not None:
+            # ``None``: the delivery deleted the file or the folder
+            # (``workspace_move.py``, ``workspace_tree.py``).
             after[key] = result.get("sha256") if result["status"] == "written" else None
     return [
         {**entries[key], "after_sha256": sha}
         for key, sha in after.items()
-        if not entries[key]["existed"] or entries[key]["before_sha256"] != sha
+        if entries[key].get("folder") or not entries[key]["existed"] or entries[key]["before_sha256"] != sha
     ]
 
 
@@ -221,7 +233,7 @@ def _deliver(workspace_path: str, files: list, write_files: Callable[[str, list]
             snapshot_error = f"no snapshot was taken, this delivery cannot be undone: {exc}"
     results = write_files(workspace_path, files)
     reply: Dict[str, Any] = {
-        "ok": all(r["status"] in ("written", "deleted") for r in results),
+        "ok": all(r["status"] in ("written", "deleted", "deleted_folder") for r in results),
         "workspace_root": workspace_path,
         "files": results,
     }
@@ -231,7 +243,8 @@ def _deliver(workspace_path: str, files: list, write_files: Callable[[str, list]
             if written:
                 snapshot_id = _save(root, store, written)
                 reply["snapshot"] = {"id": snapshot_id, "files": [
-                    {k: e[k] for k in ("path", "existed", "before_sha256", "after_sha256")} for e in written
+                    {**{k: e[k] for k in ("path", "existed", "before_sha256", "after_sha256")},
+                     **({"folder": True} if e.get("folder") else {})} for e in written
                 ]}
         except (OSError, SnapshotError) as exc:
             snapshot_error = f"no snapshot was kept, this delivery cannot be undone: {exc}"
@@ -289,13 +302,21 @@ def _undo_locked(root: Path, snapshot_id: Any, resolve) -> Dict[str, Any]:
     ref = REF_PREFIX + manifest["id"]
     # Staged before anything changes: each target, the delivery's bytes now on
     # disk (to roll back to) and the bytes to put back.
-    staged, conflicts, unchanged = [], [], []
+    staged, conflicts, unchanged, folders = [], [], [], []
     for n, entry in enumerate(entries):
         target = _safe_target(root, entry.get("path"), resolve)
         current = target.read_bytes() if target is not None and target.is_file() else None
         deleted = entry.get("existed") and entry.get("after_sha256") is None
         if target is None:
             conflicts.append(f"{entry.get('path')} (no longer leads to the file written)")
+            continue
+        if entry.get("folder"):  # A folder the delivery removed: made again, first.
+            if target.is_dir():
+                unchanged.append({"path": entry["path"], "folder": True})
+            elif os.path.lexists(target):
+                conflicts.append(f"{entry['path']} (something else is where the delivery removed a folder)")
+            else:
+                folders.append((entry, target))
             continue
         if entry.get("existed") and current is not None and _sha256(current) == entry.get("before_sha256"):
             # Already holds what the undo would put back (the acceptance guard
@@ -321,8 +342,12 @@ def _undo_locked(root: Path, snapshot_id: Any, resolve) -> Dict[str, Any]:
         for entry, _, _, n in staged if entry.get("existed")
     }
     done: List[Tuple[Path, bytes]] = []
-    restored, removed = [], []
+    restored, removed, made = [], [], []
     try:
+        for entry, target in sorted(folders, key=lambda f: f[0]["path"].count("/")):
+            target.mkdir(parents=True, exist_ok=True)
+            made.append(target)
+            restored.append({"path": entry["path"], "folder": True})
         for entry, target, current, n in staged:
             if entry.get("existed") and current is None:  # Deleted by the delivery.
                 _put_back(target, originals[n])
@@ -347,6 +372,11 @@ def _undo_locked(root: Path, snapshot_id: Any, resolve) -> Dict[str, Any]:
                     _put_back(target, data)
             except OSError:
                 unrecovered.append(target.relative_to(root).as_posix())
+        for folder in reversed(made):
+            try:
+                folder.rmdir()  # Only once empty: as the delivery left it.
+            except OSError:
+                pass
         if unrecovered:
             raise ReadError(500, f"Undoing failed ({exc}) and these files could not be put back as the delivery left them: {', '.join(unrecovered)}") from exc
         raise ReadError(500, f"Nothing was undone: {exc}. The files are as the delivery left them; the snapshot can still undo it.") from exc

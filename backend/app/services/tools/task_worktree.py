@@ -21,6 +21,11 @@ repository, so it gets no request and the attempt runs as before. A reply
 that does not name the task's own worktree is not used. The daemon's reply is
 kept on the run's evidence (``tools_offered.task_worktree``), apart from
 anything the model says. Design: ``docs/design/first-attempt-in-task-worktree.md``.
+
+When every daemon announces ``workspace.git.prepare`` (issue #832, PROTOCOL.md
+§5.1.7), that subject is asked instead: the same worktree on a subject of
+its own, never with a private repository. The evidence names the subject
+asked (``subject``), the backend's own record.
 """
 
 from __future__ import annotations
@@ -37,6 +42,8 @@ logger = logging.getLogger("fabrique-task-worker")
 
 SUBJECT = "workspace.console.prepare"
 FEATURE = "private_git"
+# The tools' worktree on a subject of its own; the subject is the ability.
+GIT_SUBJECT = "workspace.git.prepare"
 # Where the daemon keeps task worktrees (``git_workspace.WORKTREES_DIR``).
 WORKTREES_DIR = "fabrique-worktrees"
 # The reply's fields kept on the evidence: where the tools ran, and why not.
@@ -73,6 +80,18 @@ def is_task_worktree(path: Any, branch: str, root: str) -> bool:
     return parts[-2:] == [WORKTREES_DIR, branch.replace("/", "__")]
 
 
+def subject_to_ask() -> str | None:
+    """The subject that prepares the tools' worktree: ``workspace.git.prepare``
+    when every daemon announces it, else ``workspace.console.prepare`` when
+    every daemon announces ``private_git`` on it, else ``None`` (nothing is
+    asked: the attempt runs as before)."""
+    if daemon_liveness.announces(GIT_SUBJECT) is True:
+        return GIT_SUBJECT
+    if daemon_liveness.announces(SUBJECT, FEATURE) is True:
+        return SUBJECT
+    return None
+
+
 def enter(
     request: Callable[[str, dict[str, Any], float], dict[str, Any]],
     resolve_root: Callable[[int], str | None] | None,
@@ -90,7 +109,8 @@ def enter(
     leave()
     if company_id is None or item_id is None or engine is None or resolve_root is None:
         return None
-    if daemon_liveness.announces(SUBJECT, FEATURE) is not True:
+    subject = subject_to_ask()
+    if subject is None:
         return None
     try:
         spec = git_workflow.task_spec(engine, company_id, item_id)
@@ -100,12 +120,20 @@ def enter(
         return None
     if not spec or not root:
         return None
-    payload = {"workspace_root": root, "git": spec, "private_git": False}
+    payload: dict[str, Any] = {"workspace_root": root, "git": spec}
+    if subject == GIT_SUBJECT:  # As every workspace.git.* request carries it.
+        payload["forge_policy"] = spec.get("forge_policy")
+    else:
+        payload["private_git"] = False
     try:
-        reply = request(SUBJECT, payload, git_workflow.delivery_timeout(spec))
+        reply = request(subject, payload, git_workflow.delivery_timeout(spec))
     except Exception as exc:  # noqa: BLE001 - Said on the evidence, never raised.
-        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
-    kept = {k: reply.get(k) for k in KEPT if k in reply}
+        return {
+            "ok": False,
+            "subject": subject,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+    kept = {k: reply.get(k) for k in KEPT if k in reply} | {"subject": subject}
     worktree = reply.get("worktree")
     if not reply.get("ok") or reply.get("private_git") is not False:
         kept["ok"] = False

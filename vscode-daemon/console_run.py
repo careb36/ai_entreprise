@@ -18,7 +18,9 @@ company's sandbox and command policy, so this module only prepares and reads.
   worktree keeps git's own pointer and gets no private repository: the
   Developer's tools run in it from a task's first attempt
   (``docs/design/first-attempt-in-task-worktree.md``), and the delivery
-  commits there as always.
+  commits there as always. ``workspace.git.prepare`` (``prepare_for_tools``,
+  issue #832) is the same, on a subject of its own and never with a private
+  repository.
 - ``workspace.console.collect`` ``{workspace_root: <worktree>, head, guard}``:
   each file changed since ``head`` (committed by the CLI or not, tracked or
   new) with its ``change``, ``bytes``, the ``sha256`` read back and its text,
@@ -254,6 +256,16 @@ def prepare(workspace_root: str, data: Dict[str, Any], resolve=None) -> Dict[str
         return {"ok": False, "error": str(exc)}
 
 
+def prepare_for_tools(workspace_root: str, data: Dict[str, Any], resolve=None) -> Dict[str, Any]:
+    """``workspace.git.prepare`` (issue #832, PROTOCOL.md §5.1.7): the task's
+    worktree for the Developer's tools, as ``prepare`` makes it with
+    ``private_git: false``, whatever the request says: git's own pointer is
+    kept and no private repository is ever made. The subject the backend asks
+    when every daemon announces it; ``workspace.console.prepare`` with
+    ``private_git: false`` still answers older backends the same way."""
+    return prepare(workspace_root, {**data, "private_git": False}, resolve)
+
+
 def _changed_paths(worktree: Path, admin: Path, head: str) -> Dict[str, str]:
     """``{path: "added"|"modified"|"deleted"}`` for every file that differs from *head*."""
     out = git(worktree, admin, [
@@ -394,7 +406,12 @@ async def handle_collect(nc, msg, reply, request_body, resolve) -> None:
     await _serve(nc, msg, reply, request_body, resolve, collect)
 
 
+async def handle_git_prepare(nc, msg, reply, request_body, resolve) -> None:
+    await _serve(nc, msg, reply, request_body, resolve, prepare_for_tools)
+
+
 HANDLERS = (
     ("workspace.console.prepare", handle_prepare),
+    ("workspace.git.prepare", handle_git_prepare),
     ("workspace.console.collect", handle_collect),
 )

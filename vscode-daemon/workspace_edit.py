@@ -185,8 +185,10 @@ def edit_file(workspace_path: str, data: Dict[str, Any], resolve) -> Dict[str, A
     """Apply one edit to an existing file of the project, when it still parses.
 
     Under the project's lock (``project_lock``), like a delivery and an undo.
-    ``op`` ``move`` and ``delete`` are ``workspace_move.py``'s."""
+    ``op`` ``move`` and ``delete`` are ``workspace_move.py``'s, ``rename`` and
+    ``delete_folder`` ``workspace_tree.py``'s."""
     import workspace_move
+    import workspace_tree
 
     op = data.get("op") or "edit"
     with project_lock.lock_for(workspace_path):
@@ -194,6 +196,10 @@ def edit_file(workspace_path: str, data: Dict[str, Any], resolve) -> Dict[str, A
             return workspace_move.move_lines(workspace_path, data, resolve)
         if op == "delete":
             return workspace_move.delete_file(workspace_path, data, resolve)
+        if op == "rename":
+            return workspace_tree.rename_file(workspace_path, data, resolve)
+        if op == "delete_folder":
+            return workspace_tree.delete_folder(workspace_path, data, resolve)
         if op != "edit":
             raise ReadError(400, f"No such edit operation: {op}")
         return _edit_file(workspace_path, data, resolve)
@@ -288,12 +294,18 @@ def _finish(workspace_path: str, session: Any, resolve) -> Dict[str, Any]:
 
     A file the session created (``created``) is removed, with the folders it
     made when they are empty; one it deleted (``deleted``, no ``content``) is
-    written back. A file created and deleted in the same session is neither."""
+    written back. A file created and deleted in the same session is neither.
+    A folder that existed before the session and that it deleted
+    (``workspace_tree``) is put back and, when still gone, reported under
+    ``folders`` (``deleted``)."""
+    import workspace_tree
+
     root = workspace_read._root(workspace_path)
     folder = _session_folder(session)
     manifest = _load_manifest(folder)
     if manifest.get("workspace_root") not in (None, str(root)):
         raise ReadError(409, "This session edits another project.")
+    gone = workspace_tree.folders_gone(root, manifest, resolve)  # Before anything is put back.
     files, kept = [], {}
     for relative, entry in sorted((manifest.get("files") or {}).items()):
         report: Dict[str, Any] = {"path": relative, "content": None, "sha256": None,
@@ -325,30 +337,35 @@ def _finish(workspace_path: str, session: Any, resolve) -> Dict[str, Any]:
                 else _sha256(target.read_bytes()) == entry.get("sha256"),
             })
         files.append(report)
+    folders = workspace_tree.put_folders_back(gone)
     if kept:
         # The originals of the files left alone stay, for a person to compare.
         for relative, entry in (manifest.get("files") or {}).items():
             if relative not in kept and entry.get("original"):  # None: one it created.
                 (folder / entry["original"]).unlink(missing_ok=True)
-        _save_manifest(folder, {**manifest, "files": kept})
+        _save_manifest(folder, {**manifest, "files": kept, "folders": {}})
     else:
         shutil.rmtree(folder, ignore_errors=True)
-    return {"session": session, "files": files}
+    return {"session": session, "files": files, **({"folders": folders} if folders else {})}
 
 
 def _restore(root: Path, target: Path, original: Optional[bytes], created_dirs: list) -> None:
-    """Put *original* back at *target*; ``None``: the session created it, so remove
-    it and the folders it made, deepest first, while they are empty."""
+    """Put *original* back at *target* (its folder too, when the session deleted
+    it); ``None``: the session created it, so remove it and the folders it
+    made, deepest first, while they are empty."""
     if original is None:
         target.unlink(missing_ok=True)
         for relative in created_dirs:
             try:
                 (root / relative).rmdir()
+            except FileNotFoundError:
+                continue  # Already gone (a folder deletion): the next one up may be empty.
             except OSError:
-                break  # Not empty, or already gone: left as it is.
+                break  # Not empty: left as it is.
     elif target.exists():
         _write_atomically(target, original)
     else:
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(original)
 
 

@@ -1,6 +1,7 @@
 # A task's first attempt in its own worktree: a design
 
-> **Status: built, 2026-11-24.** Written for the owner's review. Under the
+> **Status: built, 2026-11-24; the dedicated subject built 2026-12-08
+> (issue #832).** Written for the owner's review. Under the
 > company's Git workflow the task's worktree now exists before the first
 > agent turn, and every tool of that attempt runs in it. Every rule of
 > [`docs/POSITIONING.md`](../POSITIONING.md) applies unchanged.
@@ -101,10 +102,35 @@ only for deliveries without the Git workflow, where nothing is prepared.
 | Denial of service | A prepare that hangs and blocks the attempt | It is bounded by the delivery's timeout plus the fetch allowance (`git_workflow.delivery_timeout`). On failure the attempt runs as before. |
 | Elevation of privilege | An older daemon given `private_git: false` adds a private repository that a tool then runs git in | Sent only when every daemon announces `private_git`, and a reply without `private_git: false` is not used. |
 
+## A dedicated subject: `workspace.git.prepare` (built 2026-12-08, issue #832)
+
+The tools' worktree has a subject of its own, `workspace.git.prepare`
+(`console_run.prepare_for_tools`, PROTOCOL.md §5.1.7). It prepares the same
+worktree as `workspace.console.prepare` with `private_git: false`, whatever
+the request says: git's own pointer is kept and no private repository is
+ever made, so a misread field can no longer give the tools a console
+producer's repository. The request carries the `git` spec and, as every
+`workspace.git.*` request does, the `forge_policy` at the top; the daemon
+applies the spec's, capped by its own `FORGE_POLICY_MAX`.
+
+- **Announced.** The daemon lists the subject under `abilities.subjects`
+  (and `forge_policy` as its feature). `task_worktree.subject_to_ask` asks
+  `workspace.git.prepare` only when every daemon heard announces it, else
+  `workspace.console.prepare` with `private_git: false` when every daemon
+  announces that feature, else nothing (the attempt runs as before).
+- **Kept working.** `workspace.console.prepare` is unchanged, with and
+  without `private_git`, for the console producers and for a backend or
+  daemon from before.
+- **The same checks.** The backend uses a reply only when it is `ok`, says
+  `private_git: false` and names the task's own worktree. The evidence
+  (`tools_offered.task_worktree`) now also names the `subject` asked.
+- **No NATS change.** The daemon already hears `workspace.>` and the backend
+  publishes on it (`scripts/nats_config.py`), so the new subject needs no
+  permission change; the earlier concern was unfounded.
+
 ## Not built
 
 - Preparing the worktree for the Architect's consultation. It reads the
   project as before. Only the attempt that delivers gets the worktree.
-- A dedicated subject (for example `workspace.git.prepare`). Reusing
-  `workspace.console.prepare` avoided a NATS permission change. A rename can
-  come later behind a new announced feature.
+- Retiring `private_git` on `workspace.console.prepare`. It stays for one
+  release of daemons that do not announce `workspace.git.prepare`.

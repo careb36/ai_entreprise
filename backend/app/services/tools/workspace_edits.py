@@ -18,6 +18,12 @@ Where: only the task's own worktree (prepared before the first turn,
 ``task_worktree``), or a project without the Git workflow (where deliveries
 write anyway); never the person's checkout of a company that delivers on
 branches (``allowed``).
+
+Beside it, each when every daemon announces what it needs (``tree_offer``):
+``workspace__move`` and ``workspace__delete`` (lines between files, an emptied
+file), ``workspace__rename`` (a whole file, the same bytes, issue #832) and
+``workspace__delete_folder`` (a folder holding nothing but what the session
+created; delivered as ``delete_folder``, ``folder_deletions``).
 """
 
 from __future__ import annotations
@@ -41,6 +47,26 @@ logger = logging.getLogger("fabrique-task-worker")
 EDIT_TIMEOUT_SECONDS = 30.0
 EDIT_FIELDS = ("path", "start_line", "end_line", "new_text", "search", "replace")
 MOVE_FIELDS = ("path", "start_line", "end_line", "to_path", "to_line")
+MOVE, DELETE = developer_tool_schemas.MOVE, developer_tool_schemas.DELETE
+RENAME, DELETE_FOLDER = (
+    developer_tool_schemas.RENAME,
+    developer_tool_schemas.DELETE_FOLDER,
+)
+# Each tool beside edit: the request fields it sends and the daemon's
+# observation fields it keeps (``vscode-daemon/workspace_move.py``,
+# ``workspace_tree.py``).
+TREE_FIELDS = {
+    MOVE: MOVE_FIELDS,
+    DELETE: ("path",),
+    RENAME: ("path", "to_path"),
+    DELETE_FOLDER: ("path",),
+}
+TREE_KEPT = {
+    MOVE: ("path", "to_path", "moved_lines", "moved_sha256", "source", "target"),
+    DELETE: ("path", "deleted", "sha256_before"),
+    RENAME: ("path", "to_path", "moved_sha256", "bytes", "lines", "source", "target"),
+    DELETE_FOLDER: ("path", "deleted", "existed", "folders", "files"),
+}
 
 
 def allowed(bridge: dict[str, Any], company_id: int, root: str, engine: Any) -> bool:
@@ -84,36 +110,88 @@ MOVE_ABILITIES = (
     ("workspace.edit", "delete"),
     ("workspace.generate", "delete"),
 )
+# A rename is delivered as the source's deletion and the target's write.
+RENAME_ABILITIES = (("workspace.edit", "rename"), ("workspace.generate", "delete"))
+FOLDER_ABILITIES = (
+    ("workspace.edit", "delete_folder"),
+    ("workspace.generate", "delete_folder"),
+)
 NOT_HERE = (
     "edits are not allowed here: the person's checkout of a company that "
     "delivers on branches (the task's worktree is prepared before the first "
     "turn only when every daemon announces it, else made at its first delivery)"
 )
-NOT_ANNOUNCED = (
-    "the workspace daemon does not announce move and delete (an older daemon: "
-    "restart it from this checkout)"
-)
-NOT_HEARD = (
-    "no heartbeat announcing move and delete observed (none since the backend "
-    "started, an older daemon among them, or the daemons disagree)"
-)
+
+
+def not_announced(what: str) -> str:
+    """Why a tool is withheld when the daemons announce they lack *what*."""
+    return (
+        f"the workspace daemon does not announce {what} (an older daemon: "
+        "restart it from this checkout)"
+    )
+
+
+def not_heard(what: str) -> str:
+    """Why a tool is withheld when no announcement of *what* was heard."""
+    return (
+        f"no heartbeat announcing {what} observed (none since the backend "
+        "started, an older daemon among them, or the daemons disagree)"
+    )
+
+
+NOT_ANNOUNCED = not_announced("move and delete")
+NOT_HEARD = not_heard("move and delete")
+
+
+def tree_offer(
+    can_edit: bool, abilities: tuple[tuple[str, str], ...], what: str
+) -> tuple[bool, str | None]:
+    """Whether to offer a tool beside edit, and why not: only where edits may
+    go and when every daemon announces each of *abilities*, so an older one
+    never misreads the operation. The announcement is the daemons' claim."""
+    if not can_edit:
+        return False, NOT_HERE
+    verdicts = [daemon_liveness.announces(s, f) for s, f in abilities]
+    if all(v is True for v in verdicts):
+        return True, None
+    return False, not_announced(what) if False in verdicts else not_heard(what)
 
 
 def move_offer(can_edit: bool) -> tuple[bool, str | None]:
-    """Whether to offer move and delete, and why not: only where edits may go
-    and when every daemon announces both operations, so an older one never
-    misreads them. The daemons' announcement is their claim (``announces``)."""
-    if not can_edit:
-        return False, NOT_HERE
-    verdicts = [daemon_liveness.announces(s, f) for s, f in MOVE_ABILITIES]
-    if all(v is True for v in verdicts):
-        return True, None
-    return False, NOT_ANNOUNCED if False in verdicts else NOT_HEARD
+    """Whether to offer move and delete, and why not (``tree_offer``)."""
+    return tree_offer(can_edit, MOVE_ABILITIES, "move and delete")
 
 
 def offer_move(box: Any) -> None:
-    """Set *box*'s ``can_move`` and ``move_withheld`` (why not) from ``move_offer``."""
+    """Set *box*'s ``can_move``, ``can_rename`` and ``can_delete_folder``, each
+    with why not (``move_withheld``, ``rename_withheld``,
+    ``delete_folder_withheld``), from ``tree_offer``."""
     box.can_move, box.move_withheld = move_offer(box.can_edit)
+    box.can_rename, box.rename_withheld = tree_offer(
+        box.can_edit, RENAME_ABILITIES, RENAME
+    )
+    box.can_delete_folder, box.delete_folder_withheld = tree_offer(
+        box.can_edit, FOLDER_ABILITIES, DELETE_FOLDER
+    )
+
+
+def offers(box: Any, tool: str) -> bool:
+    """Whether *box* offers *tool*, one of the tools beside edit."""
+    if tool in (MOVE, DELETE):
+        return bool(box.can_move)
+    if tool == RENAME:
+        return bool(getattr(box, "can_rename", False))
+    return tool == DELETE_FOLDER and bool(getattr(box, "can_delete_folder", False))
+
+
+def tree_schemas(box: Any) -> list[dict[str, Any]]:
+    """The schemas of the tools beside edit that *box* offers."""
+    schemas = list(developer_tool_schemas.STRUCTURE_SCHEMAS) if box.can_move else []
+    if offers(box, RENAME):
+        schemas.append(developer_tool_schemas.RENAME_SCHEMA)
+    if offers(box, DELETE_FOLDER):
+        schemas.append(developer_tool_schemas.DELETE_FOLDER_SCHEMA)
+    return schemas
 
 
 def can_move(can_edit: bool) -> bool:
@@ -134,37 +212,51 @@ def offered(toolbox: Any) -> dict[str, Any]:
     box = getattr(toolbox, "workspace", toolbox)
     withheld: dict[str, str] = {}
     if box is not None and hasattr(box, "can_edit"):
-        why = getattr(box, "move_withheld", None) or NOT_HERE
-        for tool, shown in (
-            (developer_tool_schemas.EDIT, box.can_edit),
-            (developer_tool_schemas.MOVE, box.can_move),
-            (developer_tool_schemas.DELETE, box.can_move),
+        for tool, why in (
+            (developer_tool_schemas.EDIT, NOT_HERE),
+            (MOVE, getattr(box, "move_withheld", None)),
+            (DELETE, getattr(box, "move_withheld", None)),
+            (RENAME, getattr(box, "rename_withheld", None)),
+            (DELETE_FOLDER, getattr(box, "delete_folder_withheld", None)),
         ):
             name = f"{developer_tool_schemas.SERVER}{mcp_tools.TOOL_NAME_SEP}{tool}"
+            shown = (
+                box.can_edit
+                if tool == developer_tool_schemas.EDIT
+                else offers(box, tool)
+            )
             if not shown:
-                withheld[name] = NOT_HERE if not box.can_edit else why
+                withheld[name] = NOT_HERE if not box.can_edit else (why or NOT_HERE)
     if box is not None and getattr(box, "program_withheld", None):
         withheld[program_runs.NAME] = box.program_withheld  # Declared, not offered.
     return {"names": names, "withheld": withheld}
 
 
 def move_note(offer: dict[str, Any]) -> str:
-    """The prompt's word on moving code, when the move tool is offered."""
-    move = f"{developer_tool_schemas.SERVER}{mcp_tools.TOOL_NAME_SEP}move"
-    return developer_tool_schemas.MOVE_NOTE if move in offer.get("names", []) else ""
+    """The prompt's word on moving code and renaming files, when offered."""
+    names = offer.get("names", [])
+    sep = f"{developer_tool_schemas.SERVER}{mcp_tools.TOOL_NAME_SEP}"
+    note = developer_tool_schemas.MOVE_NOTE if f"{sep}{MOVE}" in names else ""
+    if f"{sep}{RENAME}" in names:
+        note = (note or "\n\n## Renaming files") + developer_tool_schemas.RENAME_NOTE
+    return note
 
 
 def structure(
     box: Any, tool: str, arguments: dict[str, Any], extra: dict[str, Any]
 ) -> str:
-    """A move of lines or the deletion of an emptied file through the daemon
-    (``vscode-daemon/workspace_move.py``); *extra* gets the daemon's observation:
-    the moved bytes' sha256 and both files' hashes, or the deleted file's."""
-    fields = MOVE_FIELDS if tool == "move" else ("path",)
-    request = {k: arguments[k] for k in fields if k in arguments}
-    for key in ("path", "to_path"):
-        if key in request:
-            _deliverable(box, str(request[key] or ""))
+    """A move of lines, the deletion of an emptied file, the rename of a whole
+    file or the deletion of a folder through the daemon
+    (``vscode-daemon/workspace_move.py``, ``workspace_tree.py``); *extra* gets
+    the daemon's observation: the moved bytes' sha256 and both files' hashes,
+    the deleted file's, or the folders and files removed with their sha256."""
+    request = {k: arguments[k] for k in TREE_FIELDS[tool] if k in arguments}
+    if tool == DELETE_FOLDER:  # A folder has no file type: the docs scope only.
+        docs_write_policy.check(box, str(request.get("path") or ""))
+    else:
+        for key in ("path", "to_path"):
+            if key in request:
+                _deliverable(box, str(request[key] or ""))
     box.edits_made = True
     reply = box.requester(
         "workspace.edit",
@@ -172,15 +264,31 @@ def structure(
         | request,
         EDIT_TIMEOUT_SECONDS,
     )
-    keys = (
-        ("path", "to_path", "moved_lines", "moved_sha256", "source", "target")
-        if tool == "move"
-        else ("path", "deleted", "sha256_before")
-    )
-    extra.update({key: reply.get(key) for key in keys})
-    if tool == "delete":
+    extra.update({key: reply.get(key) for key in TREE_KEPT[tool]})
+    if tool == DELETE:
         return (
             f"Deleted {reply.get('path')}; the deletion is delivered when you finish."
+        )
+    if tool == RENAME:
+        return (
+            f"Renamed {reply.get('path')} to {reply.get('to_path')}: {reply.get('lines')} "
+            f"lines, the same bytes (sha256 {str(reply.get('moved_sha256'))[:12]}). "
+            "Both are delivered when you finish."
+        )
+    if tool == DELETE_FOLDER:
+        removed = [str(f.get("path")) for f in reply.get("files") or []]
+        return (
+            f"Deleted the folder {reply.get('path')}"
+            + (
+                f" with the files you created there: {', '.join(removed)}"
+                if removed
+                else ""
+            )
+            + (
+                "; the deletion is delivered when you finish."
+                if reply.get("existed")
+                else "; it was yours, so there is nothing to deliver."
+            )
         )
     target = reply.get("target") or {}
     return (
@@ -205,6 +313,23 @@ def deletions(edited: Any) -> list[dict[str, Any]]:
         and isinstance(f.get("path"), str)
         and isinstance(f.get("sha256_original"), str)
     ]
+
+
+def folder_deletions(edited: Any) -> list[dict[str, Any]]:
+    """The folders the session deleted that existed before it, as delivery
+    entries, deepest first: the daemon reported each at finish (``folders``),
+    put it back, and the delivery removes it only while it is an empty real
+    folder, after the delivery's own file deletions."""
+    rows = [
+        {"path": f["path"], "delete_folder": True}
+        for f in edited or []
+        if isinstance(f, dict)
+        and f.get("folder")
+        and f.get("deleted")
+        and not f.get("error")
+        and isinstance(f.get("path"), str)
+    ]
+    return sorted(rows, key=lambda r: -r["path"].count("/"))
 
 
 def edit(box: Any, arguments: dict[str, Any], extra: dict[str, Any]) -> str:
@@ -257,10 +382,11 @@ def finish(box: Any) -> None:
         logger.warning("Could not finish the workspace edits: %s", exc)
         return
     # The files to deliver, and the ones the daemon left alone (someone saved
-    # them meanwhile, or their path now leads elsewhere): kept to report.
+    # them meanwhile, or their path now leads elsewhere): kept to report. The
+    # folders it put back follow, ``folder: true`` (``folder_deletions``).
     box.edited_files = [
         f
-        for f in reply.get("files") or []
+        for f in [*(reply.get("files") or []), *(reply.get("folders") or [])]
         if isinstance(f, dict)
         and (f.get("changed") or f.get("error") or f.get("deleted"))
     ]
@@ -306,8 +432,9 @@ def observe_tools(evidence: Any, agent: dict[str, Any]) -> Any:
     reached (``rounds_used``, ``rounds_max``, ``rounds_exhausted``), the
     edited files' texts as the daemon
     read them back (``tool_edit_files``, scanned by the standards check and
-    read back by the acceptance guard) and the edits it left alone
-    (``tool_edit_conflicts``). Updates *evidence* in place, so a later
+    read back by the acceptance guard), the files and folders it deleted
+    (``tool_edit_deletions``, ``tool_edit_folder_deletions``) and the edits it
+    left alone (``tool_edit_conflicts``). Updates *evidence* in place, so a later
     re-verification of the same delivery keeps them."""
     calls, edits = agent.get("tool_calls"), agent.get("tool_edits") or []
     files = [
@@ -318,6 +445,7 @@ def observe_tools(evidence: Any, agent: dict[str, Any]) -> Any:
         {"path": d["path"], "sha256_original": d["sha256_expected"]}
         for d in deletions(edits)
     ]
+    folders = [d["path"] for d in folder_deletions(edits)]
     conflicts = [
         {
             "path": f.get("path"),
@@ -336,6 +464,7 @@ def observe_tools(evidence: Any, agent: dict[str, Any]) -> Any:
         or offered_tools
         or files
         or deleted
+        or folders
         or conflicts
         or console
         or agent.get("console_skipped")
@@ -351,6 +480,7 @@ def observe_tools(evidence: Any, agent: dict[str, Any]) -> Any:
         ("tools_offered", offered_tools),
         ("tool_edit_files", files),
         ("tool_edit_deletions", deleted),
+        ("tool_edit_folder_deletions", folders),
         ("tool_edit_conflicts", conflicts),
     ):
         if value:

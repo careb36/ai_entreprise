@@ -87,7 +87,7 @@ connects), under `abilities` (`vscode-daemon/abilities.py`):
 | --- | --- |
 | `abilities_version` | The announcement's own shape (`abilities.ABILITIES_VERSION`, 1). Adding a subject or a feature keeps it; the backend reads versions up to `daemon_abilities.SUPPORTED_ABILITIES_VERSION` and treats a higher one as no announcement. |
 | `subjects` | Every request subject the daemon serves (kept equal to `daemon.subscriptions` by `test_daemon_protocol.py`). |
-| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.2, §5.6, §5.7, §5.8, §5.10). |
+| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10). |
 
 **A claim, never an observation.** The backend (`daemon_liveness`, with
 `daemon_abilities`) keeps the announcement per daemon under
@@ -158,7 +158,7 @@ Developer's tools hand the message to the model as the tool's error.
 | 403 | A file that may hold secrets is never shown or edited; a folder the daemon may not read. | `workspace.read`, `workspace.edit`, `workspace.browse` |
 | 404 | The project folder is not on this machine, or no such file or folder. | The read tools, `workspace.edit`, `workspace.browse` |
 | 408 | A search ran past its time limit and was stopped. | `workspace.search` |
-| 409 | A conflict with the repository's state: a git operation refused (publish, merge, base status, integration), a snapshot already undone or files changed since the delivery, an edit session of another project, `gh` / `glab` missing or failing. | `workspace.git.*`, `workspace.undo`, `workspace.edit` |
+| 409 | A conflict with the repository's state: a git operation refused (publish, merge, base status, integration), a snapshot already undone or files changed since the delivery, an edit session of another project, a file deleted that still has content, a rename onto a path that exists, a folder deleted that still holds what the session did not create (§5.1.6), `gh` / `glab` missing or failing. | `workspace.git.*`, `workspace.undo`, `workspace.edit` |
 | 413 | A file too large for the edit tool, or an edit that would make it so. | `workspace.edit` |
 | 415 | Not a UTF-8 text file. | `workspace.edit` |
 | 422 | The edit was not applied; not a pull or merge request URL. | `workspace.edit`, `workspace.git.reviews` |
@@ -176,10 +176,13 @@ is not a JSON object is `DaemonError(502)`.
 the failure, the reply is the normal one and says so: `workspace.execute`
 (`success: false` with `exit_code`, `timed_out`, `refused` by the command
 policy or `error`), `workspace.app.check` (`error`, `refused`),
-`workspace.console.prepare` / `collect` (`ok: false` with `error`) and
+`workspace.console.prepare` / `collect` and `workspace.git.prepare`
+(`ok: false` with `error`) and
 `workspace.generate` (a `status` per file: `written`, `skipped_protected`,
-`rejected`, `rejected_edit`, `rejected_syntax`, `workspace_missing`; or
-`ok: false` with `error`). The Verifier judges these; they are evidence.
+`rejected`, `rejected_edit`, `rejected_syntax`, `workspace_missing`,
+`deleted`, `rejected_delete` (§5.1.4), `deleted_folder`,
+`rejected_delete_folder` (§5.1.6); or `ok: false` with `error`). The
+Verifier judges these; they are evidence.
 
 A `workspace.generate` request without `files` gets **no reply**: sprint
 kickoff stories travel on that subject for the backend's agent graph.
@@ -207,13 +210,14 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.search` | request | `workspace_read.py` | `workspace_root`, `pattern`, `path`? | `pattern`, `matches`, `files_scanned`, `match_count`, `truncated`, … |
 | `workspace.find` | request | `workspace_read.py` | `workspace_root`, `pattern`, `path`? | `pattern`, `path`, `files`, `match_count`, `truncated` |
 | `workspace.map` | request | `repo_map.py` | `workspace_root`, `max_chars`? | `map`, `fingerprint`, `definitions`, `shown`, `partial`, `cached`, … |
-| `workspace.edit` | request | `workspace_edit.py`, `workspace_move.py` | `workspace_root`, `session`, `op`? (`edit`, `move`, `delete`, §5.1.4), `path`, lines or `search` / `replace`, or `to_path` / `to_line`? | `path`, `sha256_before`, `sha256_after`, `bytes`, `lines`, `checked`, the window; a move `moved_lines`, `moved_sha256`, `source`, `target`; a delete `deleted` |
-| `workspace.edit.finish` | request | `workspace_edit.py` | `workspace_root`, `session` | `session`, `files` |
+| `workspace.edit` | request | `workspace_edit.py`, `workspace_move.py`, `workspace_tree.py` | `workspace_root`, `session`, `op`? (`edit`, `move`, `delete`, §5.1.4; `rename`, `delete_folder`, §5.1.6), `path`, lines or `search` / `replace`, or `to_path` / `to_line`? | `path`, `sha256_before`, `sha256_after`, `bytes`, `lines`, `checked`, the window; a move `moved_lines`, `moved_sha256`, `source`, `target`; a delete `deleted`; a rename `moved_sha256`, `source`, `target`; a folder deletion `deleted`, `existed`, `folders`, `files` |
+| `workspace.edit.finish` | request | `workspace_edit.py` | `workspace_root`, `session` | `session`, `files`, `folders`? (§5.1.6) |
 | `workspace.signatures` | request | `signatures.py` | `workspace_root`, `wanted` (`path`, `names`) | `files` (per file `status`, `sha256`, per name `found` / `unknown` / `missing`) |
 | `workspace.related` | request | `code_graph.py`, `code_lookup.py`, `project_facts.py`, `manifest_deps.py` | `workspace_root`, `seeds`, `hops`?, `max_files`?, `lookup`? (§5.7, §5.10) | `files` (`path`, `sha256`, `hop`, `seed`, `uses`, `used_by`), `partial`, `seeds_matched`, `seeds_unmatched`; with `lookup`, `lookup` (§5.7, §5.10) |
 | `workspace.graph` | request | `code_graph.py` | `workspace_root`, `known` (path to sha256), `max_files`? | `files` (`path`, `sha256`, `status`, `defs`, `refs`, `truncated`) for the files whose sha256 the backend does not hold, `unchanged`, `removed`, `more`, `partial` |
 | `workspace.console.prepare` | request | `console_run.py` | `workspace_root`, `git`, `private_git`? (§5.1.5) | `ok`, `worktree`, `branch`, `head`, `guard`, `private_git`, … |
 | `workspace.console.collect` | request | `console_run.py` | `workspace_root`, `head`, `guard` | `ok`, `files`, `refused`, `restored`, … |
+| `workspace.git.prepare` | request | `console_run.py` | `workspace_root`, `git`, `forge_policy`? (§5.1.7) | `ok`, `worktree`, `branch`, `head`, `merged`, `private_git` (always `false`), … |
 | `workspace.sandbox.image` | request | `stack_image.py` | `workspace_root` | `image` (the tag, or `null` with `error`), `toolchains`, `dockerfile_sha256`, `built`, `build_ms` (§5.1.3) |
 | `workspace.sandbox.reset` | request | `sandbox_cache.py` | `workspace_root`, `scope`? | `volume`, `volume_reset`, `quarantine_cleared`, `environment_reset` (§5.1.2), … |
 | `workspace.git.publish` | request | `git_workspace.py` | `workspace_root`, `branch`, `base`?, `title`?, `body`?, `forge_policy`? (§5.3) | `ok`, the branch, commit and request URL, `forge_policy`, `remote_contacted` |
@@ -390,7 +394,64 @@ the first attempt, and the delivery (`workspace.generate` with the same
 `"workspace.console.prepare": ["forge_policy", "private_git"]`; the backend
 sends it only when every daemon does, since an older one ignores the field
 and would add the private repository. Design:
-`docs/design/first-attempt-in-task-worktree.md`.
+`docs/design/first-attempt-in-task-worktree.md`. A daemon that serves
+§5.1.7 is asked there instead.
+
+### 5.1.6 Renaming a file and deleting a folder (additive, issue #832)
+
+`workspace.edit` takes two more `op` values (`workspace_tree.py`, design in
+`docs/design/move-and-delete-files.md`):
+
+- `rename` takes `path` and `to_path` and moves the whole file: the daemon
+  writes the same bytes to `to_path` (with its folders), reads them back and
+  only then removes `path`; both or neither. `to_path` must not exist (409),
+  both paths are reached with no symlink or `..`, never VCS metadata or a
+  file that may hold secrets (403), the file is UTF-8 text within the edit
+  bound (413, 415) and must parse under its new name (422). The reply:
+  `moved_sha256` (computed by the daemon), `bytes`, `lines`, `checked`,
+  `source` (`path`, `sha256_before`, `sha256_after: null`, `deleted: true`)
+  and `target` (`path`, `sha256_before: null`, `sha256_after`, `lines`,
+  `created: true`). At finish the source is `deleted` and the target
+  `created`, delivered by the entries of §5.1.4.
+- `delete_folder` takes `path` and removes the folder only when nothing is
+  left in it but folders and files this session created, still holding what
+  it last wrote; anything else (a file that existed before the session, a
+  symlink, a file changed outside the session) refuses it (409), naming
+  what is in the way. Never the project folder (400) or a folder that may
+  hold secrets (403); at most 200 entries walked (413). The reply:
+  `deleted: true`, `existed` (whether it existed before the session),
+  `folders` (every folder removed, deepest first) and `files` (each file
+  removed, with the `sha256` and `lines` the daemon read).
+
+`workspace.edit.finish` puts back every folder that existed before the
+session and that it removed, and replies `folders`: one entry per such
+folder still gone at finish (`path`, `folder: true`, `deleted: true`,
+`restored`), or one it could not put back (`error`). `workspace.generate`
+takes an entry `{"path", "delete_folder": true}`, applied after every other
+entry of the delivery, deepest folder first: the folder is removed only when
+it is a real folder reached with no symlink, may not hold secrets and is
+empty. Its status is `deleted_folder` or `rejected_delete_folder` (with
+`error`). Git records no folders, so a Git delivery commits nothing for it;
+without the Git workflow the snapshot keeps it (`folder: true`) and an undo
+makes it again. A daemon announces both as features:
+`"workspace.edit": ["delete", "move", "rename", "delete_folder"]` and
+`"delete_folder"` on `workspace.generate`; the backend offers each tool only
+when every daemon announces what it needs (`rename` also needs `delete` on
+`workspace.generate`).
+
+### 5.1.7 `workspace.git.prepare`: the tools' worktree on its own subject (additive, issue #832)
+
+`workspace.git.prepare` takes `workspace_root`, `git` (`branch`, a
+`fabrique/task-<id>` branch; `base`; `merge`; `forge_policy`) and the
+`forge_policy` again at the top, as every `workspace.git.*` request does.
+It prepares the task's worktree exactly as §5.1.5 does with
+`private_git: false`, whatever the request says: git's own pointer kept,
+never a private repository. The reply is §5.1.5's, with `private_git:
+false`, or `ok: false` with `error`. The subject itself is the ability: the
+backend asks it when every daemon announces the subject, and otherwise falls
+back to `workspace.console.prepare` with `private_git: false` (§5.1.5),
+which keeps answering as before. It is covered by `workspace.>`, so no NATS
+permission changes.
 
 ### 5.2 `workspace.execute` and the daemon's sandbox floor (additive, issue #525)
 
