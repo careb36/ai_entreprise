@@ -10,16 +10,18 @@ import { Spinner } from '../ui'
  * backend from the stored pack, and each export's signed manifest with the
  * file's sha256 (`GET /v1/documentation/{id}/export/{format}[/manifest]`,
  * Viewer). A format this deployment cannot render is shown disabled with the
- * backend's reason.
+ * backend's reason. With `templateVersion` (the version of the company's
+ * template the page shows, `0` for none) the file and its manifest are drawn
+ * with that version, so a template saved meanwhile cannot make them differ.
  */
-export function ExportDownloads({ packId }: { packId: number }) {
+export function ExportDownloads({ packId, templateVersion }: { packId: number; templateVersion?: number }) {
   const { t } = useTranslation()
   const formats = useExportFormats()
   const download = useDownloadExport()
   const pending = download.isPending ? download.variables : undefined
 
   const save = (format: ExportFormat, manifest: boolean) =>
-    download.mutate({ packId, format, manifest }, {
+    download.mutate({ packId, format, manifest, templateVersion }, {
       onSuccess: ({ blob, filename }) => {
         const fallback = `documentation-pack-${packId}.${format}${manifest ? '.manifest.json' : ''}`
         saveBlob(filename ?? fallback, blob)

@@ -14,12 +14,12 @@ edge to another file's old definitions.
 
 What is stored is what the daemon observed (the sha256 is the daemon's,
 computed from the bytes on the machine that holds them), never what a
-producer claimed about its own work. Beside it, ``record_edges`` copies the
-edges that come from records, each with its source: ``implements`` and
-``depends_on`` from the approved architecture (a claim a person approved)
-and ``verified`` from the Verifier's records of the daemon's report (an
-observation). The stored graph feeds the ``## Related code`` section
-(``code_graph.related_section``) as context, never evidence.
+producer claimed about its own work. Beside it, the edges that come from
+records (``code_graph_edges``: the architecture's and the plan's claims, the
+daemon's and the Verifier's observations), each row with its source, are
+written with ``replace_edges`` and read with ``edges``. The stored graph
+feeds the ``## Related code`` section (``code_graph.related_section``) as
+context, never evidence.
 
 Two stores, one interface (the primitives of ``SqlStore``): the Postgres
 tables (``models/code_graph.py``), and Neo4j (``code_graph_neo4j``) when
@@ -44,9 +44,8 @@ from models.code_graph import (
     CodeGraphReference,
 )
 from sqlalchemy import insert
-from sqlmodel import Session, col, delete, func, select
+from sqlmodel import Session, col, delete, func, or_, select
 
-from services.evidence import touched
 from services.platform import memory_graph
 
 SUBJECT = "workspace.graph"
@@ -314,6 +313,36 @@ class SqlStore:
             )
             session.commit()
 
+    def edges(self, company_id: int, root: str, refs: list[str]):
+        """The record edges of this folder that start or end at one of *refs*:
+        ``{kind, from_ref, to_ref, source, source_ref, detail, recorded_at}``."""
+        found: dict[int, CodeGraphEdge] = {}
+        with Session(self.engine) as session:
+            for chunk in _chunks(sorted(set(refs))):
+                rows = session.exec(
+                    select(CodeGraphEdge).where(
+                        CodeGraphEdge.company_id == company_id,
+                        CodeGraphEdge.workspace_root == root,
+                        or_(
+                            col(CodeGraphEdge.from_ref).in_(chunk),
+                            col(CodeGraphEdge.to_ref).in_(chunk),
+                        ),
+                    )
+                ).all()
+                found.update((row.id, row) for row in rows)
+        return [
+            {
+                "kind": row.kind,
+                "from_ref": row.from_ref,
+                "to_ref": row.to_ref,
+                "source": row.source,
+                "source_ref": row.source_ref,
+                "detail": row.detail,
+                "recorded_at": row.recorded_at,
+            }
+            for _id, row in sorted(found.items())
+        ]
+
 
 def store_for(engine: Any) -> Any:
     """The store ``CODE_GRAPH_STORE`` names, or None when it is ``off``."""
@@ -500,96 +529,3 @@ def related(
         "stored": True,
         "observed_at": observed.isoformat(timespec="seconds") if observed else None,
     }
-
-
-# --- the edges from records --------------------------------------------------------
-
-
-def architecture_edges(
-    arch: dict[str, Any] | None, architecture_id: Any
-) -> list[dict[str, Any]]:
-    """``implements`` (a module to each requirement it covers and to its
-    path) and ``depends_on`` (a module to the modules it names), as the
-    approved architecture states them: claims, with their source."""
-    modules = [m for m in (arch or {}).get("modules") or [] if isinstance(m, dict)]
-    ids: dict[str, str] = {}
-    for module in modules:
-        key = str(module.get("id") or module.get("name") or "").strip()
-        for alias in (module.get("id"), module.get("name")):
-            if isinstance(alias, str) and alias.strip() and key:
-                ids.setdefault(alias.strip(), key)
-    ref = f"architecture:{architecture_id}"
-    edges: dict[tuple[str, str, str], dict[str, Any]] = {}
-
-    def add(kind: str, frm: str, to: str) -> None:
-        edges.setdefault(
-            (kind, frm, to),
-            {
-                "kind": kind,
-                "from_ref": frm,
-                "to_ref": to,
-                "source_ref": ref,
-                "detail": None,
-            },
-        )
-
-    for module in modules:
-        key = str(module.get("id") or module.get("name") or "").strip()
-        if not key:
-            continue
-        for req in module.get("covers") or []:
-            if isinstance(req, str) and req.strip():
-                add("implements", f"module:{key}", f"requirement:{req.strip()}")
-        path = normalize(module.get("path"))
-        if path:
-            add("implements", f"module:{key}", f"file:{path}")
-        for dep in module.get("depends_on") or []:
-            if isinstance(dep, str) and dep.strip():
-                target = ids.get(dep.strip(), dep.strip())
-                if target != key:
-                    add("depends_on", f"module:{key}", f"module:{target}")
-    return list(edges.values())
-
-
-def verified_edges(writes: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """``verified``: a file to each run whose latest verdict is ``verified``
-    and whose daemon report wrote it, with the sha256 that report holds:
-    observations, copied from the Verifier's records."""
-    edges: dict[tuple[str, str], dict[str, Any]] = {}
-    for write in writes:
-        path = normalize(write.get("path"))
-        if not path or write.get("run_id") is None:
-            continue
-        edges.setdefault(
-            (path, str(write["run_id"])),
-            {
-                "kind": "verified",
-                "from_ref": f"file:{path}",
-                "to_ref": f"run:{write['run_id']}",
-                "source_ref": f"verification:{write.get('verification_id')}",
-                "detail": {
-                    "sha256": write.get("sha256"),
-                    "backlog_item_id": write.get("backlog_item_id"),
-                },
-            },
-        )
-    return list(edges.values())
-
-
-def record_edges(
-    store: Any,
-    engine: Any,
-    company_id: int,
-    root: str,
-    arch: dict[str, Any] | None,
-    *,
-    architecture_id: Any = None,
-) -> None:
-    """Replace this folder's edges from the architecture and from the
-    verifications with what those records say now."""
-    store.replace_edges(
-        company_id, root, "architecture", architecture_edges(arch, architecture_id)
-    )
-    with Session(engine) as session:
-        writes = touched.verified_writes(session, company_id)
-    store.replace_edges(company_id, root, "verification", verified_edges(writes))

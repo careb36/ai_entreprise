@@ -5,7 +5,8 @@ in which order) beside the latest integration and the earlier ones, and the
 state of the latest one's reviews (``review``: the latest review, whether it
 is approved and whether the company requires that before a merge;
 ``routers/integration_reviews.py``). Each earlier one carries its DevOps
-conflict resolutions (``details["resolutions"]``).
+conflict resolutions (``details["resolutions"]``) and the checks on its
+merged tree (``integration_checks.summary``: the suite, type check and lint).
 ``POST /v1/sprints/{id}/integrate`` (Manager) integrates now; the task worker
 does it on its own when a sprint closes (``services/release/integration.py``).
 ``POST /v1/sprints/{id}/integration/publish`` (Manager) pushes the
@@ -23,7 +24,12 @@ from models import Sprint, User
 from models.integration import SprintIntegration
 from services.loop import sod_requesters
 from services.platform import sod
-from services.release import conflict_metrics, integration, integration_review
+from services.release import (
+    conflict_metrics,
+    integration,
+    integration_checks,
+    integration_review,
+)
 from services.release.git_publish import PublishRefused
 from services.release.integration_publish import publish_spec, record_publication
 from services.release.local_merge import (
@@ -91,6 +97,9 @@ async def sprint_integration(
                 # DevOps's attempts at this integration's conflict (#781):
                 # the resolver's answer is a claim, ``observed`` the daemon's.
                 "resolutions": (row.details or {}).get("resolutions") or [],
+                # The suite, type check and lint on its merged tree, observed.
+                "checks": integration_checks.summary(row.test_run),
+                "checks_note": integration_checks.note(row.test_run),
             }
             for row in history
         ],

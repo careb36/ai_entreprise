@@ -30,6 +30,11 @@ branch only ever moves forward.
 and ``test_worktree`` is a detached worktree at the integrated commit, of
 this attempt only (the backend's ``attempt`` token): the suite runs there, so
 neither a later integration nor a retry of this one changes what it tested.
+``changed_files`` lists the files the sprint branch changed against the base
+(the backend judges the merged tree's type check and lint on them, #781
+point 4). ``ancestry`` answers, for each commit the request names in its own
+``ancestry`` (the committed conflict resolutions), whether it is still in the
+branch's history and whether a later commit says it reverts it (point 7).
 """
 
 from __future__ import annotations
@@ -62,6 +67,10 @@ SNAPSHOT_GRACE_SECONDS = 600
 # Snapshot paths a command is running in now (``while_active``), with a count.
 _ACTIVE: Dict[str, int] = {}
 _ACTIVE_LOCK = threading.Lock()
+# The files the sprint changed, and the resolution commits checked, per reply.
+MAX_CHANGED_FILES = 5000
+MAX_ANCESTRY = 50
+_SHA = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
 
 def _resolve(root: Path, worktree: Path, ref: str):
@@ -181,6 +190,36 @@ def _merge(worktree: Path, tip: str, ref: str, branch: str, full: bool):
         return _head(worktree), resolved, None
     run_git(["merge", "--abort"], worktree, check=False)
     return None, None, report
+
+
+def changed_files(worktree: Path, base: str, commit: str) -> Dict[str, Any]:
+    """The files *commit* changed against *base*, as git lists them."""
+    listed = run_git(["diff", "--name-only", "-z", "--no-renames", base, commit], worktree, check=False)
+    if listed.returncode != 0:
+        return {"changed_files": None}
+    files = [f for f in listed.stdout.split("\0") if f]
+    return {"changed_files": files[:MAX_CHANGED_FILES], "changed_files_truncated": len(files) > MAX_CHANGED_FILES}
+
+
+def ancestry(worktree: Path, commits: Any) -> list:
+    """Per commit named: ``in_history``, ``reverted`` (a later commit says
+    "This reverts commit <sha>", as ``git revert`` writes), ``not_in_history``,
+    or ``absent`` (no such object here: not guessed)."""
+    named = [c for c in commits if isinstance(c, str) and _SHA.fullmatch(c)] if isinstance(commits, list) else []
+    observed = []
+    for commit in list(dict.fromkeys(named))[:MAX_ANCESTRY]:
+        if run_git(["cat-file", "-e", f"{commit}^{{commit}}"], worktree, check=False).returncode != 0:
+            observed.append({"commit": commit, "state": "absent"})
+        elif run_git(["merge-base", "--is-ancestor", commit, "HEAD"], worktree, check=False).returncode != 0:
+            observed.append({"commit": commit, "state": "not_in_history"})
+        else:
+            reverts = run_git(
+                ["log", "--format=%H", "--fixed-strings", f"--grep=This reverts commit {commit}", f"{commit}..HEAD"],
+                worktree, check=False,
+            ).stdout.split()
+            observed.append({"commit": commit, "state": "reverted" if reverts else "in_history",
+                             **({"reverted_by": reverts[-1]} if reverts else {})})
+    return observed
 
 
 def _depends(spec: Dict[str, Any]) -> Dict[str, set]:
@@ -316,6 +355,9 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
         # Conflicts resolved by rule and committed (git_auto_resolve): per merge, each file's method.
         "resolved": resolved,
         "not_attempted": not_attempted,
+        # What the sprint changed against its base, and the resolutions' ancestry (#781).
+        **changed_files(worktree, base_commit, commit),
+        "ancestry": ancestry(worktree, spec.get("ancestry")),
         # Where the base stood here and at its remote, and its merge into an older branch.
         "base_status": base_status,
         "base_merge": base_merge,

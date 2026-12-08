@@ -19,9 +19,7 @@ import pytest
 import repo_map as daemon_map
 import worker_stages
 from config import settings
-from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.code_graph import (
-    EDGE_SOURCES,
     CodeGraphDefinition,
     CodeGraphEdge,
     CodeGraphFile,
@@ -299,86 +297,6 @@ def test_a_name_defined_in_too_many_files_gives_no_stored_edge(sqlite_session):
     assert code_graph_store.MAX_DEFINERS == daemon_map.MAP_MAX_DEFINERS
 
 
-# --- the edges from records ------------------------------------------------------
-
-
-def _verified_run(session, company_id, path, sha):
-    run = AgentRun(
-        company_id=company_id,
-        external_ref="task-7",
-        version=1,
-        producer=TASK_WORKER_PRODUCER,
-        subject={"backlog_item_id": 7, "title": "Store"},
-        artifact_digest="0" * 64,
-        artifact_size=0,
-    )
-    session.add(run)
-    session.commit()
-    session.refresh(run)
-    writes = [{"path": path, "status": "written", "sha256": sha}]
-    session.add(
-        Verification(
-            company_id=company_id,
-            agent_run_id=run.id,
-            verdict="verified",
-            evidence={"workspace_writes": writes},
-        )
-    )
-    session.commit()
-    return run
-
-
-ARCH = {
-    "modules": [
-        {
-            "id": "MOD-1",
-            "name": "Store",
-            "path": "pkg/store.py",
-            "covers": ["REQ-1"],
-            "depends_on": ["Db"],
-        },
-        {"id": "MOD-2", "name": "Db", "path": "pkg/db.py", "covers": ["REQ-2"]},
-    ]
-}
-
-
-def test_the_architecture_and_the_verifications_give_edges_with_their_source(
-    project, sqlite_session
-):
-    company = _company(sqlite_session)
-    store, root = _store(sqlite_session), str(project)
-    run = _verified_run(sqlite_session, company.id, "pkg/store.py", "b" * 64)
-    code_graph_store.record_edges(
-        store, sqlite_session.get_bind(), company.id, root, ARCH, architecture_id=3
-    )
-    rows = sqlite_session.exec(select(CodeGraphEdge)).all()
-    got = {(r.kind, r.from_ref, r.to_ref, r.source) for r in rows}
-    assert ("implements", "module:MOD-1", "requirement:REQ-1", "architecture") in got
-    assert ("implements", "module:MOD-1", "file:pkg/store.py", "architecture") in got
-    assert ("depends_on", "module:MOD-1", "module:MOD-2", "architecture") in got
-    assert ("verified", "file:pkg/store.py", f"run:{run.id}", "verification") in got
-    verified = next(r for r in rows if r.kind == "verified")
-    # The sha256 the daemon reported in that run, copied from the record.
-    assert verified.detail["sha256"] == "b" * 64
-    assert verified.source_ref.startswith("verification:")
-    assert {r.source_ref for r in rows if r.source == "architecture"} == {
-        "architecture:3"
-    }
-    assert {r.source for r in rows} <= set(EDGE_SOURCES)
-    # Recording again replaces each source's edges; nothing is duplicated.
-    code_graph_store.record_edges(
-        store,
-        sqlite_session.get_bind(),
-        company.id,
-        root,
-        {"modules": []},
-        architecture_id=4,
-    )
-    sqlite_session.expire_all()
-    rows = sqlite_session.exec(select(CodeGraphEdge)).all()
-    assert [r.kind for r in rows] == ["verified"]
-
-
 # --- the section reads the stored graph ------------------------------------------
 
 
@@ -413,6 +331,20 @@ def test_the_section_reads_the_stored_graph_and_falls_back(project, sqlite_sessi
     finally:
         settings.CODE_GRAPH_STORE = "postgres"
     assert [c[0] for c in settings_off.calls] == ["workspace.related"]
+
+
+ARCH = {
+    "modules": [
+        {
+            "id": "MOD-1",
+            "name": "Store",
+            "path": "pkg/store.py",
+            "covers": ["REQ-1"],
+            "depends_on": ["Db"],
+        },
+        {"id": "MOD-2", "name": "Db", "path": "pkg/db.py", "covers": ["REQ-2"]},
+    ]
+}
 
 
 def test_the_task_worker_syncs_the_graph_and_the_section_reads_it(
@@ -489,8 +421,12 @@ def test_the_task_worker_syncs_the_graph_and_the_section_reads_it(
         "pkg/db.py",
         "pkg/store.py",
     }
-    kinds = {r.kind for r in sqlite_session.exec(select(CodeGraphEdge)).all()}
-    assert {"implements", "depends_on"} <= kinds
+    edges = sqlite_session.exec(select(CodeGraphEdge)).all()
+    assert {"implements", "depends_on"} <= {r.kind for r in edges}
+    # The plan's edges are recorded with the architecture's after the sync.
+    assert ("implements", f"task:{item.id}", "requirement:REQ-1.1", "plan") in {
+        (r.kind, r.from_ref, r.to_ref, r.source) for r in edges
+    }
 
 
 def test_an_older_daemon_leaves_the_on_demand_path(project, sqlite_session):

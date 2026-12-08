@@ -15,6 +15,13 @@ tree. A command with no guard found is refused by the parser
 (``command_without_guards``), so the draft cannot be activated until the
 Owner writes the guards in ``.fabrique/standards.toml`` and imports it.
 
+A company that moved its commands into that file itself (slice 7: La
+Fabrique's own ``.fabrique/standards.toml``) has an imported draft waiting
+for an Owner: while one without refusals runs any of the commands, the
+migration is deferred (a 409, nothing marked migrated), so the platform
+never writes a draft competing with the person's and no command is lost if
+the Owner rejects it.
+
 It changes nothing in force. ``every_delivery`` keeps running, with a
 deprecation notice, until the company's pinned set carries the same command
 (``loop/delivery_suites``), and is removed in the release after this one.
@@ -50,6 +57,19 @@ def migrated(session: Session, company_id: int) -> bool:
     )
 
 
+def waiting_imports(session: Session, company_id: int) -> list[tuple[int, dict]]:
+    """``(version, standard)`` for each standard of the company's drafts
+    imported from ``.fabrique/standards.toml`` that carry no refusal."""
+    return [
+        (row.version, standard)
+        for row in setting.versions(session, company_id)
+        if row.status == "draft"
+        and row.origin == "import"
+        and not setting.refusals_of(row)
+        for standard in (row.parsed or {}).get("standards") or []
+    ]
+
+
 def guards_for(named: list[str], manifests: list[str], present: set[str]) -> list[str]:
     """Pure: the files the command line names that exist, else the
     folder's manifests that exist."""
@@ -80,6 +100,27 @@ async def migrate(
     if not commands:
         raise importer.ImportUnavailable(
             409, "No every-delivery command is left to migrate"
+        )
+    # Deferred while a draft imported from the repository's own file runs
+    # one of them: the company moved it there itself (slice 7), and the
+    # Owner decides that draft first. Activated, the set in force then
+    # filters it out above at the next close; rejected, it is migrated
+    # with the others. Nothing is marked migrated meanwhile, so no command
+    # is lost, and the platform never writes a draft competing with a
+    # person's. A refused draft cannot be activated: it defers nothing.
+    waiting = sorted(
+        {
+            version
+            for version, standard in waiting_imports(session, company.id)
+            if any(drafts.same_command(standard, e) for e in commands)
+        }
+    )
+    if waiting:
+        raise importer.ImportUnavailable(
+            409,
+            "Deferred: the imported draft "
+            f"{', '.join(f'v{v}' for v in waiting)} already runs an "
+            "every-delivery command and waits for an Owner's decision",
         )
     per_command = [
         drafts.guard_candidates(str(e.get("command") or ""), e.get("folder"))

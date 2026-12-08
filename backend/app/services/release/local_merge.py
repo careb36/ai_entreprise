@@ -131,6 +131,12 @@ def integration_merge_spec(
             409,
             "The suite failed on the integrated branch: fix it, or merge it yourself",
         )
+    if row.status == "checks_failed":
+        raise PublishRefused(
+            409,
+            "The type check or the lint failed on the integrated branch: fix it, "
+            "or merge it yourself",
+        )
     if not row.repository or not row.commit:
         raise PublishRefused(409, "This integration names no commit to merge")
     try:

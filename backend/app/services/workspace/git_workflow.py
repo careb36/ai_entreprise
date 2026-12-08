@@ -20,6 +20,14 @@ The base is fetched only when the company's forge policy allows it
 (``services/platform/forge_policy_setting.py``, sent as ``forge_policy``):
 with ``none``, the daemon contacts no remote and the evidence says so
 (``remote_contacted: false``).
+
+``update_from`` (issue #781, point 1): the branches of the done tasks this
+task was observed to conflict with after a delivery (the System's overlap
+events, ``services/loop/branch_overlap.py``). The daemon merges them into the
+task's worktree when it prepares the next attempt, so the later task builds
+on the earlier one's change before it delivers; a merge git cannot make is
+aborted and reported, never raised. Only done tasks: a branch still in review
+may be discarded, and its work must not reach the sprint through another.
 """
 
 from __future__ import annotations
@@ -29,6 +37,7 @@ from typing import Any
 
 from config import settings
 from models.company import Company
+from models.event import TaskEvent
 from models.sprint import BacklogItem
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
@@ -37,6 +46,10 @@ from services.contracts.task_dependencies import depends_on_of
 from services.platform import forge_policy_setting
 
 TASK_BRANCH = "fabrique/task-{id}"
+# The System's overlap observation (``branch_overlap``): its actor and subject.
+_OVERLAP_ACTOR = "system"
+_OVERLAP_SUBJECT = "workspace.git.overlap"
+MAX_UPDATE_FROM = 20
 # A delivery with a git spec may first fetch the base from its remote, bounded
 # by the daemon's ``git_base.FETCH_TIMEOUT_SECONDS`` (10). The request waits
 # that long on top of the plain write budget, so a stalled fetch that falls
@@ -85,7 +98,46 @@ def task_spec(engine: Engine, company_id: int, item_id: int) -> dict[str, Any] |
                 )
             ).all()
             spec["merge"] = [TASK_BRANCH.format(id=d) for d in deps if d in set(done)]
+        update = [
+            TASK_BRANCH.format(id=peer)
+            for peer in overlapping_done(session, item_id)
+            if TASK_BRANCH.format(id=peer) not in spec.get("merge", [])
+        ]
+        if update:
+            spec["update_from"] = update[:MAX_UPDATE_FROM]
         return spec
+
+
+def overlapping_done(session: Session, item_id: int) -> list[int]:
+    """The done tasks a delivery was observed to conflict with *item_id*'s branch.
+
+    Read from the task's own ``integration`` events written by the System
+    with the daemon's overlap observation, never from a model's or a
+    person's text."""
+    events = session.exec(
+        select(TaskEvent).where(
+            TaskEvent.task_id == item_id,
+            TaskEvent.event_type == "integration",
+            TaskEvent.actor == _OVERLAP_ACTOR,
+        )
+    ).all()
+    peers: list[int] = []
+    for event in events:
+        seen = (event.payload or {}).get("overlap")
+        if not isinstance(seen, dict) or seen.get("subject") != _OVERLAP_SUBJECT:
+            continue
+        peer = seen.get("with")
+        if isinstance(peer, int) and not isinstance(peer, bool) and peer != item_id:
+            peers.append(peer)
+    peers = sorted(set(peers))
+    if not peers:
+        return []
+    done = session.exec(
+        select(BacklogItem.id).where(
+            BacklogItem.id.in_(peers), BacklogItem.status == "done"
+        )
+    ).all()
+    return [p for p in peers if p in set(done)]
 
 
 def delivery_spec(

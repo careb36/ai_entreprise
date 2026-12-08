@@ -19,8 +19,11 @@ The files are the daemon's report of what it wrote, never the agent's list.
 A command that may rewrite files (an autofix flag, a formatter, a lint script
 naming one: ``edit_lint.writes_files``) is not run: a check must not change
 the delivery it judges, and the record says why. Without a report of what
-changed (a sprint's integration) nothing runs here: the files to judge are
-unknown, and a repository with old lint errors would fail every integration.
+changed nothing runs here: the files to judge are unknown, and a repository
+with old lint errors would fail every check. A sprint's integration passes
+*changed*, the files the daemon saw the sprint branch change against its
+base (``vscode-daemon/sprint_integration.changed_files``, issue #781 point
+4), so the merged tree is judged on the sprint's files the same way.
 
 Each run is kept in ``evidence["command_runs"]`` as kind ``static`` with
 ``check`` (``lint`` or ``typecheck``) and what its output says about the
@@ -88,10 +91,12 @@ def _refused(target: dict[str, Any], check: str, command: str, why: str) -> dict
     }
 
 
-async def run(ctx: Context) -> None:
-    """Run the lint and the type check where the delivery wrote."""
+async def run(ctx: Context, changed: list[str] | None = None) -> None:
+    """Run the lint and the type check where the delivery wrote (or where
+    *changed*, the daemon's list of a sprint's changed files, says)."""
     evidence = ctx.evidence
-    changed = delivery_commands.changed_paths(evidence)
+    if changed is None:
+        changed = delivery_commands.changed_paths(evidence)
     if not changed:
         return
     places = targets(await ctx.profile(), await ctx.folders(), changed)

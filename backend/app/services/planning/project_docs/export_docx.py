@@ -12,8 +12,10 @@ With an organisation's template (``doc_template``) the page size and margins,
 the body font and its size, the colour of the title, headings and table
 header rows, and the organisation's name on the cover follow it; each
 document is a section of its own whose page header and footer carry the
-template's text, ``{page}`` as Word's PAGE field. Every template field
-applies to DOCX (``TEMPLATE_NOT_APPLIED`` is empty).
+template's text, ``{page}`` as Word's PAGE field. The template's logo (the
+PNG the backend re-encoded) opens the cover, with the organisation's name as
+its alternative text. Every template field applies to DOCX
+(``TEMPLATE_NOT_APPLIED`` is empty).
 
 The bytes are reproducible: the core properties carry the pack's compile time,
 and the zip is rewritten with one fixed timestamp per entry (python-docx
@@ -274,6 +276,20 @@ def _document_section(document: Any, doc: Any) -> None:
         _page_text(part.paragraphs[0], text)
 
 
+def _logo(document: Any, source: Any) -> None:
+    """The template's logo first on the cover, with its text alternative."""
+    from docx.oxml.ns import qn
+    from docx.shared import Mm
+
+    width, height = source.logo_mm
+    run = document.add_paragraph().add_run()
+    shape = run.add_picture(io.BytesIO(source.logo), width=Mm(width), height=Mm(height))
+    # The alternative a screen reader reads (Word's Alt Text, ``descr``).
+    properties = shape._inline.find(qn("wp:docPr"))
+    properties.set("descr", _text(source.logo_alt))
+    properties.set("name", "Logo")
+
+
 def render(source: Any) -> bytes:
     """The pack (``export.Source``) as DOCX bytes."""
     from docx import Document
@@ -284,6 +300,8 @@ def render(source: Any) -> bytes:
     if template:
         _look(document, template)
     _core(document, source)
+    if source.logo:
+        _logo(document, source)
     if template:
         organisation = document.add_paragraph(style="Subtitle")
         organisation.add_run(_text(template["organisation"]))
