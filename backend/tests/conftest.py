@@ -129,7 +129,7 @@ from models.run_secret import RunSecret
 from models.saved_view import SavedView, SavedViewPreference
 from models.security_review import WstgReview
 from models.session import RefreshToken, SessionFamily
-from models.sod import AccessReview, SodPolicy
+from models.sod import AccessReview, EmergencyChange, SodPolicy
 from models.specification import Specification
 from models.sprint import BacklogItem, OutboxEvent, Sprint
 from models.sso import (
@@ -367,9 +367,8 @@ def no_nats_namespace(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def daemon_state_in_tmp(monkeypatch, tmp_path):
-    """The daemon's delivery journal (``vscode-daemon/delivery_journal.py``)
-    writes under ``FABRIQUE_DAEMON_STATE``; each test gets its own, never
-    the developer's home."""
+    """The daemon's delivery journal (``vscode-daemon/delivery_journal.py``) writes
+    under ``FABRIQUE_DAEMON_STATE``; each test gets its own, never the developer's home."""
     monkeypatch.setenv("FABRIQUE_DAEMON_STATE", str(tmp_path / "daemon-state"))
     # The edit tool's originals (``vscode-daemon/workspace_edit.py``) too.
     monkeypatch.setenv("FABRIQUE_EDIT_STATE", str(tmp_path / "edit-state"))
@@ -479,6 +478,7 @@ SQLModel.metadata.create_all(
         SsoGroupObservation.__table__,
         SodPolicy.__table__,
         AccessReview.__table__,
+        EmergencyChange.__table__,
         IntegrationReview.__table__,
         IntegrationReviewComment.__table__,
         WikiPage.__table__,

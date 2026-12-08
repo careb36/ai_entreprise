@@ -64,7 +64,7 @@ from .saved_view import SavedView, SavedViewPreference
 from .scim import ScimToken, ScimUser
 from .security_review import WstgReview
 from .session import RefreshToken, SessionFamily
-from .sod import AccessReview, SodPolicy
+from .sod import AccessReview, EmergencyChange, SodPolicy
 from .specification import Specification
 from .sprint import BacklogItem, OutboxEvent, Sprint
 from .sso import (
@@ -121,6 +121,7 @@ __all__ = [
     "CompanyStandardSet",
     "CompanyWebhook",
     "DocumentationPack",
+    "EmergencyChange",
     "Finding",
     "GitHubRepoBinding",
     "IntakeItem",

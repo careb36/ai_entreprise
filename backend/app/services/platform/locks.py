@@ -61,6 +61,9 @@ SSO_DIRECTORY_SYNC = "sso-directory-sync"
 COMPANY_OWNERS = "company-owners"
 SCIM_TOKEN = "scim-token"
 SCIM_USER = "scim-user"
+# One company's emergency changes (issue #831): the cap is counted and the new
+# change written under it; an after-the-fact approval is taken under it too.
+SOD_EMERGENCY = "sod-emergency"
 
 _local_lock = threading.Lock()
 _local_held: set[int] = set()

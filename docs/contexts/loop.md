@@ -68,6 +68,8 @@ On a task-worker run a review acts only where the loop waits for a person
 accepts a risk hold); anything else is a 409. On another producer's run it
 records an approval. `sod_requesters.py` reads who asked for the work from the
 records, for the segregation check ([design](../archive/design/SEGREGATION_OF_DUTIES.md)).
+From the web, the approval of a held delivery may carry an emergency reason
+(issue #831); a chat button or a board move never declares one.
 The integration's review is in [release](release.md#a-persons-review-of-the-integration).
 
 ### The company bootstrap and its foundation sprint

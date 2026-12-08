@@ -103,6 +103,20 @@ describe('IntegrationActions', () => {
     expect(posts(fetch)).toEqual(['/v1/sprints/3/integration/merge'])
   })
 
+  it('sends the merge as an emergency change with the reason typed (issue #831)', async () => {
+    const fetch = routed()
+    vi.stubGlobal('fetch', fetch)
+    renderActions()
+    fireEvent.click(screen.getByRole('button', { name: 'Merge locally' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Approve as an emergency change' }))
+    expect(screen.getByRole('button', { name: 'Yes, merge' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/cannot wait for another person/), { target: { value: 'The release blocks every customer.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, merge' }))
+    await waitFor(() => expect(posts(fetch)).toEqual(['/v1/sprints/3/integration/merge']))
+    const [, init] = fetch.mock.calls.find(([, i]) => i?.method === 'POST')!
+    expect(JSON.parse(String(init?.body))).toEqual({ emergency_reason: 'The release blocks every customer.' })
+  })
+
   it('holds the merge back while a required review has not approved it', () => {
     vi.stubGlobal('fetch', routed())
     renderActions({ plan: { ...plan, review: { ...plan.review!, required: true, approved: false } } })

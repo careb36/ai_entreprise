@@ -39,6 +39,8 @@ from services.workspace.workspace_daemon import (
 )
 from sqlmodel import Session, select
 
+from routers.sod import EmergencyAsked
+
 router = APIRouter(prefix="/v1", tags=["Integration"])
 
 # A push and the platform's CLI run on the person's machine; give them time.
@@ -178,13 +180,15 @@ async def publish_sprint_integration(
 async def merge_sprint_integration(
     sprint_id: int,
     request: Request,
+    payload: EmergencyAsked | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Merge the latest integration branch into the base branch, locally: nothing is pushed.
 
     A release: the person who started the sprint does not merge it
-    (segregation of duties, ``services/platform/sod.py``).
+    (segregation of duties, ``services/platform/sod.py``), unless the body's
+    ``emergency_reason`` lets it through as an emergency change (issue #831).
     """
     sprint = _sprint(session, user, sprint_id, "Manager")
     row = integration.latest(session, sprint.id)
@@ -201,6 +205,7 @@ async def merge_sprint_integration(
             {"kind": "sprint_integration", "id": row.id, "sprint_id": sprint.id},
             actor,
             sod_requesters.of_sprint(session, sprint),
+            emergency_reason=payload.emergency_reason if payload else None,
         )
     except sod.SodRefused as refused:
         raise HTTPException(

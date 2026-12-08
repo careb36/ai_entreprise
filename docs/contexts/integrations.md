@@ -50,7 +50,9 @@ receiver that is down never holds up a sprint.
   shown. Design: [`CHAT_APPROVALS.md`](../archive/design/CHAT_APPROVALS.md).
 - `chat_regressions.py`, `chat_regression_messages.py`: information only, for
   an integration whose tests now fail or a done task whose verification went
-  from verified to refuted.
+  from verified to refuted, and for an emergency change still waiting for
+  its after-the-fact approval (issue #831), its reason escaped as every other
+  value of the record is.
 
 ### Personal notifications
 

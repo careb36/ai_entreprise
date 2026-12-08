@@ -1,14 +1,17 @@
 # Segregation of duties and the periodic access review (issue #543)
 
 Status: draft, written with the `threat-model` skill; a person reviews it
-before it guides more work · Issue: #543 · SDL practice 3 · Builds on teams
+before it guides more work · Issues: #543, #831 (emergency changes, the review reminder) · SDL practice 3 · Builds on teams
 and effective roles (#512, `docs/archive/design/TEAMS_AND_USAGE.md`)
 
 Taken from IT general controls audit practice and PCI DSS 4.0 (Requirement
 6.5, change management: who requests or makes a change does not approve it,
 emergency changes on their own path; Requirement 7.2.4, access reviewed
 periodically, inactive accounts handled, service accounts inventoried).
-Structure only; no text was copied.
+Emergency changes (issue #831) follow COBIT 2019 BAI06.02 (Manage emergency
+changes) and ITIL 4 change enablement's emergency change: expedited on their
+own path, recorded, authorised after the fact within a set time, and
+reviewed. Structure only; no text was copied.
 
 ## What is built
 
@@ -105,13 +108,65 @@ deployment, how the backend authenticates to NATS (method and user name),
 that the daemon's credential is not observed from here, and whether
 `LLM_PROXY_INTERNAL_TOKEN` is set. Never a value, a hash or a full URL.
 
+**(5) Emergency changes** (issue #831). A Manager who asked for a release
+or a held delivery, and whom the rule therefore refuses, may let it through
+as an emergency with a reason: the review form's approval of a held delivery
+(`POST /v1/agent_runs/{id}/reviews`, `emergency_reason`), a run's or a
+sprint integration's local merge (`POST …/merge`, body `emergency_reason`)
+and an integration's approving review. `sod.enforce` receives the reason;
+only where it would refuse, `services/platform/emergency_changes.declare`
+checks that the action is a release or a held delivery, that the actor is a
+signed-in person (an API token never declares one), that the reason is 10
+to 500 characters (collapsed to one line), that the company has not used
+its cap (`sod_policies.emergency_cap`, 3 in a rolling 30 days by default, 0
+turns the path off; counted and written under `locks.SOD_EMERGENCY`) and
+that another person who can approve, neither the declarer nor a requester,
+exists. It then records the row (`emergency_changes`: action, subject,
+reason, the requesters read from the records, who, when, and the deadline,
+`emergency_deadline_hours`, 72 by default) and its audit row
+`sod_emergency_declared`, committed before the change, and the approval
+goes through with the outcome `emergency`. Otherwise the refusal is the
+usual 403 and `sod_refused` row, with why there is no emergency. Where the
+rule does not refuse, the reason is not used. The same declarer asking
+again for the same change while it is pending reuses it
+(`sod_emergency_applied`): a retry after a failed merge, or the merge after
+the integration's approving review, uses the cap once. A chat button and a
+board move carry no reason, so they never declare one.
+
+Another person approves it after the fact
+(`POST /v1/companies/{id}/sod/emergencies/{change_id}/approve`, a signed-in
+Manager, never a token, with an optional note). The same `sod.enforce`
+holds that approval, as `approve_emergency_change`, held in every mode (an
+Owner turning the rule off does not clear an emergency) and never under the
+single-person exception; the requesters and the declarer are its conflicts.
+It is audited `sod_emergency_approved`, recorded late when after the
+deadline. The state is a pure function: `pending` until approved or past
+the deadline, `approved`, `overdue`. The report lists every emergency change
+with its state (`emergencies`, `emergency_counts`); an approval it covers is
+`emergency` while pending or approved on time and a `violation` once overdue
+or approved late. The access review shows the open ones, the inbox lists
+them for a Manager to approve (counted in `total`), the brief and its mail
+list every one declared in the window and the open ones with their reasons,
+and the company's chat hears of each one (`chat_regressions`, information
+only).
+
+**The access review's reminder** (issue #831). While the review is `due` or
+`missed`, `access_review.reminder` gives its state and due date: the inbox
+shows it to a signed-in Owner (not counted in `total`), and the brief and
+its mail show it.
+
 **The page.** `/company/duties` ("Duties and access", Owner menu;
-`frontend/src/pages/CompanyDuties.tsx`) shows the policy and the exception,
-the access review with its schedule (a missed one as an alert), the report
-and the inventory.
+`frontend/src/pages/CompanyDuties.tsx`) shows the policy (with the emergency
+cap and deadline) and the exception, the access review with its schedule (a
+missed one as an alert) and the open emergencies, the emergency changes with
+their after-the-fact approval, the report and the inventory. The inbox shows
+the open emergencies and the review's reminder; the review form, a run's
+merge and an integration's merge offer "Approve as an emergency change".
 
 Migration `0036` adds `sod_policies` and `access_reviews`; no existing row
-changes, and a company without a policy row gets the defaults.
+changes, and a company without a policy row gets the defaults. Migration
+`0071_sod_emergency` adds `emergency_changes` and the policy's
+`emergency_cap` and `emergency_deadline_hours`, with their defaults.
 
 ## Assets
 
@@ -131,6 +186,9 @@ Manager's browser ──B1── POST /specifications/{id}/approve, /merge, /int
 Owner's browser ──B1── /sod/policy, /sod/exception, /access-review, /service-accounts
 Manager's browser ──B1── GET /sod/report ──► run_reviews, specifications, architectures,
                                              run_publications, sprint_integrations, audit_log
+Manager's browser ──B1── approve or merge + emergency_reason ──► sod.enforce ──► emergency_changes.declare
+                         ──► emergency_changes, audit_log ──► outbox ──B9── Slack/Teams (information only)
+Manager's browser ──B1── POST /sod/emergencies/{id}/approve ──► emergency_changes.approve ──► sod.enforce
 ```
 
 No new boundary. The requesters are read from rows the backend writes from
@@ -154,6 +212,12 @@ or an agent (B5).
 | S11 | B1 | R | Access reviews stop and nobody notices | M | M | Medium | The schedule flags `missed`; a late review is recorded `on_time: false`; tested |
 | S12 | B1 | D | A huge review payload | L | L | Low | At most 2000 decisions; every listed item must be decided, extra ones ignored |
 | S13 | — | E | An agent (Manager agent) approves under a policy the requester set, an indirect path around the rule | M | M | Medium | Residual: the report lists such approvals as `not_a_person`; the Manager agent's policy is an Owner's (#394). Next: hold the agent to the policy's author |
+| S14 | B1 | E | The emergency path used routinely to skip the rule | M | H | High | A cap per rolling 30 days (`emergency_cap`, 3 by default, 0 turns it off), counted and written under `locks.SOD_EMERGENCY`; every one listed in the brief and its mail, the inbox, the report, the access review and the company's chat; an overdue one is a violation; `test_the_cap_per_period_stops_the_routine_use_of_the_path`, `test_the_brief_lists_every_emergency_and_its_mail_says_so` |
+| S15 | B1 | E | The after-the-fact approver is the requester or the declarer | M | H | High | The same `sod.enforce` (`approve_emergency_change`), held in every mode and never excepted, with the requesters and the declarer as conflicts; `test_the_declarer_cannot_approve_their_own_emergency`, `test_a_requester_who_did_not_declare_it_cannot_approve_it` |
+| S16 | B1, B9 | T | The reason, a person's text, injects markup or mentions into the chat, the mail or the page | M | M | Medium | One line, 10 to 500 characters; Slack gets it through `slack_escape`, Teams as a plain `FactSet` value, the mail as plain text, the page as React text; `test_the_chat_hears_of_it_with_the_reason_escaped`, the panel's test with markup in the reason |
+| S17 | B1 | S/E | An API token, or a script holding one, declares or approves emergencies | M | H | High | Declaring needs a signed-in person (`actor.token_id` refused) and so does approving (the route refuses a token); `test_an_api_token_never_declares_an_emergency`, `test_a_token_or_another_company_never_approves_it` |
+| S18 | B1 | R | A declared emergency leaves no trace when the change then fails | L | M | Low | The row and its audit row are committed before the change, as the exception's audit row is; ITIL reviews every emergency change, so a failed one still waits for its after-the-fact approval; a retry by the declarer reuses it; `test_a_retry_of_the_same_release_reuses_its_pending_emergency` |
+| S19 | B1 | E | An emergency nobody else could ever approve (a one-person company) | M | M | Medium | Refused at declaration when no other Manager or Owner, neither declarer nor requester, exists; such a company uses the explicit single-person exception; `test_no_emergency_when_nobody_else_could_approve_it_afterwards` |
 
 Assume breach: if `sod.enforce` were bypassed at one point, the report still
 lists the approval as a violation from the records, so the control fails
@@ -167,7 +231,14 @@ and matrix),
 `backend/tests/test_access_review.py` (S9–S12: the schedule, inactivity,
 the listing with team roles, decisions and removals, the missed flag and the
 late record, the inventory without values),
-`frontend/src/pages/CompanyDuties.test.tsx` and the menu cases in
+`backend/tests/test_sod_emergency.py` (S14, S15, S17–S19: the declaration,
+the cap, the reuse, the after-the-fact approval) and
+`test_sod_emergency_reads.py` (S14, S16: the report's statuses, the access
+review, the brief and its mail, the inbox and the reminder, the chat, the
+policy), `frontend/src/pages/CompanyDuties.test.tsx`,
+`frontend/src/components/EmergencyChangesPanel.test.tsx`, the emergency
+cases of `ReviewPanel.test.tsx`, `PublishBranch.test.tsx` and
+`IntegrationActions.test.tsx`, and the menu cases in
 `frontend/src/AppNavigation.test.tsx`.
 
 ## Residual risks
@@ -195,21 +266,20 @@ late record, the inventory without values),
 - A specification approval that uses the exception commits its audit row
   first, which releases the row lock taken by the route; acceptable for a
   one-approver company.
+- An emergency change's declaration is committed before the change; a change
+  that then fails leaves its emergency pending, approved after the fact like
+  any other (the approver reads what the records show was done).
+- The cap is company-wide: one Manager can use all of it. Each use is listed
+  by name in the brief, the inbox and the chat, and the Owner lowers the cap
+  or sets it to 0.
+- A chat button and a board move carry no reason, so they never declare an
+  emergency; the review form does.
+- Teams renders a markdown subset in a `FactSet` value; the reason goes there
+  as the record's other values already do (bounded, one line).
+- An after-the-fact approval accepts what was done; one found wrong is undone
+  through the existing paths (send back, undo a delivery).
 
 ## Next (designed, not built)
 
-**(5) Emergency changes.** A Manager marks a release or a held delivery as an
-emergency with a reason; it is allowed even when the requester approves it
-(or with the rule otherwise refusing), is recorded on its own path
-(`emergency_changes`: subject, reason, who, when, a deadline, by default 72
-hours), and requires an after-the-fact approval by another person before the
-deadline. The report lists every emergency change with its state (`pending`,
-`approved`, `overdue`); an overdue one is a violation, and the access review
-shows open emergencies. Threats to cover first: the emergency path used
-routinely to skip the rule (cap per period, list in the brief), the
-after-the-fact approver being the requester (the same `sod.enforce`), and the
-reason as untrusted text in chat (escaped as chat text already is).
-
-Also next: intake requesters (#532) as requesters when intake lands; hold
-the Manager agent to the author of its policy (S13); a reminder in the
-Owner's inbox and the brief when a review is due or missed.
+Intake requesters (#532) as requesters when intake lands; hold the Manager
+agent to the author of its policy (S13).

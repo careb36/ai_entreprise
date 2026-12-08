@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { ExternalLink, GitMerge, GitPullRequest, Merge } from 'lucide-react'
 import { useForgePolicy } from '../hooks/useDuties'
 import { errorDetail } from '../services/api'
-import { useIntegrationAction, type SprintIntegrationPlan } from '../services/integration'
+import { useIntegrationAction, useIntegrationMerge, type SprintIntegrationPlan } from '../services/integration'
 import { Spinner } from './ui'
+import { EmergencyReason, emergencyIncomplete, emergencyReasonOf, useEmergencyDraft } from './EmergencyReason'
 
 function formatWhen(value: string, locale: string): string {
   const date = new Date(value)
@@ -28,9 +29,11 @@ export function IntegrationActions({ plan, companyId, canManage }: {
   const sprintId = plan.sprint_id
   const integrate = useIntegrationAction(sprintId, 'integrate')
   const publish = useIntegrationAction(sprintId, 'publish')
-  const merge = useIntegrationAction(sprintId, 'merge')
+  const merge = useIntegrationMerge(sprintId)
   const forge = useForgePolicy(canManage ? companyId : null)
   const [confirming, setConfirming] = useState(false)
+  // The merge is a release: it may go through as an emergency change (issue #831).
+  const [emergency, setEmergency] = useEmergencyDraft()
   const noteId = useId()
   const latest = plan.latest
   const publication = latest?.publication ?? null
@@ -75,14 +78,15 @@ export function IntegrationActions({ plan, companyId, canManage }: {
               </button>
             )}
             {latest && !localMerge && (confirming ? (
-              <span role="group" aria-label={t('integrationActions.confirmLabel')} className="inline-flex flex-wrap items-center gap-1">
+              <div role="group" aria-label={t('integrationActions.confirmLabel')} className="flex w-full flex-wrap items-center gap-1">
                 <span className="text-xs text-warning">{t('integrationActions.confirmMerge', { base: latest.base })}</span>
-                <button type="button" className="btn-tool border border-warning/40 text-warning" disabled={busy}
-                  onClick={() => merge.mutate(undefined, { onSettled: () => setConfirming(false) })}>
+                <button type="button" className="btn-tool border border-warning/40 text-warning" disabled={busy || emergencyIncomplete(emergency)}
+                  onClick={() => merge.mutate(emergencyReasonOf(emergency), { onSettled: () => setConfirming(false) })}>
                   {merge.isPending && <Spinner size={13} />}{t('integrationActions.mergeConfirm')}
                 </button>
                 <button type="button" className="btn-tool" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>
-              </span>
+                <div className="w-full"><EmergencyReason draft={emergency} onChange={setEmergency} /></div>
+              </div>
             ) : (
               <button type="button" className="btn-tool border border-surface-700" disabled={busy || reviewHolds}
                 aria-describedby={reviewHolds ? `${noteId}-review` : undefined} onClick={() => setConfirming(true)}>

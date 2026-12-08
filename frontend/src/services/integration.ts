@@ -139,8 +139,8 @@ export interface IntegrationRow {
 /** A push and the daemon's suite take time: as long as the backend waits for the daemon, plus a margin. */
 const ACTION_TIMEOUT_MS = 180_000
 
-const action = <T,>(sprintId: number, path: string) =>
-  fetchApi<T>(`/v1/sprints/${sprintId}/${path}`, { method: 'POST', body: '{}', once: true, timeoutMs: ACTION_TIMEOUT_MS })
+const action = <T,>(sprintId: number, path: string, body: Record<string, unknown> = {}) =>
+  fetchApi<T>(`/v1/sprints/${sprintId}/${path}`, { method: 'POST', body: JSON.stringify(body), once: true, timeoutMs: ACTION_TIMEOUT_MS })
 
 export const integrationApi = {
   plan: (sprintId: number) => api.get<SprintIntegrationPlan>(`/v1/sprints/${sprintId}/integration`),
@@ -148,17 +148,27 @@ export const integrationApi = {
   integrate: (sprintId: number) => action<{ id: number; status: string }>(sprintId, 'integrate'),
   /** Manager, forge policy `publish`: push the integration branch and open the sprint's request. */
   publish: (sprintId: number) => action<IntegrationRow>(sprintId, 'integration/publish'),
-  /** Manager, not the sprint's requester (segregation of duties): merge locally, push nothing. */
-  merge: (sprintId: number) => action<IntegrationRow>(sprintId, 'integration/merge'),
+  /** Manager, not the sprint's requester (segregation of duties), unless as an emergency change with a reason (issue #831): merge locally, push nothing. */
+  merge: (sprintId: number, emergencyReason: string | null = null) =>
+    action<IntegrationRow>(sprintId, 'integration/merge', emergencyReason ? { emergency_reason: emergencyReason } : {}),
 }
 
 export const integrationKey = (sprintId: number) => ['sprint-integration', sprintId] as const
 
-/** One of the three actions; each refreshes the plan, the reviews and the diff (all under the plan's key). */
-export function useIntegrationAction(sprintId: number, kind: 'integrate' | 'publish' | 'merge') {
+/** Integrate or publish; each refreshes the plan, the reviews and the diff (all under the plan's key). */
+export function useIntegrationAction(sprintId: number, kind: 'integrate' | 'publish') {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () => integrationApi[kind](sprintId) as Promise<unknown>,
+    onSuccess: () => client.invalidateQueries({ queryKey: integrationKey(sprintId) }),
+  })
+}
+
+/** The local merge, with an emergency reason or null (issue #831); refreshes the same. */
+export function useIntegrationMerge(sprintId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (emergencyReason: string | null) => integrationApi.merge(sprintId, emergencyReason),
     onSuccess: () => client.invalidateQueries({ queryKey: integrationKey(sprintId) }),
   })
 }

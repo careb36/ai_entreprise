@@ -32,7 +32,7 @@ export function ClientBriefCard({ companyId }: { companyId: number }) {
   const { t } = useTranslation()
   const brief = useClientBrief(companyId)
   if (!brief.data) return null
-  const { done, agent, waiting, cost } = brief.data
+  const { done, agent, waiting, cost, emergency_changes: emergencies, access_review: review } = brief.data
   return (
     <section aria-label={t('manager.briefTitle', { defaultValue: 'Your brief' })} className="card p-4 text-base text-fg">
       <h2 className="mb-1 font-semibold text-fg">{t('manager.briefTitle', { defaultValue: 'Your brief' })}</h2>
@@ -46,6 +46,20 @@ export function ClientBriefCard({ companyId }: { companyId: number }) {
           defaultValue: 'Last day: {{done}} tasks done, {{decided}} decided by the Manager agent ({{overridden}} overridden), {{waiting}} waiting for you, {{tokens}} tokens.',
         })}
       </p>
+      {/* Every emergency change, so the path is never used quietly, and the access review's reminder (issue #831). */}
+      {emergencies && (emergencies.declared > 0 || emergencies.open_total > 0) && (
+        <p className="mt-1 text-xs text-warning">
+          {t('manager.briefEmergencies', {
+            declared: emergencies.declared, open: emergencies.open_total, used: emergencies.used ?? 0, cap: emergencies.cap ?? 0,
+            days: emergencies.window_days ?? 30,
+          })}
+        </p>
+      )}
+      {review && (
+        <p className="mt-1 text-xs text-warning">
+          {t(`duties.reminder.${review.state}`, { due: review.due_at ? new Date(review.due_at).toLocaleDateString() : t('duties.review.now') })}
+        </p>
+      )}
       {cost.over_budget && (
         <p className="text-xs text-warning">{t('manager.overBudget', { defaultValue: 'Over the token budget: the agent decides nothing alone.' })}</p>
       )}

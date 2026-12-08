@@ -3,7 +3,8 @@
 
 Only a signed-in human Owner reads or completes them; an API token is refused.
 
-- ``GET  /v1/companies/{id}/access-review``     the schedule, what to review, the history
+- ``GET  /v1/companies/{id}/access-review``     the schedule, what to review, the open
+  emergency changes (shown, not decided here; issue #831), the history
 - ``POST /v1/companies/{id}/access-review``     complete it: each item confirmed or removed
 - ``GET  /v1/companies/{id}/service-accounts``  the credentials that act without a person
 """
@@ -17,6 +18,7 @@ from fastapi.responses import JSONResponse
 from models import User
 from pydantic import Field
 from schemas import RequestModel
+from services.management import sod_report
 from services.platform import access_review, service_accounts
 from sqlmodel import Session
 
@@ -52,6 +54,7 @@ async def get_access_review(
             "company_id": company_id,
             "schedule": access_review.schedule_of(session, company_id),
             **access_review.listing(session, company_id),
+            "emergencies": sod_report.emergencies(session, company_id, open_only=True),
             "history": access_review.history(session, company_id),
         },
         headers=NO_STORE,
