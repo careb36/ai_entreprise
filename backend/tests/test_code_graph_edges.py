@@ -1,0 +1,374 @@
+"""The code graph's edges from records (issue #438, fourth slice).
+
+``services/tools/code_graph_edges.py``: the architecture's and the plan's
+claims, a confirmed task relation, the daemon's ``touched`` and the
+Verifier's ``verified`` / ``refuted`` observations, each stored with its
+source and the record it was copied from, and read back by ref with its
+class. Both stores (Postgres, Neo4j through a fake driver) answer the read.
+"""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
+from models.code_graph import EDGE_KINDS, EDGE_SOURCES, CodeGraphEdge
+from models.company import Company
+from models.sprint import BacklogItem, Sprint
+from models.task_relation import TaskRelation
+from services.tools import code_graph_edges, code_graph_neo4j, code_graph_store
+from sqlmodel import select
+
+ROOT = "/projects/shop"
+ARCH = {
+    "modules": [
+        {
+            "id": "MOD-1",
+            "name": "Store",
+            "path": "pkg/store.py",
+            "covers": ["REQ-1"],
+            "depends_on": ["Db"],
+        },
+        {"id": "MOD-2", "name": "Db", "path": "pkg/db.py", "covers": ["REQ-2"]},
+    ]
+}
+
+
+def _company(session, name="Edges Co"):
+    company = Company(company_name=name, autonomy_level=2)
+    session.add(company)
+    session.commit()
+    session.refresh(company)
+    return company
+
+
+def _run(session, company_id, item_id, verdict, writes):
+    earlier = session.exec(
+        select(AgentRun).where(
+            AgentRun.company_id == company_id,
+            AgentRun.external_ref == f"task-{item_id}",
+        )
+    ).all()
+    run = AgentRun(
+        company_id=company_id,
+        external_ref=f"task-{item_id}",
+        version=len(earlier) + 1,
+        producer=TASK_WORKER_PRODUCER,
+        subject={"backlog_item_id": item_id, "title": "Store"},
+        artifact_digest="0" * 64,
+        artifact_size=0,
+    )
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+    session.add(
+        Verification(
+            company_id=company_id,
+            agent_run_id=run.id,
+            verdict=verdict,
+            evidence={
+                "workspace_writes": [
+                    {"path": p, "status": "written", "sha256": sha} for p, sha in writes
+                ]
+            },
+        )
+    )
+    session.commit()
+    return run
+
+
+def _tasks(session, company_id):
+    sprint = Sprint(
+        company_id=company_id, sprint_name="S", scope_size="M", status="active"
+    )
+    session.add(sprint)
+    session.commit()
+    session.refresh(sprint)
+    first = BacklogItem(sprint_id=sprint.id, title="Db", covers=["REQ-2.1"])
+    session.add(first)
+    session.commit()
+    session.refresh(first)
+    second = BacklogItem(
+        sprint_id=sprint.id,
+        title="Store",
+        covers=["REQ-1.1", " ", 3],
+        depends_on=[first.id, "x", first.id],
+    )
+    session.add(second)
+    session.commit()
+    session.refresh(second)
+    return first, second
+
+
+def _relation(session, company_id, task, related, **extra):
+    low, high = sorted((task.id, related.id))
+    row = TaskRelation(
+        company_id=company_id,
+        task_id=task.id,
+        related_task_id=related.id,
+        pair_low=low,
+        pair_high=high,
+        proposed_by="someone@example.test",
+        proposed_role="person",
+        **extra,
+    )
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def _store(session):
+    return code_graph_store.SqlStore(session.get_bind())
+
+
+def _got(rows):
+    return {(r.kind, r.from_ref, r.to_ref, r.source) for r in rows}
+
+
+def test_every_record_gives_its_edges_with_its_source(sqlite_session):
+    company = _company(sqlite_session)
+    other = _company(sqlite_session, "Other Co")
+    first, second = _tasks(sqlite_session, company.id)
+    good = _run(
+        sqlite_session, company.id, second.id, "verified", [("pkg/store.py", "b" * 64)]
+    )
+    bad = _run(
+        sqlite_session, company.id, first.id, "refuted", [("pkg/db.py", "c" * 64)]
+    )
+    unsure = _run(
+        sqlite_session, company.id, first.id, "unverifiable", [("pkg/x.py", "d" * 64)]
+    )
+    _run(sqlite_session, other.id, 99, "verified", [("pkg/other.py", "e" * 64)])
+    relation = _relation(
+        sqlite_session,
+        company.id,
+        first,
+        second,
+        kind="blocked_by",
+        state="confirmed",
+        confirmed_by="someone@example.test",
+    )
+    counts = code_graph_edges.record_edges(
+        _store(sqlite_session),
+        sqlite_session.get_bind(),
+        company.id,
+        ROOT,
+        ARCH,
+        architecture_id=3,
+    )
+    rows = sqlite_session.exec(select(CodeGraphEdge)).all()
+    got = _got(rows)
+    # The architecture: claims a person approved.
+    assert ("implements", "module:MOD-1", "requirement:REQ-1", "architecture") in got
+    assert ("implements", "module:MOD-1", "file:pkg/store.py", "architecture") in got
+    assert ("depends_on", "module:MOD-1", "module:MOD-2", "architecture") in got
+    # The plan: each task's criteria and the tasks it waits for, once each.
+    t1, t2 = f"task:{first.id}", f"task:{second.id}"
+    assert ("implements", t2, "requirement:REQ-1.1", "plan") in got
+    assert ("implements", t1, "requirement:REQ-2.1", "plan") in got
+    assert ("depends_on", t2, t1, "plan") in got
+    assert sum(1 for r in rows if r.source == "plan") == 3
+    # A confirmed relation, its confirmer named only as a person.
+    assert ("depends_on", t1, t2, "task_relations") in got
+    rel = next(r for r in rows if r.source == "task_relations")
+    assert rel.source_ref == f"task_relation:{relation.id}"
+    assert rel.detail == {"confirmed_by": "person"}
+    assert "example.test" not in json.dumps([r.detail for r in rows])
+    # The daemon's observations: every run touched what it wrote ...
+    for run, path in ((good, "pkg/store.py"), (bad, "pkg/db.py"), (unsure, "pkg/x.py")):
+        assert ("touched", f"run:{run.id}", f"file:{path}", "workspace") in got
+    # ... and the Verifier's verdicts, unverifiable giving none.
+    assert ("verified", "file:pkg/store.py", f"run:{good.id}", "verification") in got
+    assert ("refuted", "file:pkg/db.py", f"run:{bad.id}", "verification") in got
+    assert not [r for r in rows if r.source == "verification" and "x.py" in r.from_ref]
+    refuted = next(r for r in rows if r.kind == "refuted")
+    assert refuted.detail == {"sha256": "c" * 64, "backlog_item_id": first.id}
+    # Another company's runs are not this company's edges.
+    assert not [r for r in rows if "other.py" in r.to_ref + r.from_ref]
+    assert {r.source for r in rows} == set(EDGE_SOURCES)
+    assert {r.kind for r in rows} == set(EDGE_KINDS)
+    assert counts == {
+        "architecture": 5,
+        "plan": 3,
+        "task_relations": 1,
+        "workspace": 3,
+        "verification": 2,
+    }
+    # Recording again replaces each source's edges; nothing is duplicated.
+    code_graph_edges.record_edges(
+        _store(sqlite_session),
+        sqlite_session.get_bind(),
+        company.id,
+        ROOT,
+        {"modules": []},
+        architecture_id=4,
+    )
+    sqlite_session.expire_all()
+    again = sqlite_session.exec(select(CodeGraphEdge)).all()
+    assert len(again) == len(rows) - 5
+    assert not [r for r in again if r.source == "architecture"]
+
+
+def test_only_a_confirmed_blocked_by_is_a_dependency():
+    def rel(rid, task, related, kind, state, by=None):
+        return SimpleNamespace(
+            id=rid,
+            task_id=task,
+            related_task_id=related,
+            kind=kind,
+            state=state,
+            confirmed_by=by,
+        )
+
+    edges = code_graph_edges.relation_edges(
+        [
+            rel(1, 1, 2, "blocked_by", "proposed"),
+            rel(2, 2, 1, "duplicate", "confirmed", "someone@example.test"),
+            rel(3, 3, 3, "blocked_by", "confirmed", "someone@example.test"),
+            rel(4, 1, 2, "blocked_by", "confirmed", "rule:carry_over"),
+        ]
+    )
+    assert edges == [
+        {
+            "kind": "depends_on",
+            "from_ref": "task:1",
+            "to_ref": "task:2",
+            "source_ref": "task_relation:4",
+            "detail": {"confirmed_by": "rule:carry_over"},
+        }
+    ]
+
+
+def test_the_edges_are_read_by_ref_with_their_class(sqlite_session):
+    company = _company(sqlite_session)
+    first, second = _tasks(sqlite_session, company.id)
+    good = _run(
+        sqlite_session, company.id, second.id, "verified", [("pkg/store.py", "b" * 64)]
+    )
+    store = _store(sqlite_session)
+    code_graph_edges.record_edges(
+        store, sqlite_session.get_bind(), company.id, ROOT, ARCH, architecture_id=3
+    )
+    around = code_graph_edges.around(store, company.id, ROOT, ["file:pkg/store.py"])
+    assert [(e["kind"], e["from_ref"], e["to_ref"], e["class"]) for e in around] == [
+        ("implements", "module:MOD-1", "file:pkg/store.py", "claim"),
+        ("touched", f"run:{good.id}", "file:pkg/store.py", "observation"),
+        ("verified", "file:pkg/store.py", f"run:{good.id}", "observation"),
+    ]
+    assert around[2]["detail"]["sha256"] == "b" * 64
+    task = code_graph_edges.around(
+        store, company.id, ROOT, [f"task:{second.id}"], kinds=("depends_on",)
+    )
+    assert [(e["from_ref"], e["to_ref"], e["source"]) for e in task] == [
+        (f"task:{second.id}", f"task:{first.id}", "plan")
+    ]
+    # Another folder, another company, or no refs: nothing.
+    assert (
+        code_graph_edges.around(store, company.id, "/elsewhere", ["file:pkg/store.py"])
+        == []
+    )
+    assert (
+        code_graph_edges.around(store, company.id + 1, ROOT, ["file:pkg/store.py"])
+        == []
+    )
+    assert code_graph_edges.around(store, company.id, ROOT, []) == []
+
+
+def test_the_writes_carry_the_latest_verdict_and_the_daemons_sha256(sqlite_session):
+    company = _company(sqlite_session)
+    good = _run(sqlite_session, company.id, 1, "refuted", [("a.py", "A" * 64)])
+    # A later verification of the same run, with no report of its own: its
+    # verdict is the run's, the earlier report still says what was written.
+    sqlite_session.add(
+        Verification(
+            company_id=company.id,
+            agent_run_id=good.id,
+            verdict="verified",
+            evidence={},
+        )
+    )
+    sqlite_session.commit()
+    bad = _run(sqlite_session, company.id, 2, "refuted", [("b.py", "b" * 64)])
+    bad_report = sqlite_session.exec(
+        select(Verification).where(Verification.agent_run_id == bad.id)
+    ).one()
+    bad_report.evidence = {
+        "workspace_writes": [
+            {"path": "b.py", "status": "written", "sha256": "b" * 64},
+            {"path": "c.py", "status": "refused"},
+            "not a write",
+        ]
+    }
+    sqlite_session.add(bad_report)
+    sqlite_session.commit()
+    every = code_graph_edges.recorded_writes(sqlite_session, company.id)
+    assert [(w["run_id"], w["path"], w["verdict"], w["sha256"]) for w in every] == [
+        (bad.id, "b.py", "refuted", "b" * 64),
+        (good.id, "a.py", "verified", "a" * 64),
+    ]
+    assert every[1]["backlog_item_id"] == 1
+    assert code_graph_edges.recorded_writes(sqlite_session, company.id + 1) == []
+
+
+class _FakeNeo4j:
+    def __init__(self, rows=None):
+        self.runs, self.rows = [], rows or {}
+
+    def session(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def run(self, cypher, **params):
+        self.runs.append((" ".join(cypher.split()), params))
+        for key, rows in self.rows.items():
+            if key in cypher:
+                return rows
+        return []
+
+    def close(self):
+        pass
+
+
+def test_the_neo4j_store_reads_the_edges_scoped_with_their_detail(monkeypatch):
+    fake = _FakeNeo4j(
+        rows={
+            "RETURN e.kind AS kind": [
+                {
+                    "kind": "refuted",
+                    "from_ref": "file:a.py",
+                    "to_ref": "run:4",
+                    "source": "verification",
+                    "source_ref": "verification:9",
+                    "detail": json.dumps({"sha256": "a" * 64}),
+                    "recorded_at": "2026-12-07T10:00:00",
+                },
+                {
+                    "kind": "depends_on",
+                    "from_ref": "task:2",
+                    "to_ref": "task:1",
+                    "source": "plan",
+                    "source_ref": "task:2",
+                    "detail": "not json",
+                    "recorded_at": "2026-12-07T10:00:00",
+                },
+            ]
+        }
+    )
+    monkeypatch.setattr(code_graph_neo4j, "_driver", lambda: fake)
+    store = code_graph_neo4j.Neo4jStore()
+    assert store.edges(1, ROOT, []) == [] and fake.runs == []
+    around = code_graph_edges.around(store, 1, ROOT, ["file:a.py", "task:2"])
+    assert [(e["kind"], e["class"], e["detail"]) for e in around] == [
+        ("depends_on", "claim", None),
+        ("refuted", "observation", {"sha256": "a" * 64}),
+    ]
+    cypher, params = fake.runs[-1]
+    assert params == {"company_id": 1, "root": ROOT, "refs": ["file:a.py", "task:2"]}
+    assert cypher.count("company_id: $company_id, root: $root") == 2

@@ -602,6 +602,9 @@
       "test_branch_overlap.py": [
         "loop"
       ],
+      "test_branch_update.py": [
+        "loop"
+      ],
       "test_brief_mail.py": [
         "management"
       ],
@@ -693,6 +696,9 @@
       ],
       "test_code_graph_context.py": [
         "loop"
+      ],
+      "test_code_graph_edges.py": [
+        "tools"
       ],
       "test_code_graph_persist.py": [
         "loop"
@@ -884,6 +890,9 @@
         "planning"
       ],
       "test_e2e_ports.py": [
+        "repo"
+      ],
+      "test_e2e_workdir.py": [
         "repo"
       ],
       "test_edit_blocks.py": [
@@ -1107,6 +1116,9 @@
       "test_memory_tenancy.py": [
         "models"
       ],
+      "test_merged_tree_checks.py": [
+        "release"
+      ],
       "test_metric_matches.py": [
         "evidence",
         "loop"
@@ -1252,6 +1264,9 @@
         "planning"
       ],
       "test_project_docs_language.py": [
+        "planning"
+      ],
+      "test_project_docs_logo.py": [
         "planning"
       ],
       "test_project_docs_manifest.py": [
@@ -1558,6 +1573,10 @@
       ],
       "test_self_host_company_rules.py": [
         "repo"
+      ],
+      "test_self_host_standards.py": [
+        "planning",
+        "workspace"
       ],
       "test_self_host_sandbox_mode.py": [
         "repo"

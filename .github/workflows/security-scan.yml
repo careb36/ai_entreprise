@@ -39,7 +39,7 @@ concurrency:
 
 jobs:
   security:
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
@@ -69,7 +69,7 @@ jobs:
 
   dependencies:
     name: Dependencies (pip-audit, npm audit)
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -139,7 +139,7 @@ jobs:
           echo "::endgroup::"
 
       - name: Set up Node.js 24
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
@@ -152,7 +152,7 @@ jobs:
 
   licences:
     name: Licences of the runtime dependencies
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -209,7 +209,7 @@ jobs:
   secrets-pr:
     name: Secrets in the pull request (gitleaks)
     if: github.event_name == 'pull_request'
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -250,7 +250,7 @@ jobs:
   sast-pr:
     name: SAST on the pull request (Semgrep)
     if: github.event_name == 'pull_request'
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read

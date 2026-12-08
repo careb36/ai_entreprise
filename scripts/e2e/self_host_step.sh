@@ -3,6 +3,7 @@
 # scripts/self_host/self_host.py makes a "La Fabrique" company whose project
 # is a snapshot of this repository (never this checkout), with the Git
 # workflow, the delivery tests and the sandbox on; imports La Fabrique's own
+# company standards as a draft (#700) and its own
 # specification and architecture and checks that the stored record renders
 # docs/ARCHITECTURE.md and docs/adr/ unchanged; turns issue #535 into a
 # specification, revises the architecture for it as the next version of La
@@ -26,8 +27,12 @@ self_host() {  # self_host <report name> <harness arguments...>
     --report "$SELF/$name.json" "$@" > "$SELF/$name.log" 2>&1
 }
 report() { "$PY" -c "import sys, json; d = json.load(open(sys.argv[1])); print($2)" "$SELF/$1.json"; }
-self_host first --steps checkout,company,records,issue,wait,sandbox
+self_host first --steps checkout,company,standards,records,issue,wait,sandbox
 check "the harness ran without an API error" test "$(report first "d.get('error', '')")" = ""
+# Issue #700, slice 7: La Fabrique's own .fabrique/standards.toml, read by the
+# daemon at the snapshot's main and hashed by the backend, is a draft that no
+# rule refuses and that passes its dry run on the tree; nobody activates it here.
+check "La Fabrique's own standards file is imported as a draft, hashed by the backend as the snapshot holds it, with no refusal and nothing failing on main" test "$(report first "d['standards'].get('status'), d['standards'].get('sha256_matches_snapshot'), d['standards'].get('refusals'), d['standards'].get('fails_on_source'), d['standards'].get('import_refused')")" = "draft True [] [] None"
 check "the company's project is a snapshot of this repository, outside it, as one commit" test "$(report first "d['checkout']['created'], d['checkout']['files'] > 1000")" = "True True"
 check "an existing repository: init_company planned no foundation sprint, as the daemon observed (retrospective F8)" test "$(report first "(d['company'].get('foundation_sprint') or {}).get('planned'), (d['company'].get('foundation_sprint') or {}).get('reason')")" = "False repository_with_code"
 check "with the Git workflow on its main branch, the delivery tests named, and the sandbox set ($SANDBOX)" test "$(report first "d['company']['git_workflow'], d['company']['git_base_branch'], d['company']['test_command'].endswith(' tests'), d['company']['sandbox']")" = "True main True $SANDBOX"
@@ -77,5 +82,6 @@ self_host pack --steps pack
 check "the documentation pack compiles for La Fabrique in English and Spanish, every document written, nothing stale" test "$(report pack "[(p['language'], len(p['documents']) > 5, p['empty_documents'], p['lint_blocking']) for p in d['pack'].values()]")" = "[('en', True, [], 0), ('es', True, [], 0)]"
 check "and documents both of La Fabrique's approved specifications, #469's and #535's" test "$(report pack "[{'scope', 'wbs', 'traceability', 'schedule'} <= set(p['per_specification']) for p in d['pack'].values()]")" = "[True, True]"
 echo "     pack: $(report pack "{k: (len(p['documents']), p['missing_sections'], p['lint_warnings']) for k, p in d['pack'].items()}") (documents, sections without a record, warnings)"
-self_host again --steps company,records,issue
+self_host again --steps company,standards,records,issue
+check "run again, the same standards file is found as the draft it made, not imported twice" test "$(report again "d['standards'].get('imported'), d['standards'].get('version') == $(report first "d['standards'].get('version')")")" = "False True"
 check "run again, the harness finds what it made instead of making it twice" test "$(report again "d['company']['created'], d['records']['specification_id'] == $(report first "d['records']['specification_id']"), d['records']['architecture_id'] == $(report first "d['records']['architecture_id']"), d['issue']['architecture_id'] == $(report first "d['issue']['architecture_id']"), d['issue']['versions'], d['issue']['sprint_id'] == $(report first "d['issue']['sprint_id']")")" = "False True True True [[2, 'approved'], [1, 'superseded']] True"

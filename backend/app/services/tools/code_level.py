@@ -7,7 +7,7 @@ names each defines, and the references between those files. Two kinds of
 statement come back, in separate fields:
 
 - ``claims``: each module's ``implements`` edge to its path, as
-  ``code_graph_store.architecture_edges`` derives it from the architecture
+  ``code_graph_edges.architecture_edges`` derives it from the architecture
   the pack documents (the rule the store records the edges with). What the
   architecture says a component is made of: a claim a person approved.
 - ``observed``: the stored files under each claimed path, with the sha256 the
@@ -31,7 +31,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from services.tools import code_graph_store
+from services.tools import code_graph_edges, code_graph_store
 
 logger = logging.getLogger("fabrique-project-docs")
 
@@ -44,7 +44,7 @@ MAX_NAMES = 8
 def claims(architecture: dict[str, Any] | None, architecture_id: Any) -> list[dict]:
     """Each module's ``implements`` edge to its path: ``{module, path, source_ref}``."""
     out = []
-    for edge in code_graph_store.architecture_edges(architecture, architecture_id):
+    for edge in code_graph_edges.architecture_edges(architecture, architecture_id):
         if edge["kind"] != "implements" or not edge["to_ref"].startswith("file:"):
             continue
         out.append(

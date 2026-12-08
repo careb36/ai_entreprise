@@ -136,7 +136,10 @@ sprint closes once.
   off for a deployment with no legacy domain, 14 days elsewhere. Re-check
   and lapse counts go to `/metrics`, never by company, domain or person.
   So do the directory group sync's runs, requests, membership changes,
-  cycles and stale connections.
+  cycles and stale connections. Every failed periodic re-check (a scheduled
+  domain re-check or a directory sync run) is also counted in
+  `fabrique_sso_recheck_failures_total` by provider and reason class
+  (issue #684).
 - **Group mapping** (`sso_groups.py`, `sso_group_sync.py`,
   `sso_group_config.py`, `sso_group_approvals.py`, `sso_team_control.py`,
   `sso_group_review.py`): IdP groups mapped to SSO-managed teams, capped at

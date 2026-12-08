@@ -115,6 +115,19 @@ export interface ConflictResolution {
 }
 
 /** An earlier integration in the plan's history, newest first. */
+/** One check on an integration's merged tree (`integration_checks.summary`): the daemon's exit status, the backend's reading. */
+export interface MergedTreeCheck {
+  /** tests, typecheck, lint, check or install. */
+  check: string
+  folder: string
+  command: string | null
+  exit_code: number | null
+  /** pass, refuted or unverifiable. */
+  outcome: string
+  observation: string
+  output_sha256?: string | null
+}
+
 export interface IntegrationHistoryEntry {
   id: number
   status: string
@@ -122,6 +135,10 @@ export interface IntegrationHistoryEntry {
   commit: string | null
   created_at: string
   resolutions?: ConflictResolution[]
+  /** The suite, type check and lint on its merged tree, observed (issue #781). */
+  checks?: MergedTreeCheck[]
+  /** Why the type check and lint did not run, when known. */
+  checks_note?: string | null
 }
 
 /** One integration as the backend stored it; the fields the page reads. */

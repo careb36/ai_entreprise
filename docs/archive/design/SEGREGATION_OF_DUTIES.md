@@ -165,7 +165,7 @@ merge and an integration's merge offer "Approve as an emergency change".
 
 Migration `0036` adds `sod_policies` and `access_reviews`; no existing row
 changes, and a company without a policy row gets the defaults. Migration
-`0071_sod_emergency` adds `emergency_changes` and the policy's
+`0072_sod_emergency` adds `emergency_changes` and the policy's
 `emergency_cap` and `emergency_deadline_hours`, with their defaults.
 
 ## Assets

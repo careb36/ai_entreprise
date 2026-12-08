@@ -6,11 +6,15 @@
  * attempt was written to the sprint branch. What the resolver proposed (each
  * region's text, the lines it names as dropped and why) is shown apart from
  * the daemon's checks, so a person deciding a `needs_person` attempt sees both.
+ * Beside them, the checks the platform ran on the merged tree (the suite, the
+ * type check and the lint: each the daemon's exit status, never the agent's
+ * word): the integration's own, or, after a committed resolution, those of the
+ * integration that followed it. A failed one holds the merge for a person.
  */
 import { useTranslation } from 'react-i18next'
 import { Ban, CheckCircle2, CircleAlert, FileWarning, ShieldCheck, UserCheck, XCircle } from 'lucide-react'
 import type {
-  ConflictResolution, IntegrationHistoryEntry, ResolutionClaim, ResolutionFileCheck,
+  ConflictResolution, IntegrationHistoryEntry, MergedTreeCheck, ResolutionClaim, ResolutionFileCheck,
 } from '../services/integration'
 import { StatusBadge, type StatusLook, statusLook } from './ui'
 
@@ -21,6 +25,56 @@ const LOOKS: Record<string, StatusLook> = {
   unusable: { icon: FileWarning, tone: 'warning' },
   failed: { icon: XCircle, tone: 'danger' },
   checks_failed: { icon: CircleAlert, tone: 'danger' },
+}
+
+const CHECK_LOOKS: Record<string, StatusLook> = {
+  pass: { icon: CheckCircle2, tone: 'success' },
+  refuted: { icon: XCircle, tone: 'danger' },
+  unverifiable: { icon: CircleAlert, tone: 'warning' },
+}
+
+/** One check on the merged tree: the platform's observation, never a claim. */
+function MergedCheck({ check }: { check: MergedTreeCheck }) {
+  const { t } = useTranslation()
+  const look = statusLook(CHECK_LOOKS, check.outcome)
+  return (
+    <li className="flex flex-wrap items-center gap-2">
+      <StatusBadge icon={look.icon} tone={look.tone}
+        label={t(`conflictResolution.checkOutcome.${check.outcome}`, { defaultValue: check.outcome })} />
+      <span className="text-fg">{t(`conflictResolution.check.${check.check}`, { defaultValue: check.check })}</span>
+      {check.folder && <code className="font-mono text-fg-muted">{check.folder}/</code>}
+      <span className="text-fg-muted">{check.observation}</span>
+    </li>
+  )
+}
+
+/** The checks of *entry*'s merged tree, or a note that none ran there yet. */
+function MergedChecks({ entry }: { entry: IntegrationHistoryEntry | undefined }) {
+  const { t } = useTranslation()
+  if (!entry) return <p className="border-t border-surface-700 px-3 py-2 text-meta">{t('conflictResolution.mergedChecksPending')}</p>
+  const checks = entry.checks ?? []
+  return (
+    <div className="space-y-1 border-t border-surface-700 px-3 py-2">
+      <p className="flex items-center gap-1.5 text-fg-muted">
+        <ShieldCheck size={12} aria-hidden="true" className="shrink-0" />
+        {t('conflictResolution.mergedChecks', { id: entry.id })}
+      </p>
+      {entry.checks_note && <p className="text-meta">{entry.checks_note}</p>}
+      {checks.length > 0 && (
+        <ul className="space-y-0.5" aria-label={t('conflictResolution.mergedChecks', { id: entry.id })}>
+          {checks.map((check, i) => <MergedCheck key={`${check.check}-${check.folder}-${i}`} check={check} />)}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Whose merged-tree checks a row shows: its own, else after a committed attempt the next integration's. */
+function checksFor(history: IntegrationHistoryEntry[], row: IntegrationHistoryEntry): IntegrationHistoryEntry | null | undefined {
+  if ((row.checks?.length ?? 0) > 0 || row.checks_note) return row
+  if (!(row.resolutions ?? []).some(a => a.status === 'committed')) return null
+  const index = history.indexOf(row)
+  return index > 0 ? history[index - 1] : undefined
 }
 
 /** The resolver's proposal: a claim, written to the branch only if the daemon committed it. */
@@ -151,13 +205,16 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
 /** The attempts recorded across the plan's integrations; nothing when there is none. */
 export function IntegrationResolutions({ history }: { history: IntegrationHistoryEntry[] | undefined }) {
   const { t } = useTranslation()
-  const rows = (history ?? []).filter(row => (row.resolutions?.length ?? 0) > 0)
+  const all = history ?? []
+  const rows = all.filter(row => (row.resolutions?.length ?? 0) > 0)
   if (rows.length === 0) return null
   return (
     <section aria-label={t('conflictResolution.title')} className="space-y-2 text-xs">
       <h4 className="font-medium text-fg">{t('conflictResolution.title')}</h4>
       <p className="text-meta">{t('conflictResolution.claimNote')}</p>
-      {rows.map(row => (
+      {rows.map(row => {
+        const checked = checksFor(all, row)
+        return (
         <div key={row.id} className="rounded-md border border-surface-700">
           <p className="border-b border-surface-700 px-3 py-1.5 text-fg-muted">
             {t('conflictResolution.onIntegration', {
@@ -168,8 +225,10 @@ export function IntegrationResolutions({ history }: { history: IntegrationHistor
           <ol className="data-list">
             {[...(row.resolutions ?? [])].reverse().map((attempt, i) => <Attempt key={i} attempt={attempt} />)}
           </ol>
+          {checked !== null && <MergedChecks entry={checked} />}
         </div>
-      ))}
+        )
+      })}
     </section>
   )
 }

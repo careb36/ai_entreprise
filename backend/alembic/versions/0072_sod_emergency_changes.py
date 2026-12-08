@@ -11,10 +11,10 @@
 A new table and two columns with defaults: no existing row changes meaning.
 
 The revision id is unique so that it cannot collide with another open pull
-request's 0071; it may be renumbered when it merges.
+request's 0072; it may be renumbered when it merges.
 
-Revision ID: 0071_sod_emergency
-Revises: 0070
+Revision ID: 0072_sod_emergency
+Revises: 0071
 Create Date: 2026-12-08 10:00:00 UTC
 """
 
@@ -25,8 +25,8 @@ import sqlmodel
 
 from alembic import op
 
-revision = "0071_sod_emergency"
-down_revision = "0070"
+revision = "0072_sod_emergency"
+down_revision = "0071"
 branch_labels = None
 depends_on = None
 

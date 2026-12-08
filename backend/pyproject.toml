@@ -9,7 +9,7 @@ packages = [{include = "app"}]
 [tool.poetry.dependencies]
 python = "^3.11"
 fastapi = ">=0.162,<0.166"
-uvicorn = {version = "^0.54.0", extras = ["standard"]}
+uvicorn = {version = ">=0.54,<0.56", extras = ["standard"]}
 pydantic = "^2.13.5"
 pydantic-settings = "^2.2.0"
 psycopg2-binary = "^2.9.9"
@@ -20,7 +20,7 @@ langchain = "^1.2.15"
 langchain-core = "^1.3.3"
 httpx = ">=0.28.1,<0.30.0"
 requests = "^2.33.1"
-cryptography = "^50.0.1"
+cryptography = ">=50.0.1,<52.0.0"
 sqlmodel = "^0.0.38"
 sqlalchemy = "^2.0.55"
 typing-extensions = "^4.15.0"
@@ -54,6 +54,11 @@ google-re2 = "1.1.20251105"
 # come from the image's distribution packages (backend/Dockerfile).
 python-docx = "^1.2"
 weasyprint = "^70"
+# The cover's logo is re-encoded by the backend (issue #694,
+# project_docs/doc_logo.py). Already installed with WeasyPrint; declared
+# because the backend imports it. MIT-CMU, accepted on 2026-11-20
+# (.github/licence-exceptions.txt).
+pillow = "^13"
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.1.1,<10.0.0"

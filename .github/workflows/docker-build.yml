@@ -34,7 +34,7 @@ jobs:
     # its steps run only when BUILD is 'true' (that image's context changed,
     # or the filter failed); otherwise it ends in seconds as a success.
     if: ${{ !cancelled() }}
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     env:
       BUILD: ${{ needs.changes.result != 'success' || needs.changes.outputs[matrix.filter] == 'true' }}
       # One tag per run and attempt: the self-hosted runners share one Docker

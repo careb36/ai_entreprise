@@ -29,7 +29,9 @@ backing off). The sign-in never calls any of it.
 Each run leaves one ``sso_directory_sync_runs`` row and updates the
 connection's scheduling state; a run that starts failing, recovers or is held
 writes an audit row. Runs, requests, memberships, cycles and stale
-connections are counted for ``/metrics`` (``sso_metrics``).
+connections are counted for ``/metrics`` (``sso_metrics``); a failed run is
+also a failed periodic SSO re-check (``fabrique_sso_recheck_failures_total``,
+issue #684).
 """
 
 from __future__ import annotations
@@ -367,6 +369,8 @@ def finish(
         )
     session.commit()
     sso_metrics.record_sync_run(run.provider, outcome, reason)
+    if outcome == "failed":
+        sso_metrics.record_recheck_failure("directory", run.provider, reason)
     sso_metrics.record_sync_memberships(
         tally.memberships_added, tally.memberships_removed
     )
