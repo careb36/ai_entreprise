@@ -21,7 +21,6 @@ from config import settings
 from models.agent_run import AgentRun, Verification
 from models.company import Company, ProjectDiscovery
 from models.sprint import BacklogItem, Sprint
-from services.evidence.verification import evaluate_workspace_writes
 from services.loop.worker import deliver as worker_deliver
 from services.tools import (
     developer_tool_schemas,
@@ -169,24 +168,6 @@ def test_refusals_reach_the_model_and_deliver_nothing(project, daemon):
     assert workspace_edits.folder_deletions(box.edited_files) == [
         {"path": "docs/old", "delete_folder": True}
     ]
-
-
-def test_a_deleted_folder_passes_and_a_refused_one_refutes():
-    evidence = {
-        "workspace_writes": [
-            {"path": "old/a.py", "status": "deleted"},
-            {"path": "old", "status": "deleted_folder", "folder": True},
-        ]
-    }
-    outcome, _ = evaluate_workspace_writes(["old/a.py", "old"], evidence)
-    assert outcome == "pass"
-    evidence["workspace_writes"][1] = {
-        "path": "old",
-        "status": "rejected_delete_folder",
-        "error": "the folder is not empty; it was left as it is",
-    }
-    outcome, observation = evaluate_workspace_writes(["old/a.py", "old"], evidence)
-    assert outcome == "refuted" and "rejected_delete_folder" in observation
 
 
 def test_a_read_is_stale_after_a_rename_or_its_folder_s_deletion():

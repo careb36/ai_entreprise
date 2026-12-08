@@ -1345,7 +1345,6 @@
         "repo"
       ],
       "test_rename_tool.py": [
-        "evidence",
         "loop",
         "tools"
       ],
