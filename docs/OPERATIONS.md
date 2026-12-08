@@ -599,20 +599,13 @@ a new year's Chinese holidays are published, add `<year>.json` to
 
 ## Runner capacity
 
-Seven self-hosted runners share one machine (about 4 cores, 16 GB).
+Every workflow runs on GitHub-hosted runners (`ubuntu-latest`; the browser
+image's arm64 probe on `ubuntu-24.04-arm`). The self-hosted runners were
+retired on 2026-12-07; the repository is public, so standard hosted runners
+carry no minute charge. The repository variables `E2E_RUNS_ON` and
+`SECURITY_RUNS_ON` are no longer read and can be deleted.
 
 - **Which jobs run**: `.github/workflows/changes.yml`.
-- **e2e jobs at once**: label runners `e2e` **first**, then set the variable,
-  or e2e jobs wait 24 h and fail.
-
-  ```bash
-  gh api repos/{owner}/{repo}/actions/runners \
-    --jq '.runners[] | [.id, .name, ([.labels[].name] | join(","))] | @tsv'
-  gh api -X POST repos/{owner}/{repo}/actions/runners/<id>/labels -f 'labels[]=e2e'
-  gh variable set E2E_RUNS_ON --body '["self-hosted","linux","x64","lafabrique","e2e"]'
-  gh variable delete E2E_RUNS_ON                        # lift the limit
-  ```
-
 - **Backend test workers**: `gh variable set BACKEND_TEST_WORKERS --body 2`
   (default 4).
 - **e2e memory caps**: `E2E_POSTGRES_MEMORY`, `E2E_NATS_MEMORY`.
