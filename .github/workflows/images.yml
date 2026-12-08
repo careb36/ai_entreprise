@@ -40,7 +40,7 @@ concurrency:
 jobs:
   version:
     name: Resolve Version
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -83,7 +83,7 @@ jobs:
 
   publish:
     name: Publish ${{ matrix.name }}
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: version
     # id-token: write lets cosign ask GitHub for this job's OIDC token, which
@@ -239,7 +239,7 @@ jobs:
   # file, the image never reaching the Docker daemon.
   publish-browser:
     name: Publish browser-sandbox (Playwright ${{ matrix.playwright }})
-    runs-on: [self-hosted, linux, x64, lafabrique]
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     needs: version
     permissions:
