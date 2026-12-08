@@ -23,8 +23,10 @@ class AuditAnchor(SQLModel, table=True):
     """One chain head recorded outside the factory, and what came back.
 
     ``kind``: ``webhook`` (posted to the company's endpoint), ``tsa`` (an RFC
-    3161 token from the authority the Owner chose) or ``customer_key`` (signed
-    by a key the customer holds); ``git_tag`` is designed, not built.
+    3161 token from the authority the Owner chose), ``customer_key`` (signed
+    by a key the customer holds) or ``git_tag`` (a tag in the customer's
+    repository signed with the customer's SSH key; ``receipt`` holds the tag
+    object's bytes, ``external_ref`` its recomputed id).
     ``status``: ``pending`` (queued), ``delivered`` (the endpoint answered 2xx:
     its receipt is a claim), ``verified`` (a token or signature the backend
     checked with a key it does not hold) or ``failed``.
@@ -57,7 +59,7 @@ class AuditAnchor(SQLModel, table=True):
     status: str = "pending"
     # The webhook delivery id, the TSA's serial number, or the key's fingerprint.
     external_ref: str | None = None
-    # The Ed25519 key (customer_key, or a webhook receipt signed by it); empty otherwise.
+    # The customer's key (customer_key, git_tag, or a webhook receipt signed by it); empty otherwise.
     key_fingerprint: str = ""
     receipt: Any | None = Field(default=None, sa_column=Column(JSON))
     error: str | None = None
@@ -69,10 +71,14 @@ class AuditAnchor(SQLModel, table=True):
 class AuditAnchorSettings(SQLModel, table=True):
     """The Owner's choices for a company's anchors.
 
-    ``customer_keys``: Ed25519 public keys, each ``{"fingerprint", "public_key",
-    "added_at", "retired_at"}``; a retired key still verifies the anchors it
-    signed and signs no new ones. ``tsa_cert_pem`` is the timestamping
-    authority's certificate, the trust anchor for its tokens.
+    ``customer_keys``: Ed25519 or ECDSA P-256 public keys, each
+    ``{"fingerprint", "public_key", "added_at", "retired_at"}``; a retired key
+    still verifies the anchors it signed and signs no new ones.
+    ``tsa_cert_pem`` is the timestamping authority's certificate, the trust
+    anchor for its tokens. ``git_tag``: sign a tag in the project's repository
+    at each sprint close (issue #830). ``coverage_alert`` is the coverage
+    monitor's last state (``covered``, ``stale``, ``mismatch``, ``empty``),
+    with when it changed and when it was last checked.
     """
 
     __tablename__ = "audit_anchor_settings"
@@ -85,5 +91,9 @@ class AuditAnchorSettings(SQLModel, table=True):
     tsa_url: str | None = None
     tsa_cert_pem: str | None = None
     customer_keys: list | None = Field(default=None, sa_column=Column(JSON))
+    git_tag: bool = False
+    coverage_alert: str | None = None
+    coverage_alert_at: datetime | None = None
+    coverage_checked_at: datetime | None = None
     updated_by: str | None = None
     updated_at: datetime = Field(default_factory=_utcnow)

@@ -3932,12 +3932,19 @@
     "cadence": "Every how many minutes (15 to 1440)",
     "publishWebhook": "Post each head to the company's webhook",
     "noWebhook": "The company has no enabled webhook: set one up first.",
+    "gitTag": "Sign a git tag in the project's repository at each sprint close",
+    "gitTagHelp": "The daemon tags fabrique/audit/<row> with the SSH key your git config names in fabrique.auditSigningKey, and never moves or pushes a tag. Register that key's public half below. Without the key nothing is signed and the anchor shows as undelivered.",
+    "monitorAlert": "The coverage monitor alerted the owners on {{at}}: {{state}}.",
+    "monitor": {
+      "stale": "rows have stayed uncovered past the cadence",
+      "mismatch": "an anchor no longer matches"
+    },
     "tsaUrl": "RFC 3161 timestamping authority URL",
     "tsaCert": "The authority's certificate (PEM)",
     "tsaCertStored": "Stored certificate, SHA-256 {{sha256}}. Paste a new one to replace it.",
-    "customerKeys": "Customer keys (Ed25519)",
-    "customerKeysHelp": "Your own job signs each head with the private key, which never reaches La Fabrique; only the public key is stored here.",
-    "addKey": "Add a public key (PEM or base64)",
+    "customerKeys": "Customer keys (Ed25519 or ECDSA P-256)",
+    "customerKeysHelp": "Your own job signs each head with the private key, which never reaches La Fabrique; only the public key is stored here. An SSH public key (ssh-ed25519 or ecdsa-sha2-nistp256) also verifies the git tags.",
+    "addKey": "Add a public key (PEM, OpenSSH or base64)",
     "retire": "Retire",
     "retired": "retired",
     "save": "Save",
@@ -3952,7 +3959,8 @@
     "kind": {
       "webhook": "Webhook",
       "tsa": "Timestamp",
-      "customer_key": "Customer key"
+      "customer_key": "Customer key",
+      "git_tag": "Signed git tag"
     },
     "state": {
       "verified": "verified",
@@ -5154,6 +5162,7 @@
       "integration_waiting": "A sprint's integration waits for a person",
       "standards_flagged": "The numbers flagged the company's standards in force; a revert waits for an Owner",
       "standards_proposed": "A company standards draft waits for an Owner",
+      "audit_anchors_uncovered": "The audit chain's anchors no longer cover it",
       "other": "A notification"
     },
     "security": "Security notice",

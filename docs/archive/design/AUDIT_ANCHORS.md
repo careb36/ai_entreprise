@@ -1,7 +1,9 @@
 # Audit anchors: the chain head recorded outside the factory
 
-Issue #542 · Status: built (webhook, RFC 3161, customer key); designed (signed
-git tag, KMS in the customer's account, the documentation pack's extract).
+Issues #542, #830 · Status: built (webhook, RFC 3161, customer key with
+Ed25519 or ECDSA P-256, so a key in the customer's KMS, signed git tag, the
+coverage monitor); designed (the documentation pack's extract, chain
+checkpoints, several authorities).
 
 ## The problem
 
@@ -41,9 +43,9 @@ second, and stored to the second so the statement can be rebuilt from the row.)
 | Kind | Where the head goes | What the backend can check | Strength |
 |---|---|---|---|
 | `tsa` | An RFC 3161 authority the Owner chose (`tsa_url`), asked for a token over SHA-256 of the statement, with a nonce | The token's signature with the certificate the Owner pinned (`tsa_cert_pem`), its imprint, nonce, `genTime` inside the certificate's validity, the time-stamping EKU, the ESS signing-certificate when present | `verified` |
-| `customer_key` | The customer's own job fetches the statement (`GET /v1/audit/anchors/statement`), signs it with an Ed25519 private key the factory never sees, and posts the signature (`POST /v1/audit/anchors/signature`) | The signature with the registered public key; the head must be the chain's row at that number now | `verified` |
+| `customer_key` | The customer's own job fetches the statement (`GET /v1/audit/anchors/statement`), signs it with an Ed25519 or ECDSA P-256 private key the factory never sees (a file, or the customer's KMS `Sign`), and posts the signature (`POST /v1/audit/anchors/signature`) | The signature with the registered public key; the head must be the chain's row at that number now | `verified` |
 | `webhook` | The company's notification webhook (same URL, secret, `X-Fabrique-Signature-256`, SSRF check and outbox retries as `services/integrations/webhooks.py`), event `audit_anchor` | Nothing: the customer's endpoint keeps the copy. The answer it returns is stored as a **claim**, unless it carries `{"signature": "<base64>"}` by a registered customer key, which makes it `verified` | `claim` |
-| `git_tag` | A signed tag in the customer's repository | Designed, not built (below) | — |
+| `git_tag` | An annotated tag `fabrique/audit/<seq>` in the company's project repository, made by the daemon at sprint close, whose message is the statement, signed with the SSH key the customer's git config names (`fabrique.auditSigningKey`); the customer's remote keeps the copy once they push it | The tag object's id recomputed from the bytes the daemon sent, its name, its message (the rebuilt statement) and its SSH signature with a registered key, never the key the signature carries | `verified` |
 
 When they are taken (`services/integrations/anchoring.py`): on the Owner's
 cadence (`cadence_minutes`, 15 to 1440, default 60; a background loop that one
@@ -55,6 +57,78 @@ transaction; a head already anchored by a kind is not anchored again by it (a
 unique index stops two replicas racing). A delivery that fails its last outbox
 attempt marks the anchor `failed`.
 
+The `git_tag` anchor is taken only when a sprint closes, by the release
+context (`services/release/audit_tag.py`, on `sprint.closed`), because it
+needs the daemon, which integrations does not reach. The backend sends
+`workspace.git.tag` (`vscode-daemon/protocol/PROTOCOL.md` §5.14) with the
+statement; whatever comes back is one anchor row, `verified` or `failed` with
+the reason.
+
+### The signed git tag
+
+The daemon (`vscode-daemon/git_audit_tag.py`) signs with one key only: the
+one the customer names for it in git config, `fabrique.auditSigningKey` (the
+repository's config, then the person's; a private key file, a public key
+whose private half the ssh agent holds, or `key::` and the key). The person's
+commit-signing key is never used unless they name it there: one key, one
+purpose (NIST SP 800-57 Part 1 Rev. 5, 5.2). The signature is always an SSH
+signature (`gpg.format=ssh`); the backend checks no OpenPGP or X.509. The key
+is held to the anchor:
+
+- only a statement in its pinned form whose `seq` is the tag's number is
+  signed, so the key is not a signing oracle for anything else, a release tag
+  included;
+- the tag points at the repository's `HEAD` commit and the tagger is La
+  Fabrique;
+- a tag is never moved, replaced, deleted or pushed: the same tag with the
+  same message is `existing`, with another message `conflict`, and a number
+  below the highest `fabrique/audit/*` tag already there is `behind`, which
+  is what a rewritten or truncated chain would ask for;
+- without the key the answer is `not_configured` and nothing changes: the
+  anchor is recorded `failed`, shown as undelivered.
+
+The backend takes nothing on the daemon's word (`services/platform/audit_git_tag.py`):
+it recomputes the tag object's id from its bytes (SHA-1 or SHA-256, git's
+rule: the hash of `tag <size>\0` and the bytes) and refuses a different id;
+it rebuilds the statement from its own row and requires it as the message,
+then one newline; and it verifies the SSH signature (OpenSSH's
+`PROTOCOL.sshsig`, namespace `git`, SHA-256 or SHA-512) with a public key the
+Owner registered, chosen by matching the key the signature carries, never
+trusting it. git 2.34 to 2.4x writes a tag unsigned and exits 0 when
+`ssh-keygen` fails; the daemon removes that tag, its own, by its id, and the
+backend refuses an unsigned tag anyway.
+
+Setting it up, on the computer that runs the daemon:
+
+```sh
+ssh-keygen -t ed25519 -C fabrique-audit -f ~/.ssh/fabrique_audit
+git config --global fabrique.auditSigningKey ~/.ssh/fabrique_audit
+```
+
+then the Owner registers `~/.ssh/fabrique_audit.pub` (`add_public_key`) and
+turns on `git_tag`, which needs an active key. A key with a passphrase needs
+the ssh agent: git never prompts. The customer's remote is the copy: `git push
+origin 'refs/tags/fabrique/audit/*'` from the customer's own job; the daemon
+never pushes.
+
+### The coverage monitor
+
+`services/integrations/anchor_monitor.py`, run by the cadence loop (one
+replica at a time), checks each company whose anchors are on at most every 15
+minutes and keeps its state on the settings row (`coverage_alert`):
+`mismatch` (an anchor no longer matches), `stale` (the oldest uncovered row is
+older than the cadence and 15 minutes), `covered` (everything covered, or a
+younger tail the next cadence covers) or `empty`. Leaving `covered` for
+`stale` or `mismatch`, or turning to `mismatch` from anything, writes a
+security notice (`audit_anchors_uncovered`, always in the app, an email by
+default) to each Owner and, when anchors go to the webhook, a signed
+`audit_anchor_coverage` event through the outbox; the way back to `covered`
+goes to the webhook too. A company's first check alerts only on a mismatch.
+Each alert and each recovery is an audit row (`audit_anchor_coverage_changed`);
+the monitor's own row is a young tail and never alerts by itself. An alert on
+every new row would page a person for nothing (Google SRE book, "Monitoring
+Distributed Systems": every alert must be actionable).
+
 ### Verification
 
 `services/platform/audit_anchors.coverage`, served by `GET /v1/audit/anchors`
@@ -65,7 +139,12 @@ the chain as it is now:
   rows were dropped) and have the anchored hash (`hash_mismatch`: rewritten);
 - a `tsa` token must still verify over the rebuilt statement
   (`token_invalid: …`), a `customer_key` signature too (`signature_invalid`,
-  `key_unknown`);
+  `key_unknown`), and a `git_tag`'s bytes must still be a tag of that name
+  whose message is the statement, signed by the anchor's key, with the id
+  recorded (`tag_invalid: …`, `signature_invalid: …`, `key_unknown`); a
+  `git_tag` the daemon refused as `conflict` or `behind` is a mismatch too:
+  the customer's repository holds a signed head this chain does not have
+  (the tag it holds is kept in the anchor's receipt);
 - `pending` and `undelivered` anchors cover nothing.
 
 It reports `segments` (the range each anchored number newly covers, and
@@ -93,8 +172,15 @@ it. `GET /v1/audit/anchors/{id}/export` returns the statement and its proof:
   the export. The backend's DER reader is checked against `openssl ts` in both
   directions (`backend/tests/test_rfc3161.py`).
 - **customer_key**: `openssl pkeyutl -verify -pubin -inkey customer.pub -rawin
-  -in statement.json -sigfile sig.bin`, with the public key from the
-  customer's own records.
+  -in statement.json -sigfile sig.bin` for Ed25519, or `openssl dgst -sha256
+  -verify customer.pub -signature sig.der statement.json` for ECDSA P-256 (a
+  raw `r || s` signature converted to DER first), with the public key from
+  the customer's own records.
+- **git_tag**: in the customer's repository or its remote, `git cat-file tag
+  fabrique/audit/<seq>` gives the bytes of `tag_object_b64`, and `git -c
+  gpg.ssh.allowedSignersFile=allowed_signers tag -v fabrique/audit/<seq>`
+  verifies them with the customer's own public key; the message is the
+  statement.
 - **webhook**: compare the statement with the copy the endpoint stored.
 
 Then compare `chain_hash` at `seq` with the chain export (`docs/OPERATIONS.md`,
@@ -102,8 +188,13 @@ Archiving the audit chain).
 
 ### The customer's key
 
-The Owner registers an Ed25519 public key (PEM or base64 of the 32 bytes;
-`PUT /v1/audit/anchors/settings` with `add_public_key`). Up to five keys are
+The Owner registers an Ed25519 public key (PEM, an OpenSSH line or base64
+of the 32 bytes) or an ECDSA P-256 one (PEM or an OpenSSH line; issue #830),
+with `PUT /v1/audit/anchors/settings` and `add_public_key`. The fingerprint is
+computed here: `ed25519:` or `ecdsa-p256:` and the SHA-256 of the key's raw
+bytes (the uncompressed point for P-256). A P-256 signature is DER (`openssl`,
+AWS KMS, Google Cloud KMS) or IEEE P1363 `r || s` (Azure Key Vault), so a job
+that calls the customer's KMS `Sign` needs nothing else from the factory. Up to five keys are
 active; `retire_fingerprint` retires one: it signs nothing new and still
 verifies what it signed. Rotation: add the new key, move the signing job to
 it, retire the old one. The private key lives in the customer's own secret
@@ -144,9 +235,18 @@ choice of authority and keys; availability of the outbox.
 
 ```
  Customer job ──B1── Backend ──B6── Company webhook (customer)
-   (Ed25519 key)       │  └──B11── RFC 3161 authority (Owner's choice)
+   (Ed25519 or P-256)  │  │  └──B11── RFC 3161 authority (Owner's choice)
+                       │  └──B2── NATS ──B2── Daemon ──B3── customer's repository,
+                       │      workspace.git.tag            git, ssh-keygen, the
+                       │                                    customer's audit key
                        └── Postgres: audit_log, audit_anchors, audit_anchor_settings
 ```
+
+The git tag crosses B2 (the request and the tag's bytes in the reply) and B3
+(the daemon uses a key on the customer's computer). The key is the asset
+there: whoever can make the daemon sign can make the anchor say anything, so
+the daemon holds what the key signs, and the backend takes no hash or
+signature on the daemon's word.
 
 B11 is new: the backend to a timestamping authority. It is a boundary because
 the authority's answer is trusted to prove a time, so the answer is checked
@@ -166,6 +266,15 @@ against a certificate the Owner pinned, never against what the answer says.
 | T10 | B1 | E | A Manager or a token changes who verifies the chain | L | H | Medium | Owner role and a person (tokens refused, as for SSO); audited |
 | T11 | Outbox | D | A down authority or endpoint holds up sprints | M | L | Low | Delivery is its own outbox row with backoff; failure marks the anchor `failed`; the change that triggered it was already committed |
 | T12 | All | R | A missing anchor is read as "fine" | M | M | Medium | `uncovered` and `no_anchors` are explicit statuses; pending and failed cover nothing (rule 7: unknown is not absent) |
+| T13 | B2 | E, T | Whoever can send requests (or an insider driving the backend) uses the daemon as a signing oracle: a release tag, or any text, signed with the customer's key | M | H | High | New (#830): only a statement in its pinned form whose `seq` is the tag's number, under `fabrique/audit/<n>`, pointing at `HEAD`, is signed (400 otherwise, before the folder is read); a key named for this alone (`fabrique.auditSigningKey`), never the commit-signing key unless named. Existing: only the backend's NATS user may send requests (`scripts/nats_config.py`). Tests: `test_the_key_signs_only_a_statement_for_its_tag`, fixture `workspace.git.tag/refuses-what-is-not-a-statement.json` |
+| T14 | B2 | T, R | The insider rewrites the chain, then asks for a fresh tag over the rewritten head, or over a lower number | M | H | High | New: a tag is never moved or replaced (`conflict`) and a number below the highest one there is `behind`; the earlier tag stays in the customer's repository and remote, and an auditor's comparison fails. Test: `test_a_tag_is_never_moved_and_a_lower_number_is_behind` |
+| T15 | B2 | S, T | A forged or altered reply: another tag's bytes, an object id that is not theirs, an unsigned tag | M | H | High | New: the id recomputed from the bytes, a different claim refused; the name and message checked against the statement the backend rebuilds; the SSH signature checked with a registered key, never the one it carries (`audit_git_tag.verify`). Tests: `test_the_daemons_word_on_the_object_id_is_not_taken`, `test_a_tag_signed_by_a_key_the_owner_did_not_register_is_not_verified`, `test_a_rewrite_or_a_rewritten_tag_fails_the_coverage` |
+| T16 | B3 | T | git 2.34 to 2.4x writes the tag unsigned and exits 0 when `ssh-keygen` fails | M | M | Medium | New: the daemon looks for the signature and removes that tag, its own, by its id; `signing_failed`; the backend refuses an unsigned tag anyway. Test: `test_a_signing_that_fails_says_so_and_leaves_no_tag` |
+| T17 | B3 | D | Signing waits on a passphrase or a hardware key's touch; a huge tag object | L | L | Low | Existing: git never prompts (`git_env.py`). New: 60 s bound, `signing_failed` with `needs_interaction`; the tag object capped at 16 KiB on both sides |
+| T18 | B1 | E | Someone registers their own SSH key so forged tags verify | L | H | Medium | Existing (T4, T10): Owner only, in person, audited with fingerprints. Turning `git_tag` on needs an active key. An auditor verifies with the customer's own allowed-signers file |
+| T19 | Postgres | R | Coverage leaves `covered` and nobody notices | M | M | Medium | New: the coverage monitor notifies the Owners (a security notice, never muted in the app) and posts to the webhook through the outbox; alerts and recoveries are audit rows. Test: `test_leaving_covered_alerts_the_owners_once_and_the_way_back_is_posted` |
+| T20 | Postgres | D | The monitor floods: an alert for every new row | M | L | Low | New: a tail younger than the cadence and 15 minutes counts as covered; one alert per change of state, deduplicated per receiver |
+| T21 | B1 | S | An odd ECDSA encoding (`r || s` and DER of one signature) recorded twice | L | L | Low | One anchor per key and head (the unique index); verification by `cryptography`; a 64-byte signature is read as `r || s`, then as DER |
 
 **Residual risk.** The backend's own coverage check reads the anchors, the
 pinned certificate and the customer keys from the database it is protecting,
@@ -173,25 +282,24 @@ so an insider who controls the database and the deployment can make that
 report say anything; what they cannot do is make the authority's token or the
 customer's signature verify with keys taken from outside the factory. The
 external verification above is the control; the in-product report is an aid.
-A webhook anchor's evidence is only as good as the customer's copy. The owner
-accepts these.
+A webhook anchor's evidence is only as good as the customer's copy. A git tag
+is signed by a key the daemon can reach: an attacker who controls the
+backend can already run commands on a `host`-mode daemon's computer (B3,
+known gap) and could use the key from there; the key in an agent or a
+hardware token, and the tags pushed to a remote the factory cannot write,
+narrow that. A tag left only in the local repository is as safe as that
+repository. The monitor reads the same database as the report: it catches a
+broken anchoring or a careless rewrite, not an insider who also controls it.
+The owner accepts these.
 
 ## Designed, not built
 
-- **Signed git tag** (`git_tag`): at sprint close, the daemon creates an
-  annotated tag `fabrique/audit/<seq>` whose message is the statement, signed
-  with a key on the customer's machine (the daemon's git config), in the
-  customer's repository. The factory reads it back by hash; the customer's
-  remote is the copy. Needs a daemon request type and the customer's signing
-  setup, so it waits for the daemon work.
-- **KMS in the customer's account**: the same Ed25519 (or ECDSA P-256)
-  verification, with the customer's job calling their KMS `Sign`. Only the key
-  type would change; ECDSA is a small addition to `parse_public_key`.
 - **Documentation pack extract** (`docs/archive/design/PROJECT_DOCUMENTATION.md`,
   later phases): the audit-trail extract embeds `coverage` for the range it
   shows and lists every anchor with its export, so an auditor can verify it
   without access to the product.
 - **Chain checkpoints**: archiving old rows (`docs/OPERATIONS.md`) could start
   the live chain from a verified anchor.
-- **Several authorities** for one company, and a monitor that alerts when the
-  coverage status leaves `covered`.
+- **Several authorities** for one company.
+- **Pushing the tags** under the forge policy: the customer's own job pushes
+  them today.

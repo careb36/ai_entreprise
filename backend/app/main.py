@@ -108,7 +108,7 @@ from services.integrations import (
 )
 from services.platform import capabilities, healthcheck
 from services.platform.healthcheck import aggregate
-from services.release import integration_jobs
+from services.release import audit_tag, integration_jobs
 
 settings = Settings()
 # A delivery for the company's webhook joins every change it reports.
@@ -124,6 +124,8 @@ person_notices.install()
 anchoring.install()
 # A closed sprint's integration starts from the loop's sprint.closed event (issue #314).
 integration_jobs.install()
+# ... and its git_tag audit anchor, signed in the customer's repository (issue #830).
+audit_tag.install()
 
 
 @asynccontextmanager

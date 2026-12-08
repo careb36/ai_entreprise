@@ -10,11 +10,16 @@ recorded outside, where the factory cannot rewrite it:
 - ``tsa``: an RFC 3161 token from the timestamping authority the Owner chose,
   over the anchor's statement (``rfc3161.verify_token``, with the certificate
   the Owner pinned).
-- ``customer_key``: the statement signed with an Ed25519 key whose private
-  half the customer holds; the backend stores only the public half.
+- ``customer_key``: the statement signed with an Ed25519 or ECDSA P-256 key
+  whose private half the customer holds; the backend stores only the public
+  half (``anchor_keys``).
 - ``webhook``: the statement posted to the company's endpoint, which keeps
   its own copy. The endpoint's answer is a claim, unless it carries a
   signature by a customer key, which makes it verified.
+- ``git_tag``: the statement as the message of a tag ``fabrique/audit/<seq>``
+  in the customer's repository, signed with the customer's SSH key
+  (``audit_git_tag``): its id recomputed here, its signature checked with a
+  registered key.
 
 Every kind covers the same ``statement``: the company, a sequence number,
 that row's chain hash and the time of the anchor. Because each chain hash
@@ -38,23 +43,16 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from cryptography.hazmat.primitives.serialization import (
-    Encoding,
-    PublicFormat,
-    load_pem_public_key,
-)
 from models import AuditAnchor, AuditAnchorSettings, AuditLog
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from services.platform import rfc3161
+from services.platform import anchor_keys, audit_git_tag, rfc3161
 
 STATEMENT_TYPE = "la-fabrique.audit-anchor"
 STATEMENT_VERSION = 1
-KINDS = ("webhook", "tsa", "customer_key")
-DESIGNED_KINDS = ("git_tag",)
+KINDS = ("webhook", "tsa", "customer_key", "git_tag")
+DESIGNED_KINDS: tuple[str, ...] = ()
 # How far a signer's clock may run ahead of the backend's.
 MAX_CLOCK_SKEW = timedelta(minutes=5)
 
@@ -115,27 +113,17 @@ def head(session: Session, company_id: int) -> tuple[int, str] | None:
 
 
 # ---------------------------------------------------------------------------
-# Customer keys (Ed25519)
+# Customer keys (Ed25519, ECDSA P-256: anchor_keys)
 # ---------------------------------------------------------------------------
 
 
 def parse_public_key(text: str) -> tuple[str, str]:
-    """An Ed25519 public key (PEM, or base64 of its 32 bytes): its fingerprint and PEM."""
-    text = (text or "").strip()
+    """An Ed25519 or ECDSA P-256 public key (PEM, OpenSSH, or base64 of Ed25519's 32 bytes): its fingerprint and PEM."""
     try:
-        if text.startswith("-----BEGIN"):
-            key = load_pem_public_key(text.encode())
-        else:
-            key = Ed25519PublicKey.from_public_bytes(
-                base64.b64decode(text, validate=True)
-            )
-    except (ValueError, TypeError, binascii.Error) as exc:
-        raise InvalidAnchor("public_key: not an Ed25519 public key") from exc
-    if not isinstance(key, Ed25519PublicKey):
-        raise InvalidAnchor("public_key: only Ed25519 keys are accepted")
-    raw = key.public_bytes(Encoding.Raw, PublicFormat.Raw)
-    pem = key.public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo).decode()
-    return "ed25519:" + hashlib.sha256(raw).hexdigest(), pem
+        key = anchor_keys.load(text)
+    except anchor_keys.InvalidKey as exc:
+        raise InvalidAnchor(f"public_key: {exc}") from exc
+    return anchor_keys.fingerprint(key), anchor_keys.pem(key)
 
 
 def settings_for(session: Session, company_id: int) -> AuditAnchorSettings | None:
@@ -146,17 +134,15 @@ def settings_for(session: Session, company_id: int) -> AuditAnchorSettings | Non
 
 def keys_for(
     settings: AuditAnchorSettings | None, *, active_only: bool
-) -> dict[str, Ed25519PublicKey]:
-    keys: dict[str, Ed25519PublicKey] = {}
+) -> dict[str, anchor_keys.PublicKey]:
+    keys: dict[str, anchor_keys.PublicKey] = {}
     for entry in (settings.customer_keys if settings else None) or []:
         if active_only and entry.get("retired_at"):
             continue
         try:
-            key = load_pem_public_key(str(entry["public_key"]).encode())
-        except (KeyError, ValueError, TypeError):
+            keys[str(entry["fingerprint"])] = anchor_keys.load(str(entry["public_key"]))
+        except (KeyError, anchor_keys.InvalidKey):
             continue  # an unreadable entry verifies nothing
-        if isinstance(key, Ed25519PublicKey):
-            keys[str(entry["fingerprint"])] = key
     return keys
 
 
@@ -165,21 +151,25 @@ def signature_bytes(signature: str) -> bytes:
         raw = base64.b64decode((signature or "").strip(), validate=True)
     except (ValueError, binascii.Error) as exc:
         raise InvalidAnchor("signature: not base64") from exc
-    if len(raw) != 64:
-        raise InvalidAnchor("signature: an Ed25519 signature is 64 bytes")
+    if (
+        not anchor_keys.MIN_SIGNATURE_BYTES
+        <= len(raw)
+        <= anchor_keys.MAX_SIGNATURE_BYTES
+    ):
+        raise InvalidAnchor(
+            "signature: an Ed25519 signature is 64 bytes, an ECDSA P-256 one "
+            "64 bytes (r || s) or DER"
+        )
     return raw
 
 
 def signed_by(
-    keys: dict[str, Ed25519PublicKey], data: bytes, signature: bytes
+    keys: dict[str, anchor_keys.PublicKey], data: bytes, signature: bytes
 ) -> str | None:
     """The fingerprint of the key in *keys* whose signature *signature* is, or None."""
     for fingerprint, key in keys.items():
-        try:
-            key.verify(signature, data)
-        except InvalidSignature:
-            continue
-        return fingerprint
+        if anchor_keys.verify(key, data, signature):
+            return fingerprint
     return None
 
 
@@ -291,18 +281,135 @@ def record_customer_signature(
     return anchor
 
 
+def git_tag_request(
+    session: Session, company_id: int, workspace_root: str
+) -> tuple[tuple[int, str], datetime, dict[str, Any]] | None:
+    """The head to anchor with a git tag, its time and the daemon's request; None when there is none to take."""
+    at = head(session, company_id)
+    if at is None or existing(session, company_id, "git_tag", at[0]) is not None:
+        return None
+    anchored_at = as_utc(datetime.now(UTC))
+    data = statement(company_id, at[0], at[1], anchored_at)
+    request = {
+        "workspace_root": workspace_root,
+        "tag": audit_git_tag.tag_name(at[0]),
+        "statement": data.decode("utf-8"),
+    }
+    return at, anchored_at, request
+
+
+def record_git_tag(
+    session: Session,
+    company_id: int,
+    at: tuple[int, str],
+    anchored_at: datetime,
+    reply: dict[str, Any] | None,
+    *,
+    problem: str | None = None,
+    reason: str = "sprint_close",
+) -> AuditAnchor | None:
+    """Record what the daemon answered to ``workspace.git.tag``; the caller commits.
+
+    The anchor is ``verified`` only once the tag's bytes, rebuilt here, are a
+    tag ``fabrique/audit/<seq>`` whose message is the statement and whose SSH
+    signature verifies with an active registered key, and the id git gave it
+    is the one recomputed from those bytes. Anything else is ``failed`` with
+    the reason (``not_configured``, a refusal, a daemon that did not answer, a
+    signature that does not verify), shown as undelivered: it covers nothing.
+    ``conflict`` and ``behind`` keep the tag the repository already holds, if
+    one came back, and ``check`` reports them as a mismatch: the repository
+    holds a signed head the chain does not have.
+    """
+    seq, chain_hash = at
+    fields: dict[str, Any] = {"status": "failed", "error": problem}
+    reply = reply if isinstance(reply, dict) else {}
+    if problem is None and (reply.get("ok") is not True or not reply.get("raw_b64")):
+        outcome = str(reply.get("outcome") or "no_answer")
+        fields["error"] = (
+            f"{outcome}: {reply.get('reason') or _NO_TAG.get(outcome, 'no tag came back')}"
+        )
+        if reply.get("raw_b64"):
+            fields["receipt"] = {
+                "outcome": outcome,
+                "raw_b64": str(reply["raw_b64"])[:24_000],
+            }
+    elif problem is None:
+        keys = keys_for(settings_for(session, company_id), active_only=True)
+        data = statement(company_id, seq, chain_hash, anchored_at)
+        object_format = str(reply.get("object_format") or "sha1")
+        try:
+            raw = base64.b64decode(str(reply["raw_b64"]), validate=True)
+            oid, fingerprint, tag = audit_git_tag.verify(
+                raw, object_format, seq, data, keys
+            )
+            if reply.get("object_id") != oid:
+                raise audit_git_tag.GitTagError(
+                    "tag_invalid: the daemon's object id is not the bytes' id"
+                )
+        except (audit_git_tag.GitTagError, ValueError, binascii.Error) as exc:
+            fields["error"] = _tag_problem(exc)
+        else:
+            fields = {
+                "status": "verified",
+                "error": None,
+                "external_ref": f"git-tag:{oid}",
+                "key_fingerprint": fingerprint,
+                "receipt": {
+                    "raw_b64": base64.b64encode(raw).decode(),
+                    "object_id": oid,
+                    "object_format": object_format,
+                    "tag": tag.name,
+                    "target": tag.target,
+                    "outcome": reply.get("outcome"),
+                },
+            }
+    if fields.get("error"):
+        fields["error"] = str(fields["error"])[:300]
+    return create(
+        session,
+        company_id,
+        "git_tag",
+        at,
+        reason=reason,
+        requested_by="workspace-daemon",
+        anchored_at=anchored_at,
+        **fields,
+    )
+
+
+_NO_TAG = {
+    "conflict": "the repository holds this tag with another statement",
+    "behind": "the repository holds a tag with a higher number",
+}
+# The daemon's refusals that say the repository holds a head the chain has not.
+_TAG_MISMATCHES = ("conflict:", "behind:")
+
+
+def _tag_problem(exc: Exception) -> str:
+    reason = str(exc)
+    if reason.startswith(("tag_invalid", "signature_invalid", "key_unknown")):
+        return reason
+    return f"tag_invalid: {reason}"
+
+
 # ---------------------------------------------------------------------------
 # Coverage
 # ---------------------------------------------------------------------------
 
 
 def check(
-    anchor: AuditAnchor, chain: dict[int, str], keys: dict[str, Ed25519PublicKey]
+    anchor: AuditAnchor,
+    chain: dict[int, str],
+    keys: dict[str, anchor_keys.PublicKey],
 ) -> tuple[str, str | None]:
     """The anchor's state now: verified, claim, pending, undelivered or mismatch (with why)."""
     if anchor.status == "pending":
         return "pending", None
     if anchor.status == "failed":
+        if anchor.kind == "git_tag" and (anchor.error or "").startswith(
+            _TAG_MISMATCHES
+        ):
+            return "mismatch", anchor.error
         return "undelivered", anchor.error
     if anchor.chain_seq not in chain:
         return "mismatch", "row_missing"
@@ -321,6 +428,8 @@ def check(
         except (rfc3161.TimestampError, ValueError, binascii.Error) as exc:
             return "mismatch", f"token_invalid: {exc}"
         return "verified", None
+    if anchor.kind == "git_tag":
+        return _check_git_tag(anchor, receipt, data, keys)
     signature = receipt.get("signature")
     if anchor.kind == "customer_key":
         key = keys.get(anchor.key_fingerprint)
@@ -343,6 +452,32 @@ def check(
         except InvalidAnchor:
             pass
     return "claim", None
+
+
+def _check_git_tag(
+    anchor: AuditAnchor,
+    receipt: dict[str, Any],
+    data: bytes,
+    keys: dict[str, anchor_keys.PublicKey],
+) -> tuple[str, str | None]:
+    """The tag's bytes rebuilt into its id, its message the statement, its signature the registered key's."""
+    key = keys.get(anchor.key_fingerprint)
+    if key is None:
+        return "mismatch", "key_unknown"
+    try:
+        raw = base64.b64decode(str(receipt.get("raw_b64") or ""), validate=True)
+        oid, _, _ = audit_git_tag.verify(
+            raw,
+            str(receipt.get("object_format") or "sha1"),
+            anchor.chain_seq,
+            data,
+            {anchor.key_fingerprint: key},
+        )
+    except (audit_git_tag.GitTagError, ValueError, binascii.Error) as exc:
+        return "mismatch", _tag_problem(exc)
+    if anchor.external_ref != f"git-tag:{oid}":
+        return "mismatch", "tag_invalid: its id is not the one recorded"
+    return "verified", None
 
 
 def describe(anchor: AuditAnchor, state: str, reason: str | None) -> dict[str, Any]:

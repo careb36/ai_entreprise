@@ -3932,12 +3932,19 @@
     "cadence": "Cada cuántos minutos (de 15 a 1440)",
     "publishWebhook": "Enviar cada cabeza al webhook de la empresa",
     "noWebhook": "La empresa no tiene un webhook habilitado: configúralo primero.",
+    "gitTag": "Firmar una etiqueta git en el repositorio del proyecto al cerrar cada sprint",
+    "gitTagHelp": "El daemon crea la etiqueta fabrique/audit/<fila> con la clave SSH que tu configuración de git indica en fabrique.auditSigningKey, y nunca mueve ni publica una etiqueta. Registra abajo la mitad pública de esa clave. Sin la clave no se firma nada y el anclaje figura como no entregado.",
+    "monitorAlert": "El monitor de cobertura avisó a los owners el {{at}}: {{state}}.",
+    "monitor": {
+      "stale": "hay filas sin cubrir desde hace más que la cadencia",
+      "mismatch": "un anclaje ya no coincide"
+    },
     "tsaUrl": "URL de la autoridad de sellado de tiempo RFC 3161",
     "tsaCert": "El certificado de la autoridad (PEM)",
     "tsaCertStored": "Certificado guardado, SHA-256 {{sha256}}. Pega uno nuevo para reemplazarlo.",
-    "customerKeys": "Claves del cliente (Ed25519)",
-    "customerKeysHelp": "Tu propio proceso firma cada cabeza con la clave privada, que nunca llega a La Fabrique; aquí solo se guarda la clave pública.",
-    "addKey": "Añadir una clave pública (PEM o base64)",
+    "customerKeys": "Claves del cliente (Ed25519 o ECDSA P-256)",
+    "customerKeysHelp": "Tu propio proceso firma cada cabeza con la clave privada, que nunca llega a La Fabrique; aquí solo se guarda la clave pública. Una clave pública SSH (ssh-ed25519 o ecdsa-sha2-nistp256) también verifica las etiquetas git.",
+    "addKey": "Añadir una clave pública (PEM, OpenSSH o base64)",
     "retire": "Retirar",
     "retired": "retirada",
     "save": "Guardar",
@@ -3952,7 +3959,8 @@
     "kind": {
       "webhook": "Webhook",
       "tsa": "Sello de tiempo",
-      "customer_key": "Clave del cliente"
+      "customer_key": "Clave del cliente",
+      "git_tag": "Etiqueta git firmada"
     },
     "state": {
       "verified": "verificado",
@@ -5154,6 +5162,7 @@
       "integration_waiting": "La integración de un sprint espera a una persona",
       "standards_flagged": "Los números señalaron los estándares de la empresa en vigor; una reversión espera a un Owner",
       "standards_proposed": "Un borrador de estándares de la empresa espera a un Owner",
+      "audit_anchors_uncovered": "Los anclajes de la cadena de auditoría ya no la cubren",
       "other": "Una notificación"
     },
     "security": "Aviso de seguridad",

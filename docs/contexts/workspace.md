@@ -192,7 +192,14 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   head; with `worktree`, `worktree_read.py`: the working tree's bytes), `git_diff.py`, `git_view.py` (the agents' read-only views on
   `workspace.git.diff`: status, changed, one path's diff, log, and blame of
   a line range without names or e-mails; PROTOCOL.md §5.6), `local_merge.py`, `sprint_integration.py`,
-  `platform_reviews.py`, `forge_gate.py`.
+  `platform_reviews.py`, `forge_gate.py`, `git_audit_tag.py`
+  (`workspace.git.tag`, PROTOCOL.md §5.14, issue #830: the audit chain's head
+  as an annotated tag `fabrique/audit/<seq>` signed with the SSH key the
+  person's git config names in `fabrique.auditSigningKey`, and only that key;
+  only a canonical anchor statement whose number is the tag's is signed; a tag
+  is never moved, replaced, deleted or pushed, and a number below the highest
+  one already there is `behind`; without the key, `not_configured`; the reply
+  carries the tag object's bytes, which the backend hashes and verifies).
 - Owner actions: `self_host_checkout.py` (`workspace.self_host.checkout`, PROTOCOL.md §5.9): the self-hosting snapshot copied from this machine's `FABRIQUE_SELF_HOST_SOURCE` into a folder named by the request under its `FABRIQUE_SELF_HOST_ROOT`, an earlier snapshot refreshed when the source has moved on ([design](../design/owner-actions.md)). `self_host_git.py` (`workspace.self_host.git`, `.land`, `.push`, PROTOCOL.md §5.11): read-only views of that source (branches, a land's preview, origin, a push's preview after a fetch, the commits naming an issue), `scripts/land.sh <branch>` as an argument list with `LAND_OWNER=1` only when the request asks, and a fast-forward push of the previewed `main` and land.sh's notes with this machine's own credentials, never forced.
 - Tools and producers: `workspace_read.py`, `document_text.py` (a DOCX's
   text for `workspace.read` with `extract: "text"`, standard library only, no

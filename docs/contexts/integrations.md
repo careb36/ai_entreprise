@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/integrations/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [evidence](evidence.md). Nothing imports it.
 - **Interface:** none.
-- **Modules:** `anchor_settings`, `anchoring`, `chat_approvals`, `chat_client`, `chat_connections`, `chat_links`, `chat_messages`, `chat_regression_messages`, `chat_regressions`, `chat_signatures`, `outbox_service`, `person_notices`, `tsa_client`, `webhook_client`, `webhooks`.
+- **Modules:** `anchor_monitor`, `anchor_settings`, `anchoring`, `chat_approvals`, `chat_client`, `chat_connections`, `chat_links`, `chat_messages`, `chat_regression_messages`, `chat_regressions`, `chat_signatures`, `outbox_service`, `person_notices`, `tsa_client`, `webhook_client`, `webhooks`.
 - **HTTP adapters:** `webhook_client`, `chat_client`, `tsa_client`. Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -62,7 +62,15 @@ nothing else. The rows themselves: [platform](platform.md).
 
 `anchoring.py`, `anchor_settings.py`, `tsa_client.py`: the audit chain's head
 recorded outside the factory, as a signed webhook statement (kept as a claim)
-or an RFC 3161 timestamp checked against the pinned certificate. Design:
+or an RFC 3161 timestamp checked against the pinned certificate. The signed
+git tag at sprint close is [release](release.md)'s (`audit_tag.py`): it asks
+the daemon, which this context does not reach. `anchor_monitor.py` (issue
+#830), run by the cadence loop, keeps each company's coverage state
+(`covered`, `stale`: rows uncovered past the cadence and 15 minutes,
+`mismatch`, `empty`); leaving `covered` notifies the Owners (a security
+notice, `audit_anchors_uncovered`) and, when anchors go to the webhook, posts
+a signed `audit_anchor_coverage` event through the outbox. A tail the next
+cadence anchor covers alerts nobody. Design:
 [`AUDIT_ANCHORS.md`](../archive/design/AUDIT_ANCHORS.md).
 
 ### The outbox

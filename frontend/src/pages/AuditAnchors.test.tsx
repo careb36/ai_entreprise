@@ -34,6 +34,9 @@ const settings = {
   tsa_url: 'https://tsa.example.com/',
   tsa_cert_sha256: 'ab'.repeat(32),
   customer_keys: [{ fingerprint: 'ed25519:00ff', public_key: 'pem', added_at: '2026-11-15', retired_at: null }],
+  git_tag: false,
+  coverage_alert: null,
+  coverage_alert_at: null,
   updated_by: 'human:owner@example.invalid',
   updated_at: '2026-11-15T09:00:00',
 }
@@ -107,6 +110,22 @@ describe('AuditAnchors', () => {
     expect(await screen.findByText('1 anchor(s) queued.')).toBeInTheDocument()
     const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')!
     expect(new URL(post[0]).searchParams.get('company_id')).toBe('4')
+  })
+
+  it('lets an owner sign a git tag at each sprint close, and shows the monitor\'s alert', async () => {
+    const fetch = routed({ settings: { ...settings, coverage_alert: 'stale', coverage_alert_at: '2026-12-08T10:00:00' } })
+    vi.stubGlobal('fetch', fetch)
+    renderAs('Owner')
+    expect(await screen.findByText(
+      'The coverage monitor alerted the owners on 2026-12-08T10:00:00: rows have stayed uncovered past the cadence.',
+    )).toBeInTheDocument()
+    const box = screen.getByRole('checkbox', { name: 'Sign a git tag in the project\'s repository at each sprint close' })
+    expect(box).toHaveAccessibleDescription(/fabrique\.auditSigningKey/)
+    fireEvent.click(box)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('Saved.')
+    const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')!
+    expect(JSON.parse(put[1]!.body as string)).toMatchObject({ git_tag: true })
   })
 
   it('downloads an anchor\'s receipt as a file, from the backend\'s export', async () => {

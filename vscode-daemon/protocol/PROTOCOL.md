@@ -104,6 +104,7 @@ choose whether to send a request and how to word a reply that lacks a field:
 | `workspace.git.commit` (`services/loop/delivery_autofix`) | No autofix: nothing is changed on disk that could not be committed. | No autofix either: only a daemon that announces it is asked. |
 | `workspace.git.overlap` (`services/loop/branch_overlap`, issue #781) | Not asked: no overlap is observed during the sprint; the integration still finds a conflict at the end. | Not asked either: only a daemon that announces it is asked. |
 | `workspace.git.resolve` (issue #781) | No resolution: the conflict waits for a person, as before. | Not asked: only a daemon that announces it resolves. |
+| `workspace.git.tag` (`services/release/audit_tag`, issue #830) | Not asked: the sprint's `git_tag` anchor is recorded `failed`, "the workspace daemon does not announce workspace.git.tag". | Asked; nobody answering is recorded the same way, as undelivered. |
 | `full_log` (`services/workspace/run_logs.observe`) | A reply without it is "does not announce full_log on <subject>". | "a daemon from before full logs". With `true`, it says the daemon announced it but sent none. |
 
 What a run did is still read from that run's reply: an announced feature
@@ -222,6 +223,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.git.base_status` | request | `git_base.py`, `git_local.py` | `workspace_root`, `base`?, `forge_policy`? (§5.3) | `is_repo`, and how the base stands against its remote, `forge_policy`, `remote_contacted`; read locally whatever the policy: `current_branch`, `clean`, `operation_in_progress`, `remote_url` (without credentials) |
 | `workspace.git.sync_base` | request | `git_sync.py` | `workspace_root`, `base`?, `forge_policy`? (§5.3) | `ok`, `outcome` (`updated`, `up_to_date`, `ahead`, or the refusal: `forge_disabled`, `dirty`, `operation_in_progress`, `diverged`, `remote_unreachable`…), `reason`, `base`, `remote`, `remote_url`, `before`, `after`, `behind`, `ahead`, `forge_policy`, `remote_contacted` (§5.4) |
 | `workspace.git.commit` | request | `git_commit.py` | `workspace_root`, `branch` (a `fabrique/task-<id>` branch), `paths`, `message`? | `branch`, `worktree`, `parent`, `commit` (`null`: nothing changed), `files` (per path `committed`, `unchanged`, `rejected`): the platform's autofix of a delivery, committed apart (issue #782) |
+| `workspace.git.tag` | request | `git_audit_tag.py` | `workspace_root`, `tag` (`fabrique/audit/<seq>`), `statement` (the anchor statement, §5.14) | `ok`, `outcome` (`created`, `existing`, `conflict`, `behind`, `not_configured`, `signing_failed`), `tag`, `reason`?; with the tag: `object_id`, `object_format`, `target`, `raw_b64` (the tag object's bytes): the audit chain's head signed with the person's own key, never moved or pushed (issue #830) |
 | `workspace.git.overlap` | request | `git_overlap.py` | `workspace_root`, `branch` (a `fabrique/task-<id>` branch), `others` (other task branches, at most 50) | `branch`, `commit`, `git_version`, `unverifiable`? (git older than 2.38: nothing checked), `results` (per other branch `state`: `clean`, `conflict`, `missing`, `unverifiable` or `error`; `commit`, `files` conflicted, `shared` changed on both sides since `merge_base`, `reason`): `git merge-tree --write-tree`, no worktree touched (issue #781) |
 | `workspace.git.resolve` | request | `git_resolve.py` | `workspace_root`, `branch` (a `fabrique/sprint-<id>` branch), `merge` (the task branch), `files` (`path` and either `content`, the file whole, or `regions`, the text of each conflict region in order; `drops`?, the lines it names as dropped with a reason), `resolver`? | `ok`, `commit` (`null` unless every check held), `held` (every check held but named drops: a person decides), `parent`, `source`, `conflicted`, `files` (per file `ok`, `problems`, `lost` per side, `outside_unchanged`, `tests`, `dropped`, `named_not_lost`), `problems`: the resolution committed all or nothing (issue #781) |
 | `workspace.self_host.checkout` | request | `self_host_checkout.py` | `name` (§5.9) | `ok`, `path`, `created`, `refreshed`, `previous_head`, `head`, `source_head`, `files` |
@@ -783,6 +785,49 @@ with `path` and `method`) and the merge's entry in `merged` carries
 first conflict and sends neither list; the backend reads `conflict` alone
 then.
 
+### 5.14 The audit chain's head as a signed tag (additive, issue #830)
+
+`workspace.git.tag` makes the `git_tag` audit anchor
+(`docs/archive/design/AUDIT_ANCHORS.md`): an annotated tag
+`fabrique/audit/<seq>` in the repository at `workspace_root`, pointing at its
+`HEAD` commit, tagged by La Fabrique, whose message is the anchor statement and
+one newline, signed by git as an SSH signature with the key this machine's
+git config names in `fabrique.auditSigningKey` (the repository's config, then
+the person's; the value is what `user.signingKey` takes). Only that key: the
+person's commit-signing key is used only if they name it there. The daemon
+asks the backend nothing and decides nothing about the chain; what it holds
+is what the key may sign:
+
+- `statement` must be an anchor statement in its pinned form (exactly the
+  keys `anchored_at`, `chain_hash`, `company_id`, `seq`, `type`
+  `la-fabrique.audit-anchor` and `v` 1, sorted, without spaces) whose `seq` is
+  the tag's number; anything else is a 400 before the folder is read.
+- A tag is never moved, replaced, deleted or pushed. An existing tag with
+  the same message is answered `existing` (`ok: true`); with another message,
+  or a lightweight tag of that name, `conflict` (`ok: false`, a 409 for the
+  lightweight one); a number below the highest `fabrique/audit/*` tag
+  already there, `behind` (`ok: false`, with `highest`). A rewritten or
+  truncated chain would ask for either, and nothing is changed.
+- Without `fabrique.auditSigningKey`: `not_configured`, nothing changed. A
+  signing that fails (no `ssh-keygen`, a key with a passphrase and no agent:
+  git never prompts, §5.3) is `signing_failed` with git's words and
+  `needs_interaction`. git 2.34 to 2.4x writes the tag unsigned and exits 0
+  when `ssh-keygen` fails: that tag, the request's own, is removed by its id
+  at once, the only tag the daemon ever removes.
+
+With a tag the reply carries `object_id` (the id git gave it), `object_format`
+(`sha1` or `sha256`), `target` and `raw_b64`, the tag object's bytes as `git
+cat-file tag` gives them. The backend recomputes the id from those bytes,
+rebuilds the statement from its own row and checks the signature with the
+public key the Owner registered (`services/platform/audit_git_tag.py`); the
+daemon's id is a claim. A folder not on this machine is a 404; one that is
+not a repository, or a repository with no commit, a 409. Announced as a
+subject (§2.1); the backend asks only a daemon that announces it, or one that
+announces nothing. Fixtures: `workspace.git.tag/refuses-what-is-not-a-statement.json`
+and `refuses-a-folder-that-is-not-a-repository.json`; the signing itself is
+covered by `backend/tests/test_audit_git_tag.py` with a throwaway repository
+and an SSH key made by the test.
+
 ## 6. Conformance fixtures
 
 `fixtures/v1/<subject>/<scenario>.json`, one recorded exchange per file, in
@@ -823,7 +868,8 @@ Fixtures cover `workspace.status`, `workspace.heartbeat`,
 against an in-memory object store, and read back and hashed by the backend's
 side; a console assistant's consultation on the host; a request without
 `sandbox` refused by a floor whose runtime is missing; and a declared program
-refused in `host` and in `bwrap` mode, §5.12); the other subjects are
+refused in `host` and in `bwrap` mode, §5.12; and `workspace.git.tag`'s two
+refusals, §5.14); the other subjects are
 covered by their schema, and their handlers by their own tests
 (`workspace.app.check`'s probe and full log in
 `backend/tests/test_browser_image.py` and `test_run_logs.py`, its security

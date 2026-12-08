@@ -1,0 +1,20 @@
+{
+  "description": "A statement for the tag, asked of a folder that is not a git repository: refused with status 409, nothing written (§5.14).",
+  "subject": "workspace.git.tag",
+  "workspace": {
+    "files": {
+      "README.md": "# App\n"
+    }
+  },
+  "request": {
+    "workspace_root": "$WORKSPACE",
+    "tag": "fabrique/audit/12",
+    "statement": "{\"anchored_at\":\"2026-12-08T10:00:00Z\",\"chain_hash\":\"hmac-sha256:5f1c0a8d3e2b4c6f7a9e0d1b2c3f4a5e6d7c8b9a0f1e2d3c4b5a69788796a5b4\",\"company_id\":7,\"seq\":12,\"type\":\"la-fabrique.audit-anchor\",\"v\":1}"
+  },
+  "reply": {
+    "error": {
+      "status": 409,
+      "message": "not a git repository: $WORKSPACE"
+    }
+  }
+}
