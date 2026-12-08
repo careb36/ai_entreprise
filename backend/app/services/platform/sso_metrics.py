@@ -2,11 +2,18 @@
 (issues #684 and #716; ``docs/archive/design/SSO.md``,
 ``docs/design/sso-group-sync.md``).
 
-The backend re-checks one thing about SSO on its own: each allowed domain's
-DNS record (``sso_domains``), on the schedule (``trigger="recheck"``) and
-when a newer proof by another company makes it look the older claim up
-again (``trigger="conflict"``). An Owner's own check is not a re-check and is
-not counted here. ``record_domain_recheck`` counts each re-check by its
+``fabrique_sso_recheck_failures_total`` is the one series to alert on: each
+failure of a periodic SSO re-check, by ``check`` (``domain``, the scheduled
+DNS re-check below; ``directory``, a run of the directory group sync), by
+``provider`` (the connection's preset) and by ``reason_class``, a fixed
+grouping of the reasons below (``record_recheck_failure``). A re-check an
+Owner or a conflict started is not periodic and is not in it.
+
+The domain re-check looks up each allowed domain's DNS record
+(``sso_domains``), on the schedule (``trigger="recheck"``) and when a newer
+proof by another company makes it look the older claim up again
+(``trigger="conflict"``). An Owner's own check is not a re-check and is not
+counted here. ``record_domain_recheck`` counts each re-check by its
 outcome: ``ok`` when the record still holds the token, otherwise ``failed``
 with the reason from ``FAILURE_REASONS`` (an outcome outside it is
 ``other``, so the label set stays bounded). ``record_recheck_cycle`` counts
@@ -185,3 +192,80 @@ def record_sync_cycle(ok: bool) -> None:
 
 def set_stale_connections(count: int) -> None:
     SYNC_STALE.set(max(0, count))
+
+
+# Periodic SSO re-check failures (issue #684): one counter across the two
+# periodic re-checks, by provider and a reason class. A class says who acts:
+# ``definite_negative`` (the source answered no: an Owner fixes the record),
+# ``transient`` (DNS or the directory did not answer, or throttled: wait, or
+# check the network), ``configuration`` (the connection's credential or its
+# permissions: an Owner fixes the connection), ``bad_answer`` (an answer the
+# backend could not read) and ``internal`` (anything else, including a reason
+# this table does not know yet).
+RECHECK_CHECKS = ("domain", "directory")
+RECHECK_PROVIDERS = ("entra", "google", "generic", "unknown")
+REASON_CLASSES = (
+    "definite_negative",
+    "transient",
+    "configuration",
+    "bad_answer",
+    "internal",
+)
+_CLASS_OF = {
+    "domain": {
+        "not_found": "definite_negative",
+        "no_match": "definite_negative",
+        "verified_elsewhere": "definite_negative",
+        "unavailable": "transient",
+    },
+    "directory": {
+        "throttled": "transient",
+        "unreachable": "transient",
+        "credential_unreadable": "configuration",
+        "token_refused": "configuration",
+        "unauthorized": "configuration",
+        "forbidden": "configuration",
+        "bad_answer": "bad_answer",
+    },
+}
+
+RECHECK_FAILURES = Counter(
+    "fabrique_sso_recheck_failures_total",
+    "Failures of periodic SSO re-checks, by check, provider and reason class",
+    ["check", "provider", "reason_class"],
+)
+
+
+def reason_class(check: str, reason: str) -> str:
+    """Pure: the class of a failure *reason* of *check*; unknown is ``internal``."""
+    return _CLASS_OF.get(check, {}).get(reason, "internal")
+
+
+def _providers(check: str) -> tuple[str, ...]:
+    if check == "directory":
+        return (*SYNC_PROVIDERS, "unknown")
+    return RECHECK_PROVIDERS
+
+
+def recheck_series() -> list[tuple[str, str, str]]:
+    """Pure: every ``(check, provider, reason_class)`` that can be counted."""
+    series = []
+    for check in RECHECK_CHECKS:
+        classes = sorted({*_CLASS_OF[check].values(), "internal"})
+        series += [(check, p, c) for p in _providers(check) for c in classes]
+    return series
+
+
+for _check, _provider, _class in recheck_series():
+    RECHECK_FAILURES.labels(check=_check, provider=_provider, reason_class=_class)
+
+
+def record_recheck_failure(check: str, provider: str | None, reason: str) -> None:
+    """Count one failed periodic re-check; an unknown check is not counted and
+    an unknown provider is ``unknown``, so the label set stays bounded."""
+    if check not in RECHECK_CHECKS:
+        return
+    label = provider if provider in _providers(check) else "unknown"
+    RECHECK_FAILURES.labels(
+        check=check, provider=label, reason_class=reason_class(check, reason)
+    ).inc()
