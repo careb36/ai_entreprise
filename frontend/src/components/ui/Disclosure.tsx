@@ -36,7 +36,7 @@ export function Disclosure({
     <div className={`${card ? 'rounded-lg border border-border bg-surface' : ''} ${className}`.trim()}>
       <div className={`flex items-center gap-2 ${card ? 'px-4 py-3' : ''}`}>
         <button type="button" aria-expanded={open} aria-controls={open ? `${id}-panel` : undefined} onClick={toggle}
-          className="group flex min-w-0 flex-1 items-start gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
+          className="group flex min-w-0 flex-1 items-start gap-2 rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas">
           <ChevronRight size={16} aria-hidden="true"
             className={`mt-0.5 shrink-0 text-fg-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} />
           {Icon && <Icon size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-fg-muted" />}

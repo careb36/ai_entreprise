@@ -133,7 +133,7 @@ in `backend/tests/test_check_frontend_architecture.py`).
   `useModalDialog` (a modal dialog's keyboard: focus in, Tab kept inside,
   Escape, focus back to the opener). Its
   classes in `styles/index.css`; the tokens in `styles/tokens.css`, mapped in
-  `tailwind.config.js` (below). Restyle a page with these; add a primitive
+  `styles/theme.css` (below). Restyle a page with these; add a primitive
   only when a second page needs it.
 - **The sprint board:** `components/KanbanBoard.tsx` and `components/board/`;
   saved views and filters in `SprintTaskViews`. A card's signals keep
@@ -202,9 +202,40 @@ in `backend/tests/test_check_frontend_architecture.py`).
 
 `styles/tokens.css` holds every colour, size, radius and shadow as a CSS
 variable named the way Tailwind 4's `@theme` names it (issue #793), and
-`tailwind.config.js` maps each utility to one. It holds two themes, dark
+`styles/theme.css` maps each utility to one. It holds two themes, dark
 (`:root, [data-theme='dark']`) and light (`[data-theme='light']`); see
 [Themes](#themes) for how one is chosen.
+
+**Tailwind CSS 4** (issue #843) is configured in CSS, with no JavaScript
+config: `styles/index.css` imports `tailwindcss` (its files to scan named
+with `@source`, as Tailwind 3's `content` named them), `tokens.css`,
+`theme.css` and `compat.css`, and Vite builds it through `@tailwindcss/vite`.
+
+- `theme.css` is an `@theme inline reference` block: every utility reads a
+  token (`bg-surface-950` paints `var(--color-canvas)`) and Tailwind emits no
+  variable of its own, so a theme stays a set of variables. Tailwind's own
+  type scale is replaced (`--text-*: initial`), the breakpoints are Tailwind
+  3's in pixels (`useIsPhone`'s 768px is `md`), a bare `rounded` is
+  `rounded-sm`, and the typography plugin (`@plugin`) takes the token colours.
+- `compat.css` keeps what Tailwind 4 draws differently from Tailwind 3 as
+  Tailwind 3 drew it: `space-y-*` and `divide-*` on every child but the first
+  (Tailwind 4 moved them to every child but the last, so a child's own margin
+  changed the gap), the default border colour, the placeholder (fg-subtle),
+  the pointer on buttons, and the preflight's padding, field background and
+  date-field resets.
+- The component classes stay plain CSS in `@layer components`, under every
+  utility; Tailwind 4's `@apply` takes utilities only, so `.btn-primary`
+  shares `.btn`'s rule through its selector instead of applying it.
+- Renamed in Tailwind 4 and renamed in the markup: `outline-none` is
+  `outline-hidden`, `backdrop-blur-sm`/`backdrop-blur` are
+  `backdrop-blur-xs`/`backdrop-blur-sm`, `bg-gradient-to-*` is
+  `bg-linear-to-*`, and an arbitrary grid template takes `_`, not `,`
+  (`grid-cols-[auto_1fr]`). Our own `shadow-sm` and `rounded-sm` keep their
+  names: they are tokens, not Tailwind's scale.
+- Two utilities for one property on one element (`items-start` and a
+  caller's `items-center`) resolve by the stylesheet's order, which
+  Tailwind 4 changed: a component gives way to the caller's class instead of
+  carrying both (`Checkbox`'s `alignment()`, like `width()`).
 
 - **Colour roles** (after GitHub Primer): `canvas` (the page), `surface`,
   `surface-raised`, `surface-hover`; `border` (decorative) and `border-strong`
