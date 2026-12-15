@@ -9,17 +9,23 @@
   email and leaves the existing account alone; login answers the same for an
   unknown email, a password-less account and a wrong password, after the
   same bcrypt work.
+- Issue #836 (OWASP ASVS 5.0 V16.3, NIST SP 800-92): a refused sign-in
+  raises ``fabrique_login_failures_total{reason}`` with one reason for an
+  unknown email and a wrong password; a lock is counted, logged once without
+  the password or the email, and audited for an existing account.
 """
 
+import logging
 import secrets
 
 import auth_tokens
 import pytest
 import routers.auth as auth_router
 from config import settings
-from models import User
+from models import AuditLog, Company, CompanyMember, User
 from passwords import hash_password
-from services.platform import login_throttle
+from prometheus_client import REGISTRY
+from services.platform import login_signals, login_throttle
 from sqlmodel import select
 
 PASSWORD = "correct-horse-battery"
@@ -238,3 +244,160 @@ def test_when_every_record_is_locked_the_one_ending_first_goes(monkeypatch, cloc
     assert login_throttle.retry_after(long_lock) == 8
     assert login_throttle.retry_after(newest) == 2
     assert login_throttle.retry_after(short_lock) == 0
+
+
+# -- security signals (issue #836) -------------------------------------------
+
+WRONG = "not-the-right-phrase-836"
+
+
+@pytest.fixture
+def own_engine(sqlite_session, monkeypatch):
+    """The background audit writes through the tests' SQLite engine."""
+    monkeypatch.setattr(login_signals, "_engine", lambda: sqlite_session.get_bind())
+
+
+def _failures(reason):
+    value = REGISTRY.get_sample_value(
+        "fabrique_login_failures_total", {"reason": reason}
+    )
+    return value or 0.0
+
+
+def _lockouts():
+    return REGISTRY.get_sample_value("fabrique_login_lockouts_total") or 0.0
+
+
+def _member(session, email):
+    user = _user(session, email)
+    org = Company(company_name=f"Signals {secrets.token_hex(3)}")
+    session.add(org)
+    session.commit()
+    session.add(CompanyMember(company_id=org.id, user_id=user.id, human_role="viewer"))
+    session.commit()
+    return user
+
+
+def _lock_rows(session, user_id=None):
+    query = select(AuditLog).where(AuditLog.action == login_signals.LOCKED_ACTION)
+    if user_id is not None:
+        query = query.where(AuditLog.interaction_id == f"user:{user_id}")
+    return session.exec(query).all()
+
+
+def test_every_signal_series_exists_from_zero():
+    for reason in login_signals.REASONS:
+        assert (
+            REGISTRY.get_sample_value(
+                "fabrique_login_failures_total", {"reason": reason}
+            )
+            is not None
+        )
+    assert REGISTRY.get_sample_value("fabrique_login_lockouts_total") is not None
+
+
+def test_a_failure_raises_the_counter_alike_for_known_and_unknown_emails(
+    test_client, sqlite_session
+):
+    known = _email()
+    _user(sqlite_session, known)
+    before = _failures("bad_credentials")
+    first = _login(test_client, known, WRONG)
+    after_known = _failures("bad_credentials")
+    second = _login(test_client, _email(), WRONG)
+    assert first.status_code == second.status_code == 401
+    assert first.json() == second.json() == {"detail": "Invalid email or password"}
+    assert after_known == before + 1
+    assert _failures("bad_credentials") == before + 2
+
+
+def test_a_success_counts_no_failure(test_client, sqlite_session):
+    email = _email()
+    _user(sqlite_session, email)
+    before = {r: _failures(r) for r in login_signals.REASONS}
+    assert _login(test_client, email, PASSWORD).status_code == 200
+    assert {r: _failures(r) for r in login_signals.REASONS} == before
+
+
+def test_a_lock_is_counted_logged_and_audited_without_a_secret(
+    test_client, sqlite_session, monkeypatch, caplog, clock, own_engine
+):
+    monkeypatch.setattr(settings, "LOGIN_FAILURES_BEFORE_BACKOFF", 1)
+    caplog.set_level(logging.WARNING, logger="fabrique")
+    email = _email()
+    user = _member(sqlite_session, email)
+    lockouts, locked = _lockouts(), _failures("locked")
+
+    assert _login(test_client, email, WRONG).status_code == 401
+    assert _lockouts() == lockouts
+    assert _login(test_client, email, WRONG).status_code == 401  # locks 2 s
+    assert _lockouts() == lockouts + 1
+    assert _login(test_client, email, PASSWORD).status_code == 429
+    assert _failures("locked") == locked + 1
+
+    lines = [
+        r.getMessage() for r in caplog.records if "login_backoff" in r.getMessage()
+    ]
+    assert len(lines) == 1
+    assert f"account=user:{user.id}" in lines[0]
+    assert "lock_seconds=2" in lines[0]
+    for secret in (WRONG, PASSWORD, email, email.split("@")[0]):
+        assert secret not in caplog.text
+
+    rows = _lock_rows(sqlite_session, user.id)
+    assert len(rows) == 1
+    assert rows[0].company_id is not None
+    assert rows[0].result == {"outcome": "locked", "lock_seconds": 2}
+    stored = f"{rows[0].details} {rows[0].result}"
+    for secret in (WRONG, PASSWORD, email):
+        assert secret not in stored
+
+
+def test_an_unknown_email_is_logged_by_a_hash_and_not_audited(
+    test_client, sqlite_session, monkeypatch, caplog, clock, own_engine
+):
+    monkeypatch.setattr(settings, "LOGIN_FAILURES_BEFORE_BACKOFF", 1)
+    caplog.set_level(logging.WARNING, logger="fabrique")
+    email = _email()
+    before = len(_lock_rows(sqlite_session))
+    for _ in range(2):
+        assert _login(test_client, email, WRONG).status_code == 401
+    assert login_signals.account_ref(email, None) in caplog.text
+    assert email not in caplog.text
+    assert WRONG not in caplog.text
+    assert len(_lock_rows(sqlite_session)) == before
+
+
+def test_the_per_address_limit_is_counted_on_sign_in(test_client, monkeypatch):
+    monkeypatch.setattr(settings, "LOGIN_RATE_LIMIT", "1/minute")
+    before = _failures("rate_limited")
+    codes = [_login(test_client, _email(), WRONG).status_code for _ in range(2)]
+    assert codes == [401, 429]
+    assert _failures("rate_limited") == before + 1
+
+
+def test_account_ref_never_holds_the_email():
+    ref = login_signals.account_ref(" Someone@Example.com ", None)
+    assert ref == login_signals.account_ref("someone@example.com", None)
+    assert "someone" not in ref and "example" not in ref
+    assert login_signals.account_ref("someone@example.com", 7) == "user:7"
+
+
+def test_an_unknown_reason_is_not_a_new_series():
+    login_signals.record_failure("someone@example.com")
+    assert (
+        REGISTRY.get_sample_value(
+            "fabrique_login_failures_total", {"reason": "someone@example.com"}
+        )
+        is None
+    )
+
+
+def test_a_failed_lock_audit_is_logged_not_raised(monkeypatch, caplog):
+    def broken():
+        raise RuntimeError("no database")
+
+    monkeypatch.setattr(login_signals, "_engine", broken)
+    caplog.set_level(logging.ERROR, logger="fabrique")
+    login_signals.audit_lock(1, 2)
+    assert "audit failed" in caplog.text

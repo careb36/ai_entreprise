@@ -13,6 +13,7 @@ import { readStored, writeStored } from '../components/shell/useMenuButton'
 import { useIsPhone } from '../components/shell/useIsPhone'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ToastContainer } from '../components/Toast'
+import { RouteAnnouncer } from '../components/shell/RouteAnnouncer'
 import { AppRoutes } from './AppRoutes'
 
 interface SidebarPreference {
@@ -105,14 +106,17 @@ export function AppLayout() {
     </main>
   )
 
-  if (!authenticated) {
-    return <PublicFrame skipLink={skipLink} main={main} />
-  }
-
+  // The route announcer sits beside the frame, so it outlives the switch
+  // from the sign-in frame to the shell (issue #858).
   return (
-    <ShellFrame skipLink={skipLink} main={main} preference={preference} updatePreference={updatePreference}
-      drawerOpen={drawerOpen} openDrawer={() => setDrawerOpen(true)} closeDrawer={closeDrawer}
-      paletteOpen={paletteOpen} setPaletteOpen={setPaletteOpen} menuButtonRef={menuButtonRef} />
+    <>
+      {authenticated
+        ? <ShellFrame skipLink={skipLink} main={main} preference={preference} updatePreference={updatePreference}
+            drawerOpen={drawerOpen} openDrawer={() => setDrawerOpen(true)} closeDrawer={closeDrawer}
+            paletteOpen={paletteOpen} setPaletteOpen={setPaletteOpen} menuButtonRef={menuButtonRef} />
+        : <PublicFrame skipLink={skipLink} main={main} />}
+      <RouteAnnouncer />
+    </>
   )
 }
 

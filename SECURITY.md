@@ -58,7 +58,10 @@ and `docs/archive/design/SSO.md`.
 - **Passwords:** bcrypt, cost 12, at least 12 characters (`backend/app/passwords.py`).
   Login is rate-limited per address and backs off per account
   (`services/platform/login_throttle.py`). Login, registration and
-  invitations answer the same for known and unknown emails.
+  invitations answer the same for known and unknown emails. Refused
+  sign-ins and backoff locks are counted in `/metrics`, logged and audited
+  without the password or the email (`services/platform/login_signals.py`,
+  `docs/OPERATIONS.md`).
 - **Changing a password:** `POST /v1/auth/password`, for a signed-in person
   only (an API token gets 403). The current password is checked under the
   sign-in's backoff; the new one follows the same rule and must differ.
@@ -221,6 +224,10 @@ runs on GitHub-hosted runners.
 ### 5.4 Open advisories and their triage
 
 *Read on 2026-12-08 at `f8e788a`; the numbers are in §17.2.*
+
+*Read again on 2026-12-15 (#839):* `npm audit` over the whole frontend lock,
+dev dependencies included: 0 critical, 0 high, 10 moderate, all in the
+electron-builder chain (E-19); `--omit=dev`: 0.
 
 Triage by surface. `vite`, `vitest`, `esbuild`, `electron` and the
 electron-builder chain never reach the built `dist/` bundle, so an advisory
@@ -605,7 +612,7 @@ An entry past its review date goes back to the owner. *Read on 2026-12-08;
 | E-16 | `pypi:pillow`, MIT-CMU | Permissive, attribution only; through WeasyPrint | Review | 2027-11-20 | Owner, by delegation (company standards), 2026-11-20 |
 | E-17 | `pypi:pyphen`, GPL OR LGPL OR MPL 1.1 | Taken under MPL 1.1, unmodified; through WeasyPrint | Review | 2027-11-20 | Owner, by delegation, 2026-11-20 |
 | E-18 | `pypi:numpy`, includes Zlib | Permissive, attribution only; through onnxruntime (proxy) | Review | 2027-11-20 | Owner, by delegation, 2026-11-20 |
-| E-19 | npm advisories in the build toolchain: `tar` < 8.0.2 (high), `glob`, `rimraf`, `temp`, `@electron/asar` and the electron-builder packages (moderate) | Desktop packaging only, never in `dist/`; `npm audit --omit=dev` is 0 | electron-builder 27, or a tested `tar` 8 override (#839) | 2027-02-28 (proposed) | Not recorded |
+| E-19 | npm advisories in the build toolchain, moderate only since #839: `glob` <= 14.0.5 through `@electron/asar` 3 and through `rimraf` 2 and `temp` (`electron-winstaller`), and the electron-builder packages above them | Desktop packaging only, never in `dist/`; `npm audit --omit=dev` is 0. #839 cleared the high `tar` < 8.0.2 and `minimatch` and the critical `cross-spawn` with overrides in `frontend/package.json` (`tar` 8, `node-gyp` 13, `cross-spawn` 7.1.2, `minimatch` 11.0.8+), checked by a Linux packaging run and a native rebuild. The rest need majors electron-builder 26 cannot take (`@electron/asar` 4 is ESM-only; `rimraf` 6 drops the callback API `temp` calls) | electron-builder 27 tagged `latest` | 2027-02-28 (proposed) | Not recorded |
 | E-20 | Semgrep `use-defused-xml` silenced by `nosemgrep` in `scripts/bench/junit_xml.py` and `vscode-daemon/document_text.py` | expat handlers refuse every DTD and entity declaration before expansion, in the document's own encoding; held by `backend/tests/test_bench_grading.py` and `vscode-daemon/tests/test_document_text.py` | `defusedxml` becomes a dependency there | 2027-06-08 (proposed) | Not recorded |
 | E-21 | `main` requires no check, so a pull request can merge before its scans finish | Between the runners' retirement (2026-12-07) and #820, #783 and #814 to #818 merged with their security checks queued or cancelled. Since #820 the checks run again and passed on `main` at `f8e788a`; this review also ran the scans locally (§17.2) | Required checks on `main` (#834) | 2026-12-15 (proposed) | Not recorded |
 

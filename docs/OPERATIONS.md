@@ -391,6 +391,21 @@ verified domains set unverified without an Owner asking:
 (14 days without a definite answer; check the resolvers and
 `SSO_DNS_NAMESERVERS`).
 
+Password sign-in (issue #836): `fabrique_login_failures_total{reason}`
+counts refused sign-ins on `POST /v1/auth/login`, `bad_credentials` (an
+unknown email and a wrong password are one reason), `locked` (the account's
+backoff was running) and `rate_limited` (the per-address limit);
+`fabrique_login_lockouts_total` counts the backoff locks started. Alert when
+`sum(increase(fabrique_login_lockouts_total[15m]))` exceeds 10 (many
+accounts locked at once: password spraying or credential stuffing), or when
+`sum(increase(fabrique_login_failures_total{reason="bad_credentials"}[15m]))`
+exceeds 5 times its usual value for the hour. Each lock logs one `WARNING`
+line `security_event=login_backoff_locked account=... client=...` (a user
+id, or `email-sha256:` and 12 hex digits for an address without an account)
+and, for an existing account, a `login_backoff_locked` row in each of its
+companies' audit chains. Block the client addresses at the proxy; the
+accounts unlock on their own.
+
 Directory group sync: alert on `fabrique_sso_group_sync_stale_connections`
 above 0, on rising `fabrique_sso_group_sync_runs_total{outcome="failed"}`
 (the `reason` label names why), on `outcome="held"` (an Owner must look),

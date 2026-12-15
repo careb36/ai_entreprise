@@ -5751,6 +5751,7 @@
     "unmeasured": "not measured"
   },
   "shell": {
+    "routeAnnouncement": "Navigated to {{page}}",
     "search": "Search or jump to…",
     "searchShortcut": "Ctrl K",
     "collapseSidebar": "Collapse sidebar",
@@ -5863,6 +5864,11 @@
     "notMeasured": "Not measured yet.",
     "measured": "Measured by the platform: {{deliveries}} deliveries, {{unverifiable}} unverifiable (flagged above {{tolerance}}, judged from {{min}} deliveries); {{findings}} standard findings per delivery, counted apart from rework.",
     "blocked": "Blocked share of the tasks pinned to it: {{blocked}} of {{tasks}} tasks.",
+    "information": "Information only, never a reason to flag:",
+    "rework": "{{rework}} rework requests per pinned task;",
+    "claimGap": "{{gap}} of the pinned tasks claimed delivered and not verified;",
+    "refutations": "refutations per standard: {{list}}.",
+    "noRefutations": "no standard refuted a delivery.",
     "deactivate": "Deactivate: the catalogue alone",
     "everyDelivery_one": "{{count}} every-delivery command is deprecated and is removed in the next release. It moves into a command standard: write it as a draft, review its guards, and an Owner activates it.",
     "everyDelivery_other": "{{count}} every-delivery commands are deprecated and are removed in the next release. They move into command standards: write them as a draft, review their guards, and an Owner activates it.",

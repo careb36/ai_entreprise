@@ -35,7 +35,7 @@ export interface StandardsMeasurement {
   min_deliveries: number
   standard_findings_per_delivery: number
   refutations: Record<string, number>
-  pinned: { sprints: number; tasks: number; blocked_rate: number; rework_per_task: number } | null
+  pinned: { sprints: number; tasks: number; blocked_rate: number; rework_per_task: number; claim_gap_rate?: number } | null
   loosens_only: boolean
   reasons?: string[]
 }

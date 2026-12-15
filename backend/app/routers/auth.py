@@ -49,6 +49,7 @@ from schemas import STRICT, LoginRequest, RequestModel, UserCreateRequest
 from security import limiter
 from services.platform import (
     locks,
+    login_signals,
     login_throttle,
     password_change,
     scim_marks,
@@ -60,6 +61,7 @@ from services.platform.agent_service import AgentService
 from services.platform.oidc import SsoError
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
+from starlette.background import BackgroundTask
 
 router = APIRouter(prefix="/v1", tags=["Auth"])
 
@@ -117,11 +119,32 @@ async def register_user(
 def _refuse_locked(email: str) -> None:
     wait = login_throttle.retry_after(email)
     if wait:
+        login_signals.record_failure("locked")
         raise HTTPException(
             status_code=429,
             detail="Too many sign-in attempts: try again later.",
             headers={"Retry-After": str(wait)},
         )
+
+
+def _refuse_credentials(request: Request, email: str, user: User | None):
+    """The 401 of a failed sign-in, counted, and logged and audited when it
+    starts a lock (``login_signals``, issue #836). The audit rows are written
+    after the answer is sent, so it takes as long for an unknown email."""
+    lock = login_throttle.failure(email)
+    login_signals.record_failure("bad_credentials")
+    background = None
+    if lock:
+        user_id = user.id if user is not None else None
+        client = request.client.host if request.client else None
+        login_signals.lock_started(email, user_id, lock, client)
+        if user_id is not None:
+            background = BackgroundTask(login_signals.audit_lock, user_id, lock)
+    return JSONResponse(
+        status_code=401,
+        content={"detail": "Invalid email or password"},
+        background=background,
+    )
 
 
 @router.post("/auth/login")
@@ -150,8 +173,7 @@ async def login(
     else:
         verified = verify_password(req.password, user.password_hash)
     if not verified:
-        login_throttle.failure(req.email)
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+        return _refuse_credentials(request, req.email, user)
     login_throttle.success(req.email)
 
     # Upgrade a hash written with a lower cost, now that the password is known

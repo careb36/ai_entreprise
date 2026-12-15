@@ -15,9 +15,12 @@ procedure is (``procedures.evaluate``):
   handful of runs cannot trigger it. The tolerances are in ``procedures``,
   a protected module.
 - **What never flags it: rework.** A stricter standard is expected to send
-  more work back. Rework per task, the standard findings per delivery
-  (decision 10) and each standard's refutations are recorded on the
-  measurement and shown to the Owner, beside the two triggers.
+  more work back. Rework per task, the share of pinned tasks claimed
+  delivered and not verified (``claim_gap_rate``), the standard findings per
+  delivery (decision 10) and each standard's refutations are recorded on the
+  measurement and shown, beside the two triggers, to the Owner (the
+  Procedures page) and to the ScrumMaster's next retrospective
+  (``retrospective_section``), labelled as information that never flags.
 - **A version that only removes or loosens standards** (each of its
   standards is one of the version it replaced, at most with a ``blocking``
   severity lowered to ``finding``) is never flagged or kept by the numbers:
@@ -43,7 +46,7 @@ from sqlmodel import Session, select
 from services.learning import procedures
 from services.platform import company_standards_proposals as proposals
 from services.platform import company_standards_setting as setting
-from services.tasks import standard_findings, task_projection
+from services.tasks import progress_snapshot, standard_findings, task_projection
 
 
 def _comparable(standard: dict[str, Any]) -> dict[str, Any]:
@@ -127,9 +130,11 @@ def judge(
 
 
 def pinned_numbers(session: Session, set_id: int, sprint_ids: list[int]) -> dict:
-    """Rework per task and the blocked share of the tasks pinned to *set_id*
-    in *sprint_ids*; a blocked task waiting for a person to accept a
-    high-risk delivery is not a failure (as ``procedures.board_metrics``)."""
+    """Rework per task, the blocked share and the claimed-not-verified share
+    of the tasks pinned to *set_id* in *sprint_ids*; a blocked task waiting
+    for a person to accept a high-risk delivery is not a failure (as
+    ``procedures.board_metrics``). The claimed-not-verified share is read
+    from the sprints' sealed progress (``progress_snapshot.claim_gap``)."""
     items = (
         list(
             session.exec(
@@ -150,11 +155,17 @@ def pinned_numbers(session: Session, set_id: int, sprint_ids: list[int]) -> dict
         for i in items
         if i.status == "blocked" and not records[i.id].awaits_risk_acceptance()
     )
+    gap = (
+        progress_snapshot.claim_gap(session, sprint_ids, [i.id for i in items])["gap"]
+        if tasks
+        else 0
+    )
     return {
         "sprints": len(sprint_ids),
         "tasks": tasks,
         "rework_per_task": round(rework / tasks, 3) if tasks else 0.0,
         "blocked_rate": round(blocked / tasks, 3) if tasks else 0.0,
+        "claim_gap_rate": round(gap / tasks, 3) if tasks else 0.0,
     }
 
 
@@ -263,3 +274,58 @@ def describe(outcome: dict[str, Any]) -> str:
             "the numbers do not keep or flag them, the Owner decided."
         )
     return f"Company standards v{version} are kept by the numbers."
+
+
+def retrospective_section(
+    version: int, result: str | None, measurement: dict[str, Any] | None
+) -> str:
+    """Pure: the version in force's numbers for the ScrumMaster's
+    retrospective (§8): the two triggers against their tolerances, then the
+    numbers that never flag a version (rework, claimed-not-verified, findings
+    and each standard's refutations). All the platform's observations; empty
+    before the version was measured."""
+    if not measurement:
+        return ""
+    m = measurement
+    heading = (
+        f"\n\n## Company standards v{version}: the platform's numbers "
+        f"({result or 'still measuring'})"
+    )
+    unverifiable = (
+        f"- Unverifiable deliveries: {m.get('unverifiable', 0)} of "
+        f"{m.get('deliveries', 0)} (share {m.get('unverifiable_share', 0)}, "
+        f"tolerance {m.get('unverifiable_tolerance')}, judged from "
+        f"{m.get('min_deliveries')} deliveries)"
+    )
+    lines = [heading, unverifiable]
+    pinned = m.get("pinned") or None
+    if pinned:
+        lines.append(
+            f"- Blocked share of its {pinned.get('tasks', 0)} pinned tasks: "
+            f"{pinned.get('blocked_rate', 0)} (tolerance "
+            f"{m.get('blocked_tolerance')} over the baseline)"
+        )
+    else:
+        lines.append("- Blocked share: not measured yet (two sprints after activation)")
+    lines.append("Information only; these never flag a version:")
+    if pinned:
+        lines.append(f"- Rework per pinned task: {pinned.get('rework_per_task', 0)}")
+        if "claim_gap_rate" in pinned:
+            lines.append(
+                "- Pinned tasks claimed delivered and not verified: "
+                f"{pinned['claim_gap_rate']}"
+            )
+    lines.append(
+        "- Standard findings per delivery: "
+        f"{m.get('standard_findings_per_delivery', 0)}"
+    )
+    refutations = m.get("refutations") or {}
+    lines.append(
+        "- Refutations per standard: "
+        + (
+            ", ".join(f"{k} {v}" for k, v in sorted(refutations.items()))
+            if refutations
+            else "none"
+        )
+    )
+    return "\n".join(lines)

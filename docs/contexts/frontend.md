@@ -314,6 +314,16 @@ UI rules and the contrast test above:
   for an error that stops the task); the toasts sit in a polite live region
   that is always in the page; the support assistant's conversation is a
   `log`; the Live view's connection word is a status.
+- **Route changes** (SC 2.4.3, 4.1.3; issue #858): `shell/RouteAnnouncer.tsx`,
+  mounted once by `AppLayout` beside the frame, does what a page load would.
+  When the path changes it moves focus to the new page's `<h1>` in `<main>`
+  (`tabindex="-1"` only while it holds focus), or to `<main>` when no heading
+  comes within a second, and says "Navigated to …" in a polite live region
+  that is always in the page. Not on the first load or its redirects (before
+  the person pressed or clicked anything), not when only the query or the
+  hash changes (a filter, a hash link, the skip link), and not away from a
+  tab (the sprint's tabs keep focus, as the Tabs pattern does) or a field the
+  new page focused.
 - **Timing** (SC 2.2.1): a toast waits while pointed at or focused, and an
   error toast stays until dismissed.
 - **Focus** (SC 2.4.7, 2.4.11): every control shows the focus ring (a field
