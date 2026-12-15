@@ -12,7 +12,7 @@ that machine's files.  The backend reaches it over NATS:
 - workspace.status:       which machine this is, the protocol version it speaks; workspace.heartbeat: published every <=25 s (daemon_status.py)
 - workspace.browse / inspect: the folder picker, and a project folder's git remote/branch and file snapshot (host_folders.py)
 - workspace.hash:         sha256 of named files as they are on disk (file_hash.py); workspace.undo: undo a delivery (delivery_snapshot.py)
-- workspace.list / read / search / find / map, workspace.edit / edit.finish: the Developer's tools (workspace_read.py, repo_map.py, workspace_edit.py); workspace.signatures: named Python definitions' signatures for the Verifier (signatures.py); workspace.related / graph: the files around a task's seeds, and each changed file's parse for the stored graph (code_graph.py); workspace.console.prepare / collect: a console producer's worktree, then what it changed (console_run.py)
+- workspace.list / read / search / find / map, workspace.edit / edit.finish: the Developer's tools (workspace_read.py, repo_map.py, workspace_edit.py); workspace.signatures: named Python definitions' signatures for the Verifier (signatures.py); workspace.related / graph: the files around a task's seeds, and each changed file's parse for the stored graph (code_graph.py); workspace.console.prepare / collect: a console producer's worktree, then what it changed (console_run.py); workspace.git.prepare: the task's worktree for the Developer's tools (console_run.py)
 - workspace.git.publish / merge / diff / base_status / sync_base: push a branch and open its request (gh, glab), merge it locally (local_merge.py), read what it brings (git_diff.py), the base against its remote (git_base.py), or the local base fast-forwarded to it (git_sync.py)
 - workspace.git.reviews:  the comments people left on that request (platform_reviews.py)
 - workspace.git.read_at:  files at the default branch's head commit, never the checkout's: a company's standards and guards (git_read_at.py); workspace.self_host.checkout: the self-hosting snapshot under this machine's root (self_host_checkout.py); workspace.self_host.git / land / push: land and mirror that source (self_host_git.py)
@@ -59,7 +59,7 @@ import nats_scope
 import run_logs
 import git_diff, local_merge, platform_reviews, sprint_integration  # noqa: E401 - one line: this file may only shrink.
 import shell_exec
-import code_graph, console_run, delivery_snapshot, repo_map, sandbox_cache, signatures, stack_image, workspace_edit, workspace_move, workspace_read  # noqa: E401 - one line: this file may only shrink.
+import code_graph, console_run, delivery_snapshot, repo_map, sandbox_cache, signatures, stack_image, workspace_edit, workspace_move, workspace_read, workspace_tree  # noqa: E401 - one line: this file may only shrink.
 from shell_exec import COMMAND_TIMEOUT_SECONDS, execute_shell_command  # noqa: F401 - re-exported
 _build_shell_command = shell_exec.build_shell_command  # Old private name; the logic is in shell_exec.
 from nats.errors import TimeoutError as NATSTimeoutError
@@ -112,7 +112,8 @@ def write_files(workspace_path: str, files: list) -> Dict[str, Any]:
     Write *files* (``path`` with ``content``, or ``edits``: ``file_edits.py``) under the workspace.
 
     One report per file: ``status`` (``written``, ``deleted`` for a ``delete``
-    entry, ``rejected_delete``, ``skipped_protected``,
+    entry, ``rejected_delete``, ``deleted_folder`` or ``rejected_delete_folder``
+    for a ``delete_folder`` entry, taken last, ``skipped_protected``,
     ``rejected``, ``rejected_edit`` or ``rejected_syntax`` with ``error``) and,
     when written, ``bytes`` and the ``sha256`` read back from disk: an observation.
     """
@@ -124,7 +125,7 @@ def write_files(workspace_path: str, files: list) -> Dict[str, Any]:
         logger.warning("Workspace %s is not a folder on this machine", workspace_path)
         return [{"path": file_info.get("path", ""), "status": "workspace_missing"} for file_info in files]
     workspace_root = workspace_root.resolve()
-    for file_info in files:
+    for file_info in workspace_tree.in_order(files):
         requested = file_info.get("path", "")
         target_path = _resolve_target_path(workspace_path, requested)
         overwrite_existing = bool(file_info.get("overwrite_existing") or file_info.get("safe_replace"))
@@ -134,6 +135,9 @@ def write_files(workspace_path: str, files: list) -> Dict[str, Any]:
             logger.warning("Rejected unsafe file path: %s", requested)
             continue
 
+        if file_info.get("delete_folder") is True:  # workspace_tree.py: an emptied folder.
+            results.append(workspace_tree.deliver_delete_folder(workspace_root, target_path, requested))
+            continue
         if file_info.get("delete") is True:  # workspace_move.py: an emptied file.
             if _is_protected_existing_doc(workspace_root, target_path):
                 results.append({"path": requested, "status": "skipped_protected", "absolute_path": str(target_path)})

@@ -32,6 +32,7 @@
         "workspace.git.integrate",
         "workspace.git.merge",
         "workspace.git.overlap",
+        "workspace.git.prepare",
         "workspace.git.publish",
         "workspace.git.read_at",
         "workspace.git.resolve",
@@ -69,7 +70,9 @@
         ],
         "workspace.edit": [
           "delete",
-          "move"
+          "move",
+          "rename",
+          "delete_folder"
         ],
         "workspace.execute": [
           "full_log",
@@ -80,7 +83,8 @@
         ],
         "workspace.generate": [
           "forge_policy",
-          "delete"
+          "delete",
+          "delete_folder"
         ],
         "workspace.git.base_status": [
           "forge_policy"
@@ -94,6 +98,9 @@
           "forge_policy"
         ],
         "workspace.git.merge": [
+          "forge_policy"
+        ],
+        "workspace.git.prepare": [
           "forge_policy"
         ],
         "workspace.git.publish": [

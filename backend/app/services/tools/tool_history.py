@@ -17,7 +17,8 @@ of its lines (issue #766): an audit of 1063 reads found 16% re-reading the
 very window that had been summarized, so an old read stays whole while all
 the tool results together fit ``TOOL_HISTORY_MAX_CHARS``. Every other old
 result is summarized first, and so is a read a later call made stale (an
-edit, move or delete of that file) or repeated (a later read of the same
+edit, move, delete or rename of that file, or the deletion of a folder
+holding it) or repeated (a later read of the same
 file covering its lines). Past the budget the oldest reads are summarized,
 each line naming the path and lines and the call that shows them again.
 Whole reads also keep the history's prefix stable for a provider's prompt
@@ -31,8 +32,10 @@ from __future__ import annotations
 
 from typing import Any
 
-# The workspace tools that change a file, so an earlier read of it is stale.
-CHANGES = ("edit", "move", "delete")
+# The workspace tools that change a file, so an earlier read of it is stale;
+# a folder's deletion makes every read under it stale.
+CHANGES = ("edit", "move", "delete", "rename")
+FOLDER_CHANGE = "delete_folder"
 PREFIX = (
     "[Earlier result, summarized to save space; call the tool again for all of it] "
 )
@@ -137,6 +140,11 @@ def _not_latest(results: list[tuple[int, int, dict[str, Any]]]) -> dict[int, str
             tool = later.get("tool")
             if tool in CHANGES and path in (_path(later), _path(later, "to_path")):
                 notes[index] = " (the file changed after this read)"
+                break
+            if tool == FOLDER_CHANGE and path.startswith(
+                _path(later).rstrip("/") + "/"
+            ):
+                notes[index] = " (its folder was deleted after this read)"
                 break
             if tool == "read" and _path(later) == path and _covers(later, read):
                 notes[index] = " (a later read shows these lines)"
