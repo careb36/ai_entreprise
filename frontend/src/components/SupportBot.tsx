@@ -5,6 +5,7 @@ import { useAuthStore } from '../store/useAuthStore'
 import { Bot, Bug, LifeBuoy, Send, X, Loader2, Ticket, ChevronRight, RefreshCw, CheckCircle2, Clock, Circle, UserRound } from 'lucide-react'
 import { TICKET_STATUS_LOOK, TicketStatusBadge } from './ui'
 import { STORAGE_KEY_EMAIL } from '../lib/constants'
+import { scrollBehavior } from '../lib/motion'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -74,7 +75,7 @@ export const SupportBot: React.FC = () => {
   }, [t])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() })
   }, [messages, isSending])
 
   // ── Chat ──────────────────────────────────────────────────────────────────
@@ -263,7 +264,8 @@ export const SupportBot: React.FC = () => {
 
           {/* ── CHAT ──────────────────────────────────────────────────── */}
           {view === 'chat' && (<>
-            <div className="flex h-56 flex-col gap-2 overflow-y-auto bg-surface-950/60 p-3">
+            {/* A log: each new message is read out as it arrives (WCAG 2.2 SC 4.1.3). */}
+            <div role="log" aria-label={t('support.conversation')} className="flex h-56 flex-col gap-2 overflow-y-auto bg-surface-950/60 p-3">
               {messages.map(m => (
                 <div key={m.id}
                   className={`max-w-[90%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm leading-snug ${

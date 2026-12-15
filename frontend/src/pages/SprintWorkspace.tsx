@@ -248,6 +248,8 @@ export const SprintWorkspace: React.FC = () => {
           <AnalyticsDashboard sprintId={sprintId} />
         ) : (
           <div className="space-y-4">
+            {/* The panels below are h3: this names their level under the sprint's h1 (WCAG 2.2 SC 1.3.1). */}
+            <h2 className="sr-only">{t(TAB_LABELS.overview.key, { defaultValue: TAB_LABELS.overview.defaultValue })}</h2>
             <SprintOverview sprintId={sprintId} />
             <SprintEventLog sprintId={sprintId} />
             <SprintProgress sprintId={sprintId} live={board.sprint.status === 'active'}
