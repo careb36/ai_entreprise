@@ -5684,6 +5684,7 @@
     "unmeasured": "not measured"
   },
   "shell": {
+    "routeAnnouncement": "Navigated to {{page}}",
     "search": "Search or jump to…",
     "searchShortcut": "Ctrl K",
     "collapseSidebar": "Collapse sidebar",

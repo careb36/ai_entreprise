@@ -303,7 +303,7 @@ describe('app shell', () => {
       expect(toggle).toHaveFocus()
     })
 
-    it('closes on a link to the current page too, giving focus back to the menu button', async () => {
+    it('closes on a link to the current page too, giving focus back to the menu button; another page takes focus itself', async () => {
       authenticate()
       window.history.replaceState(null, '', '/evidence')
       render(<App />)
@@ -315,7 +315,8 @@ describe('app shell', () => {
       fireEvent.click(toggle)
       fireEvent.click(within(mainNav()).getByRole('link', { name: 'Review' }))
       await waitFor(() => expect(window.location.pathname).toBe('/governance'))
-      await waitFor(() => expect(toggle).toHaveFocus())
+      // The route announcer (issue #858) moves focus into the new page.
+      await waitFor(() => expect(screen.getByRole('main')).toContainElement(document.activeElement as HTMLElement))
     })
 
     it('keeps Tab inside the open drawer and makes the page behind it inert', async () => {
