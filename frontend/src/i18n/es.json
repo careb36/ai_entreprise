@@ -5972,5 +5972,84 @@
     "followingSystem": "Tu sistema pide el modo {{theme}}, así que la página está en modo {{theme}}.",
     "saved": "Guardado para ti en este navegador.",
     "notStored": "Este navegador no guardó la elección: dura hasta que cierres la página."
+  },
+  "workflow": {
+    "title": "Flujo de trabajo",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "loading": "Cargando el flujo de trabajo",
+    "loadError": "No se pudo cargar el flujo de trabajo: {{message}}",
+    "version": "versión {{version}}",
+    "builtin": "Predefinido",
+    "sha": "sha256 {{sha}}…",
+    "resolvedDefault": "No hay ningún flujo configurado, así que esta tarea sigue el predefinido: el ciclo tal como funciona hoy.",
+    "resolvedKind": "No hay ningún flujo configurado, así que esta tarea sigue el predefinido para las tareas {{kind}}: el ciclo tal como funciona hoy.",
+    "noReview": "Ningún revisor lee este trabajo: se cierra con evidencia verificada y la guarda.",
+    "attempt": "Intento",
+    "notStarted": "sin empezar",
+    "rework": "Retrabajo",
+    "reviewFailures": "Revisiones inservibles",
+    "usedOf": "{{used}} de {{limit}}",
+    "reworkSource": {
+      "company": "(el límite de la empresa, un solo presupuesto para todas las causas)",
+      "deployment": "(el límite de la instalación, un solo presupuesto para todas las causas)"
+    },
+    "stepsLabel": "Pasos de este flujo, en el orden en que se ejecutan",
+    "produces": "Lo que produce este paso",
+    "nature": {
+      "claim": "afirmación",
+      "observation": "observación",
+      "decision": "decisión",
+      "record": "registro"
+    },
+    "locked": "Obligatorio",
+    "by": "por {{actor}}",
+    "verdict": "Veredicto: {{verdict}}",
+    "tests": "Pruebas: {{outcome}}",
+    "run": "ejecución {{id}}",
+    "verification": "verificación {{id}}",
+    "events": "eventos {{ids}}",
+    "type": {
+      "produce": "Producir",
+      "run_tests": "Ejecutar las pruebas",
+      "verify": "Verificar",
+      "review": "Revisar",
+      "approve": "Aceptar",
+      "integrate": "Integrar",
+      "publish": "Publicar",
+      "notify": "Notificar"
+    },
+    "state": {
+      "pending": "Sin alcanzar",
+      "running": "En curso",
+      "done": "Hecho",
+      "sent_back": "Devuelto",
+      "blocked": "Bloqueado",
+      "waiting": "Espera a una persona",
+      "not_needed": "No hace falta",
+      "not_projected": "Aún no se muestra"
+    },
+    "guard": "Guarda final",
+    "guardRule": "Solo cierra una tarea con una ejecución verificada, y pide a una persona siempre que el nivel de riesgo, el nivel de autonomía u otra retención lo indiquen.",
+    "guardState": {
+      "closed": "Cerrada",
+      "closing": "Se cierra ahora",
+      "waiting": "Espera a los pasos anteriores",
+      "needs_person": "Una persona debe aceptar",
+      "refused": "Se niega a cerrar",
+      "discarded": "Descartada"
+    },
+    "reason": {
+      "no_verification": "No hay ninguna verificación registrada de esta entrega.",
+      "not_verified": "La última verificación no es «verified».",
+      "review_pending": "La revisión aún no dio su veredicto.",
+      "review_needs_work": "La revisión devolvió el trabajo.",
+      "person_must_accept": "Una persona debe aceptar la entrega.",
+      "steps_pending": "Los pasos anteriores aún no entregaron."
+    },
+    "closedBy": "Cerrada por {{actor}}",
+    "holdCheck": "Cuando la revisión apruebe, una persona deberá aceptar, según la comprobación de retención de la etapa de revisión:",
+    "holdRecorded": "Por qué una persona debe aceptar, según lo registrado:",
+    "holdUnavailable": "No se pudo leer la comprobación de retención, así que no se sabe si una persona debe aceptar."
   }
 }

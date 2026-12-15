@@ -1,0 +1,144 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TaskWorkflow } from './TaskWorkflow'
+import { queryClient } from '../lib/queryClient'
+import type { TaskWorkflow as Projection, WorkflowStep } from '../services/workflows'
+
+function response(status: number, body: unknown = {}) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
+}
+
+function step(key: string, type: string, extra: Partial<WorkflowStep> = {}): WorkflowStep {
+  return {
+    key, type, after: [], config: {}, ready_set: 0, actor: 'role', may_decide: 'nothing', locked: false,
+    produces: [], state: 'pending', event_ids: [], run_ids: [], verification_ids: [], ...extra,
+  }
+}
+
+function projection(extra: Partial<Projection> = {}): Projection {
+  return {
+    task_id: 12,
+    status: 'in_review',
+    source: 'builtin',
+    resolved_from: 'builtin_default',
+    binding: { point: 'todo', column: null, kind: null },
+    definition: { name: 'fabrique.default', version: 1, lifecycle: 'work', steps: [] },
+    definition_sha256: 'e8ec539dd4c1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    validation: { valid: true, refusals: [], notes: [] },
+    delivery_tests: true,
+    pinned: null,
+    record_source: 'events',
+    attempt: { number: 1, open: true },
+    limits: { rework: 3, rework_source: 'deployment', rework_counting: 'shared', review_failures: 3, ceiling: 5 },
+    used: { reworks: 1, review_failures: 0 },
+    has_review: true,
+    steps: [
+      step('produce', 'produce', {
+        state: 'done', event_ids: [5, 7], run_ids: [40],
+        produces: [{ item: 'files', nature: 'claim' }, { item: 'tool_calls', nature: 'observation' }],
+      }),
+      step('verify', 'verify', { state: 'done', locked: true, verdict: 'verified', verification_ids: [9], run_ids: [40] }),
+      step('qa', 'review', { state: 'running', reviewer: 'QA' }),
+    ],
+    guard: {
+      state: 'waiting', decision: 'wait', reasons: ['review_pending'], verdict: 'verified',
+      hold_reasons: ['autonomy level 1: every approved task waits for a person'], hold_source: 'hold_check',
+    },
+    ...extra,
+  }
+}
+
+function renderPanel() {
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter><TaskWorkflow taskId={12} /></MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('TaskWorkflow', () => {
+  beforeEach(() => queryClient.clear())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    queryClient.clear()
+  })
+
+  it('reads nothing until opened, then shows the built-in, its steps and the guard', async () => {
+    const fetch = vi.fn(async (_url: string) => response(200, projection()))
+    vi.stubGlobal('fetch', fetch)
+    renderPanel()
+    expect(fetch).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+
+    expect(await screen.findByText('fabrique.default')).toBeInTheDocument()
+    expect(String(fetch.mock.calls[0]?.[0])).toContain('/v1/tasks/12/workflow')
+    expect(screen.getByText('Built-in')).toBeInTheDocument()
+    expect(screen.getByText(/the loop as it runs today/)).toBeInTheDocument()
+    expect(screen.getByText('sha256 e8ec539dd4c1…')).toBeInTheDocument()
+
+    const steps = screen.getByRole('list', { name: 'Steps of this workflow, in the order they run' })
+    expect(within(steps).getByText('Produce')).toBeInTheDocument()
+    expect(within(steps).getAllByRole('link', { name: 'run 40' })[0]).toHaveAttribute('href', '/evidence/40')
+    expect(within(steps).getByText('verification 9')).toBeInTheDocument()
+    expect(within(steps).getByText('events #5, #7')).toBeInTheDocument()
+    expect(within(steps).getByText('Verdict: verified')).toBeInTheDocument()
+    expect(within(steps).getByText('by QA')).toBeInTheDocument()
+    expect(within(steps).getByText('In progress')).toBeInTheDocument()
+    // verify and the guard are locked rows.
+    expect(within(steps).getAllByText('Required')).toHaveLength(2)
+
+    // The guard's reason and the hold check's own words.
+    expect(within(steps).getByText('Terminal guard')).toBeInTheDocument()
+    expect(within(steps).getByText('Waits for the steps before it')).toBeInTheDocument()
+    expect(within(steps).getByText('The review has not given its verdict yet.')).toBeInTheDocument()
+    expect(within(steps).getByText(/as the review stage's hold check says/)).toBeInTheDocument()
+    expect(within(steps).getByText('autonomy level 1: every approved task waits for a person')).toBeInTheDocument()
+
+    // The budgets the loop applies, with what the task used.
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    expect(screen.getByText(/the deployment's limit/)).toBeInTheDocument()
+  })
+
+  it('keeps claims apart from observations in what a step produces', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, projection())))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    const produced = (await screen.findAllByRole('list', { name: 'What this step produces' }))[0]
+    const files = within(produced).getByText('files').closest('li')
+    const calls = within(produced).getByText('tool_calls').closest('li')
+    expect(files).toHaveClass('border-dashed')
+    expect(files).toHaveTextContent('(claim)')
+    expect(calls).not.toHaveClass('border-dashed')
+    expect(calls).toHaveTextContent('(observation)')
+  })
+
+  it('says when no reviewer reads the work and when a person must accept a recorded hold', async () => {
+    const body = projection({
+      has_review: false,
+      resolved_from: 'builtin_kind',
+      binding: { point: 'todo', column: null, kind: 'acceptance_tests' },
+      guard: {
+        state: 'needs_person', decision: 'person', reasons: ['person_must_accept'],
+        hold_reasons: ['High-risk delivery approved by QA (auth: src/auth.py).'], hold_source: 'recorded',
+      },
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, body)))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/No reviewer reads this work/)).toBeInTheDocument()
+    expect(screen.getByText(/built-in for acceptance_tests tasks/)).toBeInTheDocument()
+    expect(screen.getByText('A person must accept')).toBeInTheDocument()
+    expect(screen.getByText('Why a person must accept, as recorded:')).toBeInTheDocument()
+    expect(screen.getByText('High-risk delivery approved by QA (auth: src/auth.py).')).toBeInTheDocument()
+  })
+
+  it('shows a load error with a retry', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(404, { detail: 'Task not found' })))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/Could not load the workflow/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument()
+  })
+})
