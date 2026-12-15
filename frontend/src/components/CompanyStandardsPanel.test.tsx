@@ -84,6 +84,32 @@ describe('the company standards on the Procedures page', () => {
     await waitFor(() => expect(activate).toHaveBeenCalledWith(4, 3, undefined))
   })
 
+  it('shows the numbers that never flag a version: rework, claimed not verified, refutations per standard', async () => {
+    vi.spyOn(api, 'getCompanyStandards').mockResolvedValue({
+      ...STATE,
+      in_force: {
+        ...IN_FORCE,
+        result: null,
+        measurement: {
+          ...IN_FORCE.measurement!,
+          refutations: { 'ACME-SIZE-1': 3, 'ACME-SEC-1': 1 },
+          pinned: { sprints: 2, tasks: 10, blocked_rate: 0.1, rework_per_task: 1.5, claim_gap_rate: 0.2 },
+        },
+      },
+    })
+    wrap('Viewer')
+
+    expect(await screen.findByText(/never a reason to flag/)).toBeInTheDocument()
+    expect(screen.getByText(/1.5 rework requests per pinned task/)).toBeInTheDocument()
+    expect(screen.getByText(/20% of the pinned tasks claimed delivered and not verified/)).toBeInTheDocument()
+    expect(screen.getByText(/ACME-SEC-1 1, ACME-SIZE-1 3/)).toBeInTheDocument()
+  })
+
+  it('says when no standard refuted a delivery', async () => {
+    wrap('Viewer')
+    expect(await screen.findByText(/no standard refuted a delivery/)).toBeInTheDocument()
+  })
+
   it("labels the agent's reason as a claim and blocks a draft with refusals", async () => {
     wrap('Owner')
 

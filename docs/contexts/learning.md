@@ -55,7 +55,12 @@ protected module. Rework never flags it; a version that only removes or
 loosens standards is the Owner's decision. A flag prepares the revert as a
 draft (`platform/company_standards_proposals`); only an Owner activates it.
 The board's numbers also carry standard findings per delivery
-(`tasks/standard_findings`), recorded and never a reason to revert.
+(`tasks/standard_findings`), recorded and never a reason to revert. Beside
+the two triggers the measurement records rework per pinned task, the share
+of pinned tasks claimed delivered and not verified
+(`tasks/progress_snapshot.claim_gap` with the pinned task ids) and each
+standard's refutations; `retrospective_section` writes them, labelled as
+information that never flags, for the ScrumMaster's request at the close.
 
 ### The retrospective and triage
 
