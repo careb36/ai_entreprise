@@ -12,8 +12,9 @@
 #   - a change under frontend/: `npm run test:changed`, eslint on the changed
 #     files of frontend/src and `npx tsc --noEmit`;
 #   - a change to .github/workflows/: actionlint, when it is installed;
-#   - always, being fast: the two dependency rules, the file-size ratchet and
-#     the changelog fragments (scripts/check_changelog.py).
+#   - always, being fast: the two dependency rules, the file-size ratchet,
+#     the changelog fragments (scripts/check_changelog.py) and the container
+#     hardening rules (scripts/check_containers.py).
 # full runs the whole backend suite in parallel, ruff on app and tests, the
 # LLM proxy's tests, the whole frontend (tsc, lint, test:run, build),
 # actionlint and the rule checks.
@@ -191,6 +192,7 @@ rule_checks() {
   run_step "file sizes" python3 -I scripts/check_file_sizes.py
   run_step "configuration in one place" python3 -I scripts/check_config.py
   run_step "changelog fragments" python3 -I scripts/check_changelog.py
+  run_step "container hardening" python3 -I scripts/check_containers.py
 }
 
 actionlint_step() {

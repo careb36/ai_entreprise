@@ -251,10 +251,39 @@ block privileged pods and unknown registries.
 
 ### 6.3 Where the code stands
 
-Not met yet (#842). The Dockerfiles use base images by tag and run as root.
-`deployment/k8s/backend.yaml` uses `:latest`, no `securityContext` and no
-NetworkPolicy. The sandbox containers that run agent code do drop every
-capability (§8.3).
+Checked by `scripts/check_containers.py`, which `scripts/check.sh` runs
+(issue #842; CIS Docker Benchmark 4.1, NIST SP 800-190 §4.1 and §4.4, the
+Pod Security Standards' `restricted` profile, NSA/CISA Kubernetes Hardening
+Guidance).
+
+- **Images.** The five service Dockerfiles name their base image by tag and
+  digest, which Dependabot's `docker` ecosystem keeps current, and end on a
+  fixed numeric non-root user: UID 10001 (`fabrique`) for the backend,
+  janitor, LLM proxy and daemon, the base image's `node` (UID 1000) for the
+  frontend. Code and model files stay root-owned and read-only to that user;
+  the backend writes only `/app/.factory` (the audit log's file copy) and its
+  home. The browser sandbox image runs as `node` and the daemon runs it with
+  the person's own UID (§8.3).
+- **Kubernetes** (`deployment/k8s/`). The backend image by version tag (pin
+  the digest of the release you verified, `docs/OPERATIONS.md`, Releasing);
+  a pod that passes `restricted`: `runAsNonRoot`, UID 10001, the
+  `RuntimeDefault` seccomp profile, a read-only root filesystem with
+  `emptyDir` for `/tmp`, `/app/.factory` and the home folder, no privilege
+  escalation, every capability dropped, resource limits; its own
+  ServiceAccount with no token mounted; and a default-deny NetworkPolicy
+  (`network-policy.yaml`) that lets the backend receive on 8000 and reach DNS
+  and the ports of its services. The pre-QA sandbox Job sets the same
+  context in `k8s/sandbox/sandbox-job.yaml` and in
+  `services/workspace/sandbox_manager.py`.
+- **Still open.** The namespace's `pod-security.kubernetes.io/enforce:
+  restricted` label and an admission policy that blocks unknown registries
+  are the operator's (§6.2); there are no manifests yet for the proxy,
+  frontend, janitor, NATS or the databases; the pre-QA sandbox image
+  (`lafabrique/preqa-sandbox:latest`) is not built or published by this
+  repository, so it has no version to pin, and keeps a writable root; the
+  opt-in `docker-daemon` compose service runs the stock Python image as root;
+  the third-party images of `docker-compose.yml` (Jaeger `:latest`, NATS,
+  Postgres, Neo4j) are by tag.
 
 ## 7. Data Privacy and Database Security
 

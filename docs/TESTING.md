@@ -17,7 +17,8 @@ scripts/land.sh <branch> # merge with main, run `full` on the merge, fast-forwar
   Python files, `npm run test:changed`, eslint and `tsc` for frontend changes,
   actionlint for workflow changes, and always the rule checks
   (`check_architecture.py`, `check_frontend_architecture.py`,
-  `check_file_sizes.py`, `check_config.py`, `check_changelog.py`).
+  `check_file_sizes.py`, `check_config.py`, `check_changelog.py`,
+  `check_containers.py`).
 - **`full`** runs the whole backend suite in parallel, ruff, the LLM proxy's
   tests, the whole frontend (`tsc`, lint, tests, build), actionlint and the rule
   checks.
