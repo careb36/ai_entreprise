@@ -75,6 +75,7 @@ from routers.run_logs import router as run_logs_router
 from routers.run_secrets import router as run_secrets_router
 from routers.run_window import router as run_window_router
 from routers.scim import router as scim_router
+from routers.scim_groups import router as scim_groups_router
 from routers.security_tests import router as security_tests_router
 from routers.sod import router as sod_router
 from routers.specifications import router as specifications_router
@@ -197,6 +198,7 @@ app.include_router(sso_groups_router)
 app.include_router(sso_link_router)
 app.include_router(sso_scim_router)
 app.include_router(scim_router)
+app.include_router(scim_groups_router)
 app.include_router(console_producers_router)
 app.include_router(enterprise_router)
 app.include_router(enterprise_analytics_router)
