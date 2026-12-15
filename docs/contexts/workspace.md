@@ -198,7 +198,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   text for `workspace.read` with `extract: "text"`, standard library only, no
   DTD accepted; PDF refused for now; PROTOCOL.md §5.8), `workspace_edit.py`,
   `workspace_move.py` (move lines, delete an emptied file; a delivery's
-  `delete` entry, committed and undone like a write; PROTOCOL.md §5.1.4), `repo_map.py`,
+  `delete` entry, committed and undone like a write; PROTOCOL.md §5.1.4),
+  `workspace_tree.py` (rename a whole file, the same bytes read back before
+  the original goes and never over an existing file; delete a folder holding
+  nothing but what the session created, never following a symlink; a
+  delivery's `delete_folder` entry, taken last, removed only while empty and
+  made again by an undo; PROTOCOL.md §5.1.6, issue #832), `repo_map.py`,
   `code_graph.py`, `code_lookup.py` (definition and references lookups on
   `workspace.related`, PROTOCOL.md §5.7), `project_facts.py` and
   `manifest_deps.py` (the API surface, the configuration variables and the
@@ -209,7 +214,8 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   [tools](tools.md)); `console_run.py`
   (see [producers](producers.md); with `private_git: false` it prepares the
   task's worktree for the Developer's tools, keeping git's pointer,
-  PROTOCOL.md §5.1.5).
+  PROTOCOL.md §5.1.5; `workspace.git.prepare` does the same on a subject of
+  its own and never makes a private repository, PROTOCOL.md §5.1.7).
 
 ## See also
 

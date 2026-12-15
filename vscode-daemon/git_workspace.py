@@ -284,7 +284,7 @@ def deliver(
             )
             commit = _out(["rev-parse", "HEAD"], worktree)
     return {
-        "ok": all(r.get("status") in ("written", "deleted") for r in results),
+        "ok": all(r.get("status") in ("written", "deleted", "deleted_folder") for r in results),
         "workspace_root": str(worktree),
         "files": results,
         "git": {

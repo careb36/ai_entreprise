@@ -48,6 +48,7 @@ from services.platform import (
     api_tokens,
     locks,
     scim_directory,
+    scim_group_sync,
     sessions,
     sso_domains,
     sso_flow,
@@ -246,6 +247,7 @@ def deactivate(
         row.deactivated_at = _now()
     if delete:
         row.deleted_at = _now()
+        result["groups_left"] = scim_group_sync.forget_user(session, conn, user.id)
     session.add(row)
     _bump(session, row, expected)
     action = "scim_user_deleted" if delete else "scim_user_deactivated"
@@ -383,7 +385,16 @@ def apply(
     elif give_back:
         role = _join(session, conn, user)
         row.deactivated_at = None
-        events.append(("scim_user_reactivated", {"human_role": role}))
+        # The teams the deactivation dropped come back only through the
+        # mapping of the groups the provider still says (issue #717, Groups).
+        groups = scim_group_sync.apply_people(
+            session,
+            conn,
+            [user.id],
+            by=f"scim-token:{token.id}",
+            details={"scim_id": row.scim_id, "request": observed},
+        )
+        events.append(("scim_user_reactivated", {"human_role": role, **groups}))
     if not events:
         session.rollback()
         return
