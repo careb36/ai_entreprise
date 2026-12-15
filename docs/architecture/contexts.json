@@ -1062,6 +1062,9 @@
       "test_local_merge.py": [
         "release"
       ],
+      "test_login_signals.py": [
+        "platform"
+      ],
       "test_manager_agent.py": [
         "management"
       ],
