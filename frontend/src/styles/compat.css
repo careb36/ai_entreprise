@@ -1,0 +1,133 @@
+/*
+ * What Tailwind CSS 4 draws differently from Tailwind 3, drawn as Tailwind 3
+ * did (issue #843), so the move changed no page: each rule names the change of
+ * Tailwind's upgrade guide (https://tailwindcss.com/docs/upgrade-guide) or of
+ * its preflight that it undoes. `index.css` imports it after Tailwind, so its
+ * base rules follow the preflight's.
+ */
+
+/* `space-y-*` as Tailwind 3 drew it: a top margin on every child but the
+   first, over the child's own vertical margins, and the first child left with
+   its own. Tailwind 4 puts the margin under every child but the last, at zero
+   specificity ("Space-between selector"), so a margin of the child's own class
+   (`.page-header`'s mb-5) changed the gap. The first child's margins revert to
+   the layers below (`revert-layer`) at a specificity above Tailwind 4's rule
+   and below any utility on the child. */
+@utility space-y-* {
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * --value(number));
+    margin-top: --value([length]);
+    margin-bottom: 0;
+  }
+  :where(& > :first-child):not(tw-none) {
+    margin-top: revert-layer;
+    margin-bottom: revert-layer;
+  }
+}
+@utility space-y-px {
+  & > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1px;
+    margin-bottom: 0;
+  }
+  :where(& > :first-child):not(tw-none) {
+    margin-top: revert-layer;
+    margin-bottom: revert-layer;
+  }
+}
+
+/* `divide-y`, `divide-x` and their colours, which Tailwind 4 changed the
+   same way: the line on top of (before) every row but the first, so the row
+   a line belongs to, and its hover background, stay the same. */
+@utility divide-y {
+  & > :not([hidden]) ~ :not([hidden]) {
+    border-top-width: 1px;
+    border-bottom-width: 0;
+  }
+  :where(& > :first-child):not(tw-none) {
+    border-top-width: revert-layer;
+    border-bottom-width: revert-layer;
+  }
+}
+@utility divide-x {
+  & > :not([hidden]) ~ :not([hidden]) {
+    border-left-width: 1px;
+    border-right-width: 0;
+  }
+  :where(& > :first-child):not(tw-none) {
+    border-left-width: revert-layer;
+    border-right-width: revert-layer;
+  }
+}
+@utility divide-* {
+  & > :not([hidden]) ~ :not([hidden]) {
+    border-color: --value(--color-*);
+    border-color: color-mix(in oklab, --value(--color-*) calc(--modifier(integer) * 1%), transparent);
+  }
+  :where(& > :first-child):not(tw-none) {
+    border-color: revert-layer;
+  }
+}
+
+@layer base {
+  /* A border with no colour of its own takes the decorative border
+     ("Default border color"; Tailwind 4 uses currentColor). */
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: var(--color-border);
+  }
+  /* A placeholder is fg-subtle, the faintest text that still clears WCAG 2.2
+     AA 1.4.3 ("New default placeholder color": Tailwind 3 drew a fixed
+     grey, Tailwind 4 the text colour at half opacity). */
+  input::placeholder, textarea::placeholder {
+    color: var(--color-fg-subtle);
+  }
+  /* A button shows the pointer ("Buttons use the default cursor"). */
+  button, [role='button'] {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: default;
+  }
+  /* Tailwind 4's preflight also zeroes the padding of every element, clears
+     the background and corners of every field and of the file button, and
+     evens out the date and time fields; Tailwind 3 left these to the browser.
+     A table cell's 1px comes from the table's default cellpadding, which
+     `revert` does not reach. */
+  td, th {
+    padding: 1px;
+  }
+  option {
+    padding: revert;
+  }
+  input:not([type='button'], [type='reset'], [type='submit']), select, optgroup, textarea {
+    background-color: revert;
+    border-radius: revert;
+  }
+  ::file-selector-button {
+    margin: revert;
+    padding: revert;
+    border: revert;
+    border-radius: revert;
+    background-color: revert;
+  }
+  [type='search'] {
+    -webkit-appearance: textfield;
+    outline-offset: -2px;
+  }
+  ::-webkit-date-and-time-value {
+    min-height: revert;
+    text-align: revert;
+  }
+  ::-webkit-datetime-edit,
+  ::-webkit-datetime-edit-fields-wrapper,
+  ::-webkit-datetime-edit-year-field,
+  ::-webkit-datetime-edit-month-field,
+  ::-webkit-datetime-edit-day-field,
+  ::-webkit-datetime-edit-hour-field,
+  ::-webkit-datetime-edit-minute-field,
+  ::-webkit-datetime-edit-second-field,
+  ::-webkit-datetime-edit-millisecond-field,
+  ::-webkit-datetime-edit-meridiem-field {
+    display: revert;
+    padding: revert;
+  }
+}

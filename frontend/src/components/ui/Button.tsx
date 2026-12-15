@@ -6,7 +6,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 const BASE = 'inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium '
-  + 'transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 '
+  + 'transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-hidden focus-visible:ring-2 '
   + 'focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas '
   + 'disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
 

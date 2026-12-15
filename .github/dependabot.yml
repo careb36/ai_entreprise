@@ -89,8 +89,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/react-dom"
         update-types: ["version-update:semver-major"]
-      # Tailwind 4 moves its PostCSS plugin to @tailwindcss/postcss and needs
-      # a config migration; #463 broke the build. Majors wait for that change.
+      # A Tailwind major changes its configuration and what its utilities draw
+      # (#463 broke the build; 3 to 4 was migrated by hand in #843, with the
+      # screenshots compared). Majors wait for such a change.
       - dependency-name: "tailwindcss"
         update-types: ["version-update:semver-major"]
     groups:

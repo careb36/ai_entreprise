@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
 // The packaged desktop app's build: `npm run electron:build` selects it with
 // `--mode electron` (an env var prefix such as ELECTRON=1 does not work in
@@ -22,7 +23,9 @@ export const WEB_PAGE_HEADERS: Readonly<Record<string, string>> = {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  // Tailwind CSS 4 through its Vite plugin; its configuration is in
+  // src/styles/index.css (`@theme`), not in a JavaScript file (issue #843).
+  plugins: [react(), tailwindcss()],
   // Both builds are served from a site root (the desktop app's from its
   // local server, frontend/electron/local-server.ts), so asset URLs are
   // absolute: with './' a deep link such as /evidence/1 would request
