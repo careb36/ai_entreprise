@@ -11,7 +11,11 @@ bytes as this daemon read them, and ``format``. Announced as the
 - **DOCX** with the standard library alone: the archive's ``word/document.xml``
   (at most ``MAX_PART_BYTES`` uncompressed, no DTD accepted, so no entity can
   expand), one line per paragraph, a heading style as ``#`` marks, a tab or a
-  line break kept.
+  line break kept. The DTD is refused by ``expat`` handlers that run before
+  anything is expanded, in the part's own encoding: a byte search for
+  ``<!DOCTYPE`` missed a part saved as UTF-16, whose entities then expanded
+  (the weekly Semgrep baseline's ``use-defused-xml`` finding, issue #833).
+  ``defusedxml`` does the same but is not among the daemon's dependencies.
 - **PDF** is not extracted yet: none of this daemon's dependencies reads PDF
   (``requirements.txt``: nats-py, nkeys, pynacl), and a parser written here
   would misread too many files to be worth its risk. The request is refused
@@ -28,7 +32,12 @@ import hashlib
 import io
 import re
 import zipfile
-import xml.etree.ElementTree as ET  # noqa: S405 - no DTD accepted, so no entity expands.
+# Both XML imports below are guarded: _refuse_dtd rejects every document type
+# and entity declaration before ElementTree reads the part (module docstring).
+# nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
+import xml.etree.ElementTree as ET  # noqa: S405
+# nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
+from xml.parsers import expat
 from typing import Any, Dict, List
 
 import workspace_read
@@ -39,6 +48,27 @@ MAX_PART_BYTES = 30 * 1024 * 1024
 FORMATS = {".docx": "docx", ".pdf": "pdf"}
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _HEADING = re.compile(r"^(?:heading|título|titulo|berschrift)\s*([1-6])$", re.IGNORECASE)
+
+
+def _refuse(*_args: object) -> None:
+    raise ReadError(415, "The document declares a DTD; it is not read.")
+
+
+def _refuse_dtd(xml: bytes) -> None:
+    """ReadError when the part declares a document type or an entity.
+
+    expat reads the part in the encoding it declares (UTF-8, UTF-16 or
+    another), as ElementTree will, and the handlers raise at the declaration,
+    before any entity is defined or expanded.
+    """
+    scan = expat.ParserCreate()
+    scan.StartDoctypeDeclHandler = _refuse
+    scan.EntityDeclHandler = _refuse
+    scan.ExternalEntityRefHandler = _refuse
+    try:
+        scan.Parse(xml, True)
+    except expat.ExpatError as exc:
+        raise ReadError(415, f"The document's XML does not parse: {exc}") from exc
 
 
 def _docx_lines(data: bytes) -> List[str]:
@@ -54,10 +84,9 @@ def _docx_lines(data: bytes) -> List[str]:
         raise ReadError(415, f"Not a DOCX document: {exc}") from exc
     if len(xml) > MAX_PART_BYTES:
         raise ReadError(413, "The document's text part is too large to extract.")
-    if b"<!DOCTYPE" in xml[:4096].upper() or b"<!ENTITY" in xml.upper():
-        raise ReadError(415, "The document declares a DTD; it is not read.")
+    _refuse_dtd(xml)
     try:
-        body = ET.fromstring(xml)  # noqa: S314 - no DTD, checked above.
+        body = ET.fromstring(xml)  # noqa: S314 - no DTD, refused above.
     except ET.ParseError as exc:
         raise ReadError(415, f"The document's XML does not parse: {exc}") from exc
     lines: List[str] = []
