@@ -42,7 +42,11 @@ from services.loop.worker import board_writes, record, sprint_notes
 from services.platform.glassroom import publish_glassroom
 from services.platform.orchestration_metrics import VERDICT_REFUTED
 from services.tools import registry_lookup, signature_lookup
-from services.tools.workspace_edits import deletions, with_tool_edits
+from services.tools.workspace_edits import (
+    deletions,
+    folder_deletions,
+    with_tool_edits,
+)
 from services.workspace import daemon_liveness, git_workflow, workspace_daemon
 from services.workspace.workspace_daemon import detect_test_command
 
@@ -404,8 +408,11 @@ async def _deliver_artifacts(
     payload for QA review.
     """
     targets = with_tool_edits(parse_file_manifest(deliverable), agent.get("tool_edits"))
-    # Files the edit tool emptied and deleted (docs/design/move-and-delete-files.md).
-    deleted = deletions(agent.get("tool_edits"))
+    # Files the edit tool emptied and deleted (docs/design/move-and-delete-files.md),
+    # then the folders it emptied, deepest first: the daemon takes them last.
+    deleted = deletions(agent.get("tool_edits")) + folder_deletions(
+        agent.get("tool_edits")
+    )
     # A documentation task writes documentation only, its answer's blocks too.
     targets, deleted, refused = docs_scope(targets, deleted, agent, item.get("kind"))
     review_payload = _build_review_payload(deliverable, targets)

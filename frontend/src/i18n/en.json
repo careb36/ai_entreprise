@@ -3408,6 +3408,30 @@
         "verified_elsewhere": "Another company's verified record of this domain is still published."
       }
     },
+    "scim": {
+      "title": "SCIM provisioning",
+      "intro": "Your identity provider uses SCIM 2.0 to remove people here as soon as they leave, and to push groups onto SSO-managed teams through the group mapping. Give it the endpoint and the token below. The token is shown once; issuing a new one stops the old one at once.",
+      "baseUrl": "SCIM endpoint",
+      "token": "Token",
+      "issued": "Issued {{when}} by {{who}}",
+      "none": "No token: SCIM is off for this connection.",
+      "lastUsed": "Last used",
+      "neverUsed": "Never",
+      "issue": "Issue token",
+      "rotate": "Rotate token",
+      "revoke": "Revoke token",
+      "rotateConfirm": "Issue a new token? The current one stops working at once, so the identity provider needs the new one straight away.",
+      "revokeConfirm": "Revoke the SCIM token? The identity provider can no longer remove or add anyone until a new token is issued.",
+      "newTitle": "New SCIM token",
+      "shownOnce": "Copy it now and paste it into the identity provider. It is shown only this once and is not stored in a form we can show again.",
+      "secretLabel": "Token",
+      "copy": "Copy",
+      "copied": "Copied",
+      "dismiss": "Dismiss the token",
+      "ssoRequired": "This company requires single sign-on: sign in through it to issue a SCIM token.",
+      "issueError": "The token could not be issued: {{message}}",
+      "revokeError": "The token could not be revoked: {{message}}"
+    },
     "groups": {
       "title": "Groups mapped to teams",
       "intro": "On each SSO sign-in, the groups in the ID token set the person's membership in the SSO-managed teams mapped below, and in no other team. An absent claim changes nothing; an empty list removes.",
@@ -5948,5 +5972,84 @@
     "followingSystem": "Your system asks for {{theme}}, so the page is {{theme}}.",
     "saved": "Saved for you in this browser.",
     "notStored": "This browser would not keep the choice: it lasts until the page is closed."
+  },
+  "workflow": {
+    "title": "Workflow",
+    "show": "Show",
+    "hide": "Hide",
+    "loading": "Loading the workflow",
+    "loadError": "Could not load the workflow: {{message}}",
+    "version": "version {{version}}",
+    "builtin": "Built-in",
+    "sha": "sha256 {{sha}}…",
+    "resolvedDefault": "No workflow is configured, so this task follows the built-in default: the loop as it runs today.",
+    "resolvedKind": "No workflow is configured, so this task follows the built-in for {{kind}} tasks: the loop as it runs today.",
+    "noReview": "No reviewer reads this work: it closes on verified evidence and the guard.",
+    "attempt": "Attempt",
+    "notStarted": "not started",
+    "rework": "Rework",
+    "reviewFailures": "Unusable reviews",
+    "usedOf": "{{used}} of {{limit}}",
+    "reworkSource": {
+      "company": "(the company's limit, one budget for every cause)",
+      "deployment": "(the deployment's limit, one budget for every cause)"
+    },
+    "stepsLabel": "Steps of this workflow, in the order they run",
+    "produces": "What this step produces",
+    "nature": {
+      "claim": "claim",
+      "observation": "observation",
+      "decision": "decision",
+      "record": "record"
+    },
+    "locked": "Required",
+    "by": "by {{actor}}",
+    "verdict": "Verdict: {{verdict}}",
+    "tests": "Tests: {{outcome}}",
+    "run": "run {{id}}",
+    "verification": "verification {{id}}",
+    "events": "events {{ids}}",
+    "type": {
+      "produce": "Produce",
+      "run_tests": "Run the tests",
+      "verify": "Verify",
+      "review": "Review",
+      "approve": "Accept",
+      "integrate": "Integrate",
+      "publish": "Publish",
+      "notify": "Notify"
+    },
+    "state": {
+      "pending": "Not reached",
+      "running": "In progress",
+      "done": "Done",
+      "sent_back": "Sent back",
+      "blocked": "Blocked",
+      "waiting": "Waits for a person",
+      "not_needed": "Not needed",
+      "not_projected": "Not shown yet"
+    },
+    "guard": "Terminal guard",
+    "guardRule": "Closes a task only on a verified run, and asks a person whenever the risk tier, the autonomy level or another hold says so.",
+    "guardState": {
+      "closed": "Closed",
+      "closing": "Closes now",
+      "waiting": "Waits for the steps before it",
+      "needs_person": "A person must accept",
+      "refused": "Refuses to close",
+      "discarded": "Discarded"
+    },
+    "reason": {
+      "no_verification": "No Verification of this delivery is recorded.",
+      "not_verified": "The latest Verification is not verified.",
+      "review_pending": "The review has not given its verdict yet.",
+      "review_needs_work": "The review sent the work back.",
+      "person_must_accept": "A person must accept the delivery.",
+      "steps_pending": "The steps before it have not handed over yet."
+    },
+    "closedBy": "Closed by {{actor}}",
+    "holdCheck": "When the review approves, a person must accept, as the review stage's hold check says:",
+    "holdRecorded": "Why a person must accept, as recorded:",
+    "holdUnavailable": "The hold check could not be read, so whether a person must accept is unknown."
   }
 }

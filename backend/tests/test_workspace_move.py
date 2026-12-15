@@ -283,5 +283,5 @@ def test_a_file_recreated_after_its_deletion_is_left_as_a_conflict(suite, daemon
 
 def test_an_unknown_operation_is_refused(suite, daemon):
     with pytest.raises(ReadError) as unknown:
-        _edit(daemon, suite, op="rename", path="tests/test_all.py")
+        _edit(daemon, suite, op="copy", path="tests/test_all.py")
     assert unknown.value.status == 400

@@ -61,6 +61,7 @@ SSO_DIRECTORY_SYNC = "sso-directory-sync"
 COMPANY_OWNERS = "company-owners"
 SCIM_TOKEN = "scim-token"
 SCIM_USER = "scim-user"
+SCIM_GROUP = "scim-group"
 
 _local_lock = threading.Lock()
 _local_held: set[int] = set()
