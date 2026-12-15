@@ -9,3 +9,9 @@
 #
 # Example (not active):
 #   PYSEC-0000-00000 2026-12-31 no fixed release yet; the vulnerable path is not reachable from the API
+
+# orjson (via langsmith, not imported by La Fabrique): no fixed release exists
+# yet; the latest, 3.13.0, is listed as affected (issue #851).
+PYSEC-2026-4403 2027-01-15 orjson no fixed release yet (#851); only langsmith's tracing serialiser uses it
+PYSEC-2026-4405 2027-01-15 orjson no fixed release yet (#851); only langsmith's tracing serialiser uses it
+PYSEC-2026-4406 2027-01-15 orjson no fixed release yet (#851); only langsmith's tracing serialiser uses it
