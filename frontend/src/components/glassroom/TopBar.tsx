@@ -32,7 +32,8 @@ export function TopBar({ sprintId, sprintName, scopeSize, isConnected, filters, 
           {t('glassroom.scopeValue', { size: scopeSize })}
         </span>
       )}
-      <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isConnected ? 'text-success' : 'text-danger'}`}>
+      {/* A status: a dropped or restored stream is read out (WCAG 2.2 SC 4.1.3). */}
+      <span role="status" className={`inline-flex items-center gap-1.5 text-xs font-medium ${isConnected ? 'text-success' : 'text-danger'}`}>
         <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isConnected ? 'bg-success' : 'bg-danger'}`} />
         {connection}
       </span>

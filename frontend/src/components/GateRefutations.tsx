@@ -71,7 +71,7 @@ function WeeklyColumns({ weeks }: { weeks: GateRefutationWeek[] }) {
           const height = max > 0 ? Math.max(1, Math.round((value / max) * CHART_HEIGHT)) : 1
           return (
             <path key={week.week} d={columnPath(index * (COLUMN_WIDTH + COLUMN_GAP), CHART_HEIGHT - height, CHART_HEIGHT)}
-              className={`${value > 0 ? 'fill-accent' : 'fill-surface-700'} outline-hidden hover:opacity-80 focus:opacity-80`}
+              className={`${value > 0 ? 'fill-accent' : 'fill-surface-700'} outline-hidden hover:opacity-80 focus:opacity-80 focus-visible:stroke-focus focus-visible:stroke-2`}
               tabIndex={0}>
               <title>{t('gateRefutations.weekValue', { week: week.week, count: value })}</title>
             </path>

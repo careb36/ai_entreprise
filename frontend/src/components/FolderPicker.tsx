@@ -8,6 +8,7 @@ import {
   type WorkspacePlatform,
 } from '../services/api'
 import { WorkspaceDaemonHelp } from './WorkspaceDaemonHelp'
+import { useModalDialog } from './ui/useModalDialog'
 
 interface BrowseError {
   status: number
@@ -31,10 +32,10 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
 }) {
   const { t } = useTranslation()
   const titleId = useId()
-  const dialogRef = useRef<HTMLDivElement>(null)
+  // Focus in on open, Tab kept inside, Escape closes, focus back to the opener on close.
+  const dialog = useModalDialog({ onClose })
+  const dialogRef = dialog.ref
   const requestRef = useRef(0)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
   const [listing, setListing] = useState<WorkspaceBrowseResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<BrowseError | null>(null)
@@ -62,21 +63,12 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
     return () => { requestRef.current++ }
   }, [load, initialPath])
 
-  useEffect(() => {
-    dialogRef.current?.focus()
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onCloseRef.current()
-    }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [])
-
   // Entering a folder replaces the button that had focus; keep keyboard users
   // inside the dialog instead of dropping them on <body>.
   useEffect(() => {
-    const dialog = dialogRef.current
-    if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
-  }, [listing, error])
+    const element = dialogRef.current
+    if (element && !element.contains(document.activeElement)) element.focus()
+  }, [listing, error, dialogRef])
 
   const hostPlatform = listing?.host.platform ?? platform
   const showListing = listing !== null && error === null
@@ -84,7 +76,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
   return (
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-canvas/60 p-0 sm:p-4"
       onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onKeyDown={dialog.onKeyDown}
         className="flex w-full max-w-xl max-h-[90vh] flex-col overflow-hidden rounded-t-xl sm:rounded-xl border border-surface-700 bg-surface-900 shadow-xl focus:outline-hidden">
         {/* Header */}
         <div className="flex items-start justify-between gap-2 border-b border-surface-700 px-4 py-3">

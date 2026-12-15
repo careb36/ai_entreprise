@@ -53,6 +53,23 @@
   input[type='checkbox'], input[type='radio'], input[type='range'], progress {
     accent-color: var(--color-accent-emphasis);
   }
+
+  /* Reduced motion (docs/contexts/frontend.md, Rules; WCAG 2.2 SC 2.3.3, and
+     SC 2.2.2 for what loops): when the person asks the system for less
+     motion, every animation and transition ends at once and scrolling jumps.
+     One rule for the whole app instead of a `motion-reduce:` on each spinner,
+     pulse, shimmer and fade, so a new one cannot forget it. A duration of
+     0.01ms rather than `none` still fires `animationend`/`transitionend`. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      animation-delay: 0ms !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 /* ── Component classes ─────────────────────────────────────────────────────────

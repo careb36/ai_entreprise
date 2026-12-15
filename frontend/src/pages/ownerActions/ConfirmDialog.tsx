@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, Play } from 'lucide-react'
 import type { OwnerActionPreview } from '../../services/api'
+import { useModalDialog } from '../../components/ui'
 import { SodNotice, sodOf } from './SodNotice'
 
 /**
@@ -21,8 +22,7 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
 }) {
   const { t } = useTranslation()
   const titleId = useId()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { dialogRef.current?.focus() }, [])
+  const dialog = useModalDialog({ onClose, canClose: !pending })
   const minutes = Math.ceil(preview.cost.max_seconds / 60)
   const blockers = preview.blockers ?? []
   const sod = sodOf(preview.facts?.sod)
@@ -30,8 +30,8 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-canvas/60 p-0 sm:items-center sm:p-4"
       onMouseDown={event => { if (event.target === event.currentTarget && !pending) onClose() }}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        onKeyDown={event => { if (event.key === 'Escape' && !pending) onClose() }}
+      <div ref={dialog.ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+        onKeyDown={dialog.onKeyDown}
         className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-hidden sm:rounded-xl">
         <h2 id={titleId} className="text-base font-semibold text-fg">
           {t('ownerActions.confirm.title', { name: t(`ownerActions.actions.${preview.action}.title`) })}
