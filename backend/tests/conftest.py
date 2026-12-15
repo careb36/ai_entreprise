@@ -365,10 +365,9 @@ def no_nats_namespace(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def daemon_state_in_tmp(monkeypatch, tmp_path):
-    """The daemon's delivery journal, the edit tool's originals and the
-    snapshots that undo a delivery (``vscode-daemon/delivery_journal.py``,
-    ``workspace_edit.py``, ``delivery_snapshot.py``) are written under these
-    variables; each test gets its own, never the developer's home."""
+    """The daemon's delivery journal, edit originals and undo snapshots
+    (``vscode-daemon/delivery_journal.py``, ``workspace_edit.py``,
+    ``delivery_snapshot.py``): each test gets its own, never the home's."""
     monkeypatch.setenv("FABRIQUE_DAEMON_STATE", str(tmp_path / "daemon-state"))
     monkeypatch.setenv("FABRIQUE_EDIT_STATE", str(tmp_path / "edit-state"))
     monkeypatch.setenv("FABRIQUE_SNAPSHOT_STATE", str(tmp_path / "snapshot-state"))
