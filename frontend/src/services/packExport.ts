@@ -4,7 +4,10 @@
  * pack and sends it as an attachment; `.../manifest` sends the export's signed
  * manifest, which lists the file's sha256 beside the pack's Markdown.
  * `GET /v1/documentation/exports` says which formats this deployment can
- * render (WeasyPrint needs native libraries) and why one cannot.
+ * render (WeasyPrint needs native libraries) and why one cannot. A
+ * `templateVersion` pins both the file and its manifest to one version of the
+ * company's template (`?template_version=`, `0` for none), so the manifest
+ * signs the very bytes downloaded beside it.
  */
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { api } from './api'
@@ -17,10 +20,14 @@ export interface ExportFormats {
   formats: Record<ExportFormat, { available: boolean; reason: string | null }>
 }
 
+const pinned = (templateVersion?: number) => templateVersion === undefined ? '' : `?template_version=${templateVersion}`
+
 export const packExportApi = {
   formats: () => api.get<ExportFormats>('/v1/documentation/exports'),
-  download: (packId: number, format: ExportFormat) => fetchBlob(`/v1/documentation/${packId}/export/${format}`),
-  manifest: (packId: number, format: ExportFormat) => fetchBlob(`/v1/documentation/${packId}/export/${format}/manifest`),
+  download: (packId: number, format: ExportFormat, templateVersion?: number) =>
+    fetchBlob(`/v1/documentation/${packId}/export/${format}${pinned(templateVersion)}`),
+  manifest: (packId: number, format: ExportFormat, templateVersion?: number) =>
+    fetchBlob(`/v1/documentation/${packId}/export/${format}/manifest${pinned(templateVersion)}`),
 }
 
 export function useExportFormats() {
@@ -29,7 +36,7 @@ export function useExportFormats() {
 
 export function useDownloadExport() {
   return useMutation({
-    mutationFn: ({ packId, format, manifest }: { packId: number; format: ExportFormat; manifest?: boolean }) =>
-      manifest ? packExportApi.manifest(packId, format) : packExportApi.download(packId, format),
+    mutationFn: ({ packId, format, manifest, templateVersion }: { packId: number; format: ExportFormat; manifest?: boolean; templateVersion?: number }) =>
+      manifest ? packExportApi.manifest(packId, format, templateVersion) : packExportApi.download(packId, format, templateVersion),
   })
 }

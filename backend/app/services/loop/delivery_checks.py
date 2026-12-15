@@ -82,12 +82,14 @@ async def run_delivery_tests(
     evidence: dict[str, Any],
     engine: Any = None,
     application: bool = True,
+    static_files: list[str] | None = None,
 ) -> None:
     """Install the dependencies when a manifest changed, run the project's
     tests, then (opt-in) start the application and probe it, each through the
     daemon; every result goes on *evidence*. ``application=False`` runs the
     tests alone (a sprint's integration, whose status reads only the test
-    run)."""
+    run); its *static_files*, the files the daemon saw the sprint change, are
+    what the lint and the type check judge (issue #781 point 4)."""
     ctx = Context(nats_client, sprint, evidence, engine)
     # The project's sandbox image first, on its own timeout (issue #766).
     await delivery_commands.prepare_stack_image(ctx)
@@ -99,7 +101,7 @@ async def run_delivery_tests(
     # every-delivery commands (``delivery_suites``); the root's run above.
     await delivery_suites.run(ctx, (evidence.get("test_run") or {}).get("command"))
     # The lint and the type check of the places it wrote in (issue #782).
-    await delivery_static.run(ctx)
+    await delivery_static.run(ctx, static_files)
     if application:
         await check_application(ctx)
 
