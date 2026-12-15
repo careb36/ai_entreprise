@@ -62,7 +62,7 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
       onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
       <div ref={dialog.ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         onKeyDown={dialog.onKeyDown}
-        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-none sm:rounded-xl">
+        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-hidden sm:rounded-xl">
         <h2 id={titleId} className="text-base font-semibold text-fg">{t('ownerActions.confirm.title', { name })}</h2>
         {preview.action === 'push_main' && (
           <p role="alert" className="flex items-start gap-1.5 rounded border border-warning/40 p-2 text-base font-semibold text-warning">

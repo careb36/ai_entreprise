@@ -52,7 +52,7 @@ export function TopBar({ sprintId, sprintName, scopeSize, isConnected, filters, 
           />
           {filters.searchText && (
             <button type="button" aria-label={t('glassroom.clearSearch')} onClick={() => filters.setSearchText('')}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-sm text-fg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-sm text-fg-subtle hover:text-fg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus">
               <X size={12} aria-hidden="true" />
             </button>
           )}

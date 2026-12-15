@@ -98,7 +98,7 @@ export function AppLayout() {
   // padding keeps a control that takes focus out from under that toolbar
   // (WCAG 2.2 SC 2.4.11, technique C43).
   const main = (
-    <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 scroll-pt-14 overflow-auto focus:outline-none">
+    <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 scroll-pt-14 overflow-auto focus:outline-hidden">
       <ErrorBoundary>
         <AppRoutes />
       </ErrorBoundary>

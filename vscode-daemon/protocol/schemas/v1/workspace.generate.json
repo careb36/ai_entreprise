@@ -41,6 +41,10 @@
                 "type": "string",
                 "pattern": "^[0-9a-f]{64}$",
                 "description": "The bytes the file must still hold to be removed: the daemon's own finish report."
+              },
+              "delete_folder": {
+                "type": "boolean",
+                "description": "Remove the folder, an emptied one from the edit session, after the delivery's file deletions and only while it is an empty real folder (§5.1.6)."
               }
             },
             "required": [
@@ -121,7 +125,9 @@
                   "rejected_syntax",
                   "workspace_missing",
                   "deleted",
-                  "rejected_delete"
+                  "rejected_delete",
+                  "deleted_folder",
+                  "rejected_delete_folder"
                 ]
               },
               "absolute_path": {

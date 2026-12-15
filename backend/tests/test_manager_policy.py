@@ -47,3 +47,18 @@ def test_new_rules_present_in_catalogue():
     ):
         assert name in RULES
         assert name in RULE_DECISIONS
+
+
+def test_a_workflow_approve_step_names_only_rules_that_accept_a_delivery():
+    """An ``approve`` step may narrow the policy to these, never widen it
+    (``contracts/workflows.APPROVE_RULES``, docs/WORKFLOWS.md I9)."""
+    from services.contracts.workflows import APPROVE_RULES
+    from services.management.manager_policy import ALWAYS_ESCALATE, RULE_DECISIONS
+
+    for name in APPROVE_RULES:
+        assert RULE_DECISIONS[name][1] == "accept"
+        assert name not in ALWAYS_ESCALATE
+    accepting = {
+        n for n, (_, decision) in RULE_DECISIONS.items() if decision == "accept"
+    }
+    assert accepting == set(APPROVE_RULES)
