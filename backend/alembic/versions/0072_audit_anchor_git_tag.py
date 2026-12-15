@@ -13,10 +13,10 @@ Nullable columns and a boolean with a server default: nothing existing
 changes, and nothing is signed until an Owner turns ``git_tag`` on.
 
 The revision id is unique on its own; it may be renumbered when merged after
-another 0071.
+another migration on 0071.
 
-Revision ID: 0071_audit_anchor_git_tag
-Revises: 0070
+Revision ID: 0072_audit_anchor_git_tag
+Revises: 0071
 Create Date: 2026-12-08 12:00:00 UTC
 """
 
@@ -27,8 +27,8 @@ import sqlmodel
 
 from alembic import op
 
-revision = "0071_audit_anchor_git_tag"
-down_revision = "0070"
+revision = "0072_audit_anchor_git_tag"
+down_revision = "0071"
 branch_labels = None
 depends_on = None
 

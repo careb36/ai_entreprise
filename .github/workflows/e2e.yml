@@ -42,24 +42,12 @@ jobs:
     permissions:
       contents: read
       actions: write
-    # Runs on the self-hosted runner like every other workflow: hosted runners
-    # are blocked by the account's spending limit, so a job on ubuntu-latest
-    # never starts and reports a failure it never produced.
-    #
-    # At most two e2e jobs on the machine at once (each starts Postgres, NATS,
-    # the backend and the daemon: two at a time is what four cores and 16 GB
-    # hold beside the other jobs). A job that runs the loop asks for the
-    # extra label `e2e` once the repository variable E2E_RUNS_ON is set to
-    # '["self-hosted","linux","x64","lafabrique","e2e"]' and two of the seven
-    # runners carry that label; GitHub then queues the rest until one of
-    # those two is free and cancels nothing. Unset (the default), an e2e job
-    # takes any runner, as before: setting the variable before any runner has
-    # the label would leave every e2e job waiting until GitHub cancels it.
-    # The limit is the number of runners with the label (docs/OPERATIONS.md,
-    # Runner capacity). A job
-    # with nothing to run takes any runner, so a skipped e2e never waits for
-    # an e2e slot.
-    runs-on: ${{ fromJSON((needs.changes.result != 'success' || needs.changes.outputs.e2e == 'true') && (vars.E2E_RUNS_ON || '["self-hosted","linux","x64","lafabrique"]') || '["self-hosted","linux","x64","lafabrique"]') }}
+    # GitHub-hosted, like every other workflow, since the self-hosted runners
+    # were retired (2026-12-07). The repository is public, so standard hosted
+    # runners carry no minute charge. No repository variable picks the runner:
+    # a variable left pointing at a retired label would leave every e2e job
+    # queued until GitHub cancels it.
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     # Once with agent-written code on the host, once in a container per run
     # (DELIVERY_SANDBOX=container): the daemon's report must say which.

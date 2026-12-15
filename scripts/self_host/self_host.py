@@ -18,36 +18,31 @@ Steps (``--steps``, comma-separated; ``all`` by default):
   on (the stack profile names La Fabrique's suites per folder and the checks
   every delivery runs, or with ``--profile sprint-tests`` one root command),
   the sandbox set to ``--sandbox``, and the roles of the loop.
+- ``standards``: La Fabrique's own ``.fabrique/standards.toml`` imported as a
+  draft for an Owner to activate (``own_standards.py``, issue #700, slice 7).
 - ``records``: ``docs/architecture/specification.json`` and
   ``architecture.json`` posted and approved as the company's specification and
   architecture; the architecture's document and ADRs read back through the
   API and compared with ``docs/ARCHITECTURE.md`` and ``docs/adr/`` in the
   snapshot, then written into it by the daemon and compared with git.
-- ``issue``: issue #535 as a specification (``fixtures/``), or with
-  ``--spec FILE`` a finding's, checked first by the product's ``spec_check``
-  (``spec_source.py``), approved; the Architect's revision for it as the
-  next version of La Fabrique's one architecture (#469's covers kept by the
-  product, the change adding the new ones), approved; the PO's plan,
-  acceptance tests first; the sprint started on the plan.
+- ``issue``: issue #535 as a specification (``fixtures/``), or ``--spec
+  FILE`` checked first (``spec_source.py``), approved; the Architect's
+  revision as the next version of La Fabrique's one architecture, approved;
+  the PO's plan, acceptance tests first; the sprint started on it.
 - ``wait``: until that sprint completes (``--timeout``).
-- ``sandbox``: the mode the sprint's runs used, from the daemon's replies,
-  never from ``--sandbox``; ``--container-mode`` exits 5 unless a container
-  (``sandbox_mode.py``, issue #701).
+- ``sandbox``: the mode the sprint's runs used, from the daemon's replies;
+  ``--container-mode`` exits 5 unless a container (``sandbox_mode.py``).
 - ``review``: the tasks waiting for a person, the task branches and the
-  sprint's integration (its branches merged and the suite run, the one
-  request a person reviews); with ``--accept TEXT`` a person accepts the
-  held tasks with that comment, and with ``--merge`` records an approving
-  review of the integration (the ``--accept`` comment as its text) and merges
-  it into ``main`` locally (nothing is pushed: the snapshot has no remote).
-- ``pack``: the documentation pack (#530) compiled in English and in Spanish,
-  with what each could not say.
+  sprint's integration; ``--accept TEXT`` accepts the held tasks, ``--merge``
+  records an approving review of the integration and merges it into
+  ``main`` locally (nothing is pushed: the snapshot has no remote).
+- ``pack``: the documentation pack (#530) in English and in Spanish.
 - ``measure`` (by name only, with ``--spec``): the file's target measure run
   in the sandbox on ``--build``'s backend; exit 3 failed, 4 unmeasured.
 
 It prints a JSON report (also written to ``--report``) that the e2e checks
 read and the retrospective cites. Taken from OpenHands, which develops
-OpenHands with OpenHands: run the product on its own repository through the
-same entry points a user has (design only, no code).
+OpenHands with OpenHands (design only, no code).
 """
 
 from __future__ import annotations
@@ -68,6 +63,7 @@ REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE))  # spec_source beside this file, whether run or imported
 import company_rules
+import own_standards
 import sandbox_mode
 import snapshot
 import spec_source
@@ -76,7 +72,7 @@ from spec_source import revised_architecture, step_measure  # noqa: F401 - a ste
 
 COMPANY_NAME = "La Fabrique"
 ADR_FIRST_NUMBER_KEY = "adr_first_number"
-STEPS = ("checkout", "company", "records", "issue", "wait", "sandbox", "review", "pack")  # "all"; "measure" by name
+STEPS = ("checkout", "company", "standards", "records", "issue", "wait", "sandbox", "review", "pack")  # "all"; "measure" by name
 AGENTS = [
     {"role": "PO", "name": "Po Fab"},
     {"role": "Architect", "name": "Ari Fab"},
@@ -269,17 +265,13 @@ def step_company(api, args, state, report):
 
 
 def company_profile(mode: str, test_command: str) -> dict:
-    """The company's stack profile (``PUT /v1/companies/{id}/stack_profile``).
-
-    ``folders`` (the default, F5 of the self-hosting retrospective): La
-    Fabrique's own suites per folder as CI runs them, each delivery running
-    the suites of the folders the daemon saw it write in (a file outside them
-    runs every one), and the architecture checks and the file-size ratchet on
-    every delivery; the root runs no suite of its own.
-    ``sprint-tests`` (the e2e's, whose sandbox has none of the repository's
-    toolchains): one root command, the tests the sprint writes under tests/.
-    Either way the root's install, lint, application and browser suite are
-    off, each named off."""
+    """The company's stack profile (``PUT /v1/companies/{id}/stack_profile``):
+    ``folders`` (the default, F5) La Fabrique's suites per folder as CI runs
+    them, a delivery running those of the folders the daemon saw it write in
+    (every one for a file outside them), and the checks every delivery runs
+    (``own_standards.py`` replaces them once a set is in force);
+    ``sprint-tests`` (the e2e's) one root command. The root's install, lint,
+    start and e2e are off either way, each named off."""
     off = {"install": "", "lint": "", "start": "", "e2e": ""}
     if mode == "sprint-tests":
         return {"test": test_command, **off}
@@ -314,9 +306,17 @@ def _approved_architecture(api: Api, spec_id: int, record: dict) -> dict:
     return arch
 
 
+def _snapshot(args):
+    return getattr(args, "snapshot", None) or snapshot.Local(Path(args.checkout).resolve(), _git)
+
+
+def step_standards(api, args, state, report):
+    own_standards.step_standards(api, args, state, report, snapshot=_snapshot(args), api_error=ApiError)
+
+
 def step_records(api, args, state, report):
     cid = state["company_id"]
-    snap = getattr(args, "snapshot", None) or snapshot.Local(Path(args.checkout).resolve(), _git)
+    snap = _snapshot(args)
     spec_record = _load(REPO / "docs/architecture/specification.json")
     arch_record = _load(REPO / "docs/architecture/architecture.json")
     spec = _approved_spec(api, cid, spec_record)

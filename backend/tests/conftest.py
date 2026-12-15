@@ -97,7 +97,6 @@ from models.code_graph import (
 # ---------------------------------------------------------------------------
 # Import the table models so their metadata is registered before create_all();
 # only the subset the tests use is listed here, and adding more is safe.
-# ---------------------------------------------------------------------------
 from models.company import (
     Agent,
     BusinessUnit,
@@ -108,7 +107,7 @@ from models.company import (
     User,
 )
 from models.company_standards import CompanyStandardException, CompanyStandardSet
-from models.documentation import DocumentationPack
+from models.documentation import DocumentationLogo, DocumentationPack
 from models.event import TaskEvent
 from models.finding import Finding
 from models.github import GitHubRepoBinding
@@ -450,6 +449,7 @@ SQLModel.metadata.create_all(
         Company.metadata.tables["sso_directory_syncs"],  # issue #716
         Company.metadata.tables["sso_directory_sync_runs"],
         DocumentationPack.__table__,
+        DocumentationLogo.__table__,  # issue #694
         SessionFamily.__table__,
         RefreshToken.__table__,
         ChatConnection.__table__,

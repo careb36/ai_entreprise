@@ -14,12 +14,18 @@ draft (the approved one before it becomes superseded), and only an approved
 pack is written to the project's repository under ``docs/project/`` through the
 workspace daemon, keeping the sha256 the daemon read back per file as an
 observation.
+
+``DocumentationLogo`` holds the logos an Owner uploaded for the export's
+cover (issue #694): the PNG the backend re-encoded
+(``project_docs/doc_logo.py``) and the sha256 the backend computed over it,
+one row per company and digest, never edited. A template version names a
+logo by that digest; an export recomputes it over the stored bytes.
 """
 
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON
+from sqlalchemy import JSON, LargeBinary, UniqueConstraint
 from sqlmodel import Column, Field, SQLModel
 
 PACK_STATUSES = ("draft", "approved", "superseded")
@@ -58,3 +64,23 @@ class DocumentationPack(SQLModel, table=True):
     written_at: datetime | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class DocumentationLogo(SQLModel, table=True):
+    __tablename__ = "documentation_logos"
+    __table_args__ = (UniqueConstraint("company_id", "sha256"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    # Computed by the backend over ``data``; never read from the request.
+    sha256: str
+    # The re-encoded PNG, never the uploaded bytes.
+    data: bytes = Field(sa_column=Column(LargeBinary, nullable=False))
+    media_type: str = "image/png"
+    width: int
+    height: int
+    uploaded_by: str | None = None
+    uploaded_by_user_id: int | None = Field(default=None, foreign_key="users.id")
+    # The Owner's API token that uploaded it, when one did.
+    token_id: int | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

@@ -69,9 +69,15 @@ describe('REQ-2.1: the task page puts its secondary panels beside the main colum
     expect(within(aside).getByTestId('aside-event-log')).toBeInTheDocument()
 
     // Evidence and comments sit in the main column, outside the aside.
-    const main = screen.getByRole('main')
-    expect(within(main).getByRole('region', { name: 'Evidence' })).toBeInTheDocument()
-    expect(within(main).getByRole('region', { name: 'Comments' })).toBeInTheDocument()
+    const main = screen.getByTestId('task-main-column')
+    const evidence = within(main).getByRole('region', { name: 'Evidence' })
+    const comments = within(main).getByRole('region', { name: 'Comments' })
+    expect(aside).not.toContainElement(evidence)
+    expect(aside).not.toContainElement(comments)
+    // Below xl the columns stack, main column first: the DOM order is the stack order.
+    expect(main.nextElementSibling).toBe(aside)
+    // The app shell owns the one main landmark; the page never adds a second.
+    expect(screen.queryByRole('main')).not.toBeInTheDocument()
     // One conversation: the board's comments join it instead of a Timeline that repeated it.
     expect(within(main).queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
 

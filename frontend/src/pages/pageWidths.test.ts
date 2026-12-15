@@ -101,24 +101,35 @@ describe('REQ-1.1: every page picks exactly one named page width', () => {
     expect(offenders).toEqual([])
   })
 
-  it('every page keeps its one width, whatever its branch', () => {
-    // Loading, error and not-found branches each render a container; a page
-    // may have several containers, but they must all name a width.
+  it('a computed class list beside a page width carries no max-w-* either', () => {
+    // A template literal (`${width} ...`) escapes the literal check above; a
+    // cap hidden in one, or in a wrapper's computed class list, is the same
+    // drift. Every template-literal className of a page is read whole.
     const offenders: string[] = []
+    const template = /className=\{`([^`]*)`\}/g
     for (const name of pages) {
       const source = readFile(path.join(PAGES_DIR, name))
-      const bare = classAttributeValues(source).filter(classes => {
-        const tokens = classes.split(/\s+/)
-        return tokens.includes('page-container') && !tokens.some(token => /^max-w-/.test(token))
-      })
-      // A bare `page-container` is the list/dashboard width by design; what is
-      // forbidden is one that also carries its own cap, checked above. Here we
-      // only assert the class list is not empty of a width when it is alone.
-      if (bare.length > 0) {
-        expect(name).toBeTruthy()
+      let match: RegExpExecArray | null
+      while ((match = template.exec(source)) !== null) {
+        const classes = match[1]
+        const namesWidth = /page-container|_WIDTH\[/.test(classes)
+        if (namesWidth && /(^|\s|')max-w-(?!full|none)/.test(classes)) offenders.push(`${name}: "${classes}"`)
       }
     }
     expect(offenders).toEqual([])
+  })
+
+  it('the sprint page names a width per tab and caps neither the board nor the Live view', () => {
+    // The sprint board and the Live view are workspaces (page-container-full);
+    // the old shell capped them at 1920px and the other tabs at max-w-6xl.
+    const source = readFile(path.join(PAGES_DIR, 'SprintWorkspace.tsx'))
+    expect(source).not.toMatch(/max-w-\[1920px\]|max-w-6xl/)
+    expect(source).toMatch(/board: 'page-container-full'/)
+    expect(source).toMatch(/live: 'page-container-full'/)
+    expect(source).toMatch(/overview: 'page-container'/)
+    expect(source).toMatch(/analytics: 'page-container'/)
+    expect(source).toMatch(/conversation: 'page-container-reading'/)
+    expect(source).toMatch(/notes: 'page-container-reading'/)
   })
 })
 

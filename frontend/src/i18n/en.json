@@ -3677,6 +3677,50 @@
       "unavailable": "Not available on this server: {{reason}}",
       "error": "Could not export the pack: {{message}}"
     },
+    "template": {
+      "title": "Export template",
+      "inForce": "Version {{version}} in force · {{sha256}}",
+      "none": "No template: exports use the default look",
+      "intro": "How the DOCX and PDF exports look: cover, page, font, colours, header, footer, order and logo. It never changes what a document says. The backend checks every field and computes the template's sha256.",
+      "ownerOnly": "Only an Owner changes the template.",
+      "loading": "Loading the template…",
+      "loadError": "Could not load the template: {{message}}",
+      "organisation": "Organisation",
+      "referenceScheme": "Document reference",
+      "placeholders": "Placeholders: {{list}}",
+      "pageSize": "Page size",
+      "font": "Font",
+      "fontSize": "Font size (pt)",
+      "headingColour": "Headings",
+      "tableHeaderColour": "Table header",
+      "contrastHint": "Colours need a contrast of at least {{ratio}}:1 (WCAG 2.1 AA): headings against white, body text against the table header.",
+      "margin": {
+        "top": "Top margin (mm)",
+        "right": "Right margin (mm)",
+        "bottom": "Bottom margin (mm)",
+        "left": "Left margin (mm)"
+      },
+      "header": "Page header",
+      "footer": "Page footer",
+      "headerFooterHint": "Same placeholders as the header. The PDF leaves the header and footer out (PDF/UA-1); the DOCX draws them.",
+      "order": "Document order",
+      "orderHint": "Document keys, one per line, first to last; the rest follow. This pack's keys: {{keys}}",
+      "orderHintEmpty": "Document keys, one per line, first to last; the rest follow.",
+      "logo": "Logo",
+      "logoHint": "{{formats}}, at most {{side}} pixels a side. The backend re-encodes it as a PNG without metadata; the cover reads the organisation's name as its text.",
+      "logoTooLarge": "The image is larger than {{bytes}} bytes.",
+      "logoError": "Could not upload the logo: {{message}}",
+      "logoPreview": "The logo as the backend re-encoded it",
+      "removeLogo": "Remove the logo",
+      "uploading": "Uploading and re-encoding…",
+      "save": "Save as a new version",
+      "turnOff": "Turn the template off",
+      "saved": "Version {{version}} saved",
+      "saveError": "Could not save the template: {{message}}",
+      "history": "Recent versions",
+      "versionLine": "Version {{version}} · {{by}} · {{at}}",
+      "off": "turned off"
+    },
     "proseHint": "What it writes is marked as the TechWriter's claim, apart from what the records show.",
     "emptyHint": "Compile the first pack from what La Fabrique recorded.",
     "emptyViewer": "A Manager or the Owner compiles it from the records."
@@ -4588,6 +4632,7 @@
     "status": {
       "tests_passed": "tests passed",
       "tests_failed": "tests failed",
+      "checks_failed": "type check or lint failed",
       "untested": "not tested",
       "conflict": "conflict",
       "incomplete": "incomplete",
@@ -5460,7 +5505,7 @@
     "actions": {
       "self_host_container_run": {
         "title": "Self-hosting run in container mode",
-        "description": "Runs the self-hosting harness once with --container-mode (checkout, company, records, issue, wait, sandbox) and records the run's ids.",
+        "description": "Runs the self-hosting harness once with --container-mode (checkout, company, standards, records, issue, wait, sandbox) and records the run's ids; La Fabrique's own company standards are imported as a draft another Owner decides.",
         "effect": {
           "copy": "The daemon copies the La Fabrique repository into the folder {{name}} under its own root and commits it as a fresh repository.",
           "company": "Creates or finds the \"La Fabrique\" company on that snapshot, with the container sandbox.",
@@ -5598,6 +5643,20 @@
       "failed": "call failed",
       "checks_failed": "checks failed",
       "needs_person": "a person decides"
+    },
+    "mergedChecks": "Checks on the merged tree (integration #{{id}}), observed by the platform",
+    "mergedChecksPending": "No integration has run on the merged tree since: nothing checked yet.",
+    "check": {
+      "tests": "tests",
+      "typecheck": "type check",
+      "lint": "lint",
+      "check": "required check",
+      "install": "install"
+    },
+    "checkOutcome": {
+      "pass": "passed",
+      "refuted": "failed, a person decides",
+      "unverifiable": "could not run"
     }
   },
   "conflictMetrics": {
@@ -5614,8 +5673,8 @@
     "held": "Agent resolutions held",
     "heldHint": "{{held}} held, {{kept}} kept, {{awaiting}} awaiting the next integration",
     "reverted": "Agent resolutions reverted",
-    "unmeasured": "not measured",
-    "unmeasuredHint": "Whether a resolution commit stayed in later integrations is not recorded."
+    "revertedHint": "{{reverted}} reverted or gone from the branch, {{inHistory}} still in its history, {{unobserved}} not observed yet",
+    "unmeasured": "not measured"
   },
   "shell": {
     "search": "Search or jump to…",

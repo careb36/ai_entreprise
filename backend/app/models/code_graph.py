@@ -14,10 +14,13 @@ edge pointing at another file's old definitions.
 
 ``code_graph_edges`` holds the edges that come from records rather than from
 the parse: ``implements`` and ``depends_on`` from the approved architecture
-(a claim a person approved) and ``verified`` from the Verifier's records (an
-observation). Each row names its ``source`` and the record it came from, so
-an edge the architecture claims and one a verification observed are never
-the same row or the same field.
+(a claim a person approved) and from the sprint plan (a task's criteria and
+the tasks it waits for: the plan's claim), ``depends_on`` from a confirmed
+task relation, ``touched`` from the daemon's report of what a run wrote, and
+``verified`` / ``refuted`` from the Verifier's records (observations). Each
+row names its ``source`` and the record it came from, so an edge a plan
+claims and one a verification observed are never the same row or the same
+field.
 
 Everything here is an observation of the code or a copy of a record, never
 what a producer claimed about its own work: the sha256 is the daemon's,
@@ -34,9 +37,12 @@ from sqlmodel import Column, Field, SQLModel
 # Where an edge in ``code_graph_edges`` comes from, and what it is.
 EDGE_SOURCES = {
     "architecture": "claim",  # the approved architecture: a person approved it
+    "plan": "claim",  # a task's ``covers`` and ``depends_on``, as planned
+    "task_relations": "claim",  # a confirmed ``blocked_by`` between two tasks
+    "workspace": "observation",  # the daemon's report of what a run wrote
     "verification": "observation",  # the Verifier's records of the daemon's report
 }
-EDGE_KINDS = ("implements", "depends_on", "verified")
+EDGE_KINDS = ("implements", "depends_on", "touched", "verified", "refuted")
 FILE_STATUSES = ("parsed", "unparsed", "refs_skipped")
 
 
@@ -113,11 +119,12 @@ class CodeGraphEdge(SQLModel, table=True):
     company_id: int = Field(foreign_key="companies.id", index=True)
     workspace_root: str
     kind: str  # EDGE_KINDS
-    # "module:MOD-1", "requirement:REQ-1", "file:src/x.py", "run:12".
+    # "module:MOD-1", "requirement:REQ-1", "task:7", "file:src/x.py", "run:12".
     from_ref: str
     to_ref: str
     source: str  # EDGE_SOURCES
-    # The record the edge was read from: "architecture:3", "verification:41".
+    # The record the edge was read from: "architecture:3", "task:7",
+    # "task_relation:5", "verification:41".
     source_ref: str
     # What the record said beside the edge (a verification's sha256 of the
     # file it observed, its task), copied, never computed here.

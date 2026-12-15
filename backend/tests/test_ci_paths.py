@@ -34,7 +34,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO / ".github" / "workflows"
 TESTS = Path(__file__).resolve().parent
-RUNNER = ["self-hosted", "linux", "x64", "lafabrique"]
+RUNNER = "ubuntu-latest"
 
 _spec = importlib.util.spec_from_file_location(
     "changed_paths", REPO / "scripts" / "changed_paths.py"
@@ -302,18 +302,12 @@ def test_a_new_push_cancels_the_superseded_run(name):
     assert concurrency["cancel-in-progress"] is True
 
 
-def test_the_e2e_job_asks_for_the_e2e_label_only_once_the_variable_names_it():
+def test_the_e2e_job_runs_on_a_github_hosted_runner():
+    # The self-hosted runners are gone (2026-12-07): every job runs on a
+    # GitHub-hosted runner, and no repository variable can send it back to
+    # a label nothing serves, where it would queue forever.
     job = _workflow("e2e.yml")["jobs"]["e2e"]
-    runs_on = job["runs-on"]
-    assert runs_on == (
-        "${{ fromJSON(("
-        f"{FAIL_OPEN} || needs.changes.outputs.e2e == 'true') && "
-        "(vars.E2E_RUNS_ON || "
-        """'["self-hosted","linux","x64","lafabrique"]') || """
-        """'["self-hosted","linux","x64","lafabrique"]') }}"""
-    )
-    labels = yaml.safe_load((REPO / ".github" / "actionlint.yaml").read_text())
-    assert "e2e" in labels["self-hosted-runner"]["labels"]
+    assert job["runs-on"] == RUNNER
     # Not a global concurrency group: a third arrival would cancel the pending
     # run, which reports as a failed check.
     assert "${{ github.ref }}" in _workflow("e2e.yml")["concurrency"]["group"]
@@ -399,11 +393,7 @@ def test_the_pull_request_bench_is_gated_on_the_filter_and_fails_open():
     # It runs a pull request's code: no token that writes, no secret.
     assert job["permissions"] == {"contents": "read", "actions": "write"}
     assert "secrets." not in str(_workflow("bench-pr.yml"))
-    # It takes an e2e slot once the variable names the label.
-    assert job["runs-on"] == (
-        "${{ fromJSON(vars.E2E_RUNS_ON || "
-        """'["self-hosted","linux","x64","lafabrique"]') }}"""
-    )
+    assert job["runs-on"] == RUNNER
 
 
 def test_the_pull_request_bench_is_the_nightly_fake_run():

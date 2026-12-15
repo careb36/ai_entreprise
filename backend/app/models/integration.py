@@ -18,10 +18,12 @@ from sqlmodel import Field, SQLModel
 # missing or refused; running: a closed sprint's integration kept before the
 # daemon is asked (a restart leaves it to be retried); pending: the daemon
 # could not be reached when the sprint closed (retried); error: the daemon
-# refused the integration.
+# refused the integration; checks_failed: the suite passed, the type check or
+# the lint on the merged tree found an error in a file the sprint changed (#781).
 INTEGRATION_STATUSES = (
     "tests_passed",
     "tests_failed",
+    "checks_failed",
     "untested",
     "conflict",
     "incomplete",
@@ -29,9 +31,16 @@ INTEGRATION_STATUSES = (
     "pending",
     "error",
 )
-WAITS_FOR_A_PERSON = ("conflict", "tests_failed", "incomplete", "pending", "error")
+WAITS_FOR_A_PERSON = (
+    "conflict",
+    "tests_failed",
+    "checks_failed",
+    "incomplete",
+    "pending",
+    "error",
+)
 # What may be published as the sprint's request.
-PUBLISHABLE = ("tests_passed", "tests_failed", "untested")
+PUBLISHABLE = ("tests_passed", "tests_failed", "checks_failed", "untested")
 
 
 def _utcnow() -> datetime:

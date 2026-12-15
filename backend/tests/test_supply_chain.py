@@ -262,11 +262,11 @@ def test_the_browser_sandbox_is_built_once_per_playwright_release():
 # --- the browser image's manual probe (issue #529) ----------------------------------
 
 
-SELF_HOSTED = ["self-hosted", "linux", "x64", "lafabrique"]
-# The probe's jobs and the runner each one may use. Only the native arm64 run
-# is off the self-hosted runner: under QEMU there the browser's GPU process
+HOSTED = "ubuntu-latest"
+# The probe's jobs and the runner each one may use. The native arm64 run
+# has its own runner: under QEMU on x64 the browser's GPU process
 # cannot start (run 45209969211), so only arm64 hardware observes the image.
-PROBE_RUNNERS = {"probe": SELF_HOSTED, "probe-arm64": "ubuntu-24.04-arm"}
+PROBE_RUNNERS = {"probe": HOSTED, "probe-arm64": "ubuntu-24.04-arm"}
 SANDBOX_FLAGS = (
     "--platform linux/arm64",
     "--network none",
@@ -337,7 +337,10 @@ def _probe() -> dict:
             ),
             "runs docker login",
         ),
-        (lambda d: d["jobs"]["probe"].update({"runs-on": "ubuntu-latest"}), "runner"),
+        (
+            lambda d: d["jobs"]["probe"].update({"runs-on": "ubuntu-24.04-arm"}),
+            "runner",
+        ),
         (
             lambda d: d["jobs"]["probe-arm64"].update({"runs-on": "ubuntu-latest"}),
             "runner",
@@ -403,7 +406,7 @@ def test_the_signing_is_documented_with_its_verification():
 
 def test_the_licence_job_scans_the_four_components():
     job = _workflow("security-scan.yml")["jobs"]["licences"]
-    assert job["runs-on"] == ["self-hosted", "linux", "x64", "lafabrique"]
+    assert job["runs-on"] == HOSTED
     assert job["permissions"] == {"contents": "read"}
     text = _run(job)
     assert "--no-deps --require-hashes" in text
