@@ -3,10 +3,11 @@
  *
  * One set of CSS variables, named the way Tailwind 4's `@theme` names them
  * (`--color-*`, `--text-*` with `--text-*--line-height`, `--spacing`,
- * `--radius-*`, `--shadow-*`, `--font-*`), so moving to `@theme` later is a
- * rename of the block, not a redesign. `tailwind.config.js` maps every
- * utility to these variables; a page never writes a hex value or a pixel
- * font size of its own.
+ * `--radius-*`, `--shadow-*`, `--font-*`). The `@theme` block of
+ * `theme.css` maps every utility to these variables (`bg-canvas` paints
+ * `var(--color-canvas)`) and emits none of its own, so the values live here
+ * only, once per theme; a page never writes a hex value or a pixel font size
+ * of its own.
  *
  * Colour roles follow GitHub Primer's functional tokens: canvas (the app's
  * background, the "bg" role), surface, surface-raised and surface-hover;

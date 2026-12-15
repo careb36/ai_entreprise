@@ -142,7 +142,7 @@ export function CommandPalette({ open, onClose, groups, personal }: {
 
   let index = -1
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-canvas/70 px-4 pt-[12vh] backdrop-blur-sm"
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-canvas/70 px-4 pt-[12vh] backdrop-blur-xs"
       onPointerDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <div role="dialog" aria-modal="true" aria-label={t('shell.palette.title')}
         className="flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border bg-surface-raised shadow-raised">
@@ -170,7 +170,7 @@ export function CommandPalette({ open, onClose, groups, personal }: {
                 event.preventDefault()
               }
             }}
-            className="h-12 min-w-0 flex-1 bg-transparent text-base text-fg placeholder:text-fg-subtle focus:outline-none" />
+            className="h-12 min-w-0 flex-1 bg-transparent text-base text-fg placeholder:text-fg-subtle focus:outline-hidden" />
         </div>
         <div id={listId} role="listbox" aria-label={t('shell.palette.results')} className="min-h-0 flex-1 overflow-y-auto p-1">
           {sections.map(section => (

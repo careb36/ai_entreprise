@@ -131,6 +131,19 @@ describe('Field and its controls', () => {
     fireEvent.click(screen.getByText('Git branch per task'))
     expect(onChange).toHaveBeenCalledOnce()
   })
+
+  // Two `items-*` on one element resolve by the stylesheet's order, which
+  // Tailwind 4 changed (issue #843): the caller's alignment replaces the default.
+  it('is top-aligned unless the caller aligns it, never both', () => {
+    render(<>
+      <Checkbox label="Default" />
+      <Checkbox label="Centred" className="items-center" />
+    </>)
+    const row = (name: string) => screen.getByRole('checkbox', { name }).parentElement
+    expect(row('Default')).toHaveClass('items-start')
+    expect(row('Centred')).toHaveClass('items-center')
+    expect(row('Centred')).not.toHaveClass('items-start')
+  })
 })
 
 describe('Disclosure', () => {

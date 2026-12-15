@@ -285,7 +285,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
         placeholder={specificationId !== null
           ? t('specifications.plan.goalPlaceholder', { defaultValue: 'The specification is the goal; add a note for the PO if you want.' })
           : t('dashboard.goalPlaceholder', { defaultValue: 'Describe the sprint goal…' })}
-        className="w-full bg-surface-800 border border-border-strong rounded-lg px-3 py-2 text-base text-fg placeholder-fg-subtle focus:outline-none focus:border-focus focus:ring-1 focus:ring-focus resize-none mb-3 transition-colors"
+        className="w-full bg-surface-800 border border-border-strong rounded-lg px-3 py-2 text-base text-fg placeholder-fg-subtle focus:outline-hidden focus:border-focus focus:ring-1 focus:ring-focus resize-none mb-3 transition-colors"
       />
 
       <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-surface-700 bg-surface-800/60 px-3 py-2">
