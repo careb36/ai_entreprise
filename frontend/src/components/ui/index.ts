@@ -23,3 +23,4 @@ export { StatusBadge, statusLook, type StatusLook, type StatusTone } from './Sta
 export { Table, type TableColumn } from './Table'
 export { TICKET_STATUS_LOOK, TicketStatusBadge } from './TicketStatusBadge'
 export { Toolbar } from './Toolbar'
+export { useModalDialog } from './useModalDialog'

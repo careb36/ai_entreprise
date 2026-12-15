@@ -32,16 +32,19 @@ export function CompanySwitcher({ collapsed }: { collapsed: boolean }) {
 
   return (
     <div className="relative">
-      <button {...buttonProps} aria-label={label} title={collapsed ? label : undefined}
+      {/* Named by what it shows (WCAG 2.2 SC 2.5.3): the company and the role,
+          or, collapsed to the initials, the initials and the company. */}
+      <button {...buttonProps} title={collapsed ? label : undefined}
         className={`focus-ring flex w-full items-center gap-2 rounded-md p-1.5 text-left transition-colors hover:bg-surface-hover motion-reduce:transition-none ${collapsed ? 'justify-center' : ''}`}>
         <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent-emphasis text-xs font-semibold text-fg-on-emphasis">
           {initials(label)}
         </span>
+        {collapsed && <span className="sr-only">{t('shell.initialsName', { initials: initials(label), name: label })}</span>}
         {!collapsed && (
           <>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-fg">{label}</span>
-              {roleLabel && <span className="block truncate text-xs text-fg-muted">{roleLabel}</span>}
+              {roleLabel && <>{' '}<span className="block truncate text-xs text-fg-muted">{roleLabel}</span></>}
             </span>
             <ChevronsUpDown size={14} aria-hidden="true" className="shrink-0 text-fg-muted" />
           </>

@@ -45,9 +45,9 @@ describe('Settings → Appearance', () => {
     openAppearance()
     expect(await screen.findByRole('heading', { level: 1, name: 'Appearance' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
-    const personal = within(nav).getByRole('region', { name: 'Personal' })
+    const personal = within(nav).getByRole('heading', { name: 'Personal' }).closest<HTMLElement>('[role="group"]')!
     expect(within(personal).getByRole('link', { name: 'Appearance' })).toHaveAttribute('aria-current', 'page')
-    fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
+    fireEvent.click(screen.getByRole('button', { name: /your account/i }))
     expect(screen.getByRole('menuitem', { name: 'Appearance' })).toHaveAttribute('href', '/settings/appearance')
   })
 

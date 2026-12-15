@@ -37,7 +37,7 @@ export default function Settings() {
         <div className="hidden space-y-4 lg:block">
           <p className="px-2 text-md font-semibold text-fg">{t('nav.group.settings')}</p>
           {groups.map(group => (
-            <section key={group.id} aria-labelledby={`settings-group-${group.id}`}
+            <div role="group" key={group.id} aria-labelledby={`settings-group-${group.id}`}
               className={group.id === 'danger' ? 'border-t border-border pt-4' : undefined}>
               {/* The danger zone's one link already says its name; its heading is for screen readers. */}
               <h2 id={`settings-group-${group.id}`}
@@ -57,7 +57,7 @@ export default function Settings() {
                   )
                 })}
               </ul>
-            </section>
+            </div>
           ))}
         </div>
       </nav>

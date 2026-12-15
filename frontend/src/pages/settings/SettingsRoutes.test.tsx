@@ -43,9 +43,10 @@ describe('the Settings area', () => {
     open('/settings')
     await waitFor(() => expect(window.location.pathname).toBe('/settings/general'))
     expect(screen.getByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument()
-    const groups = within(settingsNav()).getAllByRole('region').map(region => region.getAttribute('aria-labelledby'))
+    // The groups are `role="group"` (not landmarks); the phone menu's optgroups are groups too, unlabelled by id.
+    const groups = within(settingsNav()).getAllByRole('group').map(group => group.getAttribute('aria-labelledby')).filter(Boolean)
     expect(groups).toEqual(['company', 'agents', 'delivery', 'integrations', 'personal', 'danger'].map(id => `settings-group-${id}`))
-    const danger = within(settingsNav()).getByRole('region', { name: 'Danger zone' })
+    const danger = within(settingsNav()).getByRole('heading', { name: 'Danger zone' }).closest<HTMLElement>('[role="group"]')!
     expect(within(danger).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/settings/danger'])
     // Each former section of the Models page is a page of its own.
     for (const name of ['Providers', 'Models per role', 'Routing policy', 'Git workflow', 'Forge policy', 'Run window', 'Limits', 'Console producers', 'Platform capabilities']) {
@@ -72,7 +73,7 @@ describe('the Settings area', () => {
     authenticate()
     localStorage.setItem(STORAGE_KEY_SIDEBAR, JSON.stringify({ collapsed: false, closedGroups: [] }))
     open('/settings/run-window')
-    const group = await within(mainNav()).findByRole('region', { name: 'Settings' })
+    const group = await within(mainNav()).findByRole('group', { name: 'Settings' })
     expect(within(group).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Company', '/settings/general'],
       ['Agents and models', '/settings/providers'],

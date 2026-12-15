@@ -19,7 +19,7 @@ import { authenticate, installAppTestHooks, render } from './test/appFixtures'
 installAppTestHooks()
 
 describe('LanguageSwitcher', () => {
-  it.each(['en', 'es', 'en-US', 'es-ES'])('shows the current language for %s and names the target', async language => {
+  it.each(['en', 'es', 'en-US', 'es-ES'])('shows the current language for %s and names it, then the target (WCAG 2.2 SC 2.5.3)', async language => {
     const i18n = createInstance()
     await i18n.use(initReactI18next).init({
       resources: { en: { translation: en }, es: { translation: es } },
@@ -30,7 +30,7 @@ describe('LanguageSwitcher', () => {
 
     const spanish = language.startsWith('es')
     const button = screen.getByRole('button', {
-      name: spanish ? 'Cambiar a inglés' : 'Switch to Spanish',
+      name: spanish ? 'ES, cambiar a inglés' : 'EN, switch to Spanish',
     })
     expect(button).toHaveTextContent(spanish ? 'ES' : 'EN')
 
@@ -38,7 +38,7 @@ describe('LanguageSwitcher', () => {
 
     await waitFor(() => {
       expect(button).toHaveTextContent(spanish ? 'EN' : 'ES')
-      expect(button).toHaveAccessibleName(spanish ? 'Switch to Spanish' : 'Cambiar a inglés')
+      expect(button).toHaveAccessibleName(spanish ? 'EN, switch to Spanish' : 'ES, cambiar a inglés')
     })
     expect(localStorage.getItem(STORAGE_KEY_LANG)).toBe(spanish ? 'en' : 'es')
     expect(i18n.resolvedLanguage).toBe(spanish ? 'en' : 'es')
@@ -79,7 +79,8 @@ describe('app navigation', () => {
     useAppStore.getState().setActiveSprint(42)
     window.history.replaceState(null, '', '/')
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Company 1' }))
+    // Named by what it shows: the company, then the role when there is one.
+    fireEvent.click(screen.getByRole('button', { name: /^Company 1( Owner)?$/ }))
 
     if (count < 2) {
       expect(screen.queryByRole('menuitem', { name: 'Switch company' })).not.toBeInTheDocument()
