@@ -2,12 +2,13 @@
 // Settings page, the open menus, the command palette, a confirmation dialog
 // and the toasts, so a new violation fails here; and the keyboard and
 // announcement contracts axe cannot see: a modal dialog's focus, the toasts'
-// live region and timing, the page's language and title, reduced motion.
+// live region and timing, the page's language and title, reduced motion, and
+// the route announcer (issue #858): focus and an announcement on a new page.
 // The browser audit (both themes, contrast and target size included) is in
 // the pull request; contrast is held by src/styles/tokens.contrast.test.ts.
 import { useState } from 'react'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as fs from 'fs'
 import * as path from 'path'
@@ -15,6 +16,7 @@ import i18n from 'i18next'
 import App from './App'
 import { ConfirmDialog } from './pages/ownerActions/ConfirmDialog'
 import { ToastContainer } from './components/Toast'
+import { ANNOUNCER_ID, HEADING_WAIT_MS, RouteAnnouncer } from './components/shell/RouteAnnouncer'
 import { TOAST_DURATION_MS, useToastStore } from './store/toastStore'
 import { useAuthStore } from './store/useAuthStore'
 import { syncDocumentLanguage } from './i18n/documentLanguage'
@@ -192,6 +194,103 @@ describe('the page says its language and its name (SC 3.1.1, 2.4.2)', () => {
     render(<App />)
     await screen.findByRole('heading', { level: 1, name: 'Appearance' })
     await waitFor(() => expect(document.title).toBe('Appearance · La Fabrique'))
+  })
+})
+
+/** Pages behind links, as the shell holds them: a heading, a page still loading, a filter, a hash link, a tab. */
+function RouteHarness({ initial = '/a' }: { initial?: string }) {
+  return (
+    <MemoryRouter initialEntries={[initial]}>
+      <nav aria-label="Pages">
+        <Link to="/b">Go to B</Link>
+        <Link to="/loading">Go to a loading page</Link>
+        <Link to="/form">Go to a form</Link>
+        <Link to="?status=done">Filter</Link>
+        <Link to="#notes">Notes</Link>
+      </nav>
+      <main id="main-content" tabIndex={-1}>
+        <div role="tablist" aria-label="Views">
+          <Link role="tab" to="/a">Tab A</Link>
+          <Link role="tab" to="/b">Tab B</Link>
+        </div>
+        <Routes>
+          <Route path="/" element={<Navigate to="/a" replace />} />
+          <Route path="/a" element={<h1>Page A</h1>} />
+          <Route path="/b" element={<h1>Page B</h1>} />
+          <Route path="/loading" element={<p>Loading</p>} />
+          <Route path="/form" element={<><h1>New company</h1><input aria-label="Name" autoFocus /></>} />
+        </Routes>
+      </main>
+      <RouteAnnouncer />
+    </MemoryRouter>
+  )
+}
+
+const announcer = () => document.getElementById(ANNOUNCER_ID)!
+
+describe('a new page takes focus and is announced (SC 2.4.3, 4.1.3)', () => {
+  it('moves focus to the new heading and says its name in a polite region that was already in the page', async () => {
+    render(<RouteHarness />)
+    const region = announcer()
+    expect(region).toHaveAttribute('aria-live', 'polite')
+    expect(region).toBeEmptyDOMElement()
+    fireEvent.click(screen.getByRole('link', { name: 'Go to B' }))
+    const heading = screen.getByRole('heading', { level: 1, name: 'Page B' })
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(region).toHaveTextContent('Navigated to Page B')
+    act(() => heading.blur())
+    expect(heading).not.toHaveAttribute('tabindex')
+  })
+
+  it('does nothing on the first load, nor for its redirects', async () => {
+    render(<RouteHarness initial="/" />)
+    await screen.findByRole('heading', { level: 1, name: 'Page A' })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(document.body).toHaveFocus()
+    expect(announcer()).toBeEmptyDOMElement()
+  })
+
+  it('leaves focus alone for a query-string filter, a hash link and a tab', async () => {
+    render(<RouteHarness />)
+    for (const name of ['Filter', 'Notes']) {
+      const link = screen.getByRole('link', { name })
+      link.focus()
+      fireEvent.click(link)
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(link).toHaveFocus()
+    }
+    const tab = screen.getByRole('tab', { name: 'Tab B' })
+    tab.focus()
+    fireEvent.click(tab)
+    await screen.findByRole('heading', { level: 1, name: 'Page B' })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(tab).toHaveFocus()
+    expect(announcer()).toBeEmptyDOMElement()
+  })
+
+  it('keeps a field the new page focused, and falls back to <main> when no heading comes', async () => {
+    render(<RouteHarness />)
+    fireEvent.click(screen.getByRole('link', { name: 'Go to a form' }))
+    await waitFor(() => expect(announcer()).toHaveTextContent('Navigated to New company'))
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go to a loading page' }))
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus(), { timeout: HEADING_WAIT_MS + 1000 })
+  })
+
+  it('in the signed-in shell: a sidebar link focuses the page heading, announced in Spanish too, with no axe violation', async () => {
+    signIn()
+    window.history.replaceState(null, '', '/sprints')
+    render(<App />)
+    await screen.findByRole('heading', { level: 1, name: 'Sprints' })
+    fireEvent.click(screen.getByRole('link', { name: 'Evidence' }))
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Evidence' })
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(announcer()).toHaveTextContent('Navigated to Evidence')
+    await expectNoAxeViolations(document.body, { page: true })
+    await act(async () => { await i18n.changeLanguage('es') })
+    fireEvent.click(screen.getByRole('link', { name: 'Sprints' }))
+    await waitFor(() => expect(announcer()).toHaveTextContent('Has ido a Sprints'))
   })
 })
 

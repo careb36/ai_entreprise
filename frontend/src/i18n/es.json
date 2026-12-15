@@ -5708,6 +5708,7 @@
     "unmeasured": "no medido"
   },
   "shell": {
+    "routeAnnouncement": "Has ido a {{page}}",
     "search": "Buscar o ir a…",
     "searchShortcut": "Ctrl K",
     "collapseSidebar": "Contraer la barra lateral",
