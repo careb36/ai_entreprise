@@ -1359,6 +1359,10 @@
       "test_release_notes.py": [
         "repo"
       ],
+      "test_rename_tool.py": [
+        "loop",
+        "tools"
+      ],
       "test_repeat_delivery.py": [
         "loop"
       ],
@@ -1911,6 +1915,10 @@
         "workspace"
       ],
       "test_workspace_read_document.py": [
+        "tools",
+        "workspace"
+      ],
+      "test_workspace_tree.py": [
         "tools",
         "workspace"
       ],

@@ -18,7 +18,8 @@ The task worker builds a toolbox for the turn's step
 and MCP boxes). The step sets the families and the role only narrows them
 (`contracts/tool_steps`): an execution turn of any role gets the reads (R),
 `run_tests` with the folder's commands and committed scripts (X), the edit,
-move and delete tools where edits may go (W, `workspace_edits.allowed`) and
+move, delete, rename and folder deletion tools where edits may go (W,
+`workspace_edits.allowed`) and
 the research tools (S, allowed hosts only); a step without X or W never gets
 those tools, whatever the role. The run's `tools_offered` names the tools,
 those withheld and why, and the `step` and its `families`. The worker then
@@ -142,7 +143,7 @@ call written as text; the tool budget had run out" if it happens again.
 - `review_tools.py`: QA's read-only toolbox (`list`, `read`, `search`,
   `find_file`, and `workspace__git` with `blame` and
   `workspace__read_document` when announced: `workspace_reads.offer`; never
-  `edit`, `move`, `delete`, `lint` or `run_tests`) on the
+  `edit`, `move`, `delete`, `rename`, `delete_folder`, `lint` or `run_tests`) on the
   `workspace_root` the task's latest verification recorded, for
   `QA_REVIEW_TOOL_ROUNDS` rounds before the verdict. No recorded delivery or
   no daemon: no toolbox. `for_step` gives the same read-only toolbox on the
@@ -169,23 +170,33 @@ call written as text; the tool budget had run out" if it happens again.
   the answer's files (`tool_edit_files` on the evidence). Beside it, when
   every daemon announces them, `workspace__move` (the same bytes from one file
   to another, `moved_sha256` from the daemon) and `workspace__delete` (only an
-  emptied file; delivered as a deletion, `tool_edit_deletions`). Design:
+  emptied file; delivered as a deletion, `tool_edit_deletions`). Beside them,
+  each when every daemon announces what it needs (`tree_offer`, issue #832):
+  `workspace__rename` (a whole file to a new path in one step, the same bytes
+  with `moved_sha256` from the daemon, never over an existing file; delivered
+  as the old path's deletion and the new path's write) and
+  `workspace__delete_folder` (a folder holding nothing but what the session
+  created; one that existed before is delivered as a `delete_folder` entry,
+  `folder_deletions`, `tool_edit_folder_deletions`). Design:
   [`move-and-delete-files.md`](../design/move-and-delete-files.md). When move
   is offered, the task prompt gets `## Moving code between files`
-  (`MOVE_NOTE`): a split moves the lines instead of retyping both files.
+  (`MOVE_NOTE`): a split moves the lines instead of retyping both files; when
+  rename is, `RENAME_NOTE` beside it.
   `offered` puts `tools_offered` on the run's evidence: every tool name the
   loop offered and, under `withheld`, the workspace's write tools it did not
   offer with why (the person's checkout of a branch-delivering company, which
   holds on a first attempt only when a daemon does not announce
-  `private_git`; no heartbeat announcing move and delete yet, as right after
-  a backend restart; or a daemon that does not announce them). The backend's own decision, an observation.
+  `private_git`; no heartbeat announcing the operation yet, as right after
+  a backend restart; or a daemon that does not announce it). The backend's own decision, an observation.
 - `task_worktree.py`: with the Git workflow, `enter` asks the daemon for the
-  task's worktree before the first turn (`workspace.console.prepare` with
-  `private_git: false`, only when every daemon announces that feature) and
+  task's worktree before the first turn (`workspace.git.prepare` when every
+  daemon announces that subject, else `workspace.console.prepare` with
+  `private_git: false` when every daemon announces that feature;
+  `subject_to_ask`) and
   makes it the attempt's tool root (`developer_tools.tool_root` reads
   `prepared_for`; `leave` when the tools are done). A reply that does not
-  name `fabrique-worktrees/fabrique__task-<id>` is not used. The reply goes
-  on the evidence as `tools_offered.task_worktree`. Design:
+  name `fabrique-worktrees/fabrique__task-<id>` is not used. The reply, with
+  the `subject` asked, goes on the evidence as `tools_offered.task_worktree`. Design:
   [`first-attempt-in-task-worktree.md`](../design/first-attempt-in-task-worktree.md).
 - A call to a tool that is not offered (a bare `read`, an empty name) is
   recorded with the name asked (`requested`) and answered with that name, the
@@ -357,7 +368,8 @@ call written as text; the tool budget had run out" if it happens again.
   narrowing within W, `ROLE_WRITE_SCOPE`), write documentation only. `apply`,
   called from `toolbox_for` with the turn's step, sets the toolbox's
   `docs_only` from it; then every write the edit tools ask
-  (`workspace_edits._deliverable`: edit, move, delete) must name a file under
+  (`workspace_edits._deliverable`: edit, move, delete, rename; a folder
+  deletion's folder too) must name a file under
   `docs/` or `doc/`, a README, or a `.md`, `.markdown`, `.mdx` or `.rst` file
   (`tool_steps.is_doc_path`); anything else is refused before the daemon is
   asked, with a reply that says what may be written. The files an answer
@@ -373,7 +385,8 @@ call written as text; the tool budget had run out" if it happens again.
   reads: the execution turn's and the read-only ones.
 - `tool_history.py`: older rounds' results become one line from their
   observation; the evidence keeps them whole. A read still the latest view of
-  its lines (no later edit, move or delete of the file, no later read covering
+  its lines (no later edit, move, delete or rename of the file, no later
+  deletion of a folder holding it, no later read covering
   them) stays whole while all the results fit `TOOL_HISTORY_MAX_CHARS`; past
   it the oldest reads go, each line naming the path, the lines and the
   `workspace__read` call that shows them again (issue #766).
