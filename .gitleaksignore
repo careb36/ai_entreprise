@@ -33,3 +33,9 @@ b29ae361766ff55dd9c70b90ef385fef8d5c4f5f:backend/tests/test_agent_tools_delivery
 2f58791c314cd6f1046e91989b41495cb47c5fa0:docs/threat_model.json:generic-api-key:1511
 ddaa3561d01c12ad202925aa8a1093b41ba4c7c1:la-fabrique/docs/threat_model.json:generic-api-key:1496
 ddaa3561d01c12ad202925aa8a1093b41ba4c7c1:la-fabrique/docs/threat_model.json:generic-api-key:1511
+
+# Fake key (a hex-digit run, "sk-live-" prefix) in the record tools' redaction
+# test, flagged by the weekly scan of 2026-11-30. The file now joins it at run
+# time, so only this history commit holds it. Triaged in issue #833 (the
+# security programme review of 2026-12-08; E-15).
+2ee4b117a8a72370c84cbbaeb9a7a70fe4a183ed:backend/tests/test_board_tools.py:generic-api-key:15

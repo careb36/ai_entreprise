@@ -4,7 +4,7 @@
 // routes. The command palette is in components/shell/CommandPalette.test.tsx;
 // the rest of the app's tests are in App.test.tsx; what they share is in
 // test/appFixtures.tsx.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import i18n from 'i18next'
 import App from './App'
@@ -16,6 +16,7 @@ import { queryClient } from './lib/queryClient'
 import { STORAGE_KEY_SIDEBAR } from './lib/constants'
 import es from './i18n/es.json'
 import { authenticate, installAppTestHooks, render } from './test/appFixtures'
+import { PHONE_QUERY } from './components/shell/useIsPhone'
 
 installAppTestHooks()
 
@@ -258,6 +259,31 @@ describe('app shell', () => {
   })
 
   describe('phone drawer', () => {
+    // A phone-sized screen, stated rather than assumed: jsdom 31.2 ships a
+    // matchMedia that answers as a desktop, so an absent one no longer stands
+    // in for a phone.
+    const original = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    beforeEach(() => {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: (query: string) => ({
+          matches: query === PHONE_QUERY,
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }),
+      })
+    })
+    afterEach(() => {
+      if (original) Object.defineProperty(window, 'matchMedia', original)
+      else delete (window as { matchMedia?: unknown }).matchMedia
+    })
+
     it('opens on the menu button, closes on Escape and gives focus back', async () => {
       i18n.addResourceBundle('es', 'translation', es)
       await i18n.changeLanguage('es')

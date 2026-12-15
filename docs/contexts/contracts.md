@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -172,6 +172,36 @@ written.
   ([`SAVED_VIEWS.md`](../archive/design/SAVED_VIEWS.md)).
 - `task_text.py`: the one limit on a task's description (10 000
   characters) for the planners, the test-task templates and a Manager's edit.
+
+### Workflows as data
+
+`workflows.py`, `workflow_validation.py` (issue #829,
+[`WORKFLOWS.md`](../WORKFLOWS.md), slice 1): a workflow is a versioned DAG
+of typed steps, JSON with a `name`, a `version`, a `lifecycle` (`work`,
+`after_done`, `sprint_close`), an optional `applies_to` kind and its `steps`
+(`key`, `type`, `after`, `config`). `STEP_TYPES` is the closed list
+(`produce`, `run_tests`, `verify`, `review`, `approve`, `integrate`,
+`publish`, `notify`), each with what it consumes and produces and whether
+each item is a claim, an observation, a decision or a record; only `verify`
+writes a `Verification`, and there is no script or custom type.
+`definition_sha256` is the backend's own hash of the canonical JSON, the one
+a run pins. `ready_sets` orders the steps and returns the ones that never
+become ready; `find_cycle` names a cycle's path. `terminal_guard` is the
+implicit `close` no definition can place: it refuses `done` without a
+`verified` Verification, waits for a review the workflow has, and asks a
+person for every hold reason it is given. `builtin_for` gives the built-ins,
+equal to today's loop: `fabrique.default` (produce by the assignee,
+`run_tests` while delivery tests run, `verify`, QA's `review`, `approve`
+when the guard says so), `fabrique.acceptance_tests` (its criteria only
+need to run) and `fabrique.sprint_close` (`integrate`); an after-done point
+runs nothing. They carry no `limits`, so the company's settings apply.
+`workflow_validation.validate` returns every refusal by name (§4: the shape,
+the closed list per lifecycle, the config each type allows, `after`
+references, budgets within the ceiling of 5, a cycle, the required steps,
+`verify` after every `produce` with only `run_tests` between, no two
+unordered steps sharing the worktree with a writer) and adds `run_tests`
+back while delivery tests run. From Aixle Flow (Apache 2.0), read as data
+only.
 
 ## See also
 

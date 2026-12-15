@@ -238,8 +238,10 @@ EDIT_SCHEMA: dict[str, Any] = {
 
 MOVE = "move"
 DELETE = "delete"
+RENAME = "rename"
+DELETE_FOLDER = "delete_folder"
 # The tools that change the working copy: never read-only.
-WRITES = frozenset({EDIT, MOVE, DELETE})
+WRITES = frozenset({EDIT, MOVE, DELETE, RENAME, DELETE_FOLDER})
 WRITE_NAMES = tuple(f"{SERVER}{mcp_tools.TOOL_NAME_SEP}{w}" for w in sorted(WRITES))
 
 # Beside the edit tool, only when every daemon announces both operations
@@ -308,6 +310,65 @@ STRUCTURE_SCHEMAS: list[dict[str, Any]] = [
         },
     },
 ]
+
+# Beside the edit tool, each only when every daemon announces what it needs
+# (``workspace_edits.tree_offer``, issue #832). The shape: Codex CLI's
+# ``apply_patch`` ``*** Move to:`` and LSP's ``RenameFile`` without
+# ``overwrite``; never over an existing file, as OpenHands' and the Copilot
+# coding agent's ``str_replace_editor`` ``create`` refuses one.
+RENAME_SCHEMA: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": f"{SERVER}{mcp_tools.TOOL_NAME_SEP}{RENAME}",
+        "description": (
+            "Rename or move a whole file to `to_path` in one step, byte for "
+            "byte: the same bytes arrive (the platform checks them) and `path` "
+            "is gone. `to_path` must not exist yet; its folders are created. "
+            "Use it instead of moving every line and deleting the emptied "
+            "file. The file must still parse under its new name. The renamed "
+            "file is delivered as it is on disk when you finish: do not "
+            "repeat it in your answer."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "The file to rename."},
+                "to_path": {
+                    "type": "string",
+                    "description": "Its new path, relative to the project root.",
+                },
+            },
+            "required": ["path", "to_path"],
+        },
+    },
+}
+DELETE_FOLDER_SCHEMA: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": f"{SERVER}{mcp_tools.TOOL_NAME_SEP}{DELETE_FOLDER}",
+        "description": (
+            "Delete a folder once nothing is left in it but files you created "
+            "in this task: delete each emptied project file in it first with "
+            f"`{SERVER}{mcp_tools.TOOL_NAME_SEP}{DELETE}`. A folder that still "
+            "holds anything else is refused, naming it (a person deletes it). "
+            "The deletion is delivered with your other changes."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "The emptied folder."},
+            },
+            "required": ["path"],
+        },
+    },
+}
+
+# The prompt's word on renaming, added beside ``MOVE_NOTE`` when the rename
+# tool is offered (``workspace_edits.move_note``).
+RENAME_NOTE = (
+    f"\nTo rename or move a whole file, use `{SERVER}{mcp_tools.TOOL_NAME_SEP}{RENAME}`: "
+    "one step, the same bytes, and the old path is gone."
+)
 
 # The prompt's word on moving code, added only when the move tool is offered
 # (``workspace_edits.move_note``): the output format asks for whole files,

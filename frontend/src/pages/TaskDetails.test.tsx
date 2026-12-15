@@ -19,6 +19,8 @@ vi.mock('../components/RunSecretsPanel', () => ({ RunSecretsPanel: () => null })
 vi.mock('../components/TaskEventLog', () => ({ TaskEventLog: () => null }))
 // So does the edit form (components/TaskEditForm.test.tsx).
 vi.mock('../components/TaskEditForm', () => ({ TaskEditForm: () => null }))
+// So does the workflow panel (components/TaskWorkflow.test.tsx).
+vi.mock('../components/TaskWorkflow', () => ({ TaskWorkflow: () => null }))
 vi.mock('../hooks/useQueries', () => ({
   useUpdateBacklogItem: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
   useSprintBoard: vi.fn(),

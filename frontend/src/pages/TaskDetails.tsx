@@ -19,6 +19,7 @@ import { RunSecretsPanel } from '../components/RunSecretsPanel'
 import { TaskEventLog } from '../components/TaskEventLog'
 import { TaskComments } from '../components/TaskComments'
 import { TaskEditForm } from '../components/TaskEditForm'
+import { TaskWorkflow } from '../components/TaskWorkflow'
 import { TASK_WORKER_PRODUCER, taskExternalRef } from '../lib/taskEvidence'
 import { Badge, Button, ButtonLink, EmptyState, PageHeader, Panel, StatusLabel } from '../components/ui'
 import { UnblockActions, UnblockPanel, useTaskUnblock } from '../components/TaskUnblock'
@@ -321,6 +322,7 @@ export default function TaskDetails() {
           </Panel>
 
           {companyId !== null && <TaskEvidence companyId={companyId} taskId={task.id} />}
+          {companyId !== null && <TaskWorkflow taskId={task.id} />}
           <TaskComments task={task} />
           {companyId !== null && <Conversation companyId={companyId} taskId={task.id} comments={task.comments} />}
 
