@@ -123,7 +123,10 @@ or a Manager's; a locked one a Manager's. Design:
 `gap`, with one canonical encoding. At close, `progress_snapshot.py` stores it
 with a digest the backend computes and writes into the audit chain; a row is
 never edited, and a reopened sprint gets the next `close_number`. `claim_gap`
-is the number the procedures are measured against ([learning](learning.md)).
+is the number the procedures are measured against ([learning](learning.md));
+with task ids it counts only those tasks from each series' `by_task` (a
+company standards version's pinned tasks), reading the events of a sprint
+whose snapshot predates `by_task` rather than guessing.
 
 ### Company standard findings
 

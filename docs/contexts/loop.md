@@ -356,10 +356,13 @@ instead, stays readable by id, and an Owner may unarchive it.
   `container` or `bwrap`, or the daemon's floor), in a folder that is not
   shell-safe, with the delivery tests off or when the files were not
   written; `not_run` says why.
-- `worker/standards_round` (issue #700, part 3): after the procedures round
-  at a sprint's close (`procedures_round.learn`). It measures the version in
-  force (`learning/company_standards_measure`) and tells the team when the
-  numbers flagged it (its revert waits as a draft) or kept it. It turns the
+- `worker/standards_round` (issue #700, part 3): at a sprint's close
+  (`procedures_round.learn`). It measures the version in force
+  (`learning/company_standards_measure`) before the ScrumMaster is asked, so
+  the request shows that close's numbers (the triggers, then rework, the
+  claimed-not-verified share and each standard's refutations as
+  information), and tells the team when the numbers flagged it (its revert
+  waits as a draft) or kept it. It turns the
   ScrumMaster's `STANDARD` blocks from the same answer into drafts read at
   the default branch's head like an import, citing the retrospective's
   numbers apart from the agent's reason (a claim). A block that adds a

@@ -1,11 +1,14 @@
 """The company standards round after a sprint closes (issue #700, part 3;
 ``docs/archive/design/COMPANY_STANDARDS.md`` §7, §8, §12 decisions 2, 6
-and 9). ``close._learn_from_close`` runs it after the procedures round; it
-never blocks the close and never changes what is in force.
+and 9). ``procedures_round.learn`` runs it at the close; it never blocks the
+close and never changes what is in force.
 
 - ``measure``: the version in force measured by the board's numbers
   (``learning.company_standards_measure``): flagged to the Owners with its
   revert prepared as a draft, kept, or left to the Owner; the team is told.
+  It runs before the ScrumMaster is asked, so ``request_section`` shows this
+  close's numbers (§8: the triggers, rework, the claimed-not-verified share,
+  findings and each standard's refutations, as information).
 - ``propose``: the company standards the ScrumMaster proposed in its answer
   to the procedures round (``request_section`` adds the format to that
   request), each written as a draft on top of the version in force
@@ -65,7 +68,8 @@ def _say(session: Session, company_id: int, sprint_id: int, text: str) -> None:
 
 def request_section(session: Session, company_id: int) -> str:
     """The part of the ScrumMaster's request about company standards: the
-    ids in force, so it does not repeat one, and the proposal format."""
+    ids in force, so it does not repeat one, the version's numbers as the
+    platform measured them, and the proposal format."""
     row = setting.in_force(session, company_id)
     ids = (
         [s.get("id") for s in ((row.parsed or {}).get("standards") or [])]
@@ -73,8 +77,14 @@ def request_section(session: Session, company_id: int) -> str:
         else []
     )
     current = ", ".join(str(i) for i in ids) or "(none)"
+    numbers = (
+        measurement.retrospective_section(row.version, row.result, row.measurement)
+        if row is not None
+        else ""
+    )
     return (
-        f"\n\n## Company standards in force\n{current}\n\n" + drafts.proposal_format()
+        f"\n\n## Company standards in force\n{current}{numbers}\n\n"
+        + drafts.proposal_format()
     )
 
 
@@ -191,6 +201,14 @@ async def migrate_every_delivery(nats_client: Any, company_id: int) -> int | Non
         return row.version
 
 
+async def measure_round(company_id: int, sprint_id: int) -> None:
+    """``measure`` off the event loop; a failure never blocks the close."""
+    try:
+        await asyncio.to_thread(measure, company_id, sprint_id)
+    except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
+        logger.warning("Standards measurement failed for sprint=%s: %s", sprint_id, exc)
+
+
 async def run(
     nats_client: Any,
     company_id: int,
@@ -198,11 +216,8 @@ async def run(
     answer: Any,
     retro_metrics: dict[str, Any],
 ) -> None:
-    """The round; each step on its own, none blocks the close."""
-    try:
-        await asyncio.to_thread(measure, company_id, sprint_id)
-    except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
-        logger.warning("Standards measurement failed for sprint=%s: %s", sprint_id, exc)
+    """The round after the ScrumMaster answered (``measure_round`` ran
+    before it was asked); each step on its own, none blocks the close."""
     if nats_client is None:
         return  # Drafts are read through the daemon.
     try:

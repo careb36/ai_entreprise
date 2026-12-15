@@ -154,8 +154,30 @@ function Measurement({ measurement }: { measurement: StandardsMeasurement | null
           findings: measurement.standard_findings_per_delivery,
         })}
         {measurement.pinned && ` ${t('companyStandards.blocked', { blocked: percent(measurement.pinned.blocked_rate), tasks: measurement.pinned.tasks })}`}
+        <Information measurement={measurement} />
       </span>
     </p>
+  )
+}
+
+/**
+ * The numbers that never flag a version (design §8): rework, the pinned tasks
+ * claimed delivered and not verified, and each standard's refutations.
+ */
+function Information({ measurement }: { measurement: StandardsMeasurement }) {
+  const { t } = useTranslation()
+  const refutations = Object.entries(measurement.refutations ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  const pinned = measurement.pinned
+  return (
+    <span className="block">
+      {t('companyStandards.information')}
+      {pinned && ` ${t('companyStandards.rework', { rework: pinned.rework_per_task })}`}
+      {pinned?.claim_gap_rate != null && ` ${t('companyStandards.claimGap', { gap: percent(pinned.claim_gap_rate) })}`}
+      {' '}
+      {refutations.length === 0
+        ? t('companyStandards.noRefutations')
+        : t('companyStandards.refutations', { list: refutations.map(([id, count]) => `${id} ${count}`).join(', ') })}
+    </span>
   )
 }
 
