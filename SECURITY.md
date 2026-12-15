@@ -234,10 +234,16 @@ the daemon (`docs/archive/design/SELF_HOSTED_RUNNER.md`).
 - The weekly Trivy scan of 2026-11-16: no critical or high finding.
 - Open Dependabot alerts: not read (the API answered 403).
 
-Triage by surface. `vite`, `vitest`, `esbuild` and `electron` never reach the
-built `dist/` bundle, so an advisory there matters for a compromised build
-machine, not for a visitor. Majors held back in `.github/dependabot.yml` are
-entries of §17.1.
+*Read again on 2026-12-15 (#839):* `npm audit` over the whole frontend lock,
+dev dependencies included, reports 0 critical, 0 high and 10 moderate, all in
+the electron-builder chain (E-19); `--omit=dev` reports 0. The overrides in
+`frontend/package.json` hold `tar` 8, `node-gyp` 13, `cross-spawn` 7.1.2 and
+`minimatch` 11.0.8 or later in the build toolchain.
+
+Triage by surface. `vite`, `vitest`, `esbuild`, `electron` and the
+electron-builder chain never reach the built `dist/` bundle, so an advisory
+there matters for a compromised build machine, not for a visitor (E-19).
+Majors held back in `.github/dependabot.yml` are entries of §17.1.
 
 ---
 
@@ -619,6 +625,7 @@ An entry past its review date goes back to the owner. *Read on 2026-11-18.*
 | E-11 | Dependabot ignores Python base image minor and major | Dependencies lack wheels for newer Pythons | Not set |
 | E-13 | SLSA generator referenced by tag, not sha | The generator runs only from a release tag; `test_workflow_pinning.py` allows only this one | Not set |
 | E-15 | gitleaks exceptions for 27 findings | Fixtures, examples or false positives, no live credential. History-only ones ignored by fingerprint (`.gitleaksignore`); the 4 in `backend/tests/test_standards.py` by exact path AND value (`.gitleaks.toml`) | 2027-02-18 (proposed) |
+| E-19 | npm advisories in the build toolchain, moderate only: `glob` <= 14.0.5 through `@electron/asar` 3, `rimraf` 2 and `temp` (`electron-winstaller`), and the electron-builder packages that depend on them | Desktop packaging only, never in `dist/`; `npm audit --omit=dev` is 0. The high `tar` < 8.0.2 and `minimatch` and the critical `cross-spawn` were cleared by overrides, tested with a Linux packaging run and a native rebuild (#839). The remaining fixes are majors (`@electron/asar` 4 is ESM-only, `rimraf` 6 drops the callback API `temp` uses) that electron-builder 26 cannot take; closes when electron-builder 27 is tagged `latest` | 2027-02-28 (proposed) |
 
 Closed: E-10 (vite majors ignore removed), E-12 (`react-router-dom` 7.18.5
 carries the fix), E-14 (`pip-audit` and `npm audit` now fail the job).
