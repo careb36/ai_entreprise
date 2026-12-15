@@ -26,8 +26,10 @@ export function useIsPhone(): boolean {
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 /**
- * Keeps Tab and Shift+Tab inside *container* (the open phone drawer): from
- * the last control Tab goes to the first, and from the first Shift+Tab to the last.
+ * Keeps Tab and Shift+Tab inside *container* (the open phone drawer, a modal
+ * dialog): from the last control Tab goes to the first, and from the first
+ * Shift+Tab to the last. A dialog that holds focus itself (`tabIndex={-1}`,
+ * as it opens) sends Shift+Tab to its last control too, never to the page.
  */
 export function trapTab(event: React.KeyboardEvent, container: HTMLElement) {
   if (event.key !== 'Tab') return
@@ -35,11 +37,15 @@ export function trapTab(event: React.KeyboardEvent, container: HTMLElement) {
   // Controls hidden at this width draw no box; a test's DOM has no layout at all.
   const shown = all.filter(el => el.getClientRects().length > 0)
   const controls = shown.length > 0 ? shown : all
-  if (controls.length === 0) return
+  const active = document.activeElement
+  if (controls.length === 0) {
+    // Nothing to move to: focus stays on the container.
+    if (active === container) event.preventDefault()
+    return
+  }
   const first = controls[0]
   const last = controls[controls.length - 1]
-  const active = document.activeElement
-  if (event.shiftKey && (active === first || !container.contains(active))) {
+  if (event.shiftKey && (active === first || active === container || !container.contains(active))) {
     event.preventDefault()
     last.focus()
   } else if (!event.shiftKey && (active === last || !container.contains(active))) {

@@ -70,7 +70,8 @@ in `backend/tests/test_check_frontend_architecture.py`).
   Mermaid source is shown as text, never run.
 - **Status is an icon and a word, never colour alone.** Focus stays visible,
   the keyboard reaches everything the mouse does, and every animation stops
-  under reduced motion.
+  under reduced motion (one global rule in `styles/index.css`; see
+  [Accessibility](#accessibility)).
 - A secret or token is shown once, write-only, and never stored.
 - Every source file stays at or under 600 lines (`scripts/check_file_sizes.py`).
   A view too large for one file keeps its entry file and puts its parts in a
@@ -128,7 +129,9 @@ in `backend/tests/test_check_frontend_architecture.py`).
   audit action or an environment variable in words, the raw name beside it as
   code; labels under `machineNames` in en/es); and the
   earlier `Toolbar`, `SegmentedFilter`, `Panel`, `CountPill`, `StatusBadge`,
-  `AccessNotice`, loading and error states, form foot and table classes. Its
+  `AccessNotice`, loading and error states, form foot and table classes, and
+  `useModalDialog` (a modal dialog's keyboard: focus in, Tab kept inside,
+  Escape, focus back to the opener). Its
   classes in `styles/index.css`; the tokens in `styles/tokens.css`, mapped in
   `tailwind.config.js` (below). Restyle a page with these; add a primitive
   only when a second page needs it.
@@ -241,6 +244,48 @@ with its test passing.
 | `border-strong` on `canvas` / `canvas-subtle` / `surface` / `surface-raised` | 4.08 / 3.96 / 3.80 / 3.50 | 3.97 / 3.79 / 4.22 / 4.22 |
 | `focus-ring` on the same | 6.09 / 5.92 / 5.68 / 5.23 | 5.91 / 5.65 / 6.29 / 6.29 |
 | `chart-1`, `chart-2` on `canvas` / `surface` | 5.34, 5.00 / 4.97, 4.66 | 4.62, 4.37 / 4.92, 4.65 |
+
+## Accessibility
+
+The target is WCAG 2.2 AA (issue #844). What holds it, besides the lint, the
+UI rules and the contrast test above:
+
+- **The axe test.** `src/a11y.test.tsx` runs axe-core 4.14 (a pinned
+  devDependency, through `src/test/axe.ts`) over the signed-in shell, the
+  sign-in page, a Settings page, the open menus and command palette, a
+  confirmation dialog and the toasts, with every WCAG 2.0–2.2 A and AA rule and
+  axe's best practices; any violation fails it. jsdom has no layout, so colour
+  contrast and target size run only in a browser audit (Playwright and
+  Chromium against `vite` with the API answered by fixtures, both themes).
+- **Names say what is shown** (SC 2.5.3): a control whose name differs from
+  its text starts with that text, `EN, switch to Spanish`, `AE, Ada Example:
+  your account`; the company switcher is named by the company and the role it
+  shows.
+- **Landmarks and headings** (SC 1.3.1): one `main`, the sidebar an `aside`
+  holding the main `nav`; the sidebar's and the Settings sub-navigation's
+  groups are `role="group"`, not regions, so no landmark name repeats. A
+  `Panel` with a title is a region. Headings do not skip a level: the sprint
+  Overview's panels are `h3` under a visually hidden `h2`.
+- **Language and title** (SC 3.1.1, 2.4.2): `i18n/documentLanguage.ts` keeps
+  `<html lang>` on the interface's language, and `shell/useDocumentTitle.ts`
+  titles the tab with the current destination ("Appearance · La Fabrique").
+  Text a library reads aloud is translated too: the board's drag-and-drop
+  instructions and announcements (`board/dndAccessibility.ts`).
+- **Dialogs** (SC 2.1.1, 2.4.3): a modal dialog uses `useModalDialog`; the
+  command palette keeps the same contract with its own combobox keys.
+- **Announcements** (SC 4.1.3): status text is `role="status"` (or `alert`
+  for an error that stops the task); the toasts sit in a polite live region
+  that is always in the page; the support assistant's conversation is a
+  `log`; the Live view's connection word is a status.
+- **Timing** (SC 2.2.1): a toast waits while pointed at or focused, and an
+  error toast stays until dismissed.
+- **Focus** (SC 2.4.7, 2.4.11): every control shows the focus ring (a field
+  its focus border and ring); `<main>` and the board's columns keep a scroll
+  padding so a focused element never sits under a sticky toolbar or column
+  header.
+- **Motion** (SC 2.3.3, 2.2.2): under `prefers-reduced-motion: reduce` one rule
+  in `styles/index.css` ends every animation and transition and makes
+  scrolling jump; JavaScript scrolls ask `lib/motion.ts`.
 
 ## Page widths
 

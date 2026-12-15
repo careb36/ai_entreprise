@@ -3,6 +3,10 @@
     "switchTo": {
       "en": "Switch to English",
       "es": "Switch to Spanish"
+    },
+    "toggle": {
+      "en": "EN, switch to Spanish",
+      "es": "ES, switch to English"
     }
   },
   "nav": {
@@ -749,6 +753,16 @@
       "empty": "No messages yet.",
       "on": "on",
       "claim": "Claim"
+    },
+    "dnd": {
+      "task": "task #{{id}}, {{title}}",
+      "instructions": "To pick up a task, press Space on its handle. While dragging, use the arrow keys to move it to another column. Press Space again to drop it there, or Escape to cancel.",
+      "pickedUp": "Picked up {{task}}.",
+      "over": "Over the {{column}} column: {{task}}.",
+      "notOver": "Not over a column: {{task}}.",
+      "dropped": "Dropped {{task}} on the {{column}} column.",
+      "droppedNowhere": "Dropped {{task}} outside the columns; it stays where it was.",
+      "cancelled": "Moving {{task}} was cancelled; it stays where it was."
     }
   },
   "kanban": {
@@ -1333,7 +1347,8 @@
     "agentReply": "Reply from the Support agent",
     "inputLabel": "Message to the Support agent",
     "send": "Send",
-    "searchTickets": "Look up my tickets"
+    "searchTickets": "Look up my tickets",
+    "conversation": "Conversation with the support assistant"
   },
   "sprintCalendar": {
     "title": "Sprint Calendar",
@@ -1360,7 +1375,8 @@
     "companyCreated": "Factory initialized",
     "sessionExpired": "Session expired — please refresh",
     "networkError": "Network error — check your connection",
-    "unknownError": "An unexpected error occurred"
+    "unknownError": "An unexpected error occurred",
+    "errorPrefix": "Error:"
   },
   "auth": {
     "loginTitle": "Log in",
@@ -5685,7 +5701,10 @@
       "tasks": "Tasks",
       "noResults": "Nothing matches “{{query}}”.",
       "keys": "↑ ↓ to move · Enter to open · Esc to close"
-    }
+    },
+    "userMenuButton": "{{initials}}, {{name}}: your account",
+    "initialsName": "{{initials}}, {{name}}",
+    "documentTitle": "{{page}} · {{product}}"
   },
   "settings": {
     "navLabel": "Settings sections",
