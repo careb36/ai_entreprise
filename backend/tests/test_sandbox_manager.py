@@ -135,6 +135,15 @@ def test_sandbox_manager_k8s_flow(mock_load_kube, mock_core_api, mock_batch_api)
         # Ensure job creation and deletion (teardown) were called
         mock_batch_inst.create_namespaced_job.assert_called_once()
         mock_batch_inst.delete_namespaced_job.assert_called_once()
+        # Pod Security `restricted` (issue #842).
+        pod = mock_batch_inst.create_namespaced_job.call_args.kwargs["body"]["spec"][
+            "template"
+        ]["spec"]
+        assert pod["securityContext"]["runAsNonRoot"] is True
+        assert pod["securityContext"]["seccompProfile"] == {"type": "RuntimeDefault"}
+        container = pod["containers"][0]["securityContext"]
+        assert container["allowPrivilegeEscalation"] is False
+        assert container["capabilities"] == {"drop": ["ALL"]}
 
 
 @patch("docker.from_env")
@@ -166,3 +175,7 @@ def test_sandbox_manager_docker_flow(mock_docker):
         assert res.stdout == "y = 20 output"
         mock_container.stop.assert_called_once()
         mock_container.remove.assert_called_once()
+        run = mock_client.containers.run.call_args.kwargs
+        assert run["user"] == "10001:10001"
+        assert run["cap_drop"] == ["ALL"]
+        assert "no-new-privileges:true" in run["security_opt"]

@@ -1,3 +1,21 @@
+# The backend, hardened to the Kubernetes Pod Security Standards' `restricted`
+# profile and the NSA/CISA Kubernetes Hardening Guidance (issue #842,
+# SECURITY.md §6): a fixed non-root UID, a read-only root filesystem, no
+# privilege escalation, every capability dropped, the runtime's default
+# seccomp profile, no service account token, resource limits, and a
+# default-deny network (network-policy.yaml). Label the namespace
+# `pod-security.kubernetes.io/enforce: restricted` so the API server refuses
+# a pod that drifts from it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fabrique-backend
+  labels:
+    app: fabrique
+    component: backend
+# The backend never calls the Kubernetes API (SECURITY.md §8.2).
+automountServiceAccountToken: false
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,9 +35,26 @@ spec:
         app: fabrique
         component: backend
     spec:
+      serviceAccountName: fabrique-backend
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # The UID and GID the image's USER names (backend/Dockerfile).
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: backend
-        image: fabrique-backend:latest
+        # A release's version tag, never `:latest`, which names no fixed image
+        # (NIST SP 800-190 §4.1; images.yml publishes
+        # ghcr.io/<owner>/<repo>/backend:X.Y.Z). Set the release you deploy,
+        # and once you have verified it pin its digest too
+        # (`backend:X.Y.Z@sha256:…`, printed by the Publish Images run;
+        # docs/OPERATIONS.md, Releasing).
+        image: ghcr.io/careb36/ai_entreprise/backend:0.1.0
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8000
         envFrom:
@@ -27,13 +62,45 @@ spec:
             name: fabrique-secrets
         - configMapRef:
             name: fabrique-config
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          privileged: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
         resources:
           limits:
             cpu: "2"
             memory: "4Gi"
+            ephemeral-storage: "1Gi"
           requests:
             cpu: "500m"
             memory: "1Gi"
+            ephemeral-storage: "256Mi"
+        # The only paths the backend writes with a read-only root: scratch
+        # space, the audit log's file copy (AUDIT_LOG_PATH; the database row
+        # is the record, mount a PersistentVolumeClaim here to keep the file
+        # across restarts) and the home folder's caches (fontconfig for the
+        # PDF export).
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: audit-log
+          mountPath: /app/.factory
+        - name: home
+          mountPath: /home/fabrique
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: audit-log
+        emptyDir:
+          sizeLimit: 512Mi
+      - name: home
+        emptyDir:
+          sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service

@@ -27,6 +27,7 @@ RULE_STEPS = [
     "file sizes",
     "configuration in one place",
     "changelog fragments",
+    "container hardening",
 ]
 
 
