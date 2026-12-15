@@ -105,7 +105,7 @@ export function RunPanel({ run, canCancel, cancelling, onCancel }: {
               <Copy size={13} aria-hidden="true" /> {copied === true ? t('ownerActions.run.copied') : copied === false ? t('common.copyFailed') : t('ownerActions.run.copy')}
             </button>
           </div>
-          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs text-fg">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-fg">
             {ids.map(([k, v]) => (
               <div key={k} className="contents">
                 <dt className="text-fg-muted">{t(`ownerActions.ids.${k}`)}</dt>

@@ -303,8 +303,8 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
               ))}
             </div>
           </div>
-          {fades.left && <div aria-hidden="true" data-edge-fade="left" className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-canvas to-transparent" />}
-          {fades.right && <div aria-hidden="true" data-edge-fade="right" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent" />}
+          {fades.left && <div aria-hidden="true" data-edge-fade="left" className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-linear-to-r from-canvas to-transparent" />}
+          {fades.right && <div aria-hidden="true" data-edge-fade="right" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-canvas to-transparent" />}
           </div>
 
           <DragOverlay dropAnimation={prefersReducedMotion() ? null : undefined}>

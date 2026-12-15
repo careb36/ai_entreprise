@@ -85,7 +85,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-canvas/60 p-0 sm:p-4"
       onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        className="flex w-full max-w-xl max-h-[90vh] flex-col overflow-hidden rounded-t-xl sm:rounded-xl border border-surface-700 bg-surface-900 shadow-xl focus:outline-none">
+        className="flex w-full max-w-xl max-h-[90vh] flex-col overflow-hidden rounded-t-xl sm:rounded-xl border border-surface-700 bg-surface-900 shadow-xl focus:outline-hidden">
         {/* Header */}
         <div className="flex items-start justify-between gap-2 border-b border-surface-700 px-4 py-3">
           <div className="min-w-0">
@@ -191,7 +191,7 @@ export function FolderPicker({ initialPath, platform, onSelect, onClose }: {
               {listing.entries.map(entry => (
                 <li key={entry.path}>
                   <button type="button" onClick={() => void load(entry.path)} title={entry.path}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-base text-fg hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none">
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-base text-fg hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-hidden">
                     <span aria-hidden="true">📁</span>
                     <span className="min-w-0 flex-1 truncate font-mono">{entry.name}</span>
                     {entry.is_git && (

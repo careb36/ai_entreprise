@@ -32,7 +32,7 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
       onMouseDown={event => { if (event.target === event.currentTarget && !pending) onClose() }}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
         onKeyDown={event => { if (event.key === 'Escape' && !pending) onClose() }}
-        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-none sm:rounded-xl">
+        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-hidden sm:rounded-xl">
         <h2 id={titleId} className="text-base font-semibold text-fg">
           {t('ownerActions.confirm.title', { name: t(`ownerActions.actions.${preview.action}.title`) })}
         </h2>
@@ -46,7 +46,7 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
         </section>
         <section aria-labelledby={`${titleId}-cost`} className="space-y-1">
           <h3 id={`${titleId}-cost`} className="text-xs font-semibold text-fg-muted">{t('ownerActions.confirm.cost')}</h3>
-          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-base text-fg">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-base text-fg">
             <dt className="text-fg-muted">{t('ownerActions.confirm.models')}</dt>
             <dd>{preview.cost.models.join(', ')}</dd>
             <dt className="text-fg-muted">{t('ownerActions.confirm.tokenBudget')}</dt>

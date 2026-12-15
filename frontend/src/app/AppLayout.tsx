@@ -95,7 +95,7 @@ export function AppLayout() {
   // The page scrolls inside <main>, so a page's sticky toolbar
   // (components/ui/Toolbar) sticks right under the top bar.
   const main = (
-    <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-auto focus:outline-none">
+    <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-auto focus:outline-hidden">
       <ErrorBoundary>
         <AppRoutes />
       </ErrorBoundary>
