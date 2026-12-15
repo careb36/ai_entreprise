@@ -119,8 +119,11 @@ export function Sidebar(props: SidebarProps) {
           const holdsCurrent = group.items.some(item => item === current)
           const open = iconsOnly || holdsCurrent || !closedGroups.includes(group.id)
           const listId = `sidebar-group-${group.id}`
+          // A group, not a landmark: the navigation is the landmark, and a
+          // region per group would repeat a name the Settings sub-navigation
+          // also uses ("Company"), WCAG 2.2 SC 1.3.1.
           return (
-            <section key={group.id} className="mt-3 first:mt-1" aria-labelledby={`${listId}-label`}>
+            <div role="group" key={group.id} className="mt-3 first:mt-1" aria-labelledby={`${listId}-label`}>
               {iconsOnly ? (
                 <h2 id={`${listId}-label`} className="sr-only">{group.label}</h2>
               ) : (
@@ -145,7 +148,7 @@ export function Sidebar(props: SidebarProps) {
                   ))}
                 </ul>
               )}
-            </section>
+            </div>
           )
         })}
       </nav>

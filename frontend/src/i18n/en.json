@@ -3,6 +3,10 @@
     "switchTo": {
       "en": "Switch to English",
       "es": "Switch to Spanish"
+    },
+    "toggle": {
+      "en": "EN, switch to Spanish",
+      "es": "ES, switch to English"
     }
   },
   "nav": {
@@ -749,6 +753,16 @@
       "empty": "No messages yet.",
       "on": "on",
       "claim": "Claim"
+    },
+    "dnd": {
+      "task": "task #{{id}}, {{title}}",
+      "instructions": "To pick up a task, press Space on its handle. While dragging, use the arrow keys to move it to another column. Press Space again to drop it there, or Escape to cancel.",
+      "pickedUp": "Picked up {{task}}.",
+      "over": "Over the {{column}} column: {{task}}.",
+      "notOver": "Not over a column: {{task}}.",
+      "dropped": "Dropped {{task}} on the {{column}} column.",
+      "droppedNowhere": "Dropped {{task}} outside the columns; it stays where it was.",
+      "cancelled": "Moving {{task}} was cancelled; it stays where it was."
     }
   },
   "kanban": {
@@ -1333,7 +1347,8 @@
     "agentReply": "Reply from the Support agent",
     "inputLabel": "Message to the Support agent",
     "send": "Send",
-    "searchTickets": "Look up my tickets"
+    "searchTickets": "Look up my tickets",
+    "conversation": "Conversation with the support assistant"
   },
   "sprintCalendar": {
     "title": "Sprint Calendar",
@@ -1360,7 +1375,8 @@
     "companyCreated": "Factory initialized",
     "sessionExpired": "Session expired — please refresh",
     "networkError": "Network error — check your connection",
-    "unknownError": "An unexpected error occurred"
+    "unknownError": "An unexpected error occurred",
+    "errorPrefix": "Error:"
   },
   "auth": {
     "loginTitle": "Log in",
@@ -3392,6 +3408,30 @@
         "unavailable": "DNS did not answer; nothing changed. Try again later.",
         "verified_elsewhere": "Another company's verified record of this domain is still published."
       }
+    },
+    "scim": {
+      "title": "SCIM provisioning",
+      "intro": "Your identity provider uses SCIM 2.0 to remove people here as soon as they leave, and to push groups onto SSO-managed teams through the group mapping. Give it the endpoint and the token below. The token is shown once; issuing a new one stops the old one at once.",
+      "baseUrl": "SCIM endpoint",
+      "token": "Token",
+      "issued": "Issued {{when}} by {{who}}",
+      "none": "No token: SCIM is off for this connection.",
+      "lastUsed": "Last used",
+      "neverUsed": "Never",
+      "issue": "Issue token",
+      "rotate": "Rotate token",
+      "revoke": "Revoke token",
+      "rotateConfirm": "Issue a new token? The current one stops working at once, so the identity provider needs the new one straight away.",
+      "revokeConfirm": "Revoke the SCIM token? The identity provider can no longer remove or add anyone until a new token is issued.",
+      "newTitle": "New SCIM token",
+      "shownOnce": "Copy it now and paste it into the identity provider. It is shown only this once and is not stored in a form we can show again.",
+      "secretLabel": "Token",
+      "copy": "Copy",
+      "copied": "Copied",
+      "dismiss": "Dismiss the token",
+      "ssoRequired": "This company requires single sign-on: sign in through it to issue a SCIM token.",
+      "issueError": "The token could not be issued: {{message}}",
+      "revokeError": "The token could not be revoked: {{message}}"
     },
     "groups": {
       "title": "Groups mapped to teams",
@@ -5728,7 +5768,10 @@
       "tasks": "Tasks",
       "noResults": "Nothing matches “{{query}}”.",
       "keys": "↑ ↓ to move · Enter to open · Esc to close"
-    }
+    },
+    "userMenuButton": "{{initials}}, {{name}}: your account",
+    "initialsName": "{{initials}}, {{name}}",
+    "documentTitle": "{{page}} · {{product}}"
   },
   "settings": {
     "navLabel": "Settings sections",

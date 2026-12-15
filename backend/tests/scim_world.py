@@ -94,3 +94,33 @@ def audits(session, company_id: int, action: str) -> list[AuditLog]:
             )
         ).all()
     )
+
+
+GROUP_SCHEMA = "urn:ietf:params:scim:schemas:core:2.0:Group"
+
+
+def scim_id_of(client, world: World, email: str) -> str:
+    """The SCIM id the provider learns for *email*, as it would by a filter."""
+    return find(client, world, email)["id"]
+
+
+def push_group(client, world: World, name: str, members=(), **extra) -> object:
+    """POST a Group naming *members* by their SCIM ids."""
+    data = {
+        "schemas": [GROUP_SCHEMA],
+        "displayName": name,
+        "members": [{"value": m} for m in members],
+        **extra,
+    }
+    return client.post(
+        f"{world.base}/Groups", content=body(data), headers=world.headers
+    )
+
+
+def patch_group(client, world: World, scim_id: str, *operations, **headers) -> object:
+    raw = body({"schemas": [PATCH_SCHEMA], "Operations": list(operations)})
+    return client.patch(
+        f"{world.base}/Groups/{scim_id}",
+        content=raw,
+        headers={**world.headers, **headers},
+    )

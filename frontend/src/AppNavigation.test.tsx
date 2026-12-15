@@ -4,7 +4,7 @@
 // routes. The command palette is in components/shell/CommandPalette.test.tsx;
 // the rest of the app's tests are in App.test.tsx; what they share is in
 // test/appFixtures.tsx.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import i18n from 'i18next'
 import App from './App'
@@ -16,12 +16,13 @@ import { queryClient } from './lib/queryClient'
 import { STORAGE_KEY_SIDEBAR } from './lib/constants'
 import es from './i18n/es.json'
 import { authenticate, installAppTestHooks, render } from './test/appFixtures'
+import { PHONE_QUERY } from './components/shell/useIsPhone'
 
 installAppTestHooks()
 
 const mainNav = (name = 'Main navigation') => screen.getByRole('navigation', { name })
 const groupLinks = (label: string, name?: string) =>
-  within(within(mainNav(name)).getByRole('region', { name: label })).getAllByRole('link').map(link => link.textContent)
+  within(within(mainNav(name)).getByRole('group', { name: label })).getAllByRole('link').map(link => link.textContent)
 const topbar = () => screen.getAllByRole('banner').find(banner => !banner.closest('main'))!
 const openEveryGroup = () => localStorage.setItem(STORAGE_KEY_SIDEBAR, JSON.stringify({ collapsed: false, closedGroups: [] }))
 
@@ -116,7 +117,7 @@ describe('app shell', () => {
     it('shows the active company and the role, and closes with Escape', () => {
       authenticate()
       render(<App />)
-      const button = screen.getByRole('button', { name: 'Example company' })
+      const button = screen.getByRole('button', { name: 'Example company Owner' })
       expect(button).toHaveAttribute('aria-haspopup', 'menu')
       expect(button).toHaveTextContent('Owner')
       fireEvent.click(button)
@@ -132,7 +133,7 @@ describe('app shell', () => {
       authenticate()
       useAuthStore.setState({ memberships: [{ company_id: 1, human_role: 'Owner' }, { company_id: 2, human_role: 'Viewer' }] })
       render(<App />)
-      fireEvent.click(screen.getByRole('button', { name: 'Example company' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Example company Owner' }))
       expect(within(screen.getByRole('menu')).getAllByRole('menuitem').map(item => [item.textContent, item.getAttribute('href')]))
         .toEqual([['Switch company', '/companies/select'], ['New company', '/companies/new']])
       fireEvent.pointerDown(document.body)
@@ -140,7 +141,7 @@ describe('app shell', () => {
     })
 
     it.each([
-      ['en', 'Company 1'], ['es', 'Empresa 1'],
+      ['en', 'Company 1 Owner'], ['es', 'Empresa 1 Propietario'],
     ])('falls back to a localized company ID when its name is unavailable (%s)', async (lang, label) => {
       i18n.addResourceBundle('es', 'translation', es)
       await i18n.changeLanguage(lang)
@@ -166,7 +167,7 @@ describe('app shell', () => {
     authenticate()
     useAuthStore.setState({ user: { user_id: 1, email: 'ana@example.invalid', full_name: 'Ana Pérez' } })
     render(<App />)
-    const button = screen.getByRole('button', { name: 'Your account' })
+    const button = screen.getByRole('button', { name: /your account/i })
     expect(button).toHaveTextContent('AP')
     fireEvent.click(button)
     const menu = screen.getByRole('menu', { name: 'Your account' })
@@ -186,7 +187,7 @@ describe('app shell', () => {
       return (this.textContent === 'Switch to Spanish' ? [] : [{}]) as unknown as DOMRectList
     })
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Your account' }))
+    fireEvent.click(screen.getByRole('button', { name: /your account/i }))
     // Appearance is the last item before the language one.
     const appearance = screen.getByRole('menuitem', { name: 'Appearance' })
     appearance.focus()
@@ -258,6 +259,31 @@ describe('app shell', () => {
   })
 
   describe('phone drawer', () => {
+    // A phone-sized screen, stated rather than assumed: jsdom 31.2 ships a
+    // matchMedia that answers as a desktop, so an absent one no longer stands
+    // in for a phone.
+    const original = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    beforeEach(() => {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: (query: string) => ({
+          matches: query === PHONE_QUERY,
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }),
+      })
+    })
+    afterEach(() => {
+      if (original) Object.defineProperty(window, 'matchMedia', original)
+      else delete (window as { matchMedia?: unknown }).matchMedia
+    })
+
     it('opens on the menu button, closes on Escape and gives focus back', async () => {
       i18n.addResourceBundle('es', 'translation', es)
       await i18n.changeLanguage('es')
@@ -318,7 +344,7 @@ describe('app shell', () => {
       render(<App />)
       const toggle = screen.getByRole('button', { name: 'Open menu' })
       fireEvent.click(toggle)
-      const company = screen.getByRole('button', { name: 'Example company' })
+      const company = screen.getByRole('button', { name: 'Example company Owner' })
       fireEvent.click(company)
       fireEvent.keyDown(screen.getByRole('menuitem', { name: 'New company' }), { key: 'Escape' })
       expect(screen.queryByRole('menu')).not.toBeInTheDocument()

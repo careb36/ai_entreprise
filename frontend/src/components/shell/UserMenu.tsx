@@ -23,7 +23,8 @@ export function UserMenu() {
 
   return (
     <div className="relative">
-      <button {...buttonProps} aria-label={t('shell.userMenu')} title={name}
+      {/* The name starts with the initials it shows (WCAG 2.2 SC 2.5.3). */}
+      <button {...buttonProps} aria-label={t('shell.userMenuButton', { initials: initials(name), name })} title={name}
         className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-border-strong bg-surface-raised text-xs font-semibold text-fg hover:bg-surface-hover">
         <span aria-hidden="true">{initials(name)}</span>
       </button>

@@ -145,7 +145,7 @@ class SsoGroupObservation(SQLModel, table=True):
     company_id: int = Field(foreign_key="companies.id", index=True)
     connection_id: int = Field(index=True)  # no foreign key: outlives it
     user_id: int = Field(index=True)
-    source: str = "sign_in"  # sign_in; directory_sync and scim reserved
+    source: str = "sign_in"  # sign_in | directory_sync | scim
     observed_at: datetime = Field(default_factory=_utcnow)
     token_iat: datetime | None = None
     claim_name: str

@@ -8,8 +8,8 @@ packages = [{include = "app"}]
 
 [tool.poetry.dependencies]
 python = "^3.11"
-fastapi = ">=0.162,<0.166"
-uvicorn = {version = ">=0.54,<0.56", extras = ["standard"]}
+fastapi = ">=0.162,<0.168"
+uvicorn = {version = ">=0.54,<0.57", extras = ["standard"]}
 pydantic = "^2.13.5"
 pydantic-settings = "^2.2.0"
 psycopg2-binary = "^2.9.9"
@@ -47,7 +47,7 @@ dnspython = "^2.7"
 # A company standard's regular expressions run on RE2, never on Python's re
 # (issue #700, docs/archive/design/COMPANY_STANDARDS.md §12 decision 3; OWASP ReDoS,
 # CWE-1333): linear time, no backtracking. Pinned exactly; BSD-3-Clause.
-google-re2 = "1.1.20251105"
+google-re2 = "1.1.20261208"
 # Exporting the documentation pack (issue #694, decision of 2026-11-19 in
 # docs/archive/design/PROJECT_DOCUMENTATION.md): DOCX with python-docx (MIT, with lxml,
 # BSD) and PDF/A-3b with WeasyPrint (BSD-3-Clause), whose Pango and HarfBuzz
@@ -67,7 +67,7 @@ black = ">=24.3,<27.0"
 isort = "^9.0.2"
 mypy = ">=1.9,<3.0"
 pytest-xdist = "^3.8"
-ruff = "0.17.6"
+ruff = "0.17.7"
 
 [tool.ruff]
 # The rules CI runs (`ruff check app tests`, ruff==0.17.1, pinned in the dev

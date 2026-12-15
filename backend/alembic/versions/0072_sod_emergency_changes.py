@@ -14,7 +14,7 @@ The revision id is unique so that it cannot collide with another open pull
 request's 0072; it may be renumbered when it merges.
 
 Revision ID: 0072_sod_emergency
-Revises: 0071
+Revises: 0074
 Create Date: 2026-12-08 10:00:00 UTC
 """
 
@@ -26,7 +26,7 @@ import sqlmodel
 from alembic import op
 
 revision = "0072_sod_emergency"
-down_revision = "0071"
+down_revision = "0074"
 branch_labels = None
 depends_on = None
 

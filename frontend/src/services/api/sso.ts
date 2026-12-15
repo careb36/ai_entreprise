@@ -134,4 +134,31 @@ export const ssoEndpoints = (http: Http) => ({
 
   checkSsoDomain: (companyId: number, domain: string) =>
     http.post<SsoDomainCheck>(`/v1/companies/${companyId}/sso/domains/${encodeURIComponent(domain)}/check`),
+
+  getScim: (companyId: number) => http.get<ScimSettings>(`/v1/companies/${companyId}/sso/scim`),
+
+  /** Issue the connection's SCIM token, revoking the live one; the value is in this answer only. */
+  issueScimToken: (companyId: number) => http.post<IssuedScimToken>(`/v1/companies/${companyId}/sso/scim/token`),
+
+  revokeScimToken: (companyId: number) => http.delete<void>(`/v1/companies/${companyId}/sso/scim/token`),
 })
+
+/** The live SCIM token's dates: never its value or hash. */
+export interface ScimToken {
+  id: number
+  created_by: string | null
+  created_at: string | null
+  last_used_at: string | null
+}
+
+/** What the identity provider is given: the endpoint, and whether a token is live. */
+export interface ScimSettings {
+  base_url: string
+  token: ScimToken | null
+}
+
+/** A token just issued: `value` is shown once and never stored by the UI. */
+export interface IssuedScimToken extends ScimSettings {
+  token: ScimToken
+  value: string
+}
