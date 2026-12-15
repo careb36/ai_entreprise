@@ -2,8 +2,9 @@
  * A company's merge-conflict metrics (issue #781, point 7), on the Sprints
  * page beside the other learning tiles. Every number is observed: read from
  * the integrations the backend recorded (git's merges, the daemon's verdict
- * on each DevOps resolution), never from an agent's message. Reverts are not
- * recorded, so they read "not measured" rather than a guess.
+ * on each DevOps resolution), never from an agent's message. Reverts are the
+ * daemon's ancestry check of each committed resolution at the sprint's later
+ * integrations; before one was observed they read "not measured", never a guess.
  */
 import { useTranslation } from 'react-i18next'
 import { ShieldCheck } from 'lucide-react'
@@ -28,6 +29,8 @@ export function ConflictMetrics({ companyId }: { companyId: number }) {
   const resolved = percent(data.resolved_without_person_share)
   const held = percent(data.agent_resolutions.held_share)
   const agent = data.agent_resolutions
+  const reverts = data.reverted
+  const reverted = percent(reverts.share)
 
   return (
     <Panel title={t('conflictMetrics.title')}
@@ -51,8 +54,10 @@ export function ConflictMetrics({ companyId }: { companyId: number }) {
               value={held === null ? none : `${held}%`}
               hint={t('conflictMetrics.heldHint', { held: agent.held, kept: agent.kept, awaiting: agent.awaiting })} />
             <Stat label={t('conflictMetrics.reverted')}
-              value={data.reverted === 'unmeasured' ? t('conflictMetrics.unmeasured') : String(data.reverted)}
-              hint={data.reverted === 'unmeasured' ? t('conflictMetrics.unmeasuredHint') : undefined} />
+              value={reverted === null ? t('conflictMetrics.unmeasured') : `${reverted}%`}
+              hint={t('conflictMetrics.revertedHint', {
+                reverted: reverts.reverted, inHistory: reverts.in_history, unobserved: reverts.unobserved,
+              })} />
           </dl>
         )}
       </div>

@@ -7,7 +7,9 @@ changes presentation, never content:
 - **What it may change.** The organisation's name on the cover, a document
   reference scheme, the page size and margins, the font and its size, the
   colour of headings and of table header rows, a page header and footer with
-  fixed placeholders, and the order of the documents in the export.
+  fixed placeholders, the order of the documents in the export, and a logo
+  on the cover, named by the sha256 of the PNG the backend re-encoded from
+  an Owner's upload (``doc_logo``, ``logo_store``).
 - **What it cannot reach.** Any document's text, tables, sources, citations,
   digests, claim marks, person sections, the "generated from records" note,
   which documents exist, or the language. The schema is closed: a field not
@@ -22,7 +24,10 @@ changes presentation, never content:
 ``normalize`` returns the template with every default filled in, so two
 templates that render the same have the same ``digest``: the sha256 the
 backend computes over the canonical JSON. Nothing here trusts a digest the
-client sends.
+client sends. ``logo`` is left out of the normalised template when there is
+none, so a template saved before logos existed keeps its digest; whether
+the digest names an uploaded logo of the company is ``template_store``'s
+check, since this module reads no database.
 """
 
 from __future__ import annotations
@@ -32,6 +37,8 @@ import json
 import re
 from collections.abc import Mapping
 from typing import Any
+
+from services.planning.project_docs import doc_logo
 
 SCHEMA_VERSION = 1
 
@@ -74,6 +81,7 @@ DEFAULTS: dict[str, Any] = {
     "header": "",
     "footer": "",
     "document_order": [],
+    "logo": "",
 }
 FIELDS = tuple(DEFAULTS)
 LIMITS = {"organisation": 120, "reference_scheme": 80, "header": 160, "footer": 160}
@@ -189,6 +197,13 @@ def _order(raw: Mapping[str, Any]) -> list[str]:
     return out
 
 
+def _logo(raw: Mapping[str, Any]) -> str:
+    value = raw.get("logo", DEFAULTS["logo"])
+    if not isinstance(value, str) or not (value == "" or doc_logo.SHA256.match(value)):
+        raise InvalidTemplate("logo must be the sha256 of an uploaded logo, or empty")
+    return value
+
+
 def normalize(raw: Any) -> dict[str, Any] | None:
     """The template with its defaults, checked; None for none. Raises ``InvalidTemplate``."""
     if raw is None:
@@ -209,7 +224,7 @@ def normalize(raw: Any) -> dict[str, Any] | None:
     font = raw.get("font_family", DEFAULTS["font_family"])
     if not isinstance(font, str) or font not in FONTS:
         raise InvalidTemplate(f"font_family must be one of {', '.join(FONTS)}")
-    return {
+    out = {
         "organisation": organisation,
         "reference_scheme": _text(raw, "reference_scheme", REFERENCE_PLACEHOLDERS),
         "page_size": page_size,
@@ -222,6 +237,10 @@ def normalize(raw: Any) -> dict[str, Any] | None:
         "footer": _text(raw, "footer", HEADER_PLACEHOLDERS),
         "document_order": _order(raw),
     }
+    logo = _logo(raw)
+    if logo:
+        out["logo"] = logo
+    return out
 
 
 def canonical(template: Mapping[str, Any] | None) -> bytes:

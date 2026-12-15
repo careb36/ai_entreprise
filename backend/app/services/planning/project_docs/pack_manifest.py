@@ -109,8 +109,10 @@ def build_export(
     *template*, when the export was drawn with an organisation's template, is
     ``{version, sha256, project, not_applied}``: the version and the digest
     the backend computed when it was set, the ``{project}`` value it pinned,
-    and the fields this format leaves out. Without
-    one the key is absent, so the manifest is the one exports had before.
+    and the fields this format leaves out; with a logo it also holds the
+    ``logo`` bytes drawn, and the manifest lists ``logo_sha256`` hashed here
+    over them. Without one the key is absent, so the manifest is the one
+    exports had before.
     """
     built = build(pack)
     files = [
@@ -137,6 +139,9 @@ def build_export(
             "project": template.get("project", ""),
             "not_applied": sorted(template.get("not_applied") or []),
         }
+        logo = template.get("logo")
+        if logo:
+            described["template"]["logo_sha256"] = hashlib.sha256(logo).hexdigest()
     return {
         **built,
         "type": EXPORT_MANIFEST_TYPE,

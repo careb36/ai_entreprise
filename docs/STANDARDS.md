@@ -224,7 +224,16 @@ id, anywhere, is refused whole.
   review lists each one.
 - **Every-delivery commands.** `every_delivery` is deprecated: its commands
   are written as a draft of `command` standards for an Owner to activate,
-  and it is removed in the next release.
+  and it is removed in the next release. A company that wrote them into its
+  own file instead has that import waiting for an Owner; the platform's
+  draft is then deferred until the Owner decided.
+
+La Fabrique's own set is this repository's
+[`.fabrique/standards.toml`](../.fabrique/standards.toml): the dependency
+rule, the frontend's layers, the file-size ratchet and ruff as `command`
+standards, strings in both languages, the changelog fragment, a new test's
+contexts and no `.env` file. The self-hosting harness imports it
+(`scripts/self_host/README.md`, step `standards`); an Owner activates it.
 
 The Procedures page shows the company's set beside the catalogue, with what
 was measured, the drafts waiting for an Owner and the history.

@@ -9,8 +9,9 @@ observed_at})``; it ``-[:DEFINES {line, depth}]->`` and ``-[:REFERENCES
 drops its own ``DEFINES`` and ``REFERENCES`` and gets the new ones; a
 removed file is detached and deleted. The edges from records are
 ``(:CodeRef {company_id, root, ref})-[:CODE_EDGE {kind, source, source_ref,
-detail, recorded_at}]->(:CodeRef)``, ``detail`` as JSON text. Every
-statement is scoped to the company and the folder.
+detail, recorded_at}]->(:CodeRef)``, ``detail`` as JSON text, written per
+source (``replace_edges``) and read by the refs they start or end at
+(``edges``). Every statement is scoped to the company and the folder.
 
 The edge rule and the walk are ``code_graph_store``'s, on what this store
 returns, so both stores give the same related code.
@@ -34,6 +35,17 @@ def _now() -> str:
 
 
 _FILE = "(f:CodeFile {company_id: $company_id, root: $root})"
+
+
+def _detail(text: Any) -> dict[str, Any] | None:
+    """An edge's ``detail`` stored as JSON text, read back; None otherwise."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
 
 
 class Neo4jStore:
@@ -136,6 +148,22 @@ class Neo4jStore:
 
     def referrers(self, company_id: int, root: str, names: list[str]):
         return self._pairs("REFERENCES", "s.name", company_id, root, names)
+
+    def edges(self, company_id: int, root: str, refs: list[str]):
+        if not refs:
+            return []
+        rows = self._run(
+            "MATCH (a:CodeRef {company_id: $company_id, root: $root})"
+            "-[e:CODE_EDGE]->(b:CodeRef {company_id: $company_id, root: $root}) "
+            "WHERE a.ref IN $refs OR b.ref IN $refs "
+            "RETURN e.kind AS kind, a.ref AS from_ref, b.ref AS to_ref, "
+            "e.source AS source, e.source_ref AS source_ref, e.detail AS detail, "
+            "e.recorded_at AS recorded_at",
+            company_id=company_id,
+            root=root,
+            refs=sorted(set(refs)),
+        )
+        return [{**row, "detail": _detail(row.get("detail"))} for row in rows]
 
     def replace_edges(
         self, company_id: int, root: str, source: str, edges: list[dict[str, Any]]

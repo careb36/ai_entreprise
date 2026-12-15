@@ -103,6 +103,19 @@ def _harness(session, world):
         report["company"] = {"id": company.id, "created": True, "sandbox": args.sandbox}
         world["company_id"] = company.id
 
+    def step_standards(api, args, state, report):
+        # The import itself is test_self_host_standards.py's; here the run
+        # keeps the report's ids and codes, never a text.
+        api.post(f"/v1/companies/{state['company_id']}/standards/import")
+        report["standards"] = {
+            "version": 1,
+            "status": "draft",
+            "imported": True,
+            "refusals": [],
+            "fails_on_source": [],
+            "import_refused": "a daemon's message",
+        }
+
     def step_records(api, args, state, report):
         report["records"] = {
             "specification_id": 3,
@@ -136,6 +149,7 @@ def _harness(session, world):
         spec_source=HARNESS.spec_source,
         sandbox_mode=HARNESS.sandbox_mode,
         step_company=step_company,
+        step_standards=step_standards,
         step_records=step_records,
         step_issue=step_issue,
         step_wait=HARNESS.step_wait,
@@ -270,9 +284,17 @@ def test_the_run_records_what_the_platform_observed(sqlite_session, monkeypatch)
     )
     assert sandbox["container_mode"] is True and sandbox["modes"] == {"container": 2}
     assert sandbox["images"] == [CONTAINER_REPLY["image_identity"]["id"]]
+    assert seen["standards"] == {
+        "version": 1,
+        "status": "draft",
+        "imported": True,
+        "refusals": [],
+        "fails_on_source": [],
+    }
     assert seen["steps_done"] == [
         "checkout",
         "company",
+        "standards",
         "records",
         "issue",
         "wait",

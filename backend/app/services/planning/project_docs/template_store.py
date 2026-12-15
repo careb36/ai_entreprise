@@ -40,7 +40,7 @@ from typing import Any
 from models.audit import AuditLog
 from sqlmodel import Session, select
 
-from services.planning.project_docs import doc_template
+from services.planning.project_docs import doc_template, logo_store
 from services.platform import locks
 from services.platform.agent_service import AgentService
 
@@ -168,10 +168,17 @@ def set_template(
     """Check *raw*, and record it as the next version (an Owner's call; the router checks).
 
     *project* is the ``{project}`` value the version pins (the company's name
-    now). Raises ``doc_template.InvalidTemplate``. A template and project
+    now). A ``logo`` must name a logo uploaded for this company whose stored
+    bytes still hash to it (``logo_store``). Raises
+    ``doc_template.InvalidTemplate``. A template and project
     equal to the version in force record nothing and return that version.
     """
     template = doc_template.normalize(raw)
+    logo = (template or {}).get("logo")
+    if logo and logo_store.verified_png(session, company_id, logo) is None:
+        raise doc_template.InvalidTemplate(
+            "logo is not a logo uploaded for this company"
+        )
     sha256 = doc_template.digest(template)
     project = project if template is not None else ""
     # Held until the transaction ends (audit_interaction commits): the read,
