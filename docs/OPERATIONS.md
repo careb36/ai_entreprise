@@ -102,6 +102,10 @@ identities at one provider. Nothing changed.
    rollback.
 2. `docker compose stop backend janitor`.
 3. `git pull && docker compose build backend janitor llm-proxy frontend`.
+   Once, when upgrading from an image that ran as root (before issue #842):
+   the backend now runs as UID 10001 and cannot write the audit log's
+   volume a root process created. Hand it over:
+   `docker compose run --rm --no-deps --user 0 --entrypoint chown backend -R 10001:10001 /app/.factory`.
 4. `docker compose up -d`. With several replicas, start one first: Alembic
    takes no lock.
 5. Check `GET /health/deep`, a running sprint, and the startup log for

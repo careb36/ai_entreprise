@@ -92,6 +92,8 @@ class EphemeralSandboxManager:
                                 "runAsNonRoot": True,
                                 "runAsUser": 10001,
                                 "runAsGroup": 10001,
+                                # Pod Security `restricted` (issue #842).
+                                "seccompProfile": {"type": "RuntimeDefault"},
                             },
                             "containers": [
                                 {
@@ -208,6 +210,7 @@ class EphemeralSandboxManager:
                 nano_cpus=500000000,
                 user="10001:10001",
                 read_only=False,
+                cap_drop=["ALL"],
                 security_opt=["no-new-privileges:true"],
             )
 
