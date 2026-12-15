@@ -77,7 +77,7 @@ from services.tools import (
     workspace_navigation,
     workspace_reads,
 )
-from services.tools.developer_tool_schemas import DELETE, MOVE, WRITE_NAMES, WRITES
+from services.tools.developer_tool_schemas import WRITE_NAMES, WRITES
 from services.workspace import sandbox, stack_image
 from services.workspace.workspace_daemon import no_responders
 
@@ -146,7 +146,7 @@ class WorkspaceToolbox:
         # the daemon's session for the originals, and what ``close`` brought back.
         self.can_edit, self.edit_suffixes = can_edit, edit_suffixes
         self.edit_session = uuid.uuid4().hex
-        self.edits_made, self.can_move = False, False
+        self.edits_made, self.can_move = False, False  # Rename, folder: offer_move.
         self.edited_files: list[dict[str, Any]] = []
         self.finish_error: str | None = None
         workspace_navigation.offer(self)  # Definition and references, when announced.
@@ -169,7 +169,7 @@ class WorkspaceToolbox:
         ]
         if self.can_edit:
             schemas.append(developer_tool_schemas.EDIT_SCHEMA)
-            schemas += developer_tool_schemas.STRUCTURE_SCHEMAS if self.can_move else []
+            schemas += workspace_edits.tree_schemas(self)  # Move, rename, …
         return schemas + workspace_reads.schemas(self)  # Git, documents, navigation.
 
     def call(
@@ -267,7 +267,7 @@ class WorkspaceToolbox:
             return workspace_reads.run(self, tool, arguments, extra)
         if tool == EDIT:
             return workspace_edits.edit(self, arguments, extra)
-        if tool in (MOVE, DELETE) and self.can_move:
+        if tool in workspace_edits.TREE_FIELDS and workspace_edits.offers(self, tool):
             return workspace_edits.structure(self, tool, arguments, extra)
         if tool == RUN_TESTS:
             # A committed check script runs as asked (``check_scripts``).

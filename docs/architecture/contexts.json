@@ -1361,6 +1361,10 @@
       "test_release_notes.py": [
         "repo"
       ],
+      "test_rename_tool.py": [
+        "loop",
+        "tools"
+      ],
       "test_repeat_delivery.py": [
         "loop"
       ],
@@ -1884,8 +1888,14 @@
       "test_work_control.py": [
         "release"
       ],
+      "test_workflow_definitions.py": [
+        "contracts"
+      ],
       "test_workflow_pinning.py": [
         "repo"
+      ],
+      "test_workflow_view.py": [
+        "loop"
       ],
       "test_workspace_delete_delivery.py": [
         "workspace"
@@ -1919,6 +1929,10 @@
         "workspace"
       ],
       "test_workspace_read_document.py": [
+        "tools",
+        "workspace"
+      ],
+      "test_workspace_tree.py": [
         "tools",
         "workspace"
       ],
