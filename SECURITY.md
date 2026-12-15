@@ -66,7 +66,10 @@ and `docs/archive/design/SSO.md`.
 - **Passwords:** bcrypt, cost 12, at least 12 characters (`backend/app/passwords.py`).
   Login is rate-limited per address and backs off per account
   (`services/platform/login_throttle.py`). Login, registration and
-  invitations answer the same for known and unknown emails.
+  invitations answer the same for known and unknown emails. Refused
+  sign-ins and backoff locks are counted in `/metrics`, logged and audited
+  without the password or the email (`services/platform/login_signals.py`,
+  `docs/OPERATIONS.md`).
 - **Changing a password:** `POST /v1/auth/password`, for a signed-in person
   only (an API token gets 403). The current password is checked under the
   sign-in's backoff; the new one follows the same rule and must differ.
