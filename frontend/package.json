@@ -53,7 +53,7 @@
     "axe-core": "4.14.1",
     "concurrently": "^10.1.0",
     "electron": "^45.7.0",
-    "electron-builder": "^26.18.0",
+    "electron-builder": "^26.18.1",
     "eslint": "^10.17.0",
     "eslint-plugin-i18next": "^6.1.5",
     "jsdom": "^31.2.0",
@@ -99,28 +99,33 @@
     }
   },
   "overrides": {
+    "cross-spawn": "^7.1.2",
     "@tailwindcss/typography": {
       "postcss-selector-parser": "^6.1.5"
     },
     "eslint": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.8"
     },
     "@eslint/config-array": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.8"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.5"
+      "minimatch": "^11.0.8"
     },
     "app-builder-lib": {
-      "minimatch": "^11.0.5",
+      "minimatch": "^11.0.8",
       "@electron/asar": {
         "minimatch": "^3.1.2"
       },
       "@electron/universal": {
-        "minimatch": "^11.0.5",
+        "minimatch": "^11.0.8",
         "dir-compare": {
           "minimatch": "^3.1.2"
         }
+      },
+      "tar": "^8.0.2",
+      "@electron/rebuild": {
+        "node-gyp": "^13.2.0"
       }
     }
   }
