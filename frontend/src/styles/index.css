@@ -49,6 +49,17 @@
     border-radius: var(--radius-sm);
   }
 
+  /* The page heading the route announcer focused (issue #867; SC 2.4.7,
+     2.4.13): the same ring when the route change came from the keyboard, none
+     when it came from a press, whatever the browser decides `:focus-visible`
+     means for a focus moved by script (shell/RouteAnnouncer.tsx). */
+  h1[data-route-focus='visible']:focus {
+    @apply rounded-sm outline-solid outline-(length:--focus-ring-width) outline-offset-(--focus-ring-offset) outline-focus;
+  }
+  h1[data-route-focus='hidden']:focus {
+    @apply outline-hidden;
+  }
+
   /* Native checkboxes, radios and ranges take the accent, not the browser's blue. */
   input[type='checkbox'], input[type='radio'], input[type='range'], progress {
     accent-color: var(--color-accent-emphasis);

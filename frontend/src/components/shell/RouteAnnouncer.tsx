@@ -9,6 +9,10 @@ const MAIN_ID = 'main-content'
 /** The live region's id, for tests and the browser audit. */
 export const ANNOUNCER_ID = 'route-announcer'
 const FIELD = 'input, textarea, select, [contenteditable="true"]'
+/** The attribute on the heading the announcer focused: `visible` shows the focus ring, `hidden` does not. */
+export const ROUTE_FOCUS_ATTRIBUTE = 'data-route-focus'
+
+type Modality = 'keyboard' | 'pointer'
 
 /**
  * Says a client-side route change the way a page load would (issue #858;
@@ -26,6 +30,15 @@ const FIELD = 'input, textarea, select, [contenteditable="true"]'
  * page or the pattern put it: on a tab (the WAI-ARIA Tabs pattern keeps it
  * there, as the sprint's tabs do) or on a field the new page focused.
  *
+ * The focused heading shows the focus ring (SC 2.4.7, 2.4.13; issue #867)
+ * with `:focus-visible` semantics, as the HTML standard and the WICG
+ * focus-visible heuristic define them for a focus moved by script: it shows
+ * when the route change came from the keyboard (or from no input at all, such
+ * as the browser's back button), and stays hidden when it came from a mouse,
+ * pen or touch press. Browsers apply that rule to programmatic focus each in
+ * their own way, so the announcer marks the heading itself
+ * (`data-route-focus`, styled in `styles/index.css`).
+ *
  * Mounted once by AppLayout beside the frame, so it outlives the switch from
  * the sign-in frame to the signed-in shell.
  */
@@ -35,14 +48,22 @@ export function RouteAnnouncer() {
   const [message, setMessage] = useState('')
   const previous = useRef(pathname)
   const interacted = useRef(false)
+  // The last input that could have changed the route; a click from Enter or Space follows a keydown and changes nothing.
+  const modality = useRef<Modality | null>(null)
   const translate = useRef(t)
   translate.current = t
 
   useEffect(() => {
-    const mark = () => { interacted.current = true }
-    const events = ['pointerdown', 'keydown', 'click'] as const
-    events.forEach(name => window.addEventListener(name, mark, true))
-    return () => events.forEach(name => window.removeEventListener(name, mark, true))
+    const mark = (next: Modality | null) => () => {
+      interacted.current = true
+      if (next) modality.current = next
+      const focused = document.activeElement
+      // A press on the heading itself hides its ring, as `:focus-visible` would.
+      if (next === 'pointer' && focused?.hasAttribute(ROUTE_FOCUS_ATTRIBUTE)) focused.setAttribute(ROUTE_FOCUS_ATTRIBUTE, 'hidden')
+    }
+    const listeners = [['pointerdown', mark('pointer')], ['keydown', mark('keyboard')], ['click', mark(null)]] as const
+    listeners.forEach(([name, listener]) => window.addEventListener(name, listener, true))
+    return () => listeners.forEach(([name, listener]) => window.removeEventListener(name, listener, true))
   }, [])
 
   useEffect(() => {
@@ -50,7 +71,10 @@ export function RouteAnnouncer() {
     previous.current = pathname
     if (!interacted.current) return
     setMessage('')
-    return settleRoute(page => setMessage(translate.current('shell.routeAnnouncement', { page })))
+    return settleRoute(
+      page => setMessage(translate.current('shell.routeAnnouncement', { page })),
+      modality.current !== 'pointer',
+    )
   }, [pathname])
 
   // No role="status": the page's own status messages keep that role to themselves.
@@ -62,7 +86,7 @@ export function RouteAnnouncer() {
  * drawer has given focus back first), then moves focus and announces. Returns
  * the cancel for a path that changes again before then.
  */
-function settleRoute(announce: (page: string) => void): () => void {
+function settleRoute(announce: (page: string) => void, showRing: boolean): () => void {
   const main = document.getElementById(MAIN_ID)
   let done = false
   const finish = () => {
@@ -75,7 +99,7 @@ function settleRoute(announce: (page: string) => void): () => void {
     const active = document.activeElement
     if (active?.closest('[role="tablist"]')) return
     const pageFocusedField = active instanceof HTMLElement && current.contains(active) && active.matches(FIELD)
-    if (!pageFocusedField) focusTarget(heading ?? current)
+    if (!pageFocusedField) focusTarget(heading ?? current, showRing)
     announce(heading?.textContent?.trim() || document.title)
   }
   const observer = new MutationObserver(() => {
@@ -97,11 +121,17 @@ function settleRoute(announce: (page: string) => void): () => void {
   }
 }
 
-/** Focuses *target*; a heading takes `tabindex="-1"` only while it holds focus, so a click never lands on it later. */
-function focusTarget(target: HTMLElement) {
-  if (!target.hasAttribute('tabindex')) {
-    target.setAttribute('tabindex', '-1')
-    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
-  }
+/**
+ * Focuses *target*; a heading takes `tabindex="-1"` only while it holds focus, so a click never lands on it later,
+ * and the mark that shows or hides its focus ring only as long.
+ */
+function focusTarget(target: HTMLElement, showRing: boolean) {
+  const borrowed = !target.hasAttribute('tabindex')
+  if (borrowed) target.setAttribute('tabindex', '-1')
+  target.setAttribute(ROUTE_FOCUS_ATTRIBUTE, showRing ? 'visible' : 'hidden')
+  target.addEventListener('blur', () => {
+    if (borrowed) target.removeAttribute('tabindex')
+    target.removeAttribute(ROUTE_FOCUS_ATTRIBUTE)
+  }, { once: true })
   target.focus()
 }
