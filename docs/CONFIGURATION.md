@@ -292,8 +292,9 @@ Design: [`docs/design/rsi-loop.md`](design/rsi-loop.md). Both need the company t
 | `PROGRAM_RUNS_PER_TASK` | `5` | Runs of a declared program (`workspace__run_program`) one task attempt may make. See [`docs/design/project-programs-and-screenshots.md`](design/project-programs-and-screenshots.md). |
 | `PROGRAM_EVAL_RUNS_PER_TASK` | `3` | Runs of an `evaluation` program among them, with scores rounded to the declared precision (the owner's decision 3). Only the Owner, who sets the deployment, raises it. |
 | `REPO_MAP_MAX_CHARS` | `3000` | Repository map in prompts. `0` leaves it out. |
-| `CODE_GRAPH_MAX_CHARS` | `2500` | "Related code" section: callers, tests to run, dependencies, recent runs, in that order, so the cap drops the end first. `0` leaves it out, recorded as `disabled` on the run's prompt measure. |
+| `CODE_GRAPH_MAX_CHARS` | `2500` | "Related code" section: callers, tests to run, dependencies, recent runs, the tasks around this one, in that order, so the cap drops the end first. `0` leaves it out, recorded as `disabled` on the run's prompt measure. |
 | `CODE_GRAPH_STORE` | `postgres` | Where the code graph is kept: `postgres`, `neo4j` (only with `NEO4J_ENABLED`) or `off`. |
+| `CODE_GRAPH_TASK_EDGES` | `true` | "Related code" ends with the tasks that cover the same criteria and the tasks this one depends on, each with its latest run's verdict, from the stored edges (or the records when none are stored for the task). Last in the section, so the cap drops it first. `false` leaves the section as it was. |
 | `SPRINT_BOARD_MAX_CHARS` | `2000` | "Sprint board" section. `0` leaves it out. |
 | `WIKI_ENABLED` | `true` | The project wiki section and its compilation at sprint close. See [`docs/archive/design/PROJECT_WIKI.md`](archive/design/PROJECT_WIKI.md). |
 | `WIKI_MAX_CHARS` | `3000` | Wiki section size. `0` leaves it out. |

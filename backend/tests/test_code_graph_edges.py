@@ -12,12 +12,19 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+from config import settings
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.code_graph import EDGE_KINDS, EDGE_SOURCES, CodeGraphEdge
 from models.company import Company
 from models.sprint import BacklogItem, Sprint
 from models.task_relation import TaskRelation
-from services.tools import code_graph_edges, code_graph_neo4j, code_graph_store
+from services.tools import (
+    code_graph,
+    code_graph_edges,
+    code_graph_neo4j,
+    code_graph_store,
+    code_graph_tasks,
+)
 from sqlmodel import select
 
 ROOT = "/projects/shop"
@@ -372,3 +379,149 @@ def test_the_neo4j_store_reads_the_edges_scoped_with_their_detail(monkeypatch):
     cypher, params = fake.runs[-1]
     assert params == {"company_id": 1, "root": ROOT, "refs": ["file:a.py", "task:2"]}
     assert cypher.count("company_id: $company_id, root: $root") == 2
+
+
+# --- the tasks around a task in its related code (fifth slice) -----------------
+
+
+def _around_tasks(session, company_id):
+    """A covers REQ-1.1 and waits for E; B covers REQ-1.1 too, C the whole
+    REQ-1, D only REQ-2.1. B's latest run is verified, C's refuted, E has none."""
+    sprint = Sprint(
+        company_id=company_id, sprint_name="S", scope_size="M", status="active"
+    )
+    session.add(sprint)
+    session.commit()
+    session.refresh(sprint)
+
+    def item(title, covers, depends_on=None):
+        row = BacklogItem(
+            sprint_id=sprint.id, title=title, covers=covers, depends_on=depends_on
+        )
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+        return row
+
+    e = item("Schema", ["REQ-3.1"])
+    a = item("Checkout", ["REQ-1.1"], [e.id])
+    b = item("Cart", ["REQ-1.1", "REQ-1.2"])
+    c = item("Orders", ["REQ-1"])
+    d = item("Mail", ["REQ-2.1"])
+    _run(session, company_id, b.id, "refuted", [("pkg/cart.py", "1" * 64)])
+    _run(session, company_id, b.id, "verified", [("pkg/cart.py", "2" * 64)])
+    _run(session, company_id, c.id, "refuted", [("pkg/orders.py", "3" * 64)])
+    return SimpleNamespace(a=a, b=b, c=c, d=d, e=e, sprint=sprint)
+
+
+def _lines_of(text):
+    return [line for line in text.splitlines() if line.startswith("- task")]
+
+
+def test_the_tasks_around_come_from_the_stored_edges(sqlite_session):
+    company = _company(sqlite_session)
+    other = _company(sqlite_session, "Other Co")
+    t = _around_tasks(sqlite_session, company.id)
+    _around_tasks(sqlite_session, other.id)  # Another company's REQ-1.1.
+    engine = sqlite_session.get_bind()
+    code_graph_edges.record_edges(
+        _store(sqlite_session), engine, company.id, ROOT, None
+    )
+    text, found = code_graph_tasks.section(engine, company.id, ROOT, t.a.id)
+    assert found == {"source": "stored", "same_criteria": 2, "depends_on": 1}
+    assert text.startswith(code_graph_tasks.HEADING)
+    assert "as recorded at the last sync" in text
+    assert _lines_of(text) == [
+        # The latest run's verdict, not an earlier one.
+        f'- task {t.c.id} "Orders" (REQ-1): latest run refuted — its delivery did not hold',
+        f'- task {t.b.id} "Cart" (REQ-1.1): latest run verified',
+        f'- task {t.e.id} "Schema": no run yet',
+    ]
+    assert "Mail" not in text  # REQ-2.1 is not this task's.
+    # The plan's claim and the Verifier's record are named apart.
+    assert "plan's claim" in text and "Verifier's record" in text
+
+
+def test_without_stored_edges_the_records_give_the_same_tasks(sqlite_session):
+    company = _company(sqlite_session)
+    t = _around_tasks(sqlite_session, company.id)
+    engine = sqlite_session.get_bind()
+    code_graph_edges.record_edges(
+        _store(sqlite_session), engine, company.id, ROOT, None
+    )
+    stored, _ = code_graph_tasks.section(engine, company.id, ROOT, t.a.id)
+    # Nothing stored for this folder: the same edges from the records now.
+    text, found = code_graph_tasks.section(engine, company.id, "/elsewhere", t.a.id)
+    assert found["source"] == "records"
+    assert "as the plan holds it now" in text
+    assert _lines_of(text) == _lines_of(stored)
+    # A task planned after the sync is not in the store: read from the records.
+    late = BacklogItem(sprint_id=t.sprint.id, title="Refunds", covers=["REQ-1.2"])
+    sqlite_session.add(late)
+    sqlite_session.commit()
+    sqlite_session.refresh(late)
+    text, found = code_graph_tasks.section(engine, company.id, ROOT, late.id)
+    assert found == {"source": "records", "same_criteria": 2, "depends_on": 0}
+    assert [line.split('"')[1] for line in _lines_of(text)] == ["Orders", "Cart"]
+
+
+def test_the_tasks_around_are_left_out_when_off_or_alone(sqlite_session, monkeypatch):
+    company = _company(sqlite_session)
+    t = _around_tasks(sqlite_session, company.id)
+    engine = sqlite_session.get_bind()
+    alone, found = code_graph_tasks.section(engine, company.id, ROOT, t.d.id)
+    assert alone == "" and found == {
+        "source": "records",
+        "same_criteria": 0,
+        "depends_on": 0,
+    }
+    assert code_graph_tasks.section(None, company.id, ROOT, t.a.id) == ("", None)
+    assert code_graph_tasks.section(engine, company.id, ROOT, "7") == ("", None)
+    monkeypatch.setattr(settings, "CODE_GRAPH_TASK_EDGES", False)
+    assert code_graph_tasks.section(engine, company.id, ROOT, t.a.id) == ("", None)
+
+
+def test_the_tasks_come_last_in_the_section_and_are_cut_first(monkeypatch):
+    reply = {
+        "files": [
+            {
+                "path": "pkg/a.py",
+                "seed": True,
+                "used_by": [{"path": "pkg/b.py", "names": ["run"]}],
+            },
+            {"path": "pkg/b.py"},
+        ]
+    }
+    tasks = code_graph_tasks.HEADING + '\n- task 2 "Cart": latest run verified'
+    text = code_graph.render(reply, [], 4000, tasks)
+    assert text.endswith(tasks)
+    assert text.index("### What uses them") < text.index(code_graph_tasks.HEADING)
+    short = code_graph.render(reply, [], len(text) - 10, tasks)
+    assert code_graph_tasks.HEADING not in short and "pkg/b.py" in short
+    # The outcome says what was found and whether the budget kept it.
+    monkeypatch.setattr(
+        code_graph_tasks,
+        "section",
+        lambda engine, company_id, root, task_id: (
+            tasks,
+            {"source": "stored", "same_criteria": 1, "depends_on": 0, "root": root},
+        ),
+    )
+    monkeypatch.setattr(settings, "CODE_GRAPH_MAX_CHARS", 4000)
+    out, outcome = code_graph.related_outcome(
+        lambda subject, payload, timeout: reply,
+        "/wt/task-2",
+        ["pkg/a.py"],
+        company_id=None,
+        engine=None,
+        task_id=2,
+        edges_root=ROOT,
+    )
+    assert out.endswith(tasks)
+    assert outcome["tasks"] == {
+        "source": "stored",
+        "same_criteria": 1,
+        "depends_on": 0,
+        "root": ROOT,
+        "shown": True,
+    }

@@ -28,7 +28,9 @@ from the daemon (only the files whose sha256 changed) and recording the
 edges the approved architecture states; the task never waits for it. The
 section reads the stored graph when there is one for the task's folder and
 no sync of it is running, or asks the daemon on demand (a task's own
-worktree is never stored, so its section is always on demand).
+worktree is never stored, so its section is always on demand). The tasks
+around this one (``code_graph_tasks``) are read from the project folder's
+stored edges, whichever folder the task works in.
 """
 
 from __future__ import annotations
@@ -162,12 +164,13 @@ def related_code(
     if not seeds:
         return "", code_graph.omitted(code_graph.NO_SEEDS, seeds=0, origins=counts)
     root = developer_tools.tool_root(company_id, item_id, engine=engine)
+    project = developer_tools.tool_root(company_id)
     # The project folder, never the task's worktree, and off the task's path.
     code_graph.persist_soon(
         developer_tools._request_from_thread,
         engine,
         company_id,
-        developer_tools.tool_root(company_id),
+        project,
         architecture=architecture,
         architecture_id=architecture_id,
     )
@@ -178,6 +181,8 @@ def related_code(
         company_id=company_id,
         engine=engine,
         origins=counts,
+        task_id=item_id if isinstance(item_id, int) else None,
+        edges_root=project,
     )
 
 
