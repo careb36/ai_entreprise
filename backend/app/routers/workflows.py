@@ -103,8 +103,10 @@ def company_workflows(
         "builtins": stored.builtins(),
         "step_types": workflows.registry(),
         "delivery_tests": stored.delivery_tests(),
-        # Nothing reads an active version to run a task until slice 5.
+        # No binding exists until slice 5: an active work version replaces
+        # the built-in of its task kind (``workflow_engine``, slice 3).
         "bindings_read": False,
+        "engine_runs": "active_by_kind",
     }
 
 

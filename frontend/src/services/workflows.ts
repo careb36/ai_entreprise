@@ -72,19 +72,34 @@ export interface Refusal {
   reason: string
   step: string | null
   detail: string
+  /** For what the engine cannot run yet: the slice of docs/WORKFLOWS.md §7 that brings it. */
+  slice?: number
+}
+
+/** The stored version a task runs, pinned when it started (slice 3), and whether the engine still vouches for it. */
+export interface WorkflowPin {
+  definition_id: number
+  name: string
+  version: number
+  graph_sha256: string
+  run_id: number
+  state: 'running' | 'done' | 'refused'
+  started_at: string
+  check: { runs: boolean; reason?: string; detail?: string }
 }
 
 export interface TaskWorkflow {
   task_id: number
   status: string
-  source: 'builtin'
-  resolved_from: 'builtin_kind' | 'builtin_default'
+  source: 'builtin' | 'stored'
+  /** `pinned`: the version its run pinned; `active`: the version it will pin once started. */
+  resolved_from: 'builtin_kind' | 'builtin_default' | 'pinned' | 'active'
   binding: { point: string; column: string | null; kind: string | null }
   definition: { name: string; version: number; lifecycle: string; steps: unknown[] }
   definition_sha256: string
   validation: { valid: boolean; refusals: Refusal[]; notes: { note: string; detail: string }[] }
   delivery_tests: boolean
-  pinned: null
+  pinned: WorkflowPin | null
   record_source: 'events' | 'comments'
   attempt: { number: number; open: boolean }
   limits: {
@@ -113,6 +128,8 @@ export interface WorkflowValidation {
   computed_sha256: string
   /** The stored graph still matches its sha256. */
   intact: boolean
+  /** Whether the task worker runs this version as written (slice 3); only a work version applies. */
+  engine?: { applies: boolean; runs: boolean; refusals: Refusal[] }
   can_activate: boolean
 }
 
@@ -178,8 +195,10 @@ export interface CompanyWorkflows {
   builtins: BuiltinWorkflow[]
   step_types: StepTypeInfo[]
   delivery_tests: boolean
-  /** False until bindings are read (slice 5): an active version runs no task yet. */
+  /** False until bindings exist (slice 5). */
   bindings_read: boolean
+  /** How the worker picks a stored version until then: an active work version replaces the built-in of its task kind. */
+  engine_runs?: 'active_by_kind'
 }
 
 /** A refusal's body (`detail`): the reason, its words, and the validator's refusals on a 409. */

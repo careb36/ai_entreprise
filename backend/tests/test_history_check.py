@@ -12,7 +12,7 @@ from pathlib import Path
 import database
 import history_check
 from history_check import check_task
-from models import AgentMessage, AgentRun, BacklogItem, Company, Sprint
+from models import AgentMessage, AgentRun, BacklogItem, Company, Sprint, TaskWorkflowRun
 
 DELIVERABLE = {
     "author": "Dev",
@@ -111,6 +111,8 @@ def test_a_decision_answers_an_escalation_of_its_own_task():
 
 def test_the_database_is_read_the_same_way(sqlite_session, monkeypatch):
     monkeypatch.setattr(database, "engine", sqlite_session.get_bind())
+    # The pinned workflows (slice 3), which the shared engine does not create.
+    TaskWorkflowRun.__table__.create(sqlite_session.get_bind(), checkfirst=True)
     company = Company(company_name="History")
     sqlite_session.add(company)
     sqlite_session.commit()
@@ -181,3 +183,70 @@ def test_it_imports_none_of_the_readers_it_checks():
         elif isinstance(node, ast.ImportFrom) and node.module:
             imported.add(node.module)
     assert not {m for m in imported if m.startswith("services")}
+
+
+# --- a task the platform closed on evidence (docs/WORKFLOWS.md I6, slice 3) ---
+
+NO_REVIEW = {"name": "acme.lean", "steps": [{"key": "p", "type": "produce"}]}
+WITH_REVIEW = {
+    **NO_REVIEW,
+    "steps": [*NO_REVIEW["steps"], {"key": "q", "type": "review"}],
+}
+CLOSE_TEXT = {"author": "System", "text": "Closed on evidence: workflow acme.lean v1"}
+
+
+def _close_on_evidence(graph=NO_REVIEW, *, actor="system", before=("delivered",)):
+    sha = history_check._sha256(graph)
+    events = [{"id": i, "kind": k, "actor": "system"} for i, k in enumerate(before)]
+    close = {
+        "id": 99,
+        "kind": "closed_on_evidence",
+        "actor": actor,
+        "task_status": "done",
+        "payload": {"workflow": {"graph_sha256": sha}},
+    }
+    return [*events, close], [{"graph": graph, "graph_sha256": sha}]
+
+
+def test_a_task_closed_on_evidence_under_a_pinned_workflow_without_review_is_legal():
+    events, pins = _close_on_evidence()
+    task = _task("done", DELIVERABLE, CLOSE_TEXT)
+    assert check_task(task, VERIFIED, [], {}, events, pins) == []
+
+
+def test_each_rule_on_a_close_on_evidence_holds_on_its_own():
+    task = _task("done", DELIVERABLE, CLOSE_TEXT)
+    events, pins = _close_on_evidence(actor="QA")
+    assert check_task(task, VERIFIED, [], {}, events, pins) == [
+        "closed_on_evidence_not_by_system: event 99"
+    ]
+    events, pins = _close_on_evidence(before=())
+    assert check_task(task, VERIFIED, [], {}, events, pins) == [
+        "closed_on_evidence_without_delivery: event 99"
+    ]
+    events, pins = _close_on_evidence(before=("delivered", "risk_hold"))
+    assert check_task(task, VERIFIED, [], {}, events, pins) == [
+        "closed_on_evidence_over_hold: event 99"
+    ]
+    events, pins = _close_on_evidence()
+    refuted = [{"version": 1, "status": "unverifiable"}]
+    assert check_task(task, refuted, [], {}, events, pins) == [
+        "closed_on_evidence_without_verified_run: event 99 (unverifiable)"
+    ]
+    assert check_task(task, VERIFIED, [], {}, events, []) == [
+        "closed_on_evidence_without_pin: event 99"
+    ]
+    altered = [{**pins[0], "graph": WITH_REVIEW}]
+    assert check_task(task, VERIFIED, [], {}, events, altered) == [
+        "closed_on_evidence_digest_mismatch: event 99",
+        "closed_on_evidence_with_review: event 99",
+    ]
+    events, pins = _close_on_evidence(WITH_REVIEW)
+    assert check_task(task, VERIFIED, [], {}, events, pins) == [
+        "closed_on_evidence_with_review: event 99"
+    ]
+
+
+def test_a_close_on_evidence_comment_without_its_event_closes_nothing():
+    task = _task("done", DELIVERABLE, CLOSE_TEXT)
+    assert check_task(task, VERIFIED, [], {}, [], []) == ["done_without_approval"]

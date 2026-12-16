@@ -27,9 +27,15 @@ in force (``docs/WORKFLOWS.md`` §4, §5 and §9 decision 2, slice 2; issue
   Each is audited with the account, the version and its sha256, in the
   transaction of the change.
 
-Nothing here runs a task: until bindings (slice 5) and the engine (slice 3)
-the worker runs today's loop and a task resolves to the built-ins
-(``workflow_view``). An active version is recorded, not read.
+Since slice 3 the worker runs an active work version (``workflow_engine``):
+it replaces the built-in of the task kind it applies to, for tasks started
+after its activation. So ``check`` also says whether this engine runs the
+version as written (``contracts/workflow_plan``: what it cannot run yet, by
+name, with the slice that brings it), and activation is a 409 while it
+cannot (``engine_unsupported``) or while another active work version
+applies to the same kind (``kind_taken``): the engine never runs part of a
+definition, and never chooses between two. After-done and sprint-close
+versions are recorded, not run (slice 8).
 
 Taken from Aixle Flow (Apache 2.0), read as data only: versioned
 definitions, a new version instead of an edit, and the digest computed by
@@ -47,7 +53,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from services.contracts import workflow_validation, workflows
+from services.contracts import workflow_plan, workflow_validation, workflows
 from services.platform.agent_service import AgentService
 
 DRAFT, ACTIVE, RETIRED, REJECTED = "draft", "active", "retired", "rejected"
@@ -243,6 +249,7 @@ def check(row: WorkflowDefinition) -> dict[str, Any]:
     reading = workflow_validation.validate(graph, delivery_tests=delivery_tests())
     computed = workflows.definition_sha256(graph)
     intact = computed == row.graph_sha256
+    engine = _engine_reading(row, reading)
     return {
         "valid": reading["valid"],
         "refusals": reading["refusals"],
@@ -251,8 +258,46 @@ def check(row: WorkflowDefinition) -> dict[str, Any]:
         "graph_sha256": row.graph_sha256,
         "computed_sha256": computed,
         "intact": intact,
-        "can_activate": row.status in (DRAFT, RETIRED) and reading["valid"] and intact,
+        "engine": engine,
+        "can_activate": row.status in (DRAFT, RETIRED)
+        and reading["valid"]
+        and intact
+        and not engine["refusals"],
     }
+
+
+def _engine_reading(row: WorkflowDefinition, reading: dict[str, Any]) -> dict:
+    """Whether the worker runs the version as written (slice 3): only a work
+    version is run; what it cannot run yet blocks its activation."""
+    if row.lifecycle != workflows.WORK:
+        return {"runs": False, "applies": False, "refusals": []}
+    if not reading["valid"]:
+        return {"runs": False, "applies": True, "refusals": []}
+    plan = workflow_plan.plan(row.graph or {})
+    return {"runs": plan["runs"], "applies": True, "refusals": plan["refusals"]}
+
+
+def _same_kind(session: Session, row: WorkflowDefinition) -> WorkflowDefinition | None:
+    """Another active work version that applies to the kind *row* applies to."""
+    if row.lifecycle != workflows.WORK:
+        return None
+    kind = (row.graph or {}).get("applies_to") or {}
+    others = session.exec(
+        select(WorkflowDefinition).where(
+            WorkflowDefinition.company_id == row.company_id,
+            WorkflowDefinition.lifecycle == workflows.WORK,
+            WorkflowDefinition.status == ACTIVE,
+            WorkflowDefinition.name != row.name,
+        )
+    ).all()
+    return next(
+        (
+            o
+            for o in others
+            if ((o.graph or {}).get("applies_to") or {}).get("kind") == kind.get("kind")
+        ),
+        None,
+    )
 
 
 def _move(
@@ -299,6 +344,20 @@ def activate(
             "workflow_invalid",
             "the validator refuses this version",
             refusals=reading["refusals"],
+        )
+    if reading["engine"]["refusals"]:
+        raise WorkflowRefused(
+            409,
+            "engine_unsupported",
+            "the worker cannot run this version as written yet",
+            refusals=reading["engine"]["refusals"],
+        )
+    if (other := _same_kind(session, row)) is not None:
+        raise WorkflowRefused(
+            409,
+            "kind_taken",
+            f"{other.name} v{other.version} is active for the same task kind: "
+            "deactivate it first",
         )
     now = _now()
     replaced = active_of(session, row.company_id, row.name)

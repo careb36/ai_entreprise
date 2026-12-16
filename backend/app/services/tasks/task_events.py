@@ -28,7 +28,11 @@ Kinds:
 - ``approved_by_person``: a person accepted the task;
 - ``carried_over``: the task was carried into another sprint, or came from one
   (``payload.direction``);
-- ``risk_hold``: QA approved a delivery that waits for a person;
+- ``risk_hold``: QA approved a delivery that waits for a person (or, in a
+  workflow with no review, a verified delivery the terminal guard holds);
+- ``closed_on_evidence``: the platform (actor ``system``) closed a task whose
+  pinned workflow has no review, on a verified run, the terminal guard
+  asking no person (``docs/WORKFLOWS.md`` §5, slice 3);
 - ``review_failed``, ``retried``, ``recovered``, ``paused``: the worker's own
   steps; ``moved``: a person changed the status on the board; ``note``: a note
   with no transition;
@@ -85,6 +89,7 @@ KINDS = frozenset(
         "approved_by_person",
         "carried_over",
         "risk_hold",
+        "closed_on_evidence",
         "review_failed",
         "retried",
         "recovered",

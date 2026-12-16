@@ -62,6 +62,21 @@ export function ValidationReading({ reading }: { reading: WorkflowValidation }) 
       </div>
       <Refusals refusals={reading.refusals} />
       {reading.notes.map(n => <p key={n.note} className="text-fg-muted">{n.detail}</p>)}
+      {reading.engine && reading.engine.refusals.length > 0 && (
+        <div className="space-y-0.5">
+          <p className="text-fg-muted">{t('workflows.engineRefusalsLabel')}</p>
+          <ul className="list-none space-y-0.5 text-xs text-warning" aria-label={t('workflows.engineRefusalsLabel')}>
+            {reading.engine.refusals.map((r, i) => (
+              <li key={`${r.reason}-${r.step}-${i}`} className="break-words">
+                <code className="font-mono">{r.reason}</code>
+                {r.step && <> {t('workflows.atStep', { step: r.step })}</>}
+                <span className="ml-1">{r.detail}</span>
+                {r.slice !== undefined && <span className="ml-1 text-fg-muted">{t('workflows.engineSlice', { slice: r.slice })}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

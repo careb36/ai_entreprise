@@ -211,3 +211,50 @@ def test_a_rejected_draft_is_closed(sqlite_session, test_client):
     assert test_client.post(url + "/activate", headers=h["Owner"]).status_code == 409
     assert _audits(sqlite_session, company.id, "workflow_rejected")
     assert _audits(sqlite_session, company.id, "workflow_drafted")
+
+
+def test_a_version_the_engine_cannot_run_yet_is_never_activated(
+    sqlite_session, test_client
+):
+    """Slice 3: the worker runs an active work version, so the engine reads
+    it first; a part it cannot run is named with the slice that brings it."""
+    company, h = _people(sqlite_session)
+    later = {**GOOD, "name": "acme.later", "limits": {"rework": 1}}
+    body = _draft(test_client, company.id, h["Manager"], later).json()
+    assert body["valid"] and not body["can_activate"]
+    check = test_client.post(
+        f"/v1/workflows/{body['id']}/validate", headers=h["Manager"]
+    )
+    engine = check.json()["engine"]
+    assert engine["applies"] and not engine["runs"]
+    assert [(r["reason"], r["slice"]) for r in engine["refusals"]] == [
+        ("engine_limits", 5)
+    ]
+    refused = test_client.post(
+        f"/v1/workflows/{body['id']}/activate", headers=h["Owner"]
+    )
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["reason"] == "engine_unsupported"
+
+
+def test_two_names_never_run_the_same_task_kind(sqlite_session, test_client):
+    company, h = _people(sqlite_session)
+    first = _draft(test_client, company.id, h["Manager"]).json()
+    second = _draft(test_client, company.id, h["Manager"], {**GOOD, "name": "acme.two"})
+    url = "/v1/workflows/{}/activate"
+    assert (
+        test_client.post(url.format(first["id"]), headers=h["Owner"]).status_code == 200
+    )
+    refused = test_client.post(url.format(second.json()["id"]), headers=h["Owner"])
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["reason"] == "kind_taken"
+    # Another kind is free.
+    tests_kind = {
+        **GOOD,
+        "name": "acme.tests",
+        "applies_to": {"kind": "acceptance_tests"},
+    }
+    third = _draft(test_client, company.id, h["Manager"], tests_kind).json()
+    assert (
+        test_client.post(url.format(third["id"]), headers=h["Owner"]).status_code == 200
+    )

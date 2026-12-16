@@ -76,7 +76,7 @@ describe('Workflows', () => {
     expect(within(versions).getByText('Draft')).toBeInTheDocument()
     expect(within(versions).getByText('Valid')).toBeInTheDocument()
     expect(within(versions).getByText('sha256 ab12cd34ef56…')).toBeInTheDocument()
-    expect(screen.getByText(/every task still follows the built-in loop/)).toBeInTheDocument()
+    expect(screen.getByText(/replaces the built-in of the task kind it applies to/)).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Built-in workflows' })).toHaveTextContent('fabrique.default')
     // A Viewer reads: nothing to draft, validate or activate.
     expect(screen.queryByRole('button', { name: 'New workflow' })).not.toBeInTheDocument()
@@ -99,6 +99,23 @@ describe('Workflows', () => {
     expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
     expect(screen.getByText('Only an Owner can activate this version.')).toBeInTheDocument()
     expect(fetch.mock.calls.some(([url, init]) => String(url).endsWith('/v1/workflows/7/validate') && init?.method === 'POST')).toBe(true)
+  })
+
+  it('names what the task worker cannot run yet, with the slice that brings it', async () => {
+    stubApi([version({ can_activate: false })], {
+      'POST /v1/workflows/7/validate': () => response(200, {
+        valid: true, refusals: [], notes: [], delivery_tests: true, graph_sha256: SHA, computed_sha256: SHA, intact: true,
+        engine: { applies: true, runs: false, refusals: [{ reason: 'engine_limits', step: null, detail: 'budgets are not applied yet', slice: 5 }] },
+        can_activate: false,
+      }),
+    })
+    renderAs('Owner')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Validate' }))
+    const engine = await screen.findByRole('list', { name: /What the task worker cannot run yet/ })
+    expect(engine).toHaveTextContent('engine_limits')
+    expect(engine).toHaveTextContent('(comes with slice 5)')
+    expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
   })
 
   it('shows the validator refusals the server sends back when an Owner activates', async () => {

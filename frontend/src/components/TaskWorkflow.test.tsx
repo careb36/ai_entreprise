@@ -134,6 +134,19 @@ describe('TaskWorkflow', () => {
     expect(screen.getByText('High-risk delivery approved by QA (auth: src/auth.py).')).toBeInTheDocument()
   })
 
+  it('shows the company version a task pinned, and says when its check fails', async () => {
+    const pinned = {
+      definition_id: 3, name: 'acme.default', version: 2, graph_sha256: 'e8ec539dd4c1', run_id: 8,
+      state: 'running' as const, started_at: '2026-12-16T10:00:00', check: { runs: false, reason: 'digest_mismatch' },
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, projection({ source: 'stored', resolved_from: 'pinned', pinned }))))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText('Company version')).toBeInTheDocument()
+    expect(screen.getByText(/pinned when it started/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('digest_mismatch')
+  })
+
   it('shows a load error with a retry', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(404, { detail: 'Task not found' })))
     renderPanel()

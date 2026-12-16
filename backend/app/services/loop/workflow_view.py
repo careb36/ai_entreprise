@@ -4,9 +4,10 @@ slice 1; issue #829).
 ``task_workflow`` (``GET /v1/tasks/{id}/workflow``, Viewer) answers which
 definition applies to a task and where the task stands in it:
 
-- **Resolution.** A company may store and activate definitions
-  (``workflow_definitions``, slice 2), but no binding is read yet (slice 5),
-  so a ``todo`` task resolves to the built-in for its kind, else the built-in
+- **Resolution.** The definition the task runs: the version pinned on its
+  run (``workflow_engine``, slice 3), with whether its sha256 and this
+  engine still vouch for it; for a task not started yet, the active version
+  that will be pinned; else the built-in for its kind, or the built-in
   default (``contracts/workflows.builtin_for``), with the deployment's
   delivery tests deciding whether ``run_tests`` is in it. The answer carries
   the definition, its sha256 computed here and the validator's reading.
@@ -24,7 +25,8 @@ definition applies to a task and where the task stands in it:
   from ``worker/review_hold.person_hold``, the function the review stage
   calls, so the guard shown never drifts from the hold applied.
 
-The worker does not read this module: how work is done does not change.
+The worker does not read this module; it reads the same pin
+(``workflow_engine.running``).
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ from models.agent_run import Verification
 from sqlmodel import Session, select
 
 from services.contracts import workflow_validation, workflows
+from services.loop import workflow_engine
 from services.loop.worker import qa_review, record, review, review_hold
 from services.platform import company_limits_setting
 from services.tasks import task_events, task_projection
@@ -348,7 +351,8 @@ async def task_workflow(
 ) -> dict[str, Any]:
     """The workflow that applies to *item* and where the task stands in it."""
     delivery_tests = bool(settings.DELIVERY_TESTS_ENABLED)
-    definition = workflows.builtin_for(
+    resolved = _resolved(session, item, sprint.company_id)
+    definition = resolved["definition"] or workflows.builtin_for(
         workflows.WORK, item.kind, delivery_tests=delivery_tests
     )
     validation = workflow_validation.validate(definition, delivery_tests=delivery_tests)
@@ -368,17 +372,18 @@ async def task_workflow(
         session, item, sprint, events, has_review, task_record.deliverable()
     )
     kind_builtin = item.kind == workflows.ACCEPTANCE_TESTS_KIND
+    builtin = "builtin_kind" if kind_builtin else "builtin_default"
     return {
         "task_id": item.id,
         "status": status,
-        "source": "builtin",
-        "resolved_from": "builtin_kind" if kind_builtin else "builtin_default",
+        "source": "stored" if resolved["definition"] else "builtin",
+        "resolved_from": resolved["from"] or builtin,
         "binding": {"point": "todo", "column": None, "kind": item.kind},
         "definition": definition,
         "definition_sha256": workflows.definition_sha256(definition),
         "validation": {k: validation[k] for k in ("valid", "refusals", "notes")},
         "delivery_tests": delivery_tests,
-        "pinned": None,
+        "pinned": resolved["pinned"],
         "record_source": task_record.source,
         "attempt": {
             "number": sum(1 for e in events if e.get("kind") == "claimed"),
@@ -393,3 +398,31 @@ async def task_workflow(
         "steps": steps,
         "guard": guard,
     }
+
+
+def _resolved(session: Session, item: BacklogItem, company_id: int) -> dict[str, Any]:
+    """The stored definition the task runs (its pin, checked as the worker
+    checks it) or will run once started; nothing for a built-in."""
+    pin = workflow_engine.current_pin(session, item.id)
+    if pin is not None:
+        try:
+            workflow_engine.check(session, pin)
+            check: dict[str, Any] = {"runs": True}
+        except workflow_engine.CannotRun as error:
+            check = {"runs": False, "reason": error.reason, "detail": error.detail}
+        return {
+            "definition": pin.graph,
+            "from": "pinned",
+            "pinned": {
+                **workflow_engine.described(pin),
+                "state": pin.state,
+                "started_at": pin.started_at.isoformat(),
+                "check": check,
+            },
+        }
+    rows = workflow_engine.active_for(session, company_id, item.kind)
+    if (item.status or "todo") == "todo" and len(rows) == 1:
+        begun = workflow_engine.current_run_start(session, item.id)
+        if begun is None:
+            return {"definition": rows[0].graph, "from": "active", "pinned": None}
+    return {"definition": None, "from": None, "pinned": None}

@@ -3,9 +3,11 @@
 QA's approval closes a task unless ``person_hold`` says a person decides:
 a high risk tier (``services/evidence/risk.py``) or a protected path the
 company's setting matches, the company's autonomy level
-(``sprint_control.person_acceptance_reason``), or a delivery that wrote no
+(``sprint_control.person_acceptance_reason``), a delivery that wrote no
 file, whose approval is the reviewer's word alone with nothing the Verifier
-could check.
+could check, or, under a pinned workflow (``workflow_engine``), a latest
+Verification that is not ``verified``: its terminal guard never closes one
+(``docs/WORKFLOWS.md`` I10). A built-in keeps today's rule.
 """
 
 import asyncio
@@ -17,7 +19,7 @@ from sqlmodel import Session
 
 from services.contracts.manifest import parse_file_manifest
 from services.evidence import risk
-from services.loop import sprint_control
+from services.loop import sprint_control, workflow_engine
 from services.loop.worker import record
 from services.platform import protected_paths_setting
 
@@ -73,4 +75,13 @@ async def person_hold(
         if not files:
             risk_hold = True
             risk_check = {"reasons": [NO_FILES_REASON]}
+    pin = None if needs_work else workflow_engine.current_pin(session, item.id)
+    if pin is not None:
+        latest = await asyncio.to_thread(
+            record._latest_task_verification, sprint.company_id, item.id
+        )
+        if guard := workflow_engine.guard_reason(pin, latest):
+            kept = dict(risk_check or {}) if risk_hold else {}
+            kept["reasons"] = [*(kept.get("reasons") or []), guard]
+            risk_hold, risk_check = True, kept
     return risk_hold, risk_check

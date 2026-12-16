@@ -407,3 +407,35 @@ def test_the_projection_covers_every_step_of_the_built_in(kind):
     steps = workflow_view.project_steps(definition, [], {}, "todo", "QA")
     assert [s["key"] for s in steps] == [s["key"] for s in definition["steps"]]
     assert workflow_view.NOT_PROJECTED not in {s["state"] for s in steps}
+
+
+def test_a_stored_version_shows_as_what_will_run_then_as_the_pin(
+    test_client, db, signing_key
+):
+    """Slice 3: an active version replaces the built-in for tasks started
+    after it; the panel reads the pin the worker reads, checked the same way."""
+    from services.loop import workflow_definitions, workflow_engine
+
+    company = _company(db)
+    graph = {**workflows.builtin_for(workflows.WORK), "name": "acme.default"}
+    row = workflow_definitions.draft(
+        db, company.id, graph, by="o@example.test", user_id=None
+    )
+    workflow_definitions.activate(db, row, by="o@example.test", user_id=None)
+    item = _item(db, _sprint(db, company))
+
+    body = _get(test_client, db, item, company)
+    assert (body["source"], body["resolved_from"], body["pinned"]) == (
+        "stored",
+        "active",
+        None,
+    )
+    task_events.record(db, item, "claimed", "system", status="in_progress")
+    db.commit()
+    assert workflow_engine.start_task(db.get_bind(), item.id)
+    db.expire_all()
+    body = _get(test_client, db, item, company)
+    assert body["resolved_from"] == "pinned"
+    assert body["definition_sha256"] == row.graph_sha256
+    assert body["pinned"]["check"] == {"runs": True}
+    assert body["pinned"]["name"] == "acme.default"

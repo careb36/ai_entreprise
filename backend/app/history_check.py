@@ -25,7 +25,13 @@ and reports histories the loop must never produce:
   reason) at or after the move;
 - ``criteria_verified_without_run``: a run whose Verifier marked a criterion's
   acceptance test as passed with no observed test run (no exit status from the
-  daemon) in its evidence.
+  daemon) in its evidence;
+- ``closed_on_evidence_*`` (``docs/WORKFLOWS.md`` I6, slice 3): a task the
+  platform closed with no review must have been closed by the ``system``,
+  to ``done``, after a delivery, on a latest run that is ``verified``, with
+  no hold since that delivery, under a pinned workflow (``task_workflow_runs``)
+  whose graph still hashes to the sha256 the event names and has no
+  ``review`` step. The hash is restated here, not imported.
 
 The task's events (``task_events``, issue #324) are a second record, read
 beside the thread and never instead of it:
@@ -54,6 +60,8 @@ which prints every violation and exits 1 when there is one.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 from datetime import UTC, datetime
 from typing import Any
@@ -73,6 +81,9 @@ _AGENT_ACCEPTED = "Accepted by the Manager agent"
 _OVERRIDE = "Override:"
 # The strict rule a company may name to let the agent accept a high-risk hold.
 _HIGH_RISK_RULE = "(rule accept_high_risk,"
+# The platform's close of a task whose workflow has no review (slice 3).
+_CLOSED_ON_EVIDENCE = "closed_on_evidence"
+_CLOSED_ON_EVIDENCE_TEXT = "Closed on evidence"
 
 
 def _author(comment: dict[str, Any]) -> str:
@@ -132,11 +143,18 @@ def _started_at(comments: list[dict[str, Any]]) -> datetime | None:
     return next((_when(c) for c in comments if _is_deliverable(c)), None)
 
 
+def _is_platform_close(comment: dict[str, Any]) -> bool:
+    return _author(comment) == "system" and _text(comment).startswith(
+        _CLOSED_ON_EVIDENCE_TEXT
+    )
+
+
 def _is_closing(comment: dict[str, Any]) -> bool:
     return (
         _is_approval(comment)
         or _author(comment) == _PERSON
         or _is_agent_acceptance(comment)
+        or _is_platform_close(comment)
     )
 
 
@@ -230,7 +248,7 @@ def check_events(
     if not whole:
         return violations
     if status == "done" and not any(
-        e.get("kind") == "approved_by_person"
+        e.get("kind") in ("approved_by_person", _CLOSED_ON_EVIDENCE)
         or (
             e.get("kind") == "reviewed"
             and (e.get("payload") or {}).get("verdict") == "approved"
@@ -262,6 +280,7 @@ def check_task(
     messages: list[dict[str, Any]],
     others: dict[int, Any] | None = None,
     events: list[dict[str, Any]] | None = None,
+    pins: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     """The violations in one task's history, as ``"<rule>: <detail>"`` lines.
 
@@ -274,8 +293,9 @@ def check_task(
     sha256); *messages* are the company's messages about it with ``id``, ``kind``
     and ``body``; *others* maps the ids of the tasks it depends on to their
     ``status`` and ``comments`` (a bare status string is accepted); *events*
-    are its events in order, with ``id``, ``kind``, ``task_status`` and
-    ``payload``.
+    are its events in order, with ``id``, ``kind``, ``actor``,
+    ``task_status`` and ``payload``; *pins* are its pinned workflow runs
+    with ``graph`` and ``graph_sha256``.
     """
     comments = [c for c in task.get("comments") or [] if isinstance(c, dict)]
     status = task.get("status")
@@ -292,8 +312,11 @@ def check_task(
     if status == "discarded" and not person_notes:
         violations.append("discarded_without_person")
 
+    closes = [e for e in events or [] if e.get("kind") == _CLOSED_ON_EVIDENCE]
+    violations.extend(_closed_on_evidence(closes, events or [], runs, pins or []))
     if status == "done":
-        if not approvals and not person_notes:
+        platform_closed = any(_is_platform_close(c) for c in comments) and closes
+        if not approvals and not person_notes and not platform_closed:
             violations.append("done_without_approval")
         closed_by_person = bool(person_notes) and (
             not approvals or person_notes[-1] > approvals[-1]
@@ -383,6 +406,53 @@ def check_task(
     return violations
 
 
+def _sha256(graph: Any) -> str:
+    """The digest of a definition: sorted keys, no spaces, UTF-8 (restated)."""
+    text = json.dumps(graph, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _closed_on_evidence(
+    closes: list[dict[str, Any]],
+    events: list[dict[str, Any]],
+    runs: list[dict[str, Any]],
+    pins: list[dict[str, Any]],
+) -> list[str]:
+    """Each platform close holds on its own record, whatever the loop says."""
+    found: list[str] = []
+    latest = max(runs, key=lambda r: r.get("version") or 0) if runs else None
+    for close in closes:
+        where = f"event {close.get('id')}"
+        payload = close.get("payload") or {}
+        if close.get("actor") != "system":
+            found.append(f"closed_on_evidence_not_by_system: {where}")
+        if close.get("task_status") != "done":
+            found.append(f"closed_on_evidence_not_done: {where}")
+        before = events[: events.index(close)] if close in events else []
+        delivered = [i for i, e in enumerate(before) if e.get("kind") == "delivered"]
+        if not delivered:
+            found.append(f"closed_on_evidence_without_delivery: {where}")
+        elif any(e.get("kind") == "risk_hold" for e in before[delivered[-1] :]):
+            found.append(f"closed_on_evidence_over_hold: {where}")
+        if latest is None or latest.get("status") != "verified":
+            state = "no run" if latest is None else latest.get("status")
+            found.append(f"closed_on_evidence_without_verified_run: {where} ({state})")
+        named = str((payload.get("workflow") or {}).get("graph_sha256") or "")
+        pin = next((p for p in pins if p.get("graph_sha256") == named), None)
+        if not named or pin is None:
+            found.append(f"closed_on_evidence_without_pin: {where}")
+            continue
+        graph = pin.get("graph") or {}
+        if _sha256(graph) != named:
+            found.append(f"closed_on_evidence_digest_mismatch: {where}")
+        if any(
+            isinstance(step, dict) and step.get("type") == "review"
+            for step in graph.get("steps") or []
+        ):
+            found.append(f"closed_on_evidence_with_review: {where}")
+    return found
+
+
 def _run_facts(verification: Any) -> dict[str, Any]:
     """What a verification row says: the criteria its ``criteria_tests`` check
     marked as passed, and whether its evidence holds an observed test run."""
@@ -429,7 +499,14 @@ def _run_facts(verification: Any) -> dict[str, Any]:
 def check_database() -> list[str]:
     """Every task in the database, checked; violations prefixed with the task id."""
     from database import engine
-    from models import AgentMessage, AgentRun, BacklogItem, TaskEvent, Verification
+    from models import (
+        AgentMessage,
+        AgentRun,
+        BacklogItem,
+        TaskEvent,
+        TaskWorkflowRun,
+        Verification,
+    )
     from sqlmodel import Session, select
 
     found: list[str] = []
@@ -466,9 +543,15 @@ def check_database() -> list[str]:
                 {
                     "id": event.id,
                     "kind": event.event_type,
+                    "actor": event.actor,
                     "task_status": event.task_status,
                     "payload": event.payload or {},
                 }
+            )
+        pins_by_task: dict[int, list[dict[str, Any]]] = {}
+        for pin in session.exec(select(TaskWorkflowRun)).all():
+            pins_by_task.setdefault(pin.task_id, []).append(
+                {"graph": pin.graph or {}, "graph_sha256": pin.graph_sha256}
             )
         items = session.exec(select(BacklogItem)).all()
         others = {
@@ -490,6 +573,7 @@ def check_database() -> list[str]:
                 messages_by_task.get(item.id, []),
                 others,
                 events_by_task.get(item.id, []),
+                pins_by_task.get(item.id, []),
             ):
                 found.append(f"task {item.id} ({item.title}): {violation}")
     return found

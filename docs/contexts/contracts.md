@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_validation`, `workflows`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -210,8 +210,11 @@ the closed list per lifecycle, the config each type allows, `after`
 references, budgets within the ceiling of 5, a cycle, the required steps,
 `verify` after every `produce` with only `run_tests` between, no two
 unordered steps sharing the worktree with a writer) and adds `run_tests`
-back while delivery tests run. From Aixle Flow (Apache 2.0), read as data
-only.
+back while delivery tests run. `workflow_plan.plan` (slice 3) says whether
+the task worker runs a work definition as written: its steps in ready-set
+order, which must follow the worker's stages, whether it has a review, and
+each part the engine cannot run yet by name with the slice of §7 that
+brings it. From Aixle Flow (Apache 2.0), read as data only.
 
 ## See also
 

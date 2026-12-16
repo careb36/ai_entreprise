@@ -1,16 +1,20 @@
 # Workflows per board column: a design
 
-> **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slice 2 built,
-> 2026-12-16 (issue #829).** The owner's decisions are in
+> **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
+> built, 2026-12-16 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
 > validator, the terminal guard as a function and a read-only projection
 > with the task page's Workflow panel ([§7.1](#71-what-slice-1-built));
 > stored, versioned definitions per company, `POST .../validate`, an
 > Owner-only activation and the Company → Workflows page
-> ([§7.2](#72-what-slice-2-built)). Remaining: slices 3 to 9. No definition
-> can be bound yet, and the worker does not read workflows: how work is done
-> has not changed.
+> ([§7.2](#72-what-slice-2-built)); the engine: the task worker runs the
+> active work version of a task's kind, pinned when the task starts and
+> re-checked by its sha256 before every use, with the terminal guard on
+> `done` and a workflow without review closing on evidence
+> ([§7.3](#73-what-slice-3-built)). With nothing active the worker runs the
+> built-in, which is today's loop, byte for byte. Remaining: slices 4 to 9.
+> No definition can be bound to a column yet.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -292,7 +296,9 @@ Each slice ships on its own and leaves the product working.
    projection and the Workflow tab. No table, worker untouched.
 2. Definitions, validation and Owner-only activation. Bindings not read yet.
 3. The engine runs the defaults, after the delivery-identity prerequisite.
-   Behaviour must be identical, checked by golden event sequences.
+   Behaviour must be identical, checked by golden event sequences. Built
+   without step rows or step-level resumption, so without the prerequisite
+   (§7.3).
 4. Custom columns, as views only.
 5. Bindings, budgets within the ceiling, a second `review`, `approve`,
    `notify`, removing `review`, narrowing the Manager policy.
@@ -301,8 +307,10 @@ Each slice ships on its own and leaves the product working.
 8. After-done and sprint workflows configured.
 9. The console producer.
 
-Slices 1–4 change nothing about how work is done. Slice 5 is the first that
-lets a company change its loop.
+Slices 1–4 change nothing about how work is done while nothing is
+activated. Slice 3 lets an Owner run a version of today's loop with or
+without QA's review (§9 decision 1, which needs `closed_on_evidence`); slice
+5 brings the rest of what a company may change.
 
 ### 7.1 What slice 1 built
 
@@ -406,6 +414,92 @@ what will run once bindings are read. Not in slice 2: `board_columns` and
 `workflow_bindings` (slices 4 and 5), the editor's `after` pickers (§6; a
 JSON editor until the engine runs definitions), the numbers per definition
 (slice 6), and a ScrumMaster's proposals (slice 6).
+
+### 7.3 What slice 3 built
+
+Issue #829. The task worker runs the active stored definition; with nothing
+active it runs the built-in, and the loop is today's, byte for byte.
+
+- **What the engine runs** (`services/contracts/workflow_plan.py`, pure).
+  `plan` reads a work definition the validator accepts: its steps in the
+  order `ready_sets` makes them ready, which must be one step per set in
+  the worker's stage order (produce, `run_tests`, verify, review, approve),
+  a step that never becomes ready being a refusal, never skipped; whether it
+  has a `review`; and, by name with the slice that brings it, what this
+  engine cannot run yet: a `notify` step and `limits` (slice 5), a second
+  step of a type (5), a `config` value other than today's (5; a
+  `console` producer, 9), parallel steps (7), an after-done or
+  sprint-close lifecycle (8). So a stored version runs today's loop with two
+  choices: whether QA reviews (§9 decision 1), and whether the `approve`
+  step is written out (the guard asks a person either way, I2).
+- **Resolution and the pin** (`services/loop/workflow_engine.py`, the table
+  `task_workflow_runs`, migration `0075_task_workflow_runs`). Until bindings
+  (slice 5) a company has one `todo` column, so an active work version
+  replaces the built-in of the kind it applies to: one for
+  `acceptance_tests` replaces QA's test-writing built-in, one with no kind
+  the default for every other kind. When the worker claims a task
+  (`worker/intake`), a task whose run started after the version's
+  activation gets a pin: the definition's id, name, version, graph and
+  sha256. A run starts at the first `claimed` event since the task was last
+  done or discarded, so a re-attempt after a send-back or a person's hold
+  keeps its pin, and a task already under way when a version is activated
+  keeps the built-in (§3.5, decision 6). A built-in pins nothing.
+- **Checked before use.** Every use (the claim, the review stage, the hold
+  check, the task page) recomputes the sha256 of the pinned graph against
+  the pin and the stored version, and asks `plan` again. A mismatch, a
+  definition this engine cannot run, or two active versions for one kind
+  block the task for a person (a `blocked` event with `needs_person` and
+  `explicit_block`, never retried or reviewed again), end the pin
+  `refused` and are audited `workflow_refused`. The engine never runs part
+  of a definition and never falls back to the built-in for a version an
+  Owner activated.
+- **The terminal guard on `done`.** Under a pin, `worker/review_hold` adds
+  the guard's own reason to the holds an approval meets: a latest
+  Verification that is missing or not `verified` waits for a person (I1,
+  I10). A built-in keeps today's rule, under which QA's approval closes an
+  unverifiable delivery the delivery gate let through.
+- **No review** (`worker/workflow_stage.py`, called by the review stage
+  after the delivery gate and before QA). The guard decides on the latest
+  Verification and the hold check QA's approval meets: no reason, the task
+  closes `done` with `closed_on_evidence` (actor `system`, naming the pin
+  and the Verification, the only new event kind); any reason, it waits for
+  a person as a `risk_hold` a Manager accepts or sends back, its text
+  saying no reviewer read it.
+- **Activation** (`workflow_definitions`). `POST .../validate` answers what
+  the engine cannot run (`engine`), and activation is a 409
+  `engine_unsupported` while anything remains, or `kind_taken` while
+  another active work version applies to the same kind.
+- **The history checker** (`history_check.py`, I6). Each
+  `closed_on_evidence` is checked on its own record: by the system, to
+  `done`, after a delivery and with no hold since it, on a latest run that
+  is `verified`, under a pin whose graph hashes (restated, not imported) to
+  the sha256 the event names and has no `review`.
+- **Readers.** The task page's Workflow panel shows the pinned version, or
+  the active one a task not started will pin, and whether its check holds;
+  the Workflows page shows what the engine cannot run yet.
+- **Parity** (`tests/test_workflow_engine.py`). The existing sprint-loop
+  tests run unchanged. With nothing active the review stage records a
+  golden event sequence (approval, approval held at autonomy level 1,
+  rework) and writes no pin; an active copy of the built-in records the
+  same events, messages and Glassroom events, and pins it.
+
+Decisions made while building it: the delivery-identity prerequisite of
+§5 guards a retry of a side-effecting step; this slice adds no retry, no
+step rows and no step-level resumption (the loop's own resumption is
+unchanged), so it ships without it, and step rows wait for it (ISO/IEC
+20000-1 change management: no new failure mode without its control). A
+refusal blocks rather than falls back (OWASP ASVS 4.0.3 V1.4, fail closed;
+POSITIONING.md rule 6 for the digest). An unverified delivery under a pin
+waits for a person rather than going back to work, since a rework does not
+make an honest unverifiable claim verifiable (I7). Removing QA, listed under
+slice 5, comes with this slice because `closed_on_evidence` and its history
+rules are this slice's (§7.1). Two active versions for one kind are refused
+at activation and blocked at run time rather than ordered (NIST SP 800-53
+CM-3, one configuration in force).
+
+Not in slice 3: step rows (`task_step_runs`), `sprint_workflow_runs` and
+step-level resumption (with the delivery-identity prerequisite), bindings
+and custom columns (slices 4 and 5), and everything `plan` names as later.
 
 ## 8. Risks, and what is not taken from Flow
 
