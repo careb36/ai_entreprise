@@ -307,7 +307,7 @@ def segregate_board_acceptance(
             sod.ACCEPT_HELD,
             {"kind": "task", "id": item.id, "via": "board"},
             actor,
-            sod_requesters.of_sprint(session, sprint),
+            sod_requesters.of_task(session, item),
         )
     except sod.SodRefused as refused:
         raise ReviewRefused(refused.status, refused.detail) from refused
