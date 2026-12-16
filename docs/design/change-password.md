@@ -1,7 +1,8 @@
 # Changing a password: design and threat model
 
-> **Status: built, 2026-11-24, for the owner's review.** No issue: asked by
-> the owner directly ("agrega cambiar contraseña en la app"). SDL practice 3;
+> **Status: built, 2026-11-24, for the owner's review; the open questions
+> decided 2026-12-16 (issue #871).** First asked by the owner directly
+> ("agrega cambiar contraseña en la app"). SDL practice 3;
 > the boundaries are the threat-model skill's
 > ([`reference.md`](../../.claude/skills/threat-model/reference.md)). A
 > claim, like every design document here: a person reviews it.
@@ -90,9 +91,53 @@ the sign-in.
 - A forgotten password needs someone with a shell on the server; there is no
   self-service recovery until email exists.
 
-## Open questions
+## Decisions (issue #871)
 
-- Should a password change also notify the person by another channel (the
-  personal notifications) once one exists for every account?
-- Should an Owner be able to reset another member's password from the app?
-  Not built: it would let one compromised Owner take over every member.
+The two questions this document left open are decided by named standards.
+
+**1. The person is told when their password changes.** OWASP ASVS 4.0.3
+V2.2.3 asks that a user be notified after an update to their authentication
+details, a credential reset included; NIST SP 800-63B (authenticator
+lifecycle management) asks the same of a change to a subscriber's
+authenticators, through a channel other than the one that made it. Both ways
+in (the person's own change and the operator's reset) now write one security
+notice, `password_changed` (`services/platform/notifications.py`), in the
+same commit as the change: a rollback notifies no one. It is written in the
+person's first company only (one notice, however many companies), is always
+shown in the app (a security notice cannot be muted there) and is mailed by
+default where the deployment has SMTP (`SMTP_HOST`). The mail is the copy
+that matters: a person whose password an attacker changed is signed out
+everywhere and reads it in their inbox, not in the app. It names the kind
+and what to do if the change was not theirs (ask an Owner or the operator to
+reset it), never the new password, a hash, an address or the time. A person
+in no company has no notifications to receive it; the change still happens.
+
+**2. An Owner does not reset another member's password from the app.** Not
+built, by decision:
+
+- NIST SP 800-63B: account recovery goes through the subscriber's own
+  bound authenticators or a recovery process that proofs them again, and
+  nobody but the subscriber learns a memorized secret. An Owner who sets a
+  member's password knows it and can sign in as that member.
+- OWASP ASVS 4.0.3 V2.5 (credential recovery): recovery must not reveal or
+  hand over the current or a new password through a party other than the
+  user, and must not bypass the user's other factors.
+- NIST SP 800-53 AC-5 and AC-6 (separation of duties, least privilege): the
+  power would let one compromised Owner take over every member of every
+  company that person belongs to, up to the other Owners, and approve as
+  them, which defeats segregation of duties
+  ([`SEGREGATION_OF_DUTIES.md`](../archive/design/SEGREGATION_OF_DUTIES.md)).
+
+What an Owner does instead: remove the member's access (the access review)
+and invite them again, or ask the operator to reset it on
+the server (B17), which is audited as `password_reset_by_operator` and now
+tells the person. A self-service recovery by mail would be the person's own
+path, not an Owner's; it is not built.
+
+| ID | Boundary | STRIDE | Threat | L | I | Sev | Mitigation |
+|---|---|---|---|---|---|---|---|
+| P12 | B1, B17 | R | A password changed by someone else (a stolen session that knew it, a wrong reset) goes unnoticed by the person | M | H | High | New: a `password_changed` security notice to the person in the same commit, mailed by default (`test_a_change_sends_the_person_one_security_notice_and_a_mail`, `test_the_operator_reset_notifies_the_person_too`) |
+| P13 | B1 | E | An Owner takes over a member by setting their password | — | — | — | Not applicable by decision 2: no such route exists |
+
+Residual: without SMTP the notice is only in the app, which the person whose
+password was taken can no longer open; a person in no company gets none.

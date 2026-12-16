@@ -5296,6 +5296,7 @@
       "standards_flagged": "The numbers flagged the company's standards in force; a revert waits for an Owner",
       "standards_proposed": "A company standards draft waits for an Owner",
       "audit_anchors_uncovered": "The audit chain's anchors no longer cover it",
+      "password_changed": "Your password was changed",
       "other": "A notification"
     },
     "security": "Security notice",

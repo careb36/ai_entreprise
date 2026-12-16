@@ -1,7 +1,8 @@
 # Segregation of duties and the periodic access review (issue #543)
 
 Status: draft, written with the `threat-model` skill; a person reviews it
-before it guides more work · Issues: #543, #831 (emergency changes, the review reminder) · SDL practice 3 · Builds on teams
+before it guides more work · Issues: #543, #831 (emergency changes, the review reminder),
+#871 (the Manager agent held to its policy's author, intake requesters) · SDL practice 3 · Builds on teams
 and effective roles (#512, `docs/archive/design/TEAMS_AND_USAGE.md`)
 
 Taken from IT general controls audit practice and PCI DSS 4.0 (Requirement
@@ -155,6 +156,45 @@ only).
 shows it to a signed-in Owner (not counted in `total`), and the brief and
 its mail show it.
 
+**(6) The Manager agent held to its policy's author** (issue #871, threat
+S13). The agent approves alone only what the company's `ManagerPolicy`
+lets it, and the person who wrote or last changed that policy chose what
+that is, so an approval the agent takes under it is held to the rule as
+theirs (PCI DSS 4.0 Requirement 6.5: who requests a change does not approve
+it, directly or through a delegate). Before the agent accepts a held
+delivery, approves a run, a specification or an architecture, or merges
+locally, `services/management/manager_sod.hold` calls `sod.enforce` with
+the policy's author as the actor (`manager_policies.updated_by`, written
+from the session by `PUT /v1/companies/{id}/manager_policy`, read by
+`sod_requesters.person_of_record`: an email, or `api-token:<id>` for the token's
+creator) and the item's requesters. When the rule refuses, the
+`sod_refused` row is committed with the subject `via: manager_agent` and the
+`manager_decision_id`, the agent does not act, and the suggestion settles
+`not_allowed` with the sentence ("… who wrote or last changed the Manager
+policy, started the sprint; … another person decides"), so the item stays
+in a person's inbox. The mode, the single-person exception (its use audited
+as `sod_exception_applied`) and `unattributed` (a policy with no recorded
+author, such as one written with authentication off) apply as they do to a
+person. The agent never declares an emergency. The report still lists the
+agent's own approvals as `not_a_person`: the hold is at the time of the
+approval, when the author is known.
+
+**(7) Intake requesters** (issue #871, the intake queue of #532). A person
+whose intake request became a task (`intake_items.outcome_task_id` of an
+accepted request) or repeats one (`duplicate_of_task_id` of a duplicate)
+asked for that task: `services/loop/sod_requesters` names them, `sent the
+intake request`, for its held delivery, its runs and its branch's merge,
+and for the sprint's integration, which releases every task of the sprint.
+The sender is `submitted_by`, as the backend authenticated them (the
+signed-in person's email, a chat identity's account, an API token's caller
+standing for its creator); a declined, pending or snoozed request names
+nobody. The sender of the request a specification revision came from is
+not a conflict for the specification's approval: approving a specification
+validates it against what the stakeholder asked for (ISO/IEC/IEEE
+29148:2018, requirements validation), the sign-off this rule must not take
+from them; its drafter stays the conflict. The report reads the same
+functions, so an earlier approval by a sender now shows as a `violation`.
+
 **The page.** `/company/duties` ("Duties and access", Owner menu;
 `frontend/src/pages/CompanyDuties.tsx`) shows the policy (with the emergency
 cap and deadline) and the exception, the access review with its schedule (a
@@ -211,7 +251,9 @@ or an agent (B5).
 | S10 | B1 | E | A Manager or token completes an access review and removes an Owner | L | H | Medium | Owner-only, person-only; the last Owner cannot be removed; an Owner does not remove themselves; tested |
 | S11 | B1 | R | Access reviews stop and nobody notices | M | M | Medium | The schedule flags `missed`; a late review is recorded `on_time: false`; tested |
 | S12 | B1 | D | A huge review payload | L | L | Low | At most 2000 decisions; every listed item must be decided, extra ones ignored |
-| S13 | — | E | An agent (Manager agent) approves under a policy the requester set, an indirect path around the rule | M | M | Medium | Residual: the report lists such approvals as `not_a_person`; the Manager agent's policy is an Owner's (#394). Next: hold the agent to the policy's author |
+| S13 | — | E | An agent (Manager agent) approves under a policy the requester set, an indirect path around the rule | M | M | Medium | The agent's approval is held by `sod.enforce` as its policy's author's (`manager_sod.hold`, issue #871); refused, it does not act and a person decides; `test_the_agent_does_not_approve_for_the_author_of_its_policy`, `test_the_agent_approves_when_its_policy_is_another_persons`, `test_the_policy_authors_api_token_and_the_single_person_exception` |
+| S20 | B1, B9 | E | A person asks for work through the intake queue (a ticket, a chat command, an API token) and then approves it | M | H | High | Intake senders are requesters of the task their request became or repeats and of the sprint's integration (issue #871); `test_who_sent_the_request_a_task_came_from_cannot_accept_its_delivery`, `test_intake_senders_are_read_from_records_the_backend_authenticated` |
+| S21 | B1 | D | A typed address in a request blocks a real member's approvals | L | L | Low | Only the sender the backend authenticated counts, and only for an accepted or duplicate request a Manager decided; with authentication off an anonymous support ticket's typed address is kept as the sender (residual) |
 | S14 | B1 | E | The emergency path used routinely to skip the rule | M | H | High | A cap per rolling 30 days (`emergency_cap`, 3 by default, 0 turns it off), counted and written under `locks.SOD_EMERGENCY`; every one listed in the brief and its mail, the inbox, the report, the access review and the company's chat; an overdue one is a violation; `test_the_cap_per_period_stops_the_routine_use_of_the_path`, `test_the_brief_lists_every_emergency_and_its_mail_says_so` |
 | S15 | B1 | E | The after-the-fact approver is the requester or the declarer | M | H | High | The same `sod.enforce` (`approve_emergency_change`), held in every mode and never excepted, with the requesters and the declarer as conflicts; `test_the_declarer_cannot_approve_their_own_emergency`, `test_a_requester_who_did_not_declare_it_cannot_approve_it` |
 | S16 | B1, B9 | T | The reason, a person's text, injects markup or mentions into the chat, the mail or the page | M | M | Medium | One line, 10 to 500 characters; Slack gets it through `slack_escape`, Teams as a plain `FactSet` value, the mail as plain text, the page as React text; `test_the_chat_hears_of_it_with_the_reason_escaped`, the panel's test with markup in the reason |
@@ -233,6 +275,8 @@ the listing with team roles, decisions and removals, the missed flag and the
 late record, the inventory without values),
 `backend/tests/test_sod_emergency.py` (S14, S15, S17–S19: the declaration,
 the cap, the reuse, the after-the-fact approval) and
+`test_sod.py`'s intake cases (S20) and `test_manager_agent_safety.py`'s
+S13 cases,
 `test_sod_emergency_reads.py` (S14, S16: the report's statuses, the access
 review, the brief and its mail, the inbox and the reminder, the chat, the
 policy), `frontend/src/pages/CompanyDuties.test.tsx`,
@@ -269,6 +313,12 @@ cases of `ReviewPanel.test.tsx`, `PublishBranch.test.tsx` and
 - An emergency change's declaration is committed before the change; a change
   that then fails leaves its emergency pending, approved after the fact like
   any other (the approver reads what the records show was done).
+- S13 holds the agent to the person who last changed the policy; an earlier
+  author whose rules a later change kept is not seen, as `drafted_by` keeps
+  the last drafter. The policy's author is matched by email (or a token's
+  creator), so an author who changed address is matched only by the token.
+- With authentication off, a support ticket's sender is the address the form
+  was given (S21); approvals then have no actor and pass as `unattributed`.
 - The cap is company-wide: one Manager can use all of it. Each use is listed
   by name in the brief, the inbox and the chat, and the Owner lowers the cap
   or sets it to 0.
@@ -281,5 +331,5 @@ cases of `ReviewPanel.test.tsx`, `PublishBranch.test.tsx` and
 
 ## Next (designed, not built)
 
-Intake requesters (#532) as requesters when intake lands; hold the Manager
-agent to the author of its policy (S13).
+Nothing from this design remains. Intake requesters and S13 were built in
+issue #871.

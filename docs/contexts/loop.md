@@ -46,9 +46,10 @@ finalises a sprint once its tasks settle. The step-by-step flow is
   that starts work answers 409 `missing_acknowledgements` before changing
   anything; the Manager agent never stands in for the Owner; the worker checks
   again before it claims a task.
-- Segregation of duties: a person who started a task's sprint cannot accept its
-  held delivery, from the web, a chat button or the board alike (403, audited
-  `sod_refused`).
+- Segregation of duties: a person who started a task's sprint, or sent the
+  intake request it came from or that repeats it (issue #871), cannot accept
+  its held delivery, from the web, a chat button or the board alike (403,
+  audited `sod_refused`).
 - A company that hosts the factory (`protected_paths_enabled`) never gets a
   model-planned follow-up sprint, whatever the setting.
 - A sprint with evidence is archived, never deleted; the audit chain is never
@@ -67,7 +68,10 @@ On a task-worker run a review acts only where the loop waits for a person
 (`request_changes` sends the task back with a `NEEDS WORK:` comment, `approve`
 accepts a risk hold); anything else is a 409. On another producer's run it
 records an approval. `sod_requesters.py` reads who asked for the work from the
-records, for the segregation check ([design](../archive/design/SEGREGATION_OF_DUTIES.md)).
+records, for the segregation check: the sprint's starter, and the senders of
+the intake requests its tasks came from (issue #871; a specification's
+request sender is not a conflict, since approving it validates it against
+the request) ([design](../archive/design/SEGREGATION_OF_DUTIES.md)).
 From the web, the approval of a held delivery may carry an emergency reason
 (issue #831); a chat button or a board move never declares one.
 The integration's review is in [release](release.md#a-persons-review-of-the-integration).

@@ -110,7 +110,10 @@ sprint closes once.
   revocations and the audit rows are one commit. A forgotten password is
   reset on the server (`backend/app/reset_password.py`, audited as
   `password_reset_by_operator`). One audit row per company of the person,
-  never a password or hash. [Design](../design/change-password.md).
+  never a password or hash. Either way the person gets one security notice,
+  `password_changed` (in their first company, by mail where SMTP is set;
+  OWASP ASVS 4.0.3 V2.2.3). No Owner resets another member's password.
+  [Design](../design/change-password.md).
 - **Step-up** (`backend/app/step_up.py`): a fresh re-authentication in the
   request that starts a dangerous owner action (a protected `land_branch`):
   the password, checked with bcrypt and the same per-account backoff as the
@@ -311,7 +314,8 @@ never copies a title, reason, domain or address; the link is read again
 through routes the receiver may call. A security notice is always shown in
 the app and snoozed at most 24 hours. Email is a copy, queued only while
 `SMTP_HOST` is set. Producers: [integrations](integrations.md#personal-notifications);
-in platform, the SSO break-glass team exclusion and `sso_domains.notify_lapsed`
+in platform, `password_change` (`password_changed` to the person), the SSO
+break-glass team exclusion and `sso_domains.notify_lapsed`
 (`sso_domain_lapsed` to every Owner: a re-check's definite negative, or 14
 days without a definite positive answer, `lapsed_unconfirmed`).
 

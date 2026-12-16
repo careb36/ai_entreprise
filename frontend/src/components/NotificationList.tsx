@@ -38,6 +38,8 @@ export function notificationLink(notice: PersonalNotification): string {
       return '/company/procedures'
     case 'audit_anchors_uncovered':
       return '/company/audit-anchors'
+    case 'password_changed':
+      return '/account'
     default:
       return '/governance'
   }

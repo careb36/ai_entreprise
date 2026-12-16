@@ -24,12 +24,15 @@ from chat_fakes import (
 from chat_fakes import link as link_account
 from models import (
     ChatApprovalMessage,
+    IntakeItem,
     RunPublication,
     RunReview,
     Specification,
+    Sprint,
     SprintIntegration,
 )
 from services.integrations.chat_messages import APPROVE
+from services.loop import sod_requesters
 from services.platform import api_tokens, sod
 from services.platform.sod import Person, Requester
 from sod_helpers import _approve, _audits, _company, _person, _started_by
@@ -343,3 +346,92 @@ def test_who_started_the_sprint_cannot_merge_its_run_or_its_integration(
     assert not sqlite_session.exec(
         select(RunPublication).where(RunPublication.agent_run_id == run.id)
     ).all()
+
+
+# -- Intake requesters (issue #871) -------------------------------------------
+
+
+def _intake(session, company_id, sender, status, **links):
+    row = IntakeItem(
+        company_id=company_id,
+        source="brief",
+        submitted_by=sender,
+        title="Please add the greeting",
+        status=status,
+        **links,
+    )
+    session.add(row)
+    session.commit()
+    return row
+
+
+def test_who_sent_the_request_a_task_came_from_cannot_accept_its_delivery(
+    sqlite_session, test_client
+):
+    acme = _company(sqlite_session)
+    sender, sender_h = _person(sqlite_session, acme.id, "Manager")
+    _, other_h = _person(sqlite_session, acme.id, "Manager")
+    item, run = held_task(sqlite_session, acme.id)
+    _intake(sqlite_session, acme.id, sender.email, "accepted", outcome_task_id=item.id)
+
+    refused = _approve(test_client, acme.id, run, sender_h)
+
+    assert refused.status_code == 403
+    assert "sent the intake request" in refused.json()["detail"]
+    (row,) = _audits(sqlite_session, acme.id, "sod_refused")
+    assert {"user_id": sender.id, "why": "sent the intake request"} in (
+        row.details["requesters"]
+    )
+    assert _approve(test_client, acme.id, run, other_h).status_code == 201
+
+
+def test_intake_senders_are_read_from_records_the_backend_authenticated(
+    sqlite_session,
+):
+    acme = _company(sqlite_session)
+    ana, _ = _person(sqlite_session, acme.id, "Manager")
+    bruno, _ = _person(sqlite_session, acme.id, "Viewer")
+    carla, _ = _person(sqlite_session, acme.id, "Viewer")
+    item, run = held_task(sqlite_session, acme.id)
+    token, _ = api_tokens.create_token(
+        sqlite_session, acme.id, "ci", None, [], created_by_user_id=bruno.id
+    )
+    _intake(sqlite_session, acme.id, ana.email, "accepted", outcome_task_id=item.id)
+    # A duplicate's sender asked for the same task; a token stands for its creator.
+    _intake(
+        sqlite_session,
+        acme.id,
+        f"api-token:{token.id}",
+        "duplicate",
+        duplicate_of_task_id=item.id,
+    )
+    # A declined request, an unknown token and a non-address name nobody.
+    _intake(sqlite_session, acme.id, carla.email, "declined", outcome_task_id=item.id)
+    _intake(
+        sqlite_session, acme.id, "api-token:999999", "accepted", outcome_task_id=item.id
+    )
+    _intake(sqlite_session, acme.id, "local demo", "accepted", outcome_task_id=item.id)
+
+    ids = {r.person.user_id for r in sod_requesters.of_run(sqlite_session, run)}
+    assert ids == {ana.id, bruno.id}
+    sprint = sqlite_session.get(Sprint, item.sprint_id)
+    # The sprint's integration releases the task: the same senders.
+    assert {
+        r.person.user_id for r in sod_requesters.of_sprint(sqlite_session, sprint)
+    } == {ana.id, bruno.id}
+    person = sod_requesters.person_of_record(sqlite_session, f"api-token:{token.id}")
+    assert (person.user_id, person.token_id) == (bruno.id, token.id)
+
+
+def test_the_sender_of_a_specifications_request_may_still_approve_it(sqlite_session):
+    """Approving a specification validates it against the request (ISO/IEC/IEEE
+    29148): only its drafter is a conflict, not who asked for it."""
+    acme = _company(sqlite_session)
+    ana, _ = _person(sqlite_session, acme.id, "Manager")
+    spec = Specification(company_id=acme.id, title="Board", drafted_by="PO")
+    sqlite_session.add(spec)
+    sqlite_session.commit()
+    _intake(
+        sqlite_session, acme.id, ana.email, "accepted", outcome_specification_id=spec.id
+    )
+    assert sod_requesters.of_specification(sqlite_session, spec) == []

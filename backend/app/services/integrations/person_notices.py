@@ -50,6 +50,12 @@ EMAIL_SUBJECTS = {
     "review_requested": "A delivery waits for a person to accept it",
     "integration_waiting": "A sprint's integration waits for a person",
     "audit_anchors_uncovered": "Security notice: the audit chain's anchors no longer cover it",
+    "password_changed": "Security notice: your password was changed",
+}
+# What the person does when the notice is not theirs; no detail of the change.
+EMAIL_ADVICE = {
+    "password_changed": "If you did not change it, ask your company's Owner or "
+    "the server's operator to reset it now: whoever changed it can sign in.\n",
 }
 
 
@@ -158,6 +164,7 @@ def render(kind: str, address: str) -> EmailMessage:
             if spec and spec.security
             else ""
         )
+        + EMAIL_ADVICE.get(kind, "")
         + "Sign in and open Notifications to read it. This mail carries no "
         "detail on purpose.\n"
     )
