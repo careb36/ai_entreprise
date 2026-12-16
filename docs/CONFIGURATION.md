@@ -48,7 +48,7 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-The factory holds `AUDIT_SIGNING_KEY`, so anchor the chain's head outside it: an Owner sets audit anchors per company ([`docs/archive/design/AUDIT_ANCHORS.md`](archive/design/AUDIT_ANCHORS.md)).
+The factory holds `AUDIT_SIGNING_KEY`, so anchor the chain's head outside it: an Owner sets audit anchors per company ([`docs/archive/design/AUDIT_ANCHORS.md`](archive/design/AUDIT_ANCHORS.md)). The signed git tag anchor needs no variable: on the daemon's computer, `git config --global fabrique.auditSigningKey <SSH key>` names the key that signs the tags (git config, not the environment; without it the daemon answers `not_configured`).
 
 ## Databases and broker
 

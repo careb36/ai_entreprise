@@ -468,6 +468,9 @@
       "test_agent_tools_edit.py": [
         "loop"
       ],
+      "test_anchor_monitor.py": [
+        "integrations"
+      ],
       "test_api_token_auth.py": [
         "models"
       ],
@@ -504,6 +507,9 @@
       ],
       "test_audit_chain.py": [
         "platform"
+      ],
+      "test_audit_git_tag.py": [
+        "release"
       ],
       "test_audit_signature.py": [
         "platform"

@@ -62,6 +62,7 @@ def _rules(user, namespace=""):
         "workspace.execute",
         "workspace.generate",
         "workspace.deliver",
+        "workspace.git.tag",  # the audit tag: only the backend asks (#830)
         "task.assign",
         "audit.write",
         "$JS.API.STREAM.CREATE.FABRIQUE_DELIVERIES",

@@ -9,7 +9,7 @@ knows nothing of tasks, runs or a company's decisions.
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
 - **Interface:** `access_review`, `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_proposals`, `company_standards_setting`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `api_tokens`, `audit_anchors`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchors`, `audit_git_tag`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
 - **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`, `directory_client` (Microsoft Graph and the Google Directory API, fixed hosts, for the directory group sync; issue #716). `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
@@ -318,9 +318,16 @@ days without a definite positive answer, `lapsed_unconfirmed`).
 ### Audit anchors
 
 `audit_anchors.py`, `rfc3161.py`: the chain's head recorded outside the
-factory (webhook, RFC 3161 timestamp, customer Ed25519 signature).
+factory (webhook, RFC 3161 timestamp, customer signature, signed git tag).
 `coverage` re-checks every anchor against the chain as it is now; a webhook
-anchor stays a claim. Sending them: [integrations](integrations.md#audit-anchors).
+anchor stays a claim. `anchor_keys.py`: the customer's Ed25519 and ECDSA P-256
+public keys (PEM, OpenSSH, raw), fingerprinted here; an ECDSA signature in DER
+or `r || s`. `audit_git_tag.py` (issue #830): a `git_tag` anchor's tag object,
+its id recomputed from the bytes the daemon sent, its message the rebuilt
+statement and its SSH signature (`PROTOCOL.sshsig`, namespace `git`) checked
+with a registered key, never the one the signature carries. Sending them:
+[integrations](integrations.md#audit-anchors); the tag at sprint close:
+[release](release.md).
 Design: [`AUDIT_ANCHORS.md`](../archive/design/AUDIT_ANCHORS.md).
 
 ### Metrics and the rest

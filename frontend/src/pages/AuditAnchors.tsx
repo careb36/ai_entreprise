@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Anchor, CircleAlert, CircleCheck, CircleDashed, Download, Hourglass, MessageSquareQuote, ShieldCheck, ShieldX, TriangleAlert,
@@ -44,7 +44,9 @@ const UNKNOWN_STATE: { icon: LucideIcon; tone: StatusTone } = { icon: CircleAler
 /**
  * Audit anchors (issue #542), for Owners and Managers: how much of the
  * company's audit chain is anchored outside the factory, the tail that is
- * not, any anchor that no longer matches, and the settings (Owner only).
+ * not, any anchor that no longer matches, and the settings (Owner only),
+ * including the signed git tag at sprint close and the coverage monitor's
+ * last alert (issue #830).
  */
 export default function AuditAnchors() {
   const { t } = useTranslation()
@@ -205,6 +207,7 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
     enabled: initial.enabled,
     cadence_minutes: initial.cadence_minutes,
     publish_webhook: initial.publish_webhook,
+    git_tag: initial.git_tag ?? false,
     tsa_url: initial.tsa_url ?? '',
     tsa_cert_pem: '',
     add_public_key: '',
@@ -215,6 +218,7 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
       enabled: form.enabled,
       cadence_minutes: form.cadence_minutes,
       publish_webhook: form.publish_webhook,
+      git_tag: form.git_tag,
       tsa_url: form.tsa_url.trim(),
       ...extra,
     }
@@ -225,10 +229,17 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
   }
 
   const check = 'h-4 w-4 flex-shrink-0 rounded accent-accent-emphasis'
+  const gitTagHelp = useId()
   return (
     <Panel title={t('auditAnchors.settings')}>
       <form className="space-y-4 p-3" onSubmit={e => { e.preventDefault(); submit() }}>
         {!editable && <p role="status" className="text-xs text-fg-muted">{t('auditAnchors.ownerEdits')}</p>}
+        {(initial.coverage_alert === 'stale' || initial.coverage_alert === 'mismatch') && (
+          <p role="status" className="flex items-start gap-1.5 text-xs text-warning">
+            <TriangleAlert size={13} aria-hidden="true" className="mt-px flex-shrink-0" />
+            {t('auditAnchors.monitorAlert', { at: initial.coverage_alert_at ?? '—', state: t(`auditAnchors.monitor.${initial.coverage_alert}`) })}
+          </p>
+        )}
         <fieldset disabled={!editable} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
@@ -241,6 +252,12 @@ function SettingsForm({ initial, editable }: { initial: AnchorSettings; editable
                 {t('auditAnchors.publishWebhook')}
               </label>
               {!initial.webhook_configured && <p className="pl-6 text-xs text-fg-muted">{t('auditAnchors.noWebhook')}</p>}
+              <label className="flex items-center gap-2 text-sm text-fg">
+                <input type="checkbox" className={check} checked={form.git_tag} aria-describedby={gitTagHelp}
+                  onChange={e => setForm({ ...form, git_tag: e.target.checked })} />
+                {t('auditAnchors.gitTag')}
+              </label>
+              <p id={gitTagHelp} className="pl-6 text-xs text-fg-muted">{t('auditAnchors.gitTagHelp')}</p>
             </div>
             <label className="block">
               <span className="input-label">{t('auditAnchors.cadence')}</span>
