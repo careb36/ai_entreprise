@@ -41,6 +41,11 @@ reverts a procedure under which it grew by more than `GAP_TOLERANCE`.
 A role's active procedures open its task prompt (`prompt_context`) and their
 titles close it (`delivery_checklist`, the prompt section of the same name), so
 they are read again just before the agent delivers.
+A procedure whose role is `ConflictResolver` is read only by DevOps's
+merge-conflict resolution, so the board cannot judge it: the loop's
+`worker/resolver_round` keeps or reverts it on the conflict metrics, with the
+windows and `GAP_TOLERANCE` read from this module, before `evaluate` runs
+(issue #781).
 
 ### Company standards measured
 

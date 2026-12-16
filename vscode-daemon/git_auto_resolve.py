@@ -14,6 +14,11 @@ stops at a conflict, the shapes below are resolved by rule, without an agent:
   entries theirs added, commas put right) and must parse to exactly the merged
   document; a file written the way ``json.dumps`` writes it may be written
   again that way. This covers the i18n catalogues and ``contexts.json``.
+- ``rerere``: when no rule applies, the resolution ``git rerere`` recorded
+  for the same conflict (``git_rerere``: recorded only for merges the daemon
+  verified and committed, but read as a claim). It must pass every check a
+  DevOps resolution passes, the text outside the regions included, and write
+  no line that is in none of base, ours and theirs.
 
 All or nothing per merge (as ``git_resolve``): only when every conflicted
 file of the merge resolves this way, and each passes ``git_resolve``'s checks
@@ -28,6 +33,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import git_rerere
 import git_resolve
 from git_workspace import COMMITTER, run_git
 
@@ -228,6 +234,8 @@ def resolve_merge(worktree: Path, ref: str, branch: str) -> Optional[List[Dict[s
     conflicted = [f for f in out.splitlines() if f]
     if not conflicted or len(conflicted) > git_resolve.MAX_FILES:
         return None
+    # Read before ``_diff3`` writes each file again with markers (and records the conflicts).
+    replayed = git_rerere.replay(worktree, conflicted)
     proposed: Dict[str, str] = {}
     resolved: List[Dict[str, str]] = []
     for path in conflicted:
@@ -238,20 +246,27 @@ def resolve_merge(worktree: Path, ref: str, branch: str) -> Optional[List[Dict[s
         content, method = resolve_file(path, marked, base, ours, theirs)
         # A union-json resolution may rewrite the file as json.dumps does; its own
         # check is the merged document, so the text outside the regions is not compared.
-        if content is None or not git_resolve._check_file(worktree, path, content, compare_outside=False)["ok"]:
+        if content is None and path in replayed and not git_rerere.own_lines(base, ours, theirs, replayed[path]):
+            content, method = replayed[path], "rerere"
+        compare = method == "rerere"
+        if content is None or not git_resolve._check_file(worktree, path, content, compare_outside=compare)["ok"]:
             return None
         proposed[path] = content
         resolved.append({"path": path, "method": method})
     for path, content in proposed.items():
         git_resolve.write_exact(worktree / path, content)
     run_git(["add", "--", *sorted(proposed)], worktree)
+    git_rerere.record(worktree)
     name, email = COMMITTER
     said = ", ".join(f"{r['method']} {r['path']}" for r in resolved)
+    checks = "markers, parse, both sides kept"
+    if any(r["method"] == "rerere" for r in resolved):
+        checks += "; a replayed resolution also the rest as git merged it, no test lost, no line of its own"
     run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
          "commit", "--no-verify", "-m",
          f"Merge {ref} into {branch}\n\nConflicts resolved by La Fabrique (deterministic: {said}); "
-         "verified by La Fabrique (markers, parse, both sides kept).\n\nFabrique-Resolution: "
+         f"verified by La Fabrique ({checks}).\n\nFabrique-Resolution: "
          f"{', '.join(sorted(proposed))}"],
         worktree,
     )

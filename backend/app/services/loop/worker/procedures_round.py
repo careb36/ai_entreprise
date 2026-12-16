@@ -19,8 +19,9 @@ from database import engine
 from models import Agent, Company
 from sqlmodel import Session, select
 
+from services.contracts import roles
 from services.learning import procedures, retrospective, scrum_master
-from services.loop.worker import messages, prompt, standards_round
+from services.loop.worker import messages, prompt, resolver_round, standards_round
 from services.tasks.board import SCRUM_MASTER_ROLE
 
 logger = logging.getLogger("fabrique-task-worker")
@@ -50,9 +51,23 @@ async def learn(
 
 
 def _evaluate_procedures(company_id: int, sprint_id: int) -> None:
-    """Keep or revert procedures with enough sprints since adoption, and tell the team."""
+    """Keep or revert procedures with enough sprints since adoption, and tell the team.
+
+    The resolver's procedures first, on the conflict metrics
+    (``resolver_round``), then the others on the board's numbers. When the
+    first fails, the second waits for the next close (same fixed windows),
+    so a resolver procedure is never judged on the board's numbers.
+    """
     with Session(engine) as session:
-        decided = procedures.evaluate(session, company_id)
+        try:
+            decided = resolver_round.evaluate(session, company_id)
+        except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
+            logger.warning(
+                "Resolver procedure evaluation failed for sprint=%s: %s", sprint_id, exc
+            )
+            session.rollback()
+            return
+        decided += procedures.evaluate(session, company_id)
         for procedure in decided:
             session.add(
                 messages._message(
@@ -63,7 +78,9 @@ def _evaluate_procedures(company_id: int, sprint_id: int) -> None:
                     SCRUM_MASTER_ROLE,
                     None,
                     "proposal",
-                    procedures.describe_outcome(procedure),
+                    resolver_round.describe_outcome(procedure)
+                    if procedure.role == roles.CONFLICT_RESOLVER
+                    else procedures.describe_outcome(procedure),
                 )
             )
         session.commit()
@@ -75,7 +92,7 @@ def _ask_scrum_master_for_procedures(
     """The ScrumMaster's answer, and the company's roles it may propose for."""
     lessons = prompt._load_recent_lessons(company_id, 0)
     with Session(engine) as session:
-        roles = sorted(
+        agent_roles = sorted(
             {
                 role
                 for role in session.exec(
@@ -84,6 +101,9 @@ def _ask_scrum_master_for_procedures(
                 if role
             }
         )
+        if roles.DEVOPS in agent_roles:
+            # DevOps resolves the sprint's merge conflicts under these (resolver_round).
+            agent_roles.append(roles.CONFLICT_RESOLVER)
         current = procedures.procedures_prompt(
             list(
                 session.exec(
@@ -106,7 +126,7 @@ def _ask_scrum_master_for_procedures(
             "A procedure is a short, concrete rule a role can follow on every task. Do not "
             "repeat an existing one, nor one that was reverted or rejected, unless you "
             "change what made it fail.\n\n"
-            + procedures.proposal_format(roles)
+            + procedures.proposal_format(agent_roles)
             + standards_round.request_section(session, company_id)
         )
         model, system_prompt = scrum_master.profile(session, company_id)
@@ -114,7 +134,7 @@ def _ask_scrum_master_for_procedures(
     answer = scrum_master.ask_model(
         model, system_prompt, request, company_id=company_id
     )
-    return answer, roles
+    return answer, agent_roles
 
 
 def _propose_procedures(
@@ -129,10 +149,10 @@ def _propose_procedures(
     """
     if not (retro_metrics.get("rework_cycles") or retro_metrics.get("blocked_tasks")):
         return None  # nothing went wrong: nothing to learn
-    answer, roles = _ask_scrum_master_for_procedures(
+    answer, allowed = _ask_scrum_master_for_procedures(
         company_id, sprint_id, retro_metrics
     )
-    proposals = procedures.parse_proposals(answer, roles)
+    proposals = procedures.parse_proposals(answer, allowed)
     if not proposals:
         return answer
     with Session(engine) as session:

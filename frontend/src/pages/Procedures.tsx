@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Archive, Check, CircleCheck, CircleHelp, Gauge, Plus, RotateCcw, ShieldCheck, Undo2, X, type LucideIcon } from 'lucide-react'
 import { useAgents, useCreateProcedure, useCurrentRole, useDecideProcedure, useProcedures, useStandards } from '../hooks/useQueries'
-import { ALL_ROLES, ApiError, errorDetail, type Procedure, type ProcedureMetrics } from '../services/api'
+import { ALL_ROLES, ApiError, CONFLICT_RESOLVER, errorDetail, type Procedure, type ProcedureMetrics, type ResolverShares } from '../services/api'
 import type { Standard } from '../services/standards'
 import { CountPill, LoadError, LoadingLine, PageHeader, Panel, Spinner, StatusBadge, type StatusTone } from '../components/ui'
 import { useAppStore } from '../store/useAppStore'
@@ -20,6 +20,20 @@ const RESULT_LOOK: Record<string, { icon: LucideIcon; tone: StatusTone }> = {
 
 function percent(value: number) {
   return `${Math.round(value * 100)}%`
+}
+
+function share(value: number | null | undefined) {
+  return value === null || value === undefined ? '–' : percent(value)
+}
+
+/** How a procedure's role reads: every role, the merge-conflict resolver, or the role's own name. */
+function useRoleLabel() {
+  const { t } = useTranslation()
+  return (role: string) => role === ALL_ROLES
+    ? t('procedures.everyRole', { defaultValue: 'Every role' })
+    : role === CONFLICT_RESOLVER
+      ? t('procedures.conflictResolver', { defaultValue: 'DevOps, merge conflicts' })
+      : role
 }
 
 /**
@@ -136,7 +150,7 @@ function ProcedureRow({ procedure, actions }: { procedure: Procedure; actions: D
   const { t } = useTranslation()
   const companyId = useAppStore(state => state.companyId)
   const decide = useDecideProcedure(companyId)
-  const roleLabel = procedure.role === ALL_ROLES ? t('procedures.everyRole', { defaultValue: 'Every role' }) : procedure.role
+  const roleLabel = useRoleLabel()(procedure.role)
   const result = procedure.outcome?.result
   const look = result ? RESULT_LOOK[result] ?? { icon: CircleHelp, tone: 'neutral' as const } : null
 
@@ -162,7 +176,9 @@ function ProcedureRow({ procedure, actions }: { procedure: Procedure; actions: D
         {t('procedures.proposedBy', { who: procedure.proposed_by, defaultValue: 'Proposed by {{who}}' })}
         {procedure.decided_by && ` · ${t('procedures.decidedBy', { who: procedure.decided_by, defaultValue: 'decided by {{who}}' })}`}
       </p>
-      <Numbers baseline={procedure.baseline} outcome={procedure.outcome} status={procedure.status} />
+      {procedure.role === CONFLICT_RESOLVER
+        ? <ResolverNumbers outcome={procedure.outcome} status={procedure.status} />
+        : <Numbers baseline={procedure.baseline} outcome={procedure.outcome} status={procedure.status} />}
       {actions.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {actions.map(decision => (
@@ -221,11 +237,38 @@ function Numbers({ baseline, outcome, status }: {
   )
 }
 
+/** A resolver procedure's numbers: DevOps's conflict resolutions before and after, observed by the platform. */
+function ResolverNumbers({ outcome, status }: { outcome: ProcedureMetrics | null; status: Procedure['status'] }) {
+  const { t } = useTranslation()
+  const values = (numbers: ResolverShares) => ({
+    attempts: numbers.attempts,
+    committed: share(numbers.committed_share),
+    held: share(numbers.held_share),
+    reverted: share(numbers.reverted_share),
+    sprints: numbers.sprints,
+  })
+  const before = outcome?.conflicts_before
+  const after = outcome?.conflicts_after
+  const text = before && after
+    ? [t('procedures.resolverBefore', values(before)), t('procedures.resolverAfter', values(after))].join(' ')
+    : status === 'active' && !outcome ? t('procedures.resolverMeasuring') : null
+  if (!text) return null
+  return (
+    <p className="flex items-start gap-1.5 text-xs tabular-nums text-fg-muted">
+      <Gauge size={12} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
+      <span>{text}</span>
+    </p>
+  )
+}
+
 function NewProcedure({ companyId }: { companyId: number }) {
   const { t } = useTranslation()
   const { data } = useAgents(companyId)
   const create = useCreateProcedure()
-  const roles = [ALL_ROLES, ...Array.from(new Set((data?.agents ?? []).map(agent => agent.role).filter(Boolean))).sort()]
+  const agentRoles = Array.from(new Set((data?.agents ?? []).map(agent => agent.role).filter(Boolean))).sort()
+  // DevOps resolves the sprint's merge conflicts: its procedures for that are measured on the conflict metrics.
+  const roles = [ALL_ROLES, ...agentRoles, ...(agentRoles.includes('DevOps') ? [CONFLICT_RESOLVER] : [])]
+  const roleLabel = useRoleLabel()
   const [role, setRole] = useState(ALL_ROLES)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -249,7 +292,7 @@ function NewProcedure({ companyId }: { companyId: number }) {
             <span className="input-label">{t('procedures.role', { defaultValue: 'Role' })}</span>
             <select value={role} onChange={e => setRole(e.target.value)} className="select w-full">
               {roles.map(value => (
-                <option key={value} value={value}>{value === ALL_ROLES ? t('procedures.everyRole', { defaultValue: 'Every role' }) : value}</option>
+                <option key={value} value={value}>{roleLabel(value)}</option>
               ))}
             </select>
           </label>

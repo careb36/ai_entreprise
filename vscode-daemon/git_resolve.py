@@ -35,6 +35,10 @@ Two more observations (``git_resolve_checks``): outside the conflict regions
 the file is git's merge byte for byte, also for a whole-file ``content``; and
 no test either side holds is lost, unless a side deleted it.
 
+A committed resolution is recorded with ``git rerere`` (``git_rerere``), so
+the same conflict met again (the next integration, a task brought up to date
+by merge) is replayed by ``git_auto_resolve`` and checked again there.
+
 ``conflict_stages`` gives the base, ours and theirs of each conflicted file
 (git's index stages 1, 2 and 3) and its conflict ``regions`` (diff3 style,
 with a few lines around each): the input a resolver needs. A resolution
@@ -51,6 +55,7 @@ from difflib import SequenceMatcher
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional
 
+import git_rerere
 from git_resolve_checks import match_drops, missing_tests, outside_regions, valid_drops
 from git_workspace import COMMITTER, WORKTREES_DIR, GitError, _out, admin_dir, run_git, valid_branch
 
@@ -277,7 +282,7 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
     name, email = COMMITTER
     merge = run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
-         "merge", "--no-ff", "--no-commit", "--no-verify", tip],
+         "-c", "rerere.enabled=false", "merge", "--no-ff", "--no-commit", "--no-verify", tip],
         worktree, check=False,
     )
     conflicted = [f for f in _out(["diff", "--name-only", "--diff-filter=U"], worktree).splitlines() if f]
@@ -287,6 +292,8 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
         _abort(worktree)
         report["problems"].append("no conflict to resolve: integrate merges this branch on its own")
         return report
+    # Recorded now, so a resolution committed below is replayed for the same conflict elsewhere.
+    git_rerere.preimage(worktree)
     proposed: Dict[str, str] = {}
     drops: Dict[str, List[Dict[str, str]]] = {}
     for entry in files[:MAX_FILES] if isinstance(files, list) else []:
@@ -329,6 +336,7 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
     for path, content in proposed.items():
         write_exact(worktree / path, content)
     run_git(["add", "--", *sorted(proposed)], worktree)
+    git_rerere.record(worktree)
     run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
          "commit", "--no-verify", "-m",

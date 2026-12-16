@@ -57,6 +57,11 @@ NEW_ROLES: tuple[str, ...] = (
 )
 ROLES: tuple[str, ...] = CORE_ROLES + NEW_ROLES
 
+# Not an agent's role: the role name of the procedures the DevOps agent reads
+# when it resolves a sprint's merge conflict (``release/conflict_resolution``),
+# kept or reverted on the conflict metrics (``loop/worker/resolver_round``).
+CONFLICT_RESOLVER = "ConflictResolver"
+
 # The roles that deliver code the way Developer does.
 DEVELOPER_ROLES: tuple[str, ...] = (
     DEVELOPER,

@@ -26,6 +26,13 @@ the checks. A committed resolution is followed by the integration again
 (``integration_jobs``), which runs the whole suite on the result; publishing
 still waits for a person to merge.
 
+The company's active procedures for resolving conflicts (role
+``roles.CONFLICT_RESOLVER``, written by a Manager or proposed by the
+ScrumMaster) open the prompt, and the note names the ones in force
+(``procedures``: id and version). The procedure round keeps or reverts each
+on the conflict metrics (``loop/worker/resolver_round``), never on DevOps's
+word.
+
 At most ``MAX_PER_SPRINT`` resolutions are attempted per sprint, so a
 resolver that keeps failing cannot loop. Without a DevOps agent, or a
 conflict report without regions (an older daemon, a file left out for size),
@@ -41,7 +48,7 @@ from typing import Any
 from config import settings
 from llm_proxy_client import LLMProxyClient
 from logging_config import setup_logger
-from models import Agent
+from models import Agent, Procedure
 from models.integration import SprintIntegration
 from sqlmodel import Session, select
 
@@ -70,6 +77,9 @@ _BLOCK = re.compile(
     r"^=== (?P<path>\S+) region (?P<n>\d+)\n(?P<text>.*?)^=== end\s*$",
     re.DOTALL | re.MULTILINE,
 )
+
+# What the prompt carries of the company's resolver procedures, all together.
+PROCEDURES_MAX_CHARS = 3000
 
 PROMPT = """You are the team's DevOps engineer. Merging task branch {branch} into
 the sprint branch stopped at a conflict. For each conflict region below you see
@@ -132,15 +142,49 @@ def resolvable(conflict: dict[str, Any] | None) -> bool:
     )
 
 
-def prompt_for(conflict: dict[str, Any], tasks: list[dict[str, Any]] | None) -> str:
+def resolver_procedures(session: Session, company_id: int) -> list[Procedure]:
+    """The company's active procedures for resolving merge conflicts, oldest first."""
+    return list(
+        session.exec(
+            select(Procedure)
+            .where(
+                Procedure.company_id == company_id,
+                Procedure.status == "active",
+                Procedure.role == roles.CONFLICT_RESOLVER,
+            )
+            .order_by(Procedure.id)
+        ).all()
+    )
+
+
+def procedures_text(procedures: list[Procedure]) -> str:
+    """The procedures as the prompt's opening section, or ``""``."""
+    if not procedures:
+        return ""
+    body = "\n\n".join(f"### {p.title} (v{p.version})\n{p.body}" for p in procedures)
+    return (
+        "## Company procedures for resolving conflicts\n"
+        "Rules this company adopted for this work. Follow them; the platform's "
+        "checks below still decide.\n\n" + body
+    )[:PROCEDURES_MAX_CHARS] + "\n\n"
+
+
+def prompt_for(
+    conflict: dict[str, Any],
+    tasks: list[dict[str, Any]] | None,
+    procedures: str = "",
+) -> str:
     """The DevOps prompt for *conflict*; the task titles name what each side is for."""
     titles = "; ".join(
         f"#{t.get('task_id')} {t.get('title')}" for t in (tasks or []) if t.get("title")
     )
-    return PROMPT.format(
-        branch=conflict.get("branch") or "the task branch",
-        tasks=titles or "(not recorded)",
-        regions=_regions_text(conflict.get("stages") or []),
+    return (
+        procedures
+        + PROMPT.format(
+            branch=conflict.get("branch") or "the task branch",
+            tasks=titles or "(not recorded)",
+            regions=_regions_text(conflict.get("stages") or []),
+        )
     )[:PROMPT_MAX_CHARS]
 
 
@@ -317,7 +361,9 @@ async def resolve(nats_client: Any, engine: Any, row_id: int) -> dict[str, Any] 
         if agent is None:
             return None
         conflict, company_id = dict(row.conflict or {}), row.company_id
-        prompt = prompt_for(conflict, row.tasks)
+        in_force = resolver_procedures(session, company_id)
+        prompt = prompt_for(conflict, row.tasks, procedures_text(in_force))
+        procedures = [{"id": p.id, "version": p.version} for p in in_force]
         spec_base = {"workspace_root": row.repository, "branch": row.branch}
         system = agent.system_prompt
     note: dict[str, Any] = {
@@ -325,6 +371,7 @@ async def resolve(nats_client: Any, engine: Any, row_id: int) -> dict[str, Any] 
         "branch": conflict.get("branch"),
         "task_id": conflict.get("task_id"),
         "files": conflict.get("files"),
+        **({"procedures": procedures} if procedures else {}),
     }
     try:
         answer = await asyncio.to_thread(_ask, company_id, model, system, prompt)
@@ -366,8 +413,10 @@ __all__ = [
     "claim_of",
     "observed_of",
     "parse",
+    "procedures_text",
     "prompt_for",
     "resolvable",
     "resolve",
+    "resolver_procedures",
     "status_of",
 ]

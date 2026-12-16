@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import asyncio
 
-from models import Agent, Company, Sprint
+from models import Agent, Company, Procedure, Sprint
 from models.integration import SprintIntegration
+from services.contracts import roles
 from services.release import conflict_resolution, integration_jobs
 
 STAGES = [
@@ -113,10 +114,27 @@ def test_a_committed_resolution_is_recorded_with_what_the_daemon_observed(
     monkeypatch, sqlite_session
 ):
     _sprint, row = _rows(sqlite_session)
+    rule = Procedure(
+        company_id=row.company_id,
+        role=roles.CONFLICT_RESOLVER,
+        title="Imports",
+        body="Keep both import lists.",
+        status="active",
+        proposed_by="ScrumMaster",
+    )
+    sqlite_session.add(rule)
+    sqlite_session.commit()
     report = {"ok": True, "commit": "c" * 40, "problems": [], "files": []}
     engine, sent = _setup(monkeypatch, sqlite_session, ANSWER, report)
+    asked = []
+    monkeypatch.setattr(
+        conflict_resolution, "_ask", lambda *a: asked.append(a[3]) or ANSWER
+    )
     note = asyncio.run(conflict_resolution.resolve(None, engine, row.id))
     assert note["status"] == "committed" and note["observed"]["commit"] == "c" * 40
+    # The resolver procedures in force open the prompt and are named on the note.
+    assert asked[0].startswith("## Company procedures for resolving conflicts")
+    assert note["procedures"] == [{"id": rule.id, "version": 1}]
     ((subject, body),) = sent
     assert subject == "workspace.git.resolve" and body["merge"] == "fabrique/task-2"
     assert body["files"] == [
