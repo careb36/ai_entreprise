@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`
+- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `workflow_view`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`
 
 ## How it works
 
@@ -68,6 +68,8 @@ On a task-worker run a review acts only where the loop waits for a person
 accepts a risk hold); anything else is a 409. On another producer's run it
 records an approval. `sod_requesters.py` reads who asked for the work from the
 records, for the segregation check ([design](../archive/design/SEGREGATION_OF_DUTIES.md)).
+From the web, the approval of a held delivery may carry an emergency reason
+(issue #831); a chat button or a board move never declares one.
 The integration's review is in [release](release.md#a-persons-review-of-the-integration).
 
 ### The company bootstrap and its foundation sprint
@@ -356,10 +358,13 @@ instead, stays readable by id, and an Owner may unarchive it.
   `container` or `bwrap`, or the daemon's floor), in a folder that is not
   shell-safe, with the delivery tests off or when the files were not
   written; `not_run` says why.
-- `worker/standards_round` (issue #700, part 3): after the procedures round
-  at a sprint's close (`procedures_round.learn`). It measures the version in
-  force (`learning/company_standards_measure`) and tells the team when the
-  numbers flagged it (its revert waits as a draft) or kept it. It turns the
+- `worker/standards_round` (issue #700, part 3): at a sprint's close
+  (`procedures_round.learn`). It measures the version in force
+  (`learning/company_standards_measure`) before the ScrumMaster is asked, so
+  the request shows that close's numbers (the triggers, then rework, the
+  claimed-not-verified share and each standard's refutations as
+  information), and tells the team when the numbers flagged it (its revert
+  waits as a draft) or kept it. It turns the
   ScrumMaster's `STANDARD` blocks from the same answer into drafts read at
   the default branch's head like an import, citing the retrospective's
   numbers apart from the agent's reason (a claim). A block that adds a
@@ -494,6 +499,27 @@ a sprint whose last task a person moved to Done or Discarded on the board
 (`PATCH /v1/backlog/{id}`), which does not close the sprint itself; it closes
 within one cycle (issue #766). A paused, planned or cancelled sprint is not
 `active` and is never closed this way.
+
+### A task's workflow, read-only
+
+`workflow_view.py` (issue #829, [`WORKFLOWS.md`](../WORKFLOWS.md), slice 1),
+`GET /v1/tasks/{id}/workflow` (Viewer). No workflow can be configured yet,
+so a task resolves to the built-in for its kind, else the default
+(`contracts/workflows.builtin_for`), with `run_tests` while
+`DELIVERY_TESTS_ENABLED`; the answer carries the definition, its sha256 and
+the validator's reading. The budgets are the ones the loop applies
+(`qa_review.rework_limit`, one per task since #766, with its source, and
+`review.MAX_QA_REVIEW_FAILURES`) beside what the task used. Each step's
+state (`pending`, `running`, `done`, `sent_back`, `blocked`, `waiting`,
+`not_needed`) is read from the task's latest attempt, its events from the
+last `claimed` on, with the events, runs and Verification it rests on: the
+quality gate is `produce`'s, the delivery gate `verify`'s, QA's verdict and
+review failures `review`'s, a risk hold `approve`'s. The terminal guard reads
+the latest Verification (`record._latest_task_verification`, what the
+delivery gate reads), QA's verdict and, for a delivery in review, the hold
+reasons from `worker/review_hold.person_hold`, the function the review
+stage calls; a recorded risk hold is shown as recorded. It writes nothing,
+and the worker does not read it.
 
 ### Elsewhere
 

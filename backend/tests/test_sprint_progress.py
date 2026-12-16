@@ -372,6 +372,34 @@ def test_the_gap_is_a_board_metric_from_the_first_snapshot(db):
     assert progress_snapshot.claim_gap(db, [sprint.id])["gap"] == 1
 
 
+def test_the_gap_of_some_tasks_counts_only_those_and_never_a_guess(db):
+    """A company standards version's pinned tasks (issue #700): only the
+    named tasks count, from the sealed ``by_task``; a snapshot sealed before
+    ``by_task`` existed is read from the events, not split by a guess."""
+    company = _company(db)
+    sprint = _sprint(db, company)
+    a, b, c = _item(db, sprint), _item(db, sprint), _item(db, sprint)
+    _deliver(db, a, "verified", status="done")
+    _deliver(db, b, "unverifiable", status="done")
+    _deliver(db, c, "refuted", status="done")
+    _close(db, sprint)
+    progress_snapshot.seal_at_close(db.get_bind(), sprint.id, {})
+    assert progress_snapshot.claim_gap(db, [sprint.id], [a.id, b.id]) == {
+        "tasks": 2,
+        "claimed": 2,
+        "verified": 1,
+        "gap": 1,
+    }
+    assert progress_snapshot.claim_gap(db, [sprint.id], [])["tasks"] == 0
+
+    [snap] = progress_snapshot.snapshots_of(db, sprint.id)
+    snap.series = {k: v for k, v in snap.series.items() if k != "by_task"}
+    db.add(snap)
+    db.commit()
+    assert progress_snapshot.claim_gap(db, [sprint.id], [a.id])["gap"] == 0
+    assert progress_snapshot.claim_gap(db, [sprint.id], [c.id])["gap"] == 1
+
+
 def test_a_procedure_under_which_the_gap_grew_is_reverted(db):
     company = _company(db)
     procedure = Procedure(

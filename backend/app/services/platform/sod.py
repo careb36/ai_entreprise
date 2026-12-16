@@ -22,6 +22,12 @@ Who requested the work is found by the caller from records, never claims
 this module knows nothing of tasks or runs. A person is matched by account
 id, else by email; an API token acts for the person who created it, so a
 token minted to approve one's own work is refused like its creator.
+
+An emergency change (issue #831, ``emergency_changes.py``) is the one way
+past a refusal of a release or a held delivery: the caller passes the
+person's reason, the change is recorded on its own path and waits for
+another person's approval after the fact, which this same rule holds
+(``APPROVE_EMERGENCY``, in every mode, with no single-person exception).
 """
 
 from __future__ import annotations
@@ -43,11 +49,17 @@ APPROVE_SPEC = "approve_specification"
 RELEASE = "release"
 APPROVE_RUN = "approve_run"
 APPROVE_ARCH = "approve_architecture"
+# The after-the-fact approval of an emergency change: held in every mode (an
+# Owner turning the rule off does not clear an emergency) and never excepted.
+APPROVE_EMERGENCY = "approve_emergency_change"
 HIGH_RISK_ACTIONS = frozenset({ACCEPT_HELD, APPROVE_SPEC, RELEASE})
 ALL_ACTIONS = HIGH_RISK_ACTIONS | {APPROVE_RUN, APPROVE_ARCH}
+ALWAYS_HELD = frozenset({APPROVE_EMERGENCY})
 REASON_MAX = 500
 INTERVAL_RANGE = (7, 366)
 INACTIVE_RANGE = (7, 730)
+EMERGENCY_CAP_RANGE = (0, 10)
+EMERGENCY_HOURS_RANGE = (4, 168)
 
 
 @dataclass(frozen=True)
@@ -95,6 +107,8 @@ def same_person(a: Person, b: Person) -> bool:
 
 def held(mode: str, action: str) -> bool:
     """Pure: whether *mode* holds *action* to the rule."""
+    if action in ALWAYS_HELD:
+        return True
     if mode == "all":
         return action in ALL_ACTIONS
     if mode == "off":
@@ -118,7 +132,7 @@ def decide(
     conflicts = [r for r in known if same_person(actor, r.person)]
     if not conflicts:
         return Decision("separated")
-    if solo_exception:
+    if solo_exception and action not in ALWAYS_HELD:
         return Decision("exception", conflicts)
     return Decision("refused", conflicts)
 
@@ -221,6 +235,8 @@ def enforce(
     subject: dict[str, Any],
     actor: Person | None,
     requesters: list[Requester],
+    *,
+    emergency_reason: str | None = None,
 ) -> str:
     """Apply the rule at an approval point; the outcome, or raise ``SodRefused``.
 
@@ -229,6 +245,12 @@ def enforce(
     session. An exception's audit row is written the same way, before the
     approval: the report counts it only against an approval that was then
     recorded (``services/management/sod_report.py``).
+
+    With *emergency_reason* (a person's words), a refusal of a release or a
+    held delivery becomes an emergency change when ``emergency_changes``
+    allows it: recorded and committed, and the outcome is ``emergency``.
+    Where the rule does not refuse, the reason is not used: the approval is
+    an ordinary one. When the emergency is refused too, the refusal says why.
     """
     policy = policy_of(session, company_id)
     solo = bool(policy.solo_exception) and solo_eligible(session, company_id)
@@ -243,14 +265,20 @@ def enforce(
     }
     why = ", ".join(sorted({c.why for c in decision.conflicts}))
     if decision.outcome == "refused":
-        _audit(
-            session,
-            company_id,
-            actor,
-            "sod_refused",
-            details,
-            {"outcome": "refused", "conflict": why},
-        )
+        not_emergency = None
+        if emergency_reason is not None:
+            # A cycle: emergency_changes holds its own approval to this rule.
+            from services.platform import emergency_changes
+
+            declared, not_emergency = emergency_changes.declare(
+                session, policy, action, subject, actor, requesters, emergency_reason
+            )
+            if declared is not None:
+                return "emergency"
+        result = {"outcome": "refused", "conflict": why}
+        if not_emergency:
+            result["emergency_refused"] = not_emergency
+        _audit(session, company_id, actor, "sod_refused", details, result)
         session.commit()  # audit_interaction commits; kept explicit for clarity
         hint = (
             " The single-person exception is granted but the company has more "
@@ -258,6 +286,8 @@ def enforce(
             if policy.solo_exception
             else ""
         )
+        if not_emergency:
+            hint += f" No emergency change: {not_emergency}"
         raise SodRefused(
             f"Segregation of duties: you {why}, so another person approves it.{hint}"
         )
@@ -295,6 +325,8 @@ def serialize(session: Session, policy: SodPolicy) -> dict[str, Any]:
         "approvers": len(approvers(session, policy.company_id)),
         "review_interval_days": policy.review_interval_days,
         "inactive_days": policy.inactive_days,
+        "emergency_cap": policy.emergency_cap,
+        "emergency_deadline_hours": policy.emergency_deadline_hours,
         "updated_by": policy.updated_by,
         "updated_at": _iso(policy.updated_at) if policy.id else None,
     }
@@ -313,18 +345,22 @@ class PolicyRefused(ValueError):
 def update_policy(
     session: Session, company_id: int, by: str, changes: dict[str, Any]
 ) -> dict[str, dict[str, Any]]:
-    """Apply *changes* (mode, review_interval_days, inactive_days); what changed."""
+    """Apply *changes* (mode, review_interval_days, inactive_days and the
+    emergency changes' cap and deadline); what changed."""
     policy = policy_of(session, company_id)
     if "mode" in changes and changes["mode"] not in MODES:
         raise PolicyRefused(422, f"The mode is one of {', '.join(MODES)}.")
-    for name, (low, high) in (
-        ("review_interval_days", INTERVAL_RANGE),
-        ("inactive_days", INACTIVE_RANGE),
-    ):
+    ranges = {
+        "review_interval_days": INTERVAL_RANGE,
+        "inactive_days": INACTIVE_RANGE,
+        "emergency_cap": EMERGENCY_CAP_RANGE,
+        "emergency_deadline_hours": EMERGENCY_HOURS_RANGE,
+    }
+    for name, (low, high) in ranges.items():
         if name in changes and not low <= int(changes[name]) <= high:
             raise PolicyRefused(422, f"{name} is between {low} and {high}.")
     changed = {}
-    for name in ("mode", "review_interval_days", "inactive_days"):
+    for name in ("mode", *ranges):
         if name in changes and changes[name] != getattr(policy, name):
             changed[name] = {"from": getattr(policy, name), "to": changes[name]}
             setattr(policy, name, changes[name])

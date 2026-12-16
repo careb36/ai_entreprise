@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ModelCatalogEntry } from '../../services/api'
 import { defaultDraft, type AgentDraft } from './drafts'
 import { AUTO_RECOMMENDED_MODEL_IDS, recommendModelForRole } from './recommendation'
+import { scrollBehavior } from '../../lib/motion'
 
 /** The new-agent creator: its draft, whether it is open, and bringing it into view. */
 export function useAgentCreator(models: ModelCatalogEntry[]) {
@@ -12,7 +13,7 @@ export function useAgentCreator(models: ModelCatalogEntry[]) {
   const [creatorScrollRequest, setCreatorScrollRequest] = useState(0)
   useEffect(() => {
     if (creatorScrollRequest === 0) return
-    document.getElementById('agent-creator')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    document.getElementById('agent-creator')?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'start' })
   }, [creatorScrollRequest])
 
   // Auto-recommend model on creator role/seniority change.

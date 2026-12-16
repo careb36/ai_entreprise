@@ -63,7 +63,7 @@ export const SkeletonCard: React.FC<SkeletonCardProps> = ({
   const { t } = useTranslation();
   return (
     <div
-      className={`p-4 rounded-xl border border-border/50 bg-surface/40 backdrop-blur-sm space-y-4 ${className}`}
+      className={`p-4 rounded-xl border border-border/50 bg-surface/40 backdrop-blur-xs space-y-4 ${className}`}
       role="status"
       aria-label={t('skeleton.card')}
       data-testid="skeleton-card"

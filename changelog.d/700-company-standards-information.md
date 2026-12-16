@@ -1,0 +1,3 @@
+Added
+
+* **Company standards: the numbers that never flag a version, shown to the Owner and the ScrumMaster (issue #700, slice 8).** A version's measurement now also records the share of its pinned tasks claimed delivered and not verified (`claim_gap` in `backend/app/services/tasks/progress_snapshot.py` takes the task ids), and the Procedures page shows it beside rework per pinned task and each standard's refutations, labelled as information that never flags. At a sprint's close the version in force is measured before the ScrumMaster is asked, and its request lists the two triggers against their tolerances, then those numbers (`retrospective_section` in `backend/app/services/learning/company_standards_measure.py`).

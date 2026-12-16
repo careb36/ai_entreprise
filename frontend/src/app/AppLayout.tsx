@@ -7,11 +7,13 @@ import { STORAGE_KEY_SIDEBAR } from '../lib/constants'
 import { Sidebar } from '../components/shell/Sidebar'
 import { PublicTopbar, Topbar } from '../components/shell/Topbar'
 import { CommandPalette, useCommandPaletteShortcut } from '../components/shell/CommandPalette'
-import { useShellDestinations } from '../components/shell/navItems'
+import { activeItem, useShellDestinations } from '../components/shell/navItems'
+import { useDocumentTitle } from '../components/shell/useDocumentTitle'
 import { readStored, writeStored } from '../components/shell/useMenuButton'
 import { useIsPhone } from '../components/shell/useIsPhone'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ToastContainer } from '../components/Toast'
+import { RouteAnnouncer } from '../components/shell/RouteAnnouncer'
 import { AppRoutes } from './AppRoutes'
 
 interface SidebarPreference {
@@ -93,30 +95,40 @@ export function AppLayout() {
     </a>
   )
   // The page scrolls inside <main>, so a page's sticky toolbar
-  // (components/ui/Toolbar) sticks right under the top bar.
+  // (components/ui/Toolbar) sticks right under the top bar. Its scroll
+  // padding keeps a control that takes focus out from under that toolbar
+  // (WCAG 2.2 SC 2.4.11, technique C43).
   const main = (
-    <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-auto focus:outline-none">
+    <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 scroll-pt-14 overflow-auto focus:outline-hidden">
       <ErrorBoundary>
         <AppRoutes />
       </ErrorBoundary>
     </main>
   )
 
-  if (!authenticated) {
-    return (
-      <div className="relative flex h-dvh flex-col bg-canvas">
-        {skipLink}
-        <PublicTopbar />
-        {main}
-        <ToastContainer />
-      </div>
-    )
-  }
-
+  // The route announcer sits beside the frame, so it outlives the switch
+  // from the sign-in frame to the shell (issue #858).
   return (
-    <ShellFrame skipLink={skipLink} main={main} preference={preference} updatePreference={updatePreference}
-      drawerOpen={drawerOpen} openDrawer={() => setDrawerOpen(true)} closeDrawer={closeDrawer}
-      paletteOpen={paletteOpen} setPaletteOpen={setPaletteOpen} menuButtonRef={menuButtonRef} />
+    <>
+      {authenticated
+        ? <ShellFrame skipLink={skipLink} main={main} preference={preference} updatePreference={updatePreference}
+            drawerOpen={drawerOpen} openDrawer={() => setDrawerOpen(true)} closeDrawer={closeDrawer}
+            paletteOpen={paletteOpen} setPaletteOpen={setPaletteOpen} menuButtonRef={menuButtonRef} />
+        : <PublicFrame skipLink={skipLink} main={main} />}
+      <RouteAnnouncer />
+    </>
+  )
+}
+
+function PublicFrame({ skipLink, main }: { skipLink: React.ReactNode; main: React.ReactNode }) {
+  useDocumentTitle(null)
+  return (
+    <div className="relative flex h-dvh flex-col bg-canvas">
+      {skipLink}
+      <PublicTopbar />
+      {main}
+      <ToastContainer />
+    </div>
   )
 }
 
@@ -135,6 +147,9 @@ function ShellFrame(props: {
   const { t } = useTranslation()
   const { groups, personal, palette } = useShellDestinations()
   const { preference, updatePreference } = props
+  const location = useLocation()
+  // The palette names every page, Settings' included: the most precise title.
+  useDocumentTitle(activeItem(location.pathname, [...palette.flatMap(group => group.items), ...personal])?.label ?? null)
   const phone = useIsPhone()
   const contentRef = useRef<HTMLDivElement>(null)
   // On a phone the open drawer is modal: the page behind it is inert (no

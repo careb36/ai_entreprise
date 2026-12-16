@@ -16,7 +16,7 @@ The revision id is unique on its own; it may be renumbered when merged after
 another migration on 0071.
 
 Revision ID: 0072_audit_anchor_git_tag
-Revises: 0071
+Revises: 0072_sod_emergency
 Create Date: 2026-12-08 12:00:00 UTC
 """
 
@@ -28,7 +28,7 @@ import sqlmodel
 from alembic import op
 
 revision = "0072_audit_anchor_git_tag"
-down_revision = "0071"
+down_revision = "0072_sod_emergency"
 branch_labels = None
 depends_on = None
 

@@ -62,6 +62,18 @@ describe('publishing a run branch', () => {
     expect(publish).not.toHaveBeenCalled()
   })
 
+  it('merges as an emergency change only with a reason (issue #831)', () => {
+    setup()
+    const button = screen.getByRole('button', { name: i18n.t('review.publish.merge') })
+    fireEvent.click(button)
+    expect(merge).toHaveBeenLastCalledWith(null)
+    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('emergency.toggle') }))
+    expect(button).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(i18n.t('emergency.reasonLabel')), { target: { value: 'The fix for the outage cannot wait.' } })
+    fireEvent.click(button)
+    expect(merge).toHaveBeenLastCalledWith('The fix for the outage cannot wait.')
+  })
+
   it('shows a local merge without a link or comments to bring', () => {
     setup({ publications: [{ ...PULL_REQUEST, provider: null, url: null, how: 'local' }] })
     expect(screen.getByText(i18n.t('review.publish.merged', { name: 'Ana', commit: 'abcdef0', branch: 'fabrique/task-7', base: 'main' }))).toBeInTheDocument()

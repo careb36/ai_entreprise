@@ -85,7 +85,10 @@ a person decides.
 `manager_brief.py`: `GET /v1/companies/{id}/brief`, deterministic: what was
 done, decided and overridden in a window, what waits for the client, the tokens
 beside the quotas, and the refused suggestions with their `refusal_reason`.
-`brief_mail.py` mails it to Owners and Managers.
+It lists every emergency change declared in the window and every open one
+with its reason and deadline, and the cap's use (issue #831), so the
+emergency path is never used quietly; and, while the access review is due
+or missed, a reminder. `brief_mail.py` mails it to Owners and Managers.
 
 ### The self-improvement cycle
 
@@ -163,6 +166,10 @@ beside the quotas, and the refused suggestions with their `refusal_reason`.
 `sod_report.py`: `GET /v1/companies/{id}/sod/report` (Manager): every approval
 beside its requesters, the refusals, and the matrix of duties per member.
 Computed from records only ([design](../archive/design/SEGREGATION_OF_DUTIES.md)).
+Every emergency change is listed with its state (issue #831); an approval
+it covers is `emergency` while it is pending or was approved on time, and a
+`violation` once it is overdue or was approved late. `emergencies` gives
+the subjects their names for the access review, the brief and the inbox.
 
 ### The Support agent on the intake queue
 

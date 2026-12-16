@@ -94,16 +94,21 @@ export const reviewsApi = {
     api.post<ReviewComment>(`/v1/agent_runs/${runId}/comments/${commentId}/resolve?company_id=${companyId}`, {}),
   reviews: (companyId: number, runId: number) =>
     api.get<{ reviews: RunReview[] }>(`/v1/agent_runs/${runId}/reviews`, { company_id: companyId }),
-  submit: (companyId: number, runId: number, event: ReviewEvent, body: string) =>
-    api.post<RunReview>(`/v1/agent_runs/${runId}/reviews`, { company_id: companyId, event, body: body || null }),
+  /** With an emergency reason, an approval the segregation rule refuses goes through as an emergency change (issue #831). */
+  submit: (companyId: number, runId: number, event: ReviewEvent, body: string, emergencyReason: string | null = null) =>
+    api.post<RunReview>(`/v1/agent_runs/${runId}/reviews`, {
+      company_id: companyId, event, body: body || null, ...(emergencyReason ? { emergency_reason: emergencyReason } : {}),
+    }),
   publications: (companyId: number, runId: number) =>
     api.get<{ publications: RunPublication[] }>(`/v1/agent_runs/${runId}/publications`, { company_id: companyId }),
   /** A push and the platform's CLI on the person's machine: sent once, never retried, waited on past the backend's 150 s. */
   publish: (companyId: number, runId: number) =>
     fetchApi<RunPublication>(`/v1/agent_runs/${runId}/publish?company_id=${companyId}`, { method: 'POST', body: '{}', once: true, timeoutMs: 180_000 }),
   /** Merges the task branch into the base branch on the daemon's machine; no remote involved. */
-  merge: (companyId: number, runId: number) =>
-    fetchApi<RunPublication>(`/v1/agent_runs/${runId}/merge?company_id=${companyId}`, { method: 'POST', body: '{}', once: true, timeoutMs: 180_000 }),
+  merge: (companyId: number, runId: number, emergencyReason: string | null = null) =>
+    fetchApi<RunPublication>(`/v1/agent_runs/${runId}/merge?company_id=${companyId}`, {
+      method: 'POST', body: JSON.stringify(emergencyReason ? { emergency_reason: emergencyReason } : {}), once: true, timeoutMs: 180_000,
+    }),
   /** Reads the request's comments on the platform through the daemon: a few paginated calls. */
   syncComments: (companyId: number, runId: number, publicationId: number) =>
     fetchApi<SyncResult>(`/v1/agent_runs/${runId}/publications/${publicationId}/sync?company_id=${companyId}`, { method: 'POST', body: '{}', once: true, timeoutMs: 240_000 }),
@@ -144,7 +149,8 @@ export function useResolveReviewComment(companyId: number, runId: number) {
 export function useSubmitReview(companyId: number, runId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ event, body }: { event: ReviewEvent; body: string }) => reviewsApi.submit(companyId, runId, event, body),
+    mutationFn: ({ event, body, emergencyReason = null }: { event: ReviewEvent; body: string; emergencyReason?: string | null }) =>
+      reviewsApi.submit(companyId, runId, event, body, emergencyReason),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.agentRun(companyId, runId) })
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.inbox(companyId) })
@@ -170,7 +176,7 @@ export function usePublishRun(companyId: number, runId: number) {
 export function useMergeRun(companyId: number, runId: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => reviewsApi.merge(companyId, runId),
+    mutationFn: (emergencyReason: string | null) => reviewsApi.merge(companyId, runId, emergencyReason),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: publicationsKey(companyId, runId) }),
   })
 }

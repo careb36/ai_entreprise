@@ -11,6 +11,7 @@ import type { InboxWithManager, ManagerDecision } from '../services/manager'
 import { ClientBriefCard, ManagerDecisions, ManagerSuggestion } from './ManagerDecisions'
 import { ClientRequestBox } from './ClientRequestBox'
 import { IntakeQueue } from './IntakeQueue'
+import { AccessReviewReminderNotice, InboxEmergencies } from './DutiesInbox'
 import { Badge, Button, ButtonLink, Card, EmptyState, Field, PageHeader, Textarea } from './ui'
 
 
@@ -239,6 +240,8 @@ function Inbox({ companyId }: { companyId: number }) {
           <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => inbox.refetch()}>{t('common.refresh')}</Button>
         </div>
       )}
+      <AccessReviewReminderNotice reminder={inbox.data?.access_review} />
+      <InboxEmergencies companyId={companyId} rows={inbox.data?.emergency_changes} canApprove={canManage} />
       <Section id="blocked" title={t('inbox.blockedTitle', { defaultValue: 'Tasks blocked until someone acts' })} count={blocked.length}>
         {inbox.isLoading ? (
           <div role="status" aria-label={t('common.loading')} className="skeleton h-20 rounded-lg" />

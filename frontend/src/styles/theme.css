@@ -1,0 +1,165 @@
+/*
+ * Tailwind CSS 4's configuration (issue #843, docs/contexts/frontend.md,
+ * "Design tokens"): which utilities exist and which design token each one
+ * reads. The values are tokens.css's, once per theme; this file names them.
+ * `index.css` imports it after Tailwind and tokens.css.
+ */
+
+@plugin '@tailwindcss/typography';
+
+/* Every utility reads a design token of tokens.css. `inline` writes the token
+   into the utility (`bg-surface-950` paints `var(--color-canvas)`) and
+   `reference` emits no variable of its own, so a theme is the set of
+   variables tokens.css defines and the utilities never change with it. A
+   colour with an opacity modifier (`bg-surface/80`) is `color-mix()` over its
+   variable. */
+@theme inline reference {
+  /* The type scale: six steps, never below 12px. Tailwind's own sizes are
+     replaced, not extended, so a size outside the scale does not exist. */
+  --text-*: initial;
+  --text-xs: var(--text-xs);
+  --text-xs--line-height: var(--text-xs--line-height);
+  --text-sm: var(--text-sm);
+  --text-sm--line-height: var(--text-sm--line-height);
+  --text-base: var(--text-base);
+  --text-base--line-height: var(--text-base--line-height);
+  --text-md: var(--text-md);
+  --text-md--line-height: var(--text-md--line-height);
+  --text-lg: var(--text-lg);
+  --text-lg--line-height: var(--text-lg--line-height);
+  --text-xl: var(--text-xl);
+  --text-xl--line-height: var(--text-xl--line-height);
+
+  /* Every spacing step is a multiple of the 4px grid. */
+  --spacing: var(--spacing);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  /* `rounded` with no size is `rounded-sm`, as it was. */
+  --radius: var(--radius-sm);
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-card: var(--radius-lg);
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-card: var(--shadow-sm);
+  --shadow-card-md: var(--shadow-md);
+  --shadow-glow: 0 0 20px -4px rgb(99 102 241 / 0.4);
+
+  /* Semantic colour roles. */
+  --color-canvas: var(--color-canvas);
+  --color-canvas-subtle: var(--color-canvas-subtle);
+  --color-surface: var(--color-surface);
+  --color-surface-raised: var(--color-surface-raised);
+  --color-surface-hover: var(--color-surface-hover);
+  /* The older numbered names, kept working on the same roles. */
+  --color-surface-950: var(--color-canvas);
+  --color-surface-900: var(--color-surface);
+  --color-surface-800: var(--color-surface-raised);
+  --color-surface-750: var(--color-surface-hover);
+  --color-surface-700: var(--color-border);
+  --color-surface-600: var(--color-border-strong);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-fg: var(--color-fg);
+  --color-fg-muted: var(--color-fg-muted);
+  --color-fg-subtle: var(--color-fg-subtle);
+  --color-fg-on-emphasis: var(--color-fg-on-emphasis);
+  --color-accent: var(--color-accent);
+  --color-accent-emphasis: var(--color-accent-emphasis);
+  --color-accent-emphasis-hover: var(--color-accent-emphasis-hover);
+  --color-accent-subtle: var(--color-accent-subtle);
+  --color-success: var(--color-success);
+  --color-success-subtle: var(--color-success-subtle);
+  --color-success-emphasis: var(--color-success-emphasis);
+  --color-warning: var(--color-warning);
+  --color-warning-subtle: var(--color-warning-subtle);
+  --color-warning-emphasis: var(--color-warning-emphasis);
+  --color-danger: var(--color-danger);
+  --color-danger-subtle: var(--color-danger-subtle);
+  --color-danger-emphasis: var(--color-danger-emphasis);
+  --color-danger-emphasis-hover: var(--color-danger-emphasis-hover);
+  --color-info: var(--color-info);
+  --color-info-subtle: var(--color-info-subtle);
+  --color-info-emphasis: var(--color-info-emphasis);
+  --color-neutral: var(--color-neutral);
+  --color-neutral-subtle: var(--color-neutral-subtle);
+  --color-neutral-emphasis: var(--color-neutral-emphasis);
+  --color-focus: var(--color-focus-ring);
+  /* A chart's series: stepped per theme, never a hex in the SVG. */
+  --color-chart-1: var(--color-chart-1);
+  --color-chart-2: var(--color-chart-2);
+  --color-status-success: var(--color-success);
+  --color-status-online: var(--color-success);
+  --color-status-warning: var(--color-warning);
+  --color-status-error: var(--color-danger);
+  --color-status-info: var(--color-info);
+  --color-status-neutral: var(--color-neutral);
+  /* A priority's dot wears the tone of its badge (`.badge-priority-*`). */
+  --color-priority-critical: var(--color-danger);
+  --color-priority-high: var(--color-warning);
+  --color-priority-medium: var(--color-info);
+  --color-priority-low: var(--color-neutral-emphasis);
+
+  /* A ring with no colour of its own takes the focus ring's. */
+  --default-ring-color: var(--color-focus-ring);
+}
+
+@theme {
+  /* Tailwind 3's breakpoints, in pixels as before (useIsPhone's 768px is md),
+     and xs. */
+  --breakpoint-*: initial;
+  --breakpoint-xs: 475px;
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-fade-in: fadeIn 0.2s ease-out;
+  --animate-slide-up: slideUp 0.25s ease-out;
+  --animate-slide-in: slideIn 0.2s ease-out;
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(12px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
+
+/* Markdown (`prose`) in the theme's text colours: one set for both themes, so
+   no view needs `prose-invert`. This rule follows the plugin's own `.prose`
+   (it sets only variables), so its values win. */
+@utility prose {
+  --tw-prose-body: var(--color-fg);
+  --tw-prose-headings: var(--color-fg);
+  --tw-prose-lead: var(--color-fg-muted);
+  --tw-prose-links: var(--color-accent);
+  --tw-prose-bold: var(--color-fg);
+  --tw-prose-counters: var(--color-fg-muted);
+  --tw-prose-bullets: var(--color-border-strong);
+  --tw-prose-hr: var(--color-border);
+  --tw-prose-quotes: var(--color-fg);
+  --tw-prose-quote-borders: var(--color-border-strong);
+  --tw-prose-captions: var(--color-fg-muted);
+  --tw-prose-kbd: var(--color-fg);
+  --tw-prose-code: var(--color-fg);
+  --tw-prose-pre-code: var(--color-fg);
+  --tw-prose-pre-bg: var(--color-canvas);
+  --tw-prose-th-borders: var(--color-border-strong);
+  --tw-prose-td-borders: var(--color-border);
+}

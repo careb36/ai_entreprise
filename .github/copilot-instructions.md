@@ -21,7 +21,7 @@ make dev-backend | dev-llm-proxy | dev-frontend   # local (Poetry / Vite)
 python vscode-daemon/daemon.py       # must run on the host, not in Docker
 ```
 
-- No Python linter is configured. Backend CI uses Poetry (Python 3.12) and runs `poetry check --lock`: when adding a backend dependency, update `backend/pyproject.toml` **and** commit the refreshed `poetry.lock`.
+- Python lint is ruff 0.17.1, the version CI pins: `cd backend && ruff check app tests && ruff format --check app tests`. Backend CI uses Poetry (Python 3.12) and runs `poetry check --lock`: when adding a backend dependency, update `backend/pyproject.toml` **and** commit the refreshed `poetry.lock`.
 - Backend modules are imported as top-level (`from config import settings`, `from models.company import ...`) because tests set `PYTHONPATH=.:app`. Keep that import style.
 
 ## Architecture
@@ -40,4 +40,5 @@ python vscode-daemon/daemon.py       # must run on the host, not in Docker
 - **i18n:** every user-facing string goes in both `frontend/src/i18n/en.json` and `es.json` (CONTRIBUTING.md mentions `locales/`, but the real path is `i18n/`), via `useTranslation`. Use i18next `defaultValue`, not `t(key) || fallback` (a missing key returns the key, which is truthy).
 - **Tests:** new backend tests use fixtures from `backend/tests/conftest.py` (`sqlite_session`, `test_client`); register any new SQLModel table imports there so `create_all` sees them.
 - **Git:** trunk-based — branch `feature/*` / `bugfix/*` / `docs/*` / `fix/*` from `main`, PRs target `main`, merge commit (not a squash). Conventional Commits `type(scope): description`. Fill in `.github/PULL_REQUEST_TEMPLATE.md`, and only claim a green build/tests you actually ran.
-- Secrets (`FERNET_SECRET_KEY`, `JWT_SECRET_KEY`, `AUDIT_SIGNING_KEY`, API keys) come from `.env` (see `.env.example`); never commit them.
+- Secrets (`FERNET_SECRET_KEY`, `JWT_SECRET_KEY`, `AUDIT_SIGNING_KEY`, API keys) come from `.env` (see `.env.example`); never commit them, nor a credential-shaped literal in a test (build a fake one at run time).
+- **Security:** `SECURITY.md` outranks `CONTRIBUTING.md`. Before a first change read its §10 (review checklist) and §11 (secure coding rules); use the `threat-model` skill before a design that crosses a trust boundary and `sdl-review` before a pull request touching authentication, secrets, the daemon, CI or dependencies (`.claude/skills/`).

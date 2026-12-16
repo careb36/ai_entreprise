@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, Play } from 'lucide-react'
 import type { OwnerActionPreview } from '../../services/api'
+import { useModalDialog } from '../../components/ui'
 import { SodNotice, sodOf } from './SodNotice'
 
 /**
@@ -21,8 +22,7 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
 }) {
   const { t } = useTranslation()
   const titleId = useId()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { dialogRef.current?.focus() }, [])
+  const dialog = useModalDialog({ onClose, canClose: !pending })
   const minutes = Math.ceil(preview.cost.max_seconds / 60)
   const blockers = preview.blockers ?? []
   const sod = sodOf(preview.facts?.sod)
@@ -30,9 +30,9 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-canvas/60 p-0 sm:items-center sm:p-4"
       onMouseDown={event => { if (event.target === event.currentTarget && !pending) onClose() }}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        onKeyDown={event => { if (event.key === 'Escape' && !pending) onClose() }}
-        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-none sm:rounded-xl">
+      <div ref={dialog.ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+        onKeyDown={dialog.onKeyDown}
+        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-hidden sm:rounded-xl">
         <h2 id={titleId} className="text-base font-semibold text-fg">
           {t('ownerActions.confirm.title', { name: t(`ownerActions.actions.${preview.action}.title`) })}
         </h2>
@@ -46,7 +46,7 @@ export function ConfirmDialog({ preview, pending, error, onConfirm, onClose }: {
         </section>
         <section aria-labelledby={`${titleId}-cost`} className="space-y-1">
           <h3 id={`${titleId}-cost`} className="text-xs font-semibold text-fg-muted">{t('ownerActions.confirm.cost')}</h3>
-          <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-base text-fg">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-base text-fg">
             <dt className="text-fg-muted">{t('ownerActions.confirm.models')}</dt>
             <dd>{preview.cost.models.join(', ')}</dd>
             <dt className="text-fg-muted">{t('ownerActions.confirm.tokenBudget')}</dt>

@@ -7,13 +7,14 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import auth_tokens
 import pytest
 from config import settings
 from models import AuditLog, SessionFamily, User
 from passwords import verify_password
-from services.platform import api_tokens, sessions
+from services.platform import api_tokens, login_throttle, sessions
 from sqlmodel import select
 from sso_fake_idp import company, member
 
@@ -203,6 +204,11 @@ def test_the_change_is_audited_without_any_secret(sqlite_session, browser):
 
 def test_the_sign_in_backoff_applies(sqlite_session, browser, monkeypatch):
     monkeypatch.setattr(settings, "LOGIN_FAILURES_BEFORE_BACKOFF", 1)
+    # A stopped clock: the lock is 2 s, and a loaded machine can spend that
+    # between the second failure and the sign-in below, which then passes.
+    monkeypatch.setattr(
+        login_throttle, "time", SimpleNamespace(monotonic=lambda: 1000.0)
+    )
     _, user, _ = _signed_in(sqlite_session, browser)
     assert _change(browser, current="guess-1").status_code == 403
     locked = _change(browser, current="guess-2")

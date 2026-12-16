@@ -36,6 +36,8 @@ def _text_of(root: Path, target: Path, path: Any) -> str:
     """A file the session may change: not a secret, text, within the size bound."""
     if workspace_read.is_sensitive(root, target):
         raise ReadError(403, f"A file that may hold secrets is never edited: {path}")
+    if target.stat().st_size > edit.EDIT_MAX_BYTES:  # Bounded before it is read.
+        raise ReadError(413, f"Only text files up to {edit.EDIT_MAX_BYTES} bytes are edited: {path}")
     data = target.read_bytes()
     if len(data) > edit.EDIT_MAX_BYTES or b"\0" in data[:8192]:
         raise ReadError(413, f"Only text files up to {edit.EDIT_MAX_BYTES} bytes are edited: {path}")

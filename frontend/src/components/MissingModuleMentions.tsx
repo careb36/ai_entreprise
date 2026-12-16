@@ -78,7 +78,7 @@ function WeeklyColumns({ weeks }: { weeks: MentionWeek[] }) {
           return (
             <path key={`${week.period}-${week.week}`}
               d={columnPath(x(index), CHART_HEIGHT - height, CHART_HEIGHT)}
-              className={`${value > 0 ? 'fill-accent/25 stroke-accent' : 'fill-surface-700'} outline-none hover:opacity-80 focus:opacity-80`}
+              className={`${value > 0 ? 'fill-accent/25 stroke-accent' : 'fill-surface-700'} outline-hidden hover:opacity-80 focus:opacity-80 focus-visible:stroke-focus focus-visible:stroke-2`}
               strokeDasharray={value > 0 ? '3 2' : undefined} strokeWidth={value > 0 ? 1 : undefined}
               tabIndex={0}>
               <title>{t('missingModuleMentions.weekValue', {

@@ -32,7 +32,8 @@ export function TopBar({ sprintId, sprintName, scopeSize, isConnected, filters, 
           {t('glassroom.scopeValue', { size: scopeSize })}
         </span>
       )}
-      <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isConnected ? 'text-success' : 'text-danger'}`}>
+      {/* A status: a dropped or restored stream is read out (WCAG 2.2 SC 4.1.3). */}
+      <span role="status" className={`inline-flex items-center gap-1.5 text-xs font-medium ${isConnected ? 'text-success' : 'text-danger'}`}>
         <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isConnected ? 'bg-success' : 'bg-danger'}`} />
         {connection}
       </span>
@@ -51,7 +52,7 @@ export function TopBar({ sprintId, sprintName, scopeSize, isConnected, filters, 
           />
           {filters.searchText && (
             <button type="button" aria-label={t('glassroom.clearSearch')} onClick={() => filters.setSearchText('')}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-sm text-fg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-sm text-fg-subtle hover:text-fg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus">
               <X size={12} aria-hidden="true" />
             </button>
           )}

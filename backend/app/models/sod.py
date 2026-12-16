@@ -10,6 +10,10 @@
   with their effective roles, API tokens, SSO and chat links, last activity),
   the Owner's decision on each item (confirmed or removed) and whether it was
   completed on time.
+- ``EmergencyChange`` — a release or a held delivery a Manager let through
+  as an emergency while the rule refused it (issue #831; COBIT 2019 BAI06.02):
+  the subject, the reason (a person's words), who declared it and when, the
+  deadline, and the after-the-fact approval by another person.
 """
 
 from datetime import UTC, datetime
@@ -38,6 +42,10 @@ class SodPolicy(SQLModel, table=True):
     solo_granted_at: datetime | None = None
     review_interval_days: int = 90
     inactive_days: int = 90
+    # Emergency changes (issue #831): at most this many in a rolling 30 days
+    # (0 turns the path off), each approved by another person within the hours.
+    emergency_cap: int = 3
+    emergency_deadline_hours: int = 72
     updated_by: str | None = None
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
@@ -60,3 +68,30 @@ class AccessReview(SQLModel, table=True):
     summary: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
     note: str | None = None
     audit_log_id: int | None = Field(default=None, foreign_key="audit_log.id")
+
+
+class EmergencyChange(SQLModel, table=True):
+    __tablename__ = "emergency_changes"
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    # ``accept_held_delivery`` or ``release`` (``services/platform/sod.py``).
+    action: str
+    # The approval point's subject, as ``sod.enforce`` received it.
+    subject_kind: str
+    subject_id: int
+    subject: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    # A person's words: shown escaped, never read as an instruction.
+    reason: str
+    # [{user_id, email, why}]: who asked for the work, read from the records.
+    requesters: list[Any] = Field(default_factory=list, sa_column=Column(JSON))
+    declared_by: str
+    declared_by_user_id: int | None = Field(default=None, foreign_key="users.id")
+    declared_at: datetime = Field(default_factory=_utcnow, index=True)
+    deadline: datetime
+    approved_by: str | None = None
+    approved_by_user_id: int | None = Field(default=None, foreign_key="users.id")
+    approved_at: datetime | None = None
+    approval_note: str | None = None
+    audit_log_id: int | None = Field(default=None, foreign_key="audit_log.id")
+    approval_audit_log_id: int | None = Field(default=None, foreign_key="audit_log.id")

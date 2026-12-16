@@ -1,0 +1,2 @@
+Added
+* **Route changes are announced and move focus (issue #858).** A new frontend component, `frontend/src/components/shell/RouteAnnouncer.tsx`, mounted by `frontend/src/app/AppLayout.tsx`, moves focus to the new page's heading (or `<main>`) when the path changes and announces the page in a polite live region (WCAG 2.2 SC 2.4.3, 4.1.3), never on the first load, a query-string or hash change, a tab or a field the page focused. Strings in `en.json` and `es.json`; tests in `frontend/src/a11y.test.tsx`.

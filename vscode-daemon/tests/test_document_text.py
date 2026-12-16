@@ -90,6 +90,29 @@ def test_a_dtd_or_a_broken_archive_is_refused(project):
         assert caught.value.status == 415
 
 
+def _docx_part(xml: bytes) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr("word/document.xml", xml)
+    return out.getvalue()
+
+
+def test_a_dtd_in_a_utf16_part_is_refused_and_a_plain_utf16_part_reads(project):
+    # A byte search for "<!DOCTYPE" does not see it in UTF-16; expat does.
+    bomb = '<!DOCTYPE d [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;">]>'
+    body = f'<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>%s</w:t></w:r></w:p></w:body></w:document>'
+    declaration = '<?xml version="1.0" encoding="UTF-16"?>'
+    (project / "docs" / "bomb16.docx").write_bytes(
+        _docx_part((declaration + bomb + body % "&b;").encode("utf-16")))
+    (project / "docs" / "plain16.docx").write_bytes(
+        _docx_part((declaration + body % "hello").encode("utf-16")))
+    with pytest.raises(ReadError) as caught:
+        document_text.read_document(str(project), "docs/bomb16.docx", None, _resolve)
+    assert caught.value.status == 415 and "DTD" in caught.value.message
+    reply = document_text.read_document(str(project), "docs/plain16.docx", None, _resolve)
+    assert reply["text"] == "    1| hello"
+
+
 def test_the_read_subject_routes_extract_and_announces_it(project):
     assert "document_text" in abilities.announcement()["features"]["workspace.read"]
     replies = []

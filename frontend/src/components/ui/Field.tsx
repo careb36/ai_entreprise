@@ -50,12 +50,18 @@ export function Field({ label, hint, error, required = false, children, classNam
 }
 
 const CONTROL = 'rounded-md border bg-surface-raised text-fg placeholder:text-fg-subtle transition-colors '
-  + 'motion-reduce:transition-none focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-50'
+  + 'motion-reduce:transition-none focus:outline-hidden focus:ring-1 disabled:cursor-not-allowed disabled:opacity-50'
 const SIZES = { sm: 'h-7 px-2 text-xs', md: 'h-8 px-2.5 text-base', lg: 'h-10 px-3 text-base' } as const
 
 /** Full width unless the caller gives a width of its own (`w-56`, `w-auto`). */
 function width(className: string) {
   return /(^|\s)w-/.test(className) ? '' : 'w-full'
+}
+
+/** Top-aligned unless the caller aligns the row itself (`items-center`): two
+ * `items-*` on one element resolve by the stylesheet's order, not the caller's. */
+function alignment(className: string) {
+  return /(^|\s)items-/.test(className) ? '' : 'items-start'
 }
 
 function controlState(invalid: boolean) {
@@ -120,9 +126,9 @@ export const Checkbox = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HT
   const id = ownId ?? generated
   const descriptionId = `${id}-description`
   return (
-    <div className={`flex items-start gap-2 ${disabled ? 'opacity-60' : ''} ${className}`.trim()}>
+    <div className={`flex ${alignment(className)} gap-2 ${disabled ? 'opacity-60' : ''} ${className}`.trim()}>
       <input ref={ref} id={id} type="checkbox" disabled={disabled} aria-describedby={description ? descriptionId : undefined} {...props}
-        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-border-strong accent-accent-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed" />
+        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-border-strong accent-accent-emphasis focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed" />
       <div className="min-w-0">
         <label htmlFor={id} className={`block text-sm text-fg ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>{label}</label>
         {description && <p id={descriptionId} className="mt-0.5 text-xs text-fg-muted">{description}</p>}

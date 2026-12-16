@@ -17,6 +17,7 @@
         "contracts"
       ],
       "public": [
+        "access_review",
         "acknowledgements",
         "agent_service",
         "audit_anchors",
@@ -24,6 +25,7 @@
         "company_standards_proposals",
         "company_standards_setting",
         "egress",
+        "emergency_changes",
         "engram_processor",
         "forge_policy_setting",
         "glassroom",
@@ -1365,6 +1367,10 @@
       "test_release_notes.py": [
         "repo"
       ],
+      "test_rename_tool.py": [
+        "loop",
+        "tools"
+      ],
       "test_repeat_delivery.py": [
         "loop"
       ],
@@ -1598,6 +1604,12 @@
         "platform"
       ],
       "test_sod.py": [
+        "management"
+      ],
+      "test_sod_emergency.py": [
+        "management"
+      ],
+      "test_sod_emergency_reads.py": [
         "management"
       ],
       "test_sod_policy.py": [
@@ -1882,8 +1894,14 @@
       "test_work_control.py": [
         "release"
       ],
+      "test_workflow_definitions.py": [
+        "contracts"
+      ],
       "test_workflow_pinning.py": [
         "repo"
+      ],
+      "test_workflow_view.py": [
+        "loop"
       ],
       "test_workspace_delete_delivery.py": [
         "workspace"
@@ -1920,12 +1938,22 @@
         "tools",
         "workspace"
       ],
+      "test_workspace_tree.py": [
+        "tools",
+        "workspace"
+      ],
       "test_wstg_plan.py": [
         "evidence",
         "planning"
       ],
       "test_personal_notifications.py": [
         "integrations"
+      ],
+      "test_scim_group_mapping.py": [
+        "platform"
+      ],
+      "test_scim_groups.py": [
+        "platform"
       ],
       "test_scim_deprovisioning.py": [
         "platform"

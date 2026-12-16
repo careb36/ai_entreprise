@@ -1,4 +1,5 @@
 import type { Http } from './client'
+import type { AccessReviewReminder, EmergencyChange } from './duties'
 
 /** What a message does in the conversation between roles. */
 export const MESSAGE_KINDS = ['question', 'answer', 'handoff', 'request', 'decision', 'escalation', 'retrospective', 'proposal'] as const
@@ -99,6 +100,10 @@ export interface Inbox {
   run_window_waiting?: { sprint_id: number; sprint_name: string; until: string; until_local: string; timezone: string }[]
   /** What the Owner can run from the app (issue #701): listed for an Owner only, not counted in `total`. */
   owner_actions?: { name: string; issue: number }[]
+  /** Emergency changes waiting for another person's after-the-fact approval (issue #831); counted in `total`. */
+  emergency_changes?: EmergencyChange[]
+  /** The access review while due or missed, for a signed-in Owner only (issue #831); not counted in `total`. */
+  access_review?: AccessReviewReminder | null
   total: number
 }
 

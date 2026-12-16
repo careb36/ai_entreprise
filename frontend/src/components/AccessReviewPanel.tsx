@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useAccessReview, useCompleteAccessReview } from '../hooks/useDuties'
 import { CalendarClock, Clock } from 'lucide-react'
-import { errorDetail, type AccessDecision, type AccessReviewListing, type AccessReviewSso, type AccessReviewStandard } from '../services/api'
+import { errorDetail, type AccessDecision, type AccessReviewListing, type AccessReviewSso, type AccessReviewStandard, type EmergencyChange } from '../services/api'
 import { Panel, TABLE, TD, TH, TR } from './ui'
+import { EmergencyStateBadge, subjectOf } from './EmergencyChangesPanel'
 
 type Key = `${AccessDecision['kind']}:${number}`
 const CHOICES: AccessDecision['decision'][] = ['confirm', 'remove']
@@ -29,6 +30,7 @@ export default function AccessReviewPanel({ companyId }: { companyId: number | n
   return (
     <Panel title={t('duties.review.title')}>
       <div className="p-3"><Schedule schedule={review.data.schedule} /></div>
+      <OpenEmergencies rows={review.data.emergencies ?? []} />
       <ReviewForm key={review.data.history[0]?.id ?? 'first'} listing={review.data} companyId={companyId} />
       <div className="border-t border-surface-700 px-3 py-2"><History history={review.data.history} /></div>
     </Panel>
@@ -46,6 +48,26 @@ function Schedule({ schedule }: { schedule: AccessReviewListing['schedule'] }) {
         <CalendarClock size={14} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />{text}
       </p>
     )
+}
+
+/** The emergency changes still waiting for another person (issue #831): shown beside the review, approved in their own panel. */
+function OpenEmergencies({ rows }: { rows: EmergencyChange[] }) {
+  const { t } = useTranslation()
+  if (rows.length === 0) return null
+  return (
+    <div className="space-y-1 border-y border-surface-700 px-3 py-2">
+      <h3 className="text-sm font-semibold text-fg">{t('duties.emergencies.openTitle', { count: rows.length })}</h3>
+      <ul className="space-y-1 text-xs text-fg" aria-label={t('duties.emergencies.openTitle', { count: rows.length })}>
+        {rows.map(row => (
+          <li key={row.id} className="flex flex-wrap items-center gap-2">
+            <EmergencyStateBadge row={row} />
+            <span>{subjectOf(t, row)}</span>
+            <span className="text-fg-muted">{t('duties.emergencies.openBy', { by: row.declared_by.label ?? '—' })}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 function ReviewForm({ listing, companyId }: { listing: AccessReviewListing; companyId: number | null }) {

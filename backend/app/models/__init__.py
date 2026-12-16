@@ -61,10 +61,10 @@ from .rsi_cycle import RsiCycle
 from .run_secret import RunSecret
 from .runtime import AssistantRuntimeState
 from .saved_view import SavedView, SavedViewPreference
-from .scim import ScimToken, ScimUser
+from .scim import ScimGroup, ScimGroupMember, ScimToken, ScimUser
 from .security_review import WstgReview
 from .session import RefreshToken, SessionFamily
-from .sod import AccessReview, SodPolicy
+from .sod import AccessReview, EmergencyChange, SodPolicy
 from .specification import Specification
 from .sprint import BacklogItem, OutboxEvent, Sprint
 from .sso import (
@@ -122,6 +122,7 @@ __all__ = [
     "CompanyWebhook",
     "DocumentationLogo",
     "DocumentationPack",
+    "EmergencyChange",
     "Finding",
     "GitHubRepoBinding",
     "IntakeItem",
@@ -149,6 +150,8 @@ __all__ = [
     "RunSecret",
     "SavedView",
     "SavedViewPreference",
+    "ScimGroup",
+    "ScimGroupMember",
     "ScimToken",
     "ScimUser",
     "SessionFamily",

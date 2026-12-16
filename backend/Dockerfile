@@ -1,4 +1,6 @@
-FROM python:3.12-slim
+# The base image by tag and digest (CIS Docker Benchmark 4.2, NIST SP 800-190
+# §4.1): Dependabot's docker ecosystem moves both together (issue #842).
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 WORKDIR /app
 
@@ -44,7 +46,20 @@ EXPOSE 8000
 
 # /app      — repo root (pyproject.toml, poetry.lock live here)
 # /app/app  — FastAPI application package (routers, models, services, …)
-ENV PYTHONPATH="/app:/app/app"
+ENV PYTHONPATH="/app:/app/app" \
+    PYTHONDONTWRITEBYTECODE=1
+
+# A fixed, unprivileged user (issue #842; CIS Docker Benchmark 4.1, NIST SP
+# 800-190 §4.4). The code stays root-owned and read-only to it; it writes
+# only the audit log's folder (AUDIT_LOG_PATH, the factory-logs volume, which
+# a new volume copies with this owner) and its home. Kubernetes runs the same
+# UID with a read-only root (deployment/k8s/backend.yaml).
+RUN groupadd --system --gid 10001 fabrique \
+    && useradd --system --uid 10001 --gid 10001 --home-dir /home/fabrique \
+        --create-home --shell /usr/sbin/nologin fabrique \
+    && mkdir -p /app/.factory/logs \
+    && chown -R 10001:10001 /app/.factory
+USER 10001:10001
 
 # The schema first: the migrations to head (backend/alembic/), then the app,
 # which refuses a database behind head. uvicorn's own X-Forwarded-For handling

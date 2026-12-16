@@ -27,6 +27,7 @@ import { useNavigate } from 'react-router-dom'
 import { ObjectiveText, PlannerFallbackNote } from './PlannerFallback'
 import { useAppStore } from '../store/useAppStore'
 import { TASK_WORKER_PRODUCER, latestRunsByTask } from '../lib/taskEvidence'
+import { prefersReducedMotion } from '../lib/motion'
 import {
   BOARD_COLUMNS, BOARD_PRESETS, EMPTY_FILTERS, MOVABLE_STATUSES, describeCarry, describeMove, filterColumns,
   filtersActive, findColumnIdByItemId, matchesPreset, rolesOf, type BoardFilters, type BoardPreset, type BoardStatus,
@@ -37,13 +38,9 @@ import { BoardColumn } from './board/BoardColumn'
 import { BoardToolbar } from './board/BoardToolbar'
 import { CardPreview } from './board/TaskCard'
 import { useEdgeFades } from './board/useEdgeFades'
+import { useBoardDndAccessibility } from './board/dndAccessibility'
 
 const COLUMN_IDS = BOARD_COLUMNS.map(column => column.id)
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
 
 function BoardSkeleton() {
   return (
@@ -125,6 +122,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   const allItems = useMemo(() => Object.values(columns).flat(), [columns])
   const visible = useMemo(() => filterColumns(columns, filters), [columns, filters])
   const fades = useEdgeFades(columnsRef, [board, visible])
+  const dndAccessibility = useBoardDndAccessibility(columns)
   const roles = useMemo(() => rolesOf(columns), [columns])
   const presetCounts = useMemo(() => Object.fromEntries(
     BOARD_PRESETS.map(preset => [preset, allItems.filter(item => matchesPreset(item, preset)).length]),
@@ -268,17 +266,20 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveItem(null)}
+          accessibility={dndAccessibility}
         >
           {/* Five columns fit from 1280px with the sidebar open (each at
               least, 11.5rem, so 1280 fits too); below that the columns scroll, and a fade on the edge
-              says there is more (issue #793). */}
+              says there is more (issue #793). The scroll padding keeps a
+              focused card out from under its column's sticky header
+              (WCAG 2.2 SC 2.4.11). */}
           <div className="relative min-w-0 flex-1">
           <div
             ref={columnsRef}
             role="region"
             aria-label={t('kanbanBoard.columnsRegion')}
             tabIndex={0}
-            className="min-h-[26rem] min-w-0 snap-x snap-mandatory overflow-auto overscroll-x-contain focus-visible:outline-offset-[-2px] sm:snap-none lg:max-h-[calc(100dvh-14rem)]"
+            className="min-h-[26rem] min-w-0 scroll-pt-12 snap-x snap-mandatory overflow-auto overscroll-x-contain focus-visible:outline-offset-[-2px] sm:snap-none lg:max-h-[calc(100dvh-14rem)]"
           >
             <div className="flex min-w-max items-start gap-3 p-3 sm:p-4 lg:min-w-0 lg:gap-2 lg:p-3">
               {BOARD_COLUMNS.filter(({ id }) => id !== 'discarded' || (columns[id] ?? []).length > 0).map(({ id, titleKey }) => (
@@ -303,8 +304,8 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
               ))}
             </div>
           </div>
-          {fades.left && <div aria-hidden="true" data-edge-fade="left" className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-canvas to-transparent" />}
-          {fades.right && <div aria-hidden="true" data-edge-fade="right" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent" />}
+          {fades.left && <div aria-hidden="true" data-edge-fade="left" className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-linear-to-r from-canvas to-transparent" />}
+          {fades.right && <div aria-hidden="true" data-edge-fade="right" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-canvas to-transparent" />}
           </div>
 
           <DragOverlay dropAnimation={prefersReducedMotion() ? null : undefined}>

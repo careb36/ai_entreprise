@@ -8,8 +8,8 @@ knows nothing of tasks, runs or a company's decisions.
 
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
-- **Interface:** `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_proposals`, `company_standards_setting`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchors`, `audit_git_tag`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_marks`, `scim_protocol`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
+- **Interface:** `access_review`, `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_proposals`, `company_standards_setting`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchors`, `audit_git_tag`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
 - **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`, `directory_client` (Microsoft Graph and the Google Directory API, fixed hosts, for the directory group sync; issue #716). `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
@@ -97,7 +97,11 @@ sprint closes once.
   cookies; each refresh token rotates exactly once, and reuse revokes the
   family. A cookie-authenticated unsafe request needs `X-Fabrique-CSRF`.
   Login is rate-limited per address and per account. Design:
-  [`SESSIONS.md`](../archive/design/SESSIONS.md).
+  [`SESSIONS.md`](../archive/design/SESSIONS.md). Refused sign-ins and
+  backoff locks are signals (`login_signals.py`, issue #836): counted in
+  `/metrics` by a fixed reason, one `WARNING` line per lock naming the user
+  id or a hash of the email, and a `login_backoff_locked` audit row per
+  company of an existing account, written after the answer is sent.
 - **Changing a password** (`password_change.py`): `POST /v1/auth/password`
   for the signed-in person (an API token or an owner action gets 403). The
   current password is checked under the sign-in's backoff, the new one by
@@ -185,6 +189,21 @@ sprint closes once.
   token issue and revocation take `locks.SCIM_TOKEN`; a resource write takes
   `locks.SCIM_USER` and is a conditional update on its version (412 on a
   lost race). Design and threat model: [`scim.md`](../design/scim.md).
+- **SCIM Groups and discovery** (`scim_groups.py`, `scim_group_sync.py`,
+  `scim_group_protocol.py`, `scim_schemas.py`; router `scim_groups.py`;
+  issue #717): a pushed Group is the provider's claim (`scim_groups`,
+  `scim_group_members`, migration `0074`). Its members are resolved only
+  among the connection's live SCIM Users (never break-glass; anything else
+  refuses the request), at most 1000 groups per connection and 5000 members
+  per group. It reaches teams only through the group mapping:
+  `scim_group_sync` evaluates the people whose groups changed, when the
+  group's value is mapped, through `sso_group_sync.evaluate_for` and
+  `record` (cap, SSO-managed teams only, exclusions and manual exceptions
+  kept), with `source = scim` and `scim-token:<id>` as the actor. A team is
+  emptied of someone only when every value mapped to it is a pushed group's
+  (`group_not_pushed`); a DELETE forgets the group and removes nobody. A
+  write takes `locks.SCIM_GROUP`, then each person's `locks.SSO_GROUPS` in
+  account order. `Schemas` and `ResourceTypes` describe only what is read.
 - **Teams** (`teams.py`): `effective_role` is pure. Every membership change
   opens or closes a history period. Design:
   [`TEAMS_AND_USAGE.md`](../archive/design/TEAMS_AND_USAGE.md).
@@ -217,10 +236,22 @@ sprint closes once.
   single-person exception is an Owner's audited grant, honoured only while
   exactly one member can approve. Design:
   [`SEGREGATION_OF_DUTIES.md`](../archive/design/SEGREGATION_OF_DUTIES.md).
+- `emergency_changes.py` (issue #831; COBIT 2019 BAI06.02, ITIL 4
+  emergency change): with a person's reason, `sod.enforce` lets a refused
+  release or held delivery through as an emergency change, recorded on its
+  own row with a deadline (72 hours by default) and committed before the
+  change. Never from an API token, within the company's cap per rolling 30
+  days (`emergency_cap`, 0 turns it off), and only while another person can
+  approve it afterwards. That approval goes through `sod.enforce` too
+  (`approve_emergency_change`, held in every mode, never excepted), with the
+  requesters and the declarer as conflicts. `pending`, `approved` or
+  `overdue`; an overdue one or a late approval is a violation.
 - `access_review.py`: every member's own, team and effective role and every
   working API token, confirmed or removed; removals apply at once. While SSO
   is required, a token with no `api_token_created` row from an SSO session
-  is `created_without_sso`.
+  is `created_without_sso`. The open emergency changes are shown beside it,
+  not decided in it; `reminder` (the review `due` or `missed`) is what the
+  Owner's inbox and the brief show.
 - `service_accounts.py`: the company's machine credentials with owner,
   scope and age, never a value.
 

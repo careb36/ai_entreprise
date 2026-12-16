@@ -63,7 +63,7 @@ export function AppearanceSettings() {
                     <input type="radio" name="theme" value={option} checked={choice === option}
                       aria-labelledby={`${id}-${option}`} aria-describedby={`${id}-${option}-hint`}
                       onChange={() => { choose(option); setChanged(true) }}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 focus-visible:outline-none" />
+                      className="mt-0.5 h-4 w-4 flex-shrink-0 focus-visible:outline-hidden" />
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 text-sm font-medium text-fg">
                         <Icon size={14} aria-hidden="true" className="text-fg-muted" />

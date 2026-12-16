@@ -90,7 +90,7 @@ function SprintTabs({ sprintId, selected }: { sprintId: number; selected: Sprint
         return (
           <Link key={tab} id={`sprint-tab-${tab}`} role="tab" to={sprintPath(sprintId, tab)}
             aria-selected={isSelected} aria-controls="sprint-panel" tabIndex={isSelected ? 0 : -1}
-            className={`whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none ${
+            className={`whitespace-nowrap rounded-t-md border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none ${
               isSelected
                 ? 'border-accent text-fg'
                 : 'border-transparent text-fg-muted hover:bg-surface-hover/60 hover:text-fg'
@@ -248,6 +248,8 @@ export const SprintWorkspace: React.FC = () => {
           <AnalyticsDashboard sprintId={sprintId} />
         ) : (
           <div className="space-y-4">
+            {/* The panels below are h3: this names their level under the sprint's h1 (WCAG 2.2 SC 1.3.1). */}
+            <h2 className="sr-only">{t(TAB_LABELS.overview.key, { defaultValue: TAB_LABELS.overview.defaultValue })}</h2>
             <SprintOverview sprintId={sprintId} />
             <SprintEventLog sprintId={sprintId} />
             <SprintProgress sprintId={sprintId} live={board.sprint.status === 'active'}

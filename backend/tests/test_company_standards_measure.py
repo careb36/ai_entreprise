@@ -252,6 +252,118 @@ def test_pinned_tasks_give_the_blocked_share(sqlite_session):
     sqlite_session.commit()
     numbers = measure.pinned_numbers(sqlite_session, v2.id, [sprint.id])
     assert numbers["tasks"] == 4 and numbers["blocked_rate"] == 0.25
+    assert numbers["claim_gap_rate"] == 0.0  # no task was claimed delivered
+
+
+def test_pinned_tasks_claimed_and_not_verified_are_their_own_number(sqlite_session):
+    """§8: the claimed-not-verified share of the pinned tasks is recorded,
+    from the task events, never from the producer's report; another
+    version's task does not count."""
+    from services.tasks import task_events
+
+    company, *_rest, v1, v2 = _setup(sqlite_session)
+    sprint = Sprint(company_id=company.id, sprint_name="S", status="completed")
+    sqlite_session.add(sprint)
+    sqlite_session.commit()
+    items = []
+    for set_id in (v2.id, v2.id, v1.id):
+        item = BacklogItem(
+            sprint_id=sprint.id,
+            title="t",
+            status="done",
+            company_standard_set_id=set_id,
+        )
+        sqlite_session.add(item)
+        sqlite_session.commit()
+        task_events.record(
+            sqlite_session, item, "delivered", "Developer", text="done", status="done"
+        )
+        items.append(item)
+    task_events.record(
+        sqlite_session,
+        items[0],
+        "verified",
+        "system",
+        text="v",
+        payload={"verification": "verified"},
+    )
+    sqlite_session.commit()
+    numbers = measure.pinned_numbers(sqlite_session, v2.id, [sprint.id])
+    assert numbers["tasks"] == 2 and numbers["claim_gap_rate"] == 0.5
+
+
+def test_the_scrum_master_sees_the_numbers_and_that_they_never_flag():
+    assert measure.retrospective_section(3, None, None) == ""
+    text = measure.retrospective_section(
+        3,
+        None,
+        {
+            "deliveries": 4,
+            "unverifiable": 1,
+            "unverifiable_share": 0.25,
+            "unverifiable_tolerance": 0.2,
+            "min_deliveries": 20,
+            "standard_findings_per_delivery": 0.5,
+            "refutations": {"ACME-SIZE-1": 2, "ACME-SEC-1": 1},
+            "pinned": {
+                "tasks": 5,
+                "blocked_rate": 0.2,
+                "rework_per_task": 1.4,
+                "claim_gap_rate": 0.4,
+            },
+            "blocked_tolerance": 0.1,
+        },
+    )
+    assert "v3" in text and "still measuring" in text
+    assert "1 of 4 (share 0.25, tolerance 0.2" in text
+    assert "Blocked share of its 5 pinned tasks: 0.2" in text
+    info = text.split("never flag a version:")[1]
+    assert "Rework per pinned task: 1.4" in info
+    assert "not verified: 0.4" in info
+    assert "ACME-SEC-1 1, ACME-SIZE-1 2" in info
+    before = measure.retrospective_section(
+        1, "flagged", {"deliveries": 0, "refutations": {}, "pinned": None}
+    )
+    assert "(flagged)" in before and "not measured yet" in before
+    assert "Refutations per standard: none" in before
+
+
+def test_the_request_shows_the_version_in_force_and_its_numbers(sqlite_session):
+    from services.loop.worker import standards_round
+
+    company, *_rest, v2 = _setup(sqlite_session)
+    _deliveries(sqlite_session, company.id, v2.id, ["refuted", "pass"])
+    measure.evaluate(sqlite_session, company.id)
+    text = standards_round.request_section(sqlite_session, company.id)
+    assert "ACME-SEC-1, ACME-SIZE-1" in text
+    assert f"Company standards v{v2.version}: the platform's numbers" in text
+    assert "ACME-SIZE-1 1" in text
+    assert "STANDARD" in text  # the proposal format follows
+
+
+def test_the_close_measures_before_the_scrum_master_is_asked(monkeypatch):
+    import asyncio
+
+    from services.loop.worker import procedures_round, standards_round
+
+    calls: list[str] = []
+
+    async def measured(company_id, sprint_id):
+        calls.append("measure")
+
+    async def ran(*args):
+        calls.append("drafts")
+
+    monkeypatch.setattr(procedures_round, "_evaluate_procedures", lambda *a: None)
+    monkeypatch.setattr(standards_round, "measure_round", measured)
+    monkeypatch.setattr(standards_round, "run", ran)
+    monkeypatch.setattr(
+        procedures_round,
+        "_propose_procedures",
+        lambda *a: calls.append("ask") or "answer",
+    )
+    asyncio.run(procedures_round.learn(None, 1, {"company_id": 1}))
+    assert calls == ["measure", "ask", "drafts"]
 
 
 # -- The company's tolerance ---------------------------------------------------

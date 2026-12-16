@@ -15,6 +15,11 @@ Computed from records, never claimed:
   ``violation`` (the same person with no such row: approved before the rule,
   or while it was off), ``unattributed`` (no recorded requester) or
   ``not_a_person`` (an agent approved);
+- **emergencies**: every emergency change (issue #831,
+  ``services/platform/emergency_changes.py``) with its state, ``pending``,
+  ``approved`` or ``overdue``; an approval it covers is ``emergency`` while
+  it is pending or was approved by its deadline, and a ``violation`` once it
+  is overdue or was approved late;
 - **refusals**: the ``sod_refused`` audit rows;
 - **matrix**: per member (with their effective role), per effective role and
   per agent role, how many times each did each duty: request (sprints
@@ -30,12 +35,14 @@ not read.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from datetime import UTC, datetime
 from typing import Any
 
 from models import (
     AgentRun,
     Architecture,
     AuditLog,
+    BacklogItem,
     CompanyMember,
     IntegrationReview,
     RunPublication,
@@ -52,7 +59,7 @@ from sqlmodel import Session, select
 
 from services.loop import sod_requesters
 from services.loop.run_review import task_of
-from services.platform import sod, teams
+from services.platform import emergency_changes, sod, teams
 from services.platform.sod import Person, Requester
 
 DUTIES = ("request", "plan", "deliver", "verify", "approve", "release")
@@ -61,9 +68,14 @@ REFUSALS_LIMIT = 100
 
 
 def status_of(
-    approver: Person, requesters: list[Requester], excepted: bool
+    approver: Person,
+    requesters: list[Requester],
+    excepted: bool,
+    emergency: bool | None = None,
 ) -> tuple[str, list[str]]:
-    """Pure: an approval's status and the conflicts behind it."""
+    """Pure: an approval's status and the conflicts behind it. *emergency* is
+    ``None`` when no emergency change covers it, else whether that change is
+    within its deadline or was approved by it."""
     if not approver.known():
         return "not_a_person", []
     known = [r for r in requesters if r.person.known()]
@@ -72,7 +84,9 @@ def status_of(
     conflicts = [r.why for r in known if sod.same_person(approver, r.person)]
     if not conflicts:
         return "separated", []
-    return ("exception" if excepted else "violation"), conflicts
+    if excepted:
+        return "exception", conflicts
+    return ("emergency" if emergency else "violation"), conflicts
 
 
 def _exceptions(session: Session, company_id: int) -> set[tuple]:
@@ -362,9 +376,36 @@ def _matrix(session, company_id, approvals) -> dict[str, Any]:
     }
 
 
+def subject_label(session: Session, kind: str, subject_id: int) -> str:
+    """A subject's name as the approvals show it, from the records."""
+    if kind == "task":
+        item = session.get(BacklogItem, subject_id)
+        return item.title if item else f"task #{subject_id}"
+    if kind == "agent_run":
+        run = session.get(AgentRun, subject_id)
+        return run.external_ref if run else f"run #{subject_id}"
+    row = session.get(SprintIntegration, subject_id)
+    sprint = session.get(Sprint, row.sprint_id) if row else None
+    if row is None:
+        return f"integration #{subject_id}"
+    return f"{sprint.sprint_name if sprint else row.sprint_id} → {row.base}"
+
+
+def emergencies(session: Session, company_id: int, open_only: bool = False):
+    """Every emergency change (or the open ones) with its subject's name."""
+    rows = emergency_changes.listing(session, company_id, open_only=open_only)
+    for row in rows:
+        subject = row["subject"]
+        subject["label"] = subject_label(session, subject["kind"], subject["id"])
+    return rows
+
+
 def report(session: Session, company_id: int) -> dict[str, Any]:
-    """The matrix, every approval with its status, and the refusals."""
+    """The matrix, every approval with its status, the emergency changes and
+    the refusals."""
+    now = datetime.now(UTC).replace(tzinfo=None)
     excepted = _exceptions(session, company_id)
+    covering = emergency_changes.index_of(session, company_id)
     raw = _approvals(session, company_id)
     approvals = []
     for action, kind, subject_id, approver, requesters, at, label in raw:
@@ -372,6 +413,9 @@ def report(session: Session, company_id: int) -> dict[str, Any]:
             approver,
             requesters,
             (action, kind, subject_id, approver.user_id) in excepted,
+            emergency_changes.covered(
+                covering, action, kind, subject_id, approver.user_id, now
+            ),
         )
         approvals.append(
             {
@@ -395,6 +439,7 @@ def report(session: Session, company_id: int) -> dict[str, Any]:
             for s in (
                 "separated",
                 "exception",
+                "emergency",
                 "violation",
                 "unattributed",
                 "not_a_person",
@@ -404,6 +449,8 @@ def report(session: Session, company_id: int) -> dict[str, Any]:
         "violations": [
             a for a in approvals if a["status"] in ("violation", "exception")
         ],
+        "emergencies": emergencies(session, company_id),
+        "emergency_counts": emergency_changes.counts(session, company_id, now),
         "refusals": _refusals(session, company_id),
         "matrix": _matrix(session, company_id, raw),
     }

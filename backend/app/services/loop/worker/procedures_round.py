@@ -4,9 +4,10 @@
 enough sprints since adoption, by the board's numbers, and tells the team;
 ``_propose_procedures`` asks the ScrumMaster (``_ask_scrum_master_for_procedures``)
 for new ones after a sprint with rework or blocked tasks, adopted at once at
-autonomy level 3 and otherwise left for a Manager. ``learn`` runs both, then
-the company standards round (``standards_round``) with the ScrumMaster's
-answer; ``close._learn_from_close`` calls it. It is a module of its own so
+autonomy level 3 and otherwise left for a Manager. ``learn`` runs both, with
+the company standards round (``standards_round``): its measurement before the
+ScrumMaster is asked, so the request shows this close's numbers, and its
+drafts after, from the answer; ``close._learn_from_close`` calls it. It is a module of its own so
 the close stays under the size limit. Moved out of ``task_worker``, which still re-exports these names.
 """
 
@@ -28,14 +29,16 @@ logger = logging.getLogger("fabrique-task-worker")
 async def learn(
     nats_client: Any, sprint_id: int, retro_metrics: dict[str, Any]
 ) -> None:
-    """Measure procedures, then ask for new ones, then the company standards
-    round with the ScrumMaster's answer (``standards_round``, issue #700).
-    Each step on its own: learning never blocks closing."""
+    """Measure procedures and the company standards in force, then ask for
+    new ones, then the company standards round with the ScrumMaster's answer
+    (``standards_round``, issue #700). Each step on its own: learning never
+    blocks closing."""
     company_id = retro_metrics["company_id"]
     try:
         await asyncio.to_thread(_evaluate_procedures, company_id, sprint_id)
     except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
         logger.warning("Procedure evaluation failed for sprint=%s: %s", sprint_id, exc)
+    await standards_round.measure_round(company_id, sprint_id)
     answer = None
     try:
         answer = await asyncio.to_thread(

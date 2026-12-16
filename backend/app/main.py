@@ -75,6 +75,7 @@ from routers.run_logs import router as run_logs_router
 from routers.run_secrets import router as run_secrets_router
 from routers.run_window import router as run_window_router
 from routers.scim import router as scim_router
+from routers.scim_groups import router as scim_groups_router
 from routers.security_tests import router as security_tests_router
 from routers.sod import router as sod_router
 from routers.specifications import router as specifications_router
@@ -97,6 +98,7 @@ from routers.teams import router as teams_router
 from routers.usage import router as usage_router
 from routers.webhooks import router as webhooks_router
 from routers.wiki import router as wiki_router
+from routers.workflows import router as workflows_router
 from routers.workspace import router as workspace_router
 from security import cors_allows_credentials, get_cors_origins, setup_security
 from services.integrations import (
@@ -199,6 +201,7 @@ app.include_router(sso_groups_router)
 app.include_router(sso_link_router)
 app.include_router(sso_scim_router)
 app.include_router(scim_router)
+app.include_router(scim_groups_router)
 app.include_router(console_producers_router)
 app.include_router(enterprise_router)
 app.include_router(enterprise_analytics_router)
@@ -232,6 +235,7 @@ app.include_router(task_views_router)
 app.include_router(notifications_router)
 app.include_router(sprint_progress_router)
 app.include_router(task_relations_router)
+app.include_router(workflows_router)
 app.include_router(wiki_router)
 app.include_router(procedures_router)
 app.include_router(reviews_router)

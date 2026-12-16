@@ -186,15 +186,24 @@ class TrustedProxyMiddleware:
         await self.app(scope, receive, send)
 
 
-def setup_security(app):
-    """Configure security middleware and rate limiting on the app."""
+def _rate_limited(request: Request, exc: RateLimitExceeded):
+    """slowapi's 429; a refused password sign-in is also counted in
+    ``fabrique_login_failures_total{reason="rate_limited"}`` (issue #836)."""
+    from services.platform import login_signals
     from slowapi import _rate_limit_exceeded_handler
 
+    if request.url.path == login_signals.LOGIN_PATH:
+        login_signals.record_failure("rate_limited")
+    return _rate_limit_exceeded_handler(request, exc)
+
+
+def setup_security(app):
+    """Configure security middleware and rate limiting on the app."""
     # Add rate limiter to app state
     app.state.limiter = limiter
 
     # Add rate limit exceeded handler
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_exception_handler(RateLimitExceeded, _rate_limited)
 
     # Add security headers middleware
     app.add_middleware(SecurityHeadersMiddleware)

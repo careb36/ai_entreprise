@@ -3,6 +3,10 @@
     "switchTo": {
       "en": "Switch to English",
       "es": "Switch to Spanish"
+    },
+    "toggle": {
+      "en": "EN, switch to Spanish",
+      "es": "ES, switch to English"
     }
   },
   "nav": {
@@ -749,6 +753,16 @@
       "empty": "No messages yet.",
       "on": "on",
       "claim": "Claim"
+    },
+    "dnd": {
+      "task": "task #{{id}}, {{title}}",
+      "instructions": "To pick up a task, press Space on its handle. While dragging, use the arrow keys to move it to another column. Press Space again to drop it there, or Escape to cancel.",
+      "pickedUp": "Picked up {{task}}.",
+      "over": "Over the {{column}} column: {{task}}.",
+      "notOver": "Not over a column: {{task}}.",
+      "dropped": "Dropped {{task}} on the {{column}} column.",
+      "droppedNowhere": "Dropped {{task}} outside the columns; it stays where it was.",
+      "cancelled": "Moving {{task}} was cancelled; it stays where it was."
     }
   },
   "kanban": {
@@ -1333,7 +1347,8 @@
     "agentReply": "Reply from the Support agent",
     "inputLabel": "Message to the Support agent",
     "send": "Send",
-    "searchTickets": "Look up my tickets"
+    "searchTickets": "Look up my tickets",
+    "conversation": "Conversation with the support assistant"
   },
   "sprintCalendar": {
     "title": "Sprint Calendar",
@@ -1360,7 +1375,8 @@
     "companyCreated": "Factory initialized",
     "sessionExpired": "Session expired — please refresh",
     "networkError": "Network error — check your connection",
-    "unknownError": "An unexpected error occurred"
+    "unknownError": "An unexpected error occurred",
+    "errorPrefix": "Error:"
   },
   "auth": {
     "loginTitle": "Log in",
@@ -2814,7 +2830,8 @@
       "noChanges": "No changes to save",
       "lastSaved": "Last saved {{when}} by {{who}}",
       "reconfirm": "Suspended after overrides: {{rules}}. Saving the policy puts them back in force."
-    }
+    },
+    "briefEmergencies": "Emergency changes: {{declared}} declared in this window, {{open}} waiting for another person's approval ({{used}} of {{cap}} in {{days}} days)."
   },
   "sprintAdmin": {
     "edit": "Edit",
@@ -3391,6 +3408,30 @@
         "unavailable": "DNS did not answer; nothing changed. Try again later.",
         "verified_elsewhere": "Another company's verified record of this domain is still published."
       }
+    },
+    "scim": {
+      "title": "SCIM provisioning",
+      "intro": "Your identity provider uses SCIM 2.0 to remove people here as soon as they leave, and to push groups onto SSO-managed teams through the group mapping. Give it the endpoint and the token below. The token is shown once; issuing a new one stops the old one at once.",
+      "baseUrl": "SCIM endpoint",
+      "token": "Token",
+      "issued": "Issued {{when}} by {{who}}",
+      "none": "No token: SCIM is off for this connection.",
+      "lastUsed": "Last used",
+      "neverUsed": "Never",
+      "issue": "Issue token",
+      "rotate": "Rotate token",
+      "revoke": "Revoke token",
+      "rotateConfirm": "Issue a new token? The current one stops working at once, so the identity provider needs the new one straight away.",
+      "revokeConfirm": "Revoke the SCIM token? The identity provider can no longer remove or add anyone until a new token is issued.",
+      "newTitle": "New SCIM token",
+      "shownOnce": "Copy it now and paste it into the identity provider. It is shown only this once and is not stored in a form we can show again.",
+      "secretLabel": "Token",
+      "copy": "Copy",
+      "copied": "Copied",
+      "dismiss": "Dismiss the token",
+      "ssoRequired": "This company requires single sign-on: sign in through it to issue a SCIM token.",
+      "issueError": "The token could not be issued: {{message}}",
+      "revokeError": "The token could not be revoked: {{message}}"
     },
     "groups": {
       "title": "Groups mapped to teams",
@@ -4341,7 +4382,10 @@
       },
       "interval": "Access review every (days)",
       "inactive": "Flag accounts inactive after (days)",
-      "save": "Save"
+      "save": "Save",
+      "emergencyCap": "Emergency changes per 30 days (0 turns them off)",
+      "emergencyHours": "Hours to approve an emergency change after the fact",
+      "emergencyHint": "An emergency change lets a release or a held delivery through while the rule refuses it; another person approves it within the hours above, or it is reported as a violation."
     },
     "solo": {
       "title": "Single-person exception",
@@ -4399,7 +4443,8 @@
         "exception": "Audited exception",
         "violation": "Violation",
         "unattributed": "Unattributed",
-        "not_a_person": "By an agent"
+        "not_a_person": "By an agent",
+        "emergency": "Emergency change"
       },
       "violations": "Violations and exceptions",
       "noViolations": "Every approval was made by someone other than who asked for the work.",
@@ -4434,7 +4479,8 @@
       "approve_specification": "Approve a specification",
       "approve_architecture": "Approve an architecture",
       "approve_run": "Approve a run",
-      "release": "Release"
+      "release": "Release",
+      "approve_emergency_change": "Approve an emergency change"
     },
     "accounts": {
       "title": "Service accounts",
@@ -4462,6 +4508,43 @@
       },
       "proxyPresent": "LLM proxy internal token: set",
       "proxyMissing": "LLM proxy internal token: not set"
+    },
+    "emergencies": {
+      "title": "Emergency changes",
+      "intro": "Releases and held deliveries let through while segregation of duties refused them (COBIT 2019 BAI06.02, an ITIL emergency change). Each needs another person's approval before its deadline; an overdue one, or one approved late, is a violation.",
+      "counts": "{{used}} of {{cap}} used in the last {{days}} days · {{pending}} pending · {{overdue}} overdue · {{hours}} hours to approve each one",
+      "none": "No emergency change has been declared.",
+      "state": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "overdue": "Overdue"
+      },
+      "late": "late",
+      "declared": "Declared by {{by}} on {{when}}",
+      "deadline": "approve by {{when}}",
+      "reason": "Reason (as typed):",
+      "approved": "Approved by {{by}} on {{when}}",
+      "note": "Note (optional)",
+      "approve": "Approve after the fact",
+      "approveFor": "Approve the emergency change on {{subject}}",
+      "approveHint": "Only a person who neither asked for the work nor declared the emergency may approve it; the backend checks it.",
+      "openTitle_one": "{{count}} emergency change waiting for another person",
+      "openTitle_other": "{{count}} emergency changes waiting for another person",
+      "openBy": "declared by {{by}}",
+      "subject": {
+        "task": "Task #{{id}}",
+        "agent_run": "Run #{{id}}",
+        "sprint_integration": "Integration #{{id}}",
+        "sprint_integration_review": "Integration #{{id}}"
+      },
+      "inboxTitle": "Emergency changes waiting for another person's approval",
+      "inboxHint": "Each went through while segregation of duties refused it. Approve it if you neither asked for the work nor declared it."
+    },
+    "reminder": {
+      "title": "Access review",
+      "due": "The access review is due ({{due}}). Confirm or remove each account under Duties and access.",
+      "missed": "The access review due on {{due}} was missed. Complete it now; it will be recorded as late.",
+      "open": "Open Duties and access"
     }
   },
   "apiTokens": {
@@ -5677,6 +5760,7 @@
     "unmeasured": "not measured"
   },
   "shell": {
+    "routeAnnouncement": "Navigated to {{page}}",
     "search": "Search or jump to…",
     "searchShortcut": "Ctrl K",
     "collapseSidebar": "Collapse sidebar",
@@ -5694,7 +5778,10 @@
       "tasks": "Tasks",
       "noResults": "Nothing matches “{{query}}”.",
       "keys": "↑ ↓ to move · Enter to open · Esc to close"
-    }
+    },
+    "userMenuButton": "{{initials}}, {{name}}: your account",
+    "initialsName": "{{initials}}, {{name}}",
+    "documentTitle": "{{page}} · {{product}}"
   },
   "settings": {
     "navLabel": "Settings sections",
@@ -5786,6 +5873,11 @@
     "notMeasured": "Not measured yet.",
     "measured": "Measured by the platform: {{deliveries}} deliveries, {{unverifiable}} unverifiable (flagged above {{tolerance}}, judged from {{min}} deliveries); {{findings}} standard findings per delivery, counted apart from rework.",
     "blocked": "Blocked share of the tasks pinned to it: {{blocked}} of {{tasks}} tasks.",
+    "information": "Information only, never a reason to flag:",
+    "rework": "{{rework}} rework requests per pinned task;",
+    "claimGap": "{{gap}} of the pinned tasks claimed delivered and not verified;",
+    "refutations": "refutations per standard: {{list}}.",
+    "noRefutations": "no standard refuted a delivery.",
     "deactivate": "Deactivate: the catalogue alone",
     "everyDelivery_one": "{{count}} every-delivery command is deprecated and is removed in the next release. It moves into a command standard: write it as a draft, review its guards, and an Owner activates it.",
     "everyDelivery_other": "{{count}} every-delivery commands are deprecated and are removed in the next release. They move into command standards: write them as a draft, review their guards, and an Owner activates it.",
@@ -5938,5 +6030,90 @@
     "followingSystem": "Your system asks for {{theme}}, so the page is {{theme}}.",
     "saved": "Saved for you in this browser.",
     "notStored": "This browser would not keep the choice: it lasts until the page is closed."
+  },
+  "workflow": {
+    "title": "Workflow",
+    "show": "Show",
+    "hide": "Hide",
+    "loading": "Loading the workflow",
+    "loadError": "Could not load the workflow: {{message}}",
+    "version": "version {{version}}",
+    "builtin": "Built-in",
+    "sha": "sha256 {{sha}}…",
+    "resolvedDefault": "No workflow is configured, so this task follows the built-in default: the loop as it runs today.",
+    "resolvedKind": "No workflow is configured, so this task follows the built-in for {{kind}} tasks: the loop as it runs today.",
+    "noReview": "No reviewer reads this work: it closes on verified evidence and the guard.",
+    "attempt": "Attempt",
+    "notStarted": "not started",
+    "rework": "Rework",
+    "reviewFailures": "Unusable reviews",
+    "usedOf": "{{used}} of {{limit}}",
+    "reworkSource": {
+      "company": "(the company's limit, one budget for every cause)",
+      "deployment": "(the deployment's limit, one budget for every cause)"
+    },
+    "stepsLabel": "Steps of this workflow, in the order they run",
+    "produces": "What this step produces",
+    "nature": {
+      "claim": "claim",
+      "observation": "observation",
+      "decision": "decision",
+      "record": "record"
+    },
+    "locked": "Required",
+    "by": "by {{actor}}",
+    "verdict": "Verdict: {{verdict}}",
+    "tests": "Tests: {{outcome}}",
+    "run": "run {{id}}",
+    "verification": "verification {{id}}",
+    "events": "events {{ids}}",
+    "type": {
+      "produce": "Produce",
+      "run_tests": "Run the tests",
+      "verify": "Verify",
+      "review": "Review",
+      "approve": "Accept",
+      "integrate": "Integrate",
+      "publish": "Publish",
+      "notify": "Notify"
+    },
+    "state": {
+      "pending": "Not reached",
+      "running": "In progress",
+      "done": "Done",
+      "sent_back": "Sent back",
+      "blocked": "Blocked",
+      "waiting": "Waits for a person",
+      "not_needed": "Not needed",
+      "not_projected": "Not shown yet"
+    },
+    "guard": "Terminal guard",
+    "guardRule": "Closes a task only on a verified run, and asks a person whenever the risk tier, the autonomy level or another hold says so.",
+    "guardState": {
+      "closed": "Closed",
+      "closing": "Closes now",
+      "waiting": "Waits for the steps before it",
+      "needs_person": "A person must accept",
+      "refused": "Refuses to close",
+      "discarded": "Discarded"
+    },
+    "reason": {
+      "no_verification": "No Verification of this delivery is recorded.",
+      "not_verified": "The latest Verification is not verified.",
+      "review_pending": "The review has not given its verdict yet.",
+      "review_needs_work": "The review sent the work back.",
+      "person_must_accept": "A person must accept the delivery.",
+      "steps_pending": "The steps before it have not handed over yet."
+    },
+    "closedBy": "Closed by {{actor}}",
+    "holdCheck": "When the review approves, a person must accept, as the review stage's hold check says:",
+    "holdRecorded": "Why a person must accept, as recorded:",
+    "holdUnavailable": "The hold check could not be read, so whether a person must accept is unknown."
+  },
+  "emergency": {
+    "toggle": "Approve as an emergency change",
+    "reasonLabel": "Why it cannot wait for another person (10 to 500 characters)",
+    "hint": "Used only if segregation of duties would refuse you. It is recorded with your reason, listed in the brief and in the company's chat, counts against the company's cap, and another Manager approves it after the fact before its deadline.",
+    "tooShort": "Say why in at least {{min}} characters."
   }
 }

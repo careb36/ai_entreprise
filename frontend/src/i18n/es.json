@@ -3,6 +3,10 @@
     "switchTo": {
       "en": "Cambiar a inglés",
       "es": "Cambiar a español"
+    },
+    "toggle": {
+      "en": "EN, cambiar a español",
+      "es": "ES, cambiar a inglés"
     }
   },
   "nav": {
@@ -749,6 +753,16 @@
       "empty": "Todavía no hay mensajes.",
       "on": "en",
       "claim": "Afirmación"
+    },
+    "dnd": {
+      "task": "tarea #{{id}}, {{title}}",
+      "instructions": "Para tomar una tarea, presiona Espacio sobre su asa. Mientras la arrastras, usa las flechas para llevarla a otra columna. Presiona Espacio otra vez para soltarla allí, o Escape para cancelar.",
+      "pickedUp": "Tomaste la {{task}}.",
+      "over": "Sobre la columna {{column}}: {{task}}.",
+      "notOver": "Fuera de las columnas: {{task}}.",
+      "dropped": "Soltaste la {{task}} en la columna {{column}}.",
+      "droppedNowhere": "Soltaste la {{task}} fuera de las columnas; queda donde estaba.",
+      "cancelled": "Se canceló el movimiento de la {{task}}; queda donde estaba."
     }
   },
   "kanban": {
@@ -1333,7 +1347,8 @@
     "agentReply": "Respuesta del agente de Soporte",
     "inputLabel": "Mensaje para el agente de soporte",
     "send": "Enviar",
-    "searchTickets": "Buscar mis tickets"
+    "searchTickets": "Buscar mis tickets",
+    "conversation": "Conversación con el asistente de soporte"
   },
   "sprintCalendar": {
     "title": "Calendario del Sprint",
@@ -1360,7 +1375,8 @@
     "companyCreated": "Fábrica inicializada",
     "sessionExpired": "Sesión expirada — recarga la página",
     "networkError": "Error de red — verifica tu conexión",
-    "unknownError": "Ocurrió un error inesperado"
+    "unknownError": "Ocurrió un error inesperado",
+    "errorPrefix": "Error:"
   },
   "auth": {
     "loginTitle": "Iniciar sesión",
@@ -2814,7 +2830,8 @@
       "noChanges": "No hay cambios para guardar",
       "lastSaved": "Guardada por última vez el {{when}} por {{who}}",
       "reconfirm": "Suspendidas después de correcciones: {{rules}}. Guardar la política las vuelve a poner en vigor."
-    }
+    },
+    "briefEmergencies": "Cambios de emergencia: {{declared}} declarados en este periodo, {{open}} esperan la aprobación de otra persona ({{used}} de {{cap}} en {{days}} días)."
   },
   "sprintAdmin": {
     "edit": "Editar",
@@ -3391,6 +3408,30 @@
         "unavailable": "El DNS no respondió; no cambió nada. Vuelve a intentarlo más tarde.",
         "verified_elsewhere": "El registro verificado de otra empresa para este dominio sigue publicado."
       }
+    },
+    "scim": {
+      "title": "Aprovisionamiento SCIM",
+      "intro": "Tu proveedor de identidad usa SCIM 2.0 para dar de baja aquí a las personas en cuanto se van y para llevar los grupos a los equipos gestionados por SSO mediante la asignación de grupos. Dale el endpoint y el token de abajo. El token se muestra una sola vez; emitir uno nuevo invalida el anterior al instante.",
+      "baseUrl": "Endpoint SCIM",
+      "token": "Token",
+      "issued": "Emitido el {{when}} por {{who}}",
+      "none": "Sin token: SCIM está desactivado para esta conexión.",
+      "lastUsed": "Último uso",
+      "neverUsed": "Nunca",
+      "issue": "Emitir token",
+      "rotate": "Rotar token",
+      "revoke": "Revocar token",
+      "rotateConfirm": "¿Emitir un token nuevo? El actual deja de funcionar al instante, así que el proveedor de identidad necesita el nuevo de inmediato.",
+      "revokeConfirm": "¿Revocar el token SCIM? El proveedor de identidad no podrá dar de baja ni de alta a nadie hasta que se emita uno nuevo.",
+      "newTitle": "Nuevo token SCIM",
+      "shownOnce": "Cópialo ahora y pégalo en el proveedor de identidad. Solo se muestra esta vez y no se guarda de forma que podamos volver a mostrarlo.",
+      "secretLabel": "Token",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "dismiss": "Descartar el token",
+      "ssoRequired": "Esta empresa exige el inicio de sesión único: inicia sesión a través de él para emitir un token SCIM.",
+      "issueError": "No se pudo emitir el token: {{message}}",
+      "revokeError": "No se pudo revocar el token: {{message}}"
     },
     "groups": {
       "title": "Grupos asignados a equipos",
@@ -4341,7 +4382,10 @@
       },
       "interval": "Revisión de accesos cada (días)",
       "inactive": "Marcar cuentas inactivas tras (días)",
-      "save": "Guardar"
+      "save": "Guardar",
+      "emergencyCap": "Cambios de emergencia cada 30 días (0 los desactiva)",
+      "emergencyHours": "Horas para aprobar después un cambio de emergencia",
+      "emergencyHint": "Un cambio de emergencia deja pasar una publicación o una entrega retenida aunque la regla la rechace; otra persona lo aprueba dentro de esas horas o se informa como infracción."
     },
     "solo": {
       "title": "Excepción de una sola persona",
@@ -4399,7 +4443,8 @@
         "exception": "Excepción auditada",
         "violation": "Infracción",
         "unattributed": "Sin atribuir",
-        "not_a_person": "Por un agente"
+        "not_a_person": "Por un agente",
+        "emergency": "Cambio de emergencia"
       },
       "violations": "Infracciones y excepciones",
       "noViolations": "Cada aprobación la hizo alguien distinto de quien pidió el trabajo.",
@@ -4434,7 +4479,8 @@
       "approve_specification": "Aprobar una especificación",
       "approve_architecture": "Aprobar una arquitectura",
       "approve_run": "Aprobar una ejecución",
-      "release": "Publicar"
+      "release": "Publicar",
+      "approve_emergency_change": "Aprobar un cambio de emergencia"
     },
     "accounts": {
       "title": "Cuentas de servicio",
@@ -4462,6 +4508,43 @@
       },
       "proxyPresent": "Token interno del proxy LLM: definido",
       "proxyMissing": "Token interno del proxy LLM: sin definir"
+    },
+    "emergencies": {
+      "title": "Cambios de emergencia",
+      "intro": "Publicaciones y entregas retenidas que pasaron aunque la segregación de funciones las rechazaba (COBIT 2019 BAI06.02, un cambio de emergencia de ITIL). Cada una necesita la aprobación de otra persona antes de su plazo; una vencida, o aprobada tarde, es una infracción.",
+      "counts": "{{used}} de {{cap}} usados en los últimos {{days}} días · {{pending}} pendientes · {{overdue}} vencidos · {{hours}} horas para aprobar cada uno",
+      "none": "No se declaró ningún cambio de emergencia.",
+      "state": {
+        "pending": "Pendiente",
+        "approved": "Aprobado",
+        "overdue": "Vencido"
+      },
+      "late": "tarde",
+      "declared": "Declarado por {{by}} el {{when}}",
+      "deadline": "aprobar antes del {{when}}",
+      "reason": "Motivo (tal como se escribió):",
+      "approved": "Aprobado por {{by}} el {{when}}",
+      "note": "Nota (opcional)",
+      "approve": "Aprobar después",
+      "approveFor": "Aprobar el cambio de emergencia sobre {{subject}}",
+      "approveHint": "Solo puede aprobarlo quien no pidió el trabajo ni declaró la emergencia; el backend lo comprueba.",
+      "openTitle_one": "{{count}} cambio de emergencia espera a otra persona",
+      "openTitle_other": "{{count}} cambios de emergencia esperan a otra persona",
+      "openBy": "declarado por {{by}}",
+      "subject": {
+        "task": "Tarea n.º {{id}}",
+        "agent_run": "Ejecución n.º {{id}}",
+        "sprint_integration": "Integración n.º {{id}}",
+        "sprint_integration_review": "Integración n.º {{id}}"
+      },
+      "inboxTitle": "Cambios de emergencia que esperan la aprobación de otra persona",
+      "inboxHint": "Cada uno pasó aunque la segregación de funciones lo rechazaba. Apruébalo si no pediste el trabajo ni lo declaraste."
+    },
+    "reminder": {
+      "title": "Revisión de accesos",
+      "due": "La revisión de accesos vence ({{due}}). Confirma o quita cada cuenta en Funciones y accesos.",
+      "missed": "No se hizo la revisión de accesos que vencía el {{due}}. Complétala ahora; quedará registrada como tardía.",
+      "open": "Abrir Funciones y accesos"
     }
   },
   "apiTokens": {
@@ -5677,6 +5760,7 @@
     "unmeasured": "no medido"
   },
   "shell": {
+    "routeAnnouncement": "Has ido a {{page}}",
     "search": "Buscar o ir a…",
     "searchShortcut": "Ctrl K",
     "collapseSidebar": "Contraer la barra lateral",
@@ -5694,7 +5778,10 @@
       "tasks": "Tareas",
       "noResults": "Nada coincide con «{{query}}».",
       "keys": "↑ ↓ para moverte · Enter para abrir · Esc para cerrar"
-    }
+    },
+    "userMenuButton": "{{initials}}, {{name}}: tu cuenta",
+    "initialsName": "{{initials}}, {{name}}",
+    "documentTitle": "{{page}} · {{product}}"
   },
   "settings": {
     "navLabel": "Secciones de configuración",
@@ -5786,6 +5873,11 @@
     "notMeasured": "Todavía sin medir.",
     "measured": "Medido por la plataforma: {{deliveries}} entregas, {{unverifiable}} no verificables (se señala por encima de {{tolerance}}, se juzga desde {{min}} entregas); {{findings}} observaciones de estándares por entrega, contadas aparte del retrabajo.",
     "blocked": "Proporción bloqueada de las tareas fijadas a ella: {{blocked}} de {{tasks}} tareas.",
+    "information": "Solo informativo, nunca motivo para señalar:",
+    "rework": "{{rework}} pedidos de retrabajo por tarea fijada;",
+    "claimGap": "{{gap}} de las tareas fijadas se declararon entregadas y no se verificaron;",
+    "refutations": "refutaciones por estándar: {{list}}.",
+    "noRefutations": "ningún estándar refutó una entrega.",
     "deactivate": "Desactivar: solo el catálogo",
     "everyDelivery_one": "{{count}} comando de cada entrega está obsoleto y se elimina en la próxima versión. Pasa a un estándar de tipo comando: escríbalo como borrador, revise sus guardas y un Owner lo activa.",
     "everyDelivery_other": "{{count}} comandos de cada entrega están obsoletos y se eliminan en la próxima versión. Pasan a estándares de tipo comando: escríbalos como borrador, revise sus guardas y un Owner lo activa.",
@@ -5938,5 +6030,90 @@
     "followingSystem": "Tu sistema pide el modo {{theme}}, así que la página está en modo {{theme}}.",
     "saved": "Guardado para ti en este navegador.",
     "notStored": "Este navegador no guardó la elección: dura hasta que cierres la página."
+  },
+  "workflow": {
+    "title": "Flujo de trabajo",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "loading": "Cargando el flujo de trabajo",
+    "loadError": "No se pudo cargar el flujo de trabajo: {{message}}",
+    "version": "versión {{version}}",
+    "builtin": "Predefinido",
+    "sha": "sha256 {{sha}}…",
+    "resolvedDefault": "No hay ningún flujo configurado, así que esta tarea sigue el predefinido: el ciclo tal como funciona hoy.",
+    "resolvedKind": "No hay ningún flujo configurado, así que esta tarea sigue el predefinido para las tareas {{kind}}: el ciclo tal como funciona hoy.",
+    "noReview": "Ningún revisor lee este trabajo: se cierra con evidencia verificada y la guarda.",
+    "attempt": "Intento",
+    "notStarted": "sin empezar",
+    "rework": "Retrabajo",
+    "reviewFailures": "Revisiones inservibles",
+    "usedOf": "{{used}} de {{limit}}",
+    "reworkSource": {
+      "company": "(el límite de la empresa, un solo presupuesto para todas las causas)",
+      "deployment": "(el límite de la instalación, un solo presupuesto para todas las causas)"
+    },
+    "stepsLabel": "Pasos de este flujo, en el orden en que se ejecutan",
+    "produces": "Lo que produce este paso",
+    "nature": {
+      "claim": "afirmación",
+      "observation": "observación",
+      "decision": "decisión",
+      "record": "registro"
+    },
+    "locked": "Obligatorio",
+    "by": "por {{actor}}",
+    "verdict": "Veredicto: {{verdict}}",
+    "tests": "Pruebas: {{outcome}}",
+    "run": "ejecución {{id}}",
+    "verification": "verificación {{id}}",
+    "events": "eventos {{ids}}",
+    "type": {
+      "produce": "Producir",
+      "run_tests": "Ejecutar las pruebas",
+      "verify": "Verificar",
+      "review": "Revisar",
+      "approve": "Aceptar",
+      "integrate": "Integrar",
+      "publish": "Publicar",
+      "notify": "Notificar"
+    },
+    "state": {
+      "pending": "Sin alcanzar",
+      "running": "En curso",
+      "done": "Hecho",
+      "sent_back": "Devuelto",
+      "blocked": "Bloqueado",
+      "waiting": "Espera a una persona",
+      "not_needed": "No hace falta",
+      "not_projected": "Aún no se muestra"
+    },
+    "guard": "Guarda final",
+    "guardRule": "Solo cierra una tarea con una ejecución verificada, y pide a una persona siempre que el nivel de riesgo, el nivel de autonomía u otra retención lo indiquen.",
+    "guardState": {
+      "closed": "Cerrada",
+      "closing": "Se cierra ahora",
+      "waiting": "Espera a los pasos anteriores",
+      "needs_person": "Una persona debe aceptar",
+      "refused": "Se niega a cerrar",
+      "discarded": "Descartada"
+    },
+    "reason": {
+      "no_verification": "No hay ninguna verificación registrada de esta entrega.",
+      "not_verified": "La última verificación no es «verified».",
+      "review_pending": "La revisión aún no dio su veredicto.",
+      "review_needs_work": "La revisión devolvió el trabajo.",
+      "person_must_accept": "Una persona debe aceptar la entrega.",
+      "steps_pending": "Los pasos anteriores aún no entregaron."
+    },
+    "closedBy": "Cerrada por {{actor}}",
+    "holdCheck": "Cuando la revisión apruebe, una persona deberá aceptar, según la comprobación de retención de la etapa de revisión:",
+    "holdRecorded": "Por qué una persona debe aceptar, según lo registrado:",
+    "holdUnavailable": "No se pudo leer la comprobación de retención, así que no se sabe si una persona debe aceptar."
+  },
+  "emergency": {
+    "toggle": "Aprobar como cambio de emergencia",
+    "reasonLabel": "Por qué no puede esperar a otra persona (de 10 a 500 caracteres)",
+    "hint": "Solo se usa si la segregación de funciones te lo rechazaría. Queda registrado con tu motivo, aparece en el resumen y en el chat de la empresa, cuenta para el límite de la empresa y otro Manager lo aprueba después, antes de su plazo.",
+    "tooShort": "Explica el motivo con al menos {{min}} caracteres."
   }
 }

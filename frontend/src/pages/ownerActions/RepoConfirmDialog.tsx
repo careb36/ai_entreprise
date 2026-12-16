@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2, Play, RefreshCw } from 'lucide-react'
 import type { OwnerActionCommit, OwnerActionPreview } from '../../services/api'
+import { useModalDialog } from '../../components/ui'
 
 const short = (sha: unknown) => String(sha ?? '').slice(0, 12)
 
@@ -37,8 +38,6 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
 }) {
   const { t } = useTranslation()
   const titleId = useId()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { dialogRef.current?.focus() }, [])
   const [password, setPassword] = useState('')
   const [comment, setComment] = useState(String(preview.params.comment ?? ''))
   const [override, setOverride] = useState(Boolean(preview.params.override_not_on_origin))
@@ -52,6 +51,7 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
   const dirty = isClose && (comment !== String(preview.params.comment ?? '') || override !== Boolean(preview.params.override_not_on_origin))
   const needsPassword = Boolean(preview.step_up)
   const busy = pending || previewing
+  const dialog = useModalDialog({ onClose, canClose: !busy })
   const name = t(`ownerActions.actions.${preview.action}.title`)
   const protectedPaths = (f.protected as { path: string; pattern: string }[] | undefined) ?? []
   const diffstat = (f.diffstat as { path: string; added: number | null; deleted: number | null }[] | undefined) ?? []
@@ -60,9 +60,9 @@ export function RepoConfirmDialog({ preview, pending, previewing, error, onConfi
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-canvas/60 p-0 sm:items-center sm:p-4"
       onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose() }}
-        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-none sm:rounded-xl">
+      <div ref={dialog.ref} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+        onKeyDown={dialog.onKeyDown}
+        className="flex max-h-[90vh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-t-xl border border-surface-700 bg-surface-900 p-5 shadow-xl focus:outline-hidden sm:rounded-xl">
         <h2 id={titleId} className="text-base font-semibold text-fg">{t('ownerActions.confirm.title', { name })}</h2>
         {preview.action === 'push_main' && (
           <p role="alert" className="flex items-start gap-1.5 rounded border border-warning/40 p-2 text-base font-semibold text-warning">

@@ -1,7 +1,13 @@
 # Workflows per board column: a design
 
-> **Status: proposal, 2026-11-09. Not built.** The owner's decisions are in
-> [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
+> **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08 (issue #829).**
+> The owner's decisions are in [§9](#9-decisions) and applied throughout.
+> Code ships in slices (§7). Built: the built-in defaults as data, the closed
+> list of step types, the validator, the terminal guard as a function and a
+> read-only projection with the task page's Workflow panel
+> ([§7.1](#71-what-slice-1-built)). Remaining: slices 2 to 9. No definition
+> can be stored, activated or bound yet, and the worker does not read
+> workflows: how work is done has not changed.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -122,14 +128,19 @@ the task back.
 
 ### 3.4 Retries with limits
 
-- Defaults equal today's: rework **2** per counter
-  (`AUTOPILOT_MAX_REWORK_CYCLES`, default `MAX_QA_REWORK_CYCLES = 2`), and
-  **3** unusable answers per `review` (`MAX_QA_REVIEW_FAILURES`).
-- Rework counts per source, as today: the text gate, the delivery gate and
-  each reviewer have their own counter. A shared budget
-  (`limits.rework_counting: "shared"`) is opt-in per workflow.
+- Defaults equal today's. Since issue #766 that is **one** rework budget per
+  task for every cause, `MAX_REWORKS` (default **3**, or the company's
+  `max_reworks`), and **3** unusable answers per `review`
+  (`MAX_QA_REVIEW_FAILURES`). The built-ins carry no `limits`, so these
+  settings apply to them exactly as to today's loop (slice 1).
+- Rework counts in one shared budget, as today
+  (`limits.rework_counting: "shared"`). A counter per source (the text gate,
+  the delivery gate and each reviewer, as before #766) is opt-in per
+  workflow (`"per_source"`).
 - A hard ceiling of **5** per budget, fixed in code. A company may lower a
-  budget (to 0 for rework) or raise it to the ceiling.
+  budget (to 0 for rework) or raise it to the ceiling. The ceiling binds the
+  budgets a workflow sets; a built-in keeps the company's `max_reworks`
+  within its own bounds (`contracts/company_limits`), as today.
 - Infrastructure retries (daemon absent, lost lease) do not count.
 - A spent budget always blocks and escalates to the ScrumMaster triage. No
   type may skip on failure, except `notify`, whose failure never affects the
@@ -290,6 +301,56 @@ Each slice ships on its own and leaves the product working.
 Slices 1–4 change nothing about how work is done. Slice 5 is the first that
 lets a company change its loop.
 
+### 7.1 What slice 1 built
+
+Issue #829. Nothing is stored and the worker is untouched.
+
+- **The data and the rules** (`services/contracts/workflows.py`,
+  `workflow_validation.py`, pure). `STEP_TYPES` is the closed list of §3.2,
+  each type with what it consumes and produces as a claim, an observation, a
+  decision (`approve`) or a record (`notify`), and how far it reaches into
+  the worktree. `validate` returns every refusal of §4 by name (the shape,
+  the types each lifecycle allows, the config each type allows, `after`
+  references, budgets within the ceiling, a cycle with its path, the
+  required steps, I1, and no two unordered steps sharing the worktree with a
+  writer, after Bernstein's conditions) and adds `run_tests` back while
+  delivery tests run. `definition_sha256` is the backend's own hash.
+  `ready_sets` orders the steps and reports those that never become ready.
+  `terminal_guard` is `close` as a function: no `verified` Verification,
+  `refuse`; a review still to come, `wait`; a hold reason, `person`;
+  otherwise `close`, by QA's approval or, with no review, `closed_on_evidence`.
+- **The built-ins** (`builtin_for`): `fabrique.default` (`produce` by the
+  assignee, `run_tests` while `DELIVERY_TESTS_ENABLED`, `verify`, QA's
+  `review`, `approve` when the guard says so by a person or the Manager
+  agent's accept rules), `fabrique.acceptance_tests` (the same, its criteria
+  only need to run) and `fabrique.sprint_close` (`integrate`); an after-done
+  point runs nothing. Each passes the validator unchanged.
+- **The projection** (`services/loop/workflow_view.py`,
+  `GET /v1/tasks/{id}/workflow`, Viewer): the definition that applies, its
+  sha256 and validation, the budgets the loop applies with what the task
+  used, each step's state in the task's latest attempt with its events, run
+  and Verification, and the guard's reading. The guard's hold reasons come
+  from `worker/review_hold.person_hold`, the function the review stage
+  calls, so the guard shown cannot drift from the hold applied (§8).
+- **The Workflow panel** on the task page (`components/TaskWorkflow.tsx`):
+  the task page has panels rather than tabs, so the tab is a panel read when
+  opened, like the event log. `verify` and the guard are locked rows, and a
+  workflow without `review` says so.
+
+Decisions made while building it: the defaults inherit today's settings
+(§3.4, issue #766), so a company that configures nothing sees no change
+(ISO/IEC 20000-1 change management); an `approve` step names `person_only`
+or a subset of the policy's two accept rules (I9, NIST SP 800-53 AC-6); the
+rule that no role reviews its own work stays in code, applied at run time
+to every `review` (NIST SP 800-53 AC-5); a hold check that cannot be read is
+shown as unknown, never as "no person needed" (POSITIONING.md rule 7).
+
+Not in slice 1: the sprint's workflow projection (`/v1/sprints/{id}/workflow`,
+with slice 8), the Company → Workflows page and `POST .../validate` (slice
+2), `change_workflow` in `ALWAYS_ESCALATE` (slice 2, with activation), and
+`history_check.py`'s rules for `closed_on_evidence` (with the engine, slice
+3).
+
 ## 8. Risks, and what is not taken from Flow
 
 **Risks:**
@@ -336,7 +397,9 @@ for her where she asked for best practice.
    first-attempt tolerance of 0.10 is new *(best practice)*. The ScrumMaster
    may propose; only an Owner activates. (§3.6.)
 5. **Retry budgets** default to rework 2 and unusable reviews 3, with a
-   hard ceiling of 5. (§3.4, I7.)
+   hard ceiling of 5. (§3.4, I7.) *Those were today's values on 2026-11-09;
+   issue #766 then made rework one budget of 3 per task, and the defaults
+   follow today's loop (§3.4).*
 6. **New versions apply to tasks started after activation.** A task in
    progress keeps its pinned version. (§3.5.)
 7. **Integration is a separate sprint workflow**: `integrate`, then

@@ -19,7 +19,12 @@ the board's count of findings per delivery (decision 10) and the Procedures
 page (slices 5 and 6). The fourth delivers slice 7: La Fabrique's own set
 as `.fabrique/standards.toml` (§9.4), imported by the self-hosting harness's
 `standards` step and by the owner action, and the every-delivery migration
-deferred while a company's own imported draft runs one of its commands. ·
+deferred while a company's own imported draft runs one of its commands. The
+fifth (slice 8) shows §8's numbers that never flag a version (rework, the
+claimed-not-verified share of the pinned tasks, each standard's
+refutations) to the Owner and to the ScrumMaster's retrospective, measured
+before the ScrumMaster is asked. What remains of the design is the removal
+of `every_delivery` in the release after its deprecation (decision 6). ·
 Part of issue #555 (finding F8, "there are no per-company
 standards to import") · SDL practice 3: the threat model is §10, written with
 the `threat-model` skill.
@@ -288,7 +293,8 @@ and that changes which metric may revert it:
   would reward the weakest check (Goodhart). Rework, the claimed-not-verified
   share and each standard's refutation count are recorded on the version
   and shown to the Owner and to the ScrumMaster's next retrospective, beside
-  the two triggers.
+  the two triggers (built in slice 8: the Procedures page, and the
+  ScrumMaster's request at each close, measured before it is asked).
 - **A version that only removes or loosens** standards is never kept or
   reverted by the numbers: it is an Owner's decision, recorded, and the
   measurement is shown for information.
@@ -635,6 +641,9 @@ evidence carries the pinned version per task.
    its history (new component files; strings in both languages).
 7. La Fabrique imports its own set (§9) in the self-hosting harness,
    replacing the every-delivery commands it names today (built: §9.4).
+8. §8's information beside the triggers: rework, the claimed-not-verified
+   share of the pinned tasks and each standard's refutations, on the
+   Procedures page and in the ScrumMaster's retrospective request.
 
 Existing `every_delivery` commands keep working; slice 7 shows how a
 company moves them into standards, and Q6 asks whether to retire them.

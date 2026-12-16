@@ -13,6 +13,8 @@ audit row and walks the chain.
 ``claim_gap`` is the claimed-but-not-verified count over several sprints,
 from each sprint's first snapshot or, without one, from its events: the
 number the procedures are measured against (``services/learning/procedures``).
+With ``task_ids`` it counts only those tasks, from each series' ``by_task``:
+the share a company standards version's measurement shows (issue #700).
 
 The verdict of a ``verified`` event is read from its payload
 (``progress.VERIFICATION_KEY``, written with the event since #531); an
@@ -343,12 +345,12 @@ def as_dict(
 # ── The number procedures are measured against ───────────────────────────────
 
 
-def claim_gap(session: Session, sprint_ids: Iterable[int]) -> dict[str, int]:
-    """Tasks claimed delivered and not verified, summed over *sprint_ids*:
-    each sprint's first snapshot when it has one, else its events now."""
-    ids = list(dict.fromkeys(sprint_ids))
-    if not ids:
-        return {"tasks": 0, "claimed": 0, "verified": 0, "gap": 0}
+def _first_series(
+    session: Session, ids: list[int], *, need_tasks: bool = False
+) -> dict[int, dict[str, Any]]:
+    """Each sprint's first snapshot's series, else its series from its events
+    now; with *need_tasks*, a snapshot sealed before ``by_task`` existed is
+    replaced by its events too, so a per-task count is never guessed."""
     first: dict[int, dict[str, Any]] = {}
     for snap in session.exec(
         select(SprintProgressSnapshot)
@@ -356,6 +358,8 @@ def claim_gap(session: Session, sprint_ids: Iterable[int]) -> dict[str, int]:
         .order_by(SprintProgressSnapshot.close_number)  # type: ignore[arg-type]
     ).all():
         first.setdefault(snap.sprint_id, snap.series or {})
+    if need_tasks:
+        first = {sid: s for sid, s in first.items() if "by_task" in s}
     rest = [sid for sid in ids if sid not in first]
     events = events_of(session, rest)
     tasks = task_ids_of(session, rest)
@@ -363,10 +367,37 @@ def claim_gap(session: Session, sprint_ids: Iterable[int]) -> dict[str, int]:
         first[sid] = progress.build(
             normalised(session, events[sid]), tasks[sid], sprint_id=sid
         )
+    return first
+
+
+def claim_gap(
+    session: Session,
+    sprint_ids: Iterable[int],
+    task_ids: Iterable[int] | None = None,
+) -> dict[str, int]:
+    """Tasks claimed delivered and not verified, summed over *sprint_ids*:
+    each sprint's first snapshot when it has one, else its events now. With
+    *task_ids*, only those tasks count (a company standards version's pinned
+    tasks, issue #700), read from each series' ``by_task``."""
+    ids = list(dict.fromkeys(sprint_ids))
     totals = {"tasks": 0, "claimed": 0, "verified": 0, "gap": 0}
-    for series in first.values():
-        final = series.get("final") or {}
-        totals["tasks"] += int(series.get("tasks") or 0)
-        for key in ("claimed", "verified", "gap"):
-            totals[key] += int(final.get(key) or 0)
+    if not ids:
+        return totals
+    only = None if task_ids is None else {int(t) for t in task_ids}
+    for series in _first_series(session, ids, need_tasks=only is not None).values():
+        if only is None:
+            final = series.get("final") or {}
+            totals["tasks"] += int(series.get("tasks") or 0)
+            for key in ("claimed", "verified", "gap"):
+                totals[key] += int(final.get(key) or 0)
+            continue
+        for task in series.get("by_task") or []:
+            if int(task.get("task_id") or 0) not in only:
+                continue
+            claimed = bool(task.get("claimed"))
+            verified = task.get("verification") == "verified"
+            totals["tasks"] += 1
+            totals["claimed"] += claimed
+            totals["verified"] += verified
+            totals["gap"] += claimed and not verified
     return totals

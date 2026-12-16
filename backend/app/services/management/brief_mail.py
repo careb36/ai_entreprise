@@ -136,6 +136,45 @@ def _lines(title: str, rows: list[str], total: int) -> list[str]:
     return out
 
 
+def _duties(data: dict[str, Any]) -> list[str]:
+    """The emergency changes waiting for another person's approval, and the
+    access review's reminder (issue #831). A reason is a person's words, kept
+    on one line as text."""
+    out: list[str] = []
+    emergencies = data.get("emergency_changes") or {}
+    if emergencies.get("declared") or emergencies.get("open_total"):
+        out += [
+            (
+                f"Emergency changes: {emergencies.get('declared', 0)} declared in "
+                f"this window; {emergencies.get('used', 0)} of "
+                f"{emergencies.get('cap', 0)} in "
+                f"{emergencies.get('window_days', 30)} days"
+            ),
+            *_lines(
+                "Waiting for another person's approval",
+                [
+                    f"{e.get('state')}: {(e.get('subject') or {}).get('label')}, "
+                    f"by {(e.get('declared_by') or {}).get('label')}, approve by "
+                    f"{e.get('deadline')}: {e.get('reason')}"
+                    for e in emergencies.get("open") or []
+                ],
+                int(emergencies.get("open_total") or 0),
+            ),
+            "",
+        ]
+    review = data.get("access_review")
+    if review:
+        out += [
+            (
+                f"Access review {review.get('state')}: due "
+                f"{review.get('due_at') or 'now'}; an Owner completes it under "
+                "Duties and access."
+            ),
+            "",
+        ]
+    return out
+
+
 def render(company: Company, data: dict[str, Any]) -> tuple[str, str]:
     """The subject and plain-text body of *data*, a ``manager_brief.brief``."""
     done = data.get("done") or {}
@@ -176,6 +215,7 @@ def render(company: Company, data: dict[str, Any]) -> tuple[str, str]:
         *[f"  - {k.replace('_', ' ')}: {v}" for k, v in sorted(waiting.items()) if v],
         *(["  - nothing"] if not any(waiting.values()) else []),
         "",
+        *_duties(data),
         f"Tokens in this window: {cost.get('tokens_since', 0)}"
         + (
             f" (quota used {cost.get('quota_used')} of {cost.get('quota_limit')})"

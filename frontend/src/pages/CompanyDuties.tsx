@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import AccessReviewPanel from '../components/AccessReviewPanel'
+import EmergencyChangesPanel from '../components/EmergencyChangesPanel'
 import ProtectedPathsPanel from '../components/ProtectedPathsPanel'
 import ServiceAccountsPanel from '../components/ServiceAccountsPanel'
 import SodPolicyPanel from '../components/SodPolicyPanel'
@@ -12,7 +13,8 @@ import { AccessNotice, PageHeader } from '../components/ui'
 /**
  * Duties and access, for the company's Owners (issue #543): who asked for a
  * change does not approve it (the policy and its single-person exception),
- * the report of every approval, the periodic access review, the service
+ * the report of every approval, the emergency changes another person
+ * approves after the fact (issue #831), the periodic access review, the service
  * accounts, and whether the company's protected paths hold (it hosts the
  * factory itself). The backend enforces the rule at each approval point and audits
  * every change; this page shows and sets it. With ``?company=N`` (the link
@@ -47,6 +49,7 @@ export default function CompanyDuties() {
           <SodPolicyPanel companyId={companyId} />
           <ProtectedPathsPanel companyId={companyId} />
           <AccessReviewPanel companyId={companyId} />
+          <EmergencyChangesPanel companyId={companyId} canApprove />
           <SodReportPanel companyId={companyId} />
           <ServiceAccountsPanel companyId={companyId} />
         </div>
