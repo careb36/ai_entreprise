@@ -91,7 +91,7 @@
           "items": {
             "type": "object"
           },
-          "description": "Conflicts resolved by rule and committed: branch, commit, files (path, method: identical, union-lines, union-json)."
+          "description": "Conflicts resolved by rule and committed: branch, commit, files (path, method: identical, union-lines, union-json, rerere)."
         },
         "changed_files": {
           "type": [

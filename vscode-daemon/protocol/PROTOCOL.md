@@ -842,7 +842,12 @@ checks (no marker, it parses, every line either side added kept; in JSON a
 trailing comma is not compared), is the merge committed, with a message
 naming each file's method; `resolved` lists it (`branch`, `commit`, `files`
 with `path` and `method`) and the merge's entry in `merged` carries
-`resolved`. A daemon from before this ignores `depends_on`, stops at the
+`resolved`. When no rule applies, `git_rerere.py` replays the resolution
+`git rerere` recorded for the same hunk (method `rerere`); the daemon
+records one only for a merge it verified and committed, and a replay must
+pass every check, the text outside the regions included, and write no line
+that is in none of base, ours and theirs. La Fabrique's merges run with
+`rerere.enabled=false`. A daemon from before this ignores `depends_on`, stops at the
 first conflict and sends neither list; the backend reads `conflict` alone
 then.
 

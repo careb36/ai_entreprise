@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_validation`, `workflows`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -117,6 +117,16 @@ found at the default branch; one with none is refused
 - `language.py`: the line asking agents to write a person's prose in the
   company's language while code and parsed markers stay in English.
 - `emails.py`: the one rule for comparing addresses (strip, lower-case).
+
+### Merge-conflict counts
+
+`conflict_counts.py` (issue #781): the conflict metrics computed from a
+company's integration rows (conflicts per sprint, the share resolved without
+a person, DevOps's attempts, committed resolutions held or reverted), and
+`agent_shares`, the numbers a resolver procedure is judged on. Pure: the
+caller reads the rows. `release/conflict_metrics` serves them, and the loop's
+`worker/resolver_round` keeps or reverts a `ConflictResolver` procedure on
+them (`roles.CONFLICT_RESOLVER`, a procedure role, not an agent's).
 
 ### A routine's schedule
 

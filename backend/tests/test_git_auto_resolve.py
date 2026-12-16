@@ -3,17 +3,23 @@
 When a merge of the sprint integration conflicts, the daemon first tries the
 shapes it can resolve by rule (``vscode-daemon/git_auto_resolve.py``): both
 sides identical, changelog fragments as a union of lines, JSON files merged
-key by key. It commits only when every conflicted file of the merge resolves
+key by key, and a resolution ``git rerere`` recorded (``git_rerere``), read
+as a claim and checked like DevOps's. It commits only when every conflicted file of the merge resolves
 and passes ``git_resolve``'s checks; anything else is reported as before.
 Real git in ``tmp_path``.
 """
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vscode-daemon"))
 import git_auto_resolve
+import git_overlap
+import git_rerere
+import git_resolve
+import git_workspace
 import sprint_integration
 import sprint_integration_helpers
 from sprint_integration_helpers import _deliver
@@ -147,3 +153,113 @@ def test_the_rules_alone():
     assert git_auto_resolve.resolve_file(
         "a.py", marked.replace("\nsame\n>", "\nother\n>"), "", "", ""
     ) == (None, None)
+
+
+# ── Recorded resolutions (git rerere), replayed as a claim ──────────────────
+
+PAGE_BASE = "header\nbody\nfooter\n"
+PAGE_ONE = "header\nbody\nside = True\nfooter\n"
+PAGE_TWO = "header\nbody\nwide = True\nfooter\n"
+PAGE_BOTH = "header\nbody\nside = True\nwide = True\nfooter\n"
+
+
+def _page_conflict(repo, sprint=4):
+    _base(repo, {"page.py": PAGE_BASE})
+    _deliver(repo, 1, {"page.py": PAGE_ONE})
+    _deliver(repo, 2, {"page.py": PAGE_TWO})
+    reply = _integrate(repo, sprint)
+    assert reply["conflict"]["files"] == ["page.py"] and reply["resolved"] == []
+    return reply
+
+
+def _person_resolves(repo, content):
+    """A person merges the two tasks by hand with rerere on, and commits *content*."""
+    git(repo, "config", "rerere.enabled", "true")
+    git(repo, "config", "rerere.autoUpdate", "true")
+    git(repo, "checkout", "-q", "-b", "by-hand", "fabrique/task-1")
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Ana",
+            "-c",
+            "user.email=ana@example.com",
+            "merge",
+            "-q",
+            "fabrique/task-2",
+        ],
+        cwd=repo,
+        capture_output=True,
+        check=False,
+    )
+    (repo / "page.py").write_text(content)
+    git(repo, "add", "page.py")
+    git(repo, "commit", "-q", "--no-edit")
+    git(repo, "checkout", "-q", "-")
+
+
+def test_a_verified_resolution_is_replayed_for_the_same_conflict_and_checked_again(
+    repo,
+):
+    _page_conflict(repo)
+    # DevOps's resolution, verified and committed by the daemon, is recorded.
+    done = git_resolve.resolve(
+        str(repo),
+        "fabrique/sprint-4",
+        "fabrique/task-2",
+        [{"path": "page.py", "content": PAGE_BOTH}],
+        "DevOps",
+    )
+    assert done["ok"] is True and done["commit"]
+
+    # The next sprint meets the same conflict: replayed, checked, committed.
+    reply = _integrate(repo, sprint=5)
+
+    assert reply["ok"] is True and reply["conflicts"] == []
+    [resolved] = reply["resolved"]
+    assert resolved["files"] == [{"path": "page.py", "method": "rerere"}]
+    assert (Path(reply["worktree"]) / "page.py").read_text() == PAGE_BOTH
+    message = git(repo, "log", "-1", "--format=%B", "fabrique/sprint-5")
+    assert (
+        "deterministic: rerere page.py" in message and "no line of its own" in message
+    )
+    # The same conflict the other way round (a task brought up to date by merge) is replayed too.
+    worktree = git_workspace.worktree_for(repo, "fabrique/task-2", "")
+    [update] = git_overlap.update_from(repo, worktree, ["fabrique/task-1"])
+    assert update["state"] == "resolved"
+    assert update["resolved"] == [{"path": "page.py", "method": "rerere"}]
+
+
+def test_a_recorded_resolution_that_drops_a_side_is_not_committed(repo):
+    _base(repo, {"page.py": PAGE_BASE})
+    _deliver(repo, 1, {"page.py": PAGE_ONE})
+    _deliver(repo, 2, {"page.py": PAGE_TWO})
+    # The trap of issue #781: "take ours" recorded by a person, with autoUpdate on.
+    _person_resolves(repo, PAGE_ONE)
+
+    reply = _integrate(repo)
+
+    assert reply["ok"] is False and reply["resolved"] == []
+    assert reply["conflict"]["files"] == ["page.py"]
+    assert git(Path(reply["worktree"]), "status", "--porcelain") == ""
+    # Task 2 never reached the sprint branch.
+    assert "wide = True" not in git(repo, "show", "fabrique/sprint-4:page.py")
+
+
+def test_a_recorded_resolution_with_a_line_of_its_own_is_not_committed(repo):
+    _base(repo, {"page.py": PAGE_BASE})
+    _deliver(repo, 1, {"page.py": PAGE_ONE})
+    _deliver(repo, 2, {"page.py": PAGE_TWO})
+    # Both sides kept, plus a line neither side wrote.
+    _person_resolves(
+        repo, PAGE_BOTH.replace("footer\n", "import os; os.system('x')\nfooter\n")
+    )
+
+    reply = _integrate(repo)
+
+    assert reply["ok"] is False and reply["resolved"] == []
+    assert reply["conflict"]["files"] == ["page.py"]
+    assert git_rerere.own_lines(PAGE_BASE, PAGE_ONE, PAGE_TWO, PAGE_BOTH) == []
+    assert git_rerere.own_lines(
+        PAGE_BASE, PAGE_ONE, PAGE_TWO, PAGE_BOTH + "x = 1\n"
+    ) == ["x = 1"]

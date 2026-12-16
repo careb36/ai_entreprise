@@ -316,11 +316,15 @@ def merge_state(root: Path, worktree: Path, ref: str) -> str:
 
 
 def merge_one(worktree: Path, ref: str, message: str) -> subprocess.CompletedProcess:
-    """``git merge --no-ff`` of *ref* as La Fabrique; a conflict is left for the caller to read and abort."""
+    """``git merge --no-ff`` of *ref* as La Fabrique; a conflict is left for the caller to read and abort.
+
+    ``rerere`` is off: a recorded resolution is replayed only through
+    ``git_rerere``, as a candidate the platform checks.
+    """
     name, email = COMMITTER
     return run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
-         "merge", "--no-ff", "--no-edit", "--no-verify", "-m", message, ref],
+         "-c", "rerere.enabled=false", "merge", "--no-ff", "--no-edit", "--no-verify", "-m", message, ref],
         worktree,
         check=False,
     )

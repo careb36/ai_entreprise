@@ -78,8 +78,31 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    file resolves and passes the checks of point 3 (in JSON a trailing comma
    is not compared, the file must parse) is the merge committed, "Conflicts
    resolved by La Fabrique (deterministic: union-json …)"; it is recorded in
-   `details["resolved"]` (per merge, each file and its method). No new
-   dependency (no Mergiraf); `git rerere` is not used.
+   `details["resolved"]` (per merge, each file and its method).
+   **Recorded resolutions (`git rerere`).** When no rule applies, the daemon
+   asks `git rerere` for the resolution recorded for the same conflict hunk
+   (`vscode-daemon/git_rerere.py`; the cache is the repository's
+   `rr-cache`, shared by every worktree, and a hunk met the other way round
+   matches). The daemon records a resolution only when it commits a merge it
+   verified (a rule's, or DevOps's through `workspace.git.resolve`), so a
+   conflict DevOps resolved once is replayed at the next integration, or
+   when a task is brought up to date by merge (point 1), without asking
+   DevOps again. A replay is still a claim: the cache may hold a person's
+   own resolution, or one recorded before a branch changed. It is committed
+   (method `rerere`) only when it passes every check a DevOps resolution
+   passes, the text outside the regions included, and writes no line that is
+   in none of base, ours and theirs (`own_lines`: a recorded resolution with
+   a line of its own goes to DevOps as before). Every merge La Fabrique
+   starts runs with `rerere.enabled=false`, so a person's own setting
+   (`rerere.autoUpdate` stages a replay) never commits an unchecked one; the
+   repository's configuration is not changed.
+   **No structured (AST) merge.** Mergiraf is GPL-3.0. The owner's licence
+   policy (`SECURITY.md`, Licence allowlist) allows MIT, BSD, Apache-2.0,
+   ISC, MPL-2.0 and a few permissive licences, and
+   `.github/licence-exceptions.txt` has no entry for it, so it is neither
+   vendored, linked nor invoked as an external binary (decided 2026-12-16,
+   issue #781; an exception is the owner's to grant). Reference only, no
+   code: Git's own `rerere` documentation.
 
 7. **The merged tree is type checked and linted (point 4).** At the
    integrated commit the integration runs the project's test command and the
@@ -127,6 +150,24 @@ or gone from the history) or `in_history`; a resolution no later integration
 observed, or whose commit the repository does not hold, is `unobserved`,
 never guessed. A revert written by hand without git's message is not seen.
 
+**A resolver procedure is kept or reverted on these numbers (2026-10-18
+amendment).** The computation is pure, in `services/contracts/conflict_counts.py`,
+so `release` serves it and the close's procedure round reads it. A procedure
+whose role is `ConflictResolver` (`roles.CONFLICT_RESOLVER`: written by a
+Manager, or proposed by the ScrumMaster when the company has a DevOps agent)
+opens DevOps's conflict prompt (`release/conflict_resolution`), and each
+attempt's note names the ones in force (`procedures`). No task reads it, so
+the board's numbers cannot judge it: `services/loop/worker/resolver_round.py`
+does, before `procedures.evaluate` at the close, with every procedure's
+windows (the last two completed sprints up to adoption, the first two
+after). It is reverted, and the version it replaced restored, when by more
+than `procedures.GAP_TOLERANCE` the share of DevOps attempts committed fell,
+or the share of committed resolutions held or reverted grew; it stays,
+`unmeasured`, when a window had no DevOps attempt; otherwise it is kept. The
+thresholds are read from the protected `procedures` module. The outcome keeps
+both windows' numbers (`conflicts_before`, `conflicts_after`), and the
+Procedures page shows them instead of the board's.
+
 ## Threat model (STRIDE, the resolver as the adversary)
 
 The resolution is agent-produced code written into the sprint branch, so the
@@ -145,6 +186,8 @@ resolver, and anything in the branches it reads, is untrusted.
 | Repudiation | Nobody knows a merge was resolved by an agent | The merge commit says "Conflicts resolved by DevOps (<model>)" with a `Fabrique-Resolution:` trailer; the integration row keeps each attempt. |
 | Denial of service | A huge answer, or a loop of failed resolutions | Capped prompt and answer sizes, file and region limits in the daemon, three attempts per sprint. |
 | Information disclosure | Conflicted file contents sent to the model provider | The same provider already reads these files during the tasks. |
+| Tampering: plant a recorded resolution | Write a resolution into `rr-cache` that drops a side or adds a line | A replay is a claim: it must pass every check, the text outside the regions included, and write no line of its own (`own_lines`); otherwise nothing is committed and DevOps is asked as before. Merges run with `rerere.enabled=false`, so only `git_rerere` replays, never git on its own. |
+| Tampering: weaken the resolver through a procedure | A procedure telling DevOps to keep only one side | A procedure is context for the claim; the daemon's checks still decide. A procedure under which DevOps commits less, or more is held or reverted, is reverted on the integration rows' numbers. |
 
 ## Detecting early (point 1)
 
@@ -195,20 +238,16 @@ prevents textual conflicts only).
 - Resolving the conflict of an `update_from` merge on the task branch (by the
   task's own agent, or DevOps through `workspace.git.resolve`, which accepts
   only the sprint branch): today it is left to the integration.
-- A procedure change to the resolver kept or reverted on these metrics
-  (`services/learning/`): the resolver's prompt does not read the company's
-  procedures (`release` may not import `learning`), and `learning` cannot read
-  the integration rows' metrics (`conflict_metrics` is in `release`). Moving
-  the metric computation to `contracts` and passing the DevOps procedures to
-  the resolver is its own change.
-
-- Deterministic resolvers for other shapes: lock files, generated files,
-  `git rerere`, a structured (AST) merge (point 2 covers identical sides,
-  changelog fragments and JSON keys only). `git rerere` replays a resolution
-  a person recorded in the same repository; the integration runs in a fresh
-  worktree per sprint and every recorded resolution would be a person's
-  claim the daemon cannot check, so it adds little over the checks of point
-  3. Mergiraf (GPL-3.0) would be a new native dependency of the daemon.
+- The resolver round lives in `services/loop/worker/` rather than in
+  `services/learning/`: the loop's public interface to `learning` is listed in
+  the protected `docs/architecture/contexts.json`, and its keep-or-revert
+  thresholds are read from the protected `procedures` module rather than
+  changing it. Moving it into `learning`, and adding
+  `loop/worker/resolver_round.py` to the protected list, are the owner's.
+- Deterministic resolvers for other shapes: lock files, generated files, a
+  structured (AST) merge. Mergiraf is GPL-3.0, outside the licence policy
+  (point 2 above); a permissive AST merge, or an exception for Mergiraf, is
+  the owner's decision.
 - Giving a file to one task instead of ordering the tasks (point 1).
 - Merging each task as it finishes rather than when the sprint closes (the
   queue of point 6 runs at integration).

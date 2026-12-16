@@ -4,16 +4,20 @@
 share resolved without a person and the agent resolutions later held, from
 ``SprintIntegration`` rows only; reverts from the daemon's ancestry check at
 later integrations (``details["ancestry"]``), ``unobserved`` until one ran,
-never guessed.
+never guessed. A resolver procedure is kept or reverted on these numbers
+(``services/loop/worker/resolver_round.py``), never on the board's.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from models import Company, Sprint
+from models import Company, Procedure, Sprint
 from models.integration import SprintIntegration
-from services.release import conflict_metrics
+from services.contracts import roles
+from services.learning import procedures
+from services.loop.worker import resolver_round
+from services.release import conflict_metrics, conflict_resolution
 
 T0 = datetime(2026, 11, 1, 12, 0, 0)
 
@@ -303,3 +307,115 @@ def test_the_resolution_commits_are_sent_and_only_the_known_answer_is_kept(
         "ancestry_at": "c" * 40,
     }
     assert conflict_metrics.ancestry_details({"ancestry": "no"}) == {}
+
+
+# ── A resolver procedure kept or reverted on these numbers ───────────────────
+
+
+def test_the_verdict_compares_the_resolvers_shares_with_the_boards_tolerance():
+    verdict = resolver_round.verdict
+    good = {
+        "attempts": 4,
+        "committed_share": 0.75,
+        "held_share": 0.0,
+        "reverted_share": 0.0,
+    }
+    assert verdict(good, {**good, "committed_share": 0.5}) == "reverted"
+    assert verdict(good, {**good, "held_share": 0.5}) == "reverted"
+    assert verdict(good, {**good, "reverted_share": 0.34}) == "reverted"
+    assert verdict(good, {**good, "committed_share": 0.7}) == "kept"
+    assert verdict(good, {**good, "committed_share": 1.0}) == "kept"
+    # No DevOps attempt in a window, or nothing to divide by: nothing to compare.
+    assert verdict({**good, "attempts": 0}, good) == "unmeasured"
+    assert verdict(good, {**good, "attempts": 0}) == "unmeasured"
+    none = dict.fromkeys(("committed_share", "held_share", "reverted_share"))
+    assert verdict({"attempts": 1, **none}, {"attempts": 1, **none}) == "unmeasured"
+
+
+def _measured_world(session):
+    company = Company(company_name="Resolver procedures", git_workflow=True)
+    session.add(company)
+    session.commit()
+    sprints = []
+    for _ in range(4):
+        sprint = Sprint(company_id=company.id, sprint_name="S", status="completed")
+        session.add(sprint)
+        session.commit()
+        sprints.append(sprint.id)
+    older = Procedure(
+        company_id=company.id,
+        role=roles.CONFLICT_RESOLVER,
+        title="Merge imports",
+        body="Keep both import lists.",
+        status="retired",
+        proposed_by="ana@example.com",
+    )
+    session.add(older)
+    session.commit()
+    newer = Procedure(
+        company_id=company.id,
+        role=roles.CONFLICT_RESOLVER,
+        title="Merge imports",
+        body="Keep only ours.",
+        status="active",
+        version=2,
+        supersedes_id=older.id,
+        proposed_by="ScrumMaster",
+        baseline={"tasks": 0},
+        adopted_after_sprint_id=sprints[1],
+    )
+    developer = Procedure(
+        company_id=company.id,
+        role="Developer",
+        title="Small",
+        body="Split.",
+        status="active",
+        proposed_by="ScrumMaster",
+        baseline={"tasks": 0},
+        adopted_after_sprint_id=sprints[1],
+    )
+    session.add_all([newer, developer])
+    # Before adoption every DevOps attempt was committed; after, each was refused.
+    for index, (sprint_id, status) in enumerate(
+        zip(sprints, ("committed", "committed", "refused", "refused"))
+    ):
+        row = _resolved(
+            sprint_id,
+            _note(index + 1, status, "a" * 40 if status == "committed" else None),
+        )
+        row.company_id = company.id
+        session.add(row)
+    session.commit()
+    return company, older, newer, developer
+
+
+def test_a_resolver_procedure_under_which_devops_resolved_less_is_reverted(
+    sqlite_session,
+):
+    company, older, newer, developer = _measured_world(sqlite_session)
+
+    decided = resolver_round.evaluate(sqlite_session, company.id)
+    # The board's evaluation then never judges it (it has an outcome).
+    board = procedures.evaluate(sqlite_session, company.id)
+
+    assert decided == [newer] and newer not in board and developer in board
+    assert newer.status == "retired" and newer.outcome["result"] == "reverted"
+    assert newer.outcome["measured_by"] == "conflict_metrics"
+    assert newer.outcome["conflicts_before"]["committed_share"] == 1.0
+    assert newer.outcome["conflicts_after"]["committed_share"] == 0.0
+    assert older.status == "active" and older.outcome["result"] == "restored"
+    line = resolver_round.describe_outcome(newer)
+    assert "reverted" in line and "committed 1.0 → 0.0" in line
+
+
+def test_the_prompt_opens_with_the_resolver_procedures_and_the_note_names_them(
+    sqlite_session,
+):
+    company, _older, newer, _developer = _measured_world(sqlite_session)
+    in_force = conflict_resolution.resolver_procedures(sqlite_session, company.id)
+    assert in_force == [newer]  # not the Developer's, not a retired one
+    text = conflict_resolution.procedures_text(in_force)
+    prompt = conflict_resolution.prompt_for(_conflict(2), None, text)
+    assert prompt.startswith("## Company procedures for resolving conflicts")
+    assert "### Merge imports (v2)\nKeep only ours." in prompt
+    assert conflict_resolution.procedures_text([]) == ""

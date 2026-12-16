@@ -103,7 +103,11 @@ the daemon observed.
   region's text, capped at `CLAIM_MAX_CHARS`, and the named drops) and the
   daemon's report as `observed`, never in the same field. Anything but a
   commit leaves the conflict to a person, who sees the proposal beside the
-  checks on the sprint page. At most `MAX_PER_SPRINT` attempts per sprint. Design and threat model:
+  checks on the sprint page. At most `MAX_PER_SPRINT` attempts per sprint.
+  The company's active procedures for this work (role `ConflictResolver`,
+  `resolver_procedures`) open the prompt, and the note names them
+  (`procedures`); `loop/worker/resolver_round` keeps or reverts each on the
+  conflict metrics. Design and threat model:
   [`design/merge-conflict-resolution.md`](../design/merge-conflict-resolution.md).
 - `conflict_metrics.py`: a company's conflict metrics, read from its
   integration rows only (`GET /v1/companies/{id}/integration/conflict_metrics`):
@@ -114,7 +118,9 @@ the daemon observed.
   `awaiting`. Reverts: each later integration sends the committed
   resolutions' commits and the daemon answers whether each is still in the
   branch's history or a later commit reverts it (`details["ancestry"]`);
-  `reverted`, `in_history` or `unobserved`, never guessed.
+  `reverted`, `in_history` or `unobserved`, never guessed. The computation
+  itself is pure, in `contracts/conflict_counts` (the procedure round reads
+  it too); this module reads the rows and keeps the ancestry answer.
 - `integration_checks.py`: the checks on the merged tree, each an
   observation (#781 point 4): the suite, and the folders' `lint` and
   `typecheck` run at the integrated commit and judged on the files the

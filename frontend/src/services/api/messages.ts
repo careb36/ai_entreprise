@@ -30,6 +30,17 @@ export interface MessageFilters {
 export type ProcedureStatus = 'proposed' | 'active' | 'rejected' | 'retired'
 /** The role name of procedures every role follows. */
 export const ALL_ROLES = 'All'
+/** The role name of the procedures DevOps reads when it resolves a sprint's merge conflict. */
+export const CONFLICT_RESOLVER = 'ConflictResolver'
+
+/** A resolver procedure's numbers over a window, read from the integration rows (issue #781). */
+export interface ResolverShares {
+  sprints: number
+  attempts: number
+  committed_share: number | null
+  held_share: number | null
+  reverted_share: number | null
+}
 
 /** The board's numbers before a procedure (baseline) or after it (outcome). */
 export interface ProcedureMetrics {
@@ -40,6 +51,10 @@ export interface ProcedureMetrics {
   /** On outcomes: kept, reverted, unmeasured, superseded, restored or retired. */
   result?: string
   by?: number | string
+  /** A resolver procedure's outcome: measured on the conflict metrics, not the board's. */
+  measured_by?: 'conflict_metrics'
+  conflicts_before?: ResolverShares
+  conflicts_after?: ResolverShares
 }
 
 export interface Procedure {

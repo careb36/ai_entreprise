@@ -172,7 +172,14 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   key; committed only when every conflicted file of the merge resolves and
   passes `git_resolve`'s checks, except the outside-the-regions comparison: a
   `union-json` file may be written again as `json.dumps` writes it, and its
-  own check is the merged document, PROTOCOL.md §5.13), `delivery_journal.py`
+  own check is the merged document, PROTOCOL.md §5.13; when no rule applies,
+  the resolution `git rerere` recorded for the same hunk, read as a claim:
+  every check of `git_resolve`, the outside-the-regions comparison included,
+  and no line of its own), `git_rerere.py` (records the resolutions the daemon
+  verified and committed, replays them through `git_auto_resolve`; La
+  Fabrique's merges run with `rerere.enabled=false`, so git never replays on
+  its own; no structured merge: Mergiraf is GPL-3.0, outside the licence
+  policy), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `sandbox.py`,
   `sandbox_image.py` (which image ran, by content ID), `sandbox_cache.py`

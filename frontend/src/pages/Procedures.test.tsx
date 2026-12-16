@@ -122,6 +122,35 @@ describe('Procedures', () => {
     expect(JSON.parse(String(create[1]!.body))).toEqual({ company_id: 4, role: 'QA', title: 'Run the tests', body: 'Always run them.' })
   })
 
+  it('shows a merge-conflict procedure with the conflict numbers and offers it when there is a DevOps agent', async () => {
+    const shares = (committed: number | null, attempts: number) => ({
+      sprints: 2, attempts, committed_share: committed, held_share: 0, reverted_share: null,
+    })
+    const resolver = {
+      ...BASE, id: 7, role: 'ConflictResolver', title: 'Keep both import lists', body: 'Merge imports.', status: 'retired',
+      version: 2, proposed_by: 'ScrumMaster', rationale: null, decided_by: 'autonomy',
+      baseline: { sprints: 2, tasks: 6, rework_per_task: 0.2, blocked_rate: 0 },
+      outcome: {
+        sprints: 2, tasks: 6, rework_per_task: 0.2, blocked_rate: 0, result: 'reverted', measured_by: 'conflict_metrics',
+        conflicts_before: shares(1, 2), conflicts_after: shares(0.5, 2),
+      },
+    }
+    stubApi({
+      'GET /v1/procedures': () => response(200, { procedures: [resolver] }),
+      'GET /v1/agents': () => response(200, { agents: [{ id: 1, role: 'DevOps' }] }),
+    })
+    renderAs('Manager')
+
+    const history = await screen.findByRole('region', { name: 'History' })
+    expect(history).toHaveTextContent('DevOps, merge conflicts')
+    expect(history).toHaveTextContent('Before: 2 DevOps conflict resolutions, 100% committed, 0% held, – reverted (2 sprints).')
+    expect(history).toHaveTextContent('After: 2, 50% committed, 0% held, – reverted (2 sprints).')
+    // Not the board's numbers: they cannot move with a resolver procedure.
+    expect(history).not.toHaveTextContent('rework requests per task')
+    const form = screen.getByRole('region', { name: 'Write a procedure' })
+    expect(await within(form).findByRole('option', { name: 'DevOps, merge conflicts' })).toHaveValue('ConflictResolver')
+  })
+
   it('offers a retry when loading fails', async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(response(403, { detail: 'Not a member of this company' }))
