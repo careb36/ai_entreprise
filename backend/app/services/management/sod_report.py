@@ -8,7 +8,8 @@ Computed from records, never claimed:
   specification or an architecture approved (``approved_by``), an integration's
   review approval (``integration_reviews``), a run or a sprint's integration
   merged into the base branch (``run_publications`` with ``how=local``, the
-  integration's ``local_merge``) — each beside who asked for the work
+  integration's ``local_merge``), a held conflict resolution a person
+  accepted (the note's ``accepted``, issue #781) — each beside who asked for the work
   (``services/loop/sod_requesters.py``). Each is ``separated``
   (requester and approver differ), ``exception`` (the same person, with the
   ``sod_exception_applied`` audit row of the single-person exception),
@@ -200,6 +201,7 @@ def _approvals(session: Session, company_id: int) -> list[dict[str, Any]]:
     for row in session.exec(
         select(SprintIntegration).where(SprintIntegration.company_id == company_id)
     ).all():
+        out.extend(_accepted_resolutions(session, row))
         merged = (row.details or {}).get("local_merge")
         if not isinstance(merged, dict):
             continue
@@ -245,6 +247,35 @@ def _approvals(session: Session, company_id: int) -> list[dict[str, Any]]:
                 sod_requesters.of_sprint(session, sprint),
                 review.created_at,
                 label,
+            )
+        )
+    return out
+
+
+def _accepted_resolutions(session: Session, row: SprintIntegration) -> list[tuple]:
+    """A held conflict resolution a person accepted and the daemon committed (#781)."""
+    out = []
+    for index, note in enumerate((row.details or {}).get("resolutions") or []):
+        accepted = note.get("accepted") if isinstance(note, dict) else None
+        if not isinstance(accepted, dict) or accepted.get("status") != "committed":
+            continue
+        approver = sod.person_of_user_id(session, accepted.get("by_user_id"))
+        if not approver.known():
+            approver = Person(label=str(accepted.get("by") or ""))
+        sprint = session.get(Sprint, row.sprint_id)
+        at = accepted.get("at")
+        out.append(
+            (
+                sod.ACCEPT_HELD,
+                "sprint_integration_resolution",
+                row.id,
+                approver,
+                sod_requesters.of_sprint(session, sprint),
+                datetime.fromisoformat(at) if isinstance(at, str) else row.created_at,
+                (
+                    f"Resolution {index + 1} of integration #{row.id} "
+                    f"({note.get('branch') or ''})"
+                ),
             )
         )
     return out

@@ -35,6 +35,11 @@ Two more observations (``git_resolve_checks``): outside the conflict regions
 the file is git's merge byte for byte, also for a whole-file ``content``; and
 no test either side holds is lost, unless a side deleted it.
 
+A person may accept a held resolution (``accept``: who, and the lines the
+daemon showed dropped, per file). The same request is checked again from the
+start and committed only when every check holds and the lines it drops are
+exactly those accepted; the commit names the person (``Fabrique-Accepted-By``).
+
 A committed resolution is recorded with ``git rerere`` (``git_rerere``), so
 the same conflict met again (the next integration, a task brought up to date
 by merge) is replayed by ``git_auto_resolve`` and checked again there.
@@ -56,7 +61,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional
 
 import git_rerere
-from git_resolve_checks import match_drops, missing_tests, outside_regions, valid_drops
+from git_resolve_checks import (acceptance_differs, match_drops, missing_tests, outside_regions, valid_acceptance,
+                                valid_drops)
 from git_workspace import COMMITTER, WORKTREES_DIR, GitError, _out, admin_dir, run_git, valid_branch
 
 _SPRINT_BRANCH = re.compile(r"^fabrique/sprint-\d{1,12}$")
@@ -270,8 +276,12 @@ def _abort(worktree: Path) -> None:
     run_git(["merge", "--abort"], worktree, check=False)
 
 
-def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: str) -> Dict[str, Any]:
-    """Merge *ref* into *branch* with *files* as the resolution; commit only when every check holds."""
+def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: str,
+            accept: Any = None) -> Dict[str, Any]:
+    """Merge *ref* into *branch* with *files* as the resolution; commit only when every check holds.
+
+    With *accept* (a person's acceptance of a held resolution), the lines it
+    drops must be exactly the accepted ones, and then it is committed."""
     worktree = _worktree(workspace_root, branch)
     if not valid_branch(ref):
         raise GitError(f"not a branch name: {ref!r}")
@@ -328,7 +338,18 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
         _abort(worktree)
         report["ok"] = False
         return report
-    if any(f["held"] for f in report["files"]):
+    accepted = valid_acceptance(accept) if accept is not None else None
+    if accept is not None:
+        differs = acceptance_differs(report["files"], accepted["dropped"]) if accepted else []
+        if accepted is None or differs:
+            _abort(worktree)
+            report["ok"], report["held"] = False, any(f["held"] for f in report["files"])
+            report["problems"].append(
+                "the acceptance is malformed" if accepted is None
+                else f"the lines it drops now differ from those {accepted['by']} accepted: {', '.join(differs)}")
+            return report
+        report["accepted_by"] = accepted["by"]
+    elif any(f["held"] for f in report["files"]):
         # Every check held, but the resolution drops lines it named: a person decides.
         _abort(worktree)
         report["ok"], report["held"] = False, True
@@ -336,14 +357,20 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
     for path, content in proposed.items():
         write_exact(worktree / path, content)
     run_git(["add", "--", *sorted(proposed)], worktree)
-    git_rerere.record(worktree)
+    if accepted is None:
+        # A resolution that drops lines is a person's decision, never replayed on its own.
+        git_rerere.record(worktree)
+        verified, trailer = "both sides kept", ""
+    else:
+        verified = f"only the lines {accepted['by']} accepted dropped"
+        trailer = f"\nFabrique-Accepted-By: {accepted['by']}"
     run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
          "commit", "--no-verify", "-m",
          f"Merge {ref} into {branch}\n\nConflicts resolved by {resolver or 'a resolver'}; "
-         "verified by La Fabrique (markers, parse, both sides kept, "
+         f"verified by La Fabrique (markers, parse, {verified}, "
          "the rest as git merged it, no test lost).\n\nFabrique-Resolution: "
-         f"{', '.join(sorted(proposed))}"],
+         f"{', '.join(sorted(proposed))}{trailer}"],
         worktree,
     )
     report["commit"] = _out(["rev-parse", "HEAD"], worktree)
@@ -359,7 +386,8 @@ async def handle_resolve(nc, msg, reply, request_body) -> None:
         body = {"error": {"status": 400, "message": "workspace_root, branch, merge and files are required."}}
     else:
         try:
-            body = await asyncio.to_thread(resolve, root, branch, ref, files, str(data.get("resolver") or ""))
+            body = await asyncio.to_thread(resolve, root, branch, ref, files, str(data.get("resolver") or ""),
+                                           data.get("accept"))
         except GitError as e:
             body = {"error": {"status": 409, "message": str(e)}}
     await reply(nc, msg, body)

@@ -80,6 +80,47 @@
         },
         "resolver": {
           "type": "string"
+        },
+        "accept": {
+          "type": "object",
+          "description": "A person's acceptance of a held resolution (issue #781): who, and per file the lines the daemon showed dropped. Checked again from the start; committed only when the lines it drops now are exactly these. An older daemon ignores it and holds the resolution again.",
+          "properties": {
+            "by": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "dropped": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "maxItems": 200,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "side": {
+                      "enum": [
+                        "ours",
+                        "theirs"
+                      ]
+                    },
+                    "line": {
+                      "type": "string",
+                      "maxLength": 2000
+                    }
+                  },
+                  "required": [
+                    "side",
+                    "line"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "by",
+            "dropped"
+          ]
         }
       },
       "required": [
@@ -179,6 +220,10 @@
         "held": {
           "type": "boolean",
           "description": "Every check held but the resolution drops lines it named: nothing committed, a person decides."
+        },
+        "accepted_by": {
+          "type": "string",
+          "description": "The person whose acceptance let the held resolution be committed."
         }
       },
       "required": [

@@ -229,7 +229,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.git.commit` | request | `git_commit.py` | `workspace_root`, `branch` (a `fabrique/task-<id>` branch), `paths`, `message`? | `branch`, `worktree`, `parent`, `commit` (`null`: nothing changed), `files` (per path `committed`, `unchanged`, `rejected`): the platform's autofix of a delivery, committed apart (issue #782) |
 | `workspace.git.tag` | request | `git_audit_tag.py` | `workspace_root`, `tag` (`fabrique/audit/<seq>`), `statement` (the anchor statement, §5.14) | `ok`, `outcome` (`created`, `existing`, `conflict`, `behind`, `not_configured`, `signing_failed`), `tag`, `reason`?; with the tag: `object_id`, `object_format`, `target`, `raw_b64` (the tag object's bytes): the audit chain's head signed with the person's own key, never moved or pushed (issue #830) |
 | `workspace.git.overlap` | request | `git_overlap.py` | `workspace_root`, `branch` (a `fabrique/task-<id>` branch), `others` (other task branches, at most 50) | `branch`, `commit`, `git_version`, `unverifiable`? (git older than 2.38: nothing checked), `results` (per other branch `state`: `clean`, `conflict`, `missing`, `unverifiable` or `error`; `commit`, `files` conflicted, `shared` changed on both sides since `merge_base`, `reason`): `git merge-tree --write-tree`, no worktree touched (issue #781) |
-| `workspace.git.resolve` | request | `git_resolve.py` | `workspace_root`, `branch` (a `fabrique/sprint-<id>` branch), `merge` (the task branch), `files` (`path` and either `content`, the file whole, or `regions`, the text of each conflict region in order; `drops`?, the lines it names as dropped with a reason), `resolver`? | `ok`, `commit` (`null` unless every check held), `held` (every check held but named drops: a person decides), `parent`, `source`, `conflicted`, `files` (per file `ok`, `problems`, `lost` per side, `outside_unchanged`, `tests`, `dropped`, `named_not_lost`), `problems`: the resolution committed all or nothing (issue #781) |
+| `workspace.git.resolve` | request | `git_resolve.py` | `workspace_root`, `branch` (a `fabrique/sprint-<id>` branch), `merge` (the task branch), `files` (`path` and either `content`, the file whole, or `regions`, the text of each conflict region in order; `drops`?, the lines it names as dropped with a reason), `resolver`?, `accept`? (§5.13) | `ok`, `commit` (`null` unless every check held), `held` (every check held but named drops: a person decides), `accepted_by`?, `parent`, `source`, `conflicted`, `files` (per file `ok`, `problems`, `lost` per side, `outside_unchanged`, `tests`, `dropped`, `named_not_lost`), `problems`: the resolution committed all or nothing (issue #781) |
 | `workspace.self_host.checkout` | request | `self_host_checkout.py` | `name` (§5.9) | `ok`, `path`, `created`, `refreshed`, `previous_head`, `head`, `source_head`, `files` |
 | `workspace.self_host.git` | request | `self_host_git.py` | `view` (`branches`, `land_preview` with `branch`, `origin`, `push_preview`, `fix_commit` with `issue`; §5.11) | `ok`, `view` and its fields |
 | `workspace.self_host.land` | request | `self_host_git.py` | `branch`, `expected_head`, `land_owner`? (§5.11) | `ok`, `exit_code`, `outcome`, `landed`, `main_before`, `main_after`, `record`, `output_tail` |
@@ -237,7 +237,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.git.reviews` | request | `platform_reviews.py` | `workspace_root`, `url`, `provider`, `forge_policy`? (§5.3) | `ok`, `url`, `comments`, `truncated` |
 | `workspace.git.read_at` | request | `git_read_at.py` | `workspace_root`, `base`?, `commit`?, `paths`?, `folders`?, `list`?, `worktree`? | `ok`, `commit`, `worktree`?, `base`, `files` (per path `status` and `content_b64`), `folders` (every file under each, sorted), `tree`?, `sandbox_required` (§5.5) |
 | `workspace.app.check` | request | `app_run.py`, `browser_probe.py`, `security_probe.py`, `run_logs.py` | `workspace_root`, `start_command`, `port`, `probe_path`?, `e2e_command`?, `sandbox`?, `browser_probe`?, `security_probe`?, `full_log`? | `listening`, probes, the e2e run, `browser_probe`?, `security_probe`?, `full_log`?, or `error` |
-| `workspace.git.integrate` | request | `sprint_integration.py`, `git_auto_resolve.py` | `workspace_root`, `branch`, `merge`, `depends_on`? (§5.13), `ancestry`? (§5.13), `forge_policy`? (§5.3) | `ok`, the integration branch and its merges, `conflict` (the first) and `conflicts`, `skipped`, `resolved`, `changed_files`, `ancestry` (§5.13), `forge_policy`, `remote_contacted` |
+| `workspace.git.integrate` | request | `sprint_integration.py`, `git_auto_resolve.py` | `workspace_root`, `branch`, `merge`, `depends_on`? (§5.13), `ancestry`? (§5.13), `baseline`? (§5.13), `forge_policy`? (§5.3) | `ok`, the integration branch and its merges, `conflict` (the first) and `conflicts`, `skipped`, `resolved`, `changed_files`, `ancestry` (§5.13), `base_commit` and `base_worktree` (§5.13), `forge_policy`, `remote_contacted` |
 | `workspace.deliver` | JetStream, consumed | `daemon.py` | — | A delivery queued while the daemon was offline: `job_id`, `workspace_root`, `files`, `git`? |
 | `workspace.delivered` | JetStream, published | `daemon.py` | — | The `workspace.generate` reply with `job_id`, `company_id`, `sprint_id`, `item_id`, `host` |
 | `glassroom.*` | published | `daemon.py` | — | A status line on `glassroom.<sprint_id>` |
@@ -850,6 +850,24 @@ that is in none of base, ours and theirs. La Fabrique's merges run with
 `rerere.enabled=false`. A daemon from before this ignores `depends_on`, stops at the
 first conflict and sends neither list; the backend reads `conflict` alone
 then.
+
+With `baseline: true`, a reply whose merges were all made also carries
+`base_commit`, the base the sprint is compared with (the commit
+`changed_files` is listed against), and `base_worktree`, a detached worktree
+at it, of this attempt only, kept and pruned like `test_worktree`. The
+backend runs the same type check and lint there, so an error in a file the
+sprint did not change fails the merged tree only when the base did not have
+it (point 4). A daemon from before this ignores the field and sends neither;
+the backend then only notes such errors.
+
+`workspace.git.resolve` may carry `accept`, a person's acceptance of a
+resolution the daemon held: `by` and, per file, the lines the reply showed
+`dropped` (`side`, `line`). The request is checked again from the start and
+committed only when every check holds and the lines it drops are exactly
+those, per file; the commit carries `Fabrique-Accepted-By:` and the reply
+`accepted_by`. Otherwise nothing is written and `problems` says why. Such a
+merge is not recorded for `git rerere`. A daemon from before this ignores
+the field and holds the resolution again.
 
 The reply also carries `changed_files`, the files the sprint branch changed
 against its base (`git diff --name-only`, at most 5000, with

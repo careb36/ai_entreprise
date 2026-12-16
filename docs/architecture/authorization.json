@@ -1161,6 +1161,9 @@
     "POST /v1/sprints/{sprint_id}/integration/merge": {
       "access": "Manager"
     },
+    "POST /v1/sprints/{sprint_id}/integration/{integration_id}/resolutions/{index}/accept": {
+      "access": "Manager"
+    },
     "POST /v1/sprints/{sprint_id}/integration/publish": {
       "access": "Manager"
     },

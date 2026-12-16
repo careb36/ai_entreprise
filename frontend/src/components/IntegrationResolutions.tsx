@@ -10,12 +10,17 @@
  * type check and the lint: each the daemon's exit status, never the agent's
  * word): the integration's own, or, after a committed resolution, those of the
  * integration that followed it. A failed one holds the merge for a person.
+ * A `needs_person` attempt shows the claim and the observations side by side,
+ * and a Manager may accept it there (`ResolutionAccept`); the acceptance and
+ * what the daemon observed then are shown apart from DevOps's attempt.
  */
 import { useTranslation } from 'react-i18next'
 import { Ban, CheckCircle2, CircleAlert, FileWarning, ShieldCheck, UserCheck, XCircle } from 'lucide-react'
 import type {
-  ConflictResolution, IntegrationHistoryEntry, MergedTreeCheck, ResolutionClaim, ResolutionFileCheck,
+  ConflictResolution, IntegrationHistoryEntry, MergedTreeCheck, ResolutionAcceptance, ResolutionClaim,
+  ResolutionFileCheck, ResolutionObserved,
 } from '../services/integration'
+import { ResolutionAccept } from './ResolutionAccept'
 import { StatusBadge, type StatusLook, statusLook } from './ui'
 
 const LOOKS: Record<string, StatusLook> = {
@@ -78,10 +83,10 @@ function checksFor(history: IntegrationHistoryEntry[], row: IntegrationHistoryEn
 }
 
 /** The resolver's proposal: a claim, written to the branch only if the daemon committed it. */
-function Claim({ claim }: { claim: ResolutionClaim }) {
+function Claim({ claim, open = false }: { claim: ResolutionClaim; open?: boolean }) {
   const { t } = useTranslation()
   return (
-    <details className="rounded border border-surface-700 px-2 py-1">
+    <details className="rounded border border-surface-700 px-2 py-1" open={open}>
       <summary className="cursor-pointer text-fg">{t('conflictResolution.claimTitle')}</summary>
       <div className="mt-1 space-y-1.5">
         {claim.files.map(file => file.regions.map((text, i) => (
@@ -134,10 +139,79 @@ function Measured({ check }: { check: ResolutionFileCheck }) {
   )
 }
 
-function Attempt({ attempt }: { attempt: ConflictResolution }) {
+/** What the daemon observed of a resolution: its checks per file and the commit, never a claim. */
+function Observed({ observed }: { observed: ResolutionObserved }) {
+  const { t } = useTranslation()
+  return (
+    <div className="space-y-1">
+      <p className="flex items-center gap-1.5 text-fg-muted">
+        <ShieldCheck size={12} aria-hidden="true" className="shrink-0" />
+        {t('conflictResolution.observedTitle')}
+        {observed.commit && (
+          <> · {t('conflictResolution.commit')} <code className="font-mono text-fg">{observed.commit.slice(0, 7)}</code></>
+        )}
+      </p>
+      {observed.held && <p className="text-warning">{t('conflictResolution.held')}</p>}
+      {observed.problems.length > 0 && (
+        <ul className="list-disc pl-5 text-danger" aria-label={t('conflictResolution.problems')}>
+          {observed.problems.map((p, i) => <li key={i}>{p}</li>)}
+        </ul>
+      )}
+      {observed.file_checks.length > 0 && (
+        <ul className="space-y-0.5" aria-label={t('conflictResolution.fileChecks')}>
+          {observed.file_checks.map((check, i) => (
+            <li key={`${check.path}-${i}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                {check.ok
+                  ? <CheckCircle2 size={12} aria-hidden="true" className="text-success" />
+                  : <XCircle size={12} aria-hidden="true" className="text-danger" />}
+                <code className="font-mono text-fg">{check.path}</code>
+                <span className="text-fg-muted">
+                  {check.ok ? t('conflictResolution.checkPassed') : t('conflictResolution.checkFailed')}
+                </span>
+                {(check.problems?.length ?? 0) > 0 && (
+                  <span className="text-danger">{check.problems?.join('; ')}</span>
+                )}
+              </div>
+              <Measured check={check} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+const ACCEPT_LOOKS: Record<string, StatusLook> = {
+  committed: { icon: CheckCircle2, tone: 'success' },
+  not_committed: { icon: XCircle, tone: 'danger' },
+}
+
+/** A person's acceptance of a held attempt: who and when (records), and what the daemon observed then. */
+function Acceptance({ accepted }: { accepted: ResolutionAcceptance }) {
+  const { t } = useTranslation()
+  const look = statusLook(ACCEPT_LOOKS, accepted.status)
+  return (
+    <div className="space-y-1 rounded border border-surface-700 px-2 py-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge icon={look.icon} tone={look.tone}
+          label={t(`conflictResolution.acceptance.${accepted.status}`, { defaultValue: accepted.status })} />
+        <span className="text-fg-muted">
+          {t('conflictResolution.acceptedBy', { name: accepted.by, sod: t(`conflictResolution.sod.${accepted.sod}`, { defaultValue: accepted.sod }) })}
+        </span>
+      </div>
+      <Observed observed={accepted.observed} />
+    </div>
+  )
+}
+
+interface AcceptTarget { sprintId: number; integrationId: number; index: number }
+
+function Attempt({ attempt, accept }: { attempt: ConflictResolution; accept: AcceptTarget | null }) {
   const { t } = useTranslation()
   const look = statusLook(LOOKS, attempt.status)
   const observed = attempt.observed
+  const needsPerson = attempt.status === 'needs_person'
   return (
     <li className="space-y-1.5 px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -157,53 +231,33 @@ function Attempt({ attempt }: { attempt: ConflictResolution }) {
           <span className="font-medium text-fg">{t('conflictResolution.reason')}</span> {attempt.reason}
         </p>
       )}
-      {attempt.claim && <Claim claim={attempt.claim} />}
-      {observed ? (
-        <div className="space-y-1">
-          <p className="flex items-center gap-1.5 text-fg-muted">
-            <ShieldCheck size={12} aria-hidden="true" className="shrink-0" />
-            {t('conflictResolution.observedTitle')}
-            {observed.commit && (
-              <> · {t('conflictResolution.commit')} <code className="font-mono text-fg">{observed.commit.slice(0, 7)}</code></>
-            )}
-          </p>
-          {observed.held && <p className="text-warning">{t('conflictResolution.held')}</p>}
-          {observed.problems.length > 0 && (
-            <ul className="list-disc pl-5 text-danger" aria-label={t('conflictResolution.problems')}>
-              {observed.problems.map((p, i) => <li key={i}>{p}</li>)}
-            </ul>
-          )}
-          {observed.file_checks.length > 0 && (
-            <ul className="space-y-0.5" aria-label={t('conflictResolution.fileChecks')}>
-              {observed.file_checks.map((check, i) => (
-                <li key={`${check.path}-${i}`}>
-                <div className="flex flex-wrap items-center gap-2">
-                  {check.ok
-                    ? <CheckCircle2 size={12} aria-hidden="true" className="text-success" />
-                    : <XCircle size={12} aria-hidden="true" className="text-danger" />}
-                  <code className="font-mono text-fg">{check.path}</code>
-                  <span className="text-fg-muted">
-                    {check.ok ? t('conflictResolution.checkPassed') : t('conflictResolution.checkFailed')}
-                  </span>
-                  {(check.problems?.length ?? 0) > 0 && (
-                    <span className="text-danger">{check.problems?.join('; ')}</span>
-                  )}
-                </div>
-                <Measured check={check} />
-                </li>
-              ))}
-            </ul>
-          )}
+      {needsPerson && attempt.claim && observed ? (
+        <div className="grid gap-2 md:grid-cols-2">
+          <Claim claim={attempt.claim} open />
+          <Observed observed={observed} />
         </div>
       ) : (
-        <p className="text-meta">{t('conflictResolution.notChecked')}</p>
+        <>
+          {attempt.claim && <Claim claim={attempt.claim} />}
+          {observed ? <Observed observed={observed} /> : <p className="text-meta">{t('conflictResolution.notChecked')}</p>}
+        </>
       )}
+      {attempt.accepted && <Acceptance accepted={attempt.accepted} />}
+      {accept && <ResolutionAccept {...accept} />}
     </li>
   )
 }
 
+/** Whether a Manager may accept *attempt* now: held, on the latest integration, which still waits on its conflict. */
+function acceptable(all: IntegrationHistoryEntry[], row: IntegrationHistoryEntry, attempt: ConflictResolution): boolean {
+  return all[0] === row && row.status === 'conflict' && attempt.status === 'needs_person'
+    && attempt.accepted?.status !== 'committed' && Boolean(attempt.claim) && !attempt.claim?.truncated
+}
+
 /** The attempts recorded across the plan's integrations; nothing when there is none. */
-export function IntegrationResolutions({ history }: { history: IntegrationHistoryEntry[] | undefined }) {
+export function IntegrationResolutions({ history, sprintId, canAccept = false }: {
+  history: IntegrationHistoryEntry[] | undefined; sprintId?: number; canAccept?: boolean
+}) {
   const { t } = useTranslation()
   const all = history ?? []
   const rows = all.filter(row => (row.resolutions?.length ?? 0) > 0)
@@ -223,7 +277,10 @@ export function IntegrationResolutions({ history }: { history: IntegrationHistor
             })}
           </p>
           <ol className="data-list">
-            {[...(row.resolutions ?? [])].reverse().map((attempt, i) => <Attempt key={i} attempt={attempt} />)}
+            {(row.resolutions ?? []).map((attempt, index) => ({ attempt, index })).reverse().map(({ attempt, index }) => (
+              <Attempt key={index} attempt={attempt}
+                accept={canAccept && sprintId !== undefined && acceptable(all, row, attempt) ? { sprintId, integrationId: row.id, index } : null} />
+            ))}
           </ol>
           {checked !== null && <MergedChecks entry={checked} />}
         </div>
