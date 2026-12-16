@@ -210,6 +210,7 @@ async def create_integration_review(
             author_user_id=author_id,
             actor=sod.actor_of(session, user),
             protected_paths_ack=payload.protected_paths_ack,
+            emergency_reason=payload.emergency_reason,
         )
     except _FAILURES as exc:
         session.rollback()

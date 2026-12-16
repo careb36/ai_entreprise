@@ -2830,7 +2830,8 @@
       "noChanges": "No changes to save",
       "lastSaved": "Last saved {{when}} by {{who}}",
       "reconfirm": "Suspended after overrides: {{rules}}. Saving the policy puts them back in force."
-    }
+    },
+    "briefEmergencies": "Emergency changes: {{declared}} declared in this window, {{open}} waiting for another person's approval ({{used}} of {{cap}} in {{days}} days)."
   },
   "sprintAdmin": {
     "edit": "Edit",
@@ -4373,7 +4374,10 @@
       },
       "interval": "Access review every (days)",
       "inactive": "Flag accounts inactive after (days)",
-      "save": "Save"
+      "save": "Save",
+      "emergencyCap": "Emergency changes per 30 days (0 turns them off)",
+      "emergencyHours": "Hours to approve an emergency change after the fact",
+      "emergencyHint": "An emergency change lets a release or a held delivery through while the rule refuses it; another person approves it within the hours above, or it is reported as a violation."
     },
     "solo": {
       "title": "Single-person exception",
@@ -4431,7 +4435,8 @@
         "exception": "Audited exception",
         "violation": "Violation",
         "unattributed": "Unattributed",
-        "not_a_person": "By an agent"
+        "not_a_person": "By an agent",
+        "emergency": "Emergency change"
       },
       "violations": "Violations and exceptions",
       "noViolations": "Every approval was made by someone other than who asked for the work.",
@@ -4466,7 +4471,8 @@
       "approve_specification": "Approve a specification",
       "approve_architecture": "Approve an architecture",
       "approve_run": "Approve a run",
-      "release": "Release"
+      "release": "Release",
+      "approve_emergency_change": "Approve an emergency change"
     },
     "accounts": {
       "title": "Service accounts",
@@ -4494,6 +4500,43 @@
       },
       "proxyPresent": "LLM proxy internal token: set",
       "proxyMissing": "LLM proxy internal token: not set"
+    },
+    "emergencies": {
+      "title": "Emergency changes",
+      "intro": "Releases and held deliveries let through while segregation of duties refused them (COBIT 2019 BAI06.02, an ITIL emergency change). Each needs another person's approval before its deadline; an overdue one, or one approved late, is a violation.",
+      "counts": "{{used}} of {{cap}} used in the last {{days}} days · {{pending}} pending · {{overdue}} overdue · {{hours}} hours to approve each one",
+      "none": "No emergency change has been declared.",
+      "state": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "overdue": "Overdue"
+      },
+      "late": "late",
+      "declared": "Declared by {{by}} on {{when}}",
+      "deadline": "approve by {{when}}",
+      "reason": "Reason (as typed):",
+      "approved": "Approved by {{by}} on {{when}}",
+      "note": "Note (optional)",
+      "approve": "Approve after the fact",
+      "approveFor": "Approve the emergency change on {{subject}}",
+      "approveHint": "Only a person who neither asked for the work nor declared the emergency may approve it; the backend checks it.",
+      "openTitle_one": "{{count}} emergency change waiting for another person",
+      "openTitle_other": "{{count}} emergency changes waiting for another person",
+      "openBy": "declared by {{by}}",
+      "subject": {
+        "task": "Task #{{id}}",
+        "agent_run": "Run #{{id}}",
+        "sprint_integration": "Integration #{{id}}",
+        "sprint_integration_review": "Integration #{{id}}"
+      },
+      "inboxTitle": "Emergency changes waiting for another person's approval",
+      "inboxHint": "Each went through while segregation of duties refused it. Approve it if you neither asked for the work nor declared it."
+    },
+    "reminder": {
+      "title": "Access review",
+      "due": "The access review is due ({{due}}). Confirm or remove each account under Duties and access.",
+      "missed": "The access review due on {{due}} was missed. Complete it now; it will be recorded as late.",
+      "open": "Open Duties and access"
     }
   },
   "apiTokens": {
@@ -6057,5 +6100,11 @@
     "holdCheck": "When the review approves, a person must accept, as the review stage's hold check says:",
     "holdRecorded": "Why a person must accept, as recorded:",
     "holdUnavailable": "The hold check could not be read, so whether a person must accept is unknown."
+  },
+  "emergency": {
+    "toggle": "Approve as an emergency change",
+    "reasonLabel": "Why it cannot wait for another person (10 to 500 characters)",
+    "hint": "Used only if segregation of duties would refuse you. It is recorded with your reason, listed in the brief and in the company's chat, counts against the company's cap, and another Manager approves it after the fact before its deadline.",
+    "tooShort": "Say why in at least {{min}} characters."
   }
 }

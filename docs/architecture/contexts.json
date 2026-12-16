@@ -17,6 +17,7 @@
         "contracts"
       ],
       "public": [
+        "access_review",
         "acknowledgements",
         "agent_service",
         "audit_anchors",
@@ -24,6 +25,7 @@
         "company_standards_proposals",
         "company_standards_setting",
         "egress",
+        "emergency_changes",
         "engram_processor",
         "forge_policy_setting",
         "glassroom",
@@ -1596,6 +1598,12 @@
         "platform"
       ],
       "test_sod.py": [
+        "management"
+      ],
+      "test_sod_emergency.py": [
+        "management"
+      ],
+      "test_sod_emergency_reads.py": [
         "management"
       ],
       "test_sod_policy.py": [

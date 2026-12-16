@@ -37,6 +37,27 @@ describe('the review panel', () => {
     expect(submit).toHaveBeenCalledWith({ event: 'request_changes', body: 'Add the tests.' }, expect.anything())
   })
 
+  it('sends an approval as an emergency change only with a reason long enough (issue #831)', () => {
+    setup()
+    fireEvent.click(screen.getByRole('radio', { name: i18n.t('review.event.approve') }))
+    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('emergency.toggle') }))
+    const send = screen.getByRole('button', { name: i18n.t('review.panel.submit') })
+    expect(send).toBeDisabled()
+    expect(screen.getByText(i18n.t('emergency.tooShort', { min: 10 }))).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(i18n.t('emergency.reasonLabel')), { target: { value: '  Checkout is down for everyone.  ' } })
+    fireEvent.click(send)
+
+    expect(submit).toHaveBeenCalledWith(
+      { event: 'approve', body: '', emergencyReason: 'Checkout is down for everyone.' }, expect.anything(),
+    )
+  })
+
+  it('offers the emergency only with an approval', () => {
+    setup()
+    expect(screen.queryByRole('checkbox', { name: i18n.t('emergency.toggle') })).not.toBeInTheDocument()
+  })
+
   it('says why the backend refused a review', () => {
     setup({ mutation: { isError: true, error: new ApiError(409, 'QA decides this task.', 'QA decides this task.') } })
     expect(screen.getByRole('alert')).toHaveTextContent('QA decides this task.')

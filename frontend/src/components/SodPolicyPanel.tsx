@@ -39,13 +39,22 @@ function PolicyForm({ policy, change }: { policy: SodPolicy; change: Change }) {
   const [mode, setMode] = useState<SodMode>(policy.mode)
   const [reviewInterval, setReviewInterval] = useState(policy.review_interval_days)
   const [inactive, setInactive] = useState(policy.inactive_days)
+  // The backend's defaults (issue #831) when an older backend leaves them out.
+  const [emergencyCap, setEmergencyCap] = useState(policy.emergency_cap ?? 3)
+  const [emergencyHours, setEmergencyHours] = useState(policy.emergency_deadline_hours ?? 72)
 
   return (
     <form
       className="space-y-3"
       onSubmit={e => {
         e.preventDefault()
-        change.mutate({ kind: 'update', data: { mode, review_interval_days: reviewInterval, inactive_days: inactive } })
+        change.mutate({
+          kind: 'update',
+          data: {
+            mode, review_interval_days: reviewInterval, inactive_days: inactive,
+            emergency_cap: emergencyCap, emergency_deadline_hours: emergencyHours,
+          },
+        })
       }}
     >
       <label className="block">
@@ -66,7 +75,19 @@ function PolicyForm({ policy, change }: { policy: SodPolicy; change: Change }) {
           <input type="number" className="input w-full" min={7} max={730} value={inactive}
             onChange={e => setInactive(Number(e.target.value))} />
         </label>
+        {/* Emergency changes (issue #831): how many in 30 days, and how long another person has to approve one. */}
+        <label className="block">
+          <span className="input-label">{t('duties.policy.emergencyCap')}</span>
+          <input type="number" className="input w-full" min={0} max={10} value={emergencyCap}
+            onChange={e => setEmergencyCap(Number(e.target.value))} />
+        </label>
+        <label className="block">
+          <span className="input-label">{t('duties.policy.emergencyHours')}</span>
+          <input type="number" className="input w-full" min={4} max={168} value={emergencyHours}
+            onChange={e => setEmergencyHours(Number(e.target.value))} />
+        </label>
       </div>
+      <p className="text-xs text-fg-muted">{t('duties.policy.emergencyHint')}</p>
       <button type="submit" className="btn-primary btn-sm" disabled={change.isPending}>{t('duties.policy.save')}</button>
     </form>
   )

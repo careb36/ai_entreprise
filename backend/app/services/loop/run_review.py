@@ -20,7 +20,11 @@ approval, and the verdict on the run stays the Verifier's.
 An approval is held to segregation of duties first (issue #543,
 ``services/platform/sod.py``): the person who started the task's sprint does
 not accept its held delivery, from the web or a chat button alike; the
-refusal is audited and the review is not recorded.
+refusal is audited and the review is not recorded. From the web, an approval
+of a held delivery may carry an emergency reason (issue #831,
+``services/platform/emergency_changes.py``): where the rule refuses, the
+acceptance goes through as an emergency change another person approves
+after the fact. A chat button carries no reason, so it never declares one.
 """
 
 from __future__ import annotations
@@ -252,11 +256,13 @@ def _segregate(
     author_user_id: int | None,
     actor: sod.Person | None,
     via: str | None,
+    emergency_reason: str | None = None,
 ) -> str | None:
     """Hold an approval to segregation of duties; the outcome, or raise 403.
 
     A task's approval is checked only when it would accept a held delivery;
-    otherwise the review loop's own 409 answers, as before.
+    otherwise the review loop's own 409 answers, as before. Only a held
+    delivery may go through as an emergency change, never another run.
     """
     item = task_of(session, run)
     if item is not None and not (
@@ -279,6 +285,7 @@ def _segregate(
             },
             actor,
             sod_requesters.of_run(session, run),
+            emergency_reason=emergency_reason if item is not None else None,
         )
     except sod.SodRefused as refused:
         raise ReviewRefused(refused.status, refused.detail) from refused
@@ -316,6 +323,7 @@ def submit_review(
     author_user_id: int | None,
     via: str | None = None,
     actor: sod.Person | None = None,
+    emergency_reason: str | None = None,
 ) -> RunReview:
     """Record a review, carry its open comments, and do what its decision asks.
 
@@ -323,6 +331,7 @@ def submit_review(
     ``teams``; ``routers/chat_interactions.py``); the audit row carries it.
     *actor* is who decides for segregation of duties (an API token stands for
     its creator, ``sod.actor_of``); by default the account *author_user_id*.
+    *emergency_reason* asks for an emergency change where the rule refuses.
     """
     comments = open_comments(session, run)
     if event == "request_changes" and not body and not comments:
@@ -331,7 +340,9 @@ def submit_review(
         )
     sod_outcome = None
     if event == "approve":
-        sod_outcome = _segregate(session, run, author_user_id, actor, via)
+        sod_outcome = _segregate(
+            session, run, author_user_id, actor, via, emergency_reason
+        )
     review = RunReview(
         company_id=run.company_id,
         agent_run_id=run.id,
