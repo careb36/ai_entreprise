@@ -31,6 +31,7 @@ from __future__ import annotations
 from typing import Any
 
 from services.planning.project_docs import (
+    audit_anchor_extract,
     audit_refs,
     collect_access,
     collect_audit,
@@ -405,6 +406,9 @@ def trail(snapshot: dict[str, Any]) -> dict[str, Any]:
             )
     else:
         body.append(tr("audit.trail.no_segment"))
+    # Coverage of the rows shown, every anchor and its export (issue #872).
+    anchors, data = audit_anchor_extract.section(snapshot, cited, tr, lang)
+    body += ["", *anchors]
     return build(
         "audit_trail",
         audit_refs.framework(tr, "10.2, 10.3, 10.5"),
@@ -413,4 +417,5 @@ def trail(snapshot: dict[str, Any]) -> dict[str, Any]:
         snapshot,
         TRAIL_INPUTS,
         missing,
+        data=data,
     )

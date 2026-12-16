@@ -43,6 +43,8 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import audit_chain
+from cryptography.hazmat.primitives import hashes
 from models import AuditAnchor, AuditAnchorSettings, AuditLog
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
@@ -179,14 +181,22 @@ def signed_by(
 
 
 def existing(
-    session: Session, company_id: int, kind: str, seq: int
+    session: Session,
+    company_id: int,
+    kind: str,
+    seq: int,
+    key_fingerprint: str | None = None,
 ) -> AuditAnchor | None:
-    return session.exec(
+    """The anchor of *kind* at *seq* (by that authority, when *key_fingerprint* is given)."""
+    query = (
         select(AuditAnchor)
         .where(AuditAnchor.company_id == company_id)
         .where(AuditAnchor.kind == kind)
         .where(AuditAnchor.chain_seq == seq)
-    ).first()
+    )
+    if key_fingerprint is not None:
+        query = query.where(AuditAnchor.key_fingerprint == key_fingerprint)
+    return session.exec(query).first()
 
 
 def create(
@@ -208,7 +218,12 @@ def create(
     if kind not in KINDS:
         raise InvalidAnchor(f"kind: unknown {kind}")
     seq, chain_hash = at
-    if kind != "customer_key" and existing(session, company_id, kind, seq) is not None:
+    # A TSA anchor is one per authority (its certificate's ``tsa:<sha256>``, #872).
+    authority = fields.get("key_fingerprint") if kind == "tsa" else None
+    if (
+        kind != "customer_key"
+        and existing(session, company_id, kind, seq, authority) is not None
+    ):
         return None
     anchor = AuditAnchor(
         company_id=company_id,
@@ -284,18 +299,10 @@ def record_customer_signature(
 def git_tag_request(
     session: Session, company_id: int, workspace_root: str
 ) -> tuple[tuple[int, str], datetime, dict[str, Any]] | None:
-    """The head to anchor with a git tag, its time and the daemon's request; None when there is none to take."""
-    at = head(session, company_id)
-    if at is None or existing(session, company_id, "git_tag", at[0]) is not None:
-        return None
-    anchored_at = as_utc(datetime.now(UTC))
-    data = statement(company_id, at[0], at[1], anchored_at)
-    request = {
-        "workspace_root": workspace_root,
-        "tag": audit_git_tag.tag_name(at[0]),
-        "statement": data.decode("utf-8"),
-    }
-    return at, anchored_at, request
+    """The head to anchor with a git tag, its time and the daemon's request (``audit_anchor_git``)."""
+    from services.platform import audit_anchor_git
+
+    return audit_anchor_git.request(session, company_id, workspace_root)
 
 
 def record_git_tag(
@@ -304,83 +311,16 @@ def record_git_tag(
     at: tuple[int, str],
     anchored_at: datetime,
     reply: dict[str, Any] | None,
-    *,
-    problem: str | None = None,
-    reason: str = "sprint_close",
+    **options: Any,
 ) -> AuditAnchor | None:
-    """Record what the daemon answered to ``workspace.git.tag``; the caller commits.
+    """Record what the daemon answered to ``workspace.git.tag`` (``audit_anchor_git.record``)."""
+    from services.platform import audit_anchor_git
 
-    The anchor is ``verified`` only once the tag's bytes, rebuilt here, are a
-    tag ``fabrique/audit/<seq>`` whose message is the statement and whose SSH
-    signature verifies with an active registered key, and the id git gave it
-    is the one recomputed from those bytes. Anything else is ``failed`` with
-    the reason (``not_configured``, a refusal, a daemon that did not answer, a
-    signature that does not verify), shown as undelivered: it covers nothing.
-    ``conflict`` and ``behind`` keep the tag the repository already holds, if
-    one came back, and ``check`` reports them as a mismatch: the repository
-    holds a signed head the chain does not have.
-    """
-    seq, chain_hash = at
-    fields: dict[str, Any] = {"status": "failed", "error": problem}
-    reply = reply if isinstance(reply, dict) else {}
-    if problem is None and (reply.get("ok") is not True or not reply.get("raw_b64")):
-        outcome = str(reply.get("outcome") or "no_answer")
-        fields["error"] = (
-            f"{outcome}: {reply.get('reason') or _NO_TAG.get(outcome, 'no tag came back')}"
-        )
-        if reply.get("raw_b64"):
-            fields["receipt"] = {
-                "outcome": outcome,
-                "raw_b64": str(reply["raw_b64"])[:24_000],
-            }
-    elif problem is None:
-        keys = keys_for(settings_for(session, company_id), active_only=True)
-        data = statement(company_id, seq, chain_hash, anchored_at)
-        object_format = str(reply.get("object_format") or "sha1")
-        try:
-            raw = base64.b64decode(str(reply["raw_b64"]), validate=True)
-            oid, fingerprint, tag = audit_git_tag.verify(
-                raw, object_format, seq, data, keys
-            )
-            if reply.get("object_id") != oid:
-                raise audit_git_tag.GitTagError(
-                    "tag_invalid: the daemon's object id is not the bytes' id"
-                )
-        except (audit_git_tag.GitTagError, ValueError, binascii.Error) as exc:
-            fields["error"] = _tag_problem(exc)
-        else:
-            fields = {
-                "status": "verified",
-                "error": None,
-                "external_ref": f"git-tag:{oid}",
-                "key_fingerprint": fingerprint,
-                "receipt": {
-                    "raw_b64": base64.b64encode(raw).decode(),
-                    "object_id": oid,
-                    "object_format": object_format,
-                    "tag": tag.name,
-                    "target": tag.target,
-                    "outcome": reply.get("outcome"),
-                },
-            }
-    if fields.get("error"):
-        fields["error"] = str(fields["error"])[:300]
-    return create(
-        session,
-        company_id,
-        "git_tag",
-        at,
-        reason=reason,
-        requested_by="workspace-daemon",
-        anchored_at=anchored_at,
-        **fields,
+    return audit_anchor_git.record(
+        session, company_id, at, anchored_at, reply, **options
     )
 
 
-_NO_TAG = {
-    "conflict": "the repository holds this tag with another statement",
-    "behind": "the repository holds a tag with a higher number",
-}
 # The daemon's refusals that say the repository holds a head the chain has not.
 _TAG_MISMATCHES = ("conflict:", "behind:")
 
@@ -401,8 +341,13 @@ def check(
     anchor: AuditAnchor,
     chain: dict[int, str],
     keys: dict[str, anchor_keys.PublicKey],
+    archived_through: int = 0,
 ) -> tuple[str, str | None]:
-    """The anchor's state now: verified, claim, pending, undelivered or mismatch (with why)."""
+    """The anchor's state now: verified, claim, pending, undelivered or mismatch (with why).
+
+    An anchor below a checkpoint whose row was archived (*archived_through*)
+    is checked against its own proof only: the archive holds the row.
+    """
     if anchor.status == "pending":
         return "pending", None
     if anchor.status == "failed":
@@ -412,8 +357,9 @@ def check(
             return "mismatch", anchor.error
         return "undelivered", anchor.error
     if anchor.chain_seq not in chain:
-        return "mismatch", "row_missing"
-    if chain[anchor.chain_seq] != anchor.chain_hash:
+        if anchor.chain_seq > archived_through:
+            return "mismatch", "row_missing"
+    elif chain[anchor.chain_seq] != anchor.chain_hash:
         return "mismatch", "hash_mismatch"
     receipt = anchor.receipt or {}
     data = anchor_statement(anchor)
@@ -480,7 +426,27 @@ def _check_git_tag(
     return "verified", None
 
 
-def describe(anchor: AuditAnchor, state: str, reason: str | None) -> dict[str, Any]:
+def authority(anchor: AuditAnchor) -> str:
+    """Who vouches for a verified anchor: ``tsa:<certificate sha256>`` or a customer key's fingerprint (#872).
+
+    Taken from the proof the backend checked (the pinned certificate the
+    token verified with, the registered key), never from what an answer says.
+    """
+    receipt = anchor.receipt or {}
+    if anchor.kind == "tsa":
+        try:
+            cert = rfc3161.load_certificate(str(receipt.get("tsa_cert_pem") or ""))
+        except rfc3161.TimestampError:
+            return "tsa:unknown"
+        return f"tsa:{cert.fingerprint(hashes.SHA256()).hex()}"
+    if anchor.kind == "webhook":
+        return str(receipt.get("verified_by") or "webhook")
+    return anchor.key_fingerprint or anchor.kind
+
+
+def describe(
+    anchor: AuditAnchor, state: str, reason: str | None, archived: bool = False
+) -> dict[str, Any]:
     receipt = anchor.receipt or {}
     return {
         "id": anchor.id,
@@ -492,10 +458,45 @@ def describe(anchor: AuditAnchor, state: str, reason: str | None) -> dict[str, A
         "status": anchor.status,
         "state": state,
         "problem": reason,
+        "authority": authority(anchor) if state == "verified" else None,
+        "archived": archived,
         "external_ref": anchor.external_ref,
         "gen_time": receipt.get("gen_time"),
         "tsa_cert_sha256": receipt.get("tsa_cert_sha256"),
     }
+
+
+def export(session: Session, anchor: AuditAnchor) -> dict[str, Any]:
+    """The anchor's statement and its proof, to verify outside the factory (``audit_anchor_export``)."""
+    from services.platform import audit_anchor_export
+
+    return audit_anchor_export.export(session, anchor)
+
+
+def _strengths(
+    covering: dict[int, set[str]], reach: dict[str, int], quorum: int
+) -> tuple[list[dict[str, Any]], int]:
+    """Each anchored number's segment, and the last row *quorum* authorities verified.
+
+    An anchor at ``n`` covers rows ``1..n``: a row counts as verified once
+    *quorum* distinct authorities hold a verified anchor at or after it (#872).
+    """
+    ranked = sorted(reach.values(), reverse=True)
+    verified_through = ranked[quorum - 1] if len(ranked) >= quorum else 0
+    segments, start = [], 1
+    for seq in sorted(covering):
+        vouching = sorted(a for a, top in reach.items() if top >= seq)
+        if len(vouching) >= quorum:
+            strength = "verified"
+        elif vouching:
+            strength = "below_quorum"
+        else:
+            strength = "claim"
+        segments.append(
+            {"from": start, "to": seq, "strength": strength, "authorities": vouching}
+        )
+        start = seq + 1
+    return segments, verified_through
 
 
 def coverage(session: Session, company_id: int) -> dict[str, Any]:
@@ -505,8 +506,11 @@ def coverage(session: Session, company_id: int) -> dict[str, Any]:
     it), ``uncovered_tail`` (rows after the last anchor), ``covered`` (every
     row up to the head) or ``anchor_mismatch`` (an anchor no longer matches
     the chain or its own proof: the chain was rewritten, or the anchor was).
-    ``verified_through``: the last row covered by a proof the backend checked
-    with a key it does not hold; ``covered_through`` adds webhook claims.
+    ``verified_through``: the last row that ``quorum`` distinct authorities
+    covered with a proof the backend checked with a key it does not hold;
+    ``covered_through`` adds webhook claims and heads below the quorum.
+    ``checkpoint``: where the live chain starts once older rows are archived
+    (#872); an anchor whose row is archived is checked on its proof alone.
     """
     rows = session.exec(
         select(AuditLog.chain_seq, AuditLog.chain_hash)
@@ -514,19 +518,29 @@ def coverage(session: Session, company_id: int) -> dict[str, Any]:
         .where(AuditLog.chain_seq.is_not(None))  # type: ignore[union-attr]
     ).all()
     chain = {int(seq): str(chain_hash) for seq, chain_hash in rows}
+    checkpoint = audit_chain.latest_checkpoint(session, company_id)
+    archived_through, live = 0, set(chain)
+    below = sum(1 for seq in chain if checkpoint and seq <= checkpoint.chain_seq)
+    if checkpoint is not None and below < checkpoint.chain_seq:
+        archived_through = checkpoint.chain_seq
+        chain.setdefault(checkpoint.chain_seq, checkpoint.chain_hash)
     head_seq = max(chain) if chain else 0
     anchors = session.exec(
         select(AuditAnchor)
         .where(AuditAnchor.company_id == company_id)
         .order_by(AuditAnchor.chain_seq, AuditAnchor.id)  # type: ignore[arg-type]
     ).all()
-    keys = keys_for(settings_for(session, company_id), active_only=False)
+    settings = settings_for(session, company_id)
+    keys = keys_for(settings, active_only=False)
+    quorum = max(1, int(getattr(settings, "quorum", 1) or 1))
 
     listed, failures = [], []
     covering: dict[int, set[str]] = {}
+    reach: dict[str, int] = {}
     for anchor in anchors:
-        state, reason = check(anchor, chain, keys)
-        listed.append(describe(anchor, state, reason))
+        state, reason = check(anchor, chain, keys, archived_through)
+        archived = anchor.chain_seq not in live and anchor.chain_seq <= archived_through
+        listed.append(describe(anchor, state, reason, archived))
         if state == "mismatch":
             failures.append(
                 {
@@ -538,18 +552,11 @@ def coverage(session: Session, company_id: int) -> dict[str, Any]:
             )
         elif state in ("verified", "claim"):
             covering.setdefault(anchor.chain_seq, set()).add(state)
+            if state == "verified":
+                who = authority(anchor)
+                reach[who] = max(reach.get(who, 0), anchor.chain_seq)
 
-    segments, start = [], 1
-    for seq in sorted(covering):
-        segments.append(
-            {
-                "from": start,
-                "to": seq,
-                "strength": "verified" if "verified" in covering[seq] else "claim",
-            }
-        )
-        start = seq + 1
-    verified = [seq for seq, states in covering.items() if "verified" in states]
+    segments, verified_through = _strengths(covering, reach, quorum)
     covered_through = max(covering, default=0)
     uncovered = (
         {"from": covered_through + 1, "to": head_seq}
@@ -572,10 +579,20 @@ def coverage(session: Session, company_id: int) -> dict[str, Any]:
         "status": status,
         "head_seq": head_seq,
         "covered_through": covered_through,
-        "verified_through": max(verified, default=0),
+        "verified_through": verified_through,
+        "quorum": quorum,
+        "authorities": sorted(reach),
         "segments": segments,
         "uncovered": uncovered,
         "failures": failures,
         "anchors": listed,
+        "checkpoint": {
+            "seq": checkpoint.chain_seq,
+            "chain_hash": checkpoint.chain_hash,
+            "anchor_id": checkpoint.anchor_id,
+            "archived_through": archived_through,
+        }
+        if checkpoint is not None
+        else None,
         "designed_not_built": list(DESIGNED_KINDS),
     }

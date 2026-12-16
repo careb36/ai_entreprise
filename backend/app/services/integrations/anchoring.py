@@ -16,7 +16,8 @@ one is taken and delivers it:
   the company's webhook, signed with the webhook's secret, and keeps the
   endpoint's answer as the receipt; ``deliver_tsa`` asks the Owner's RFC 3161
   authority for a token over the statement's digest and keeps it once it
-  verifies against the pinned certificate.
+  verifies against the pinned certificate. Each authority the Owner
+  registered gets its own anchor of every head (issue #872).
 
 A delivery that fails its last attempt marks the anchor ``failed``: the
 coverage report shows it as undelivered, never as covering anything.
@@ -46,7 +47,13 @@ from sqlalchemy import event, func, inspect
 from sqlalchemy.orm import Session as OrmSession
 from sqlmodel import Session, select
 
-from services.integrations import anchor_monitor, tsa_client, webhook_client, webhooks
+from services.integrations import (
+    anchor_monitor,
+    anchor_settings,
+    tsa_client,
+    webhook_client,
+    webhooks,
+)
 from services.platform import audit_anchors, egress, locks, rfc3161
 
 EVENT_TAKE = "audit_anchor_take"
@@ -70,16 +77,23 @@ def take(
     at = audit_anchors.head(session, company_id)
     if settings is None or at is None:
         return []
-    kinds = []
+    kinds: list[tuple[str, str, str]] = []
     hook = webhooks.get(session, company_id)
     if settings.publish_webhook and hook is not None and hook.enabled:
-        kinds.append(("webhook", EVENT_WEBHOOK))
-    if settings.tsa_url and settings.tsa_cert_pem:
-        kinds.append(("tsa", EVENT_TSA))
+        kinds.append(("webhook", EVENT_WEBHOOK, ""))
+    # One anchor per timestamping authority, each its own proof (#872).
+    for authority in anchor_settings.authorities(settings):
+        kinds.append(("tsa", EVENT_TSA, authority["fingerprint"]))
     created = []
-    for kind, event_type in kinds:
+    for kind, event_type, fingerprint in kinds:
         anchor = audit_anchors.create(
-            session, company_id, kind, at, reason=reason, requested_by=requested_by
+            session,
+            company_id,
+            kind,
+            at,
+            reason=reason,
+            requested_by=requested_by,
+            key_fingerprint=fingerprint,
         )
         if anchor is None:
             continue
@@ -206,11 +220,17 @@ async def deliver_tsa(
     if anchor is None:
         return
     settings = audit_anchors.settings_for(session, anchor.company_id)
-    if settings is None or not settings.tsa_url or not settings.tsa_cert_pem:
-        _failed(anchor, "no timestamping authority is configured", attempt, final=True)
+    active = anchor_settings.authorities(settings)
+    # The anchor's own authority; an anchor from before #872 names none: the first.
+    chosen = next(
+        (a for a in active if a["fingerprint"] == anchor.key_fingerprint),
+        None if anchor.key_fingerprint else (active[0] if active else None),
+    )
+    if chosen is None:
+        _failed(anchor, "no such timestamping authority is active", attempt, final=True)
         session.add(anchor)
         return
-    url, cert_pem = settings.tsa_url, settings.tsa_cert_pem
+    url, cert_pem = chosen["url"], chosen["cert_pem"]
     digest = audit_anchors.statement_digest(anchor)
     nonce = secrets.randbits(63)
     send = request or tsa_client.request

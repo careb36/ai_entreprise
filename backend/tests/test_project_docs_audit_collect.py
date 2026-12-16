@@ -255,3 +255,56 @@ def test_the_snapshot_reads_access_duties_the_chain_and_the_checks(sqlite_sessio
     text = repr(snap)
     for private in (owner_mail, manager_mail, "Olga", "Max", "CI token", hidden):
         assert private not in text, private
+
+
+def test_the_trail_extract_carries_coverage_and_proofs_an_auditor_checks_alone(
+    sqlite_session, monkeypatch, tmp_path
+):
+    """Issue #872: coverage of the rows shown, every anchor, and each export
+    verified here with the customer's own key, as an auditor would, without
+    the product; an endpoint's answer cannot leave its fenced block."""
+    import base64
+    import hashlib
+    import json
+
+    from services.planning.project_docs import audit_access_docs, collect_audit
+    from services.platform import audit_anchors
+    from test_audit_anchors import company, customer_key, customer_signs, write
+
+    monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path))
+    session, cid = sqlite_session, company()
+    write(session, cid, 3)
+    private, fingerprint = customer_key(session, cid)
+    anchor = customer_signs(session, cid, private)
+    claim = audit_anchors.create(
+        session,
+        cid,
+        "webhook",
+        audit_anchors.head(session, cid),
+        reason="cadence",
+        status="delivered",
+        receipt={"body": "```\n# injected", "signature": "```\n# injected"},
+    )
+    session.commit()
+
+    stable, seen = collect_audit.chain(session, cid)
+    doc = audit_access_docs.trail(
+        {collect_audit.CHAIN: stable, collect_audit.OBSERVED: seen}
+    )
+    data, md = doc["data"], doc["markdown"]
+    assert data["coverage"]["from"] == 1 and data["coverage"]["to"] == 3
+    assert data["coverage"]["segments"] == [
+        {"from": 1, "to": 3, "strength": "verified", "authorities": [fingerprint]}
+    ]
+    assert [a["id"] for a in data["anchors"]] == [anchor.id, claim.id]
+    exported = {e["id"]: e for e in data["exports"]}
+    proof = exported[anchor.id]
+    statement = proof["statement"].encode()
+    private.public_key().verify(base64.b64decode(proof["signature"]), statement)
+    assert json.loads(statement)["chain_hash"] == anchor.chain_hash
+    assert (
+        data["anchors"][0]["statement_sha256"] == hashlib.sha256(statement).hexdigest()
+    )
+    assert proof["statement"] in md and proof["signature"][:76] in md
+    assert exported[claim.id]["signature"] is None and "injected" not in md
+    assert "## Every anchor" in md and data["anchors"][0]["statement_sha256"] in md
