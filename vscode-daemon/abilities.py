@@ -97,6 +97,9 @@ FEATURES = {
     "workspace.git.integrate": _FORGE,
     "workspace.git.merge": _FORGE,
     "workspace.git.publish": _FORGE,
+    # A task's own branch brought up to date with a done task's, resolved and
+    # verified like the sprint's (git_resolve.py, issue #781 point 1).
+    "workspace.git.resolve": ("task_branch",),
     "workspace.git.reviews": _FORGE,
     "workspace.git.sync_base": _FORGE,
     # A document's text instead of its bytes (document_text.py, §5.8).

@@ -1,4 +1,4 @@
-"""Tasks of one plan naming a common file run one after the other (issue #781, point 1)."""
+"""Tasks of one plan naming a common file are ordered, or the file given to one (issue #781, point 1)."""
 
 from services.planning import changelog_order, file_overlap, task_size
 
@@ -16,25 +16,86 @@ def _task(title, description="", depends_on=(), **extra):
     }
 
 
-def test_sprint_5_task_19_waits_for_the_task_owning_task_details():
+def test_sprint_5_task_details_is_given_to_the_task_owning_it_not_ordered():
+    # Task 19 named 45 pages, among them the one task 20 restructured: the
+    # file is incidental to it (rule incidental-overlap), so it goes to task
+    # 20 and task 19 runs beside it instead of waiting for it.
     pages = ", ".join(f"frontend/src/pages/Page{i}.tsx" for i in range(5))
     tasks = [
         _task("TaskDetails side column", "Edit frontend/src/pages/TaskDetails.tsx"),
         _task("Named page widths", f"Widths in {pages} and TaskDetails.tsx"),
     ]
     result = file_overlap.ordered(tasks)
-    assert result[0] == tasks[0]
-    assert result[1]["depends_on"] == [0]
-    assert result[1]["overlap"] == [
+    assert [t["depends_on"] for t in result] == [[], []]
+    assert result[0]["overlap"] == [
         {
-            "with": 0,
-            "with_title": "TaskDetails side column",
-            "files": ["TaskDetails.tsx"],
+            "with": 1,
+            "with_title": "Named page widths",
+            "files": ["frontend/src/pages/TaskDetails.tsx"],
             "files_shared": 1,
+            "decision": "assign",
+            "rule": "incidental-overlap",
+            "shares": {"this": 1.0, "other": 0.167},
+            "owner": 0,
+            "access": "write",
         }
     ]
+    (given,) = result[1]["overlap"]
+    assert (given["owner"], given["access"], given["files"]) == (
+        0,
+        "read",
+        ["TaskDetails.tsx"],
+    )
+    assert "Given by the platform to task 1" in result[1]["description"]
+    assert "does not edit them" in result[1]["description"]
+    owner_note = result[0]["description"].split("Given to this task")[1]
+    assert "task 2 ('Named page widths')" in owner_note
+    assert "Widths in frontend/src/pages/Page0.tsx" in owner_note
+
+
+def test_a_file_central_to_both_tasks_orders_them_and_records_why():
+    tasks = [
+        _task("Side column", "Edit frontend/src/pages/TaskDetails.tsx"),
+        # Three files, one shared: too few for a wider change, so it is central.
+        _task("Header", "Edit TaskDetails.tsx, a.ts, b.ts"),
+    ]
+    result = file_overlap.ordered(tasks)
+    assert result[1]["depends_on"] == [0]
+    (entry,) = result[1]["overlap"]
+    assert entry["decision"] == "order" and entry["rule"] == "incidental-overlap"
+    assert entry["shares"] == {"this": 0.333, "other": 1.0}
     assert "Ordered by the platform after task 1" in result[1]["description"]
-    assert "TaskDetails.tsx" in result[1]["description"].split("Ordered")[1]
+    assert "overlap" not in result[0]
+
+
+def test_the_rule_gives_the_file_to_the_task_it_is_central_to():
+    decide = file_overlap.decide
+    assert decide(1, 1, 1, 1)["decision"] == "order"
+    assert decide(4, 2, 1, 1)["decision"] == "order"  # 50%: central
+    assert decide(4, 1, 1, 1) == {
+        "decision": "assign",
+        "owner": "earlier",
+        "rule": "incidental-overlap",
+        "shares": {"later": 0.25, "earlier": 1.0},
+    }
+    assert decide(1, 1, 8, 1)["owner"] == "later"
+    # Both wide and the same share: the earlier task keeps it.
+    assert decide(8, 1, 8, 1)["owner"] == "earlier"
+    assert decide(3, 0, 3, 0)["decision"] == "order"  # fewer than 4 files
+
+
+def test_a_given_file_is_no_longer_the_wide_tasks_so_two_owners_never_race():
+    pages = ", ".join(f"src/p{i}.ts" for i in range(7))
+    tasks = [
+        _task("A", "Edit src/app.ts"),
+        _task("Wide", f"Touch {pages} and src/app.ts"),
+        _task("C", "Edit src/app.ts"),
+    ]
+    result = file_overlap.ordered(tasks)
+    # app.ts goes to A; the wide task no longer writes it; C waits for A.
+    assert [t["depends_on"] for t in result] == [[], [], [0]]
+    assert [o["access"] for o in result[1]["overlap"]] == ["read"]
+    assert {o["decision"] for o in result[0]["overlap"]} == {"assign"}
 
 
 def test_disjoint_files_and_no_files_are_left_alone():
@@ -99,6 +160,11 @@ def test_split_parts_stay_ordered_and_no_cycle_after_a_split():
     assert result[0]["depends_on"] == [] and result[1]["depends_on"] == [0]
     last = result[-1]
     assert last["title"] == "P3 header"
-    # Each part quotes the whole task's text: the latest part, so after both.
-    assert last["depends_on"] == [1]
+    # P3.tsx is one of twelve for each part: given to the task about it, which
+    # waits for nothing; each part reads it.
+    assert last["depends_on"] == []
+    assert {o["access"] for o in last["overlap"]} == {"write"}
     assert last["overlap"][0]["files"] == ["frontend/src/pages/P3.tsx"]
+    assert all(r["overlap"][0]["access"] == "read" for r in result[:-1])
+    # Each part quotes the whole task's text: its intent is handed over once.
+    assert last["description"].count("Given to this task by the platform") == 1

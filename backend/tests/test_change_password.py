@@ -12,9 +12,11 @@ from types import SimpleNamespace
 import auth_tokens
 import pytest
 from config import settings
-from models import AuditLog, SessionFamily, User
+from models import AuditLog, CompanyMember, OutboxEvent, SessionFamily, User
+from models.notification import PersonalNotification
 from passwords import verify_password
-from services.platform import api_tokens, login_throttle, sessions
+from services.integrations import person_notices
+from services.platform import api_tokens, login_throttle, notifications, sessions
 from sqlmodel import select
 from sso_fake_idp import company, member
 
@@ -319,3 +321,59 @@ def test_the_host_wrapper_only_runs_the_reset_in_the_container():
     ]
     with pytest.raises(ValueError):
         wrapper.command("x; rm -rf /")
+
+
+# -- The person is told (issue #871; OWASP ASVS 4.0.3 V2.2.3) -----------------
+
+
+def _notices(session, user_id):
+    session.expire_all()
+    return session.exec(
+        select(PersonalNotification).where(PersonalNotification.user_id == user_id)
+    ).all()
+
+
+def test_a_change_sends_the_person_one_security_notice_and_a_mail(
+    sqlite_session, browser, monkeypatch
+):
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.test")
+    acme, user, _ = _signed_in(sqlite_session, browser)
+    other = company(sqlite_session)
+    sqlite_session.add(
+        CompanyMember(company_id=other.id, user_id=user.id, human_role="Viewer")
+    )
+    sqlite_session.commit()
+
+    assert _change(browser, current="not-the-password").status_code == 403
+    assert _notices(sqlite_session, user.id) == []
+    assert _change(browser).status_code == 200
+
+    # One notice, in the first company, however many the person belongs to.
+    (notice,) = _notices(sqlite_session, user.id)
+    assert (notice.kind, notice.company_id) == ("password_changed", acme.id)
+    assert (notice.subject_type, notice.subject_id) == ("user", user.id)
+    mails = sqlite_session.exec(
+        select(OutboxEvent).where(
+            OutboxEvent.event_type == notifications.EMAIL_EVENT,
+            OutboxEvent.aggregate_id == str(user.id),
+        )
+    ).all()
+    assert [m.payload["kind"] for m in mails] == ["password_changed"]
+    message = person_notices.render("password_changed", user.email)
+    body = message.get_content()
+    assert "your password was changed" in message["Subject"]
+    assert "If you did not change it" in body and NEW not in body
+
+
+def test_the_operator_reset_notifies_the_person_too(sqlite_session, fake_idp):
+    acme = company(sqlite_session)
+    user, _ = member(sqlite_session, acme.id, "Owner")
+    code, printed = _cli(sqlite_session, user.email, NEW)
+    assert code == 0, printed
+    (notice,) = _notices(sqlite_session, user.id)
+    assert notice.kind == "password_changed" and notice.company_id == acme.id
+    loner, _ = member(sqlite_session, None, "Viewer")
+    code, printed = _cli(sqlite_session, loner.email, NEW)
+    # No company, no notifications to receive it: the change still happens.
+    assert code == 0, printed
+    assert _notices(sqlite_session, loner.id) == []

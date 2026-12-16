@@ -56,6 +56,7 @@ from services.management import (
     manager_observe,
     manager_policy,
     manager_record,
+    manager_sod,
 )
 from services.management.manager_inbox import (  # noqa: F401 - Re-exported: the agent's view of the inbox.
     FIELD_LIMIT,
@@ -344,6 +345,11 @@ def decide(session: Session, company: Company, row: ManagerDecision) -> str:
         if _waits_for_a_probe(row, facts, policy, flagged):
             return PENDING
         _settle(session, row, NOT_ALLOWED, refusal_reason(verdict))
+        return NOT_ALLOWED
+    # S13: an approval under the policy is its author's, held to the rule.
+    held = manager_sod.hold(session, company.id, row)
+    if held is not None:
+        _settle(session, session.get(ManagerDecision, row.id), NOT_ALLOWED, held)
         return NOT_ALLOWED
     try:
         manager_actions.act(session, row, verdict["rule"])

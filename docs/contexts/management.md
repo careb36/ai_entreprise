@@ -8,7 +8,7 @@ owner actions run from the app, the Reviewer and Support agents. Read this befor
 - **Folder:** `backend/app/services/management/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md), [loop](loop.md), [release](release.md), [integrations](integrations.md). Nothing imports it.
 - **Interface:** none.
-- **Modules:** `brief_mail`, `company_export`, `company_import`, `in_process_api`, `intake_triage`, `manager_actions`, `manager_actions_extra`, `manager_agent`, `manager_brief`, `manager_inbox`, `manager_inbox_extra`, `manager_observe`, `manager_policy`, `manager_record`, `manager_record_extra`, `manager_rules`, `owner_action_runner`, `owner_action_sod`, `owner_actions`, `owner_git_actions`, `owner_git_runner`, `reviewer_agent`, `rsi_cycle`, `rsi_cycle_import`, `rsi_cycle_steps`, `rsi_cycle_view`, `self_host_snapshot`, `sod_report`, `support_agent`.
+- **Modules:** `brief_mail`, `company_export`, `company_import`, `in_process_api`, `intake_triage`, `manager_actions`, `manager_actions_extra`, `manager_agent`, `manager_brief`, `manager_inbox`, `manager_inbox_extra`, `manager_observe`, `manager_policy`, `manager_record`, `manager_record_extra`, `manager_rules`, `manager_sod`, `owner_action_runner`, `owner_action_sod`, `owner_actions`, `owner_git_actions`, `owner_git_runner`, `reviewer_agent`, `rsi_cycle`, `rsi_cycle_import`, `rsi_cycle_steps`, `rsi_cycle_view`, `self_host_snapshot`, `sod_report`, `support_agent`.
 
 ## How it works
 
@@ -131,6 +131,14 @@ or missed, a reminder. `brief_mail.py` mails it to Owners and Managers.
   each call it checks the cancel request and the tokens the platform recorded
   for the self-hosting company against the run's budget; over it, or on
   cancel, it stops the sprint.
+- `manager_sod.py` (threat S13, issue #871): before the Manager agent takes
+  an approval alone (accept a held delivery, approve a run, a specification
+  or an architecture, merge locally), `sod.enforce` runs with the person who
+  wrote or last changed the Manager policy (`updated_by`; an API token stands
+  for its creator) as the actor, against the item's requesters. A refusal is
+  the rule's `sod_refused` row (subject `via: manager_agent`), the agent does
+  not act and the suggestion settles `not_allowed` with the sentence, for a
+  person. A policy with no recorded author is unattributed and passes.
 - `owner_action_sod.py`: the segregation-of-duties situation of the company
   a self-hosting run uses (reused by `checkout_name`, else new): what
   `sod.decide` says of the Owner approving the specification and the

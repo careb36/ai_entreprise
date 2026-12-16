@@ -130,7 +130,7 @@ def test_only_the_conflicted_files_and_only_a_sprint_branch(repo):
         "t",
     )
     assert any("git merged on its own" in p for p in result["problems"])
-    with pytest.raises(git_workspace.GitError, match="not a sprint branch"):
+    with pytest.raises(git_workspace.GitError, match="not a sprint or task branch"):
         git_resolve.resolve(str(repo), "main", "fabrique/task-2", [], "t")
 
 

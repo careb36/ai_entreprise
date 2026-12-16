@@ -5297,6 +5297,7 @@
       "standards_flagged": "Los números señalaron los estándares de la empresa en vigor; una reversión espera a un Owner",
       "standards_proposed": "Un borrador de estándares de la empresa espera a un Owner",
       "audit_anchors_uncovered": "Los anclajes de la cadena de auditoría ya no la cubren",
+      "password_changed": "Se cambió tu contraseña",
       "other": "Una notificación"
     },
     "security": "Aviso de seguridad",

@@ -228,16 +228,33 @@ resolver, and anything in the branches it reads, is untrusted.
 | Denial of service | A huge answer, or a loop of failed resolutions | Capped prompt and answer sizes, file and region limits in the daemon, three attempts per sprint. |
 | Information disclosure | Conflicted file contents sent to the model provider | The same provider already reads these files during the tasks. |
 | Tampering: plant a recorded resolution | Write a resolution into `rr-cache` that drops a side or adds a line | A replay is a claim: it must pass every check, the text outside the regions included, and write no line of its own (`own_lines`); otherwise nothing is committed and DevOps is asked as before. Merges run with `rerere.enabled=false`, so only `git_rerere` replays, never git on its own. |
+| Tampering: rewrite a task's own work while bringing it up to date | DevOps answers an `update_from` conflict by dropping the task's own lines | The same checks as at the integration, on the task's branch: every line either side added is kept, the rest is git's merge, no test lost; otherwise nothing is written. Only another task's branch may be merged into a task branch, in La Fabrique's worktree, under the project's lock. |
 | Tampering: weaken the resolver through a procedure | A procedure telling DevOps to keep only one side | A procedure is context for the claim; the daemon's checks still decide. A procedure under which DevOps commits less, or more is held or reverted, is reverted on the integration rows' numbers. |
 
 ## Detecting early (point 1)
 
 - **In the plan** (`services/planning/file_overlap.py`): after
-  `task_size.split_large`, two tasks naming a common file are ordered, the
-  later waiting for the earlier, so its worktree starts from the earlier
-  one's branch. No cycle is ever made; acceptance-test and changelog tasks
-  keep their own order; the task carries `overlap` (with which task, which
-  files) and a note. The planner's text is a forecast, not an observation.
+  `task_size.split_large`, two tasks naming a common file are either ordered,
+  the later waiting for the earlier, so its worktree starts from the earlier
+  one's branch, or the files are **given to one task** (`decide`, rule
+  `incidental-overlap`). The files go to one task when the other names at
+  least four files and the shared ones are at most a quarter of them: it
+  touches them only in passing (sprint 5's task 19: widths on 45 pages, one of
+  them the page task 20 restructured). Ordering would hold back its every
+  other file for one it touches in passing, a preferential dependency the
+  critical path need not carry (PMBOK Guide, schedule management). So the
+  task for which the files are the larger share of its work owns them (the
+  earlier on a tie: one writer per file, RACI's single accountable party),
+  is handed the other's intent for them (its description, clipped), and the
+  other reads them, with no dependency. A given file is no longer the wide
+  task's, so a third task naming it is ordered after the owner. Otherwise
+  (the files are central to both) the tasks are ordered as before. No cycle
+  is ever made; acceptance-test and changelog tasks keep their own order.
+  Both tasks record the decision on `overlap` (`decision` `order` or
+  `assign`, the `rule`, both `shares`, the `owner` and this task's `access`)
+  and in a note the sprint keeps in their descriptions. The planner's text is
+  a forecast, not an observation: a read-only file a task edits anyway is
+  observed after its delivery (below) and met by the resolvers.
 - **During the sprint** (`services/loop/branch_overlap.py`,
   `vscode-daemon/git_overlap.py`): after a delivery lands on its task
   branch, `workspace.git.overlap` runs `git merge-tree --write-tree` between
@@ -255,12 +272,32 @@ resolver, and anything in the branches it reads, is untrusted.
   one's change before it delivers. Always a merge, never a rebase. A
   textual conflict `merge-tree` saw comes back at that merge unless a side
   changed since, so the deterministic resolvers of point 2 try it (the
-  i18n catalogues are the common case); a merge neither can make is aborted,
-  nothing is written, and the integration meets the conflict as before.
+  i18n catalogues are the common case), then a verified `git rerere` replay.
+  A merge none of them can make is aborted with nothing written, and its
+  report carries the conflict's `stages` (the first conflict, read again at
+  the worktree's final `HEAD`). **DevOps then resolves it on the task's own
+  branch** (`services/loop/task_branch_resolution.py`), as at the
+  integration: the same prompt and answer format
+  (`contracts/conflict_prompt`, OURS being this task's branch and THEIRS the
+  done task's), region by region, and the same daemon checks, all or nothing
+  (`workspace.git.resolve`, which accepts a `fabrique/task-<id>` branch in
+  La Fabrique's worktree when the merged branch is another task's, under the
+  project's lock; announced as its `task_branch` feature). Only a committed
+  resolution changes the branch (a merge commit, never a rebase), and `git
+  rerere` records it, so the integration replays it when it meets the same
+  hunk. A refusal, an unusable answer, named drops (`needs_person`) or a
+  failed check write nothing, and the integration meets the conflict as
+  before. Asked before the attempt's first turn, in the worktree the
+  Developer's tools use (git's own pointer), once per done task's commit and
+  at most three times per task; a console producer's attempt (a private
+  repository in the worktree) is not resolved this way.
   Only done tasks: a branch in review may still be discarded, and its work
   must not reach the sprint through another task. What the daemon did is the
   System's `integration` event on the task (`branch_overlap.record_updates`,
-  `payload["branch_update"]`), once per source commit.
+  `payload["branch_update"]`), once per source commit, with DevOps's attempt
+  as `resolution` (the `claim`, and apart, the daemon's `observed` report).
+  The stages never reach the run's evidence. These attempts are not in the
+  conflict metrics, which read the integration rows only.
 
 Reference: the agent-PR studies and Mergify's merge-queue notes cited in the
 issue (`git merge-tree` after each write catches overlap early; ownership
@@ -273,9 +310,6 @@ prevents textual conflicts only).
 - A baseline for the suite itself: a test that already failed at the base
   still fails the merged tree (`tests_failed`); only the type check and the
   lint are compared with the base.
-- Resolving the conflict of an `update_from` merge on the task branch (by the
-  task's own agent, or DevOps through `workspace.git.resolve`, which accepts
-  only the sprint branch): today it is left to the integration.
 - The resolver round lives in `services/loop/worker/` rather than in
   `services/learning/`: the loop's public interface to `learning` is listed in
   the protected `docs/architecture/contexts.json`, and its keep-or-revert
@@ -286,6 +320,8 @@ prevents textual conflicts only).
   structured (AST) merge. Mergiraf is GPL-3.0, outside the licence policy
   (point 2 above); a permissive AST merge, or an exception for Mergiraf, is
   the owner's decision.
-- Giving a file to one task instead of ordering the tasks (point 1).
+- Holding a task to a file given to another: the read-only access is the
+  plan's note and record, not a write the tools refuse; an edit made anyway
+  is observed after the delivery (`branch_overlap`) and met by the resolvers.
 - Merging each task as it finishes rather than when the sprint closes (the
   queue of point 6 runs at integration).

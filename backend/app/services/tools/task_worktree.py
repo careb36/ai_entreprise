@@ -71,6 +71,11 @@ KEPT = (
 _current: ContextVar[tuple[int, int, str] | None] = ContextVar(
     "fabrique_task_worktree", default=None
 )
+# The daemon request this attempt's worktree was prepared with: the loop
+# resolves an ``update_from`` conflict on it through the same bridge (#781).
+_requester: ContextVar[
+    Callable[[str, dict[str, Any], float], dict[str, Any]] | None
+] = ContextVar("fabrique_task_worktree_request", default=None)
 
 
 def is_task_worktree(path: Any, branch: str, root: str) -> bool:
@@ -150,7 +155,17 @@ def enter(
             "error": "the reply did not name the task's worktree",
         }
     _current.set((company_id, item_id, worktree))
+    _requester.set(request)
     return kept
+
+
+def request(subject: str, payload: dict[str, Any], timeout: float) -> dict[str, Any]:
+    """A daemon request on the bridge ``enter`` prepared this attempt's
+    worktree with; raises when no worktree was prepared in this attempt."""
+    asked = _requester.get()
+    if asked is None:
+        raise RuntimeError("no task worktree was prepared in this attempt")
+    return asked(subject, payload, timeout)
 
 
 def prepared_for(company_id: int | None, item_id: int | None) -> str | None:
@@ -164,3 +179,4 @@ def prepared_for(company_id: int | None, item_id: int | None) -> str | None:
 def leave() -> None:
     """The attempt's tools are done: ``tool_root`` reads the evidence again."""
     _current.set(None)
+    _requester.set(None)

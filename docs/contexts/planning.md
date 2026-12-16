@@ -128,15 +128,26 @@ pages, among them `TaskDetails.tsx`, which task 20 owned, and the conflict
 surfaced only at the integration). Every plan passes through `ordered` right
 after `split_large`, in both the sprint planner and `spec_planning`. When two
 tasks name a common file (`task_size.named_files`; two names are the same
-file when the shorter one's folders and name end the longer one), the later
-one in plan order waits for the earlier one, so its worktree starts from the
-earlier one's branch. A pair already ordered either way, through any chain,
-gets no edge, so no cycle is ever made; the edge goes to the latest earlier
-task that overlaps, so three tasks on one file form a chain. QA's
-acceptance-test tasks and the changelog task are left to their own ordering.
-A task that gets an edge carries `overlap` (per earlier task: `with`, its
-position; `with_title`; `files`; `files_shared`) and a note in its
-description naming the files to build on. The text's forecast; what the
+file when the shorter one's folders and name end the longer one), `decide`
+applies the rule `incidental-overlap`. When one of the two names at least
+`WIDE_MIN_FILES` (4) files and the shared ones are at most
+`INCIDENTAL_SHARE` (a quarter) of them, it touches them only in passing: the
+files are given to the task for which they are the larger share of its work
+(the earlier on a tie), which is handed the other's intent for them, and the
+other reads them, with no dependency (PMBOK Guide schedule management: no
+preferential dependency on the critical path; RACI: one writer per file). A
+given file is no longer the other task's, so a third task naming it is
+ordered after the owner. Otherwise the later one in plan order waits for the
+earlier one, so its worktree starts from the earlier one's branch. A pair
+already ordered either way, through any chain, gets neither, so no cycle is
+ever made; the edge goes to the latest earlier task that overlaps, so three
+tasks on one file form a chain. QA's acceptance-test tasks and the changelog
+task are left to their own ordering. Both tasks of a decision carry it on
+`overlap` (per other task: `with`, its position; `with_title`; `files`;
+`files_shared`; `decision`, `order` or `assign`; `rule`; `shares`, this
+task's and the other's; for an assignment `owner` and `access`, `read` or
+`write`) and a note in the description (the files to build on, to read, or
+handed over with the other's intent). The text's forecast; what the
 branches really share is observed during the sprint (`loop/branch_overlap`).
 
 ### The PO reads before it plans

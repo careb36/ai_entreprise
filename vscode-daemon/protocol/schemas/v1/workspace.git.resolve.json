@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:fabrique:daemon-protocol:v1:workspace.git.resolve",
   "title": "workspace.git.resolve",
-  "description": "A sprint merge conflict resolved and verified (no markers, parses, the rest as git merged it, no test lost, both sides kept or the drops named and held for a person), committed all or nothing (git_resolve.py, git_resolve_checks.py, issue #781).",
+  "description": "A sprint merge conflict, or a task branch's update_from conflict, resolved and verified (no markers, parses, the rest as git merged it, no test lost, both sides kept or the drops named and held for a person), committed all or nothing (git_resolve.py, git_resolve_checks.py, issue #781).",
   "x-protocol-version": 1,
   "x-subject": "workspace.git.resolve",
   "x-kind": "request",
@@ -17,12 +17,13 @@
         },
         "branch": {
           "type": "string",
-          "pattern": "^fabrique/sprint-[0-9]{1,12}$"
+          "pattern": "^fabrique/(sprint|task)-[0-9]{1,12}$",
+          "description": "The sprint branch; or a task branch brought up to date with another task's branch (update_from, the task_branch feature)."
         },
         "merge": {
           "type": "string",
           "minLength": 1,
-          "description": "The task branch whose merge conflicted."
+          "description": "The task branch whose merge conflicted; for a task branch, another task's branch."
         },
         "files": {
           "type": "array",

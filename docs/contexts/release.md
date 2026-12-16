@@ -92,7 +92,9 @@ the daemon observed.
   `/workspace`, and a host run says it ran under `.git`, where Vite and Vitest
   refuse the project's files (issue #782, [workspace](workspace.md)).
 - `conflict_resolution.py`: when an integration stops at a conflict, asks the
-  DevOps agent for the text of each conflict region (or a refusal) and hands
+  DevOps agent (the prompt and the reading of its answer are
+  `contracts/conflict_prompt`, which the loop also uses on a task's own
+  branch) for the text of each conflict region (or a refusal) and hands
   it to the daemon's `workspace.git.resolve`, which commits only when no
   marker is left, each file parses, the text outside the regions is git's
   merge byte for byte, no test either side holds is lost and both sides'
