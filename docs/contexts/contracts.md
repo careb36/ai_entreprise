@@ -118,6 +118,16 @@ found at the default branch; one with none is refused
   company's language while code and parsed markers stay in English.
 - `emails.py`: the one rule for comparing addresses (strip, lower-case).
 
+### Merge-conflict counts
+
+`conflict_counts.py` (issue #781): the conflict metrics computed from a
+company's integration rows (conflicts per sprint, the share resolved without
+a person, DevOps's attempts, committed resolutions held or reverted), and
+`agent_shares`, the numbers a resolver procedure is judged on. Pure: the
+caller reads the rows. `release/conflict_metrics` serves them, and the loop's
+`worker/resolver_round` keeps or reverts a `ConflictResolver` procedure on
+them (`roles.CONFLICT_RESOLVER`, a procedure role, not an agent's).
+
 ### A routine's schedule
 
 `routine_schedule.py`: when a routine runs, `{"every": "day" | "week", "at":
