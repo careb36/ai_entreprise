@@ -9,7 +9,7 @@ knows nothing of tasks, runs or a company's decisions.
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
 - **Interface:** `access_review`, `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_proposals`, `company_standards_setting`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchors`, `audit_git_tag`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchor_export`, `audit_anchor_git`, `audit_anchors`, `audit_checkpoints`, `audit_git_tag`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
 - **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`, `directory_client` (Microsoft Graph and the Google Directory API, fixed hosts, for the directory group sync; issue #716). `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
@@ -48,7 +48,8 @@ also owns the pieces outside `services/` listed under Infrastructure.
   rework text is a claim; metrics built from it say what reviewers wrote.
 - A company setting is never inferred from the project (protected paths in
   particular). Closed history rows (team periods, access reviews, audit
-  chain) are never edited or deleted.
+  chain) are never edited or deleted, except audit rows the operator archived
+  below a verified chain checkpoint (`audit_checkpoints`, issue #872).
 
 ## Components
 
@@ -329,7 +330,16 @@ public keys (PEM, OpenSSH, raw), fingerprinted here; an ECDSA signature in DER
 or `r || s`. `audit_git_tag.py` (issue #830): a `git_tag` anchor's tag object,
 its id recomputed from the bytes the daemon sent, its message the rebuilt
 statement and its SSH signature (`PROTOCOL.sshsig`, namespace `git`) checked
-with a registered key, never the one the signature carries. Sending them:
+with a registered key, never the one the signature carries;
+`audit_anchor_git.py` records the daemon's answer (reached through
+`audit_anchors.record_git_tag`). Issue #872: each verified anchor names its
+authority (a TSA certificate's SHA-256 or a customer key), and the coverage
+counts a row verified once the Owner's quorum of distinct authorities vouch
+for it; `audit_checkpoints.py` makes a chain checkpoint from an anchor a key
+the factory does not hold verified, so archived rows can leave the table and
+`audit_chain.verify_chain` walks the live chain from it, checking the anchor
+again on every read; `audit_anchor_export.py` is an anchor's statement and
+proof, for the export route and the documentation pack's extract. Sending them:
 [integrations](integrations.md#audit-anchors); the tag at sprint close:
 [release](release.md).
 Design: [`AUDIT_ANCHORS.md`](../archive/design/AUDIT_ANCHORS.md).

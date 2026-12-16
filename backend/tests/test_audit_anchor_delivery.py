@@ -432,6 +432,20 @@ def test_the_routes_respect_roles_and_report_coverage(
     ).json()
     assert exported["statement"] == statement["statement"]
     assert exported["public_key"] == public_pem(private)
+    # A checkpoint from that verified anchor: an Owner, in person, audited (#872).
+    url = "/v1/audit/checkpoints"
+    body = {"anchor_id": signed.json()["id"]}
+    refused = test_client.post(url, params=params, headers=headers(viewer), json=body)
+    assert refused.status_code == 403
+    made = test_client.post(url, params=params, headers=headers(owner), json=body)
+    assert made.status_code == 200, made.text
+    assert made.json()["seq"] == statement["seq"] and made.json()["state"] == "verified"
+    listed = test_client.get(url, params=params, headers=headers(viewer)).json()
+    assert [c["seq"] for c in listed["checkpoints"]] == [statement["seq"]]
+    chain = test_client.get(
+        "/v1/audit/chain", params=params, headers=headers(viewer)
+    ).json()
+    assert chain["status"] == "intact" and chain["checkpoint"]["state"] == "verified"
     stranger = test_client.get(
         "/v1/audit/anchors",
         params={"company_id": firm.id + 10_000},
@@ -489,3 +503,80 @@ def test_the_tsa_request_goes_to_the_pinned_address(sqlite_session, tsa):
     (target,) = sent
     assert "93.184.215.14" in target.connect_url
     assert target.headers() == {"Host": "tsa.example.com"}
+
+
+def test_each_authority_anchors_every_head_and_a_quorum_needs_them_all(
+    sqlite_session, tsa
+):
+    cid = company()
+    write(sqlite_session, cid, 2)
+    configure(sqlite_session, cid, tsa, webhook=False)
+    second = tsa_fake.make_tsa()
+
+    def save(**changes):
+        return anchor_settings.save(sqlite_session, cid, changes, updated_by="human:o")
+
+    with pytest.raises(anchor_settings.InvalidAnchorSettings, match="2 authorities"):
+        save(quorum=2)
+    with pytest.raises(anchor_settings.InvalidAnchorSettings, match="already"):
+        save(
+            add_tsa_authority={
+                "url": "https://b.example.com/",
+                "cert_pem": tsa.cert_pem,
+            }
+        )
+    with pytest.raises(anchor_settings.InvalidAnchorSettings, match="time-stamping"):
+        save(add_tsa_authority={"url": "https://b.example.com/", "cert_pem": "x"})
+    save(
+        add_tsa_authority={
+            "url": "https://b.example.com/",
+            "cert_pem": second.cert_pem,
+        },
+        quorum=2,
+    )
+    described = anchor_settings.describe(sqlite_session, cid)
+    assert described["quorum"] == 2 and len(described["tsa_authorities"]) == 1
+
+    created = anchoring.take(sqlite_session, cid, "on_demand")
+    sqlite_session.commit()
+    by_authority = {a.key_fingerprint: a for a in created}
+    first_fp = f"tsa:{anchor_settings.cert_sha256(tsa.cert_pem)}"
+    second_fp = f"tsa:{anchor_settings.cert_sha256(second.cert_pem)}"
+    assert set(by_authority) == {first_fp, second_fp}
+    assert anchoring.take(sqlite_session, cid, "cadence") == []
+
+    # Each anchor goes to its own authority: the other's token is refused.
+    with pytest.raises(Exception, match="certificate"):
+        asyncio.run(
+            anchoring.deliver_tsa(
+                sqlite_session,
+                {"anchor_id": by_authority[second_fp].id},
+                request=fake_tsa_request(tsa),
+            )
+        )
+    asyncio.run(
+        anchoring.deliver_tsa(
+            sqlite_session,
+            {"anchor_id": by_authority[first_fp].id},
+            request=fake_tsa_request(tsa),
+        )
+    )
+    assert audit_anchors.coverage(sqlite_session, cid)["verified_through"] == 0
+    asyncio.run(
+        anchoring.deliver_tsa(
+            sqlite_session,
+            {"anchor_id": by_authority[second_fp].id},
+            request=fake_tsa_request(second),
+        )
+    )
+    report = audit_anchors.coverage(sqlite_session, cid)
+    assert report["verified_through"] == 2
+    assert report["authorities"] == sorted([first_fp, second_fp])
+
+    # A retired authority takes no new anchors; its tokens still verify.
+    save(quorum=1)
+    save(retire_tsa_authority=second_fp.removeprefix("tsa:"))
+    write(sqlite_session, cid)
+    (only,) = anchoring.take(sqlite_session, cid, "on_demand")
+    assert only.key_fingerprint == first_fp
+    assert audit_anchors.coverage(sqlite_session, cid)["failures"] == []

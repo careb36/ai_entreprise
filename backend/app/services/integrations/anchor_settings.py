@@ -15,6 +15,13 @@ value passes before it is stored:
 - ``add_public_key`` and ``retire_fingerprint``: the customer's Ed25519 or
   ECDSA P-256 keys (PEM or an OpenSSH line). A retired key stays, so the
   anchors it signed still verify.
+- ``add_tsa_authority`` (``{"url", "cert_pem"}``) and ``retire_tsa_authority``
+  (its certificate's sha256): more RFC 3161 authorities beside ``tsa_url``,
+  each anchoring every head, checked as ``tsa_url`` is; a retired one takes no
+  new anchors and its tokens still verify (issue #872).
+- ``quorum`` (1 to 5): how many distinct authorities (a TSA certificate, a
+  customer key) must verify a head before the coverage counts it verified;
+  no more than the active authorities, so it can be met.
 - ``git_tag``: sign a tag ``fabrique/audit/<seq>`` in the project's
   repository at each sprint close (``services/release/audit_tag.py``). Turning
   it on needs an active key: the SSH public key the customer's git signs with.
@@ -39,6 +46,8 @@ from services.platform import audit_anchors, rfc3161
 MIN_CADENCE, MAX_CADENCE = 15, 1440
 MAX_ACTIVE_KEYS = 5
 MAX_PEM_CHARS = 16_000
+MAX_AUTHORITIES = 5
+MAX_QUORUM = 5
 
 
 class InvalidAnchorSettings(ValueError):
@@ -49,16 +58,29 @@ def get(session: Session, company_id: int) -> AuditAnchorSettings | None:
     return audit_anchors.settings_for(session, company_id)
 
 
+def cert_sha256(pem: str) -> str:
+    return rfc3161.load_certificate(pem).fingerprint(hashes.SHA256()).hex()
+
+
+def authorities(row: AuditAnchorSettings | None) -> list[dict[str, str]]:
+    """The active RFC 3161 authorities, ``tsa_url`` first: url, certificate, fingerprint."""
+    found = []
+    if row is not None and row.tsa_url and row.tsa_cert_pem:
+        found.append({"url": row.tsa_url, "cert_pem": row.tsa_cert_pem})
+    for entry in (row.tsa_authorities if row else None) or []:
+        if not entry.get("retired_at") and entry.get("url") and entry.get("cert_pem"):
+            found.append({"url": entry["url"], "cert_pem": entry["cert_pem"]})
+    for entry in found:
+        entry["fingerprint"] = f"tsa:{cert_sha256(entry['cert_pem'])}"
+    return found
+
+
 def describe(session: Session, company_id: int) -> dict[str, Any]:
     row = get(session, company_id)
     hook = webhooks.get(session, company_id)
-    cert_sha256 = None
+    primary_sha256 = None
     if row is not None and row.tsa_cert_pem:
-        cert_sha256 = (
-            rfc3161.load_certificate(row.tsa_cert_pem)
-            .fingerprint(hashes.SHA256())
-            .hex()
-        )
+        primary_sha256 = cert_sha256(row.tsa_cert_pem)
     return {
         "company_id": company_id,
         "enabled": bool(row and row.enabled),
@@ -66,7 +88,12 @@ def describe(session: Session, company_id: int) -> dict[str, Any]:
         "publish_webhook": bool(row and row.publish_webhook),
         "webhook_configured": bool(hook and hook.enabled),
         "tsa_url": row.tsa_url if row else None,
-        "tsa_cert_sha256": cert_sha256,
+        "tsa_cert_sha256": primary_sha256,
+        "tsa_authorities": [
+            {k: entry.get(k) for k in ("url", "cert_sha256", "added_at", "retired_at")}
+            for entry in ((row.tsa_authorities if row else None) or [])
+        ],
+        "quorum": row.quorum if row else 1,
         "customer_keys": [
             {
                 k: entry.get(k)
@@ -98,6 +125,49 @@ def _check_cert(pem: str) -> str:
     if ExtendedKeyUsageOID.TIME_STAMPING not in usage:
         raise InvalidAnchorSettings("tsa_cert_pem: not a time-stamping certificate")
     return pem
+
+
+def _authorities(
+    row: AuditAnchorSettings, changes: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The extra authorities after ``add_tsa_authority`` and ``retire_tsa_authority``."""
+    entries = [dict(entry) for entry in (row.tsa_authorities or [])]
+    added = changes.get("add_tsa_authority")
+    if added:
+        if not isinstance(added, dict):
+            raise InvalidAnchorSettings("add_tsa_authority: {url, cert_pem}")
+        try:
+            url = webhooks.check_url(
+                str(added.get("url") or "").strip(), schemes=("https", "http")
+            )
+        except webhooks.InvalidWebhook as exc:
+            raise InvalidAnchorSettings(f"add_tsa_authority: {exc}") from exc
+        pem = _check_cert(str(added.get("cert_pem") or ""))
+        sha = cert_sha256(pem)
+        if f"tsa:{sha}" in {a["fingerprint"] for a in authorities(row)} or any(
+            e.get("cert_sha256") == sha for e in entries
+        ):
+            raise InvalidAnchorSettings("add_tsa_authority: already registered")
+        if len(authorities(row)) >= MAX_AUTHORITIES:
+            raise InvalidAnchorSettings(
+                f"add_tsa_authority: at most {MAX_AUTHORITIES} active authorities"
+            )
+        entries.append(
+            {
+                "url": url,
+                "cert_pem": pem,
+                "cert_sha256": sha,
+                "added_at": datetime.now(UTC).isoformat(),
+                "retired_at": None,
+            }
+        )
+    retired = changes.get("retire_tsa_authority")
+    if retired:
+        target = next((e for e in entries if e.get("cert_sha256") == retired), None)
+        if target is None:
+            raise InvalidAnchorSettings("retire_tsa_authority: no such authority")
+        target["retired_at"] = target.get("retired_at") or datetime.now(UTC).isoformat()
+    return entries
 
 
 def save(
@@ -160,6 +230,7 @@ def save(
         if target is None:
             raise InvalidAnchorSettings("retire_fingerprint: no such key")
         target["retired_at"] = target.get("retired_at") or now
+    row.tsa_authorities = _authorities(row, changes)
     if "git_tag" in changes:
         row.git_tag = bool(changes["git_tag"])
         if row.git_tag and not any(not entry.get("retired_at") for entry in keys):
@@ -167,6 +238,16 @@ def save(
                 "git_tag: register the SSH public key that signs the tags first"
             )
     row.customer_keys = keys
+    if "quorum" in changes:
+        quorum = changes["quorum"]
+        if not isinstance(quorum, int) or not 1 <= quorum <= MAX_QUORUM:
+            raise InvalidAnchorSettings(f"quorum: between 1 and {MAX_QUORUM}")
+        row.quorum = quorum
+    active = len(authorities(row)) + sum(1 for k in keys if not k.get("retired_at"))
+    if (row.quorum or 1) > max(1, active):
+        raise InvalidAnchorSettings(
+            f"quorum: {row.quorum} authorities needed, {active} active"
+        )
     row.updated_by = updated_by
     row.updated_at = datetime.now(UTC)
     session.add(row)

@@ -17,7 +17,15 @@ snapshot: ``access`` and ``sod`` (``collect_access``), and here:
   number of rows, the head, the anchors' coverage, and each action logged
   with the sequence number it first appears at and its rows (the pack's own
   ``documentation_pack_*`` rows left out), as verified when the pack was
-  compiled. Appended rows move them.
+  compiled. Appended rows move them. For the extract's anchors (issue #872):
+  the coverage's segments, uncovered tail, quorum, authorities and
+  checkpoint; every anchor (the newest ``MAX_ANCHORS``) with its statement's
+  sha256; and the exports an auditor verifies the extract with outside the
+  product (``exports``: the newest verified anchor of each authority, the
+  newest claim, the checkpoint's anchor and every anchor that no longer
+  matches), each proof kept as the outside returned it and refused when it is
+  not in its own shape (base64, PEM, a tag name), so it cannot leave the
+  fenced block it is printed in.
 - ``sdlc``: per verification (bounded, newest kept), the outcome the
   Verifier recorded for the tests it ran and for each scan (``SDLC_CHECKS``),
   the number of findings each scan listed, the task it was for and the run's
@@ -32,11 +40,14 @@ Plain data only; every list bounded.
 
 from __future__ import annotations
 
+import hashlib
+import re
+from datetime import datetime
 from typing import Any
 
 import audit_chain
 import audit_signing
-from models import AgentRun, AuditLog, Verification
+from models import AgentRun, AuditAnchor, AuditLog, Verification
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -50,6 +61,24 @@ CHAIN, OBSERVED, SDLC, SEQ = (
     "audit_seq",
 )
 LIMIT = 200
+MAX_ANCHORS = 200
+MAX_MISMATCH_EXPORTS = 10
+_BASE64 = re.compile(r"^[A-Za-z0-9+/=]{1,40000}$")
+_PEM = re.compile(
+    r"^-----BEGIN [A-Z ]+-----\n[A-Za-z0-9+/=\n]+-----END [A-Z ]+-----\n?$"
+)
+_TAG = re.compile(r"^fabrique/audit/[0-9]{1,12}$")
+_HEX = re.compile(r"^[0-9a-f]{40,64}$")
+# Each field of an export the extract prints, and the shape it must have.
+EXPORT_FIELDS = {
+    "token": _BASE64,
+    "signature": _BASE64,
+    "tsa_cert_pem": _PEM,
+    "public_key": _PEM,
+    "tag": _TAG,
+    "tag_object_id": _HEX,
+    "tag_object_b64": _BASE64,
+}
 PACK_ACTIONS = "documentation_pack_"
 # The Verifier's checks the secure SDLC report reads: ``name`` or ``name.scan``.
 SDLC_CHECKS = (
@@ -124,6 +153,86 @@ def _actions(session: Session, company_id: int) -> list[tuple[str, int, int]]:
     )
 
 
+def _shaped(export: dict[str, Any]) -> dict[str, Any]:
+    """An anchor's export with only the proof fields in their own shape (else None)."""
+    out: dict[str, Any] = {
+        "id": export.get("id"),
+        "kind": export.get("kind"),
+        "seq": export.get("seq"),
+        "chain_hash": export.get("chain_hash"),
+        "statement": export.get("statement"),
+    }
+    for name, shape in EXPORT_FIELDS.items():
+        value = export.get(name)
+        if isinstance(value, str):
+            value = value.strip() + ("\n" if shape is _PEM else "")
+        out[name] = value if isinstance(value, str) and shape.match(value) else None
+    return out
+
+
+def _chosen(states: list[dict], checkpoint: dict | None) -> list[int]:
+    """The anchors whose export the extract embeds, by id."""
+    chosen: dict[str, int] = {}
+    for a in states:  # oldest first: the newest of each authority wins
+        if a.get("state") == "verified":
+            chosen[f"verified:{a.get('authority')}"] = a["id"]
+        elif a.get("state") == "claim":
+            chosen["claim"] = a["id"]
+    ids = set(chosen.values())
+    if checkpoint and checkpoint.get("anchor_id"):
+        ids.add(checkpoint["anchor_id"])
+    mismatches = [a["id"] for a in states if a.get("state") == "mismatch"]
+    ids |= set(mismatches[-MAX_MISMATCH_EXPORTS:])
+    return sorted(i for i in ids if isinstance(i, int))
+
+
+def _anchors(
+    session: Session, company_id: int, coverage: dict[str, Any]
+) -> dict[str, Any]:
+    """What the extract's anchors section reads from the coverage report."""
+    states = list(coverage.get("anchors") or [])
+    ids = _chosen(states, coverage.get("checkpoint"))
+    rows = (
+        session.exec(
+            select(AuditAnchor).where(
+                AuditAnchor.company_id == company_id,
+                AuditAnchor.id.in_(ids),  # type: ignore[union-attr]
+            )
+        ).all()
+        if ids
+        else []
+    )
+    exports = [_shaped(audit_anchors.export(session, a)) for a in rows]
+    by_id = {e["id"]: e for e in exports}
+    listed = []
+    for a in states[-MAX_ANCHORS:]:
+        statement = audit_anchors.statement(
+            company_id,
+            a["seq"],
+            a["chain_hash"],
+            datetime.fromisoformat(a["anchored_at"]),
+        )
+        listed.append(
+            {
+                **{k: a.get(k) for k in ("id", "kind", "seq", "state", "authority")},
+                "anchored_at": a.get("anchored_at"),
+                "archived": bool(a.get("archived")),
+                "statement_sha256": hashlib.sha256(statement).hexdigest(),
+                "exported": a["id"] in by_id,
+            }
+        )
+    return {
+        "segments": list(coverage.get("segments") or []),
+        "uncovered": coverage.get("uncovered"),
+        "quorum": coverage.get("quorum") or 1,
+        "authorities": list(coverage.get("authorities") or []),
+        "checkpoint": coverage.get("checkpoint"),
+        "anchor_total": len(states),
+        "anchor_rows": listed,
+        "exports": sorted(exports, key=lambda e: (e["seq"] or 0, e["id"] or 0)),
+    }
+
+
 def chain(session: Session, company_id: int) -> tuple[dict, dict]:
     """The ``audit_chain`` key and the ``audit_chain_observed`` one."""
     verified = audit_chain.verify_chain(session, company_id)
@@ -159,6 +268,8 @@ def chain(session: Session, company_id: int) -> tuple[dict, dict]:
         if newest
         else None,
         "actions": {a: {"first": first, "rows": n} for a, first, n in actions},
+        "archived_through": verified.get("archived_through") or 0,
+        **_anchors(session, company_id, coverage),
     }
     return stable, observed
 

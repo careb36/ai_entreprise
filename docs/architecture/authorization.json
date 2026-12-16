@@ -210,6 +210,9 @@
     "GET /v1/audit/chain": {
       "access": "Viewer"
     },
+    "GET /v1/audit/checkpoints": {
+      "access": "Viewer"
+    },
     "GET /v1/audit/verify": {
       "access": "authenticated",
       "why": "Rows of the caller's own companies only."
@@ -765,6 +768,12 @@
         "chain_hash": "0000000000000000000000000000000000000000000000000000000000000000",
         "anchored_at": "2026-01-01T00:00:00Z",
         "signature": "AA=="
+      }
+    },
+    "POST /v1/audit/checkpoints": {
+      "access": "Owner",
+      "body": {
+        "anchor_id": 1
       }
     },
     "POST /v1/auth/login": {

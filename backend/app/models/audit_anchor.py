@@ -5,7 +5,9 @@
 head (a sequence number and its hash) somewhere the factory cannot rewrite it,
 so a chain re-signed with the factory's own key no longer matches.
 
-The chain's own rows are not changed: anchors sit beside them.
+The chain's own rows are not changed: anchors sit beside them. A checkpoint
+(issue #872) records a verified anchor's head as the point the live chain
+starts from once the rows before it are archived.
 """
 
 from datetime import UTC, datetime
@@ -92,8 +94,46 @@ class AuditAnchorSettings(SQLModel, table=True):
     tsa_cert_pem: str | None = None
     customer_keys: list | None = Field(default=None, sa_column=Column(JSON))
     git_tag: bool = False
+    # More RFC 3161 authorities beside tsa_url (issue #872), each
+    # ``{"url", "cert_pem", "cert_sha256", "added_at", "retired_at"}``.
+    tsa_authorities: list | None = Field(default=None, sa_column=Column(JSON))
+    # How many distinct authorities must verify a head before it counts as verified.
+    quorum: int = 1
     coverage_alert: str | None = None
     coverage_alert_at: datetime | None = None
     coverage_checked_at: datetime | None = None
     updated_by: str | None = None
     updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class AuditChainCheckpoint(SQLModel, table=True):
+    """Where a company's live audit chain starts once older rows are archived (issue #872).
+
+    ``chain_seq`` and ``chain_hash`` are taken from ``anchor_id``, an anchor
+    whose proof a key the factory does not hold verified when the checkpoint
+    was made; ``verify_chain`` links the first live row after it to that hash
+    and checks the anchor again on every read. Append-only: a later checkpoint
+    has a higher number.
+    """
+
+    __tablename__ = "audit_chain_checkpoints"
+    __table_args__ = (
+        Index(
+            "ux_audit_chain_checkpoints_company_seq",
+            "company_id",
+            "chain_seq",
+            unique=True,
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    chain_seq: int
+    chain_hash: str
+    anchor_id: int = Field(foreign_key="audit_anchors.id")
+    # The authority that verified it: ``tsa:<cert sha256>`` or a key's fingerprint.
+    authority: str
+    # The rows the backend verified from the previous checkpoint (or row 1) to it.
+    verified_rows: int = 0
+    created_by: str
+    created_at: datetime = Field(default_factory=_utcnow)

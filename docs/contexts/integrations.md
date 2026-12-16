@@ -64,7 +64,9 @@ nothing else. The rows themselves: [platform](platform.md).
 
 `anchoring.py`, `anchor_settings.py`, `tsa_client.py`: the audit chain's head
 recorded outside the factory, as a signed webhook statement (kept as a claim)
-or an RFC 3161 timestamp checked against the pinned certificate. The signed
+or an RFC 3161 timestamp checked against the pinned certificate, one per
+authority the Owner registered, with the quorum of distinct authorities a
+head needs (issue #872). The signed
 git tag at sprint close is [release](release.md)'s (`audit_tag.py`): it asks
 the daemon, which this context does not reach. `anchor_monitor.py` (issue
 #830), run by the cadence loop, keeps each company's coverage state

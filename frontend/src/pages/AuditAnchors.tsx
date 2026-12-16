@@ -20,6 +20,8 @@ import {
 import { useExportAnchor } from '../services/auditTrail'
 import { saveJson } from '../lib/saveJson'
 import { useAppStore } from '../store/useAppStore'
+import AuthoritiesPanel from './auditAnchors/AuthoritiesPanel'
+import CheckpointsPanel from './auditAnchors/CheckpointsPanel'
 import { AccessNotice, CountPill, FormActions, LoadError, LoadingRows, PageHeader, Panel, SavedNote, Spinner, StatusBadge, type StatusTone, TABLE, TD, TH, TR } from '../components/ui'
 
 /** The coverage as an icon, a sentence and a tone: never the colour alone. */
@@ -46,7 +48,8 @@ const UNKNOWN_STATE: { icon: LucideIcon; tone: StatusTone } = { icon: CircleAler
  * company's audit chain is anchored outside the factory, the tail that is
  * not, any anchor that no longer matches, and the settings (Owner only),
  * including the signed git tag at sprint close and the coverage monitor's
- * last alert (issue #830).
+ * last alert (issue #830), several timestamping authorities with a quorum and
+ * the chain checkpoints (issue #872).
  */
 export default function AuditAnchors() {
   const { t } = useTranslation()
@@ -82,10 +85,16 @@ export default function AuditAnchors() {
           ) : coverage.isError ? (
             <LoadError onRetry={() => coverage.refetch()}>{errorDetail(coverage.error)}</LoadError>
           ) : coverage.data ? (
-            <CoverageCard coverage={coverage.data} />
+            <>
+              <CoverageCard coverage={coverage.data} />
+              <CheckpointsPanel coverage={coverage.data} editable={role === 'Owner'} />
+            </>
           ) : null}
           {settings.data && (
-            <SettingsForm key={settings.data.updated_at ?? 'new'} initial={settings.data} editable={role === 'Owner'} />
+            <>
+              <SettingsForm key={settings.data.updated_at ?? 'new'} initial={settings.data} editable={role === 'Owner'} />
+              <AuthoritiesPanel key={`authorities-${settings.data.updated_at ?? 'new'}`} initial={settings.data} editable={role === 'Owner'} />
+            </>
           )}
           {settings.isError && <div role="alert" className="alert-error text-base">{errorDetail(settings.error)}</div>}
         </div>
