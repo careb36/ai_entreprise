@@ -31,7 +31,10 @@ without which such an integration is not merged.
 ``sod.enforce`` holds it to the rule (``sod.RELEASE``) with the sprint's
 starter as requester; the person who started the sprint does not approve its
 integration (403, audited ``sod_refused``) unless the company's mode or its
-single-person exception says otherwise.
+single-person exception says otherwise, or the approval carries an emergency
+reason (issue #831): then it goes through as an emergency change another
+person approves after the fact, and the merge of the same integration by
+the same person reuses it (``services/platform/emergency_changes.py``).
 
 **A published integration.** Publishing opens a pull or merge request on the
 forge, whose own review decides a merge there; nothing here is posted to it
@@ -335,7 +338,10 @@ def resolve_comment(
 
 
 def _segregate(
-    session: Session, row: SprintIntegration, actor: sod.Person | None
+    session: Session,
+    row: SprintIntegration,
+    actor: sod.Person | None,
+    emergency_reason: str | None = None,
 ) -> str:
     sprint = session.get(Sprint, row.sprint_id)
     try:
@@ -350,6 +356,7 @@ def _segregate(
             },
             actor,
             sod_requesters.of_sprint(session, sprint),
+            emergency_reason=emergency_reason,
         )
     except sod.SodRefused as refused:
         raise IntegrationReviewRefused(refused.status, refused.detail) from refused
@@ -384,6 +391,7 @@ def submit_review(
     author_user_id: int | None,
     actor: sod.Person | None,
     protected_paths_ack: list[str] | None = None,
+    emergency_reason: str | None = None,
 ) -> IntegrationReview:
     """Record a review of *row* as *diff* shows it, carrying its open comments."""
     if event not in EVENTS:
@@ -402,7 +410,7 @@ def submit_review(
     if event == "approve":
         if row.status in NOT_APPROVABLE:
             raise IntegrationReviewRefused(409, NOT_APPROVABLE[row.status])
-        sod_outcome = _segregate(session, row, actor)
+        sod_outcome = _segregate(session, row, actor, emergency_reason)
     published = (row.publication or {}).get("url")
     review = IntegrationReview(
         company_id=row.company_id,

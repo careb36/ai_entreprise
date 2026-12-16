@@ -378,6 +378,9 @@
     "GET /v1/companies/{company_id}/service-accounts": {
       "access": "Owner"
     },
+    "GET /v1/companies/{company_id}/sod/emergencies": {
+      "access": "Manager"
+    },
     "GET /v1/companies/{company_id}/sod/policy": {
       "access": "Owner"
     },
@@ -886,6 +889,10 @@
         "reviewed_on": "2026-11-10",
         "artifact": "Authz pen-test report"
       }
+    },
+    "POST /v1/companies/{company_id}/sod/emergencies/{change_id}/approve": {
+      "access": "Manager",
+      "why": "A signed-in person, never an API token, who neither asked for the work nor declared the emergency (sod.enforce)."
     },
     "POST /v1/companies/{company_id}/sod/exception": {
       "access": "Owner"

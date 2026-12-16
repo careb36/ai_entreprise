@@ -6,6 +6,11 @@ Deterministic: every number is read from the board, the agent's decision
 rows and the audit log; no model writes it. ``GET /v1/companies/{id}/brief``
 serves it (Viewer) for the window that starts at ``since`` (the last day by
 default).
+
+It also lists the emergency changes (issue #831): how many were declared in
+the window, every one still waiting for its after-the-fact approval with its
+reason and deadline, and the cap's use, so the emergency path is never used
+quietly; and, while the access review is due or missed, a reminder.
 """
 
 from __future__ import annotations
@@ -30,8 +35,9 @@ from models.manager import ManagerDecision
 from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
-from services.management import manager_agent, manager_record
+from services.management import manager_agent, manager_record, sod_report
 from services.management.manager_actions import ACCEPTED_PREFIX, MANAGER_AGENT_NAME
+from services.platform import access_review, emergency_changes
 from services.release import integration
 from services.tasks import task_projection
 from services.tasks.board import comment_list
@@ -232,6 +238,22 @@ def _cost(session: Session, company_id: int, since: datetime) -> dict[str, Any]:
     }
 
 
+def _emergencies(session: Session, company_id: int, since: datetime, now: datetime):
+    """Declared in the window, the open ones (reason and deadline), the cap."""
+    declared = [
+        r
+        for r in emergency_changes.rows_of(session, company_id)
+        if r.declared_at >= since
+    ]
+    waiting = sod_report.emergencies(session, company_id, open_only=True)
+    return {
+        "declared": len(declared),
+        "open": waiting[:LIST_LIMIT],
+        "open_total": len(waiting),
+        **emergency_changes.counts(session, company_id, now),
+    }
+
+
 def brief(
     session: Session, company: Company, since: datetime | None = None
 ) -> dict[str, Any]:
@@ -247,6 +269,8 @@ def brief(
         "agent": _decisions(session, company.id, start),
         "waiting": _waiting(session, company.id),
         "cost": _cost(session, company.id, start),
+        "emergency_changes": _emergencies(session, company.id, start, now),
+        "access_review": access_review.reminder(session, company.id, now),
         "record": {
             "total": record["total"],
             "flagged_rules": record["flagged_rules"],

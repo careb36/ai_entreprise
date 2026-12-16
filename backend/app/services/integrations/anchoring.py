@@ -46,7 +46,7 @@ from sqlalchemy import event, func, inspect
 from sqlalchemy.orm import Session as OrmSession
 from sqlmodel import Session, select
 
-from services.integrations import tsa_client, webhook_client, webhooks
+from services.integrations import anchor_monitor, tsa_client, webhook_client, webhooks
 from services.platform import audit_anchors, egress, locks, rfc3161
 
 EVENT_TAKE = "audit_anchor_take"
@@ -286,7 +286,7 @@ def due(session: Session, now: datetime | None = None) -> list[int]:
 
 
 def run_cadence(engine: Any, now: datetime | None = None) -> int:
-    """Take the anchors that are due; how many were created (0 without the lock)."""
+    """Take the anchors that are due, then check coverage (``anchor_monitor``); how many were created (0 without the lock)."""
     created = 0
     with locks.held(engine, CADENCE_LOCK) as got:
         if not got:
@@ -295,6 +295,8 @@ def run_cadence(engine: Any, now: datetime | None = None) -> int:
             for company_id in due(session, now):
                 created += len(take(session, company_id, "cadence"))
                 session.commit()
+            # Whether each company is still covered; an alert when it is not (#830).
+            anchor_monitor.run(session, now)
     return created
 
 

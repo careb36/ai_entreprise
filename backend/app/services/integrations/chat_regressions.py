@@ -10,6 +10,14 @@ A regression here is something the factory observed, never an agent's claim:
   whose previous verification was ``verified``, while the run's task is done:
   a delivery that was accepted and now fails verification.
 
+Posted the same way, information only: ``emergency_change``, a release or a
+held delivery a Manager let through as an emergency change (issue #831,
+``services/platform/emergency_changes.py``), so the company's channel sees
+the emergency path used and who approves it after the fact. The reason is
+the declarer's words: it goes out as escaped text (``slack_escape``; plain
+``FactSet`` values in Teams), as every other value of the record does, and
+nothing is posted once another person approved it.
+
 Listening: ``after_flush`` reads what the flush wrote (ids assigned, attribute
 history still there) and decides; ``after_flush_postexec`` adds one
 ``chat_regression_post`` outbox row per enabled connection of the company, in
@@ -31,8 +39,10 @@ from models import (
     AgentRun,
     BacklogItem,
     ChatConnection,
+    EmergencyChange,
     OutboxEvent,
     Sprint,
+    User,
     Verification,
 )
 from models.integration import SprintIntegration
@@ -193,6 +203,54 @@ def verification_regression(
     }
 
 
+def _emergency_subject(session: Session, row: EmergencyChange) -> str:
+    if row.subject_kind == "task":
+        item = session.get(BacklogItem, row.subject_id)
+        if item is not None:
+            return item.title
+    elif row.subject_kind == "agent_run":
+        run = session.get(AgentRun, row.subject_id)
+        if run is not None and run.company_id == row.company_id:
+            return f"Run {run.id} ({run.external_ref})"
+    else:
+        integration = session.get(SprintIntegration, row.subject_id)
+        if integration is not None and integration.company_id == row.company_id:
+            sprint = session.get(Sprint, integration.sprint_id)
+            name = sprint.sprint_name if sprint else f"sprint {integration.sprint_id}"
+            return f"{name} · integration {integration.id} into {integration.base}"
+    return f"{row.subject_kind} {row.subject_id}"
+
+
+def emergency_notice(
+    session: Session, row: EmergencyChange | None
+) -> dict[str, Any] | None:
+    """An emergency change still waiting for its after-the-fact approval."""
+    if row is None or row.id is None or row.approved_at is not None:
+        return None
+    user = (
+        session.get(User, row.declared_by_user_id) if row.declared_by_user_id else None
+    )
+    # A name, never the address the row keeps for the audit: a channel is
+    # read by people outside the company's accounts too.
+    who = user.full_name if user and user.full_name else "a Manager (no name set)"
+    what = "A held delivery" if row.action == "accept_held_delivery" else "A release"
+    return {
+        "kind": "emergency_change",
+        "subject_id": row.id,
+        "company_id": row.company_id,
+        "headline": f"{what} went through as an emergency change",
+        "title": _emergency_subject(session, row),
+        "facts": [
+            ("Declared by", who),
+            ("Reason (as typed)", row.reason),
+            ("Another person approves it by", f"{row.deadline.isoformat()} UTC"),
+        ],
+        "lines": [],
+        "evidence_url": f"{_app_url()}/company/duties",
+        "evidence_label": "Emergency changes in Duties and access",
+    }
+
+
 def regression_of(
     session: Session, kind: str, subject_id: int
 ) -> dict[str, Any] | None:
@@ -202,6 +260,8 @@ def regression_of(
         )
     if kind == "verification":
         return verification_regression(session, session.get(Verification, subject_id))
+    if kind == "emergency_change":
+        return emergency_notice(session, session.get(EmergencyChange, subject_id))
     return None
 
 
@@ -231,6 +291,8 @@ def _after_flush(session: OrmSession, _context: Any) -> None:
                     facts = integration_regression(session, obj)  # type: ignore[arg-type]
                 elif isinstance(obj, Verification) and obj in session.new:
                     facts = verification_regression(session, obj)  # type: ignore[arg-type]
+                elif isinstance(obj, EmergencyChange) and obj in session.new:
+                    facts = emergency_notice(session, obj)  # type: ignore[arg-type]
                 if facts:
                     found.append(facts)
     except Exception:  # noqa: BLE001 - A notification never stops the change it reports.

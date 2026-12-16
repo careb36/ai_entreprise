@@ -12,8 +12,12 @@ value passes before it is stored:
   (a token is signed by the authority, so the transport adds nothing to it)
   and passes the webhook's address check; the certificate must be a
   time-stamping one.
-- ``add_public_key`` and ``retire_fingerprint``: the customer's Ed25519 keys.
-  A retired key stays, so the anchors it signed still verify.
+- ``add_public_key`` and ``retire_fingerprint``: the customer's Ed25519 or
+  ECDSA P-256 keys (PEM or an OpenSSH line). A retired key stays, so the
+  anchors it signed still verify.
+- ``git_tag``: sign a tag ``fabrique/audit/<seq>`` in the project's
+  repository at each sprint close (``services/release/audit_tag.py``). Turning
+  it on needs an active key: the SSH public key the customer's git signs with.
 
 Nothing here is secret: a public key and a certificate are public.
 """
@@ -70,6 +74,9 @@ def describe(session: Session, company_id: int) -> dict[str, Any]:
             }
             for entry in ((row.customer_keys if row else None) or [])
         ],
+        "git_tag": bool(row and row.git_tag),
+        "coverage_alert": row.coverage_alert if row else None,
+        "coverage_alert_at": row.coverage_alert_at if row else None,
         "kinds": list(audit_anchors.KINDS),
         "designed_not_built": list(audit_anchors.DESIGNED_KINDS),
         "updated_by": row.updated_by if row else None,
@@ -153,6 +160,12 @@ def save(
         if target is None:
             raise InvalidAnchorSettings("retire_fingerprint: no such key")
         target["retired_at"] = target.get("retired_at") or now
+    if "git_tag" in changes:
+        row.git_tag = bool(changes["git_tag"])
+        if row.git_tag and not any(not entry.get("retired_at") for entry in keys):
+            raise InvalidAnchorSettings(
+                "git_tag: register the SSH public key that signs the tags first"
+            )
     row.customer_keys = keys
     row.updated_by = updated_by
     row.updated_at = datetime.now(UTC)

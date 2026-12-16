@@ -1,14 +1,15 @@
 /**
  * Audit anchors (issue #542, docs/archive/design/AUDIT_ANCHORS.md): the head of the
  * company's audit chain recorded outside the factory (the company's webhook,
- * an RFC 3161 timestamping authority, a key the customer holds), and how much
+ * an RFC 3161 timestamping authority, a key the customer holds, a signed git
+ * tag in the customer's repository, issue #830), and how much
  * of the chain those anchors cover. Viewers read the coverage; a Manager
  * anchors now and reads the settings; only an Owner changes them.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 
-export type AnchorKind = 'webhook' | 'tsa' | 'customer_key'
+export type AnchorKind = 'webhook' | 'tsa' | 'customer_key' | 'git_tag'
 export type AnchorState = 'verified' | 'claim' | 'pending' | 'undelivered' | 'mismatch'
 export type CoverageStatus = 'empty' | 'no_anchors' | 'uncovered_tail' | 'covered' | 'anchor_mismatch'
 
@@ -55,6 +56,11 @@ export interface AnchorSettings {
   tsa_url: string | null
   tsa_cert_sha256: string | null
   customer_keys: CustomerKey[]
+  /** Sign a tag fabrique/audit/<seq> in the project's repository at each sprint close. */
+  git_tag: boolean
+  /** The coverage monitor's last state, and when it changed. */
+  coverage_alert: 'covered' | 'stale' | 'mismatch' | 'empty' | null
+  coverage_alert_at: string | null
   updated_by: string | null
   updated_at: string | null
 }
@@ -68,6 +74,7 @@ export interface AnchorSettingsInput {
   tsa_cert_pem?: string
   add_public_key?: string
   retire_fingerprint?: string
+  git_tag?: boolean
 }
 
 export const auditAnchorsApi = {

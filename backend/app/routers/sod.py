@@ -10,6 +10,9 @@ since the policy decides who may approve); every change is audited.
 - ``POST   /v1/companies/{id}/sod/exception``  grant the single-person exception, with a reason
 - ``DELETE /v1/companies/{id}/sod/exception``  withdraw it
 - ``GET    /v1/companies/{id}/sod/report``     the matrix, the approvals, the refusals (Manager)
+- ``GET    /v1/companies/{id}/sod/emergencies``  every emergency change and its state (Manager)
+- ``POST   /v1/companies/{id}/sod/emergencies/{change_id}/approve``  another person's
+  after-the-fact approval (a signed-in Manager, never a token; issue #831)
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from models import User
 from pydantic import Field
 from schemas import RequestModel
 from services.management import sod_report
-from services.platform import sod
+from services.platform import emergency_changes, sod
 from services.platform.agent_service import AgentService
 from sqlmodel import Session
 
@@ -37,10 +40,29 @@ class PolicyUpdate(RequestModel):
     inactive_days: int | None = Field(
         default=None, ge=sod.INACTIVE_RANGE[0], le=sod.INACTIVE_RANGE[1]
     )
+    emergency_cap: int | None = Field(
+        default=None, ge=sod.EMERGENCY_CAP_RANGE[0], le=sod.EMERGENCY_CAP_RANGE[1]
+    )
+    emergency_deadline_hours: int | None = Field(
+        default=None, ge=sod.EMERGENCY_HOURS_RANGE[0], le=sod.EMERGENCY_HOURS_RANGE[1]
+    )
 
 
 class ExceptionGrant(RequestModel):
     reason: str = Field(min_length=10, max_length=sod.REASON_MAX)
+
+
+class EmergencyAsked(RequestModel):
+    """An optional body of a release (a local merge): let it through as an
+    emergency change, with a reason, if segregation of duties refuses it."""
+
+    emergency_reason: str | None = Field(
+        default=None, min_length=emergency_changes.REASON_MIN, max_length=sod.REASON_MAX
+    )
+
+
+class EmergencyApproval(RequestModel):
+    note: str | None = Field(default=None, max_length=emergency_changes.NOTE_MAX)
 
 
 def owner_person(session: Session, user: User | None, company_id: int) -> User:
@@ -153,3 +175,55 @@ async def get_report(
         sod_report.report(session, company_id),
         headers={"Cache-Control": "no-store"},
     )
+
+
+@router.get("/companies/{company_id}/sod/emergencies")
+async def list_emergencies(
+    company_id: int,
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
+    """Every emergency change with its state, and the cap's use (issue #831)."""
+    require_company_role(session, user, company_id, "Manager")
+    return JSONResponse(
+        {
+            "company_id": company_id,
+            "counts": emergency_changes.counts(session, company_id),
+            "emergencies": sod_report.emergencies(session, company_id),
+        },
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post("/companies/{company_id}/sod/emergencies/{change_id}/approve")
+async def approve_emergency(
+    company_id: int,
+    change_id: int,
+    req: EmergencyApproval | None = None,
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
+    """Another person approves an emergency change after the fact: a signed-in
+    Manager who neither asked for the work nor declared the emergency
+    (``sod.enforce``, 403 and audited otherwise)."""
+    require_company_role(session, user, company_id, "Manager")
+    if user is None or getattr(user, "_api_token_company_id", None) is not None:
+        raise HTTPException(
+            status_code=403, detail="This is decided by a person, not a token"
+        )
+    try:
+        row = emergency_changes.approve(
+            session,
+            company_id,
+            change_id,
+            sod.actor_of(session, user),
+            req.note if req else None,
+        )
+    except emergency_changes.EmergencyRefused as exc:
+        session.rollback()
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    except sod.SodRefused as refused:
+        raise HTTPException(
+            status_code=refused.status, detail=refused.detail
+        ) from refused
+    return emergency_changes.serialize(session, row)

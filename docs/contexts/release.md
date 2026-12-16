@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
+- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
 
 ## How it works
 
@@ -31,7 +31,9 @@ the daemon observed.
   diff never contact a remote.
 - A local merge into the base branch is a release: `sod.enforce` runs before
   the daemon is asked, so the person who started the sprint does not merge or
-  approve its work (403, audited `sod_refused`). Design:
+  approve its work (403, audited `sod_refused`), unless the request carries
+  an emergency reason and it goes through as an emergency change another
+  person approves after the fact (issue #831). Design:
   [`SEGREGATION_OF_DUTIES.md`](../archive/design/SEGREGATION_OF_DUTIES.md).
 - A diff is never the client's: the backend asks the daemon and computes
   `diff_sha256` from the per-file hashes. Review words are claims; commit,
@@ -177,6 +179,22 @@ project's `.git` (after opencode's snapshots). All or nothing: a file changed
 since the delivery is a 409 and nothing is touched. A second undo is refused.
 Files only; the task's status stays. A delivery on a Git branch is refused
 (discard the branch instead).
+
+### The audit chain's head as a signed tag
+
+`audit_tag.py` (issue #830): on `sprint.closed`, for a company whose Owner
+turned `git_tag` on, the chain's head is sent to the daemon as
+`workspace.git.tag`, in the background. The daemon signs an annotated tag
+`fabrique/audit/<seq>` whose message is the anchor statement, with the SSH
+key the customer's git config names in `fabrique.auditSigningKey`, and never
+moves, replaces, deletes or pushes a tag (PROTOCOL.md §5.14). The backend
+records one anchor through `audit_anchors.record_git_tag`. The anchor is
+`verified` only once the tag's id has been recomputed from its bytes, its
+message is the statement and its signature verifies with a key the Owner
+registered. Otherwise it is `failed` with the reason (`not_configured`, a
+daemon that did not answer, refused or does not announce the subject, a bad
+signature) and covers nothing. Design:
+[`AUDIT_ANCHORS.md`](../archive/design/AUDIT_ANCHORS.md).
 
 ## See also
 

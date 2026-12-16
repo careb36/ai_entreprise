@@ -53,6 +53,7 @@ SUBJECTS = (
     "workspace.git.resolve",
     "workspace.git.reviews",
     "workspace.git.sync_base",
+    "workspace.git.tag",
     "workspace.graph",
     "workspace.hash",
     "workspace.inspect",

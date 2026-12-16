@@ -79,6 +79,12 @@ a row. The wider picture is `SECURITY.md` §2 and §8 and `docs/threat_model.md`
   symlinks out of the project and redact secret-looking lines
   (`docs/contexts/tools.md`); deliveries in a Git worktree, never the person's
   checkout (`vscode-daemon/git_workspace.py`); sha256 read back from disk.
+  The audit tag (`workspace.git.tag`, issue #830) signs only a canonical
+  anchor statement for its own tag, with the key the person named in
+  `fabrique.auditSigningKey`, and never moves, replaces, deletes or pushes a
+  tag; the backend recomputes the tag's id and checks its signature with a
+  registered key (`vscode-daemon/git_audit_tag.py`,
+  `docs/archive/design/AUDIT_ANCHORS.md` T13 to T17).
 - **Known gap:** `host` mode runs with the user's privileges and is the
   default (`FABRIQUE_SANDBOX_REQUIRED` on the daemon's machine raises every
   `workspace.execute` to its mode, a request without `sandbox` included,

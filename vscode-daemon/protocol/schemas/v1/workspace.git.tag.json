@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fabrique:daemon-protocol:v1:workspace.git.tag",
+  "title": "workspace.git.tag",
+  "description": "The audit chain's head as an annotated tag fabrique/audit/<seq>, signed with the SSH key the person's git config names in fabrique.auditSigningKey; never moved, replaced, deleted or pushed (git_audit_tag.py, PROTOCOL.md §5.14, issue #830).",
+  "x-protocol-version": 1,
+  "x-subject": "workspace.git.tag",
+  "x-kind": "request",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "workspace_root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The repository's folder on the daemon's machine."
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^fabrique/audit/[1-9][0-9]{0,17}$"
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "The anchor statement in its pinned form; its seq is the tag's number."
+        }
+      },
+      "required": [
+        "workspace_root",
+        "tag",
+        "statement"
+      ]
+    },
+    "ok": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "enum": [
+            "created",
+            "existing",
+            "conflict",
+            "behind",
+            "not_configured",
+            "signing_failed"
+          ]
+        },
+        "tag": {
+          "type": "string"
+        },
+        "object_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+          "description": "The id git gave the tag object: a claim the backend recomputes from raw_b64."
+        },
+        "object_format": {
+          "enum": [
+            "sha1",
+            "sha256"
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "raw_b64": {
+          "type": "string",
+          "description": "The tag object's bytes as git cat-file tag gives them, base64."
+        },
+        "highest": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "needs_interaction": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok",
+        "outcome",
+        "tag"
+      ]
+    },
+    "refusal": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "reply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/refusal"
+        },
+        {
+          "$ref": "#/$defs/ok"
+        }
+      ]
+    }
+  }
+}

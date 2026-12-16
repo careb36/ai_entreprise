@@ -21,6 +21,12 @@ While the company requires SSO, a working token whose minting was not
 audited from an SSO sign-in is flagged ``created_without_sso``
 (``api_tokens.minted_with_sso``; ``docs/archive/design/SSO.md``, decision 1):
 it keeps working until it expires or is revoked, and the Owner decides here.
+
+The open emergency changes (issue #831) are shown beside the review, not
+decided in it: another person approves each one after the fact
+(``emergency_changes.py``); the review's summary counts them. While a review
+is ``due`` or ``missed``, ``reminder`` is what the Owner's inbox and the brief
+show.
 """
 
 from __future__ import annotations
@@ -46,6 +52,7 @@ from sqlmodel import Session, select
 from services.platform import (
     api_tokens,
     company_standards_review,
+    emergency_changes,
     locks,
     scim_marks,
     sessions,
@@ -144,6 +151,22 @@ def schedule_of(session: Session, company_id: int, now: datetime | None = None):
         "inactive_days": policy.inactive_days,
         "last_completed_at": _iso(last.completed_at) if last else None,
         "last_on_time": last.on_time if last else None,
+    }
+
+
+def reminder(
+    session: Session, company_id: int, now: datetime | None = None
+) -> dict[str, Any] | None:
+    """The review's state and due date while it is ``due`` or ``missed``;
+    ``None`` while it is scheduled."""
+    state = schedule_of(session, company_id, now)
+    if state["state"] == "scheduled":
+        return None
+    return {
+        "state": state["state"],
+        "due_at": state["due_at"],
+        "grace_days": state["grace_days"],
+        "last_completed_at": state["last_completed_at"],
     }
 
 
@@ -352,6 +375,9 @@ def complete(
             "inactive": sum(1 for i in items if i["inactive"]),
             "sso": len(current["sso"]),
             "standards": len(current["standards"]),
+            "emergencies_open": len(
+                emergency_changes.rows_of(session, company_id, open_only=True)
+            ),
         },
         note=" ".join((note or "").split())[:NOTE_MAX] or None,
     )

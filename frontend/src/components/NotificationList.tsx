@@ -36,6 +36,8 @@ export function notificationLink(notice: PersonalNotification): string {
     case 'standards_flagged':
     case 'standards_proposed':
       return '/company/procedures'
+    case 'audit_anchors_uncovered':
+      return '/company/audit-anchors'
     default:
       return '/governance'
   }

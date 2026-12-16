@@ -93,6 +93,10 @@ KINDS: dict[str, Kind] = {
     # ScrumMaster's proposal, the every-delivery migration) waits for an
     # Owner (issue #700, decisions 6 and 9): the Owners.
     "standards_proposed": Kind(False, "company_standard_set", ()),
+    # The audit chain's anchors stopped covering it: an anchor no longer
+    # matches, or rows stayed uncovered past the cadence (issue #830,
+    # ``services/integrations/anchor_monitor.py``): the Owners.
+    "audit_anchors_uncovered": Kind(True, "audit_anchor_settings", (), True),
 }
 
 

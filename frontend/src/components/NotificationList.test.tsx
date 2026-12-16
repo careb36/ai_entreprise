@@ -105,6 +105,7 @@ describe('NotificationList', () => {
     expect(notificationLink(REVIEW)).toBe('/sprints/5/tasks/12')
     expect(notificationLink({ ...REVIEW, kind: 'integration_waiting', context: {} })).toBe('/governance')
     expect(notificationLink({ ...REVIEW, kind: 'sso_domain_lapsed' })).toBe('/company/sso')
+    expect(notificationLink({ ...REVIEW, kind: 'audit_anchors_uncovered' })).toBe('/company/audit-anchors')
   })
 })
 

@@ -1,0 +1,15 @@
+{
+  "description": "The key signs nothing but an audit anchor statement in its pinned form: any other message is refused with status 400 before the folder is even read (§5.14).",
+  "subject": "workspace.git.tag",
+  "request": {
+    "workspace_root": "$WORKSPACE",
+    "tag": "fabrique/audit/12",
+    "statement": "{\"release\":\"v2.0.0\",\"approved\":true}"
+  },
+  "reply": {
+    "error": {
+      "status": 400,
+      "message": "statement: not an audit anchor statement"
+    }
+  }
+}
