@@ -117,6 +117,9 @@
         "workspace.git.publish": [
           "forge_policy"
         ],
+        "workspace.git.resolve": [
+          "task_branch"
+        ],
         "workspace.git.reviews": [
           "forge_policy"
         ],

@@ -196,7 +196,9 @@ call written as text; the tool budget had run out" if it happens again.
   makes it the attempt's tool root (`developer_tools.tool_root` reads
   `prepared_for`; `leave` when the tools are done). A reply that does not
   name `fabrique-worktrees/fabrique__task-<id>` is not used. The reply, with
-  the `subject` asked, goes on the evidence as `tools_offered.task_worktree`. Design:
+  the `subject` asked, goes on the evidence as `tools_offered.task_worktree`.
+  `request` asks the daemon through the bridge that prepared the worktree
+  (the loop's `task_branch_resolution`, issue #781). Design:
   [`first-attempt-in-task-worktree.md`](../design/first-attempt-in-task-worktree.md).
 - A call to a tool that is not offered (a bare `read`, an empty name) is
   recorded with the name asked (`requested`) and answered with that name, the

@@ -32,6 +32,7 @@ from services.loop.answers import llm_content as _llm_content
 from services.loop.answers import llm_failure as _llm_failure
 from services.loop.answers import llm_finish_reason as _llm_finish_reason
 from services.loop.carry_over import previous_attempt_context
+from services.loop.task_branch_resolution import resolve_updates
 from services.loop.worker import (
     architect_brief,
     board_writes,
@@ -281,7 +282,10 @@ def _execute_task(
     prepared = developer_tools.enter_task_worktree(
         company_id, item.get("id"), engine=engine
     )
-    branch_overlap.record_updates(engine, item.get("id"), prepared)  # #781 point 1
+    prepared = resolve_updates(  # #781 point 1: DevOps on the task's own branch
+        engine, company_id, item.get("id"), prepared, task_worktree.request
+    )
+    branch_overlap.record_updates(engine, item.get("id"), prepared)
     user_prompt, _rework_feedback, measure = _developer_prompt(
         item,
         agent,

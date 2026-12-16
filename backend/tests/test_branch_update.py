@@ -16,9 +16,12 @@ from __future__ import annotations
 import json
 
 import console_run  # the daemon's modules, on sys.path via conftest
-from services.loop import branch_overlap
+import git_resolve
+from models import Agent
+from services.loop import branch_overlap, task_branch_resolution
 from services.tasks import board, task_events
-from services.workspace import git_workflow
+from services.tools import task_worktree
+from services.workspace import daemon_liveness, git_workflow
 from sprint_integration_helpers import _deliver
 from test_branch_overlap import _check, _world
 from test_git_workflow import git, repo  # noqa: F401 - repo is a fixture
@@ -164,3 +167,170 @@ def test_recording_tolerates_any_reply_and_never_raises():
         }
     )
     assert "resolved by rule (union-json)" in text and "never a rebase" in text
+
+
+# DevOps keeps both sides of the TaskDetails.tsx region; then it drops one.
+BOTH = "=== TaskDetails.tsx region 1\nwide\nside\n=== end\n"
+ONE_SIDE = "=== TaskDetails.tsx region 1\nwide\n=== end\n"
+
+
+def _daemon(subject, payload, _timeout):
+    assert subject == "workspace.git.resolve"
+    return git_resolve.resolve(
+        payload["workspace_root"],
+        payload["branch"],
+        payload["merge"],
+        payload["files"],
+        payload["resolver"],
+    )
+
+
+def _devops(monkeypatch, session, sprint, answer, announced=True):
+    session.add(
+        Agent(company_id=sprint.company_id, role="DevOps", name="Ops", model="m")
+    )
+    session.commit()
+    monkeypatch.setattr(
+        task_branch_resolution.company_models, "resolve", lambda *a: "devops-model"
+    )
+    monkeypatch.setattr(
+        daemon_liveness, "announces", lambda subject, feature=None: announced
+    )
+    prompts = []
+
+    def ask(_company, _model, _system, prompt):
+        prompts.append(prompt)
+        return answer
+
+    return prompts, ask
+
+
+def test_devops_resolves_the_update_conflict_on_the_task_branch_verified_by_the_daemon(
+    monkeypatch,
+    sqlite_session,
+    repo,  # noqa: F811
+):
+    sprint, side, widths, _gone = _world(sqlite_session, repo)
+    _check(sqlite_session, repo, sprint, widths)
+    engine = sqlite_session.get_bind()
+    prompts, ask = _devops(monkeypatch, sqlite_session, sprint, BOTH)
+    spec = git_workflow.task_spec(engine, sprint.company_id, widths.id)
+    reply = _prepare(repo, spec)
+    (update,) = reply["updated"]
+    assert update["state"] == "conflict"
+    (stage,) = update["stages"]  # the regions DevOps answers, at the final HEAD
+    assert (stage["regions"][0]["ours"], stage["regions"][0]["theirs"]) == (
+        "wide\n",
+        "side\n",
+    )
+
+    done = task_branch_resolution.resolve_updates(
+        engine, sprint.company_id, widths.id, reply, _daemon, ask
+    )
+
+    (prompt,) = prompts
+    assert "into\nthis task's own branch" in prompt and "Page widths" in prompt
+    (entry,) = done["updated"]
+    assert "stages" not in entry  # never on the run's evidence
+    assert entry["state"] == "resolved"
+    assert entry["resolved"] == [{"path": "TaskDetails.tsx", "method": "devops"}]
+    note = entry["resolution"]
+    assert note["status"] == "committed" and note["resolver"] == "DevOps (devops-model)"
+    assert note["claim"]["files"] == [
+        {"path": "TaskDetails.tsx", "regions": ["wide\nside\n"]}
+    ]
+    assert note["observed"]["file_checks"][0]["ok"] is True
+    branch = f"fabrique/task-{widths.id}"
+    head = git(repo, "rev-parse", branch).strip()
+    assert done["head"] == entry["commit"] == head
+    # A merge on the task's own branch, never a rebase: both parents kept.
+    assert git(repo, "rev-parse", f"{head}^1").strip() == update["parent"]
+    git(repo, "merge-base", "--is-ancestor", f"fabrique/task-{side.id}", branch)
+    assert (
+        git(repo, "show", f"{branch}:TaskDetails.tsx")
+        == "header\nbody\nwide\nside\nfooter"
+    )
+    assert "verified by La Fabrique" in git(repo, "log", "-1", "--format=%B", branch)
+
+    assert branch_overlap.record_updates(engine, widths.id, done) == [
+        f"fabrique/task-{side.id}"
+    ]
+    sqlite_session.expire_all()
+    (seen,) = _updates(sqlite_session, widths.id)
+    assert seen["state"] == "resolved" and seen["resolution"]["status"] == "committed"
+    # Prepared again: the done task's branch is already in.
+    again = _prepare(repo, git_workflow.task_spec(engine, sprint.company_id, widths.id))
+    assert again["updated"][0]["state"] == "already"
+
+
+def test_a_resolution_that_drops_a_side_writes_nothing_and_is_not_asked_again(
+    monkeypatch,
+    sqlite_session,
+    repo,  # noqa: F811
+):
+    sprint, _side, widths, _gone = _world(sqlite_session, repo)
+    _check(sqlite_session, repo, sprint, widths)
+    engine = sqlite_session.get_bind()
+    prompts, ask = _devops(monkeypatch, sqlite_session, sprint, ONE_SIDE)
+    spec = git_workflow.task_spec(engine, sprint.company_id, widths.id)
+    branch = f"fabrique/task-{widths.id}"
+    before = git(repo, "rev-parse", branch).strip()
+
+    done = task_branch_resolution.resolve_updates(
+        engine, sprint.company_id, widths.id, _prepare(repo, spec), _daemon, ask
+    )
+
+    (entry,) = done["updated"]
+    assert entry["state"] == "conflict" and "stages" not in entry
+    note = entry["resolution"]
+    assert note["status"] == "checks_failed"
+    (checks,) = note["observed"]["file_checks"]
+    assert checks["lost"] == {"theirs": ["side"]}
+    assert git(repo, "rev-parse", branch).strip() == before
+    assert done["head"] == before
+    branch_overlap.record_updates(engine, widths.id, done)
+    sqlite_session.expire_all()
+    event = next(
+        e
+        for e in task_events.for_task(sqlite_session, widths.id)
+        if "branch_update" in (e.payload or {})
+    )
+    assert "DevOps's resolution was checks_failed" in event.payload["text"]
+    # The same done commit: DevOps is not asked again, the integration meets it.
+    task_branch_resolution.resolve_updates(
+        engine, sprint.company_id, widths.id, _prepare(repo, spec), _daemon, ask
+    )
+    assert len(prompts) == 1
+
+
+def test_nothing_is_asked_without_the_feature_or_a_devops_agent(
+    monkeypatch,
+    sqlite_session,
+    repo,  # noqa: F811
+):
+    sprint, _side, widths, _gone = _world(sqlite_session, repo)
+    _check(sqlite_session, repo, sprint, widths)
+    engine = sqlite_session.get_bind()
+    prompts, ask = _devops(monkeypatch, sqlite_session, sprint, BOTH, announced=None)
+    spec = git_workflow.task_spec(engine, sprint.company_id, widths.id)
+    done = task_branch_resolution.resolve_updates(
+        engine, sprint.company_id, widths.id, _prepare(repo, spec), _daemon, ask
+    )
+    (entry,) = done["updated"]
+    assert entry["state"] == "conflict" and "resolution" not in entry
+    assert "stages" not in entry and prompts == []
+    # The daemon refuses a task branch brought up to date with a non-task branch.
+    try:
+        git_resolve.resolve(str(repo), f"fabrique/task-{widths.id}", "main", [], "t")
+    except git_resolve.GitError as exc:
+        assert "another task's branch" in str(exc)
+    else:
+        raise AssertionError("a non-task branch was accepted")
+    # Outside an attempt that prepared a worktree, there is no bridge to ask on.
+    task_worktree.leave()
+    try:
+        task_worktree.request("workspace.git.resolve", {}, 1.0)
+    except RuntimeError as exc:
+        assert "no task worktree" in str(exc)
+    else:
+        raise AssertionError("asked without a prepared worktree")
