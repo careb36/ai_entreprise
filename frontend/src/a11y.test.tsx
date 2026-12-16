@@ -3,7 +3,8 @@
 // and the toasts, so a new violation fails here; and the keyboard and
 // announcement contracts axe cannot see: a modal dialog's focus, the toasts'
 // live region and timing, the page's language and title, reduced motion, and
-// the route announcer (issue #858): focus and an announcement on a new page.
+// the route announcer (issue #858): focus and an announcement on a new page,
+// and its heading's focus ring (issue #867); the Sprints empty state (#867).
 // The browser audit (both themes, contrast and target size included) is in
 // the pull request; contrast is held by src/styles/tokens.contrast.test.ts.
 import { useState } from 'react'
@@ -16,7 +17,7 @@ import i18n from 'i18next'
 import App from './App'
 import { ConfirmDialog } from './pages/ownerActions/ConfirmDialog'
 import { ToastContainer } from './components/Toast'
-import { ANNOUNCER_ID, HEADING_WAIT_MS, RouteAnnouncer } from './components/shell/RouteAnnouncer'
+import { ANNOUNCER_ID, HEADING_WAIT_MS, ROUTE_FOCUS_ATTRIBUTE, RouteAnnouncer } from './components/shell/RouteAnnouncer'
 import { TOAST_DURATION_MS, useToastStore } from './store/toastStore'
 import { useAuthStore } from './store/useAuthStore'
 import { syncDocumentLanguage } from './i18n/documentLanguage'
@@ -63,6 +64,16 @@ describe('no axe violations, WCAG 2.2 A and AA', () => {
     signIn()
     render(<App />)
     await screen.findByRole('heading', { level: 1, name: 'Evidence' })
+    await expectNoAxeViolations(document.body, { page: true })
+  })
+
+  it('the Sprints page with no sprint yet: its empty state and the plan form, headings in order', async () => {
+    signIn()
+    window.history.replaceState(null, '', '/sprints')
+    render(<App />)
+    await screen.findByRole('heading', { level: 1, name: 'Sprints' })
+    expect(await screen.findByText('No sprints yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Launch Sprint' })).toBeInTheDocument()
     await expectNoAxeViolations(document.body, { page: true })
   })
 
@@ -202,6 +213,7 @@ function RouteHarness({ initial = '/a' }: { initial?: string }) {
   return (
     <MemoryRouter initialEntries={[initial]}>
       <nav aria-label="Pages">
+        <Link to="/a">Go to A</Link>
         <Link to="/b">Go to B</Link>
         <Link to="/loading">Go to a loading page</Link>
         <Link to="/form">Go to a form</Link>
@@ -240,6 +252,36 @@ describe('a new page takes focus and is announced (SC 2.4.3, 4.1.3)', () => {
     expect(region).toHaveTextContent('Navigated to Page B')
     act(() => heading.blur())
     expect(heading).not.toHaveAttribute('tabindex')
+  })
+
+  it('shows the heading\'s focus ring after the keyboard, not after a press (SC 2.4.7, 2.4.13)', async () => {
+    render(<RouteHarness />)
+    const toB = screen.getByRole('link', { name: 'Go to B' })
+    fireEvent.pointerDown(toB)
+    fireEvent.click(toB)
+    const pageB = screen.getByRole('heading', { level: 1, name: 'Page B' })
+    await waitFor(() => expect(pageB).toHaveFocus())
+    expect(pageB).toHaveAttribute(ROUTE_FOCUS_ATTRIBUTE, 'hidden')
+
+    const toA = screen.getByRole('link', { name: 'Go to A' })
+    toA.focus()
+    expect(pageB).not.toHaveAttribute(ROUTE_FOCUS_ATTRIBUTE)
+    fireEvent.keyDown(toA, { key: 'Enter' })
+    fireEvent.click(toA)
+    const pageA = screen.getByRole('heading', { level: 1, name: 'Page A' })
+    await waitFor(() => expect(pageA).toHaveFocus())
+    expect(pageA).toHaveAttribute(ROUTE_FOCUS_ATTRIBUTE, 'visible')
+    fireEvent.pointerDown(pageA)
+    expect(pageA).toHaveAttribute(ROUTE_FOCUS_ATTRIBUTE, 'hidden')
+    act(() => pageA.blur())
+    expect(pageA).not.toHaveAttribute(ROUTE_FOCUS_ATTRIBUTE)
+    expect(pageA).not.toHaveAttribute('tabindex')
+  })
+
+  it('styles the marked heading with the focus token, and hides the ring otherwise', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, 'styles/index.css'), 'utf8')
+    expect(css).toMatch(/h1\[data-route-focus='visible'\]:focus \{\s*@apply [^;]*outline-solid outline-\(length:--focus-ring-width\) outline-offset-\(--focus-ring-offset\) outline-focus;/)
+    expect(css).toMatch(/h1\[data-route-focus='hidden'\]:focus \{\s*@apply outline-hidden;/)
   })
 
   it('does nothing on the first load, nor for its redirects', async () => {

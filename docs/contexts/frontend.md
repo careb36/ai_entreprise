@@ -289,7 +289,7 @@ UI rules and the contrast test above:
 
 - **The axe test.** `src/a11y.test.tsx` runs axe-core 4.14 (a pinned
   devDependency, through `src/test/axe.ts`) over the signed-in shell, the
-  sign-in page, a Settings page, the open menus and command palette, a
+  sign-in page, the Sprints page with no sprint yet, a Settings page, the open menus and command palette, a
   confirmation dialog and the toasts, with every WCAG 2.0–2.2 A and AA rule and
   axe's best practices; any violation fails it. jsdom has no layout, so colour
   contrast and target size run only in a browser audit (Playwright and
@@ -302,7 +302,10 @@ UI rules and the contrast test above:
   holding the main `nav`; the sidebar's and the Settings sub-navigation's
   groups are `role="group"`, not regions, so no landmark name repeats. A
   `Panel` with a title is a region. Headings do not skip a level: the sprint
-  Overview's panels are `h3` under a visually hidden `h2`.
+  Overview's panels are `h3` under a visually hidden `h2`, and a part used on
+  more than one page takes its level from the page (`Panel`'s and
+  `QuickLaunch`'s `headingLevel`: the plan form is an `h2` on Sprints, an `h3`
+  on the Overview; issue #867).
 - **Language and title** (SC 3.1.1, 2.4.2): `i18n/documentLanguage.ts` keeps
   `<html lang>` on the interface's language, and `shell/useDocumentTitle.ts`
   titles the tab with the current destination ("Appearance · La Fabrique").
@@ -323,7 +326,13 @@ UI rules and the contrast test above:
   the person pressed or clicked anything), not when only the query or the
   hash changes (a filter, a hash link, the skip link), and not away from a
   tab (the sprint's tabs keep focus, as the Tabs pattern does) or a field the
-  new page focused.
+  new page focused. The heading it focuses shows the focus ring when the
+  route change came from the keyboard (or from no input, such as the
+  browser's back button) and not when it came from a press, the
+  `:focus-visible` rule for a focus moved by script; browsers apply that rule
+  differently (Firefox showed no ring at all), so the announcer marks the
+  heading with `data-route-focus` (`visible` or `hidden`) while it holds focus,
+  and `styles/index.css` draws the ring from the focus tokens (issue #867).
 - **Timing** (SC 2.2.1): a toast waits while pointed at or focused, and an
   error toast stays until dismissed.
 - **Focus** (SC 2.4.7, 2.4.11): every control shows the focus ring (a field
