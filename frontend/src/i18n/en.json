@@ -4069,7 +4069,30 @@
     "anchorCount_one": "{{count}} anchor",
     "anchorCount_other": "{{count}} anchors",
     "export": "Receipt",
-    "exportNamed": "Download the receipt of the anchor at row {{seq}}"
+    "exportNamed": "Download the receipt of the anchor at row {{seq}}",
+    "authorities": {
+      "title": "Timestamping authorities and quorum",
+      "help": "Each authority anchors every head with its own RFC 3161 token, checked against the certificate pinned here. The authority above is the first; add up to five in all.",
+      "primary": "first authority",
+      "none": "No timestamping authority yet.",
+      "url": "Another authority's URL",
+      "cert": "Its certificate (PEM)",
+      "add": "Add authority",
+      "quorum": "Quorum",
+      "quorumHelp": "How many distinct authorities (a timestamping certificate, a customer key) must verify a head before it counts as verified. No more than the authorities that are active.",
+      "saveQuorum": "Save quorum"
+    },
+    "checkpoints": {
+      "title": "Chain checkpoints",
+      "help": "A checkpoint is where the live chain starts once the rows up to it are archived (see the operations runbook). It is taken from an anchor a key La Fabrique does not hold verified, and that anchor is checked again on every read.",
+      "none": "No checkpoint: every row of the chain is still live.",
+      "createdAt": "Made at",
+      "unverified": "its anchor no longer verifies",
+      "from": "Make a checkpoint from a verified anchor",
+      "choose": "Choose an anchor",
+      "option": "{{kind}} at row {{seq}}",
+      "make": "Make checkpoint"
+    }
   },
   "auditTrail": {
     "title": "Audit trail",

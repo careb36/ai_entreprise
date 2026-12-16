@@ -1,9 +1,9 @@
 # Audit anchors: the chain head recorded outside the factory
 
-Issues #542, #830 · Status: built (webhook, RFC 3161, customer key with
+Issues #542, #830, #872 · Status: built (webhook, RFC 3161, customer key with
 Ed25519 or ECDSA P-256, so a key in the customer's KMS, signed git tag, the
-coverage monitor); designed (the documentation pack's extract, chain
-checkpoints, several authorities).
+coverage monitor, chain checkpoints, several authorities with a quorum, the
+documentation pack's extract); designed (pushing the tags).
 
 ## The problem
 
@@ -160,6 +160,98 @@ breaks their tokens and signatures (`test_rewriting_the_anchor_too_breaks_its_pr
 After a cadence run, anchors cover the whole chain up to its head
 (`test_the_cadence_covers_the_whole_chain_up_to_its_last_run`).
 
+### Several authorities and a quorum
+
+An Owner may register more RFC 3161 authorities beside `tsa_url`
+(`add_tsa_authority` with its URL and certificate, checked as `tsa_url` is;
+`retire_tsa_authority` by the certificate's SHA-256; five at most). Each
+authority anchors every head with its own token: a `tsa` anchor's
+`key_fingerprint` is `tsa:<certificate sha256>`, so the unique index allows
+one per authority and head, and delivery asks that authority only and checks
+its token against that certificate. A retired authority takes no new anchors;
+its tokens still verify with the certificate kept in each receipt.
+
+The coverage names the **authority** of each verified anchor, taken from the
+proof the backend checked: `tsa:<sha256>` of the certificate the token
+verified with, or the fingerprint of the customer key that verified the
+signature, the git tag or a webhook receipt (one key is one authority,
+whatever kind it signed). The Owner's `quorum` (1 to 5, never more than the
+active authorities) is how many distinct authorities must vouch for a row:
+since an anchor at `n` covers rows `1..n`, a row counts as verified once
+`quorum` authorities each hold a verified anchor at or after it.
+`verified_through` is that row; each segment's `strength` is `verified`,
+`below_quorum` (verified by fewer authorities) or `claim`, with the
+`authorities` behind it. With one authority nothing changes (`quorum` 1).
+Taken from Certificate Transparency's log policy (several SCTs from distinct
+logs, so no single log is trusted alone) and RFC 3161 §4 (the relying party
+chooses its authorities).
+
+### Chain checkpoints
+
+Archiving used to keep every live row: removing the oldest ones reads as a
+`gap` from row 1, and every anchor below as `row_missing`. A checkpoint
+(`audit_chain_checkpoints`, `services/platform/audit_checkpoints.py`) records
+where the live chain starts once the rows up to it are archived. An Owner, in
+person, makes one from an anchor (`POST /v1/audit/checkpoints` with
+`anchor_id`; audited `audit_chain_checkpointed`); the backend refuses unless:
+
+- the anchor's proof verifies now with a key the factory does not hold (a
+  token, a customer signature, a signed tag, a webhook receipt signed by a
+  customer key; never a webhook claim);
+- the chain is intact (from the previous checkpoint, if any) and its row at
+  the anchor's number has the anchored hash;
+- no anchor fails and the quorum covers that number;
+- it is after the latest checkpoint (append-only, increasing).
+
+The sequence number and hash come from the anchor, never from the request.
+`verify_chain` then:
+
+- while the rows up to the checkpoint are all still there, walks from row 1
+  as before and also requires the checkpoint's row to have its hash
+  (`checkpoint_mismatch`);
+- once some are archived, checks each kept row on its own (a row another
+  record references stays), and walks the live rows from the checkpoint: the
+  first must link to its hash;
+- checks the checkpoint's anchor again on every read (`checkpoint_unverified`
+  when it no longer verifies, or no longer has the checkpoint's number, hash
+  or authority);
+- reports `checkpoint` and `archived_through`.
+
+A row written after a fully archived chain continues from the checkpoint. The
+coverage checks an anchor whose row was archived on its proof alone
+(`archived: true`) and the anchor at the checkpoint against its hash.
+End to end: the archive (rows `1..n`) verifies offline to `chain_hash` at `n`
+with the key kept beside it, that hash is the statement an outside authority
+signed, and the live chain links to it. The procedure is in
+`docs/OPERATIONS.md`, Archiving the audit chain.
+
+### The documentation pack's extract
+
+The audit-trail extract (`audit_trail.md`, `project_docs/audit_anchor_extract.py`)
+adds three sections, from `audit_chain_observed` (shown, never an input of a
+digest: anchors are added on the cadence):
+
+- **Coverage of the rows shown**: the rows the extract shows (the rows the
+  other audit documents cite, else the whole chain), the coverage's segments
+  cut to them with their strength and authorities, the quorum, the part
+  nothing covers and the checkpoint;
+- **Every anchor** (the newest 200) with its state, authority and the SHA-256
+  of its statement, so any export fetched later, or the customer's own copy,
+  is tied to the list;
+- **Exports to verify outside the product**: for each authority its newest
+  verified anchor (it covers every row up to its number), the newest claim,
+  the checkpoint's anchor and every anchor that no longer matches: the
+  statement and the proof as the outside returned it (token, signature, tag
+  object, certificate, public key; base64 wrapped at 76 characters, RFC 2045)
+  with the commands below. A proof field is printed only in its own shape
+  (base64, PEM, a tag name), so an endpoint's answer cannot leave its fenced
+  block; a webhook's answer body is never printed.
+
+The document's `data` holds the same records (`coverage`, `anchors`,
+`exports`) for a reader that checks the pack without parsing Markdown. The
+other anchors' exports stay one request away; bounding the list follows the
+snapshot's rule that every list is bounded.
+
 ### Verifying outside the factory
 
 The backend's check is a convenience; the point is that someone else can do
@@ -216,8 +308,8 @@ is the evidence, the factory's row is a convenience.
 ### Settings
 
 Owner only, by a person, not an API token; each change is an audit row
-(`audit_anchor_settings_changed`, with the fingerprints and the certificate's
-SHA-256, never more). A Manager reads them. The TSA URL may be http or https
+(`audit_anchor_settings_changed`, with the fingerprints, the certificates'
+SHA-256 and the quorum, never more). A Manager reads them. The TSA URL may be http or https
 (the token is signed by the authority, so TLS adds nothing to it) and passes
 the webhook's address check (`WEBHOOK_ALLOW_PRIVATE_HOSTS`); the certificate
 must carry the time-stamping EKU.
@@ -229,7 +321,9 @@ yet (a claim until a person reviews it).
 
 **Assets.** The integrity of each company's audit chain (the product,
 `docs/POSITIONING.md`); `AUDIT_SIGNING_KEY`; the webhook secret; the Owner's
-choice of authority and keys; availability of the outbox.
+choice of authorities, keys and quorum; the checkpoints and the archive they
+stand for; availability of the outbox. "Pack" below is the documentation
+pack's audit-trail extract, read by an auditor outside the factory.
 
 **Flow and boundaries.**
 
@@ -275,6 +369,13 @@ against a certificate the Owner pinned, never against what the answer says.
 | T19 | Postgres | R | Coverage leaves `covered` and nobody notices | M | M | Medium | New: the coverage monitor notifies the Owners (a security notice, never muted in the app) and posts to the webhook through the outbox; alerts and recoveries are audit rows. Test: `test_leaving_covered_alerts_the_owners_once_and_the_way_back_is_posted` |
 | T20 | Postgres | D | The monitor floods: an alert for every new row | M | L | Low | New: a tail younger than the cadence and 15 minutes counts as covered; one alert per change of state, deduplicated per receiver |
 | T21 | B1 | S | An odd ECDSA encoding (`r || s` and DER of one signature) recorded twice | L | L | Low | One anchor per key and head (the unique index); verification by `cryptography`; a 64-byte signature is read as `r || s`, then as DER |
+| T22 | Postgres | T, R | An insider deletes the oldest rows (or rewrites them) and calls it archiving | M | H | High | New (#872): without a checkpoint a deleted row is a `gap` and `row_missing`; a checkpoint is made only by an Owner in person, audited, and only from an anchor a key the factory does not hold verified while the chain was intact. Test: `test_a_checkpoint_lets_archived_rows_leave_and_the_chain_still_verifies` |
+| T23 | Postgres | T, S | The insider forges a checkpoint row, or moves its hash, to start the live chain from a rewritten head | M | H | High | New: the hash comes from the anchor, never the request; every read checks the checkpoint's anchor again (number, hash, authority, proof) and reports `checkpoint_unverified`; rewriting the anchor too breaks its token or signature. Test: `test_a_checkpoint_is_taken_only_from_a_proof_the_factory_does_not_hold` |
+| T24 | B1 | E, R | A webhook claim, or one authority below the quorum, is used to checkpoint | L | H | Medium | New: a claim is refused (`not verified`); the quorum must cover the number; checkpoints only increase |
+| T25 | B11 | S, R | One timestamping authority colludes with the insider (a backdated token over a rewritten head) | L | H | Medium | New (#872): several authorities, each its own token over the same statement; the quorum counts distinct authorities by the certificate the token verified with, not what an answer says, so one authority alone does not make a head `verified` when the quorum is above 1. Test: `test_each_authority_anchors_every_head_and_a_quorum_needs_them_all` |
+| T26 | B11 | D | A slow or dead extra authority holds up the others | M | L | Low | Each authority's anchor is its own outbox row with its own retries; a failure marks only that anchor `failed` (shown undelivered); the quorum shows `below_quorum`, the monitor alerts on the tail |
+| T27 | Pack | T, I | An endpoint's answer (stored in a webhook receipt) injected into the extract's Markdown, or the extract read as proof by itself | M | M | Medium | New: the extract prints a proof field only in its own shape (base64, PEM, a tag name), never a webhook's answer body; the statement is rebuilt by the backend. The proofs are verified with the authority's certificate and the customer's key from the auditor's own records (said in the extract). Test: `test_the_trail_extract_carries_coverage_and_proofs_an_auditor_checks_alone` |
+| T28 | Pack | R | Archived rows are lost: the live chain verifies, the history does not | M | M | Medium | Residual, procedural: the archive, the key and the anchors' exports are kept read-only before rows leave (`docs/OPERATIONS.md`); the checkpoint's audit row records the rows it verified |
 
 **Residual risk.** The backend's own coverage check reads the anchors, the
 pinned certificate and the customer keys from the database it is protecting,
@@ -290,16 +391,13 @@ hardware token, and the tags pushed to a remote the factory cannot write,
 narrow that. A tag left only in the local repository is as safe as that
 repository. The monitor reads the same database as the report: it catches a
 broken anchoring or a careless rewrite, not an insider who also controls it.
-The owner accepts these.
+A checkpoint lets rows leave the table: the product cannot tell an archive
+kept from an archive lost, so keeping it is the operator's (T28). The
+extract's proofs are as good as the keys an auditor checks them with; a
+certificate or key printed beside them is the factory's record. The owner
+accepts these.
 
 ## Designed, not built
 
-- **Documentation pack extract** (`docs/archive/design/PROJECT_DOCUMENTATION.md`,
-  later phases): the audit-trail extract embeds `coverage` for the range it
-  shows and lists every anchor with its export, so an auditor can verify it
-  without access to the product.
-- **Chain checkpoints**: archiving old rows (`docs/OPERATIONS.md`) could start
-  the live chain from a verified anchor.
-- **Several authorities** for one company.
 - **Pushing the tags** under the forge policy: the customer's own job pushes
   them today.

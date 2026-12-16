@@ -678,6 +678,30 @@ Archive a company's whole chain, never part of it:
    `GET /v1/audit/anchors/{id}/export`, and the `AUDIT_SIGNING_KEY` used.
 4. Store it read-only. The live rows stay.
 
+To let the archived rows leave the table (issue #872,
+[`design/AUDIT_ANCHORS.md`](archive/design/AUDIT_ANCHORS.md#chain-checkpoints)):
+
+1. An Owner makes a checkpoint from a verified anchor at `/company/audit-anchors`
+   (or `POST /v1/audit/checkpoints` with `anchor_id`). The backend refuses
+   unless the chain is intact, the anchor's proof verifies with a key the
+   factory does not hold (never a webhook claim) and the quorum covers it.
+2. Archive as above, through the checkpoint's number `<seq>` at least, and
+   keep its anchor's export with the archive.
+3. Delete the archived rows nothing references (a referenced row stays and is
+   checked on its own):
+
+   ```sql
+   DO $$ DECLARE r record; BEGIN
+     FOR r IN SELECT id FROM audit_log WHERE company_id = <id> AND chain_seq <= <seq> LOOP
+       BEGIN DELETE FROM audit_log WHERE id = r.id;
+       EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+     END LOOP; END $$;
+   ```
+
+4. `GET /v1/audit/chain` should read `intact` with `archived_through` = `<seq>`
+   and the checkpoint `verified`. `checkpoint_unverified` is an incident
+   (SECURITY.md §9).
+
 ### Anchoring the audit chain outside
 
 An Owner turns on anchors at `/company/audit-anchors`

@@ -16,6 +16,9 @@
 - ``GET /v1/audit/anchors/{id}/export`` (Viewer): the statement and its proof
   (token, certificate, signature or the tag object), to verify outside the
   factory.
+- ``GET /v1/audit/checkpoints`` (Viewer) and ``POST`` (Owner, a person, not
+  a token; audited): where the live chain starts once older rows are
+  archived, taken from a verified anchor (issue #872).
 """
 
 from datetime import UTC, datetime
@@ -30,11 +33,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from models import AuditAnchor, User
 from schemas import RequestModel
 from services.integrations import anchor_settings, anchoring
-from services.platform import audit_anchors
+from services.platform import audit_anchors, audit_checkpoints
 from services.platform.agent_service import AgentService
 from sqlmodel import Session
 
 router = APIRouter(prefix="/v1", tags=["Agents"])
+
+
+class TsaAuthorityRequest(RequestModel):
+    url: str
+    cert_pem: str
 
 
 class AnchorSettingsRequest(RequestModel):
@@ -46,6 +54,13 @@ class AnchorSettingsRequest(RequestModel):
     add_public_key: str | None = None
     retire_fingerprint: str | None = None
     git_tag: bool | None = None
+    add_tsa_authority: TsaAuthorityRequest | None = None
+    retire_tsa_authority: str | None = None
+    quorum: int | None = None
+
+
+class CheckpointRequest(RequestModel):
+    anchor_id: int
 
 
 class CustomerSignatureRequest(RequestModel):
@@ -151,6 +166,11 @@ async def put_anchor_settings(
         git_tag=described["git_tag"],
         tsa_url=described["tsa_url"],
         tsa_cert_sha256=described["tsa_cert_sha256"],
+        tsa_authorities=[
+            {"cert_sha256": a["cert_sha256"], "retired_at": a["retired_at"]}
+            for a in described["tsa_authorities"]
+        ],
+        quorum=described["quorum"],
         customer_keys=[
             {"fingerprint": k["fingerprint"], "retired_at": k["retired_at"]}
             for k in described["customer_keys"]
@@ -229,29 +249,58 @@ async def export_anchor(
     anchor = session.get(AuditAnchor, anchor_id)
     if anchor is None or anchor.company_id != company_id:
         raise HTTPException(status_code=404, detail="No such anchor.")
-    receipt = anchor.receipt or {}
-    public_key = None
-    settings = audit_anchors.settings_for(session, company_id)
-    for entry in (settings.customer_keys if settings else None) or []:
-        if entry.get("fingerprint") == (
-            anchor.key_fingerprint or receipt.get("verified_by")
-        ):
-            public_key = entry.get("public_key")
+    return audit_anchors.export(session, anchor)
+
+
+@router.get("/audit/checkpoints")
+async def get_checkpoints(
+    company_id: int = Query(...),
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
+    require_authenticated(user)
+    require_company_role(session, user, company_id, "Viewer")
     return {
-        "id": anchor.id,
-        "kind": anchor.kind,
-        "seq": anchor.chain_seq,
-        "chain_hash": anchor.chain_hash,
-        "status": anchor.status,
-        "statement": audit_anchors.anchor_statement(anchor).decode("utf-8"),
-        "token": receipt.get("token"),
-        "tsa_cert_pem": receipt.get("tsa_cert_pem"),
-        "signature": receipt.get("signature"),
-        "public_key": public_key,
-        "receipt_body": receipt.get("body"),
-        # git_tag: the tag object's bytes; git cat-file tag <id> gives the same.
-        "tag": receipt.get("tag"),
-        "tag_object_id": receipt.get("object_id"),
-        "tag_object_format": receipt.get("object_format"),
-        "tag_object_b64": receipt.get("raw_b64"),
+        "company_id": company_id,
+        "checkpoints": audit_checkpoints.listing(session, company_id),
     }
+
+
+@router.post("/audit/checkpoints")
+async def post_checkpoint(
+    req: CheckpointRequest,
+    company_id: int = Query(...),
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
+    # Where the live chain starts once older rows are archived: an Owner, in person.
+    if user is None:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    if getattr(user, "_api_token_company_id", None) is not None:
+        raise HTTPException(
+            status_code=403,
+            detail="Checkpoints are made by a person, not a token",
+        )
+    require_company_role(session, user, company_id, "Owner")
+    try:
+        checkpoint = audit_checkpoints.create(
+            session, company_id, req.anchor_id, created_by=_actor(user)
+        )
+    except audit_checkpoints.InvalidCheckpoint as exc:
+        session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    described = audit_checkpoints.describe(session, checkpoint)
+    _audit(
+        session,
+        company_id,
+        user,
+        "audit_chain_checkpointed",
+        checkpoint_id=described["id"],
+        seq=described["seq"],
+        chain_hash=described["chain_hash"],
+        anchor_id=described["anchor_id"],
+        anchor_kind=described["anchor_kind"],
+        authority=described["authority"],
+        verified_rows=described["verified_rows"],
+    )
+    return described
