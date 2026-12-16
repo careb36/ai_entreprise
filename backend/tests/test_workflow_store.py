@@ -71,6 +71,11 @@ def test_only_a_signed_in_owner_activates(sqlite_session, test_client):
         sqlite_session, company.id, "ci", creator.email, [], role="Manager"
     )
     token = {"Authorization": f"Bearer {raw}"}
+    # A Manager's token drafts, audited as the token, not as a person.
+    by_token = _draft(test_client, company.id, token, {**GOOD, "name": "acme.token"})
+    assert by_token.status_code == 201, by_token.text
+    drafted = _audits(sqlite_session, company.id, "workflow_drafted")
+    assert drafted[-1].agent_id.startswith("api-token:")
     for action in ("activate", "reject"):
         url = f"/v1/workflows/{draft['id']}/{action}"
         for headers in (h["Viewer"], h["Manager"], token):

@@ -56,6 +56,7 @@ STATUSES = (DRAFT, ACTIVE, RETIRED, REJECTED)
 RESERVED_PREFIX = "fabrique."
 # The canonical JSON of a definition, at most (20 steps fit many times over).
 MAX_BYTES = 64 * 1024
+TOKEN = "api-token:"
 
 
 class WorkflowRefused(ValueError):
@@ -83,7 +84,8 @@ def _audit(session: Session, row: WorkflowDefinition, by: str, action: str, **re
         session=session,
         company_id=row.company_id,
         interaction_id=f"company:{row.company_id}:workflows",
-        agent_id=f"human:{by}",
+        # An API token acts as ``api-token:<id>``; a person as ``human:<email>``.
+        agent_id=by if by.startswith(TOKEN) else f"human:{by}",
         action=action,
         details={"company_id": str(row.company_id), "workflow_id": row.id},
         result={
