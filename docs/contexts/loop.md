@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `workflow_definitions`, `workflow_view`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`
+- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `workflow_definitions`, `workflow_view`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`
 
 ## How it works
 
@@ -410,6 +410,20 @@ instead, stays readable by id, and an Owner may unarchive it.
   rule or aborted with nothing written); `record_updates` writes what the
   daemon did on the task (`payload["branch_update"]`), once per source
   commit. Issue #781, point 1.
+- `task_branch_resolution.py`: when that `update_from` merge conflicts and no
+  deterministic resolver or verified `git rerere` replay applies, asks the
+  DevOps agent, before the attempt's first turn, to resolve the first
+  conflict region by region on the task's own branch, with the integration's
+  prompt and answer format (`contracts/conflict_prompt`, `TASK_SIDES`), and
+  hands the answer to the daemon's `workspace.git.resolve` (a task branch,
+  announced as its `task_branch` feature), which commits a merge only when
+  every check holds. The answer is a claim (`claim`), the daemon's report the
+  observation (`observed`); both go on the task's `branch_update` event as
+  `resolution`, and the entry becomes `resolved` (method `devops`) only with
+  the daemon's commit. Once per done task's commit, at most `MAX_PER_TASK`
+  per task; the request goes through the bridge the worktree was prepared on
+  (`tools/task_worktree.request`); the stages never reach the evidence.
+  Never raises. Issue #781, point 1.
 - `delivery_static.py`: runs the stack profile's `lint` and `typecheck` in each
   folder the delivery wrote in (the root's for a file in no folder), records
   what had to run in `static_expected`, and refuses a lint that may rewrite

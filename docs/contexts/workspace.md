@@ -150,7 +150,9 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   #774), `git_commit.py`
   (`workspace.git.commit`: named files committed as they are on disk on a
   `fabrique/task-<id>` branch, the platform's autofix, #782), `git_resolve.py`
-  (`workspace.git.resolve`: a sprint merge conflict resolved with the whole
+  (`workspace.git.resolve`: a sprint merge conflict, or a task branch brought
+  up to date with another task's (`update_from`, under the project's lock,
+  the `task_branch` feature), resolved with the whole
   text of each conflicted file, committed only when no marker is left, each
   file parses, the text outside the conflict regions is git's merge byte for
   byte, no test either side holds is lost and every line both branches added

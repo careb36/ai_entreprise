@@ -1,5 +1,10 @@
 """``workspace.git.resolve``: a merge conflict resolved and verified, all or nothing (issue #781).
 
+Two merges are resolved here, with the same checks: a task branch merged
+into the sprint branch (the integration), and a done task's branch merged
+into another task's own branch to bring it up to date before it delivers
+(``update_from``, ``git_overlap``; point 1). Never a rebase.
+
 The sprint integration (``sprint_integration.integrate``) reports each task
 branch git cannot merge on its own, and its deterministic resolvers cannot
 (``git_auto_resolve``), with the conflicted files. This applies a proposed resolution to that same merge and commits it only
@@ -56,10 +61,13 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional
 
 import git_rerere
+import project_lock
 from git_resolve_checks import match_drops, missing_tests, outside_regions, valid_drops
 from git_workspace import COMMITTER, WORKTREES_DIR, GitError, _out, admin_dir, run_git, valid_branch
 
 _SPRINT_BRANCH = re.compile(r"^fabrique/sprint-\d{1,12}$")
+# A task's own branch, brought up to date with a done task's branch (``update_from``, point 1).
+_TASK_BRANCH = re.compile(r"^fabrique/task-\d{1,12}$")
 # A marker line, also with CRLF endings (git writes CRLF markers in a CRLF file).
 _MARKER = re.compile(r"^(<{7}|={7}|>{7}|\|{7})( |\r?$)", re.MULTILINE)
 MAX_FILES = 50
@@ -71,8 +79,8 @@ SHOWN_LINES = 20
 
 
 def _worktree(workspace_root: str, branch: str) -> Path:
-    if not _SPRINT_BRANCH.match(branch):
-        raise GitError(f"not a sprint branch La Fabrique made: {branch!r}")
+    if not (_SPRINT_BRANCH.match(branch) or _TASK_BRANCH.match(branch)):
+        raise GitError(f"not a sprint or task branch La Fabrique made: {branch!r}")
     folder = Path(workspace_root).expanduser()
     if not folder.is_dir():
         raise GitError(f"no such folder: {workspace_root}")
@@ -80,7 +88,7 @@ def _worktree(workspace_root: str, branch: str) -> Path:
     common = common if common.is_absolute() else (folder / common).resolve()
     path = common / WORKTREES_DIR / branch.replace("/", "__")
     if not (path / ".git").exists():
-        raise GitError(f"the sprint's worktree is not here: {branch}")
+        raise GitError(f"La Fabrique's worktree is not here: {branch}")
     admin_dir(path)  # Raises unless git recorded it as La Fabrique's worktree.
     if _out(["rev-parse", "--abbrev-ref", "HEAD"], path) != branch:
         raise GitError(f"the worktree does not have {branch} checked out")
@@ -271,12 +279,28 @@ def _abort(worktree: Path) -> None:
 
 
 def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: str) -> Dict[str, Any]:
-    """Merge *ref* into *branch* with *files* as the resolution; commit only when every check holds."""
+    """Merge *ref* into *branch* with *files* as the resolution; commit only when every check holds.
+
+    *branch* is a sprint branch (the integration), or a task branch brought up
+    to date with another task's branch (``update_from``); then *ref* must be a
+    task branch too, and the task's worktree is held under the project's lock,
+    as ``console_run.prepare`` holds it, so no delivery or edit writes there
+    meanwhile.
+    """
     worktree = _worktree(workspace_root, branch)
     if not valid_branch(ref):
         raise GitError(f"not a branch name: {ref!r}")
+    if not _TASK_BRANCH.match(branch):
+        return _resolve(worktree, branch, ref, files, resolver)
+    if not _TASK_BRANCH.match(ref) or ref == branch:
+        raise GitError(f"a task branch is brought up to date only with another task's branch: {ref!r}")
+    with project_lock.lock_for(str(worktree)):
+        return _resolve(worktree, branch, ref, files, resolver)
+
+
+def _resolve(worktree: Path, branch: str, ref: str, files: list, resolver: str) -> Dict[str, Any]:
     if run_git(["status", "--porcelain"], worktree, check=False).stdout.strip():
-        raise GitError("the sprint's worktree has uncommitted changes")
+        raise GitError("the worktree has uncommitted changes")
     parent = _out(["rev-parse", "HEAD"], worktree)
     tip = _out(["rev-parse", "--verify", f"{ref}^{{commit}}"], worktree)
     name, email = COMMITTER

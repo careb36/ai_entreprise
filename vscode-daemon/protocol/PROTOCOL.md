@@ -104,6 +104,7 @@ choose whether to send a request and how to word a reply that lacks a field:
 | `workspace.git.commit` (`services/loop/delivery_autofix`) | No autofix: nothing is changed on disk that could not be committed. | No autofix either: only a daemon that announces it is asked. |
 | `workspace.git.overlap` (`services/loop/branch_overlap`, issue #781) | Not asked: no overlap is observed during the sprint; the integration still finds a conflict at the end. | Not asked either: only a daemon that announces it is asked. |
 | `workspace.git.resolve` (issue #781) | No resolution: the conflict waits for a person, as before. | Not asked: only a daemon that announces it resolves. |
+| `task_branch` on `workspace.git.resolve` (`services/loop/task_branch_resolution`, issue #781) | Not asked: an `update_from` conflict is left to the integration, as before. | Not asked either. |
 | `workspace.git.tag` (`services/release/audit_tag`, issue #830) | Not asked: the sprint's `git_tag` anchor is recorded `failed`, "the workspace daemon does not announce workspace.git.tag". | Asked; nobody answering is recorded the same way, as undelivered. |
 | `full_log` (`services/workspace/run_logs.observe`) | A reply without it is "does not announce full_log on <subject>". | "a daemon from before full logs". With `true`, it says the daemon announced it but sent none. |
 
@@ -229,7 +230,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.git.commit` | request | `git_commit.py` | `workspace_root`, `branch` (a `fabrique/task-<id>` branch), `paths`, `message`? | `branch`, `worktree`, `parent`, `commit` (`null`: nothing changed), `files` (per path `committed`, `unchanged`, `rejected`): the platform's autofix of a delivery, committed apart (issue #782) |
 | `workspace.git.tag` | request | `git_audit_tag.py` | `workspace_root`, `tag` (`fabrique/audit/<seq>`), `statement` (the anchor statement, §5.14) | `ok`, `outcome` (`created`, `existing`, `conflict`, `behind`, `not_configured`, `signing_failed`), `tag`, `reason`?; with the tag: `object_id`, `object_format`, `target`, `raw_b64` (the tag object's bytes): the audit chain's head signed with the person's own key, never moved or pushed (issue #830) |
 | `workspace.git.overlap` | request | `git_overlap.py` | `workspace_root`, `branch` (a `fabrique/task-<id>` branch), `others` (other task branches, at most 50) | `branch`, `commit`, `git_version`, `unverifiable`? (git older than 2.38: nothing checked), `results` (per other branch `state`: `clean`, `conflict`, `missing`, `unverifiable` or `error`; `commit`, `files` conflicted, `shared` changed on both sides since `merge_base`, `reason`): `git merge-tree --write-tree`, no worktree touched (issue #781) |
-| `workspace.git.resolve` | request | `git_resolve.py` | `workspace_root`, `branch` (a `fabrique/sprint-<id>` branch), `merge` (the task branch), `files` (`path` and either `content`, the file whole, or `regions`, the text of each conflict region in order; `drops`?, the lines it names as dropped with a reason), `resolver`? | `ok`, `commit` (`null` unless every check held), `held` (every check held but named drops: a person decides), `parent`, `source`, `conflicted`, `files` (per file `ok`, `problems`, `lost` per side, `outside_unchanged`, `tests`, `dropped`, `named_not_lost`), `problems`: the resolution committed all or nothing (issue #781) |
+| `workspace.git.resolve` | request | `git_resolve.py` | `workspace_root`, `branch` (a `fabrique/sprint-<id>` branch; or, announced as the `task_branch` feature, a `fabrique/task-<id>` branch in La Fabrique's worktree, held under the project's lock), `merge` (the task branch; for a task branch, another task's branch), `files` (`path` and either `content`, the file whole, or `regions`, the text of each conflict region in order; `drops`?, the lines it names as dropped with a reason), `resolver`? | `ok`, `commit` (`null` unless every check held), `held` (every check held but named drops: a person decides), `parent`, `source`, `conflicted`, `files` (per file `ok`, `problems`, `lost` per side, `outside_unchanged`, `tests`, `dropped`, `named_not_lost`), `problems`: the resolution committed all or nothing (issue #781) |
 | `workspace.self_host.checkout` | request | `self_host_checkout.py` | `name` (§5.9) | `ok`, `path`, `created`, `refreshed`, `previous_head`, `head`, `source_head`, `files` |
 | `workspace.self_host.git` | request | `self_host_git.py` | `view` (`branches`, `land_preview` with `branch`, `origin`, `push_preview`, `fix_commit` with `issue`; §5.11) | `ok`, `view` and its fields |
 | `workspace.self_host.land` | request | `self_host_git.py` | `branch`, `expected_head`, `land_owner`? (§5.11) | `ok`, `exit_code`, `outcome`, `landed`, `main_before`, `main_after`, `record`, `output_tail` |
@@ -870,6 +871,14 @@ is resolved by the rules above when every file resolves, else aborted with
 `parent`, `commit`; `resolved` with each file's method), `already`,
 `missing`, `refused` (not a task branch) or `conflict` (`files`,
 `head_unchanged`). An older daemon ignores the field and sends no `updated`.
+The first `conflict` also carries `stages`, as an integration's conflict
+report does, read again at the worktree's final `HEAD` (the merge started,
+read and aborted, nothing written; absent when it no longer conflicts). With
+them the backend may ask DevOps for the regions and send the resolution to
+`workspace.git.resolve` with `branch` the task's own branch and `merge` the
+done task's: the same checks, all or nothing, and a committed resolution is
+recorded with `git rerere`. A daemon announces it with the `task_branch`
+feature on `workspace.git.resolve`; one from before refuses a task branch.
 
 ### 5.14 The audit chain's head as a signed tag (additive, issue #830)
 

@@ -26,8 +26,13 @@ changed since, so the deterministic resolvers try it first
 (``git_auto_resolve``: identical sides, changelog fragments, JSON keys such
 as the i18n catalogues), with the same checks as at the integration. A merge
 neither can make is aborted, nothing is written, and the conflicted files are
-reported, never raised: the attempt runs as before and the sprint's
-integration meets the conflict (its DevOps resolver, then a person).
+reported, never raised. The first conflict carries its ``stages`` (base,
+ours, theirs and the diff3 regions of each file, at the worktree's final
+``HEAD``), so the backend can ask DevOps to resolve it region by region on
+the task's own branch through ``workspace.git.resolve``, verified by the
+same checks as at the integration (``loop/task_branch_resolution``); without
+a resolution the attempt runs as before and the sprint's integration meets
+the conflict (its DevOps resolver, then a person).
 """
 
 import asyncio
@@ -36,6 +41,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import git_auto_resolve
+import git_resolve
 from git_workspace import GitError, _out, merge_one, merge_state, run_git
 
 _TASK_BRANCH = re.compile(r"^fabrique/task-\d{1,12}$")
@@ -152,7 +158,30 @@ def update_from(root: Path, worktree: Path, branches: Any) -> List[Dict[str, Any
             "head_unchanged": _out(["rev-parse", "HEAD"], worktree) == parent,
             "message": ((result.stderr or "") + (result.stdout or "")).strip()[-500:],
         })
+    first = next((o for o in observed if o["state"] == "conflict"), None)
+    if first is not None:
+        first["stages"] = _stages(worktree, first["branch"])
     return observed
+
+
+def _stages(worktree: Path, ref: str) -> Optional[List[Dict[str, Any]]]:
+    """Base, ours and theirs of each file *ref*'s merge conflicts in, at the
+    worktree's final ``HEAD`` (the later branches merged): the regions a
+    resolver answers through ``workspace.git.resolve``, which merges again from
+    that same ``HEAD``. The merge is started, read and aborted; nothing is
+    written. ``None`` when it no longer conflicts or cannot be read."""
+    parent = _out(["rev-parse", "HEAD"], worktree)
+    result = merge_one(worktree, ref, f"Merge {ref} (read for its conflict regions)")
+    try:
+        if result.returncode == 0:
+            # A later merge made it clean: undone, so HEAD stays as prepared.
+            run_git(["reset", "-q", "--hard", parent], worktree, check=False)
+            return None
+        listed = run_git(["diff", "--name-only", "--diff-filter=U"], worktree, check=False).stdout
+        files = [f for f in listed.splitlines() if f]
+        return git_resolve.conflict_stages(worktree, files) if files else None
+    finally:
+        run_git(["merge", "--abort"], worktree, check=False)
 
 
 async def handle_overlap(nc, msg, reply, request_body) -> None:

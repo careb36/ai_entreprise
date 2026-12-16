@@ -21,6 +21,9 @@ never a rebase (the Mergify and agent-PR studies: detect early, serialise).
 What the daemon did is ``record_updates``: a merge with its source and merge
 commits, or a conflict with its files and nothing written, as the System's
 ``integration`` event (``payload["branch_update"]``), once per source commit.
+A conflict DevOps was asked to resolve on the task's branch
+(``task_branch_resolution``) carries the attempt's note (``resolution``:
+the claim and, apart, the daemon's report).
 
 Only when every daemon announces the subject, and in the background: the
 check never fails, delays or changes the delivery. The same conflict (the
@@ -56,7 +59,16 @@ _TASKS: set[asyncio.Task] = set()
 _QUIET = {name: False for name in task_events.FLAG_NAMES} | {"verdict": None}
 # What the daemon did with an ``update_from`` branch that is worth a note.
 UPDATED = ("merged", "resolved")
-_KEPT = ("branch", "state", "source", "parent", "commit", "files", "resolved")
+_KEPT = (
+    "branch",
+    "state",
+    "source",
+    "parent",
+    "commit",
+    "files",
+    "resolved",
+    "resolution",
+)
 
 
 def schedule(
@@ -138,17 +150,30 @@ def update_text(entry: dict[str, Any]) -> str:
                 }
             )
             how = f", its conflict resolved by rule ({', '.join(methods)})"
+            if methods == ["devops"]:
+                how = (
+                    f", its conflict resolved by "
+                    f"{(entry.get('resolution') or {}).get('resolver') or 'DevOps'} "
+                    "region by region and verified by the daemon"
+                )
         return (
             f"{board.OVERLAP_PREFIX}merged {branch} (at {source}) into this task's "
             f"branch before this attempt, as {str(entry.get('commit') or '')[:12]}"
             f"{how}: the done task it overlapped, so this task builds on its change "
             "before it delivers. A merge, never a rebase; observed by the daemon."
         )
+    attempt = entry.get("resolution") or {}
+    asked = (
+        f" DevOps's resolution was {attempt.get('status')}"
+        f"{': ' + str(attempt['reason']) if attempt.get('reason') else ''}."
+        if attempt
+        else ""
+    )
     return (
         f"{board.OVERLAP_PREFIX}merging {branch} (at {source}) into this task's "
         f"branch before this attempt conflicted in "
         f"{_files(list(entry.get('files') or []))}; the merge was aborted and "
-        "nothing was written. The sprint's integration will meet the conflict."
+        f"nothing was written.{asked} The sprint's integration will meet the conflict."
     )
 
 

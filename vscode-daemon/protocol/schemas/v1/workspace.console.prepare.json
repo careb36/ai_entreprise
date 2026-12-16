@@ -81,7 +81,7 @@
           "items": {
             "type": "object"
           },
-          "description": "Per update_from branch: branch, state (merged, resolved, already, missing, refused, conflict), source, parent, commit, resolved (each file's method) or files (conflicted, with nothing written)."
+          "description": "Per update_from branch: branch, state (merged, resolved, already, missing, refused, conflict), source, parent, commit, resolved (each file's method) or files (conflicted, with nothing written); the first conflict also carries stages (base, ours, theirs and the regions of each file, at the final HEAD) for a resolution through workspace.git.resolve on the task branch."
         },
         "guard": {
           "type": "object"
