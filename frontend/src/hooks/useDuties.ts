@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type AccessDecision, type ForgePolicy, type SodPolicyInput } from '../services/api'
+import { QUERY_KEYS } from '../services/queryKeys'
 
 const policyKey = (companyId: number | null) => ['sod-policy', companyId] as const
 const reportKey = (companyId: number | null) => ['sod-report', companyId] as const
@@ -45,6 +46,25 @@ export function useSodReport(companyId: number | null, enabled: boolean) {
     queryKey: reportKey(companyId),
     queryFn: () => api.getSodReport(companyId as number),
     enabled: enabled && companyId !== null,
+  })
+}
+
+/**
+ * Another person's after-the-fact approval of an emergency change (issue
+ * #831): the backend refuses the declarer and the requesters. Refreshes the
+ * report, the access review, the inbox and the brief, which all list them.
+ */
+export function useApproveEmergency(companyId: number | null) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ changeId, note }: { changeId: number; note: string | null }) =>
+      api.approveEmergency(companyId as number, changeId, note),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: reportKey(companyId) })
+      client.invalidateQueries({ queryKey: reviewKey(companyId) })
+      client.invalidateQueries({ queryKey: QUERY_KEYS.inbox(companyId ?? 0) })
+      client.invalidateQueries({ queryKey: ['company', companyId ?? 0, 'brief'] })
+    },
   })
 }
 

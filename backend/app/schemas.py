@@ -272,6 +272,7 @@ class RunReviewCreate(RequestModel):
     event: str
     body: str | None = Field(default=None, max_length=8000)
     author_name: str | None = Field(default=None, max_length=200)
+    emergency_reason: str | None = Field(default=None, min_length=10, max_length=500)
 
     @model_validator(mode="after")
     def known_event(self) -> "RunReviewCreate":

@@ -1,15 +1,17 @@
 import { useTranslation } from 'react-i18next'
 import { useSodReport } from '../hooks/useDuties'
-import { Bot, CircleHelp, ShieldAlert, ShieldCheck, ShieldX, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Bot, CircleHelp, ShieldAlert, ShieldCheck, ShieldX, Siren, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { errorDetail, type SodApproval, type SodReport } from '../services/api'
 import { Panel, StatusBadge, type StatusTone, TABLE, TD, TH, TR } from './ui'
 
-const STATUSES = ['separated', 'exception', 'violation', 'unattributed', 'not_a_person'] as const
+const STATUSES = ['separated', 'exception', 'emergency', 'violation', 'unattributed', 'not_a_person'] as const
 
 /** Each status as an icon, a word and a tone: never the colour alone. */
 const STATUS_LOOK: Record<string, { icon: LucideIcon; tone: StatusTone }> = {
   separated: { icon: ShieldCheck, tone: 'success' },
   exception: { icon: ShieldAlert, tone: 'warning' },
+  // An emergency change (issue #831) still within its deadline or approved by it.
+  emergency: { icon: Siren, tone: 'warning' },
   violation: { icon: ShieldX, tone: 'danger' },
   unattributed: { icon: CircleHelp, tone: 'neutral' },
   not_a_person: { icon: Bot, tone: 'neutral' },
@@ -31,13 +33,13 @@ export default function SodReportPanel({ companyId }: { companyId: number | null
   const data = report.data
   return (
     <Panel title={t('duties.report.title')}>
-      <dl className="grid grid-cols-2 gap-px border-b border-surface-700 bg-surface-700 sm:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-px border-b border-surface-700 bg-surface-700 sm:grid-cols-3 lg:grid-cols-6">
         {STATUSES.map(s => {
           const { icon: Icon } = STATUS_LOOK[s]
           return (
             <div key={s} className="bg-surface-900 px-3 py-2">
               <dt className="text-meta flex items-center gap-1"><Icon size={11} aria-hidden="true" />{t(`duties.report.status.${s}`)}</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-fg">{data.summary[s]}</dd>
+              <dd className="mt-0.5 text-lg font-semibold tabular-nums text-fg">{data.summary[s] ?? 0}</dd>
             </div>
           )
         })}

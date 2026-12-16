@@ -9,6 +9,7 @@ export type NotificationKind =
   | 'integration_waiting'
   | 'standards_flagged'
   | 'standards_proposed'
+  | 'audit_anchors_uncovered'
 
 export type NotificationState = 'unread' | 'snoozed' | 'all'
 

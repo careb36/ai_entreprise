@@ -686,6 +686,16 @@ An Owner turns on anchors at `/company/audit-anchors`
 or authority URL, then `POST /v1/audit/anchors`. `anchor_mismatch` is an
 incident (SECURITY.md §9).
 
+The coverage monitor sends the Owners an `audit_anchors_uncovered` notice
+(and the webhook an `audit_anchor_coverage` event, when anchors go there)
+when the status leaves `covered`: an anchor no longer matches, or rows have
+stayed uncovered past the cadence and 15 minutes. A `git_tag` anchor that is
+`undelivered` with `not_configured` needs, on the daemon's computer, `git
+config --global fabrique.auditSigningKey <SSH key>` and that key's public half
+registered by an Owner; `signing_failed` with `needs_interaction` needs the
+key in the ssh agent. Push the tags from the customer's side (`git push origin
+'refs/tags/fabrique/audit/*'`): the daemon never pushes them.
+
 ## How many workers may run
 
 Several backend replicas may share one Postgres and NATS, with the same

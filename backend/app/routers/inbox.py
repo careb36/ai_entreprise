@@ -11,7 +11,10 @@ and the sprints whose integration stopped at a merge conflict or a failing
 suite, missed a task's branch or could not start (``integrations``, listed up
 to the limit and counted in full; ``services/release/integration.py``), and how
 many incoming requests wait in the intake queue (``intake_pending``, issue #532;
-``routers/intake.py``). An archived
+``routers/intake.py``), and the emergency changes waiting for another person's
+after-the-fact approval (``emergency_changes``, issue #831). A signed-in Owner
+also sees ``access_review`` while the company's access review is due or missed
+(a reminder, not counted in ``total``). An archived
 sprint's tasks and integrations are left out (``services/loop/sprint_archive.py``).
 
 With ``MANAGER_AGENT_ENABLED`` each item carries the Manager agent's latest
@@ -32,8 +35,9 @@ from models.manager import ManagerDecision
 from services.learning import scrum_master
 from services.loop import run_window_gate, sprint_archive
 from services.loop.carry_over import carried_over, carry_mark
-from services.management import owner_actions
+from services.management import owner_actions, sod_report
 from services.planning import intake_records
+from services.platform import access_review
 from services.release import integration
 from services.tasks import task_events, task_projection
 from sqlalchemy import func
@@ -89,18 +93,32 @@ def _owner_action_of(text: str) -> dict:
     return {"owner_action": name} if name else {}
 
 
-def _owner_actions(session: Session, user: User | None, company_id: int) -> list[dict]:
-    """The catalogue's actions, for a signed-in Owner: things she can run from
-    the app (``routers/owner_actions.py``), not decisions waiting."""
+def _signed_in_owner(session: Session, user: User | None, company_id: int) -> bool:
     if user is None or getattr(user, "_api_token_company_id", None) is not None:
-        return []
+        return False
     try:
         require_company_role(session, user, company_id, "Owner")
     except HTTPException:
+        return False
+    return True
+
+
+def _owner_actions(session: Session, user: User | None, company_id: int) -> list[dict]:
+    """The catalogue's actions, for a signed-in Owner: things she can run from
+    the app (``routers/owner_actions.py``), not decisions waiting."""
+    if not _signed_in_owner(session, user, company_id):
         return []
     return [
         {"name": a.name, "issue": a.issue} for a in owner_actions.CATALOGUE.values()
     ]
+
+
+def _access_review(session: Session, user: User | None, company_id: int):
+    """The access review's reminder while it is due or missed, for a signed-in
+    Owner, the only one who completes it (issue #831)."""
+    if not _signed_in_owner(session, user, company_id):
+        return None
+    return access_review.reminder(session, company_id)
 
 
 @router.get("/inbox")
@@ -204,6 +222,7 @@ async def inbox(
 
     integrations = integration.waiting_for_a_person(session, company_id)
     intake_pending = intake_records.pending_count(session, company_id)
+    emergencies = sod_report.emergencies(session, company_id, open_only=True)
     agent_decisions = []
     if settings.MANAGER_AGENT_ENABLED:
         agent_decisions = [
@@ -247,6 +266,10 @@ async def inbox(
         "agent_decisions": agent_decisions,
         "blocked_total": blocked_total,
         "intake_pending": intake_pending,
+        # Emergency changes another person approves after the fact (#831).
+        "emergency_changes": emergencies[:limit],
+        # The access review, due or missed, for a signed-in Owner (#831).
+        "access_review": _access_review(session, user, company_id),
         # Sprints whose work waits for the run window (issue #736): shown so
         # a person knows when it starts, not a decision, so not in ``total``.
         "run_window_waiting": _run_window_waiting(session, company_id, limit),
@@ -256,5 +279,6 @@ async def inbox(
         + len(proposals)
         + int(pending_runs or 0)
         + len(integrations)
-        + intake_pending,
+        + intake_pending
+        + len(emergencies),
     }

@@ -3,7 +3,7 @@
  * the company's policy, the client's one-click override, and the brief.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Inbox, type InboxBlockedTask } from './api'
+import { api, type AccessReviewReminder, type EmergencyChange, type EmergencyCounts, type Inbox, type InboxBlockedTask } from './api'
 
 /** One inbox item the Manager agent looked at. A suggestion is a claim. */
 export interface ManagerDecision {
@@ -69,6 +69,10 @@ export interface ClientBrief {
   }
   waiting: { total: number }
   cost: { tokens_since: number; tokens_total: number; over_budget: boolean }
+  /** Every emergency change declared in the window and the open ones, so the path is never used quietly (issue #831). */
+  emergency_changes?: Partial<EmergencyCounts> & { declared: number; open: EmergencyChange[]; open_total: number }
+  /** The access review while it is due or missed (issue #831). */
+  access_review?: AccessReviewReminder | null
 }
 
 /** One category's counts in the Manager agent's record (counted, never reported). */

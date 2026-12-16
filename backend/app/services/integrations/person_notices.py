@@ -49,6 +49,7 @@ EMAIL_SUBJECTS = {
     "sso_domain_lapsed": "Security notice: an SSO domain is no longer verified",
     "review_requested": "A delivery waits for a person to accept it",
     "integration_waiting": "A sprint's integration waits for a person",
+    "audit_anchors_uncovered": "Security notice: the audit chain's anchors no longer cover it",
 }
 
 

@@ -36,6 +36,8 @@ from services.workspace.workspace_daemon import (
 )
 from sqlmodel import Session, select
 
+from routers.sod import EmergencyAsked
+
 router = APIRouter(prefix="/v1/agent_runs", tags=["Reviews"])
 
 # A push and the platform's CLI run on the person's machine; give them time.
@@ -175,6 +177,7 @@ def create_run_review(
             author_name=author_name,
             author_user_id=author_id,
             actor=sod.actor_of(session, user),
+            emergency_reason=payload.emergency_reason,
         )
     except ReviewRefused as refused:
         session.rollback()
@@ -247,6 +250,7 @@ async def merge_run(
     run_id: int,
     request: Request,
     company_id: int = Query(...),
+    payload: EmergencyAsked | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
@@ -254,7 +258,8 @@ async def merge_run(
 
     A release: the person who started the run's sprint does not merge it
     (segregation of duties, ``services/platform/sod.py``); refused before the
-    daemon is asked.
+    daemon is asked, unless the body's ``emergency_reason`` lets it through
+    as an emergency change (issue #831).
     """
     require_company_role(session, user, company_id, "Manager")
     run = _run(session, run_id, company_id)
@@ -267,6 +272,7 @@ async def merge_run(
             {"kind": "agent_run", "id": run.id, "how": "local_merge"},
             sod.actor_of(session, user),
             sod_requesters.of_run(session, run),
+            emergency_reason=payload.emergency_reason if payload else None,
         )
     except sod.SodRefused as refused:
         raise HTTPException(

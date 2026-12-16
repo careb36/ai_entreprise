@@ -19,6 +19,10 @@ export interface SodPolicy {
   approvers: number
   review_interval_days: number
   inactive_days: number
+  /** Emergency changes in a rolling 30 days (0 turns the path off), issue #831. */
+  emergency_cap: number
+  /** Hours another person has to approve an emergency change after the fact. */
+  emergency_deadline_hours: number
   updated_by: string | null
   updated_at: string | null
 }
@@ -27,6 +31,8 @@ export interface SodPolicyInput {
   mode?: SodMode
   review_interval_days?: number
   inactive_days?: number
+  emergency_cap?: number
+  emergency_deadline_hours?: number
 }
 
 export interface SodPersonRef {
@@ -34,7 +40,7 @@ export interface SodPersonRef {
   label: string | null
 }
 
-export type SodStatus = 'separated' | 'exception' | 'violation' | 'unattributed' | 'not_a_person'
+export type SodStatus = 'separated' | 'exception' | 'emergency' | 'violation' | 'unattributed' | 'not_a_person'
 
 export interface SodApproval {
   action: string
@@ -46,6 +52,43 @@ export interface SodApproval {
   at: string | null
 }
 
+export type EmergencyState = 'pending' | 'approved' | 'overdue'
+
+/**
+ * A release or a held delivery let through as an emergency while the rule
+ * refused it (issue #831; COBIT 2019 BAI06.02). The reason is a person's
+ * words, shown as text; the state and the violation are the backend's.
+ */
+export interface EmergencyChange {
+  id: number
+  action: string
+  subject: { kind: string; id: number; label?: string }
+  reason: string
+  requesters: (SodPersonRef & { why: string })[]
+  declared_by: SodPersonRef
+  declared_at: string
+  deadline: string
+  state: EmergencyState
+  /** Overdue, or approved after its deadline. */
+  violation: boolean
+  on_time: boolean | null
+  approved_by: SodPersonRef | null
+  approved_at: string | null
+  approval_note: string | null
+}
+
+export interface EmergencyCounts {
+  pending: number
+  approved: number
+  overdue: number
+  late: number
+  violations: number
+  used: number
+  cap: number
+  window_days: number
+  deadline_hours: number
+}
+
 export type SodDutyCounts = Record<'request' | 'plan' | 'deliver' | 'verify' | 'approve' | 'release', number>
 
 export interface SodReport {
@@ -54,6 +97,8 @@ export interface SodReport {
   summary: Record<SodStatus, number>
   approvals: SodApproval[]
   violations: SodApproval[]
+  emergencies?: EmergencyChange[]
+  emergency_counts?: EmergencyCounts
   refusals: { audit_log_id: number; at: string | null; by: string | null; action: string | null; conflict: string | null }[]
   matrix: {
     duties: (keyof SodDutyCounts)[]
@@ -70,6 +115,14 @@ export interface SodReport {
 }
 
 export type ReviewState = 'scheduled' | 'due' | 'missed'
+
+/** The access review while it is due or missed: the Owner's inbox and the brief remind of it (issue #831). */
+export interface AccessReviewReminder {
+  state: Exclude<ReviewState, 'scheduled'>
+  due_at: string | null
+  grace_days: number
+  last_completed_at: string | null
+}
 
 export interface AccessReviewMember {
   kind: 'member'
@@ -116,6 +169,8 @@ export interface AccessReviewListing {
   sso?: AccessReviewSso[]
   /** Exceptions to a standard in force and a standards set one Owner activated alone (issue #700). */
   standards?: AccessReviewStandard[]
+  /** Emergency changes still waiting for another person's approval: shown, not decided here (issue #831). */
+  emergencies?: EmergencyChange[]
   history: {
     id: number
     due_at: string | null
@@ -220,6 +275,10 @@ export const dutiesEndpoints = (http: Http) => ({
     http.delete<SodPolicy>(`/v1/companies/${companyId}/sod/exception`),
 
   getSodReport: (companyId: number) => http.get<SodReport>(`/v1/companies/${companyId}/sod/report`),
+
+  /** A signed-in Manager who neither asked for the work nor declared the emergency (the backend decides). */
+  approveEmergency: (companyId: number, changeId: number, note: string | null) =>
+    http.post<EmergencyChange>(`/v1/companies/${companyId}/sod/emergencies/${changeId}/approve`, { note }),
 
   getAccessReview: (companyId: number) =>
     http.get<AccessReviewListing>(`/v1/companies/${companyId}/access-review`),

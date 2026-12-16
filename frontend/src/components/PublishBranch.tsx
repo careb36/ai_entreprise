@@ -14,6 +14,7 @@ import { ExternalLink, GitMerge, GitPullRequest, Loader2, Download } from 'lucid
 import { errorDetail } from '../services/api'
 import { type RunPublication, useMergeRun, usePublishRun, useReviewComments, useRunPublications, useSyncComments } from '../services/runReviews'
 import { CommentThread } from './LineComments'
+import { EmergencyReason, emergencyIncomplete, emergencyReasonOf, useEmergencyDraft } from './EmergencyReason'
 
 function Publication({ publication, companyId, runId, canPublish }: {
   publication: RunPublication; companyId: number; runId: number; canPublish: boolean
@@ -74,6 +75,8 @@ export function PublishBranch({ companyId, runId, branch, canPublish, shownPaths
   const elsewhere = comments.filter(c => c.source && (c.path === null || c.line === null || !shown.has(c.path)))
   const publish = usePublishRun(companyId, runId)
   const merge = useMergeRun(companyId, runId)
+  // A local merge is a release: it may go through as an emergency change (issue #831).
+  const [emergency, setEmergency] = useEmergencyDraft()
   if (!canPublish && publications.length === 0) return null
   return (
     <section aria-label={t('review.publish.title')} className="card space-y-2 p-3">
@@ -92,7 +95,7 @@ export function PublishBranch({ companyId, runId, branch, canPublish, shownPaths
       )}
       {canPublish && (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => merge.mutate()} disabled={merge.isPending}
+          <button type="button" onClick={() => merge.mutate(emergencyReasonOf(emergency))} disabled={merge.isPending || emergencyIncomplete(emergency)}
             className="btn btn-primary btn-sm flex items-center gap-1.5">
             {merge.isPending ? <Loader2 size={13} className="animate-spin" /> : <GitMerge size={13} aria-hidden="true" />}
             {t('review.publish.merge')}
@@ -103,6 +106,7 @@ export function PublishBranch({ companyId, runId, branch, canPublish, shownPaths
             {publications.length > 0 ? t('review.publish.again') : t('review.publish.button')}
           </button>
           <p className="min-w-0 flex-1 text-xs text-fg-subtle">{t('review.publish.mergeHint', { branch })} {t('review.publish.hint', { branch })}</p>
+          <div className="w-full"><EmergencyReason draft={emergency} onChange={setEmergency} /></div>
         </div>
       )}
       {merge.isError && <p role="alert" className="text-base text-danger">{errorDetail(merge.error)}</p>}

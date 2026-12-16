@@ -14,7 +14,7 @@ The revision id was chosen to be unique among open pull requests; it will be
 re-chained when it lands after another migration.
 
 Revision ID: 0072_workflow_definitions
-Revises: 0074
+Revises: 0072_audit_anchor_git_tag
 Create Date: 2026-12-16 12:00:00 UTC
 """
 
@@ -26,7 +26,7 @@ import sqlmodel
 from alembic import op
 
 revision = "0072_workflow_definitions"
-down_revision = "0074"
+down_revision = "0072_audit_anchor_git_tag"
 branch_labels = None
 depends_on = None
 

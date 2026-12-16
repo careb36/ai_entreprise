@@ -7,13 +7,15 @@
 - ``POST /v1/audit/anchors`` (Manager): anchor the head now, with each kind
   the Owner configured.
 - ``GET /v1/audit/anchors/settings`` (Manager) and ``PUT`` (Owner, a person,
-  not a token; audited): cadence, webhook, timestamping authority, customer keys.
+  not a token; audited): cadence, webhook, timestamping authority, customer
+  keys, the git tag at sprint close.
 - ``GET /v1/audit/anchors/statement`` (Viewer): the head's statement, for the
   customer's own job to sign with its private key.
 - ``POST /v1/audit/anchors/signature`` (Viewer): that signature, stored once
   it verifies with an active customer key (audited).
 - ``GET /v1/audit/anchors/{id}/export`` (Viewer): the statement and its proof
-  (token, certificate or signature), to verify outside the factory.
+  (token, certificate, signature or the tag object), to verify outside the
+  factory.
 """
 
 from datetime import UTC, datetime
@@ -43,6 +45,7 @@ class AnchorSettingsRequest(RequestModel):
     tsa_cert_pem: str | None = None
     add_public_key: str | None = None
     retire_fingerprint: str | None = None
+    git_tag: bool | None = None
 
 
 class CustomerSignatureRequest(RequestModel):
@@ -145,6 +148,7 @@ async def put_anchor_settings(
         enabled=described["enabled"],
         cadence_minutes=described["cadence_minutes"],
         publish_webhook=described["publish_webhook"],
+        git_tag=described["git_tag"],
         tsa_url=described["tsa_url"],
         tsa_cert_sha256=described["tsa_cert_sha256"],
         customer_keys=[
@@ -245,4 +249,9 @@ async def export_anchor(
         "signature": receipt.get("signature"),
         "public_key": public_key,
         "receipt_body": receipt.get("body"),
+        # git_tag: the tag object's bytes; git cat-file tag <id> gives the same.
+        "tag": receipt.get("tag"),
+        "tag_object_id": receipt.get("object_id"),
+        "tag_object_format": receipt.get("object_format"),
+        "tag_object_b64": receipt.get("raw_b64"),
     }

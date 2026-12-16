@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, MessageSquare } from 'lucide-react'
 import { errorDetail } from '../services/api'
 import { type ReviewEvent, useReviewComments, useRunReviews, useSubmitReview } from '../services/runReviews'
+import { EmergencyReason, emergencyIncomplete, emergencyReasonOf, useEmergencyDraft } from './EmergencyReason'
 
 /** The decisions a review can carry, in the order a pull request offers them. */
 export const REVIEW_EVENTS: readonly ReviewEvent[] = ['comment', 'approve', 'request_changes']
@@ -25,12 +26,17 @@ export function ReviewPanel({ companyId, runId, canReview }: { companyId: number
   const submit = useSubmitReview(companyId, runId)
   const [event, setEvent] = useState<ReviewEvent>('comment')
   const [body, setBody] = useState('')
+  // Only an approval may go through as an emergency change (issue #831).
+  const [emergency, setEmergency] = useEmergencyDraft()
   const pendingComments = (comments.data?.comments ?? []).filter(c => c.review_id === null && c.resolved_at === null).length
   const submitted = reviews.data?.reviews ?? []
 
   const send = (e: React.FormEvent) => {
     e.preventDefault()
-    submit.mutate({ event, body: body.trim() }, { onSuccess: () => { setBody(''); setEvent('comment') } })
+    const emergencyReason = event === 'approve' ? emergencyReasonOf(emergency) : null
+    submit.mutate({ event, body: body.trim(), ...(emergencyReason ? { emergencyReason } : {}) }, {
+      onSuccess: () => { setBody(''); setEvent('comment'); setEmergency({ on: false, reason: '' }) },
+    })
   }
 
   return (
@@ -70,8 +76,10 @@ export function ReviewPanel({ companyId, runId, canReview }: { companyId: number
             ))}
           </fieldset>
           <p className="text-xs text-fg-subtle">{t(`review.panel.hint.${event}`)}</p>
+          {event === 'approve' && <EmergencyReason draft={emergency} onChange={setEmergency} />}
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={submit.isPending} className="btn btn-primary btn-sm flex items-center gap-1.5">
+            <button type="submit" disabled={submit.isPending || (event === 'approve' && emergencyIncomplete(emergency))}
+              className="btn btn-primary btn-sm flex items-center gap-1.5">
               {submit.isPending && <Loader2 size={13} className="animate-spin" />}
               {t('review.panel.submit')}
             </button>
