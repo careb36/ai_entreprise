@@ -78,7 +78,7 @@ from models.agent_run import AgentRun, AgentRunApproval, Verification
 from models.api_token import ApiToken
 from models.architecture import Architecture
 from models.audit import AuditLog
-from models.audit_anchor import AuditAnchor, AuditAnchorSettings
+from models.audit_anchor import AuditAnchor, AuditAnchorSettings, AuditChainCheckpoint
 from models.board_note import SprintBoardNote
 from models.chat import (
     ChatApprovalMessage,
@@ -95,8 +95,7 @@ from models.code_graph import (
 )
 
 # ---------------------------------------------------------------------------
-# Import the table models so their metadata is registered before create_all();
-# only the subset the tests use is listed here, and adding more is safe.
+# The table models the tests use, registered before create_all(); add freely.
 from models.company import (
     Agent,
     BusinessUnit,
@@ -416,6 +415,7 @@ SQLModel.metadata.create_all(
         AuditLog.__table__,
         AuditAnchor.__table__,
         AuditAnchorSettings.__table__,
+        AuditChainCheckpoint.__table__,
         GitHubRepoBinding.__table__,
         BugReport.__table__,
         AgentMessage.__table__,

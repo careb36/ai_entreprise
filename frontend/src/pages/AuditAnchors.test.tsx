@@ -54,6 +54,9 @@ function routed(overrides: Record<string, unknown> = {}) {
   return vi.fn(async (url: string, init?: RequestInit) => {
     const path = new URL(url).pathname
     if (path === '/v1/audit/anchors/settings') return response(200, init?.method === 'PUT' ? settings : (overrides.settings ?? settings))
+    if (path === '/v1/audit/checkpoints') {
+      return response(200, init?.method === 'POST' ? { id: 1, seq: 4, state: 'verified' } : (overrides.checkpoints ?? { checkpoints: [] }))
+    }
     if (path === '/v1/audit/anchors') return response(200, init?.method === 'POST' ? { queued: [{ id: 3 }], coverage } : (overrides.coverage ?? coverage))
     return response(404)
   })
@@ -150,5 +153,30 @@ describe('AuditAnchors', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:receipt')
     click.mockRestore()
     Object.assign(URL, { createObjectURL: saved.create, revokeObjectURL: saved.revoke })
+  })
+
+  it('lets an owner make a checkpoint from a verified anchor and set a quorum of authorities', async () => {
+    const fetch = routed({
+      checkpoints: { checkpoints: [{ id: 9, seq: 2, chain_hash: 'h2', anchor_id: 7, anchor_kind: 'customer_key', authority: 'ed25519:00ff', verified_rows: 2, created_by: 'human:o', created_at: '2026-12-01', state: 'unverified', problem: 'signature_invalid' }] },
+      settings: { ...settings, quorum: 1, tsa_authorities: [{ url: 'https://b.example.com/', cert_sha256: 'cd'.repeat(32), added_at: '2026-12-01', retired_at: null }] },
+    })
+    vi.stubGlobal('fetch', fetch)
+    renderAs('Owner')
+    expect(await screen.findByText('its anchor no longer verifies')).toBeInTheDocument()
+    // Only a verified anchor after the latest checkpoint is offered; a claim never is.
+    const select = await screen.findByRole('combobox', { name: 'Make a checkpoint from a verified anchor' })
+    expect(screen.getAllByRole('option').map(o => o.textContent)).toEqual(['Choose an anchor', 'Timestamp at row 4'])
+    fireEvent.change(select, { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Make checkpoint' }))
+    await waitFor(() => expect(fetch.mock.calls.some(([u, init]) => String(u).includes('/v1/audit/checkpoints') && init?.method === 'POST')).toBe(true))
+    const post = fetch.mock.calls.find(([u, init]) => String(u).includes('/v1/audit/checkpoints') && init?.method === 'POST')!
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ anchor_id: 1 })
+
+    expect(screen.getByText('https://b.example.com/')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Quorum' }), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save quorum' }))
+    await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true))
+    const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')!
+    expect(JSON.parse(put[1]!.body as string)).toEqual({ quorum: 2 })
   })
 })

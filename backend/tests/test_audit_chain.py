@@ -73,6 +73,8 @@ def test_rows_of_a_company_form_an_intact_keyed_chain(with_key, sqlite_session):
         "rows": 3,
         "head": {"seq": 3, "chain_hash": rows[2].chain_hash},
         "breaks": [],
+        "checkpoint": None,
+        "archived_through": 0,
     }
 
 

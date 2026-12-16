@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_validation`, `workflows`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -127,6 +127,15 @@ a person, DevOps's attempts, committed resolutions held or reverted), and
 caller reads the rows. `release/conflict_metrics` serves them, and the loop's
 `worker/resolver_round` keeps or reverts a `ConflictResolver` procedure on
 them (`roles.CONFLICT_RESOLVER`, a procedure role, not an agent's).
+
+`conflict_prompt.py` (issue #781): DevOps's merge-conflict prompt (each
+conflict region's OURS, BASE and THEIRS, the tasks' titles and the company's
+resolver procedures first), the reading of its answer (each file's region
+texts in order and the lines it names as dropped, or why the answer cannot
+be used, never a partial answer), the note's `claim` and, apart, `observed`
+parts, and `status_of` (`committed` only with the daemon's commit). Pure:
+`release/conflict_resolution` asks it at the sprint's integration, and
+`loop/task_branch_resolution` on a task's own branch (`TASK_SIDES`).
 
 ### A routine's schedule
 

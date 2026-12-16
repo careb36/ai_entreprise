@@ -18,6 +18,14 @@ show is a chain rewritten unkeyed from its first row, or its newest rows
 dropped; ``verify_chain`` returns the head (last sequence number and hash) so
 it can be recorded elsewhere and compared later.
 
+A checkpoint (``AuditChainCheckpoint``, issue #872) lets the oldest rows be
+archived: it records an anchored head that a key the factory does not hold
+verified (``services/platform/audit_checkpoints.py``). Once the rows up to it
+leave the table, the walk starts from the checkpoint, the first live row must
+link to its hash, and the anchor is checked again on every read; rows kept
+below it are each checked on their own. A new row after a fully archived
+chain continues from the checkpoint.
+
 The encoding below is part of the stored format: ``CHAIN_VERSION`` goes into
 every hash, and a change to the encoding needs a new version.
 
@@ -29,6 +37,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import weakref
 from typing import Any
 
 import audit_signing
@@ -38,7 +47,7 @@ from audit_signing import (
     canonical_payload,
     sign_audit_payload,
 )
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlmodel import Session, select
 
 CHAIN_VERSION = 1
@@ -92,6 +101,39 @@ def _lock_company_chain(session: Session, company_id: int) -> None:
         )
 
 
+_WITH_CHECKPOINTS: weakref.WeakSet = weakref.WeakSet()
+
+
+def _has_checkpoints(session: Session) -> bool:
+    """Whether the database has the checkpoints table (a schema before 0073 has not).
+
+    Without it there is no checkpoint, and an archived row reads as a gap:
+    the check fails closed. Remembered once seen, per engine.
+    """
+    bind = session.get_bind()
+    engine = getattr(bind, "engine", bind)
+    if engine in _WITH_CHECKPOINTS:
+        return True
+    if not inspect(session.connection()).has_table("audit_chain_checkpoints"):
+        return False
+    _WITH_CHECKPOINTS.add(engine)
+    return True
+
+
+def latest_checkpoint(session: Session, company_id: int) -> Any:
+    """The company's latest chain checkpoint, or None."""
+    from models import AuditChainCheckpoint
+
+    if not _has_checkpoints(session):
+        return None
+    return session.exec(
+        select(AuditChainCheckpoint)
+        .where(AuditChainCheckpoint.company_id == company_id)
+        .order_by(AuditChainCheckpoint.chain_seq.desc())  # type: ignore[attr-defined]
+        .limit(1)
+    ).first()
+
+
 def seal_audit_row(session: Session, row: Any) -> Any:
     """Sign a new audit row and, for a company's row, append it to that company's chain.
 
@@ -115,8 +157,12 @@ def seal_audit_row(session: Session, row: Any) -> Any:
             .order_by(AuditLog.chain_seq.desc())  # type: ignore[union-attr]
             .limit(1)
         ).first()
-        seq = (last.chain_seq if last is not None else 0) + 1
-        prev = last.chain_hash if last is not None else None
+        if last is None:
+            checkpoint = latest_checkpoint(session, row.company_id)
+            seq = (checkpoint.chain_seq if checkpoint is not None else 0) + 1
+            prev = checkpoint.chain_hash if checkpoint is not None else None
+        else:
+            seq, prev = last.chain_seq + 1, last.chain_hash
         row.chain_seq = seq
         row.prev_hash = prev
         row.chain_hash = chain_hash(
@@ -128,7 +174,7 @@ def seal_audit_row(session: Session, row: Any) -> Any:
 
 
 def verify_chain(session: Session, company_id: int) -> dict:
-    """Walk a company's chain from its first row and report where it breaks.
+    """Walk a company's chain from its first row (or its checkpoint) and report where it breaks.
 
     ``status`` is ``empty`` (no chained rows), ``intact`` or ``broken``;
     ``mode`` says whether the hashes are keyed (``hmac-sha256``), unkeyed
@@ -136,9 +182,13 @@ def verify_chain(session: Session, company_id: int) -> dict:
     number and hash; ``breaks`` lists up to twenty problems by sequence
     number: ``gap`` (a number is missing or repeated: a row was deleted,
     inserted or renumbered), ``prev_mismatch`` (the link to the previous row
-    does not match), ``hash_mismatch`` (the row or its place was altered) and
-    ``key_missing`` (a keyed hash with no key configured to check it) and
-    ``downgrade`` (with a key configured, an unkeyed row after a keyed one).
+    does not match), ``hash_mismatch`` (the row or its place was altered),
+    ``key_missing`` (a keyed hash with no key configured to check it),
+    ``downgrade`` (with a key configured, an unkeyed row after a keyed one),
+    ``checkpoint_mismatch`` (the row at the checkpoint does not have its hash)
+    and ``checkpoint_unverified`` (the checkpoint's anchor no longer verifies).
+    ``checkpoint`` describes the latest checkpoint and ``archived_through``
+    the last number archived below it (0 while every row is still here).
     """
     from models import AuditLog
 
@@ -148,7 +198,8 @@ def verify_chain(session: Session, company_id: int) -> dict:
         .where(AuditLog.chain_seq.is_not(None))  # type: ignore[union-attr]
         .order_by(AuditLog.chain_seq, AuditLog.id)  # type: ignore[arg-type]
     ).all()
-    if not rows:
+    checkpoint = latest_checkpoint(session, company_id)
+    if not rows and checkpoint is None:
         return {
             "company_id": company_id,
             "status": "empty",
@@ -156,23 +207,59 @@ def verify_chain(session: Session, company_id: int) -> dict:
             "rows": 0,
             "head": None,
             "breaks": [],
+            "checkpoint": None,
+            "archived_through": 0,
         }
 
     key = audit_signing._configured_key()
     breaks: list[dict] = []
     modes: set[str] = set()
-    expected_seq = 1
-    previous_hash: str | None = None
-    keyed_seen = False
 
     def report(seq: int, reason: str) -> None:
         if len(breaks) < _MAX_BREAKS_REPORTED:
             breaks.append({"seq": seq, "reason": reason})
 
-    for row in rows:
+    def check_hash(row: Any) -> None:
         stored = row.chain_hash or ""
         keyed = stored.startswith(SIGNED_PREFIX)
         modes.add("hmac-sha256" if keyed else "unsigned")
+        if keyed and key is None:
+            report(row.chain_seq, "key_missing")
+            return
+        recomputed = chain_hash(
+            company_id, row.chain_seq, row.prev_hash, row, key if keyed else None
+        )
+        if not hmac.compare_digest(stored, recomputed):
+            report(row.chain_seq, "hash_mismatch")
+
+    described, archived_through = None, 0
+    expected_seq, previous_hash = 1, None
+    walk = list(rows)
+    if checkpoint is not None:
+        from services.platform import audit_checkpoints
+
+        described = audit_checkpoints.describe(session, checkpoint)
+        if described["problem"]:
+            report(checkpoint.chain_seq, "checkpoint_unverified")
+        below = [r for r in rows if r.chain_seq <= checkpoint.chain_seq]
+        if len({r.chain_seq for r in below}) < checkpoint.chain_seq:
+            # Archived: the rows kept below it are checked one by one, and
+            # the walk starts from the checkpoint's anchored hash.
+            archived_through = checkpoint.chain_seq
+            for row in below:
+                check_hash(row)
+            walk = [r for r in rows if r.chain_seq > checkpoint.chain_seq]
+            expected_seq = checkpoint.chain_seq + 1
+            previous_hash = checkpoint.chain_hash
+        for row in below:
+            if row.chain_seq == checkpoint.chain_seq and not hmac.compare_digest(
+                row.chain_hash or "", checkpoint.chain_hash
+            ):
+                report(row.chain_seq, "checkpoint_mismatch")
+
+    keyed_seen = bool(previous_hash and previous_hash.startswith(SIGNED_PREFIX))
+    for row in walk:
+        keyed = (row.chain_hash or "").startswith(SIGNED_PREFIX)
         if key is not None and keyed_seen and not keyed:
             report(row.chain_seq, "downgrade")
         keyed_seen = keyed_seen or keyed
@@ -180,27 +267,21 @@ def verify_chain(session: Session, company_id: int) -> dict:
             report(row.chain_seq, "gap")
         if (row.prev_hash or None) != previous_hash:
             report(row.chain_seq, "prev_mismatch")
-        if keyed and key is None:
-            report(row.chain_seq, "key_missing")
-        else:
-            recomputed = chain_hash(
-                company_id,
-                row.chain_seq,
-                row.prev_hash,
-                row,
-                key if keyed else None,
-            )
-            if not hmac.compare_digest(stored, recomputed):
-                report(row.chain_seq, "hash_mismatch")
+        check_hash(row)
         expected_seq = row.chain_seq + 1
         previous_hash = row.chain_hash
 
-    last = rows[-1]
+    if walk:
+        head = {"seq": walk[-1].chain_seq, "chain_hash": walk[-1].chain_hash}
+    else:  # every row is archived: the head is the checkpoint's
+        head = {"seq": checkpoint.chain_seq, "chain_hash": checkpoint.chain_hash}
     return {
         "company_id": company_id,
         "status": "broken" if breaks else "intact",
-        "mode": modes.pop() if len(modes) == 1 else "mixed",
+        "mode": (modes.pop() if len(modes) == 1 else "mixed") if modes else None,
         "rows": len(rows),
-        "head": {"seq": last.chain_seq, "chain_hash": last.chain_hash},
-        "breaks": breaks,
+        "head": head,
+        "breaks": sorted(breaks, key=lambda b: b["seq"]),
+        "checkpoint": described,
+        "archived_through": archived_through,
     }

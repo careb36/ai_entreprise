@@ -10,6 +10,7 @@ export type NotificationKind =
   | 'standards_flagged'
   | 'standards_proposed'
   | 'audit_anchors_uncovered'
+  | 'password_changed'
 
 export type NotificationState = 'unread' | 'snoozed' | 'all'
 

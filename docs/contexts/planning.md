@@ -9,7 +9,7 @@ it never runs a task. Read this before changing
 - **Folder:** `backend/app/services/planning/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md).
 - **Interface:** `arch_author`, `arch_check`, `changelog_order`, `company_standards_import`, `document_approval`, `every_delivery_migration`, `spec_check`, `spec_planning`, `sprint_planner`, `sprint_team`, `stack_detection`
-- **Modules:** `adr_docs`, `already_done`, `arch_author`, `arch_check`, `arch_versions`, `changelog_order`, `company_standards_import`, `discovery_service`, `discovery_team`, `document_approval`, `every_delivery_migration`, `file_overlap`, `intake_queue`, `intake_records`, `objective_text`, `planner_fallback`, `planning_reads`, `project_docs/`, `project_docs/audit_access_docs`, `project_docs/audit_change_docs`, `project_docs/audit_controls`, `project_docs/audit_refs`, `project_docs/audit_risk_docs`, `project_docs/audit_scope_docs`, `project_docs/c4`, `project_docs/c4_code`, `project_docs/checks`, `project_docs/closure`, `project_docs/cobit_matrix`, `project_docs/collect`, `project_docs/collect_access`, `project_docs/collect_audit`, `project_docs/collect_checks`, `project_docs/collect_code`, `project_docs/collect_plans`, `project_docs/collect_release`, `project_docs/collect_stakeholders`, `project_docs/collect_status`, `project_docs/collect_transition`, `project_docs/comms_docs`, `project_docs/control_docs`, `project_docs/doc_logo`, `project_docs/doc_template`, `project_docs/domain_checks`, `project_docs/export`, `project_docs/export_docx`, `project_docs/export_markdown`, `project_docs/export_pdf`, `project_docs/final_docs`, `project_docs/iterations`, `project_docs/layout`, `project_docs/log_docs`, `project_docs/logo_store`, `project_docs/pack`, `project_docs/pack_manifest`, `project_docs/performance`, `project_docs/plan_checks`, `project_docs/quality_docs`, `project_docs/refs`, `project_docs/release_docs`, `project_docs/sanitize`, `project_docs/scope_docs`, `project_docs/security_docs`, `project_docs/specs`, `project_docs/stakeholder_docs`, `project_docs/statements`, `project_docs/status_docs`, `project_docs/template_store`, `project_docs/texts`, `project_docs/texts_audit_en`, `project_docs/texts_audit_es`, `project_docs/texts_checks_en`, `project_docs/texts_checks_es`, `project_docs/texts_cobit_en`, `project_docs/texts_cobit_es`, `project_docs/texts_en`, `project_docs/texts_es`, `project_docs/texts_final_en`, `project_docs/texts_final_es`, `project_docs/texts_plans_en`, `project_docs/texts_plans_es`, `project_docs/texts_release_en`, `project_docs/texts_release_es`, `project_docs/texts_stakeholders_en`, `project_docs/texts_stakeholders_es`, `project_docs/texts_status_en`, `project_docs/texts_status_es`, `project_docs/texts_transition_en`, `project_docs/texts_transition_es`, `project_docs/texts_wstg_en`, `project_docs/texts_wstg_es`, `project_docs/transition`, `project_docs/transition_docs`, `project_docs/wstg_status`, `spec_author`, `spec_check`, `spec_diff`, `spec_impact`, `spec_planning`, `sprint_context`, `sprint_fallbacks`, `sprint_planner`, `sprint_prompts`, `sprint_team`, `stack_detection`, `task_size`, `wstg_plan`
+- **Modules:** `adr_docs`, `already_done`, `arch_author`, `arch_check`, `arch_versions`, `changelog_order`, `company_standards_import`, `discovery_service`, `discovery_team`, `document_approval`, `every_delivery_migration`, `file_overlap`, `intake_queue`, `intake_records`, `objective_text`, `planner_fallback`, `planning_reads`, `project_docs/`, `project_docs/audit_access_docs`, `project_docs/audit_anchor_extract`, `project_docs/audit_change_docs`, `project_docs/audit_controls`, `project_docs/audit_refs`, `project_docs/audit_risk_docs`, `project_docs/audit_scope_docs`, `project_docs/c4`, `project_docs/c4_code`, `project_docs/checks`, `project_docs/closure`, `project_docs/cobit_matrix`, `project_docs/collect`, `project_docs/collect_access`, `project_docs/collect_audit`, `project_docs/collect_checks`, `project_docs/collect_code`, `project_docs/collect_plans`, `project_docs/collect_release`, `project_docs/collect_stakeholders`, `project_docs/collect_status`, `project_docs/collect_transition`, `project_docs/comms_docs`, `project_docs/control_docs`, `project_docs/doc_logo`, `project_docs/doc_template`, `project_docs/domain_checks`, `project_docs/export`, `project_docs/export_docx`, `project_docs/export_markdown`, `project_docs/export_pdf`, `project_docs/final_docs`, `project_docs/iterations`, `project_docs/layout`, `project_docs/log_docs`, `project_docs/logo_store`, `project_docs/pack`, `project_docs/pack_manifest`, `project_docs/performance`, `project_docs/plan_checks`, `project_docs/quality_docs`, `project_docs/refs`, `project_docs/release_docs`, `project_docs/sanitize`, `project_docs/scope_docs`, `project_docs/security_docs`, `project_docs/specs`, `project_docs/stakeholder_docs`, `project_docs/statements`, `project_docs/status_docs`, `project_docs/template_store`, `project_docs/texts`, `project_docs/texts_audit_en`, `project_docs/texts_audit_es`, `project_docs/texts_checks_en`, `project_docs/texts_checks_es`, `project_docs/texts_cobit_en`, `project_docs/texts_cobit_es`, `project_docs/texts_en`, `project_docs/texts_es`, `project_docs/texts_final_en`, `project_docs/texts_final_es`, `project_docs/texts_plans_en`, `project_docs/texts_plans_es`, `project_docs/texts_release_en`, `project_docs/texts_release_es`, `project_docs/texts_stakeholders_en`, `project_docs/texts_stakeholders_es`, `project_docs/texts_status_en`, `project_docs/texts_status_es`, `project_docs/texts_transition_en`, `project_docs/texts_transition_es`, `project_docs/texts_wstg_en`, `project_docs/texts_wstg_es`, `project_docs/transition`, `project_docs/transition_docs`, `project_docs/wstg_status`, `spec_author`, `spec_check`, `spec_diff`, `spec_impact`, `spec_planning`, `sprint_context`, `sprint_fallbacks`, `sprint_planner`, `sprint_prompts`, `sprint_team`, `stack_detection`, `task_size`, `wstg_plan`
 
 ## How it works
 
@@ -128,15 +128,26 @@ pages, among them `TaskDetails.tsx`, which task 20 owned, and the conflict
 surfaced only at the integration). Every plan passes through `ordered` right
 after `split_large`, in both the sprint planner and `spec_planning`. When two
 tasks name a common file (`task_size.named_files`; two names are the same
-file when the shorter one's folders and name end the longer one), the later
-one in plan order waits for the earlier one, so its worktree starts from the
-earlier one's branch. A pair already ordered either way, through any chain,
-gets no edge, so no cycle is ever made; the edge goes to the latest earlier
-task that overlaps, so three tasks on one file form a chain. QA's
-acceptance-test tasks and the changelog task are left to their own ordering.
-A task that gets an edge carries `overlap` (per earlier task: `with`, its
-position; `with_title`; `files`; `files_shared`) and a note in its
-description naming the files to build on. The text's forecast; what the
+file when the shorter one's folders and name end the longer one), `decide`
+applies the rule `incidental-overlap`. When one of the two names at least
+`WIDE_MIN_FILES` (4) files and the shared ones are at most
+`INCIDENTAL_SHARE` (a quarter) of them, it touches them only in passing: the
+files are given to the task for which they are the larger share of its work
+(the earlier on a tie), which is handed the other's intent for them, and the
+other reads them, with no dependency (PMBOK Guide schedule management: no
+preferential dependency on the critical path; RACI: one writer per file). A
+given file is no longer the other task's, so a third task naming it is
+ordered after the owner. Otherwise the later one in plan order waits for the
+earlier one, so its worktree starts from the earlier one's branch. A pair
+already ordered either way, through any chain, gets neither, so no cycle is
+ever made; the edge goes to the latest earlier task that overlaps, so three
+tasks on one file form a chain. QA's acceptance-test tasks and the changelog
+task are left to their own ordering. Both tasks of a decision carry it on
+`overlap` (per other task: `with`, its position; `with_title`; `files`;
+`files_shared`; `decision`, `order` or `assign`; `rule`; `shares`, this
+task's and the other's; for an assignment `owner` and `access`, `read` or
+`write`) and a note in the description (the files to build on, to read, or
+handed over with the other's intent). The text's forecast; what the
 branches really share is observed during the sprint (`loop/branch_overlap`).
 
 ### The PO reads before it plans
@@ -309,7 +320,10 @@ the PMBOK Guide (8th edition). Design and threat model:
   segregation-of-duties matrix, the access review, the audit-trail extract),
   `audit_risk_docs` (the findings register, the risk assessment) and
   `audit_scope_docs` (the secure SDLC report, the scope and data-flow
-  statement), sharing `audit_refs`. Their keys: `access` and `sod`
+  statement), sharing `audit_refs`. `audit_anchor_extract` adds to the
+  audit-trail extract the coverage of the rows it shows, every anchor with
+  its statement's digest and the exports an auditor verifies outside the
+  product (issue #872). Their keys: `access` and `sod`
   (`collect_access`: members by role, API tokens without their name or last
   use, access reviews, the access audit rows; each approval's
   segregation-of-duties status computed from the records as
@@ -317,7 +331,8 @@ the PMBOK Guide (8th edition). Design and threat model:
   management nor loop; refusals; duties by role), `audit_chain` (what an
   appended row cannot change: broken or not and the first break, the key, the
   anchors' failures and verified kinds), `audit_chain_observed` (the status,
-  head, coverage and rows per action, shown and never an input of a digest:
+  head, coverage, its segments, quorum and checkpoint, every anchor and the
+  exports to embed, and rows per action, shown and never an input of a digest:
   the pack's own compile appends rows), `sdlc` (the Verifier's test and scan
   outcomes per delivery, never their text) and `audit_seq` (the sequence
   numbers of the release rows the transition set cites). A cause an agent or

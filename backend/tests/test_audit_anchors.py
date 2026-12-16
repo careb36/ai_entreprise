@@ -17,7 +17,7 @@ from audit_chain import chain_hash, verify_chain
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from models import AuditAnchor, AuditAnchorSettings, AuditLog, OutboxEvent
-from services.platform import audit_anchors
+from services.platform import audit_anchors, audit_checkpoints
 from services.platform.agent_service import AgentService
 from sqlmodel import select
 
@@ -229,7 +229,7 @@ def test_coverage_reports_ranges_and_the_uncovered_tail(sqlite_session):
     cid = company()
     assert audit_anchors.coverage(sqlite_session, cid)["status"] == "empty"
     write(sqlite_session, cid, 2)
-    private, _ = customer_key(sqlite_session, cid)
+    private, fingerprint = customer_key(sqlite_session, cid)
     assert audit_anchors.coverage(sqlite_session, cid)["status"] == "no_anchors"
     customer_signs(sqlite_session, cid, private)
     write(sqlite_session, cid, 2)
@@ -247,8 +247,8 @@ def test_coverage_reports_ranges_and_the_uncovered_tail(sqlite_session):
     report = audit_anchors.coverage(sqlite_session, cid)
     assert report["status"] == "uncovered_tail"
     assert report["segments"] == [
-        {"from": 1, "to": 2, "strength": "verified"},
-        {"from": 3, "to": 4, "strength": "claim"},
+        {"from": 1, "to": 2, "strength": "verified", "authorities": [fingerprint]},
+        {"from": 3, "to": 4, "strength": "claim", "authorities": []},
     ]
     assert report["verified_through"] == 2 and report["covered_through"] == 4
     assert report["uncovered"] == {"from": 5, "to": 5}
@@ -350,3 +350,146 @@ def test_only_ed25519_public_keys_are_accepted():
     for bad in ("", "not a key", base64.b64encode(b"x" * 31).decode()):
         with pytest.raises(audit_anchors.InvalidAnchor):
             audit_anchors.parse_public_key(bad)
+
+
+# ---------------------------------------------------------------------------
+# Chain checkpoints and several authorities (issue #872)
+# ---------------------------------------------------------------------------
+
+
+def archive(session, company_id, through):
+    """What the operator does once the rows are archived: they leave the table."""
+    for row in session.exec(
+        select(AuditLog)
+        .where(AuditLog.company_id == company_id)
+        .where(AuditLog.chain_seq <= through)
+    ).all():
+        session.delete(row)
+    session.commit()
+
+
+def test_a_checkpoint_lets_archived_rows_leave_and_the_chain_still_verifies(
+    sqlite_session,
+):
+    cid = company()
+    write(sqlite_session, cid, 5)
+    private, fingerprint = customer_key(sqlite_session, cid)
+    anchor = customer_signs(sqlite_session, cid, private)
+    write(sqlite_session, cid, 3)
+    without = company()  # the same archive without a checkpoint breaks
+    write(sqlite_session, without, 4)
+    archive(sqlite_session, without, 2)
+    assert verify_chain(sqlite_session, without)["breaks"][0]["reason"] == "gap"
+
+    made = audit_checkpoints.create(sqlite_session, cid, anchor.id, "human:owner")
+    sqlite_session.commit()
+    assert (made.chain_seq, made.authority, made.verified_rows) == (5, fingerprint, 5)
+    report = verify_chain(sqlite_session, cid)
+    assert report["status"] == "intact" and report["archived_through"] == 0
+    assert report["checkpoint"]["state"] == "verified"
+
+    archive(sqlite_session, cid, 5)
+    report = verify_chain(sqlite_session, cid)
+    assert report["status"] == "intact", report["breaks"]
+    assert report["archived_through"] == 5 and report["head"]["seq"] == 8
+    covered = audit_anchors.coverage(sqlite_session, cid)
+    assert covered["failures"] == [] and covered["verified_through"] == 5
+    assert covered["anchors"][0]["archived"] and covered["uncovered"]["from"] == 6
+
+    # Everything archived: a new row continues from the checkpoint.
+    second = customer_signs(sqlite_session, cid, private)
+    audit_checkpoints.create(sqlite_session, cid, second.id, "human:owner")
+    sqlite_session.commit()
+    archive(sqlite_session, cid, second.chain_seq)
+    write(sqlite_session, cid)
+    report = verify_chain(sqlite_session, cid)
+    assert report["status"] == "intact" and report["head"]["seq"] == 9
+
+
+def test_a_checkpoint_is_taken_only_from_a_proof_the_factory_does_not_hold(
+    sqlite_session, factory_key
+):
+    cid = company()
+    write(sqlite_session, cid, 3)
+    claim = audit_anchors.create(
+        sqlite_session,
+        cid,
+        "webhook",
+        audit_anchors.head(sqlite_session, cid),
+        reason="cadence",
+        status="delivered",
+    )
+    sqlite_session.commit()
+    with pytest.raises(audit_checkpoints.InvalidCheckpoint, match="not verified"):
+        audit_checkpoints.create(sqlite_session, cid, claim.id, "human:owner")
+    private, _ = customer_key(sqlite_session, cid)
+    anchor = customer_signs(sqlite_session, cid, private)
+    with pytest.raises(audit_checkpoints.InvalidCheckpoint, match="no such anchor"):
+        audit_checkpoints.create(sqlite_session, company(), anchor.id, "human:owner")
+    checkpoint = audit_checkpoints.create(sqlite_session, cid, anchor.id, "human:o")
+    sqlite_session.commit()
+    with pytest.raises(audit_checkpoints.InvalidCheckpoint, match="at or before"):
+        audit_checkpoints.create(sqlite_session, cid, anchor.id, "human:owner")
+
+    # The insider archives, rewrites the live rows and moves the checkpoint to match.
+    archive(sqlite_session, cid, 3)
+    write(sqlite_session, cid, 2)
+    checkpoint.chain_hash = "hmac-sha256:" + "0" * 64
+    sqlite_session.add(checkpoint)
+    rewrite_and_resign(sqlite_session, cid, 4, factory_key)
+    for row in sqlite_session.exec(
+        select(AuditLog).where(AuditLog.company_id == cid, AuditLog.chain_seq == 4)
+    ):
+        row.prev_hash = checkpoint.chain_hash
+        row.chain_hash = chain_hash(cid, 4, row.prev_hash, row, factory_key)
+        sqlite_session.add(row)
+    sqlite_session.commit()
+    report = verify_chain(sqlite_session, cid)
+    assert report["status"] == "broken"
+    assert report["checkpoint"]["problem"] == "anchor_mismatch"
+    assert {"seq": 3, "reason": "checkpoint_unverified"} in report["breaks"]
+    # And rewriting the anchor's hash too breaks the customer's signature.
+    anchor.chain_hash = checkpoint.chain_hash
+    sqlite_session.add(anchor)
+    sqlite_session.commit()
+    assert verify_chain(sqlite_session, cid)["checkpoint"]["problem"] == (
+        "signature_invalid"
+    )
+
+
+def test_a_quorum_counts_a_head_verified_only_when_enough_authorities_vouch(
+    sqlite_session,
+):
+    cid = company()
+    write(sqlite_session, cid, 3)
+    first, _ = customer_key(sqlite_session, cid)
+    other = Ed25519PrivateKey.generate()
+    fingerprint, pem = audit_anchors.parse_public_key(
+        other.public_key()
+        .public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+        .decode()
+    )
+    settings = audit_anchors.settings_for(sqlite_session, cid)
+    settings.customer_keys = [
+        *settings.customer_keys,
+        {"fingerprint": fingerprint, "public_key": pem, "retired_at": None},
+    ]
+    settings.quorum = 2
+    sqlite_session.add(settings)
+    sqlite_session.commit()
+    anchor = customer_signs(sqlite_session, cid, first)
+
+    report = audit_anchors.coverage(sqlite_session, cid)
+    assert report["verified_through"] == 0 and report["covered_through"] == 3
+    assert report["segments"][0]["strength"] == "below_quorum"
+    with pytest.raises(audit_checkpoints.InvalidCheckpoint, match="fewer than 2"):
+        audit_checkpoints.create(sqlite_session, cid, anchor.id, "human:owner")
+
+    # A second authority at a later head vouches for every row before it too.
+    write(sqlite_session, cid)
+    customer_signs(sqlite_session, cid, other)
+    report = audit_anchors.coverage(sqlite_session, cid)
+    assert report["verified_through"] == 3 and report["quorum"] == 2
+    assert report["segments"][0]["strength"] == "verified"
+    assert report["segments"][1]["strength"] == "below_quorum"
+    assert audit_checkpoints.create(sqlite_session, cid, anchor.id, "human:o")

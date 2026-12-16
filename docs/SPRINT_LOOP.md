@@ -45,7 +45,10 @@ the LangGraph graph is only an optional kickoff conversation.
    with `oversized`. Then `services/planning/file_overlap.py` (issue #781):
    when two tasks name a common file, the later one waits for the earlier
    one (never closing a cycle, never reordering the acceptance-test or
-   changelog tasks), with `overlap` and a note naming the files.
+   changelog tasks), or, when the file is incidental to one of them (rule
+   `incidental-overlap`: at least four files, the shared ones a quarter or
+   less), the file is given to the other task and the first reads it, with no
+   wait; either way with `overlap` (the decision and the rule) and a note.
 1. `POST /v1/start_sprint` writes the sprint with its team (`services/planning/sprint_team.py`; or `POST /v1/init_company` Sprint 0, which with `start_now: false` stays `planned` until `POST /v1/sprints/{id}/start`, and which a folder the daemon observes to be a repository with code does not get at all unless the request asks — `services/loop/foundation_setup.py`, retrospective F8), one `BacklogItem` per task and one
    outbox event per task on `task.assign`; the outbox processor stores them in the
    JetStream stream `FABRIQUE_TASKS` (an outbox row completes only once stored).
@@ -161,8 +164,10 @@ the LangGraph graph is only an optional kickoff conversation.
    (`services/loop/branch_overlap.py`, issue #781), never a verdict. Once
    one of the two is done, the other's next attempt starts from a worktree
    into which the daemon merged the done task's branch (`update_from`;
-   merge, never rebase; a conflict resolved by rule or aborted with nothing
-   written), recorded on its timeline.
+   merge, never rebase; a conflict resolved by rule, by a verified rerere
+   replay, or by DevOps region by region on the task's branch with the
+   daemon's checks, `services/loop/task_branch_resolution.py`, else aborted
+   with nothing written), recorded on its timeline.
 4. Optionally (`DELIVERY_TESTS_ENABLED`) the daemon runs the project's tests via
    `workspace.execute` and returns the exit status. Before them, the project's
    own fixer (ESLint or Ruff, when the project declares it) runs on the files

@@ -15,6 +15,7 @@ shared rows and fakes are in ``manager_agent_helpers``.
 
 from __future__ import annotations
 
+import secrets
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -29,13 +30,27 @@ from manager_agent_helpers import (
     _rows,
     answer,
 )
-from models import AgentRun, AuditLog, BacklogItem, Procedure
+from models import (
+    AgentRun,
+    AuditLog,
+    BacklogItem,
+    CompanyMember,
+    Procedure,
+    Sprint,
+    User,
+)
 from models.agent_run import Verification
 from models.company import BusinessUnit
-from models.manager import ManagerDecision
+from models.manager import ManagerDecision, ManagerPolicy
 from services.loop.sprint_control import HUMAN_LED_REASON
-from services.management import manager_actions, manager_agent, manager_policy
+from services.management import (
+    manager_actions,
+    manager_agent,
+    manager_policy,
+    manager_sod,
+)
 from services.management.manager_actions import ACCEPTED_PREFIX, MANAGER_AGENT_NAME
+from services.platform import api_tokens, sod
 from services.tasks.board import RISK_HOLD_PREFIX
 from sqlalchemy import update
 from sqlmodel import select
@@ -356,3 +371,128 @@ def test_a_scope_hold_is_never_accepted_by_a_rule():
         assert manager_policy._rule_holds(rule, good, policy) is None
         why = manager_policy._rule_holds(rule, {**good, "scope_hold": "x"}, policy)
         assert why and "a person decides" in why
+
+
+# -- S13: the agent held to the author of its policy (issue #871) -------------
+
+
+def _people(session, company, *roles):
+    people = []
+    for role in roles:
+        user = User(
+            email=f"{role.lower()}-{secrets.token_hex(4)}@example.test",
+            full_name=f"{role} {secrets.token_hex(2)}",
+            password_hash="unused",
+        )
+        session.add(user)
+        session.commit()
+        session.add(
+            CompanyMember(company_id=company.id, user_id=user.id, human_role=role)
+        )
+        session.commit()
+        people.append(user)
+    return people
+
+
+def _authored(session, company, item, author, starter):
+    sprint = session.get(Sprint, item.sprint_id)
+    sprint.started_by_user_id = starter.id
+    session.add(sprint)
+    policy = session.exec(
+        select(ManagerPolicy).where(ManagerPolicy.company_id == company.id)
+    ).one()
+    policy.updated_by = author.email
+    session.add(policy)
+    session.commit()
+
+
+def test_the_agent_does_not_approve_for_the_author_of_its_policy(sqlite_session):
+    company = _company(sqlite_session)
+    ana, _bruno = _people(sqlite_session, company, "Manager", "Manager")
+    item = _hold(sqlite_session, company)
+    _policy(sqlite_session, company, "accept_delivery")
+    # Ana started the sprint and wrote the policy: the agent is her delegate.
+    _authored(sqlite_session, company, item, ana, ana)
+
+    assert _cycle(sqlite_session, company, answer("accept", "accept_delivery")) == 1
+
+    (row,) = _rows(sqlite_session, company)
+    assert row.action_state == manager_agent.NOT_ALLOWED and row.decided_by is None
+    assert "wrote or last changed the Manager policy" in row.refusal_reason
+    assert "started the sprint" in row.refusal_reason
+    sqlite_session.refresh(item)
+    assert item.status == "blocked"
+    (refused,) = sqlite_session.exec(
+        select(AuditLog).where(
+            AuditLog.company_id == company.id, AuditLog.action == "sod_refused"
+        )
+    ).all()
+    assert refused.details["actor_user_id"] == ana.id
+    assert refused.details["subject"]["via"] == "manager_agent"
+    assert refused.details["subject"]["manager_decision_id"] == row.id
+
+
+def test_the_agent_approves_when_its_policy_is_another_persons(sqlite_session):
+    company = _company(sqlite_session)
+    ana, bruno = _people(sqlite_session, company, "Manager", "Manager")
+    item = _hold(sqlite_session, company)
+    _policy(sqlite_session, company, "accept_delivery")
+    _authored(sqlite_session, company, item, bruno, ana)
+
+    _cycle(sqlite_session, company, answer("accept", "accept_delivery"))
+
+    (row,) = _rows(sqlite_session, company)
+    assert row.action_state == manager_agent.DONE
+    assert row.decided_by == MANAGER_AGENT_NAME
+    sqlite_session.refresh(item)
+    assert item.status == "done"
+
+
+def test_the_policy_authors_api_token_and_the_single_person_exception(sqlite_session):
+    company = _company(sqlite_session)
+    (ana,) = _people(sqlite_session, company, "Owner")
+    token, _ = api_tokens.create_token(
+        sqlite_session, company.id, "ci", None, [], created_by_user_id=ana.id
+    )
+    item = _hold(sqlite_session, company)
+    _policy(sqlite_session, company, "accept_delivery")
+    _authored(sqlite_session, company, item, ana, ana)
+    policy = manager_sod.manager_policy.row_for(sqlite_session, company.id)
+    policy.updated_by = f"api-token:{token.id}"  # a token acts for its creator
+    sqlite_session.add(policy)
+    sqlite_session.commit()
+    assert manager_sod.author(sqlite_session, company.id).user_id == ana.id
+    # Alone, Ana's Owner grants the exception: the agent may then accept, and
+    # the use is audited as hers would be.
+    sod.grant_solo(sqlite_session, company.id, ana.email, "A one-person studio.")
+    sqlite_session.commit()
+
+    _cycle(sqlite_session, company, answer("accept", "accept_delivery"))
+
+    (row,) = _rows(sqlite_session, company)
+    assert row.action_state == manager_agent.DONE
+    applied = sqlite_session.exec(
+        select(AuditLog).where(
+            AuditLog.company_id == company.id,
+            AuditLog.action == "sod_exception_applied",
+        )
+    ).all()
+    assert len(applied) == 1 and applied[0].details["subject"]["via"] == "manager_agent"
+
+
+def test_only_approvals_are_held_and_a_policy_without_author_is_unattributed(
+    sqlite_session,
+):
+    company = _company(sqlite_session)
+    procedure = ManagerDecision(
+        company_id=company.id,
+        item_kind="procedure",
+        item_id=1,
+        item_state="s",
+        category="adopt_procedure",
+        suggested_decision="adopt",
+    )
+    assert manager_sod.hold(sqlite_session, company.id, procedure) is None
+    assert manager_sod.author(sqlite_session, company.id) is None
+    _policy(sqlite_session, company, "accept_delivery")
+    assert manager_sod.author(sqlite_session, company.id) is None

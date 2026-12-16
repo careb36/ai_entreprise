@@ -14,7 +14,7 @@ from .agent_run import AgentRun, AgentRunApproval, Verification
 from .api_token import ApiToken
 from .architecture import Architecture
 from .audit import AuditLog
-from .audit_anchor import AuditAnchor, AuditAnchorSettings
+from .audit_anchor import AuditAnchor, AuditAnchorSettings, AuditChainCheckpoint
 from .board_note import SprintBoardNote
 from .chat import (
     ChatApprovalMessage,
@@ -101,6 +101,7 @@ __all__ = [
     "AssistantRuntimeState",
     "AuditAnchor",
     "AuditAnchorSettings",
+    "AuditChainCheckpoint",
     "AuditLog",
     "BacklogItem",
     "BugReport",

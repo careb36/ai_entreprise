@@ -13,7 +13,7 @@ The revision id was chosen to be unique among open pull requests; it may be
 renumbered and re-chained when it lands after another migration.
 
 Revision ID: 0075_task_workflow_runs
-Revises: 0072_workflow_definitions
+Revises: 0073_audit_chain_checkpoints
 Create Date: 2026-12-16 18:00:00 UTC
 """
 
@@ -25,7 +25,7 @@ import sqlmodel
 from alembic import op
 
 revision = "0075_task_workflow_runs"
-down_revision = "0072_workflow_definitions"
+down_revision = "0073_audit_chain_checkpoints"
 branch_labels = None
 depends_on = None
 

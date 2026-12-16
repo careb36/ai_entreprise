@@ -16,7 +16,9 @@ change, the revocations and the audit rows are one commit: if the audit row
 cannot be written, nothing changes. The audit row goes through
 ``AgentService`` (signed, and in each of the person's companies' hash chain;
 a person in no company gets one signed row outside any chain). It carries
-the user id and how many sessions ended, never a password or a hash.
+the user id and how many sessions ended, never a password or a hash. The
+person also gets a security notice (``password_changed``, issue #871) in the
+same commit, so a change they did not make reaches them by mail as well.
 """
 
 from __future__ import annotations
@@ -34,12 +36,14 @@ from passwords import (
 from sqlmodel import Session, select
 
 from services.contracts.emails import normalize_email
-from services.platform import login_throttle, sessions
+from services.platform import login_throttle, notifications, sessions
 from services.platform.agent_service import AgentService
 
 # The longest current password bcrypt is asked to check; longer is a failure
 # (as in step_up.py), so a huge body costs nothing.
 MAX_CURRENT = 1024
+# The notice the person receives (``notifications.KINDS``).
+NOTICE = "password_changed"
 
 
 class PasswordChangeRefused(Exception):
@@ -82,16 +86,34 @@ def _no_password() -> PasswordChangeRefused:
     )
 
 
-def _audit(session: Session, user: User, action: str, by: str, result: dict) -> int:
-    """One audit row per company of *user* (each enters that company's
-    chain), or one outside any chain when they have none; not committed."""
-    companies = sorted(
+def _companies(session: Session, user: User) -> list[int]:
+    return sorted(
         set(
             session.exec(
                 select(CompanyMember.company_id).where(CompanyMember.user_id == user.id)
             ).all()
         )
     )
+
+
+def _notify(session: Session, user: User, companies: list[int]) -> bool:
+    """One security notice to the person (``password_changed``), in their
+    first company: always in the app, by mail where the deployment has SMTP
+    (OWASP ASVS 4.0.3 V2.2.3). A person in no company has no notifications
+    to receive it. Not committed; whether one was written."""
+    if not companies:
+        return False
+    return bool(
+        notifications.notify(
+            session, companies[0], [user.id], NOTICE, subject_id=user.id
+        )
+    )
+
+
+def _audit(session: Session, user: User, action: str, by: str, result: dict) -> int:
+    """One audit row per company of *user* (each enters that company's
+    chain), or one outside any chain when they have none; not committed."""
+    companies = _companies(session, user)
     for company_id in companies or [None]:
         AgentService().audit_interaction(
             session=session,
@@ -116,6 +138,7 @@ def _apply(
         session.add(user)
         ended = sessions.revoke_users(session, [user.id], action, commit=False)
         rows = _audit(session, user, action, by, {"sessions_ended": ended, **extra})
+        _notify(session, user, _companies(session, user))
         session.commit()
     except Exception:
         session.rollback()

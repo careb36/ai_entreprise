@@ -4072,7 +4072,30 @@
     "anchorCount_one": "{{count}} ancla",
     "anchorCount_other": "{{count}} anclas",
     "export": "Recibo",
-    "exportNamed": "Descargar el recibo del ancla en la fila {{seq}}"
+    "exportNamed": "Descargar el recibo del ancla en la fila {{seq}}",
+    "authorities": {
+      "title": "Autoridades de sellado de tiempo y quórum",
+      "help": "Cada autoridad ancla cada cabeza con su propio sello RFC 3161, comprobado con el certificado fijado aquí. La autoridad de arriba es la primera; añada hasta cinco en total.",
+      "primary": "primera autoridad",
+      "none": "Todavía no hay ninguna autoridad de sellado de tiempo.",
+      "url": "URL de otra autoridad",
+      "cert": "Su certificado (PEM)",
+      "add": "Añadir autoridad",
+      "quorum": "Quórum",
+      "quorumHelp": "Cuántas autoridades distintas (un certificado de sellado de tiempo, una clave del cliente) deben verificar una cabeza para que cuente como verificada. No más que las autoridades activas.",
+      "saveQuorum": "Guardar el quórum"
+    },
+    "checkpoints": {
+      "title": "Puntos de control de la cadena",
+      "help": "Un punto de control es donde empieza la cadena viva una vez archivadas las filas hasta él (vea el manual de operaciones). Se toma de un ancla que verificó una clave que La Fabrique no tiene, y esa ancla se vuelve a comprobar en cada lectura.",
+      "none": "Ningún punto de control: todas las filas de la cadena siguen vivas.",
+      "createdAt": "Creado el",
+      "unverified": "su ancla ya no se verifica",
+      "from": "Crear un punto de control desde un ancla verificada",
+      "choose": "Elija un ancla",
+      "option": "{{kind}} en la fila {{seq}}",
+      "make": "Crear punto de control"
+    }
   },
   "auditTrail": {
     "title": "Registro de auditoría",
@@ -5299,6 +5322,7 @@
       "standards_flagged": "Los números señalaron los estándares de la empresa en vigor; una reversión espera a un Owner",
       "standards_proposed": "Un borrador de estándares de la empresa espera a un Owner",
       "audit_anchors_uncovered": "Los anclajes de la cadena de auditoría ya no la cubren",
+      "password_changed": "Se cambió tu contraseña",
       "other": "Una notificación"
     },
     "security": "Aviso de seguridad",
