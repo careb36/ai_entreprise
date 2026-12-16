@@ -45,8 +45,15 @@ export const ROLE_DISPLAY: Record<string, { label: string; initials: string; col
 
 // ── Quick Launch ──────────────────────────────────────────────────────────────
 
-export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) {
+/**
+ * `headingLevel` places the form's heading in the page's outline (WCAG 2.2 SC
+ * 1.3.1, issue #867): an `h2` straight under a page's `h1` (Sprints), an `h3`
+ * among the sprint Overview's panels; the plan preview's heading is one below.
+ */
+export function QuickLaunch({ onSuccess, headingLevel = 3 }: { onSuccess: (id: number) => void; headingLevel?: 2 | 3 }) {
   const { t } = useTranslation()
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  const PreviewHeading = headingLevel === 2 ? 'h3' : 'h4'
   // "Plan again" on a board planned without the model brings its objective here, whole.
   const handedObjective = (useLocation().state as { objective?: string } | null)?.objective
   const [goal, setGoal] = useState(handedObjective ?? '')
@@ -248,8 +255,8 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
   return (
     <div className="rounded-xl border border-surface-700 bg-surface-900 p-4">
       <div className="flex items-center gap-2 mb-3">
-        <Sparkles size={14} className="text-accent" />
-        <h3 className="text-base font-semibold text-fg">{t('dashboard.launchSprint', { defaultValue: 'Launch Sprint' })}</h3>
+        <Sparkles size={14} aria-hidden="true" className="text-accent" />
+        <Heading className="text-base font-semibold text-fg">{t('dashboard.launchSprint', { defaultValue: 'Launch Sprint' })}</Heading>
       </div>
 
       {approvedSpecifications.length > 0 && (
@@ -363,7 +370,7 @@ export function QuickLaunch({ onSuccess }: { onSuccess: (id: number) => void }) 
                   ? t('dashboard.autonomousPreview', { defaultValue: 'Autonomous Plan Preview' })
                   : t('dashboard.planPreview', { defaultValue: 'Plan Preview' })}
               </p>
-              <h4 className="text-base font-semibold text-fg mt-1">{plannedSprint.sprint_name}</h4>
+              <PreviewHeading className="text-base font-semibold text-fg mt-1">{plannedSprint.sprint_name}</PreviewHeading>
             </div>
             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-semibold ${SCOPE_META[plannedSprint.scope_size].bg} ${SCOPE_META[plannedSprint.scope_size].color}`}>
               <Layers size={10} />

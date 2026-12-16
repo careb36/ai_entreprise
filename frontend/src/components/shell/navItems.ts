@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Anchor, BarChart3, Bell, BookOpen, Bot, ClipboardCheck, Code2, Database, FileText, Fingerprint, Flag,
   Gauge, KeyRound, LayoutDashboard, Library, LifeBuoy, ListChecks, Mail, PieChart, Plus, Repeat, ScrollText,
-  ShieldCheck, UserRound, Users, UsersRound, Wrench, ArrowLeftRight,
+  ShieldCheck, UserRound, Users, UsersRound, Workflow, Wrench, ArrowLeftRight,
 } from 'lucide-react'
 import { useAuthStore } from '../../store/useAuthStore'
 import { useCapabilities, useCurrentRole } from '../../hooks/useQueries'
@@ -70,6 +70,7 @@ export function useShellDestinations(): { groups: NavGroup[]; personal: NavItem[
       { to: '/company/documentation', label: nav('documentation', 'Documentation'), icon: BookOpen },
       { to: '/company/wiki', label: nav('wiki', 'Wiki'), icon: Library },
       { to: '/company/procedures', label: nav('procedures', 'Procedures'), icon: ListChecks },
+      { to: '/company/workflows', label: nav('workflows', 'Workflows'), icon: Workflow },
       { to: '/company/routines', label: nav('routines', 'Routines'), icon: Repeat },
     ] },
     { id: 'insight', label: t('nav.group.insight'), items: [

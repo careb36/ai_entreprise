@@ -4,8 +4,9 @@ slice 1; issue #829).
 ``task_workflow`` (``GET /v1/tasks/{id}/workflow``, Viewer) answers which
 definition applies to a task and where the task stands in it:
 
-- **Resolution.** No workflow can be configured yet (no table: slice 2), so
-  a ``todo`` task resolves to the built-in for its kind, else the built-in
+- **Resolution.** A company may store and activate definitions
+  (``workflow_definitions``, slice 2), but no binding is read yet (slice 5),
+  so a ``todo`` task resolves to the built-in for its kind, else the built-in
   default (``contracts/workflows.builtin_for``), with the deployment's
   delivery tests deciding whether ``run_tests`` is in it. The answer carries
   the definition, its sha256 computed here and the validator's reading.

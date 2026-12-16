@@ -186,7 +186,7 @@ export default function Sprints() {
       )}
 
       <section id="plan-sprint" aria-label={t('sprints.planSprint', { defaultValue: 'Plan a sprint' })} className="scroll-mt-20">
-        <QuickLaunch onSuccess={id => setActiveSprint(id)} />
+        <QuickLaunch headingLevel={2} onSuccess={id => setActiveSprint(id)} />
       </section>
     </div>
   )

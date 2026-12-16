@@ -1,13 +1,16 @@
 # Workflows per board column: a design
 
-> **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08 (issue #829).**
-> The owner's decisions are in [§9](#9-decisions) and applied throughout.
-> Code ships in slices (§7). Built: the built-in defaults as data, the closed
-> list of step types, the validator, the terminal guard as a function and a
-> read-only projection with the task page's Workflow panel
-> ([§7.1](#71-what-slice-1-built)). Remaining: slices 2 to 9. No definition
-> can be stored, activated or bound yet, and the worker does not read
-> workflows: how work is done has not changed.
+> **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slice 2 built,
+> 2026-12-16 (issue #829).** The owner's decisions are in
+> [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
+> Built: the built-in defaults as data, the closed list of step types, the
+> validator, the terminal guard as a function and a read-only projection
+> with the task page's Workflow panel ([§7.1](#71-what-slice-1-built));
+> stored, versioned definitions per company, `POST .../validate`, an
+> Owner-only activation and the Company → Workflows page
+> ([§7.2](#72-what-slice-2-built)). Remaining: slices 3 to 9. No definition
+> can be bound yet, and the worker does not read workflows: how work is done
+> has not changed.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -350,6 +353,59 @@ with slice 8), the Company → Workflows page and `POST .../validate` (slice
 2), `change_workflow` in `ALWAYS_ESCALATE` (slice 2, with activation), and
 `history_check.py`'s rules for `closed_on_evidence` (with the engine, slice
 3).
+
+### 7.2 What slice 2 built
+
+Issue #829. Definitions are stored and an Owner activates them; nothing
+binds them and the worker is untouched.
+
+- **The table** (`models/workflow.py`, migration
+  `0072_workflow_definitions`): `workflow_definitions`, one row per version
+  of a named workflow with its `company_id`, `lifecycle`, `status`
+  (`draft`, `active`, `retired`, `rejected`), the graph, its
+  `graph_sha256`, who drafted, activated and ended it, and `supersedes_id`.
+  `(company_id, name, version)` is unique, and a partial unique index keeps
+  one active version of a name per company. The proposer and the
+  measurement of §3.6 come with slice 6; `reverted` with it.
+- **The rules** (`services/loop/workflow_definitions.py`): the backend sets
+  `version` and computes the sha256 over the definition as the validator
+  keeps it (`run_tests` added back while delivery tests run), never reading
+  either from the request. A version is never edited: a first version takes
+  a name no version has, `revise` opens the next. A draft may hold refusals
+  and is stored so it can be fixed, never activated: activation is a 409
+  while the validator refuses anything (`workflow_invalid`, with the
+  refusals) or the stored graph no longer matches its sha256
+  (`digest_mismatch`). Activating retires the active version of the same
+  name in the same transaction, through conditional updates. Names under
+  `fabrique.` are the built-ins'. Every change is audited (`workflow_drafted`,
+  `workflow_activated` with the version it replaced, `workflow_deactivated`,
+  `workflow_rejected`).
+- **The routes** (`routers/workflows.py`, §5): `GET` and `POST
+  /v1/companies/{id}/workflows` (Viewer reads; a Manager drafts),
+  `GET /v1/workflows/{id}` (Viewer), `POST /v1/workflows/{id}/validate` and
+  `/revise` (Manager), `/activate`, `/deactivate` and `/reject` (a
+  signed-in Owner; an API token is refused like a Manager).
+  `change_workflow` joins `ALWAYS_ESCALATE`, so no Manager policy hands it
+  to the agent (I4, §9 decision 2).
+- **The page** (`pages/Workflows.tsx`, Company → Workflows,
+  `/company/workflows`): the versions with their status, the validator's
+  reading and sha256, the built-ins to start from, a JSON editor that saves
+  drafts and revisions, Validate for a Manager, and Activate, Deactivate and
+  Reject for an Owner only. It says that no binding is read yet. Every
+  reading is the server's.
+
+Decisions made while building it: activation is the Owner's alone, as §9
+decision 2 says, without the four-eyes rule of company standards: the design
+places it beside `delete_sprint`, and the audit trail records each change
+(ISO/IEC 27001:2022 A.8.32 change management); a refused draft is stored
+rather than turned away, so the editor can show and fix it, and the 409 on
+activation is the gate (OWASP ASVS 4.0.3 V1.4, fail closed); a retired
+version may be activated again by hand, the manual form of §3.6's revert;
+`deactivate` and `reject` are Owner-only too, since a deactivation changes
+what will run once bindings are read. Not in slice 2: `board_columns` and
+`workflow_bindings` (slices 4 and 5), the editor's `after` pickers (§6; a
+JSON editor until the engine runs definitions), the numbers per definition
+(slice 6), and a ScrumMaster's proposals (slice 6).
 
 ## 8. Risks, and what is not taken from Flow
 
