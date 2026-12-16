@@ -464,6 +464,7 @@ component is named.
 | `/company/owner-actions` | `OwnerActions` (with `pages/ownerActions/`): the Owner's catalogue of actions, the confirmation dialog with cost and effect (`ConfirmDialog`, which sends back the preview's digest), a run's live status, cancel, and the ids it recorded with a copy button (`RunPanel`). `land_branch`, `push_main` and `close_issue` use `RepoActionCard` (a branch or an issue picked from the backend's options, never typed) and `RepoConfirmDialog` (the commits, diffstat and protected paths, the password of a protected land, the PUBLIC warning of a push, the editable comment that is previewed again before Confirm, and the blockers that keep Confirm disabled); [design](../design/owner-actions.md) |
 | `/company/audit-trail`, `/company/audit-anchors` | `AuditTrail`, `AuditAnchors` |
 | `/company/procedures`, `/company/wiki`, `/company/documentation` | `Procedures`, `Wiki`, `Documentation` |
+| `/company/workflows` | `Workflows` (with `pages/workflows/`; issue #829, [`WORKFLOWS.md`](../WORKFLOWS.md) slice 2): the company's stored versions with the server's status, validation and sha256, the built-ins to start from, a JSON editor for drafts and revisions, Validate for a Manager and Activate, Deactivate and Reject for an Owner only; it says no binding is read yet |
 | `/company/specifications[/:id]` | `Specifications`, `SpecificationDetail` |
 | `/company/specifications/:specId/architecture[s/:id]` | `ArchitectureDetail` |
 | `/company/findings[/:id]` | `CompanyFindings`, `CompanyFindingDetail` |

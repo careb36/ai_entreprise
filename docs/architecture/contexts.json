@@ -1886,6 +1886,9 @@
       "test_workflow_pinning.py": [
         "repo"
       ],
+      "test_workflow_store.py": [
+        "management"
+      ],
       "test_workflow_view.py": [
         "loop"
       ],

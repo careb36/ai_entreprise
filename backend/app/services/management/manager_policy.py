@@ -119,6 +119,9 @@ RULE_DECISIONS = {
 # ``change_standards``: activating, deactivating or reverting a company's
 # standards set (``services/platform/company_standards_setting.py``, issue
 # #700) is a signed-in Owner's, never the agent's, at any autonomy level.
+# ``change_workflow``: activating or deactivating a company's workflow, or
+# binding one (``services/loop/workflow_definitions.py``, issue #829,
+# docs/WORKFLOWS.md §9 decision 2 and I4) is a signed-in Owner's.
 ALWAYS_ESCALATE = frozenset(
     {
         "cancel_sprint",
@@ -128,6 +131,7 @@ ALWAYS_ESCALATE = frozenset(
         "change_protected_paths",
         "merge_self_change",
         "change_standards",
+        "change_workflow",
     }
 )
 LOW_TIERS = ("low", "medium")

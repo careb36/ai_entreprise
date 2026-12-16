@@ -435,6 +435,9 @@
     "GET /v1/companies/{company_id}/wiki/{slug}/versions": {
       "access": "Viewer"
     },
+    "GET /v1/companies/{company_id}/workflows": {
+      "access": "Viewer"
+    },
     "GET /v1/documentation/exports": {
       "access": "authenticated",
       "why": "Which export formats the deployment can render; no company's data."
@@ -628,6 +631,9 @@
       "access": "Viewer"
     },
     "GET /v1/views/{view_id}/preferences": {
+      "access": "Viewer"
+    },
+    "GET /v1/workflows/{workflow_id}": {
       "access": "Viewer"
     },
     "GET /v1/workspace/browse": {
@@ -950,6 +956,29 @@
     "POST /v1/companies/{company_id}/wiki-lint": {
       "access": "Manager"
     },
+    "POST /v1/companies/{company_id}/workflows": {
+      "access": "Manager",
+      "body": {
+        "definition": {
+          "name": "acme.flow",
+          "lifecycle": "work",
+          "steps": [
+            {
+              "key": "produce",
+              "type": "produce",
+              "after": []
+            },
+            {
+              "key": "verify",
+              "type": "verify",
+              "after": [
+                "produce"
+              ]
+            }
+          ]
+        }
+      }
+    },
     "POST /v1/company/invite": {
       "access": "Manager",
       "body": {
@@ -1183,6 +1212,41 @@
       "access": "Manager"
     },
     "POST /v1/wiki_versions/{version_id}/reject": {
+      "access": "Manager"
+    },
+    "POST /v1/workflows/{workflow_id}/activate": {
+      "access": "Owner"
+    },
+    "POST /v1/workflows/{workflow_id}/deactivate": {
+      "access": "Owner"
+    },
+    "POST /v1/workflows/{workflow_id}/reject": {
+      "access": "Owner"
+    },
+    "POST /v1/workflows/{workflow_id}/revise": {
+      "access": "Manager",
+      "body": {
+        "definition": {
+          "name": "authz.flow",
+          "lifecycle": "work",
+          "steps": [
+            {
+              "key": "produce",
+              "type": "produce",
+              "after": []
+            },
+            {
+              "key": "verify",
+              "type": "verify",
+              "after": [
+                "produce"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "POST /v1/workflows/{workflow_id}/validate": {
       "access": "Manager"
     },
     "POST /v1/workspace/git_check": {

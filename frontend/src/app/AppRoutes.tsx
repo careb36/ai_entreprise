@@ -44,6 +44,7 @@ import GitHubIntegration from '../pages/GitHubIntegration'
 import HelpDesk from '../pages/HelpDesk'
 import Lineage from '../pages/Lineage'
 import Procedures from '../pages/Procedures'
+import Workflows from '../pages/Workflows'
 import Documentation from '../pages/Documentation'
 import Wiki from '../pages/Wiki'
 import Settings from '../pages/Settings'
@@ -147,6 +148,7 @@ export function AppRoutes() {
         <Route path="/company/audit-anchors" element={<AuditAnchors />} />
         <Route path="/company/audit-trail" element={<AuditTrail />} />
         <Route path="/company/procedures" element={<Procedures />} />
+        <Route path="/company/workflows" element={<Workflows />} />
         <Route path="/company/findings" element={<CompanyFindings />} />
         <Route path="/company/findings/:id" element={<CompanyFindingDetail />} />
         <Route path="/bench" element={<Bench />} />

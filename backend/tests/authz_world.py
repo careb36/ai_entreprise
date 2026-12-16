@@ -52,6 +52,8 @@ from models.rsi_cycle import RsiCycle
 from models.run_secret import RunSecret
 from models.specification import Specification
 from models.wiki import WikiPage, WikiPageVersion
+from models.workflow import WorkflowDefinition
+from services.contracts.workflows import definition_sha256
 
 ROLES = ("Viewer", "Manager", "Owner")
 
@@ -294,6 +296,29 @@ def build_world(session) -> World:
             base_url="https://llm.example.com/v1",
         ),
     )
+    graph = {
+        "name": "authz.flow",
+        "version": 1,
+        "lifecycle": "work",
+        "steps": [
+            {"key": "produce", "type": "produce", "after": []},
+            {"key": "verify", "type": "verify", "after": ["produce"]},
+        ],
+    }
+    # The shared test engine has no such table until a test creates it.
+    WorkflowDefinition.__table__.create(session.get_bind(), checkfirst=True)
+    workflow = _add(
+        session,
+        WorkflowDefinition(
+            company_id=cid,
+            name="authz.flow",
+            version=1,
+            lifecycle="work",
+            graph=graph,
+            graph_sha256=definition_sha256(graph),
+            created_by="authz@example.com",
+        ),
+    )
     pack = _add(
         session,
         DocumentationPack(
@@ -354,6 +379,7 @@ def build_world(session) -> World:
         "version": arch.version,
         "server_id": server.id,
         "provider_id": provider.id,
+        "workflow_id": workflow.id,
         "user_id": bystander.id,
         "index": 0,
         "provider": "slack",

@@ -88,6 +88,7 @@ from .task_relation import TaskRelation
 from .team import Team, TeamHistoryStart, TeamMember, TeamMembershipPeriod
 from .webhook import CompanyWebhook
 from .wiki import WikiLink, WikiPage, WikiPageVersion, WikiSettings
+from .workflow import WorkflowDefinition
 
 __all__ = [
     "AccessReview",
@@ -185,5 +186,6 @@ __all__ = [
     "WikiPage",
     "WikiPageVersion",
     "WikiSettings",
+    "WorkflowDefinition",
     "WstgReview",
 ]

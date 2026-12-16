@@ -1,5 +1,5 @@
 /**
- * A task's workflow, read-only (`GET /v1/tasks/{id}/workflow`, Viewer;
+ * Workflows (docs/WORKFLOWS.md, issue #829). A task's workflow, read-only (`GET /v1/tasks/{id}/workflow`, Viewer;
  * docs/WORKFLOWS.md, slice 1, issue #829): the definition that applies (with
  * nothing configured, the built-in for the task's kind or the default, which
  * equal today's loop), its sha256 as the backend computed it, the budgets the
@@ -10,8 +10,8 @@
  * Every state, verdict and reason here is the server's; the browser never
  * computes one (docs/contexts/frontend.md, "Every verdict is the server's").
  */
-import { useQuery } from '@tanstack/react-query'
-import { api } from './api'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError, api } from './api'
 
 export type StepState =
   | 'pending'
@@ -100,8 +100,164 @@ export interface TaskWorkflow {
   guard: WorkflowGuard
 }
 
+/** One stored version of a company's workflow (docs/WORKFLOWS.md §5, slice 2). */
+export type WorkflowStatus = 'draft' | 'active' | 'retired' | 'rejected'
+
+export interface WorkflowValidation {
+  valid: boolean
+  refusals: Refusal[]
+  notes: { note: string; detail: string }[]
+  delivery_tests: boolean
+  /** Stored when the version was drafted; computed by the backend, never sent by the browser. */
+  graph_sha256: string
+  computed_sha256: string
+  /** The stored graph still matches its sha256. */
+  intact: boolean
+  can_activate: boolean
+}
+
+export interface WorkflowGraphStep {
+  key: string
+  type: string
+  after?: string[]
+  config?: Record<string, unknown>
+}
+
+export interface WorkflowGraph {
+  name: string
+  version: number
+  lifecycle: string
+  applies_to?: { kind: string | null }
+  steps: WorkflowGraphStep[]
+  limits?: Record<string, unknown>
+}
+
+export interface WorkflowVersion {
+  id: number
+  company_id: number
+  name: string
+  version: number
+  lifecycle: string
+  status: WorkflowStatus
+  graph_sha256: string
+  supersedes_id: number | null
+  created_by: string
+  created_at: string | null
+  activated_by: string | null
+  activated_at: string | null
+  deactivated_by: string | null
+  deactivated_at: string | null
+  valid: boolean
+  can_activate: boolean
+  graph?: WorkflowGraph
+  validation?: WorkflowValidation
+}
+
+export interface BuiltinWorkflow {
+  name: string
+  version: number
+  lifecycle: string
+  kind: string | null
+  graph: WorkflowGraph
+  graph_sha256: string
+}
+
+export interface StepTypeInfo {
+  type: string
+  actor: string
+  lifecycles: string[]
+  produces: ProducedItem[]
+  consumes: ProducedItem[]
+  may_decide: string
+  locked: boolean
+}
+
+export interface CompanyWorkflows {
+  company_id: number
+  versions: WorkflowVersion[]
+  builtins: BuiltinWorkflow[]
+  step_types: StepTypeInfo[]
+  delivery_tests: boolean
+  /** False until bindings are read (slice 5): an active version runs no task yet. */
+  bindings_read: boolean
+}
+
+/** A refusal's body (`detail`): the reason, its words, and the validator's refusals on a 409. */
+export interface WorkflowRefusal {
+  reason: string
+  detail: string
+  refusals?: Refusal[]
+}
+
+/** The refusal the backend sent, or null for any other failure. */
+export function workflowRefusal(error: unknown): WorkflowRefusal | null {
+  if (!(error instanceof ApiError)) return null
+  const data = error.data as Partial<WorkflowRefusal> | undefined
+  return data && typeof data.reason === 'string' ? { reason: data.reason, detail: String(data.detail ?? ''), refusals: data.refusals } : null
+}
+
 export const workflowApi = {
   task: (taskId: number) => api.get<TaskWorkflow>(`/v1/tasks/${taskId}/workflow`),
+  company: (companyId: number) => api.get<CompanyWorkflows>(`/v1/companies/${companyId}/workflows`),
+  version: (id: number) => api.get<WorkflowVersion>(`/v1/workflows/${id}`),
+  draft: (companyId: number, definition: unknown) =>
+    api.post<WorkflowVersion>(`/v1/companies/${companyId}/workflows`, { definition }),
+  revise: (id: number, definition: unknown) => api.post<WorkflowVersion>(`/v1/workflows/${id}/revise`, { definition }),
+  validate: (id: number) => api.post<WorkflowValidation & { id: number; status: WorkflowStatus }>(`/v1/workflows/${id}/validate`),
+  activate: (id: number) => api.post<WorkflowVersion>(`/v1/workflows/${id}/activate`),
+  deactivate: (id: number) => api.post<WorkflowVersion>(`/v1/workflows/${id}/deactivate`),
+  reject: (id: number) => api.post<WorkflowVersion>(`/v1/workflows/${id}/reject`),
+}
+
+const companyKey = (companyId: number | null) => ['company-workflows', companyId] as const
+const versionKey = (id: number | null) => ['workflow-version', id] as const
+
+/** The company's versions, the built-ins and the closed list of step types: any member reads them. */
+export function useCompanyWorkflows(companyId: number | null) {
+  return useQuery({
+    queryKey: companyKey(companyId),
+    queryFn: () => workflowApi.company(companyId as number),
+    enabled: companyId !== null,
+  })
+}
+
+/** One version with its graph and the validator's reading, read when a person opens it. */
+export function useWorkflowVersion(id: number | null) {
+  return useQuery({
+    queryKey: versionKey(id),
+    queryFn: () => workflowApi.version(id as number),
+    enabled: id !== null,
+  })
+}
+
+export type WorkflowAction =
+  | { kind: 'draft'; definition: unknown }
+  | { kind: 'revise'; id: number; definition: unknown }
+  | { kind: 'activate' | 'deactivate' | 'reject'; id: number }
+
+/** Every change: the backend decides who may (a Manager drafts, a signed-in Owner decides) and audits it. */
+export function useWorkflowAction(companyId: number | null) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (action: WorkflowAction): Promise<WorkflowVersion> => {
+      switch (action.kind) {
+        case 'draft': return workflowApi.draft(companyId as number, action.definition)
+        case 'revise': return workflowApi.revise(action.id, action.definition)
+        case 'activate': return workflowApi.activate(action.id)
+        case 'deactivate': return workflowApi.deactivate(action.id)
+        case 'reject': return workflowApi.reject(action.id)
+      }
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: companyKey(companyId) })
+      void client.invalidateQueries({ queryKey: ['workflow-version'] })
+    },
+  })
+}
+
+/** The validator on a stored version today; writes nothing. */
+export function useValidateWorkflow() {
+  return useMutation({ mutationFn: (id: number) => workflowApi.validate(id) })
 }
 
 /** Read when wanted: the guard reads the review stage's hold check on each call. */
