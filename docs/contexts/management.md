@@ -24,7 +24,8 @@ a person decides.
 - `ALWAYS_ESCALATE` is what no policy unlocks: cancel or delete a sprint,
   change autonomy, spend above budget, change the protected paths
   (`change_protected_paths`), merge a kept self-improvement change
-  (`merge_self_change`). A policy naming one is refused (422).
+  (`merge_self_change`), change a company's standards (`change_standards`)
+  or activate, deactivate or bind a workflow (`change_workflow`). A policy naming one is refused (422).
 - A rule's check reads only observed facts; an unknown fact never lets it hold.
   The agent acts only when a rule holds *and* the suggestion is that rule's
   decision, never over budget, after an override on the item, or under a

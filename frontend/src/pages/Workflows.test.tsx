@@ -1,0 +1,143 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Workflows from './Workflows'
+import { queryClient } from '../lib/queryClient'
+import { useAppStore } from '../store/useAppStore'
+import { useAuthStore } from '../store/useAuthStore'
+import type { CompanyWorkflows, WorkflowVersion } from '../services/workflows'
+
+function response(status: number, body: unknown = {}) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
+}
+
+const GRAPH = {
+  name: 'acme.lean', version: 1, lifecycle: 'work',
+  steps: [{ key: 'produce', type: 'produce', after: [] }, { key: 'verify', type: 'verify', after: ['produce'] }],
+}
+const SHA = 'ab12cd34ef56aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+
+function version(extra: Partial<WorkflowVersion> = {}): WorkflowVersion {
+  return {
+    id: 7, company_id: 4, name: 'acme.lean', version: 1, lifecycle: 'work', status: 'draft', graph_sha256: SHA,
+    supersedes_id: null, created_by: 'ana@acme.test', created_at: null, activated_by: null, activated_at: null,
+    deactivated_by: null, deactivated_at: null, valid: true, can_activate: true, ...extra,
+  }
+}
+
+function listing(versions: WorkflowVersion[]): CompanyWorkflows {
+  return {
+    company_id: 4, versions, delivery_tests: true, bindings_read: false, step_types: [],
+    builtins: [{ name: 'fabrique.default', version: 1, lifecycle: 'work', kind: null, graph: { ...GRAPH, name: 'fabrique.default' }, graph_sha256: SHA }],
+  }
+}
+
+function stubApi(versions: WorkflowVersion[], overrides: Record<string, () => Response> = {}) {
+  const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
+    const { pathname } = new URL(url)
+    const key = `${init.method ?? 'GET'} ${pathname}`
+    if (overrides[key]) return overrides[key]()
+    if (key === 'GET /v1/companies/4/workflows') return response(200, listing(versions))
+    if (key === 'GET /v1/workflows/7') {
+      return response(200, { ...versions[0], graph: GRAPH, validation: {
+        valid: true, refusals: [], notes: [], delivery_tests: true, graph_sha256: SHA, computed_sha256: SHA, intact: true, can_activate: true,
+      } })
+    }
+    if (key === 'GET /v1/auth/csrf') return response(200, { csrf_token: 'x' })
+    return response(404)
+  })
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+function renderAs(role: 'Owner' | 'Manager' | 'Viewer') {
+  useAuthStore.setState({ expiresAt: Date.now() + 60_000, memberships: [{ company_id: 4, human_role: role }] })
+  return render(<QueryClientProvider client={queryClient}><Workflows /></QueryClientProvider>)
+}
+
+describe('Workflows', () => {
+  beforeEach(() => {
+    queryClient.clear()
+    useAppStore.setState({ companyId: 4 })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    useAuthStore.getState().logout()
+    queryClient.clear()
+  })
+
+  it('lists the versions and the built-ins, and says nothing is bound yet', async () => {
+    stubApi([version()])
+    renderAs('Viewer')
+
+    const versions = await screen.findByRole('region', { name: /Company versions/ })
+    expect(within(versions).getByText('acme.lean')).toBeInTheDocument()
+    expect(within(versions).getByText('Draft')).toBeInTheDocument()
+    expect(within(versions).getByText('Valid')).toBeInTheDocument()
+    expect(within(versions).getByText('sha256 ab12cd34ef56…')).toBeInTheDocument()
+    expect(screen.getByText(/every task still follows the built-in loop/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Built-in workflows' })).toHaveTextContent('fabrique.default')
+    // A Viewer reads: nothing to draft, validate or activate.
+    expect(screen.queryByRole('button', { name: 'New workflow' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Validate' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
+  })
+
+  it('lets a Manager validate but leaves activation to an Owner', async () => {
+    const fetch = stubApi([version()], {
+      'POST /v1/workflows/7/validate': () => response(200, {
+        id: 7, status: 'draft', valid: false, refusals: [{ reason: 'required_missing', step: null, detail: 'verify is required' }],
+        notes: [], delivery_tests: true, graph_sha256: SHA, computed_sha256: SHA, intact: true, can_activate: false,
+      }),
+    })
+    renderAs('Manager')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Validate' }))
+    expect(await screen.findByText('required_missing')).toBeInTheDocument()
+    expect(screen.getByText('verify is required')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
+    expect(screen.getByText('Only an Owner can activate this version.')).toBeInTheDocument()
+    expect(fetch.mock.calls.some(([url, init]) => String(url).endsWith('/v1/workflows/7/validate') && init?.method === 'POST')).toBe(true)
+  })
+
+  it('shows the validator refusals the server sends back when an Owner activates', async () => {
+    stubApi([version()], {
+      'POST /v1/workflows/7/activate': () => response(409, { detail: {
+        reason: 'workflow_invalid', detail: 'the validator refuses this version',
+        refusals: [{ reason: 'before_verify', step: 'qa', detail: 'only run_tests may sit between produce and verify' }],
+      } }),
+    })
+    renderAs('Owner')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Activate' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The validator refuses this version, so it cannot be activated.')
+    expect(alert).toHaveTextContent('before_verify')
+  })
+
+  it('opens a version with its steps and the locked guard, and drafts from JSON', async () => {
+    const fetch = stubApi([version({ status: 'active', can_activate: false })], {
+      'POST /v1/companies/4/workflows': () => response(201, version({ id: 8, name: 'acme.next' })),
+    })
+    renderAs('Manager')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'acme.lean' }))
+    const steps = await screen.findByRole('list', { name: /Steps of this definition/ })
+    expect(steps).toHaveTextContent('Terminal guard')
+    expect(steps).toHaveTextContent('after produce')
+    expect(within(steps).getAllByText('Required')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: 'New workflow' }))
+    const editor = screen.getByLabelText(/Definition \(JSON\)/)
+    fireEvent.change(editor, { target: { value: '{ not json' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
+    expect(await screen.findByText('This is not valid JSON.')).toBeInTheDocument()
+
+    fireEvent.change(editor, { target: { value: JSON.stringify({ name: 'acme.next', lifecycle: 'work', steps: [] }) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
+    await waitFor(() => expect(screen.queryByLabelText(/Definition \(JSON\)/)).not.toBeInTheDocument())
+    const post = fetch.mock.calls.find(([url, init]) => String(url).endsWith('/v1/companies/4/workflows') && init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ definition: { name: 'acme.next', lifecycle: 'work', steps: [] } })
+  })
+})

@@ -73,7 +73,7 @@ def daemon():
 
 
 def test_the_strict_rules_are_opt_in_and_the_confirmation_set_stays():
-    assert sorted(manager_policy.ALWAYS_ESCALATE) == sorted(
+    assert sorted(manager_policy.ALWAYS_ESCALATE - {"change_workflow"}) == sorted(
         ["cancel_sprint", "delete_sprint", "change_autonomy", "spend_above_budget"]
         + ["change_protected_paths", "merge_self_change", "change_standards"]
     )

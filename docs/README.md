@@ -11,7 +11,7 @@ start. Coding agents start from [`CLAUDE.md`](../CLAUDE.md).
 - [`SPRINT_LOOP.md`](SPRINT_LOOP.md): the task worker's steps, from the start of a sprint to its close.
 - [`STANDARDS.md`](STANDARDS.md): the quality standards every project is held to.
 - [`API.md`](API.md): every HTTP route.
-- [`WORKFLOWS.md`](WORKFLOWS.md): workflows per column, task kind or sprint close (design; slice 1 built: the built-in defaults, the validator and a read-only Workflow panel).
+- [`WORKFLOWS.md`](WORKFLOWS.md): workflows per column, task kind or sprint close (design; slices 1 and 2 built: the built-in defaults, the validator, a read-only Workflow panel, stored versioned definitions with Owner-only activation and the Workflows page).
 - [`design/`](design/): designs in progress, such as [`rsi-loop.md`](design/rsi-loop.md) and [`agent-toolsets.md`](design/agent-toolsets.md) (the tools each role should have) and [`merge-conflict-resolution.md`](design/merge-conflict-resolution.md) (#781) and [`scim.md`](design/scim.md) (SCIM 2.0 deprovisioning, #717) and [`code-graph-context.md`](design/code-graph-context.md) (a task's context from the code graph, #438) and [`code-graph-edges.md`](design/code-graph-edges.md) (the code graph's edges from records, #438) and [`sso-group-sync.md`](design/sso-group-sync.md) (the Graph and Google Directory group sync, #716).
 - [`archive/`](archive/README.md): design records of built features, cited by code and tests.
 

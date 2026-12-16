@@ -1,0 +1,393 @@
+"""A company's stored workflow definitions: drafts, versions and who puts one
+in force (``docs/WORKFLOWS.md`` §4, §5 and §9 decision 2, slice 2; issue
+#829).
+
+- ``draft`` stores a definition a Manager wrote as a new version of its
+  name: the backend sets ``version`` (one more than the name's latest), keeps
+  the definition as the validator would keep it (``run_tests`` added back
+  while delivery tests run) and computes its sha256 over that, never reading
+  one from the request (POSITIONING.md, rule 6). A first version takes a
+  name no version has; ``revises`` opens the next version of a name. A draft
+  may hold refusals: it is stored so it can be read and fixed, never
+  activated. Names under ``fabrique.`` are the built-ins'. Audited
+  ``workflow_drafted``.
+- ``check`` is ``POST /v1/workflows/{id}/validate``: the validator on the
+  stored graph with today's delivery tests, and whether the stored sha256
+  still matches the graph. It writes nothing.
+- ``activate`` is a signed-in human Owner's (the router refuses an API token
+  and every other role; ``change_workflow`` is in
+  ``manager_policy.ALWAYS_ESCALATE``, so the Manager agent never does it, at
+  any autonomy level: §9 decision 2, I4). It is a 409 while the validator
+  refuses anything or the digest no longer matches. The version of the same
+  name it replaces is retired in the same transaction; at most one version
+  of a name is active (a partial unique index), and the move from the
+  expected status is a conditional update, so two activations at once
+  cannot both win. A retired version may be activated again by hand.
+  ``deactivate`` retires the active version; ``reject`` closes a draft.
+  Each is audited with the account, the version and its sha256, in the
+  transaction of the change.
+
+Nothing here runs a task: until bindings (slice 5) and the engine (slice 3)
+the worker runs today's loop and a task resolves to the built-ins
+(``workflow_view``). An active version is recorded, not read.
+
+Taken from Aixle Flow (Apache 2.0), read as data only: versioned
+definitions, a new version instead of an edit, and the digest computed by
+the server and pinned to the version.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any
+
+from config import settings
+from models import WorkflowDefinition
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, func, select
+
+from services.contracts import workflow_validation, workflows
+from services.platform.agent_service import AgentService
+
+DRAFT, ACTIVE, RETIRED, REJECTED = "draft", "active", "retired", "rejected"
+STATUSES = (DRAFT, ACTIVE, RETIRED, REJECTED)
+# The built-ins' names (``contracts/workflows.DEFAULT_NAME`` and the rest).
+RESERVED_PREFIX = "fabrique."
+# The canonical JSON of a definition, at most (20 steps fit many times over).
+MAX_BYTES = 64 * 1024
+TOKEN = "api-token:"
+
+
+class WorkflowRefused(ValueError):
+    def __init__(self, status: int, reason: str, detail: str, **extra: Any):
+        super().__init__(detail)
+        self.status = status
+        self.detail = {"reason": reason, "detail": detail, **extra}
+
+
+def _now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+def delivery_tests() -> bool:
+    """Whether the deployment runs delivery tests, as ``workflow_view`` reads it."""
+    return bool(settings.DELIVERY_TESTS_ENABLED)
+
+
+def _audit(session: Session, row: WorkflowDefinition, by: str, action: str, **result):
+    AgentService().audit_interaction(
+        session=session,
+        company_id=row.company_id,
+        interaction_id=f"company:{row.company_id}:workflows",
+        # An API token acts as ``api-token:<id>``; a person as ``human:<email>``.
+        agent_id=by if by.startswith(TOKEN) else f"human:{by}",
+        action=action,
+        details={"company_id": str(row.company_id), "workflow_id": row.id},
+        result={
+            "name": row.name,
+            "version": row.version,
+            "graph_sha256": row.graph_sha256,
+            **result,
+        },
+        decision_signature=None,
+        cost_tokens=0,
+        commit=False,
+    )
+
+
+def by_id(session: Session, workflow_id: int) -> WorkflowDefinition | None:
+    return session.get(WorkflowDefinition, workflow_id)
+
+
+def listing(session: Session, company_id: int) -> list[WorkflowDefinition]:
+    return list(
+        session.exec(
+            select(WorkflowDefinition)
+            .where(WorkflowDefinition.company_id == company_id)
+            .order_by(WorkflowDefinition.name, WorkflowDefinition.version.desc())
+        ).all()
+    )
+
+
+def active_of(
+    session: Session, company_id: int, name: str
+) -> WorkflowDefinition | None:
+    return session.exec(
+        select(WorkflowDefinition).where(
+            WorkflowDefinition.company_id == company_id,
+            WorkflowDefinition.name == name,
+            WorkflowDefinition.status == ACTIVE,
+        )
+    ).first()
+
+
+def builtins() -> list[dict[str, Any]]:
+    """The built-in definitions, which apply while nothing is bound: read-only."""
+    tests = delivery_tests()
+    out = []
+    for lifecycle, kind in (
+        (workflows.WORK, None),
+        (workflows.WORK, workflows.ACCEPTANCE_TESTS_KIND),
+        (workflows.SPRINT_CLOSE, None),
+    ):
+        graph = workflows.builtin_for(lifecycle, kind, delivery_tests=tests)
+        if graph is None:
+            continue
+        out.append(
+            {
+                "name": graph["name"],
+                "version": graph["version"],
+                "lifecycle": lifecycle,
+                "kind": kind,
+                "graph": graph,
+                "graph_sha256": workflows.definition_sha256(graph),
+            }
+        )
+    return out
+
+
+def _name_and_lifecycle(definition: Any) -> tuple[str, str]:
+    """What the row's columns need; the rest is the validator's to judge."""
+    if not isinstance(definition, dict):
+        raise WorkflowRefused(422, "not_an_object", "a definition is a JSON object")
+    if len(workflows.canonical_json(definition).encode("utf-8")) > MAX_BYTES:
+        raise WorkflowRefused(
+            413, "too_large", f"a definition is at most {MAX_BYTES} bytes"
+        )
+    name = definition.get("name")
+    if not isinstance(name, str) or not workflow_validation.NAME.match(name):
+        raise WorkflowRefused(
+            422, "name_invalid", "a lower-case name of 1 to 64 characters"
+        )
+    if name.startswith(RESERVED_PREFIX):
+        raise WorkflowRefused(
+            422, "name_reserved", f"names under {RESERVED_PREFIX} are the built-ins'"
+        )
+    lifecycle = definition.get("lifecycle")
+    if lifecycle not in workflows.LIFECYCLES:
+        raise WorkflowRefused(
+            422, "lifecycle_invalid", "one of " + ", ".join(workflows.LIFECYCLES)
+        )
+    return name, lifecycle
+
+
+def draft(
+    session: Session,
+    company_id: int,
+    definition: Any,
+    *,
+    by: str,
+    user_id: int | None,
+    revises: WorkflowDefinition | None = None,
+) -> WorkflowDefinition:
+    """Store *definition* as a draft: a first version, or the next of *revises*."""
+    name, lifecycle = _name_and_lifecycle(definition)
+    latest = session.exec(
+        select(func.max(WorkflowDefinition.version)).where(
+            WorkflowDefinition.company_id == company_id,
+            WorkflowDefinition.name == name,
+        )
+    ).one()
+    if revises is None and latest is not None:
+        raise WorkflowRefused(
+            409, "name_taken", f"{name} has versions: revise its latest instead"
+        )
+    if revises is not None and (name, lifecycle) != (revises.name, revises.lifecycle):
+        raise WorkflowRefused(
+            422, "revision_mismatch", "a revision keeps its name and its lifecycle"
+        )
+    graph = {**definition, "version": (latest or 0) + 1}
+    kept = workflow_validation.validate(graph, delivery_tests=delivery_tests())
+    graph = kept["definition"] or graph
+    row = WorkflowDefinition(
+        company_id=company_id,
+        name=name,
+        version=graph["version"],
+        lifecycle=lifecycle,
+        graph=graph,
+        graph_sha256=workflows.definition_sha256(graph),
+        supersedes_id=revises.id if revises is not None else None,
+        created_by=by,
+        created_by_user_id=user_id,
+    )
+    session.add(row)
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise WorkflowRefused(
+            409, "changed_concurrently", "another version was saved at once"
+        ) from exc
+    _audit(
+        session,
+        row,
+        by,
+        "workflow_drafted",
+        supersedes_id=row.supersedes_id,
+        valid=kept["valid"],
+        refusals=[r["reason"] for r in kept["refusals"]],
+    )
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def check(row: WorkflowDefinition) -> dict[str, Any]:
+    """The validator on the stored graph today, and whether its digest holds."""
+    graph = row.graph or {}
+    reading = workflow_validation.validate(graph, delivery_tests=delivery_tests())
+    computed = workflows.definition_sha256(graph)
+    intact = computed == row.graph_sha256
+    return {
+        "valid": reading["valid"],
+        "refusals": reading["refusals"],
+        "notes": reading["notes"],
+        "delivery_tests": delivery_tests(),
+        "graph_sha256": row.graph_sha256,
+        "computed_sha256": computed,
+        "intact": intact,
+        "can_activate": row.status in (DRAFT, RETIRED) and reading["valid"] and intact,
+    }
+
+
+def _move(
+    session: Session, row: WorkflowDefinition, expected: str, **values: Any
+) -> None:
+    """Move *row* from *expected*, or 409 when another request did first."""
+    moved = session.exec(
+        update(WorkflowDefinition)
+        .where(WorkflowDefinition.id == row.id, WorkflowDefinition.status == expected)
+        .values(**values)
+    )
+    if moved.rowcount != 1:
+        session.rollback()
+        raise WorkflowRefused(
+            409, "changed_concurrently", "the version changed while this was applied"
+        )
+
+
+def _require(row: WorkflowDefinition, *statuses: str, action: str) -> str:
+    if row.status not in statuses:
+        raise WorkflowRefused(
+            409, "wrong_status", f"a {row.status} version cannot be {action}"
+        )
+    return row.status
+
+
+def activate(
+    session: Session, row: WorkflowDefinition, *, by: str, user_id: int | None
+) -> WorkflowDefinition:
+    """Put *row* in force; the active version of its name is retired."""
+    expected = _require(row, DRAFT, RETIRED, action="activated")
+    reading = check(row)
+    if not reading["intact"]:
+        raise WorkflowRefused(
+            409,
+            "digest_mismatch",
+            "the stored graph no longer matches its sha256",
+            graph_sha256=reading["graph_sha256"],
+            computed_sha256=reading["computed_sha256"],
+        )
+    if not reading["valid"]:
+        raise WorkflowRefused(
+            409,
+            "workflow_invalid",
+            "the validator refuses this version",
+            refusals=reading["refusals"],
+        )
+    now = _now()
+    replaced = active_of(session, row.company_id, row.name)
+    if replaced is not None:
+        _move(
+            session,
+            replaced,
+            ACTIVE,
+            status=RETIRED,
+            deactivated_by=by,
+            deactivated_at=now,
+        )
+    _move(
+        session,
+        row,
+        expected,
+        status=ACTIVE,
+        activated_by=by,
+        activated_by_user_id=user_id,
+        activated_at=now,
+        deactivated_by=None,
+        deactivated_at=None,
+    )
+    _audit(
+        session,
+        row,
+        by,
+        "workflow_activated",
+        replaced_version=replaced.version if replaced else None,
+        replaced_sha256=replaced.graph_sha256 if replaced else None,
+        notes=[n["note"] for n in reading["notes"]],
+    )
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise WorkflowRefused(
+            409, "changed_concurrently", "another version was activated at once"
+        ) from exc
+    session.refresh(row)
+    return row
+
+
+def deactivate(
+    session: Session, row: WorkflowDefinition, *, by: str
+) -> WorkflowDefinition:
+    """Retire the active *row*: the built-in applies again where it applied."""
+    _require(row, ACTIVE, action="deactivated")
+    _move(
+        session, row, ACTIVE, status=RETIRED, deactivated_by=by, deactivated_at=_now()
+    )
+    _audit(session, row, by, "workflow_deactivated")
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def reject(session: Session, row: WorkflowDefinition, *, by: str) -> WorkflowDefinition:
+    """Close a draft without activating it."""
+    _require(row, DRAFT, action="rejected")
+    _move(
+        session, row, DRAFT, status=REJECTED, deactivated_by=by, deactivated_at=_now()
+    )
+    _audit(session, row, by, "workflow_rejected")
+    session.commit()
+    session.refresh(row)
+    return row
+
+
+def serialize(row: WorkflowDefinition, *, full: bool = True) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "id": row.id,
+        "company_id": row.company_id,
+        "name": row.name,
+        "version": row.version,
+        "lifecycle": row.lifecycle,
+        "status": row.status,
+        "graph_sha256": row.graph_sha256,
+        "supersedes_id": row.supersedes_id,
+        "created_by": row.created_by,
+        "created_at": _iso(row.created_at),
+        "activated_by": row.activated_by,
+        "activated_at": _iso(row.activated_at),
+        "deactivated_by": row.deactivated_by,
+        "deactivated_at": _iso(row.deactivated_at),
+    }
+    reading = check(row)
+    out["valid"], out["can_activate"] = reading["valid"], reading["can_activate"]
+    if full:
+        out["graph"] = row.graph
+        out["validation"] = reading
+    return out
