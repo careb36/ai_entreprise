@@ -71,7 +71,13 @@ a person decides.
   or publish, deliveries to undo) appear only when a rule names them.
 - `manager_policy.py`, `manager_rules.py`: the rules a Manager may enable and
   one check per rule (`CHECKS`). The strict ones are `approve_specification`,
-  `approve_architecture` and `accept_high_risk`.
+  `approve_architecture` and `accept_high_risk`. A held task's pinned
+  workflow may narrow the two accept rules (issue #829 slice 5, I9): the
+  inbox reads its `approve` step's `approver` through
+  `loop/sprint_control.workflow_approvers` into `workflow_approvers`, and
+  `rule_holds` lets an accept rule hold only when the step names it too
+  (`person_only` names none); a step never widens the policy, since a rule
+  the policy does not name is never weighed.
 - `manager_observe.py`: probes what nothing stored (a credit call, a remote)
   only when the rule is named and suggested, and makes the daemon requests.
 - `manager_actions.py`, `manager_actions_extra.py`: each action goes through

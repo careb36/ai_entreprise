@@ -19,7 +19,7 @@ from sqlmodel import Session, select
 
 from services.evidence import out_of_scope, protected_check
 from services.loop.carry_over import carried_over, carry_mark, is_carry_over
-from services.loop.sprint_control import HUMAN_LED_REASON
+from services.loop.sprint_control import HUMAN_LED_REASON, workflow_approvers
 from services.tasks import task_projection
 from services.tasks.board import comment_list
 
@@ -252,6 +252,11 @@ def _task_item(
     facts["second_attempt"] = is_carry_over(item, record)
     facts["marked_for_carry_over"] = carry_mark(item, record) is True
     if hold:
+        # The task's pinned approve step may narrow who accepts (issue #829
+        # slice 5, I9): ``manager_rules`` applies only the intersection.
+        approvers = workflow_approvers(session, item.id)
+        if approvers is not None:
+            facts["workflow_approvers"] = approvers
         high = (
             facts["risk_tier"] == "high"
             or bool(facts["protected_paths"])
@@ -276,6 +281,10 @@ def _task_item(
         )
     if facts.get("scope_hold"):
         lines.append(f"Held for a person (scope): {facts['scope_hold']}")
+    if "workflow_approvers" in facts:
+        lines.append(
+            f"Who the task's workflow lets accept: {facts['workflow_approvers']}"
+        )
     if triage:
         lines.append(f"ScrumMaster's triage (a claim): {_json(triage)}")
     return {

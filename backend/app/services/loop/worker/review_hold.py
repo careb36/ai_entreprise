@@ -7,7 +7,8 @@ company's setting matches, the company's autonomy level
 file, whose approval is the reviewer's word alone with nothing the Verifier
 could check, or, under a pinned workflow (``workflow_engine``), a latest
 Verification that is not ``verified``: its terminal guard never closes one
-(``docs/WORKFLOWS.md`` I10). A built-in keeps today's rule.
+(``docs/WORKFLOWS.md`` I10), or an ``approve`` step with ``when: always``
+(slice 5). A built-in keeps today's rule.
 """
 
 import asyncio
@@ -76,6 +77,10 @@ async def person_hold(
             risk_hold = True
             risk_check = {"reasons": [NO_FILES_REASON]}
     pin = None if needs_work else workflow_engine.current_pin(session, item.id)
+    always = workflow_engine.approve_always_reason(pin)
+    if always and not risk_hold:
+        # The pinned workflow's approve step asks every time (slice 5).
+        risk_hold, risk_check = True, {"reasons": [always]}
     if pin is not None:
         latest = await asyncio.to_thread(
             record._latest_task_verification, sprint.company_id, item.id

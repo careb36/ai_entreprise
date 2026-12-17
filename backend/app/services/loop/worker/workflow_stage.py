@@ -1,15 +1,18 @@
 """What a task's pinned workflow decides at the review stage
 (``docs/WORKFLOWS.md`` §3.1, §4 and §7.3, slice 3; issue #829).
 
-The review cycle (``review._review_task``) calls ``decided`` for a delivery
-that passed the delivery gate, before QA's review:
+The review cycle (``review._review_task``) calls ``next_review`` for a
+delivery that passed the delivery gate, before QA's review. It answers the
+review to run, or ``None`` when the workflow settled the task here:
 
-- **A built-in** (no pin): ``False`` at once, and QA reviews as today.
+- **A built-in** (no pin): ``{}`` at once, and QA reviews as today.
 - **A pin that no longer checks out** (its sha256, or a definition this
   engine cannot run): the task is blocked for a person
   (``workflow_engine.refuse``) and nothing reviews it.
-- **A pinned definition with a review**: ``False``, and QA reviews as today;
-  the terminal guard's own rule joins the holds QA's approval meets
+- **A pinned definition with reviews** (slice 5): the review step that
+  reads the delivery now, with its role (``review_steps.next_step``: in
+  order, no role reviewing its own work); the terminal guard's own rule
+  joins the holds the last review's approval meets
   (``review_hold.person_hold``).
 - **A pinned definition without a review** (§9 decision 1): the terminal
   guard decides on the latest Verification and the reasons a person must
@@ -44,6 +47,7 @@ from services.loop.worker import (
     record,
     review_hold,
     review_prompt,
+    review_steps,
     scope_review,
 )
 from services.platform.glassroom import publish_glassroom
@@ -60,25 +64,28 @@ SCOPE_REASON = (
 )
 
 
-async def decided(
+async def next_review(
     session: Session,
     nats_client: NATSClient,
     item: BacklogItem,
     sprint: Sprint,
     deliverable: str,
     blocked_ids: set[int],
-) -> bool:
-    """``True`` when the pinned workflow settled the task here."""
+) -> dict[str, Any] | None:
+    """The review to run (``{}`` for a built-in's), or ``None`` when the
+    pinned workflow settled the task here."""
     try:
         run = workflow_engine.running(session, item)
+        if run is not None and run["plan"]["has_review"]:
+            return review_steps.next_step(session, item, sprint, run)
     except workflow_engine.CannotRun as error:
         workflow_engine.refuse(session, item, error)
         session.commit()
         blocked_ids.add(item.id)
         await _announce(nats_client, sprint, item, "refused", error.detail)
-        return True
-    if run is None or run["plan"]["has_review"]:
-        return False
+        return None
+    if run is None:
+        return {}
     pin = run["pin"]
     held, check = await review_hold.person_hold(
         session, item, sprint, deliverable, False
@@ -106,7 +113,7 @@ async def decided(
         blocked_ids.add(item.id)
         await _announce(nats_client, sprint, item, "awaiting_person", "; ".join(why))
     await close._finalize_sprint_if_ready(nats_client, sprint.id)
-    return True
+    return None
 
 
 def _close(session, item, sprint, pin, workflow: dict, latest: Any) -> None:

@@ -10,19 +10,16 @@ replica's tasks go back to ``todo`` first (``replicas.recover_stale``), then
   deliverable (``_block_missing_deliverable``), the delivery gate, evidence
   before opinion (``_send_back_from_delivery_gate``; a platform problem such
   as a test command that found no tests is held for a person instead,
-  ``platform_hold``), then QA's review
-  (``qa_review._qa_review``);
+  ``platform_hold``), then QA's review or the pinned workflow's next one
+  (``workflow_stage.next_review``, ``qa_review._qa_review``);
 - ``_retry_blocked``: a blocked task with a deliverable and no block reason
   goes back to QA (``_recover_to_review``), and one the worker retries is
   queued again (``_requeue_blocked``);
 - ``_closing_candidates``: every active sprint with nothing left to move,
   however its last task settled (the worker, or a person's move on the
   board), which then closes (``close._finalize_sprint_if_ready``); last, the
-  ``todo`` tasks are
-  dispatched (the intake's ``_dispatch_todo_items``, imported when used,
-  since ``intake`` imports this module).
-
-Moved out of ``task_worker``, which still re-exports these names.
+  ``todo`` tasks are dispatched (the intake's ``_dispatch_todo_items``,
+  imported when used, since ``intake`` imports this module).
 """
 
 import asyncio
@@ -183,11 +180,14 @@ async def _review_task(
         return
 
     # A pinned workflow with no review, or one that no longer checks out,
-    # decides here (``workflow_stage``); a built-in goes on to QA as today.
-    if await workflow_stage.decided(
+    # decides here; else its next review reads it, a built-in's QA as today.
+    step = await workflow_stage.next_review(
         session, nats_client, item, sprint, deliverable, quality_gate_blocked_ids
-    ):
+    )
+    if step is None:
         return
+    if step:
+        reviewer_dict = _reviewer_of(session, sprint, item, step["role"])
     with in_flight.running(
         sprint.id, item.id, reviewer_dict.get("role"), in_flight.REVIEW
     ):
@@ -201,6 +201,7 @@ async def _review_task(
             deliverable,
             qa_review_failures,
             quality_gate_blocked_ids,
+            step=step,
         )
 
 
@@ -252,10 +253,10 @@ def _reviewer_role(session: Session, sprint: Sprint, item: BacklogItem | None) -
 
 
 def _reviewer_of(
-    session: Session, sprint: Sprint, item: BacklogItem | None = None
+    session: Session, sprint: Sprint, item: BacklogItem | None = None, role=None
 ) -> dict[str, Any]:
-    """The company's reviewer for *item* (``_reviewer_role``), with the model it runs."""
-    role = _reviewer_role(session, sprint, item)
+    """The reviewer for *item* (``_reviewer_role``, or a workflow step's *role*)."""
+    role = role or _reviewer_role(session, sprint, item)
     reviewer = session.exec(
         select(Agent).where(
             Agent.company_id == sprint.company_id,

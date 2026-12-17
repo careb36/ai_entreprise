@@ -227,9 +227,11 @@ def test_a_workflow_without_review_runs_and_says_so():
             5,
         ),
         (
-            lambda g: g["steps"][-1]["config"].update(approver="person_only"),
-            "engine_config",
-            5,
+            lambda g: g["steps"].append(
+                {"key": "again", "type": "approve", "after": ["accept"]}
+            ),
+            "engine_step_count",
+            None,
         ),
         (
             lambda g: g["steps"][0]["config"].update(producer="console"),
@@ -468,3 +470,105 @@ def test_without_review_a_hold_or_an_unverified_delivery_waits_for_a_person(
     assert run["calls"] == 0 and run["item"].status == "blocked"
     assert [e[:3] for e in run["events"]] == [("risk_hold", "system", "blocked")]
     assert task_projection.record_of(db, run["item"], {}).awaits_risk_acceptance()
+
+
+# --- slice 5: reviews in sequence and the approve step ----------------------
+
+
+def _two_reviews(**approve):
+    graph = _definition("acme.two")
+    graph["steps"][-1]["after"] = ["arch"]
+    graph["steps"].insert(
+        -1,
+        {
+            "key": "arch",
+            "type": "review",
+            "after": ["qa"],
+            "config": {"role": "Architect"},
+        },
+    )
+    graph["steps"][-1]["config"].update(approve)
+    return graph
+
+
+def test_a_second_review_reads_the_delivery_after_the_first_approves(db, monkeypatch):
+    run = _scenario(db, monkeypatch, stored=_two_reviews(), reply="APPROVED: QA ok")
+
+    item = run["item"]
+    assert item.status == "in_review"  # the next review follows; nothing closed
+    ((kind, actor, status, payload),) = run["events"]
+    assert (kind, actor, status) == ("reviewed", "QA", None)
+    assert payload["workflow_step"] == "qa" and payload["verdict"] == "approved"
+    roles = []
+    monkeypatch.setattr(
+        worker_review, "_reviewer_of", _spy(worker_review._reviewer_of, roles)
+    )
+    _review(db, monkeypatch, item, "APPROVED: the design holds")
+    assert roles[-1] == "Architect"
+    assert db.get(BacklogItem, item.id).status == "done"
+    _review(db, monkeypatch, item, "APPROVED: again")  # done: not in review now
+
+
+def test_a_second_reviewer_sends_the_work_back_and_every_review_reads_it_again(
+    db, monkeypatch
+):
+    run = _scenario(db, monkeypatch, stored=_two_reviews(), reply="APPROVED: QA ok")
+    item = run["item"]
+    _review(db, monkeypatch, item, "NEEDS WORK: split the module")
+    assert db.get(BacklogItem, item.id).status == "todo"
+    item = db.get(BacklogItem, item.id)
+    task_events.record(
+        db, item, "delivered", "Dev", author="Dev", text=DELIVERABLE, status="in_review"
+    )
+    db.commit()
+    roles = []
+    monkeypatch.setattr(
+        worker_review, "_reviewer_of", _spy(worker_review._reviewer_of, roles)
+    )
+    _review(db, monkeypatch, item, "APPROVED: QA again")
+    assert roles[-1] == "QA"
+    assert db.get(BacklogItem, item.id).status == "in_review"
+
+
+def test_two_reviews_that_come_to_one_role_wait_for_a_person(db, monkeypatch):
+    company = _company(db)
+    sprint = _sprint(db, company)
+    _activate(db, company, _two_reviews())
+    item = _item(db, sprint, status="todo", assignee="Architect")
+    _item(db, sprint, status="todo")
+    assert _claim(db, item)
+    _deliver(db, company, item)
+
+    calls, _ = _review(db, monkeypatch, item, "APPROVED: unused")
+
+    assert calls == [] and db.get(BacklogItem, item.id).status == "blocked"
+    last = db.exec(
+        select(TaskEvent)
+        .where(TaskEvent.task_id == item.id)
+        .order_by(TaskEvent.id.desc())
+    ).first()
+    assert last.payload["reason"] == "workflow review_role"
+
+
+def test_an_approve_step_asking_every_time_holds_an_approval(db, monkeypatch):
+    graph = _definition()
+    graph["steps"][-1]["config"] = {"when": "always", "approver": "person_only"}
+    run = _scenario(db, monkeypatch, stored=graph, reply="APPROVED: fine")
+
+    assert run["item"].status == "blocked"
+    assert [e[:3] for e in run["events"]] == [
+        ("reviewed", "QA", "blocked"),
+        ("risk_hold", "system", None),
+    ]
+    assert "approve step of workflow acme.default v1" in run["events"][-1][3]["text"]
+    from services.loop import sprint_control
+
+    assert sprint_control.workflow_approvers(db, run["item"].id) == "person_only"
+
+
+def _spy(real, seen):
+    def spy(session, sprint, item=None, role=None):
+        seen.append(role)
+        return real(session, sprint, item, role)
+
+    return spy

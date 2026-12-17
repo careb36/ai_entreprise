@@ -33,6 +33,15 @@ before every use (``docs/WORKFLOWS.md`` §3.5, §4 and §7.3, slice 3; issue
   today's rule, which lets an approval close an unverifiable delivery the
   delivery gate passed.
 
+- **The approve step** (``approve_of``, slice 5). Its ``when: always`` makes
+  every delivery wait for acceptance (``approve_always_reason``, read by
+  ``worker/review_hold``); its ``approver`` (``approvers``) is
+  ``person_only`` or the Manager policy's accept rules it names, read by the
+  Manager agent's inbox through ``sprint_control.workflow_approvers``, so
+  only the intersection with the company's policy accepts (I9). A pin whose
+  graph no longer hashes to its sha256 answers ``person_only`` and
+  ``always``: unknown is never wider.
+
 - **Budgets** (``limits_of``, slice 5). A pinned definition's ``limits``
   replace the company's rework budget and the unusable-review budget for
   the task, each within the ceiling of 5 the validator holds (I7); a
@@ -350,3 +359,35 @@ def guard_reason(pin: TaskWorkflowRun | None, verification: Any) -> str | None:
         else f"its latest Verification is {verdict}, not verified"
     )
     return f"the terminal guard of workflow {pin.name} v{pin.version}: {why}"
+
+
+def approve_of(pin: TaskWorkflowRun | None) -> dict[str, Any] | None:
+    """The pinned definition's ``approve`` step as the engine reads it
+    (``when``, ``approver``); ``None`` for a built-in or a definition without
+    one. A graph that no longer hashes to the pin asks a person every time,
+    and only a person (fail closed)."""
+    if pin is None:
+        return None
+    if workflows.definition_sha256(pin.graph or {}) != pin.graph_sha256:
+        return {"key": None, "when": "always", "approver": workflows.PERSON_ONLY}
+    return workflow_plan.plan(pin.graph or {})["approve"]
+
+
+def approvers(session: Session, task_id: int | None) -> str | list[str] | None:
+    """Who the task's pinned ``approve`` step lets accept a held delivery:
+    ``person_only``, or the accept rules it names; ``None`` when no pinned
+    step narrows the Manager policy (I9)."""
+    step = approve_of(current_pin(session, task_id))
+    return None if step is None else step["approver"]
+
+
+def approve_always_reason(pin: TaskWorkflowRun | None) -> str | None:
+    """Why the pinned ``approve`` step holds every delivery for acceptance,
+    or ``None`` when it asks only when the guard does."""
+    step = approve_of(pin)
+    if step is None or step["when"] != "always":
+        return None
+    return (
+        f"the approve step of workflow {pin.name} v{pin.version} asks for "
+        "acceptance of every delivery"
+    )

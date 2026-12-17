@@ -72,8 +72,8 @@ export interface Refusal {
   reason: string
   step: string | null
   detail: string
-  /** For what the engine cannot run yet: the slice of docs/WORKFLOWS.md §7 that brings it. */
-  slice?: number
+  /** For what the engine cannot run yet: the slice of docs/WORKFLOWS.md §7 that brings it (null: none plans it). */
+  slice?: number | null
 }
 
 /** The stored version a task runs, pinned when it started (slice 3), and whether the engine still vouches for it. */

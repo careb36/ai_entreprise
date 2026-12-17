@@ -71,7 +71,7 @@ export function ValidationReading({ reading }: { reading: WorkflowValidation }) 
                 <code className="font-mono">{r.reason}</code>
                 {r.step && <> {t('workflows.atStep', { step: r.step })}</>}
                 <span className="ml-1">{r.detail}</span>
-                {r.slice !== undefined && <span className="ml-1 text-fg-muted">{t('workflows.engineSlice', { slice: r.slice })}</span>}
+                {r.slice != null && <span className="ml-1 text-fg-muted">{t('workflows.engineSlice', { slice: r.slice })}</span>}
               </li>
             ))}
           </ul>

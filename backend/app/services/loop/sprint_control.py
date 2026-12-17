@@ -228,3 +228,14 @@ def person_acceptance_reason(
     from services.evidence import browser_smoke
 
     return browser_smoke.unobserved_reason(engine, company_id, item_id)
+
+
+def workflow_approvers(session: Any, task_id: int | None) -> str | list[str] | None:
+    """Who the task's pinned workflow lets accept a held delivery (issue #829
+    slice 5, I9): ``person_only``, the Manager policy's accept rules its
+    ``approve`` step names, or ``None`` when no pinned step narrows the
+    policy (``workflow_engine.approvers``). The Manager agent's inbox reads
+    it; only the intersection with the company's policy applies."""
+    from services.loop import workflow_engine
+
+    return workflow_engine.approvers(session, task_id)
