@@ -6172,6 +6172,7 @@
     "stored": "Company version",
     "resolvedPinned": "This task runs the company version pinned when it started; its sha256 is checked again before every step.",
     "resolvedActive": "This task has not started: it will run the company's active version, pinned when it starts.",
+    "resolvedBound": "This task has not started: it will run the workflow bound to {{column}}, pinned when it starts.",
     "pinBroken": "The pinned version no longer checks out ({{reason}}), so the task waits for a person and no step runs on it."
   },
   "workflows": {
@@ -6181,7 +6182,7 @@
     "loading": "Loading the workflows…",
     "loadingVersion": "Loading the version…",
     "loadError": "Could not load the workflows: {{message}}",
-    "notBound": "No workflow is bound to a column yet. An active task workflow replaces the built-in of the task kind it applies to, for tasks started after its activation; after-done and sprint-close versions are recorded but not run yet.",
+    "notBound": "A task runs the workflow bound to the To do column it was claimed from, for its kind or any; with no binding, an unbound active task workflow replaces the built-in of the task kind it applies to. Each applies to tasks started after it; after-done and sprint-close versions are recorded but not run yet.",
     "companyVersions": "Company versions",
     "countLabel_one": "{{count}} version",
     "countLabel_other": "{{count}} versions",
@@ -6234,7 +6235,16 @@
       "not_an_object": "A definition is a JSON object.",
       "too_large": "The definition is too large.",
       "engine_unsupported": "The task worker cannot run this version as written yet, so it cannot be activated.",
-      "kind_taken": "Another active workflow applies to the same task kind. Deactivate it first."
+      "kind_taken": "Another active workflow applies to the same task kind. Deactivate or bind one of them first.",
+      "workflow_bound": "This workflow is bound to a column. Unbind it before deactivating it.",
+      "binding_kind_mismatch": "The workflow's task kind does not fit this binding's kind.",
+      "binding_taken": "This column and task kind already have a binding. Unbind it first.",
+      "binding_point_later": "Done columns and the sprint's close take workflows from a later slice.",
+      "column_not_todo": "Only To do columns take a task workflow; other columns are views over their status.",
+      "column_not_found": "That column does not exist.",
+      "workflow_not_found": "That workflow has no active or draft version.",
+      "lifecycle_mismatch": "A To do column takes a task work workflow.",
+      "kind_invalid": "A task kind is lower case: letters, digits or underscores."
     },
     "editor": {
       "newTitle": "New workflow",
@@ -6247,7 +6257,25 @@
       "cancel": "Cancel"
     },
     "engineRefusalsLabel": "What the task worker cannot run yet, so this version cannot be activated",
-    "engineSlice": "(comes with slice {{slice}})"
+    "engineSlice": "(comes with slice {{slice}})",
+    "bindings": {
+      "title": "Bindings",
+      "countLabel_one": "{{count}} binding",
+      "countLabel_other": "{{count}} bindings",
+      "help": "A task runs the workflow bound to the To do column it was claimed from: a binding for its kind first, then one for any kind, then an unbound active workflow for its kind, then the built-in. A binding applies to tasks started after it; a bound column cannot be removed and a bound workflow cannot be deactivated until it is unbound.",
+      "none": "No binding yet.",
+      "ownColumn": "To do (its own column)",
+      "anyKind": "for any kind but acceptance tests",
+      "inForce": "In force: version {{version}}",
+      "notInForce": "Not in force until the workflow is activated",
+      "workflow": "Workflow",
+      "column": "Column",
+      "kind": "Task kind (empty for any)",
+      "kindPlaceholder": "any",
+      "bind": "Bind",
+      "unbind": "Unbind",
+      "ownerBinds": "Only an Owner binds or unbinds a workflow."
+    }
   },
   "emergency": {
     "toggle": "Approve as an emergency change",

@@ -32,9 +32,13 @@ it replaces the built-in of the task kind it applies to, for tasks started
 after its activation. So ``check`` also says whether this engine runs the
 version as written (``contracts/workflow_plan``: what it cannot run yet, by
 name, with the slice that brings it), and activation is a 409 while it
-cannot (``engine_unsupported``) or while another active work version
-applies to the same kind (``kind_taken``): the engine never runs part of a
-definition, and never chooses between two. After-done and sprint-close
+cannot (``engine_unsupported``) or while another unbound active work
+version applies to the same kind (``kind_taken``): the engine never runs
+part of a definition, and never chooses between two. Since slice 5 a name a
+binding names applies only where it is bound (``workflow_bindings``): it
+takes no part in ``kind_taken``, a version that no longer fits a binding's
+kind is a 409 ``binding_kind_mismatch``, and a bound version cannot be
+deactivated (``workflow_bound``) until it is unbound. After-done and sprint-close
 versions are recorded, not run (slice 8).
 
 Taken from Aixle Flow (Apache 2.0), read as data only: versioned
@@ -54,6 +58,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
 from services.contracts import workflow_plan, workflow_validation, workflows
+from services.loop import workflow_bindings
 from services.platform.agent_service import AgentService
 
 DRAFT, ACTIVE, RETIRED, REJECTED = "draft", "active", "retired", "rejected"
@@ -278,18 +283,19 @@ def _engine_reading(row: WorkflowDefinition, reading: dict[str, Any]) -> dict:
 
 
 def _same_kind(session: Session, row: WorkflowDefinition) -> WorkflowDefinition | None:
-    """Another active work version that applies to the kind *row* applies to."""
+    """Another unbound active work version that applies to the kind *row*
+    applies to, when *row* is unbound too: a bound name applies only where
+    its bindings say (slice 5)."""
     if row.lifecycle != workflows.WORK:
         return None
+    if workflow_bindings.of_name(session, row.company_id, row.name):
+        return None
     kind = (row.graph or {}).get("applies_to") or {}
-    others = session.exec(
-        select(WorkflowDefinition).where(
-            WorkflowDefinition.company_id == row.company_id,
-            WorkflowDefinition.lifecycle == workflows.WORK,
-            WorkflowDefinition.status == ACTIVE,
-            WorkflowDefinition.name != row.name,
-        )
-    ).all()
+    others = [
+        o
+        for o in workflow_bindings.unbound_active(session, row.company_id)
+        if o.name != row.name
+    ]
     return next(
         (
             o
@@ -352,6 +358,15 @@ def activate(
             "the worker cannot run this version as written yet",
             refusals=reading["engine"]["refusals"],
         )
+    kind = ((row.graph or {}).get("applies_to") or {}).get("kind")
+    for binding in workflow_bindings.of_name(session, row.company_id, row.name):
+        if not workflow_bindings.kind_fits(binding.kind, kind):
+            raise WorkflowRefused(
+                409,
+                "binding_kind_mismatch",
+                f"{row.name} is bound for {binding.kind or 'any kind'}, and this "
+                f"version applies to {kind or 'any kind'}: unbind it first",
+            )
     if (other := _same_kind(session, row)) is not None:
         raise WorkflowRefused(
             409,
@@ -406,6 +421,13 @@ def deactivate(
 ) -> WorkflowDefinition:
     """Retire the active *row*: the built-in applies again where it applied."""
     _require(row, ACTIVE, action="deactivated")
+    if workflow_bindings.of_name(session, row.company_id, row.name):
+        # Flow's rule: no retiring a definition that is still bound (slice 5).
+        raise WorkflowRefused(
+            409,
+            "workflow_bound",
+            f"{row.name} is bound to a column: unbind it before deactivating",
+        )
     _move(
         session, row, ACTIVE, status=RETIRED, deactivated_by=by, deactivated_at=_now()
     )

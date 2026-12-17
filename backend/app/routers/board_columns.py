@@ -4,7 +4,7 @@
 - ``GET    /v1/companies/{id}/board_columns``  the company's columns in board order (Viewer)
 - ``POST   /v1/companies/{id}/board_columns``  add a column over one status (Manager)
 - ``PATCH  /v1/board_columns/{id}``            rename it, or move it among its status's columns (Manager)
-- ``DELETE /v1/board_columns/{id}``            remove it; its cards return to their status's own column (Manager)
+- ``DELETE /v1/board_columns/{id}``            remove it; its cards return to their status's own column (Manager; 409 while a binding names it)
 - ``POST   /v1/tasks/{id}/board_column``       place a card in one of its status's columns (Manager)
 
 A column changes no status and a placement records no task event: a move to
@@ -119,7 +119,10 @@ def remove_board_column(
 ):
     row = _column(session, user, column_id)
     removed = row.id
-    returned = columns.remove(session, row, by=_by(user))
+    try:
+        returned = columns.remove(session, row, by=_by(user))
+    except columns.ColumnRefused as exc:
+        raise _refused(exc) from exc
     return {"id": removed, "cards_returned": returned}
 
 

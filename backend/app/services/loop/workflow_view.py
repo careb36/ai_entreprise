@@ -42,7 +42,7 @@ from models.agent_run import Verification
 from sqlmodel import Session, select
 
 from services.contracts import workflow_validation, workflows
-from services.loop import workflow_engine
+from services.loop import workflow_bindings, workflow_engine
 from services.loop.worker import qa_review, record, review, review_hold
 from services.platform import company_limits_setting
 from services.tasks import task_events, task_projection
@@ -242,14 +242,24 @@ def _type_facts(kind: str) -> dict[str, Any]:
     }
 
 
-def effective_limits(session: Session, company_id: int) -> dict[str, Any]:
-    """The budgets the loop applies to this company's tasks today."""
+def effective_limits(
+    session: Session, company_id: int, task_id: int | None = None
+) -> dict[str, Any]:
+    """The budgets the loop applies to the task: its pinned workflow's, else
+    the company's settings (the functions the worker calls)."""
     own = company_limits_setting.stored(session, company_id).get("max_reworks")
+    pinned = workflow_engine.limits_of(session, task_id)
+    source = "company" if own is not None else "deployment"
     return {
-        "rework": qa_review.rework_limit(session, company_id),
-        "rework_source": "company" if own is not None else "deployment",
+        "rework": qa_review.rework_limit(session, company_id, task_id),
+        "rework_source": "workflow" if "rework" in pinned else source,
         "rework_counting": "shared",
-        "review_failures": review.MAX_QA_REVIEW_FAILURES,
+        "review_failures": workflow_engine.budget(
+            session, task_id, "review_failures", review.MAX_QA_REVIEW_FAILURES
+        ),
+        "review_failures_source": "workflow"
+        if "review_failures" in pinned
+        else "default",
         "ceiling": workflows.BUDGET_CEILING,
     }
 
@@ -378,7 +388,8 @@ async def task_workflow(
         "status": status,
         "source": "stored" if resolved["definition"] else "builtin",
         "resolved_from": resolved["from"] or builtin,
-        "binding": {"point": "todo", "column": None, "kind": item.kind},
+        "binding": resolved["binding"]
+        or {"point": "todo", "column": None, "kind": item.kind, "id": None},
         "definition": definition,
         "definition_sha256": workflows.definition_sha256(definition),
         "validation": {k: validation[k] for k in ("valid", "refusals", "notes")},
@@ -389,7 +400,7 @@ async def task_workflow(
             "number": sum(1 for e in events if e.get("kind") == "claimed"),
             "open": status in ("in_progress", "in_review"),
         },
-        "limits": effective_limits(session, sprint.company_id),
+        "limits": effective_limits(session, sprint.company_id, item.id),
         "used": {
             "reworks": task_record.reworks(),
             "review_failures": task_record.review_failures(),
@@ -404,6 +415,7 @@ def _resolved(session: Session, item: BacklogItem, company_id: int) -> dict[str,
     """The stored definition the task runs (its pin, checked as the worker
     checks it) or will run once started; nothing for a built-in."""
     pin = workflow_engine.current_pin(session, item.id)
+    none = {"definition": None, "from": None, "pinned": None, "binding": None}
     if pin is not None:
         try:
             workflow_engine.check(session, pin)
@@ -411,6 +423,7 @@ def _resolved(session: Session, item: BacklogItem, company_id: int) -> dict[str,
         except workflow_engine.CannotRun as error:
             check = {"runs": False, "reason": error.reason, "detail": error.detail}
         return {
+            "binding": _binding(session, pin.binding_id, item.kind),
             "definition": pin.graph,
             "from": "pinned",
             "pinned": {
@@ -420,9 +433,29 @@ def _resolved(session: Session, item: BacklogItem, company_id: int) -> dict[str,
                 "check": check,
             },
         }
-    rows = workflow_engine.active_for(session, company_id, item.kind)
-    if (item.status or "todo") == "todo" and len(rows) == 1:
-        begun = workflow_engine.current_run_start(session, item.id)
-        if begun is None:
-            return {"definition": rows[0].graph, "from": "active", "pinned": None}
-    return {"definition": None, "from": None, "pinned": None}
+    if (item.status or "todo") != "todo":
+        return none
+    binding, rows = workflow_engine.resolve(
+        session, company_id, workflow_bindings.column_of_card(item), item.kind
+    )
+    if len(rows) == 1 and workflow_engine.current_run_start(session, item.id) is None:
+        return {
+            "definition": rows[0].graph,
+            "from": "bound" if binding is not None else "active",
+            "pinned": None,
+            "binding": _binding(session, getattr(binding, "id", None), item.kind),
+        }
+    return none
+
+
+def _binding(session: Session, binding_id: int | None, kind: str | None) -> dict:
+    """The binding point a definition was resolved from, for the reader."""
+    row = workflow_bindings.by_id(session, binding_id) if binding_id else None
+    if row is None:
+        return {"point": "todo", "column": None, "kind": kind, "id": None}
+    return {
+        "point": row.point,
+        "column": workflow_bindings.serialize(session, row)["column_label"],
+        "kind": row.kind,
+        "id": row.id,
+    }

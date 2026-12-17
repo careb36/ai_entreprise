@@ -87,7 +87,9 @@ function WorkflowBody({ data }: { data: Projection }) {
         <p className="text-fg-muted">
           {data.resolved_from === 'pinned'
             ? t('workflow.resolvedPinned')
-            : data.resolved_from === 'active'
+            : data.resolved_from === 'bound'
+              ? t('workflow.resolvedBound', { column: data.binding.column ?? t('workflows.bindings.ownColumn') })
+              : data.resolved_from === 'active'
               ? t('workflow.resolvedActive')
               : data.resolved_from === 'builtin_kind'
                 ? t('workflow.resolvedKind', { kind: data.binding.kind })

@@ -11,6 +11,7 @@ import { Badge, Button, CountPill, LoadError, LoadingLine, PageHeader, Panel } f
 import { useAppStore } from '../store/useAppStore'
 import { WorkflowEditor, type Editing } from './workflows/WorkflowEditor'
 import { ActionError, GraphSteps, StatusOf, ValidationReading, ValidityOf } from './workflows/WorkflowParts'
+import { WorkflowBindings } from './workflows/WorkflowBindings'
 
 const NEW_TEMPLATE = {
   name: 'acme.lean',
@@ -32,9 +33,9 @@ function editable(graph: WorkflowGraph, name?: string): string {
  * The company's workflows (docs/WORKFLOWS.md §5, §6, slice 2; issue #829).
  * A Manager drafts and validates; only a signed-in Owner activates,
  * deactivates or rejects, and the backend refuses everyone else. Every
- * reading (valid, refused, the sha256) is the server's. Bindings are not
- * read yet, so an active version is recorded but every task still runs the
- * built-in loop.
+ * reading (valid, refused, the sha256) is the server's. Since slice 5 an
+ * Owner binds a work workflow to a To do column, for a task kind or any;
+ * an unbound active version replaces the built-in of its kind.
  */
 export default function Workflows() {
   const { t } = useTranslation()
@@ -66,6 +67,9 @@ export default function Workflows() {
             <p role="note" className="flex max-w-prose items-start gap-1.5 text-sm text-fg-muted">
               <Info size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-info" />{t('workflows.notBound')}
             </p>
+          )}
+          {companyId !== null && query.data.bindings && (
+            <WorkflowBindings companyId={companyId} bindings={query.data.bindings} versions={versions} owner={role === 'Owner'} />
           )}
           {editing && companyId !== null && (
             <WorkflowEditor key={editing.mode === 'new' ? 'new' : editing.id} companyId={companyId} editing={editing}

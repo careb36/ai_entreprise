@@ -13,10 +13,17 @@ from __future__ import annotations
 import pytest
 import task_events_helpers
 from config import settings
-from models import Agent, TaskEvent
+from models import Agent, BacklogItem, BoardColumn, TaskEvent
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from services.contracts import workflows
-from services.loop import delivery_checks, sprint_control, workflow_view
+from services.loop import (
+    delivery_checks,
+    sprint_control,
+    workflow_bindings,
+    workflow_definitions,
+    workflow_engine,
+    workflow_view,
+)
 from services.loop.worker import qa_review, review
 from services.tasks import task_events
 from services.tasks.board import DELIVERY_GATE_AUTHOR, RISK_HOLD_PREFIX
@@ -134,7 +141,12 @@ def test_an_unclaimed_task_resolves_to_the_built_in_default(
     body = _get(test_client, db, item, company)
 
     assert body["source"] == "builtin" and body["resolved_from"] == "builtin_default"
-    assert body["binding"] == {"point": "todo", "column": None, "kind": None}
+    assert body["binding"] == {
+        "point": "todo",
+        "column": None,
+        "kind": None,
+        "id": None,
+    }
     assert body["definition"] == workflows.builtin_for(
         workflows.WORK, delivery_tests=settings.DELIVERY_TESTS_ENABLED
     )
@@ -439,3 +451,131 @@ def test_a_stored_version_shows_as_what_will_run_then_as_the_pin(
     assert body["definition_sha256"] == row.graph_sha256
     assert body["pinned"]["check"] == {"runs": True}
     assert body["pinned"]["name"] == "acme.default"
+
+
+# --- bindings and budgets (slice 5) -------------------------------------------
+BY = "o@example.test"
+
+
+def _bound(db, company, name, *, column=None, kind=None, limits=None, bind=True):
+    graph = {**workflows.builtin_for(workflows.WORK), "name": name}
+    if limits:
+        graph["limits"] = limits
+    row = workflow_definitions.draft(db, company.id, graph, by=BY, user_id=None)
+    row = workflow_definitions.activate(db, row, by=BY, user_id=None)
+    if bind:
+        workflow_bindings.bind(
+            db,
+            company.id,
+            workflow_name=name,
+            column_id=column,
+            kind=kind,
+            by=BY,
+            user_id=None,
+        )
+    return row
+
+
+def _claimed(db, item):
+    task_events.record(db, item, "claimed", "system", status="in_progress")
+    db.commit()
+    assert workflow_engine.start_task(db.get_bind(), item.id)
+    db.expire_all()
+    return workflow_engine.current_pin(db, item.id)
+
+
+def test_a_card_claimed_from_a_bound_column_runs_its_workflow(
+    test_client, db, signing_key
+):
+    company = _company(db)
+    sprint = _sprint(db, company)
+    column = BoardColumn(
+        company_id=company.id, status="todo", label="Design", created_by=BY
+    )
+    db.add(column)
+    db.commit()
+    row = _bound(db, company, "acme.design", column=column.id)
+    placed, plain = _item(db, sprint), _item(db, sprint)
+    placed.board_column_id = column.id
+    db.add(placed)
+    db.commit()
+    body = _get(test_client, db, placed, company)
+    assert (body["resolved_from"], body["binding"]["column"]) == ("bound", "Design")
+    # A bound name applies only where it is bound: the own column keeps the built-in.
+    assert _get(test_client, db, plain, company)["source"] == "builtin"
+
+    pin = _claimed(db, placed)
+    assert (pin.definition_id, pin.binding_id) == (row.id, body["binding"]["id"])
+    assert _claimed(db, plain) is None
+    claim = db.exec(
+        select(TaskEvent).where(
+            TaskEvent.task_id == placed.id, TaskEvent.event_type == "claimed"
+        )
+    ).one()
+    assert claim.payload["left_board_column_id"] == column.id
+    assert db.get(BacklogItem, placed.id).board_column_id is None
+
+
+def test_resolution_runs_from_the_most_specific_binding_to_the_built_in(db):
+    company = _company(db)
+    general = _bound(db, company, "acme.general")
+    chore = _bound(db, company, "acme.chore", kind="chore")
+    # Bound before its first activation: not in force, resolution goes on.
+    graph = {**workflows.builtin_for(workflows.WORK), "name": "acme.later"}
+    workflow_definitions.draft(db, company.id, graph, by=BY, user_id=None)
+    workflow_bindings.bind(
+        db,
+        company.id,
+        workflow_name="acme.later",
+        column_id=None,
+        kind="spike",
+        by=BY,
+        user_id=None,
+    )
+
+    def resolved(kind):
+        return [r.id for r in workflow_engine.resolve(db, company.id, None, kind)[1]]
+
+    assert resolved("chore") == [chore.id]
+    assert resolved("feature") == resolved("spike") == [general.id]
+    # QA's test-writing kind never takes a binding for any kind.
+    assert resolved(workflows.ACCEPTANCE_TESTS_KIND) == []
+
+
+def test_a_binding_made_after_the_task_started_does_not_apply_to_it(db):
+    company = _company(db)
+    item = _item(db, _sprint(db, company))
+    _bound(db, company, "acme.first", bind=False)  # in force before the claim
+    task_events.record(db, item, "claimed", "system", status="in_progress")
+    db.commit()
+    workflow_bindings.bind(
+        db,
+        company.id,
+        workflow_name="acme.first",
+        column_id=None,
+        kind=None,
+        by=BY,
+        user_id=None,
+    )
+    assert workflow_engine.start_task(db.get_bind(), item.id)
+    assert workflow_engine.current_pin(db, item.id) is None
+
+
+def test_a_pinned_workflows_budgets_replace_the_companys(test_client, db, signing_key):
+    company = _company(db)
+    sprint = _sprint(db, company)
+    _bound(db, company, "acme.tight", limits={"rework": 1, "review_failures": 2})
+    pinned, before = _item(db, sprint), _item(db, sprint, status="in_progress")
+    _claimed(db, pinned)
+    assert qa_review.rework_limit(db, company.id, pinned.id) == 1
+    assert qa_review.rework_limit_of(company.id, pinned.id) == 1
+    assert workflow_engine.budget(db, pinned.id, "review_failures", 3) == 2
+    limits = _get(test_client, db, pinned, company)["limits"]
+    assert limits["rework"] == 1 and limits["rework_source"] == "workflow"
+    assert (limits["review_failures"], limits["review_failures_source"]) == (
+        2,
+        "workflow",
+    )
+    # A task with no pin keeps the company's budgets, as today.
+    assert qa_review.rework_limit(db, company.id, before.id) == qa_review.MAX_REWORKS
+    assert workflow_engine.budget(db, before.id, "review_failures", 3) == 3

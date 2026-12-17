@@ -62,6 +62,10 @@
     "DELETE /v1/board_columns/{column_id}": {
       "access": "Manager"
     },
+    "DELETE /v1/workflow_bindings/{binding_id}": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token: unbinding changes what runs (docs/WORKFLOWS.md §9 decision 2)."
+    },
     "DELETE /v1/companies/{company_id}": {
       "access": "Owner",
       "why": "A signed-in Owner, never an API token; the name typed back; refused while a sprint or an owner action runs."
@@ -445,6 +449,9 @@
       "access": "Viewer"
     },
     "GET /v1/companies/{company_id}/wiki/{slug}/versions": {
+      "access": "Viewer"
+    },
+    "GET /v1/companies/{company_id}/workflow_bindings": {
       "access": "Viewer"
     },
     "GET /v1/companies/{company_id}/workflows": {
@@ -990,6 +997,13 @@
     },
     "POST /v1/companies/{company_id}/wiki-lint": {
       "access": "Manager"
+    },
+    "POST /v1/companies/{company_id}/workflow_bindings": {
+      "access": "Owner",
+      "why": "A signed-in Owner, never an API token: a binding is an activation (docs/WORKFLOWS.md §9 decision 2).",
+      "body": {
+        "workflow_name": "authz.flow"
+      }
     },
     "POST /v1/companies/{company_id}/workflows": {
       "access": "Manager",

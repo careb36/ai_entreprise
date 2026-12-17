@@ -11,6 +11,9 @@ answers whether the task worker can run it as written, and how:
 - ``has_review``: whether a ``review`` step reads the work. Without one, the
   terminal guard closes a verified delivery on evidence
   (``closed_on_evidence``, actor ``system``) or asks a person.
+- ``limits``: since slice 5 the engine applies a definition's budgets
+  (``rework`` and ``review_failures``, within the ceiling the validator
+  holds) in place of the company's; one shared rework budget, as today.
 - ``refusals``: what this slice's engine cannot run yet, each by name, with
   the slice that brings it (§7). The engine never runs part of a definition
   and never falls back to the built-in for a definition an Owner activated:
@@ -19,7 +22,8 @@ answers whether the task worker can run it as written, and how:
 
 What slice 3 runs is today's loop with two choices a definition may make:
 whether QA's review is in it (§9 decision 1), and whether an ``approve``
-step is written out (the guard asks a person either way, I2). Every other
+step is written out (the guard asks a person either way, I2); slice 5 adds
+its budgets. Every other
 field must say what today's loop does; the rest comes with slices 5, 7, 8
 and 9.
 
@@ -113,12 +117,13 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             )
         )
         return _result(refusals, [], False)
-    if definition.get("limits"):
+    limits = definition.get("limits") or {}
+    if isinstance(limits, Mapping) and limits.get("rework_counting") == "per_source":
         refusals.append(
             _refusal(
                 "engine_limits",
-                "the budgets of a definition are not applied yet; "
-                "the company's settings apply, as today",
+                "a rework budget per source is not applied yet; one shared "
+                "budget per task is, as today",
                 "limits",
             )
         )
