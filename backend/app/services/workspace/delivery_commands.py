@@ -101,8 +101,14 @@ async def run_tests(ctx: Context, command: str) -> str | None:
     """Run *command*, the project's tests, through the daemon in the company's
     sandbox; ``evidence["test_run"]`` and ``evidence["ci"]`` record the reply
     and its full log. Returns the output received, or ``None`` when nothing
-    ran (no sandbox policy, a silent daemon: ``test_run`` says why)."""
+    ran (no sandbox policy, a silent daemon: ``test_run`` says why).
+
+    With ``evidence["test_report"]`` set to ``"junit"`` (a sprint's
+    integration, ``release/suite_baseline``) the daemon is asked for pytest's
+    JUnit report at a path it names (``vscode-daemon/junit_report.py``), and
+    what it read back is kept, unparsed, as ``evidence["test_report_reply"]``."""
     evidence = ctx.evidence
+    report = evidence.get("test_report")
     try:
         box = await asyncio.to_thread(
             sandbox.request_for_sprint, ctx.sprint, ctx.engine
@@ -124,6 +130,7 @@ async def run_tests(ctx: Context, command: str) -> str | None:
                 # A real suite takes minutes; the daemon's default is 120 s.
                 "timeout_seconds": sandbox.test_seconds(),
                 **run_logs.request_field(full_log),
+                **({"test_report": {"format": report}} if report else {}),
             },
             timeout=sandbox.test_wait()
             + (FULL_LOG_UPLOAD_SECONDS if full_log.get("bucket") else 0),
@@ -139,6 +146,8 @@ async def run_tests(ctx: Context, command: str) -> str | None:
         ctx.nats, full_log, result
     )
     reply = result if isinstance(result, dict) else {}
+    if report:
+        evidence["test_report_reply"] = reply.get("test_report")
     return f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
 
 

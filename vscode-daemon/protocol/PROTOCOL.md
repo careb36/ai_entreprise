@@ -87,7 +87,7 @@ connects), under `abilities` (`vscode-daemon/abilities.py`):
 | --- | --- |
 | `abilities_version` | The announcement's own shape (`abilities.ABILITIES_VERSION`, 1). Adding a subject or a feature keeps it; the backend reads versions up to `daemon_abilities.SUPPORTED_ABILITIES_VERSION` and treats a higher one as no announcement. |
 | `subjects` | Every request subject the daemon serves (kept equal to `daemon.subscriptions` by `test_daemon_protocol.py`). |
-| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10). |
+| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15). |
 
 **A claim, never an observation.** The backend (`daemon_liveness`, with
 `daemon_abilities`) keeps the announcement per daemon under
@@ -202,7 +202,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.heartbeat` | published | `daemon_status.py` | — | §3 |
 | `workspace.capabilities` | request | `daemon.py` | `commands`? | `assistants` |
 | `workspace.generate` | request | `daemon.py`, `delivery.py` | `workspace_root`, `files` (`path` with `content` or `edits`), `git`?, `sprint_id`? | `ok`, `workspace_root`, `files` (per file `status`, `sha256` read back, the diff), `snapshot` or `git`, `project_files` |
-| `workspace.execute` | request | `daemon.py`, `shell_exec.py`, `sandbox.py`, `program_run.py`, `run_logs.py` | `command`, `workspace_root`, `sandbox`? (with `purpose: program`, `workdir` and `program`, §5.12), `command_policy`?, `timeout_seconds`?, `full_log`? | `success`, `stdout`, `stderr`, `exit_code`, `timed_out`?, `sandbox`?, `program`? (§5.12), `full_log`?, `output_truncated`? (the streams cut so the reply fits one NATS message: start and end kept) |
+| `workspace.execute` | request | `daemon.py`, `shell_exec.py`, `sandbox.py`, `program_run.py`, `run_logs.py`, `junit_report.py` | `command`, `workspace_root`, `sandbox`? (with `purpose: program`, `workdir` and `program`, §5.12), `command_policy`?, `timeout_seconds`?, `full_log`?, `test_report`? (§5.15) | `success`, `stdout`, `stderr`, `exit_code`, `timed_out`?, `sandbox`?, `program`? (§5.12), `full_log`?, `test_report`? (§5.15), `output_truncated`? (the streams cut so the reply fits one NATS message: start and end kept) |
 | `workspace.browse` | request | `host_folders.py` | `path`? | `host`, `path`, `parent`, `entries`, `shortcuts`, `roots`, `truncated` |
 | `workspace.inspect` | request | `host_folders.py` | `path`, `snapshot`? | `host`, `path`, `name`, `exists`, `is_dir`, `git`, `snapshot`? (with `playwright`: the version the project pins, `playwright_pin.py`, #315) |
 | `workspace.hash` | request | `file_hash.py` | `workspace_root`, `paths` | `files` (`present` with `sha256`, `missing`, `rejected`, `workspace_missing`) |
@@ -950,6 +950,45 @@ announces nothing. Fixtures: `workspace.git.tag/refuses-what-is-not-a-statement.
 and `refuses-a-folder-that-is-not-a-repository.json`; the signing itself is
 covered by `backend/tests/test_audit_git_tag.py` with a throwaway repository
 and an SSH key made by the test.
+
+### 5.15 A test report at a path the daemon names (additive, issue #781, feature `test_report`)
+
+`workspace.execute` with `test_report: {"format": "junit"}` asks pytest for
+a JUnit XML report the daemon reads back itself (`junit_report.py`). The
+backend sends it for a sprint integration's suite, at the integrated commit
+and, when that failed, at the base, to compare the failing tests by id
+(`backend/app/services/release/suite_baseline.py`).
+
+- The daemon picks `.fabrique-junit-<random>.xml` at the top of
+  `workspace_root` (`/workspace/...` inside a container or bubblewrap) and
+  runs the command after one line,
+  `export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:-}" --junitxml=<path>` (quoted
+  for the shell and for pytest). The command policy judges the command as
+  sent, before that line is added. A `--junitxml` the command gives itself
+  comes later on pytest's command line and wins: no report comes back,
+  never another one.
+- Offered only with a POSIX shell: always sandboxed (`/bin/sh`); on the host
+  when the shell is `sh`, `bash`, `zsh`, `dash`, `ash` or `ksh`. Never with
+  `purpose: program`. Otherwise the command runs unchanged and the reply's
+  `test_report` is `unsupported` with the reason.
+- After the run the daemon opens the path without following a link
+  (`O_NOFOLLOW`, then `fstat`: a regular file only), reads at most 16 MiB,
+  and removes it in every case. The reply's `test_report` is `format`,
+  `state` (`read`, `missing`, `not_regular`, `too_large`, `unsupported`),
+  `reason`, and with `read`, `bytes` and `content_gz_b64`: the file
+  gzip-compressed (at most 256 KiB) and base64-encoded. The daemon never
+  parses the report and never sends its hash: the backend inflates it
+  within the same 16 MiB, hashes it and parses it with every DTD and entity
+  refused (`release/suite_report.py`).
+
+The report is written by the project's own test process, as the exit
+status is; the backend only excuses a failure the same id had at the base,
+never one in a file the sprint changed. A daemon from before this ignores
+the field and runs the command unchanged; its reply has no `test_report`,
+which the backend reads as "no report" and judges the suite by its exit
+status. Announced as the feature `test_report` of `workspace.execute`
+(§2.1). Covered by `vscode-daemon/tests/test_junit_report.py` and, with a
+real pytest at both commits, `backend/tests/test_merged_tree_checks.py`.
 
 ## 6. Conformance fixtures
 

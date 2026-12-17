@@ -90,7 +90,8 @@
           "program",
           "purpose_assistant",
           "sandbox_environment",
-          "sandbox_floor"
+          "sandbox_floor",
+          "test_report"
         ],
         "workspace.generate": [
           "forge_policy",

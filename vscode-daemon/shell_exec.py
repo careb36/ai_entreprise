@@ -140,9 +140,19 @@ def _with_full(result: dict[str, Any], keep_full: bool) -> dict[str, Any]:
     return result
 
 
+# The policy of a command this module already judged before adding its own
+# line (``junit_report.wrap``); never something a request can send.
+_JUDGED = object()
+
+
+def host_shell() -> str:
+    """The name of the shell a host command runs through (``build_shell_command``)."""
+    return os.path.basename(build_shell_command("")[0]).lower()
+
+
 def execute_shell_command(
     command: str, cwd: str = ".", sandbox: Any = None, policy: Any = None, timeout: Any = None,
-    keep_full: bool = False,
+    keep_full: bool = False, test_report: Any = None,
 ) -> dict[str, Any]:
     """Execute a shell command and return a structured result.
 
@@ -159,6 +169,9 @@ def execute_shell_command(
         timeout: The request's ``timeout_seconds`` (``bounded_timeout``).
         keep_full: Keep each stream whole (up to the full log's cap) under
                  ``run_logs.KEY`` for the caller to upload (``run_logs.py``).
+        test_report: The request's ``test_report``; with it the command runs
+                 asking pytest for a JUnit report at a path the daemon names,
+                 read back into the reply's ``test_report`` (``junit_report.py``).
 
     Returns:
         Dict with keys ``success`` (bool), ``stdout``, ``stderr``,
@@ -168,10 +181,18 @@ def execute_shell_command(
         failed".
     """
     seconds = bounded_timeout(timeout)
-    refused = command_policy.refusal(command, policy)
+    refused = None if policy is _JUDGED else command_policy.refusal(command, policy)
     if refused:
         logger.warning(f"Not running {command!r}: {refused}")
         return {"success": False, "refused": True, "error": refused}
+    if test_report is not None:
+        import junit_report
+
+        # The policy judged the command as sent; the daemon's own line is not re-judged.
+        return junit_report.around(
+            test_report, command, cwd, sandbox,
+            lambda wrapped: execute_shell_command(wrapped, cwd, sandbox, _JUDGED, timeout, keep_full),
+        )
     # Every command goes through the sandbox's rules (``sandbox.py``), the
     # daemon's own floor included: a request without ``sandbox`` is a
     # ``host`` request, which ``FABRIQUE_SANDBOX_REQUIRED`` raises to its mode

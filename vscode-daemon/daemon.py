@@ -238,7 +238,7 @@ async def handle_msg(nc, msg):
     elif subject == "workspace.execute":
         cmd = data.get("command")
         full_log = run_logs.wanted(data)  # The whole output to the object store (run_logs.py).
-        result = await asyncio.to_thread(sprint_integration.while_active, workspace_path, execute_shell_command, cmd, workspace_path, data.get("sandbox"), data.get("command_policy"), data.get("timeout_seconds"), full_log is not None)
+        result = await asyncio.to_thread(sprint_integration.while_active, workspace_path, execute_shell_command, cmd, workspace_path, data.get("sandbox"), data.get("command_policy"), data.get("timeout_seconds"), full_log is not None, data.get("test_report"))
         await run_logs.upload(nc, full_log, result)
 
         sprint_id = data.get("sprint_id")  # none: the Developer's test tool, reported to nobody

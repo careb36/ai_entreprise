@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:fabrique:daemon-protocol:v1:workspace.execute",
   "title": "workspace.execute",
-  "description": "Run a command in the project, in the sandbox the request names (daemon.py, shell_exec.py, sandbox.py). A request without `sandbox` is read as `{\"mode\": \"host\"}`, so the daemon's FABRIQUE_SANDBOX_REQUIRED raises it to its mode (`forced_by_daemon` in the reply's `sandbox`) or, when that mode cannot run, refuses it (`error`); never the host. A command that could not run is an observation in the reply (`error`), not a refusal. With `full_log` the whole output goes to the object store and the reply says which objects. With `sandbox.purpose: program` (§5.12) it runs a declared program in a container only, network off, the worktree read-only, and the reply adds `program`.",
+  "description": "Run a command in the project, in the sandbox the request names (daemon.py, shell_exec.py, sandbox.py). A request without `sandbox` is read as `{\"mode\": \"host\"}`, so the daemon's FABRIQUE_SANDBOX_REQUIRED raises it to its mode (`forced_by_daemon` in the reply's `sandbox`) or, when that mode cannot run, refuses it (`error`); never the host. A command that could not run is an observation in the reply (`error`), not a refusal. With `full_log` the whole output goes to the object store and the reply says which objects. With `sandbox.purpose: program` (§5.12) it runs a declared program in a container only, network off, the worktree read-only, and the reply adds `program`. With `test_report` (§5.15) pytest writes a JUnit report at a path the daemon names, and the reply carries the file's bytes.",
   "x-protocol-version": 1,
   "x-subject": "workspace.execute",
   "x-kind": "request",
@@ -92,6 +92,21 @@
           "required": [
             "bucket",
             "name"
+          ]
+        },
+        "test_report": {
+          "type": "object",
+          "description": "Feature `test_report` (§5.15): ask pytest for a JUnit report at a path the daemon names, read back into the reply's `test_report`. Only `{\"format\": \"junit\"}`.",
+          "properties": {
+            "format": {
+              "type": "string",
+              "enum": [
+                "junit"
+              ]
+            }
+          },
+          "required": [
+            "format"
           ]
         }
       },
@@ -301,6 +316,53 @@
             "limits",
             "artifacts"
           ]
+        },
+        "test_report": {
+          "type": "object",
+          "description": "With the request's `test_report` (§5.15): what the daemon found at the path it named, then removed. `state` `read` carries the file's bytes gzip-compressed and base64-encoded; never a hash and never parsed by the daemon: the backend inflates, hashes and parses them.",
+          "properties": {
+            "format": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "read",
+                "missing",
+                "not_regular",
+                "too_large",
+                "unsupported"
+              ]
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "content_gz_b64": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "format",
+            "state"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "sha256"
+                ]
+              },
+              {
+                "required": [
+                  "digest"
+                ]
+              }
+            ]
+          }
         }
       },
       "required": [

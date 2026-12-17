@@ -43,6 +43,7 @@ from services.release import (
     integration_checks,
     integration_events,
     integration_queue,
+    suite_baseline,
 )
 from services.workspace import workspace_daemon
 
@@ -320,8 +321,10 @@ async def _run_suite(
     worktree = reply.get("test_worktree")
     if not worktree:
         return {"command": None, "reason": "the daemon named no worktree at the commit"}
-    # An empty acceptance asks for per-test lines, so the failing tests are named.
+    # An empty acceptance asks for per-test lines, so the failing tests are named;
+    # a JUnit report the daemon reads back, to compare with the base by test id.
     evidence: dict[str, Any] = {"workspace_root": worktree, "acceptance": {"all": []}}
+    evidence["test_report"] = suite_baseline.REPORT
     changed, outputs = reply.get("changed_files"), {}
     sprint = {"id": context["sprint_id"], "company_id": context["company_id"]}
     await delivery_checks.run_delivery_tests(
@@ -348,6 +351,9 @@ async def _run_suite(
         test_run["static_reason"] = integration_checks.NO_CHANGED_FILES
     if test_run.get("command") and test_run.get("exit_code") is not None:
         test_run["commit"] = reply.get("commit")
+    # A failed suite against the same suite at the base, by failing test id.
+    report = evidence.get("test_report_reply")
+    await suite_baseline.run(nats_client, engine, sprint, reply, test_run, report)
     test_run["workspace_root"] = worktree
     return test_run
 
@@ -359,14 +365,8 @@ def status_of(
         return "conflict"
     if not complete:
         return "incomplete"
-    test_run = test_run or {}
-    exit_code = test_run.get("exit_code")
-    failed = isinstance(exit_code, int) and exit_code != 0
-    if test_run.get("timed_out") or failed or integration_checks.suite_failed(test_run):
-        return "tests_failed"
-    if integration_checks.static_failed(test_run):  # Type check or lint (#781).
-        return "checks_failed"
-    return "tests_passed" if exit_code == 0 else "untested"
+    # The suite (by the base when it failed), then the type check and lint (#781).
+    return integration_checks.status(test_run)
 
 
 def record(

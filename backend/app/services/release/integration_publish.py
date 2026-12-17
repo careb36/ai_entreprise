@@ -33,7 +33,7 @@ from sqlmodel import Session
 
 from services.evidence.review_changes import run_changes, workspace_file
 from services.platform.agent_service import AgentService
-from services.release import integration_checks
+from services.release import integration_checks, suite_baseline
 from services.release.git_publish import (
     MAX_BODY_CHARS,
     MAX_TITLE_CHARS,
@@ -146,6 +146,9 @@ def _integration_lines(row: SprintIntegration) -> list[str]:
         failing = test_run.get("failing_tests") or []
         if failing:
             lines.append("Failing: " + ", ".join(f"`{_cell(t)}`" for t in failing[:30]))
+        compared = suite_baseline.sentence(test_run)  # By test id, at the base (#781).
+        if compared:
+            lines.append(f"Compared with the base: {_cell(compared)}")
     else:
         lines.append(
             f"**Test suite on the integrated branch:** not run ({_cell(test_run.get('reason') or 'no test run')})"

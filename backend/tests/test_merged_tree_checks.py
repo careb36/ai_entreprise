@@ -14,8 +14,12 @@ are still in the branch's history or were reverted
 from __future__ import annotations
 
 import asyncio
+import base64
+import gzip
+import sys
 
 import pytest
+import shell_exec
 import sprint_integration  # the daemon's modules, on sys.path via conftest
 from config import settings
 from models.integration import PUBLISHABLE, WAITS_FOR_A_PERSON
@@ -26,9 +30,12 @@ from services.release import (
     integration_checks,
     integration_review,
     integration_state,
+    suite_baseline,
+    suite_report,
 )
-from services.workspace import delivery_commands
+from services.workspace import delivery_commands, project_profile
 from sprint_integration_helpers import _deliver
+from test_app_check import _Daemon
 from test_git_workflow import git, repo  # noqa: F401 - repo is a fixture
 from test_stack_roots import _clean_env, _ctx  # noqa: F401 - an autouse fixture
 from test_static_checks import TS6133, _printed_in, _prints, _web  # noqa: F401
@@ -306,3 +313,209 @@ def test_the_daemon_makes_a_worktree_at_the_base_when_asked(repo):  # noqa: F811
     assert reply["base_commit"] == base
     assert git(reply["base_worktree"], "rev-parse", "HEAD").strip() == base
     assert reply["base_worktree"] != reply["test_worktree"]
+
+
+# --- the suite against the base, by failing test id (JUnit report) ------------------
+
+PY_TEST = f"{sys.executable} -m pytest -q -p no:cacheprovider"
+OLD_TESTS = "def test_old():\n    assert False\n\ndef test_keep():\n    assert True\n"
+
+
+class _Reporting(_Daemon):
+    """The real handlers, the request's ``test_report`` passed through."""
+
+    async def request(self, subject, payload, timeout=5.0):
+        if subject != "workspace.execute" or "test_report" not in payload:
+            return await super().request(subject, payload, timeout)
+        self.requests.append((subject, payload))
+        return shell_exec.execute_shell_command(
+            payload["command"],
+            payload["workspace_root"],
+            payload.get("sandbox"),
+            None,
+            payload.get("timeout_seconds"),
+            test_report=payload["test_report"],
+        )
+
+
+def _project(root, files):
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    return root
+
+
+def _suite_at_both(tmp_path, head_files, changed):
+    """The integration's suite at a head folder, then at the base folder."""
+    base = _project(tmp_path / "base", {"tests/test_old.py": OLD_TESTS})
+    head = _project(tmp_path / "head", {"tests/test_old.py": OLD_TESTS, **head_files})
+    daemon = _Reporting()
+    evidence = {"workspace_root": str(head), "test_report": suite_baseline.REPORT}
+    ctx = project_profile.Context(daemon, {"id": None}, evidence, None)
+    asyncio.run(delivery_commands.run_tests(ctx, PY_TEST))
+    test_run = evidence["test_run"]
+    reply = {
+        "base_worktree": str(base),
+        "base_commit": "b" * 40,
+        "changed_files": changed,
+    }
+    asyncio.run(
+        suite_baseline.run(
+            daemon, None, {"id": None}, reply, test_run, evidence["test_report_reply"]
+        )
+    )
+    assert not list(head.glob(".fabrique-junit-*")) and not list(
+        base.glob(".fabrique-junit-*")
+    )
+    return test_run, daemon
+
+
+def test_a_test_that_already_failed_at_the_base_no_longer_holds_the_merge(tmp_path):
+    test_run, daemon = _suite_at_both(
+        tmp_path, {"src/app.py": "x = 1\n"}, ["src/app.py"]
+    )
+    assert test_run["exit_code"] == 1
+    assert test_run["report"]["state"] == "read" and test_run["report"]["failed"] == 1
+    assert len(test_run["report"]["sha256"]) == 64
+    baseline = test_run["baseline"]
+    assert baseline["outcome"] == "only_base_failures", baseline
+    assert baseline["already_failing"] == ["tests.test_old::test_old"]
+    assert [
+        p["workspace_root"] for s, p in daemon.requests if s == "workspace.execute"
+    ] == [
+        str(tmp_path / "head"),
+        str(tmp_path / "base"),
+    ]
+    assert integration.status_of(None, test_run) == "tests_passed"
+    (tests,) = integration_checks.summary(test_run)
+    assert (
+        tests["outcome"] == "pass"
+        and "already failed at the base" in tests["observation"]
+    )
+
+
+def test_a_new_failure_behind_an_old_one_is_still_the_sprint_s(tmp_path):
+    new = {"tests/test_new.py": "def test_new():\n    assert False\n"}
+    test_run, _daemon = _suite_at_both(tmp_path, new, ["tests/test_new.py"])
+    baseline = test_run["baseline"]
+    assert baseline["outcome"] == "new_failures"
+    assert baseline["new"] == ["tests.test_new::test_new"]
+    assert baseline["already_failing"] == ["tests.test_old::test_old"]
+    assert integration.status_of(None, test_run) == "tests_failed"
+    (tests,) = integration_checks.summary(test_run)
+    assert tests["outcome"] == "refuted" and "did not exist" in tests["observation"]
+
+
+def test_the_sprint_s_own_test_file_and_a_lost_pass_are_never_excused():
+    head = {
+        "state": "read",
+        "sha256": "h",
+        "bytes": 1,
+        "files": {},
+        "outcomes": {"tests.test_old::test_old": "fail", "pkg.test_b::test_b": "fail"},
+    }
+    base = {
+        "state": "read",
+        "sha256": "b",
+        "bytes": 1,
+        "files": {},
+        "outcomes": {
+            "tests.test_old::test_old": "fail",
+            "pkg.test_b::test_b": "fail",
+            "tests.test_old::test_keep": "pass",
+        },
+    }
+    run = {"command": PY_TEST, "exit_code": 1}
+    found = suite_baseline.judge(head, base, run, ["backend/pkg/test_b.py"], "b" * 40)
+    assert found["outcome"] == "new_failures"
+    assert found["own"] == ["pkg.test_b::test_b"]
+    assert found["not_passing"] == [
+        "tests.test_old::test_keep"
+    ]  # PASS_TO_PASS, not run
+    assert found["already_failing"] == ["tests.test_old::test_old"]
+    # At the base the exit status contradicts the report: nothing is compared.
+    found = suite_baseline.judge(head, base, {**run, "exit_code": 0}, [], None)
+    assert found["outcome"] == "unverifiable"
+    missing = {"state": "missing", "reason": "no report"}
+    assert (
+        suite_baseline.judge(head, missing, run, [], None)["outcome"] == "unverifiable"
+    )
+    assert (
+        suite_baseline.judge(head, base, {**run, "exit_code": 2}, [], None)["outcome"]
+        == "unverifiable"
+    )
+
+
+@pytest.mark.parametrize(
+    ("command", "one_run"),
+    [
+        ("pytest -q", True),
+        ("cd backend && python3 -m pytest tests -x", True),
+        ("PYTHONPATH=.:app poetry run pytest -q", True),
+        ("uv run py.test", True),
+        ("pytest && npm test", False),
+        ("pytest; pytest other", False),
+        ("make test", False),
+        ("npm test", False),
+        ("pytest $(cat args)", False),
+    ],
+)
+def test_only_one_pytest_run_is_compared_by_its_report(command, one_run):
+    assert (suite_baseline.single_pytest(command) is None) is one_run
+
+
+def test_without_a_usable_report_the_exit_status_decides_as_before(monkeypatch):
+    async def never(*_args):
+        raise AssertionError("no run at the base")
+
+    monkeypatch.setattr(delivery_commands, "run_tests", never)
+    reply = {"base_worktree": "/b", "changed_files": []}
+    for command, field in [
+        ("npm test", None),
+        (PY_TEST, None),
+        (
+            PY_TEST,
+            {
+                "state": "unsupported",
+                "reason": "the host runs commands through cmd.exe",
+            },
+        ),
+        (PY_TEST, {"state": "read", "content_gz_b64": "not base64!"}),
+    ]:
+        test_run = {"command": command, "exit_code": 1}
+        asyncio.run(suite_baseline.run(None, None, {"id": 1}, reply, test_run, field))
+        assert test_run["baseline"]["outcome"] == "unverifiable"
+        assert integration.status_of(None, test_run) == "tests_failed"
+    passed = {"command": PY_TEST, "exit_code": 0}
+    asyncio.run(suite_baseline.run(None, None, {"id": 1}, reply, passed, None))
+    assert "baseline" not in passed and passed["report"]["state"] == "missing"
+
+
+def _packed(xml: str) -> dict:
+    data = gzip.compress(xml.encode())
+    return {"state": "read", "content_gz_b64": base64.b64encode(data).decode()}
+
+
+def test_the_report_is_read_with_no_entity_expanded_and_within_its_bound(monkeypatch):
+    xml = (
+        '<testsuites><testsuite><testcase classname="t.test_a" name="test_x">'
+        '<skipped/></testcase><testcase classname="t.test_a" name="test_x"><error/>'
+        '</testcase><testcase classname="" name="t.test_broken"><error/></testcase>'
+        '<testcase classname="t.test_a" name="test_y" file="t/test_a.py"/></testsuite></testsuites>'
+    )
+    report = suite_report.read(_packed(xml))
+    assert report["outcomes"] == {
+        "t.test_a::test_x": "fail",  # written twice: the worse outcome
+        "t.test_broken": "fail",  # a collection error
+        "t.test_a::test_y": "pass",
+    }
+    assert report["files"] == {"t.test_a::test_y": "t/test_a.py"}
+    bomb = '<?xml version="1.0"?><!DOCTYPE l [<!ENTITY a "aaaa">]><testsuite>&a;</testsuite>'
+    assert suite_report.read(_packed(bomb))["state"] == "unreadable"
+    assert suite_report.read(_packed("<testsuite>"))["state"] == "unreadable"
+    assert (
+        suite_report.read(_packed("<testsuite/>"))["reason"]
+        == "the report names no test case"
+    )
+    monkeypatch.setattr(suite_report, "MAX_REPORT_BYTES", 100)
+    assert "inflates" in suite_report.read(_packed(xml))["reason"]

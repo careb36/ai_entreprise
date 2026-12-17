@@ -16,9 +16,12 @@ checked. Each run is the daemon's exit
 status and the output the backend hashed, kept in ``test_run["command_runs"]``
 (kind ``static``, ``check``); an agent's word about it is never read.
 
-A failed suite is ``tests_failed``; a suite that passed with a failed type
-check or lint is ``checks_failed``. Both wait for a person: the integration
-is not published on its own, approved or merged locally.
+A failed suite is ``tests_failed``, unless every test failing at the
+integrated commit already failed at the base, in a file the sprint did not
+change, by test id from a JUnit report the daemon read back
+(``suite_baseline``); a suite that passed (or was so excused) with a failed
+type check or lint is ``checks_failed``. Both wait for a person: the
+integration is not published on its own, approved or merged locally.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ from typing import Any
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 from services.evidence import command_runs
-from services.release import integration_baseline
+from services.release import integration_baseline, suite_baseline
 
 STATIC = "static"
 # What a record is called on the page: the static check's own name, else its kind.
@@ -62,6 +65,20 @@ def static_failed(test_run: dict[str, Any] | None) -> bool:
     )
 
 
+def status(test_run: dict[str, Any] | None) -> str:
+    """The integration's status from its checks, once it merged completely:
+    ``tests_failed``, ``checks_failed``, ``tests_passed`` or ``untested``."""
+    test_run = test_run or {}
+    code = test_run.get("exit_code")
+    excused = suite_baseline.excused(test_run)
+    failed = isinstance(code, int) and code != 0 and not excused
+    if test_run.get("timed_out") or failed or suite_failed(test_run):
+        return "tests_failed"
+    if static_failed(test_run):  # Type check or lint (#781).
+        return "checks_failed"
+    return "tests_passed" if code == 0 or excused else "untested"
+
+
 def _static_outcome(record: dict[str, Any]) -> tuple[str, str]:
     """A static run's outcome and sentence, with what the base run adds."""
     outcome, text = command_runs.outcome_of(record)
@@ -80,8 +97,11 @@ def _root(test_run: dict[str, Any]) -> dict[str, Any] | None:
     if test_run.get("timed_out"):
         outcome, text = VERDICT_REFUTED, f"`{command}` did not finish in time"
     elif isinstance(code, int) and not isinstance(code, bool):
-        outcome = "pass" if code == 0 else VERDICT_REFUTED
+        excused = suite_baseline.excused(test_run)
+        outcome = "pass" if code == 0 or excused else VERDICT_REFUTED
         text = f"`{command}` exited {code}"
+        added = suite_baseline.sentence(test_run)
+        text = f"{text}; {added}" if added else text
     else:
         outcome = VERDICT_UNVERIFIABLE
         text = f"`{command}` not run: {test_run.get('reason') or 'no exit status'}"
@@ -134,4 +154,11 @@ def note(test_run: dict[str, Any] | None) -> str | None:
     return (test_run or {}).get("static_reason")
 
 
-__all__ = ["NO_CHANGED_FILES", "note", "static_failed", "suite_failed", "summary"]
+__all__ = [
+    "NO_CHANGED_FILES",
+    "note",
+    "static_failed",
+    "status",
+    "suite_failed",
+    "summary",
+]

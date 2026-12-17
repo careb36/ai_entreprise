@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `resolution_accept`, `resolution_edit`, `review_sync`, `self_change`.
+- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `resolution_accept`, `resolution_edit`, `review_sync`, `self_change`, `suite_baseline`, `suite_report`.
 
 ## How it works
 
@@ -140,6 +140,22 @@ the daemon observed.
   hash, `new_errors`, `no_new_errors` or `unverifiable`). A new error in a
   file the sprint did not change fails the check; a base that could not be
   checked leaves them noted only.
+- `suite_baseline.py`: the project's test command at the integrated commit
+  beside the same command at the base, by failing test id (#781 point 4).
+  When it exits 1 and is one pytest run (`single_pytest`), the daemon's
+  JUnit report is read (`suite_report`) and the command runs again in
+  `base_worktree`. As SWE-bench grades FAIL_TO_PASS and PASS_TO_PASS: a
+  failing test that passed or did not exist at the base (`new`), one that
+  failed there too but is defined in a file the sprint changed (`own`: every
+  file a conflict or a resolution touched is among them), or a test that
+  passed at the base and not here (`not_passing`) keep `tests_failed`; only
+  failures the base had, in files the sprint did not change, are excused
+  (`only_base_failures`, the integration reads as tested and names them).
+  Anything else is `unverifiable` and the exit status decides, as before.
+  The record keeps each report's sha256, size and counts, never its cases.
+- `suite_report.py`: decodes the daemon's `test_report` (base64, gzip
+  inflated within 16 MiB), hashes the bytes it inflated and reads each
+  `<testcase>` with `expat`, every DTD and entity refused before expansion.
 - `resolution_accept.py`: a Manager accepts a `needs_person` resolution
   (`POST /v1/sprints/{id}/integration/{integration_id}/resolutions/{n}/accept`):
   only the latest integration's, while it still waits on that conflict, and
