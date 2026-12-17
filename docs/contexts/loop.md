@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_stage`, `workflow_definitions`, `workflow_engine`, `workflow_view`.
+- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_view`.
 
 ## How it works
 
@@ -567,9 +567,11 @@ another active work version applies to the same task kind.
 ### The engine: the workflow a task runs
 
 `workflow_engine.py`, `worker/workflow_stage.py` (issue #829,
-[`WORKFLOWS.md`](../WORKFLOWS.md) §7.3, slice 3). No binding exists yet, so
-an active work version replaces the built-in of the task kind it applies to.
-At the claim (`worker/intake`) a task whose run started after the version's
+[`WORKFLOWS.md`](../WORKFLOWS.md) §7.3, slice 3). Since slice 5 (§7.5) a
+task resolves, most specific first, from the binding for the `todo` column
+it was claimed from and its kind, then that column for any kind
+(`workflow_bindings.resolve`), then an unbound active work version by its
+kind, then the built-in. At the claim (`worker/intake`) a task whose run started after the version's
 activation gets a pin (`task_workflow_runs`: the definition's id, name,
 version, graph and sha256), kept across re-attempts until the task is done
 or discarded; a built-in pins nothing and writes nothing, so the loop is
@@ -581,7 +583,27 @@ guard joins the holds (`worker/review_hold`): no approval closes a delivery
 whose latest Verification is not `verified`. A pinned workflow without
 review is decided by `worker/workflow_stage` before QA: `closed_on_evidence`
 (actor `system`) when the guard asks no person, else a `risk_hold` for a
-person.
+person. A pinned definition's `limits` replace the company's rework budget
+and the three unusable reviews for the task (`workflow_engine.budget`, read
+by `worker/qa_review.rework_limit`, `worker/quality_gate` and
+`worker/review`), each within the ceiling of 5 the validator holds.
+
+### Bindings: which workflow a column runs
+
+`workflow_bindings.py` (issue #829, [`WORKFLOWS.md`](../WORKFLOWS.md) §7.5,
+slice 5), routes in `routers/workflows.py`. A binding (`workflow_bindings`,
+`models/workflow.py`) names a work workflow by name for a `todo` column (the
+status's own or a custom one) and, optionally, a task kind; its version in
+force is the name's active one. `slot`, computed by the backend, keeps one
+binding per point. Only a signed-in Owner binds or unbinds (audited
+`workflow_bound`, `workflow_unbound`). The claim records the custom column
+it took the card out of (`left_board_column_id`, written by
+`tasks/task_events.record`), and that column is what a binding resolves
+from; the pin names its binding. A bound column cannot be removed
+(`column_bound`), a bound workflow cannot be deactivated (`workflow_bound`),
+a binding's kind must fit the workflow's `applies_to`, and a bound name
+takes no part in `kind_taken`. `done` columns and the sprint's close are
+refused (`binding_point_later`) until slice 8.
 
 ### Custom board columns, as views only
 
@@ -598,8 +620,9 @@ to `GET /v1/sprints/{id}/board` only when the company has a column, so a
 company with none gets today's answer. Any member reads the columns; a
 Manager adds, renames, orders and removes them (audited
 `board_column_added`, `board_column_changed`, `board_column_removed`) and
-places cards. Nothing else in the loop reads a column (I11; a test in
-`test_workflow_store.py` holds it).
+places cards. Nothing else in the loop reads a column but the binding
+resolution, at the claim (I11; a test in `test_workflow_store.py` holds
+it). A column a binding names is not removed (409 `column_bound`).
 
 ### Elsewhere
 

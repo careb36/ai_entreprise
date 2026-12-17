@@ -43,6 +43,7 @@ from services.loop import (
     replicas,
     run_window_gate,
     sprint_control,
+    workflow_engine,
 )
 from services.loop.worker import close, messages, qa_review, record, workflow_stage
 from services.models import model_routing
@@ -141,9 +142,13 @@ async def _review_task(
     deliverable = task_record.deliverable()
     # Prevent infinite review loops when QA repeatedly fails.
     qa_review_failures = task_record.review_failures()
-    if qa_review_failures >= MAX_QA_REVIEW_FAILURES:
+    # The pinned workflow's budget (issue #829 slice 5), else today's.
+    review_limit = workflow_engine.budget(
+        session, item.id, "review_failures", MAX_QA_REVIEW_FAILURES
+    )
+    if qa_review_failures >= review_limit:
         await _block_exhausted_reviews(
-            session, nats_client, item, sprint, reviewer_dict
+            session, nats_client, item, sprint, reviewer_dict, review_limit
         )
         return
 
@@ -275,8 +280,9 @@ async def _block_exhausted_reviews(
     item: BacklogItem,
     sprint: Sprint,
     reviewer_dict: dict[str, Any],
+    limit: int = MAX_QA_REVIEW_FAILURES,
 ) -> None:
-    """A task QA failed to review ``MAX_QA_REVIEW_FAILURES`` times is blocked."""
+    """A task QA failed to review *limit* times is blocked."""
     task_events.record(
         session,
         item,
@@ -300,12 +306,12 @@ async def _block_exhausted_reviews(
             "task_status": "blocked",
             "phase": "qa_review",
             "task": f"Reviewing: {item.title}",
-            "message": f"❌ {reviewer_dict['name']} review failed {MAX_QA_REVIEW_FAILURES} times for: {item.title}. Marked as blocked.",
+            "message": f"❌ {reviewer_dict['name']} review failed {limit} times for: {item.title}. Marked as blocked.",
             "message_key": "glassroom.events.review_failed_blocked",
             "message_params": {
                 "agent": reviewer_dict["name"],
                 "task": item.title,
-                "count": MAX_QA_REVIEW_FAILURES,
+                "count": limit,
             },
         },
     )
@@ -383,7 +389,7 @@ async def _send_back_from_delivery_gate(
     """Rework for a delivery the daemon refuted or never confirmed; block after the limit."""
     problem, observation = gate
     previous_gate_reworks = task_record.reworks()
-    limit = qa_review.rework_limit(session, sprint.company_id)
+    limit = qa_review.rework_limit(session, sprint.company_id, item.id)
     # The same bytes as the refuted attempt before get the same verdict
     # (``repeat_delivery``): a person looks instead of another attempt.
     same = (

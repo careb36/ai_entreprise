@@ -30,8 +30,9 @@ status is fixed once created. Each change to a column is audited
 (``board_column_added``, ``board_column_changed``, ``board_column_removed``)
 in the transaction of the change; a placement is a view and is not.
 
-Bindings (slice 5) will name ``todo`` and ``done`` columns; until then a
-column names nothing and removing one clears its placements.
+Since slice 5 a binding may name a ``todo`` column
+(``workflow_bindings``); such a column cannot be removed until an Owner
+unbinds it. Removing any other column clears its placements.
 
 Taken from Aixle Flow (Apache 2.0), read as data only: columns as a
 company's own ordered list, each a view over a fixed state.
@@ -46,6 +47,7 @@ from models import BacklogItem, BoardColumn
 from sqlalchemy import update
 from sqlmodel import Session, select
 
+from services.loop import workflow_bindings
 from services.platform.agent_service import AgentService
 
 # The board's statuses, left to right (frontend ``lib/kanban.BOARD_COLUMNS``).
@@ -185,7 +187,18 @@ def change(
 
 
 def remove(session: Session, column: BoardColumn, *, by: str) -> int:
-    """Remove *column*; its cards return to their status's own column."""
+    """Remove *column*; its cards return to their status's own column. A
+    column a binding names is a 409 ``column_bound`` until it is unbound
+    (§3.5, slice 5)."""
+    bound = workflow_bindings.naming_column(session, column.id)
+    if bound:
+        raise ColumnRefused(
+            409,
+            "column_bound",
+            "A workflow is bound to this column ("
+            + ", ".join(sorted({b.workflow_name for b in bound}))
+            + "): an Owner unbinds it first",
+        )
     cleared = session.exec(
         update(BacklogItem)
         .where(BacklogItem.board_column_id == column.id)

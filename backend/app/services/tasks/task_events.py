@@ -332,6 +332,10 @@ def record(
             # whichever writer changed the row's status first.
             column = session.get(BoardColumn, item.board_column_id)
             if column is None or column.status != status:
+                # The event names the column it took the card out of: the
+                # claim's is the column a binding resolves from (slice 5).
+                if column is not None:
+                    body.setdefault("left_board_column_id", column.id)
                 item.board_column_id = None
         item.status = status
     event = TaskEvent(

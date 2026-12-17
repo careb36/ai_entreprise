@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from models import TaskWorkflowRun, WorkflowDefinition
+from models import TaskWorkflowRun, WorkflowBinding, WorkflowDefinition
 from services.loop import task_worker
 from services.loop.worker import (
     board_writes,
@@ -59,5 +59,9 @@ def use_engine(monkeypatch: Any, engine: Any) -> None:
     for module in STAGES:
         monkeypatch.setattr(module, "engine", engine)
     if isinstance(engine, Engine):
-        for table in (WorkflowDefinition.__table__, TaskWorkflowRun.__table__):
+        for table in (
+            WorkflowDefinition.__table__,
+            WorkflowBinding.__table__,
+            TaskWorkflowRun.__table__,
+        ):
             table.create(engine, checkfirst=True)

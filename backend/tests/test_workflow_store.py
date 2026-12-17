@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 from config import settings
-from models import AuditLog, WorkflowDefinition
+from models import AuditLog, WorkflowBinding, WorkflowDefinition
 from services.contracts import workflows
 from services.management import manager_policy
 from services.platform import api_tokens
@@ -35,7 +35,8 @@ NO_VERIFY = {**GOOD, "steps": [GOOD["steps"][0]]}
 @pytest.fixture(autouse=True)
 def table(sqlite_session, monkeypatch):
     monkeypatch.setattr(settings, "DELIVERY_TESTS_ENABLED", True)
-    WorkflowDefinition.__table__.create(sqlite_session.get_bind(), checkfirst=True)
+    for model in (WorkflowDefinition, WorkflowBinding):
+        model.__table__.create(sqlite_session.get_bind(), checkfirst=True)
 
 
 def _people(session):
@@ -186,7 +187,7 @@ def test_a_revision_opens_the_next_version_and_activation_retires_the_last(
     states = {v["version"]: v["status"] for v in listing["versions"]}
     assert states == {2: "active", 1: "retired"}
     assert {b["name"] for b in listing["builtins"]} >= {workflows.DEFAULT_NAME}
-    assert listing["bindings_read"] is False
+    assert listing["bindings_read"] is True and listing["bindings"] == []
     [audit] = _audits(sqlite_session, company.id, "workflow_activated")[-1:]
     assert audit.result["replaced_version"] == 1
     assert audit.agent_id.startswith("human:")
@@ -219,7 +220,7 @@ def test_a_version_the_engine_cannot_run_yet_is_never_activated(
     """Slice 3: the worker runs an active work version, so the engine reads
     it first; a part it cannot run is named with the slice that brings it."""
     company, h = _people(sqlite_session)
-    later = {**GOOD, "name": "acme.later", "limits": {"rework": 1}}
+    later = {**GOOD, "name": "acme.later", "limits": {"rework_counting": "per_source"}}
     body = _draft(test_client, company.id, h["Manager"], later).json()
     assert body["valid"] and not body["can_activate"]
     check = test_client.post(
@@ -407,15 +408,153 @@ def test_columns_reorder_and_removing_one_returns_its_cards(
 
 
 def test_the_loop_never_reads_a_column():
-    # I11: only the columns' own module and the event writer that clears a
-    # placement name it; the worker, gates and readers read the status.
+    # I11: only the columns' own module, the event writer that clears a
+    # placement and the binding resolution (slice 5, which reads the column
+    # the claim left) name it; the worker, gates and readers read the status.
     from pathlib import Path
 
     services = Path(__file__).resolve().parents[1] / "app" / "services"
-    allowed = {"loop/board_columns.py", "tasks/task_events.py"}
+    allowed = {
+        "loop/board_columns.py",
+        "loop/workflow_bindings.py",
+        "tasks/task_events.py",
+    }
     readers = {
         str(path.relative_to(services))
         for path in services.rglob("*.py")
         if "board_column" in path.read_text(encoding="utf-8")
     }
     assert readers <= allowed, readers - allowed
+
+
+# --- bindings (slice 5) -------------------------------------------------------
+
+
+def _bind(client, company_id, headers, **body):
+    return client.post(
+        f"/v1/companies/{company_id}/workflow_bindings",
+        json={"workflow_name": "acme.lean", **body},
+        headers=headers,
+    )
+
+
+def test_only_a_signed_in_owner_binds_and_unbinds(sqlite_session, test_client):
+    company, h, _, _ = _board(sqlite_session)
+    draft = _draft(test_client, company.id, h["Manager"]).json()
+    creator = _person(sqlite_session, company.id, "Owner")[0]
+    _, raw = api_tokens.create_token(
+        sqlite_session, company.id, "ci", creator.email, [], role="Manager"
+    )
+    for headers in (h["Viewer"], h["Manager"], {"Authorization": f"Bearer {raw}"}):
+        assert _bind(test_client, company.id, headers).status_code == 403
+    # A binding may precede the first activation: it is not in force yet.
+    made = _bind(test_client, company.id, h["Owner"])
+    assert made.status_code == 201, made.text
+    assert made.json()["in_force"] is False
+    test_client.post(f"/v1/workflows/{draft['id']}/activate", headers=h["Owner"])
+    listed = test_client.get(
+        f"/v1/companies/{company.id}/workflow_bindings", headers=h["Viewer"]
+    ).json()
+    assert [(b["workflow_name"], b["in_force"]) for b in listed["bindings"]] == [
+        ("acme.lean", True)
+    ]
+    assert listed["later_points"] == ["done", "sprint_close"]
+    url = f"/v1/workflow_bindings/{made.json()['id']}"
+    assert test_client.delete(url, headers=h["Manager"]).status_code == 403
+    assert test_client.delete(url, headers=h["Owner"]).status_code == 200
+    assert _audits(sqlite_session, company.id, "workflow_bound")
+    assert _audits(sqlite_session, company.id, "workflow_unbound")
+
+
+def test_a_binding_names_only_a_todo_column_and_a_fitting_kind(
+    sqlite_session, test_client
+):
+    company, h, _, _ = _board(sqlite_session)
+    _draft(test_client, company.id, h["Manager"])
+    tests_only = {**GOOD, "name": "acme.tests", "applies_to": {"kind": "chore"}}
+    _draft(test_client, company.id, h["Manager"], tests_only)
+    columns = {
+        s: _column(test_client, company.id, h["Manager"], s, s).json()["id"]
+        for s in ("todo", "done", "in_review")
+    }
+
+    def reason(**body):
+        answer = _bind(test_client, company.id, h["Owner"], **body)
+        return answer.status_code, answer.json()["detail"]["reason"]
+
+    assert reason(board_column_id=columns["in_review"]) == (409, "column_not_todo")
+    assert reason(board_column_id=columns["done"]) == (409, "binding_point_later")
+    assert reason(point="sprint_close") == (409, "binding_point_later")
+    assert reason(workflow_name="acme.none") == (404, "workflow_not_found")
+    # QA's test-writing kind takes only a workflow for that kind.
+    assert reason(kind="acceptance_tests") == (409, "binding_kind_mismatch")
+    assert reason(workflow_name="acme.tests") == (409, "binding_kind_mismatch")
+    ok = _bind(
+        test_client,
+        company.id,
+        h["Owner"],
+        board_column_id=columns["todo"],
+        kind="chore",
+        workflow_name="acme.tests",
+    )
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["column_label"] == "todo"
+    assert reason(
+        board_column_id=columns["todo"], kind="chore", workflow_name="acme.tests"
+    ) == (409, "binding_taken")
+
+
+def test_a_bound_column_and_a_bound_workflow_cannot_be_removed(
+    sqlite_session, test_client
+):
+    company, h, _, _ = _board(sqlite_session)
+    draft = _draft(test_client, company.id, h["Manager"]).json()
+    on = test_client.post(f"/v1/workflows/{draft['id']}/activate", headers=h["Owner"])
+    assert on.status_code == 200, on.text
+    column = _column(test_client, company.id, h["Manager"], "todo", "Ready").json()
+    bound = _bind(test_client, company.id, h["Owner"], board_column_id=column["id"])
+    gone = test_client.delete(f"/v1/board_columns/{column['id']}", headers=h["Manager"])
+    assert gone.status_code == 409
+    assert gone.json()["detail"]["reason"] == "column_bound"
+    off = test_client.post(
+        f"/v1/workflows/{draft['id']}/deactivate", headers=h["Owner"]
+    )
+    assert off.status_code == 409
+    assert off.json()["detail"]["reason"] == "workflow_bound"
+    # A revision that no longer fits the binding's kind is not activated.
+    revised = test_client.post(
+        f"/v1/workflows/{draft['id']}/revise",
+        json={"definition": {**GOOD, "applies_to": {"kind": "chore"}}},
+        headers=h["Manager"],
+    ).json()
+    clash = test_client.post(
+        f"/v1/workflows/{revised['id']}/activate", headers=h["Owner"]
+    )
+    assert clash.json()["detail"]["reason"] == "binding_kind_mismatch"
+    test_client.delete(
+        f"/v1/workflow_bindings/{bound.json()['id']}", headers=h["Owner"]
+    )
+    assert (
+        test_client.delete(
+            f"/v1/board_columns/{column['id']}", headers=h["Manager"]
+        ).status_code
+        == 200
+    )
+
+
+def test_a_bound_name_takes_no_part_in_kind_taken_until_unbound(
+    sqlite_session, test_client
+):
+    company, h, _, _ = _board(sqlite_session)
+    first = _draft(test_client, company.id, h["Manager"]).json()
+    second = _draft(
+        test_client, company.id, h["Manager"], {**GOOD, "name": "acme.other"}
+    ).json()
+    test_client.post(f"/v1/workflows/{first['id']}/activate", headers=h["Owner"])
+    bound = _bind(test_client, company.id, h["Owner"]).json()
+    on = test_client.post(f"/v1/workflows/{second['id']}/activate", headers=h["Owner"])
+    assert on.status_code == 200, on.text
+    # Unbound, acme.lean would apply to every kind acme.other already covers.
+    off = test_client.delete(f"/v1/workflow_bindings/{bound['id']}", headers=h["Owner"])
+    assert off.status_code == 409
+    assert off.json()["detail"]["reason"] == "kind_taken"

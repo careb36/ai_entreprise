@@ -2,18 +2,21 @@
 before every use (``docs/WORKFLOWS.md`` §3.5, §4 and §7.3, slice 3; issue
 #829).
 
-- **Resolution** (``active_for``). Until bindings (slice 5) a company has one
-  ``todo`` column, so an active work definition replaces the built-in of the
-  task kind it ``applies_to``: one for ``acceptance_tests`` replaces QA's
-  test-writing built-in, one with no kind replaces the default for every
-  other kind. Nothing active: the built-in runs and this module writes
-  nothing, so the loop is today's, byte for byte. Two active definitions for
-  one kind (activation refuses it; two at once could slip through) block the
-  task for a person instead of picking one.
+- **Resolution** (``resolve``, slice 5). Most specific first: the binding
+  for the column the task was claimed from and its kind, then that column
+  for any kind (``workflow_bindings.resolve``); then ``active_for``, slice
+  3's rule over the active work definitions no binding names: one for
+  ``acceptance_tests`` replaces QA's test-writing built-in, one with no kind
+  replaces the default for every other kind. Nothing bound and nothing
+  active: the built-in runs and this module writes nothing, so the loop is
+  today's, byte for byte. Two unbound active definitions for one kind
+  (activation refuses it; two at once could slip through) block the task
+  for a person instead of picking one.
 - **Pinning** (``start``, called once the worker claimed the task). The
   definition's id, name, version, graph and the sha256 the backend computed
-  are pinned on a ``TaskWorkflowRun``, for tasks started after the version
-  was activated: a task's start is its first ``claimed`` event since it was
+  are pinned on a ``TaskWorkflowRun`` with the binding it resolved from, for
+  tasks started after the version was activated and the binding made: a
+  task's start is its first ``claimed`` event since it was
   last done or discarded, so a task already under way keeps what it started
   with, including a re-attempt after a send-back or a person's hold, until
   it settles (§3.5, §9 decision 6).
@@ -29,6 +32,11 @@ before every use (``docs/WORKFLOWS.md`` §3.5, §4 and §7.3, slice 3; issue
   other holds (``worker/review_hold.person_hold``). A built-in keeps
   today's rule, which lets an approval close an unverifiable delivery the
   delivery gate passed.
+
+- **Budgets** (``limits_of``, slice 5). A pinned definition's ``limits``
+  replace the company's rework budget and the unusable-review budget for
+  the task, each within the ceiling of 5 the validator holds (I7); a
+  built-in keeps the company's settings, as today.
 
 The worker's review stage asks ``worker/workflow_stage`` what the pinned
 definition decides; this module never moves a task except to block it for a
@@ -51,6 +59,7 @@ from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
 from services.contracts import workflow_plan, workflows
+from services.loop import workflow_bindings
 from services.platform.agent_service import AgentService
 from services.tasks import task_events
 
@@ -99,18 +108,24 @@ def kind_of(graph: Any) -> str | None:
 def active_for(
     session: Session, company_id: int, kind: str | None
 ) -> list[WorkflowDefinition]:
-    """The active work definitions that replace the built-in for *kind*."""
-    rows = session.exec(
-        select(WorkflowDefinition).where(
-            WorkflowDefinition.company_id == company_id,
-            WorkflowDefinition.lifecycle == workflows.WORK,
-            WorkflowDefinition.status == "active",
-        )
-    ).all()
+    """The active work definitions no binding names that replace the
+    built-in for *kind* (slice 3's rule)."""
+    rows = workflow_bindings.unbound_active(session, company_id)
     exact = [r for r in rows if kind and kind_of(r.graph) == kind]
     if exact or kind == workflows.ACCEPTANCE_TESTS_KIND:
         return exact
     return [r for r in rows if kind_of(r.graph) is None]
+
+
+def resolve(
+    session: Session, company_id: int, column_id: int | None, kind: str | None
+) -> tuple[Any, list[WorkflowDefinition]]:
+    """The binding (or None) and the definitions that apply to a task of
+    *kind* claimed from *column_id*, most specific first (§3.5)."""
+    bound = workflow_bindings.resolve(session, company_id, column_id, kind)
+    if bound is not None:
+        return bound[0], [bound[1]]
+    return None, active_for(session, company_id, kind)
 
 
 def current_pin(session: Session, task_id: int | None) -> TaskWorkflowRun | None:
@@ -202,7 +217,9 @@ def start(session: Session, item: BacklogItem, company_id: int) -> dict | None:
     run it is in when it has one; ``None`` when the built-in runs it."""
     if (run := running(session, item)) is not None:
         return run
-    rows = active_for(session, company_id, item.kind)
+    begun = current_run_start(session, item.id)
+    column = workflow_bindings.column_of_claim(begun)
+    binding, rows = resolve(session, company_id, column, item.kind)
     if not rows:
         return None
     if len(rows) > 1:
@@ -214,11 +231,12 @@ def start(session: Session, item: BacklogItem, company_id: int) -> dict | None:
             + ", ".join(f"{r.name} v{r.version}" for r in rows),
         )
     row = rows[0]
-    begun = current_run_start(session, item.id)
-    if begun is None or (
-        row.activated_at is not None and _naive(begun.created_at) < row.activated_at
+    since = [row.activated_at, getattr(binding, "created_at", None)]
+    if begun is None or any(
+        at is not None and _naive(begun.created_at) < _naive(at) for at in since
     ):
-        # Under way before the version was activated: it keeps the built-in.
+        # Under way before the version was activated or bound: it keeps the
+        # built-in.
         return None
     pin = TaskWorkflowRun(
         company_id=company_id,
@@ -229,11 +247,30 @@ def start(session: Session, item: BacklogItem, company_id: int) -> dict | None:
         graph=row.graph,
         graph_sha256=row.graph_sha256,
         start_event_id=begun.id,
+        binding_id=getattr(binding, "id", None),
     )
     plan = check(session, pin)
     session.add(pin)
     session.flush()
     return {"pin": pin, "plan": plan}
+
+
+def limits_of(session: Session, task_id: int | None) -> dict[str, Any]:
+    """The budgets the task's pinned definition sets (slice 5), when its graph
+    still hashes to the pin; nothing for a built-in, whose budgets are the
+    company's. A pin whose digest fails sets nothing here: every stage's
+    ``check`` blocks the task for a person first."""
+    pin = current_pin(session, task_id)
+    if pin is None or workflows.definition_sha256(pin.graph or {}) != pin.graph_sha256:
+        return {}
+    limits = (pin.graph or {}).get("limits")
+    return dict(limits) if isinstance(limits, dict) else {}
+
+
+def budget(session: Session, task_id: int | None, name: str, default: int) -> int:
+    """The pinned definition's budget *name* for the task, else *default*."""
+    value = limits_of(session, task_id).get(name)
+    return value if isinstance(value, int) and not isinstance(value, bool) else default
 
 
 def refuse(session: Session, item: BacklogItem, error: CannotRun) -> None:

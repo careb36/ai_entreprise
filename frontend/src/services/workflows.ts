@@ -92,9 +92,10 @@ export interface TaskWorkflow {
   task_id: number
   status: string
   source: 'builtin' | 'stored'
-  /** `pinned`: the version its run pinned; `active`: the version it will pin once started. */
-  resolved_from: 'builtin_kind' | 'builtin_default' | 'pinned' | 'active'
-  binding: { point: string; column: string | null; kind: string | null }
+  /** `pinned`: the version its run pinned; `bound` or `active`: the version it will pin once started, from a binding or by its kind. */
+  resolved_from: 'builtin_kind' | 'builtin_default' | 'pinned' | 'active' | 'bound'
+  /** The binding point it resolved from: `id` is null when no binding applies (slice 5). */
+  binding: { point: string; column: string | null; kind: string | null; id?: number | null }
   definition: { name: string; version: number; lifecycle: string; steps: unknown[] }
   definition_sha256: string
   validation: { valid: boolean; refusals: Refusal[]; notes: { note: string; detail: string }[] }
@@ -104,9 +105,10 @@ export interface TaskWorkflow {
   attempt: { number: number; open: boolean }
   limits: {
     rework: number
-    rework_source: 'company' | 'deployment'
+    rework_source: 'company' | 'deployment' | 'workflow'
     rework_counting: 'shared' | 'per_source'
     review_failures: number
+    review_failures_source?: 'default' | 'workflow'
     ceiling: number
   }
   used: { reworks: number; review_failures: number }
@@ -195,10 +197,36 @@ export interface CompanyWorkflows {
   builtins: BuiltinWorkflow[]
   step_types: StepTypeInfo[]
   delivery_tests: boolean
-  /** False until bindings exist (slice 5). */
+  /** True since slice 5: the engine reads bindings first. */
   bindings_read: boolean
-  /** How the worker picks a stored version until then: an active work version replaces the built-in of its task kind. */
-  engine_runs?: 'active_by_kind'
+  /** How the worker picks a stored version: a binding for the column and kind, else an unbound active work version by its task kind. */
+  engine_runs?: 'active_by_kind' | 'bindings_then_active_by_kind'
+  bindings?: WorkflowBinding[]
+}
+
+/**
+ * A work workflow bound to a todo column, for one task kind or any (docs/WORKFLOWS.md §3.5, slice 5).
+ * `board_column_id` null is the To do status's own column. Only a signed-in Owner binds or unbinds.
+ */
+export interface WorkflowBinding {
+  id: number
+  company_id: number
+  point: string
+  board_column_id: number | null
+  column_label: string | null
+  kind: string | null
+  workflow_name: string
+  /** The workflow has an active version: the binding applies to tasks claimed from now on. */
+  in_force: boolean
+  active_version: number | null
+  created_by: string
+  created_at: string | null
+}
+
+export interface NewBinding {
+  workflow_name: string
+  board_column_id: number | null
+  kind: string | null
 }
 
 /** A refusal's body (`detail`): the reason, its words, and the validator's refusals on a 409. */
@@ -226,6 +254,9 @@ export const workflowApi = {
   activate: (id: number) => api.post<WorkflowVersion>(`/v1/workflows/${id}/activate`),
   deactivate: (id: number) => api.post<WorkflowVersion>(`/v1/workflows/${id}/deactivate`),
   reject: (id: number) => api.post<WorkflowVersion>(`/v1/workflows/${id}/reject`),
+  bind: (companyId: number, binding: NewBinding) =>
+    api.post<WorkflowBinding>(`/v1/companies/${companyId}/workflow_bindings`, binding),
+  unbind: (id: number) => api.delete<{ id: number; unbound: boolean }>(`/v1/workflow_bindings/${id}`),
 }
 
 const companyKey = (companyId: number | null) => ['company-workflows', companyId] as const
@@ -285,5 +316,20 @@ export function useTaskWorkflow(taskId: number, enabled: boolean) {
     queryKey: ['task-workflow', taskId],
     queryFn: () => workflowApi.task(taskId),
     enabled,
+  })
+}
+
+export type BindingAction = { kind: 'bind'; binding: NewBinding } | { kind: 'unbind'; id: number }
+
+/** Bind or unbind: the backend refuses anyone but a signed-in Owner, and audits it. */
+export function useBindingAction(companyId: number | null) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (action: BindingAction): Promise<unknown> =>
+      action.kind === 'bind' ? workflowApi.bind(companyId as number, action.binding) : workflowApi.unbind(action.id),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: companyKey(companyId) })
+      void client.invalidateQueries({ queryKey: ['board-columns', companyId] })
+    },
   })
 }

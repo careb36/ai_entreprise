@@ -5,7 +5,7 @@ import Workflows from './Workflows'
 import { queryClient } from '../lib/queryClient'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
-import type { CompanyWorkflows, WorkflowVersion } from '../services/workflows'
+import type { CompanyWorkflows, WorkflowBinding, WorkflowVersion } from '../services/workflows'
 
 function response(status: number, body: unknown = {}) {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
@@ -25,19 +25,19 @@ function version(extra: Partial<WorkflowVersion> = {}): WorkflowVersion {
   }
 }
 
-function listing(versions: WorkflowVersion[]): CompanyWorkflows {
+function listing(versions: WorkflowVersion[], bindings?: WorkflowBinding[]): CompanyWorkflows {
   return {
-    company_id: 4, versions, delivery_tests: true, bindings_read: false, step_types: [],
+    company_id: 4, versions, delivery_tests: true, bindings_read: bindings !== undefined, step_types: [], bindings,
     builtins: [{ name: 'fabrique.default', version: 1, lifecycle: 'work', kind: null, graph: { ...GRAPH, name: 'fabrique.default' }, graph_sha256: SHA }],
   }
 }
 
-function stubApi(versions: WorkflowVersion[], overrides: Record<string, () => Response> = {}) {
+function stubApi(versions: WorkflowVersion[], overrides: Record<string, () => Response> = {}, bindings?: WorkflowBinding[]) {
   const fetch = vi.fn(async (url: string, init: RequestInit = {}) => {
     const { pathname } = new URL(url)
     const key = `${init.method ?? 'GET'} ${pathname}`
     if (overrides[key]) return overrides[key]()
-    if (key === 'GET /v1/companies/4/workflows') return response(200, listing(versions))
+    if (key === 'GET /v1/companies/4/workflows') return response(200, listing(versions, bindings))
     if (key === 'GET /v1/workflows/7') {
       return response(200, { ...versions[0], graph: GRAPH, validation: {
         valid: true, refusals: [], notes: [], delivery_tests: true, graph_sha256: SHA, computed_sha256: SHA, intact: true, can_activate: true,
@@ -156,5 +156,35 @@ describe('Workflows', () => {
     await waitFor(() => expect(screen.queryByLabelText(/Definition \(JSON\)/)).not.toBeInTheDocument())
     const post = fetch.mock.calls.find(([url, init]) => String(url).endsWith('/v1/companies/4/workflows') && init?.method === 'POST')
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ definition: { name: 'acme.next', lifecycle: 'work', steps: [] } })
+  })
+
+  it('lets only an Owner bind a workflow to a column and shows the server refusal', async () => {
+    const bound: WorkflowBinding = {
+      id: 3, company_id: 4, point: 'todo', board_column_id: null, column_label: null, kind: 'chore',
+      workflow_name: 'acme.lean', in_force: true, active_version: 1, created_by: 'ana@acme.test', created_at: null,
+    }
+    const fetch = stubApi([version({ status: 'active', can_activate: false })], {
+      'POST /v1/companies/4/workflow_bindings': () => response(409, { detail: { reason: 'binding_taken', detail: 'bound' } }),
+    }, [bound])
+    renderAs('Owner')
+
+    const panel = await screen.findByRole('region', { name: /Bindings/ })
+    expect(panel).toHaveTextContent('To do (its own column)')
+    expect(panel).toHaveTextContent('In force: version 1')
+    fireEvent.change(within(panel).getByLabelText(/Task kind/), { target: { value: 'chore' } })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Bind' }))
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('This column and task kind already have a binding.')
+    const post = fetch.mock.calls.find(([url, init]) => String(url).endsWith('/v1/companies/4/workflow_bindings') && init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ workflow_name: 'acme.lean', board_column_id: null, kind: 'chore' })
+  })
+
+  it('shows a Viewer the bindings without a way to change them', async () => {
+    stubApi([version({ status: 'active', can_activate: false })], {}, [])
+    renderAs('Viewer')
+
+    const panel = await screen.findByRole('region', { name: /Bindings/ })
+    expect(panel).toHaveTextContent('No binding yet.')
+    expect(panel).toHaveTextContent('Only an Owner binds or unbinds a workflow.')
+    expect(within(panel).queryByRole('button', { name: 'Bind' })).not.toBeInTheDocument()
   })
 })

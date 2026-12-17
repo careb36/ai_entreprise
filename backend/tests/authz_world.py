@@ -52,7 +52,7 @@ from models.rsi_cycle import RsiCycle
 from models.run_secret import RunSecret
 from models.specification import Specification
 from models.wiki import WikiPage, WikiPageVersion
-from models.workflow import BoardColumn, WorkflowDefinition
+from models.workflow import BoardColumn, WorkflowBinding, WorkflowDefinition
 from services.contracts.workflows import definition_sha256
 
 ROLES = ("Viewer", "Manager", "Owner")
@@ -306,7 +306,8 @@ def build_world(session) -> World:
         ],
     }
     # The shared test engine has no such table until a test creates it.
-    WorkflowDefinition.__table__.create(session.get_bind(), checkfirst=True)
+    for model in (WorkflowDefinition, WorkflowBinding):
+        model.__table__.create(session.get_bind(), checkfirst=True)
     workflow = _add(
         session,
         WorkflowDefinition(
@@ -322,6 +323,16 @@ def build_world(session) -> World:
     column = _add(
         session,
         BoardColumn(company_id=cid, status="todo", label="Ready", created_by="authz"),
+    )
+    binding = _add(
+        session,
+        WorkflowBinding(
+            company_id=cid,
+            kind="authz",
+            workflow_name="authz.flow",
+            slot="todo:own:authz",
+            created_by="authz@example.com",
+        ),
     )
     pack = _add(
         session,
@@ -385,6 +396,7 @@ def build_world(session) -> World:
         "provider_id": provider.id,
         "workflow_id": workflow.id,
         "column_id": column.id,
+        "binding_id": binding.id,
         "user_id": bystander.id,
         "index": 0,
         "provider": "slack",

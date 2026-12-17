@@ -10,11 +10,15 @@
 - ``POST /v1/workflows/{id}/activate``          put a version in force (a signed-in Owner; 409 while it is refused)
 - ``POST /v1/workflows/{id}/deactivate``        retire the version in force (a signed-in Owner)
 - ``POST /v1/workflows/{id}/reject``            close a draft (a signed-in Owner)
+- ``GET  /v1/companies/{id}/workflow_bindings`` the company's bindings (Viewer)
+- ``POST /v1/companies/{id}/workflow_bindings`` bind a work workflow to a todo column, for a kind or any (a signed-in Owner)
+- ``DELETE /v1/workflow_bindings/{id}``         unbind (a signed-in Owner)
 
-Activation, deactivation and rejection are a signed-in human Owner's: an
-API token is refused like a Manager, and the Manager agent never does them
-(``change_workflow`` is in ``ALWAYS_ESCALATE``; §9 decision 2, I4). Nothing
-here changes how a task runs: bindings are slice 5 and the engine slice 3.
+Activation, deactivation, rejection, binding and unbinding are a signed-in
+human Owner's: an API token is refused like a Manager, and the Manager agent
+never does them (``change_workflow`` is in ``ALWAYS_ESCALATE``; §9 decision
+2, I4). The engine (slice 3) runs what they put in force, read through the
+bindings since slice 5 (``loop/workflow_bindings.py``).
 """
 
 from typing import Any
@@ -26,6 +30,7 @@ from models import BacklogItem, Company, Sprint, User, WorkflowDefinition
 from pydantic import Field
 from schemas import RequestModel
 from services.contracts import workflows
+from services.loop import workflow_bindings as bindings
 from services.loop import workflow_definitions as stored
 from services.loop import workflow_view
 from sqlmodel import Session
@@ -51,7 +56,16 @@ class Definition(RequestModel):
     )
 
 
-def _refused(exc: stored.WorkflowRefused) -> HTTPException:
+class Binding(RequestModel):
+    workflow_name: str = Field(min_length=1, max_length=64)
+    # None: the todo status's own column.
+    board_column_id: int | None = None
+    # None: any kind but QA's test-writing one.
+    kind: str | None = Field(default=None, max_length=32)
+    point: str = Field(default="todo", max_length=16)
+
+
+def _refused(exc: stored.WorkflowRefused | bindings.BindingRefused) -> HTTPException:
     return HTTPException(status_code=exc.status, detail=exc.detail)
 
 
@@ -103,10 +117,14 @@ def company_workflows(
         "builtins": stored.builtins(),
         "step_types": workflows.registry(),
         "delivery_tests": stored.delivery_tests(),
-        # No binding exists until slice 5: an active work version replaces
-        # the built-in of its task kind (``workflow_engine``, slice 3).
-        "bindings_read": False,
-        "engine_runs": "active_by_kind",
+        # Since slice 5 the engine reads bindings first, then an unbound
+        # active work version by its task kind (``workflow_engine``).
+        "bindings_read": True,
+        "engine_runs": "bindings_then_active_by_kind",
+        "bindings": [
+            bindings.serialize(session, b)
+            for b in bindings.listing(session, company_id)
+        ],
     }
 
 
@@ -210,3 +228,67 @@ def reject_workflow(
         return stored.serialize(stored.reject(session, row, by=_by(user)[0]))
     except stored.WorkflowRefused as exc:
         raise _refused(exc) from exc
+
+
+@router.get("/companies/{company_id}/workflow_bindings")
+def company_bindings(
+    company_id: int,
+    session: Session = Depends(get_session),  # noqa: B008
+    user: User | None = Depends(current_user_if_required),  # noqa: B008
+):
+    require_company_role(session, user, company_id, "Viewer")
+    if session.get(Company, company_id) is None:
+        raise HTTPException(status_code=404, detail="Company not found")
+    return {
+        "company_id": company_id,
+        "bindings": [
+            bindings.serialize(session, b)
+            for b in bindings.listing(session, company_id)
+        ],
+        "points": [bindings.TODO],
+        "later_points": list(bindings.LATER_POINTS),
+    }
+
+
+@router.post("/companies/{company_id}/workflow_bindings", status_code=201)
+def bind_workflow(
+    company_id: int,
+    payload: Binding,
+    session: Session = Depends(get_session),  # noqa: B008
+    user: User | None = Depends(current_user_if_required),  # noqa: B008
+):
+    owner_person(session, user, company_id)
+    if session.get(Company, company_id) is None:
+        raise HTTPException(status_code=404, detail="Company not found")
+    by, user_id = _by(user)
+    try:
+        row = bindings.bind(
+            session,
+            company_id,
+            workflow_name=payload.workflow_name,
+            column_id=payload.board_column_id,
+            kind=payload.kind,
+            point=payload.point,
+            by=by,
+            user_id=user_id,
+        )
+    except bindings.BindingRefused as exc:
+        raise _refused(exc) from exc
+    return bindings.serialize(session, row)
+
+
+@router.delete("/workflow_bindings/{binding_id}")
+def unbind_workflow(
+    binding_id: int,
+    session: Session = Depends(get_session),  # noqa: B008
+    user: User | None = Depends(current_user_if_required),  # noqa: B008
+):
+    row = bindings.by_id(session, binding_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Binding not found")
+    owner_person(session, user, row.company_id)
+    try:
+        bindings.unbind(session, row, by=_by(user)[0])
+    except bindings.BindingRefused as exc:
+        raise _refused(exc) from exc
+    return {"id": binding_id, "unbound": True}

@@ -26,7 +26,14 @@ issue #829).
   ``BacklogItem.board_column_id`` places it in one of its status's columns;
   nothing in the loop reads either. A Manager edits columns (§5).
 
-The measurement columns of §3.6 come with slice 6; bindings with slice 5.
+- ``WorkflowBinding`` — a work workflow bound to a ``todo`` column, for
+  one task kind or any (slice 5, ``services/loop/workflow_bindings.py``):
+  the workflow's name, so the version in force is its active one. Only a
+  signed-in Owner binds or unbinds (§9 decision 2). ``slot`` is the binding
+  point the backend computes (column and kind), unique per company: one
+  binding per point, NULLs included.
+
+The measurement columns of §3.6 come with slice 6.
 """
 
 from datetime import UTC, datetime
@@ -100,6 +107,8 @@ class TaskWorkflowRun(SQLModel, table=True):
     # The task's ``claimed`` event that started the run: a ``done`` or
     # ``discarded`` event after it ends the pin.
     start_event_id: int | None = None
+    # The binding it resolved from (slice 5), or None for an unbound version.
+    binding_id: int | None = Field(default=None, foreign_key="workflow_bindings.id")
     # "running" | "done" | "refused"
     state: str = "running"
     # Why it could not run (``workflow_engine`` names the reason).
@@ -122,3 +131,24 @@ class BoardColumn(SQLModel, table=True):
     created_by: str
     created_at: datetime = Field(default_factory=_utcnow)
     updated_at: datetime = Field(default_factory=_utcnow)
+
+
+class WorkflowBinding(SQLModel, table=True):
+    __tablename__ = "workflow_bindings"
+    __table_args__ = (UniqueConstraint("company_id", "slot"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    # "todo" until after-done and sprint-close workflows run (slice 8).
+    point: str = "todo"
+    # The custom column, or None for the status's own column.
+    board_column_id: int | None = Field(default=None, foreign_key="board_columns.id")
+    # The task kind it applies to, or None for any kind but QA's test-writing one.
+    kind: str | None = None
+    # The workflow's name: its active version is what runs.
+    workflow_name: str
+    # ``workflow_bindings.slot_of(point, column, kind)``, computed here.
+    slot: str
+    created_by: str
+    created_by_user_id: int | None = Field(default=None, foreign_key="users.id")
+    created_at: datetime = Field(default_factory=_utcnow)
