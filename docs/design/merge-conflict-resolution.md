@@ -71,6 +71,33 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    `conflict_resolution_accepted` or `conflict_resolution_accept_failed`;
    the segregation-of-duties report lists it as an approval. The
    integration then runs again under the sprint's lock.
+   **Editing a held proposal** (`services/release/resolution_edit.py`, the
+   same route with an `edit` body): the person may amend DevOps's region
+   texts before accepting, and name the lines the edit drops, each with a
+   reason. Only the proposal's files, and per file as many regions, kept
+   whole. The edit is the person's claim: it is kept on `accepted` as `edit`
+   (who, the texts, the named drops and a SHA-256 the backend computes over
+   what it sends, never one from the browser), apart from DevOps's `claim`
+   and the daemon's `observed`. The daemon checks it from the start like
+   DevOps's (`accept.edited`): no marker, parse, the rest as git merged it,
+   no test lost, every line either side added kept or named, and commits only
+   when it drops exactly the lines the person named (none for an edit that
+   keeps both sides), with `Fabrique-Edited-By:` beside
+   `Fabrique-Accepted-By:`. A lost line the person did not name fails the
+   check and nothing is written; the note keeps the lines lost per side, and
+   the page offers them to be named on the next try. After a commit the
+   sprint is integrated again, so the suite, the type check and the lint
+   (both compared with the base) judge the edit before anything is
+   published or merged; a failure is `tests_failed` or `checks_failed` and
+   waits for a person. Editing is accepting: the same Manager role and the
+   same segregation of duties (`ACCEPT_HELD`); the audit entry names the
+   person as `edited_by` and `accepted_by`, with `edit_sha256`. Reference
+   (design only, no code): GitHub's suggested changes in a pull request
+   review (a person amends a proposed change and the checks run again on
+   the commit), Copilot coding agent's review loop (a person's push to the
+   agent's branch is checked by CI before it can merge) and the
+   review-then-apply flows of OpenHands and Devin (the person edits the
+   agent's diff; the platform runs the tests again).
 
 5. **A queue, not a stop (point 6).** A branch that conflicts is aborted and
    skipped, and the branches after it are still merged, except those that
@@ -219,6 +246,8 @@ resolver, and anything in the branches it reads, is untrusted.
 | Tampering: excuse a drop | Name every line it drops with a plausible reason | A named drop is never committed by the platform: the attempt waits for a person with the proposal, the reason (a claim) and the lines the daemon saw lost (an observation). |
 | Elevation: accept one's own held resolution | The person who started the sprint accepts the drops DevOps proposed for it | `sod.enforce` (`ACCEPT_HELD`, the sprint's starter as requester): refused and audited, unless the company's mode, the single-person exception or an emergency change (approved after the fact) says otherwise. A Viewer cannot call the route. |
 | Tampering: accept other drops than those shown | The branch moved after the person read the proposal, so it now drops other lines | The daemon checks the resent proposal from the start and commits only when the lines it drops are exactly the accepted ones, per file; otherwise nothing is written. Only the latest integration's attempt, while it still waits on that branch, under the sprint's lock. |
+| Tampering: an edit slips past the checks | A person's edit rewrites code outside the conflict, or drops a side's lines without saying so | The edit is a claim checked from the start like DevOps's: only region texts, the rest git's merge; a lost line not named fails; it commits only when it drops exactly the named lines. Then the suite, the type check and the lint run on the merged tree. |
+| Repudiation: who changed DevOps's proposal | A committed resolution differs from what DevOps proposed, and nobody can say who wrote the difference | The note keeps DevOps's `claim` and the person's `edit` apart; the commit carries `Fabrique-Edited-By:`; the audit chain records `edited_by`, `accepted_by` and the edit's hash, computed by the backend. |
 | Spoofing a baseline | Errors planted at the base to hide the sprint's own | The base is the commit the daemon read (`base_commit`), the outputs are the daemon's bytes read by the backend, and a key must match as many times at the base: a new instance of an existing error still counts as new. Residual: a same-text error moved to another line of the same file reads as the base's. |
 | Tampering: hide code in a resolution | Add a backdoor line inside a region | Residual: an added line passes the checks. The full suite runs on the result, the merge commit names the resolver and the files, and a person merges the pull request. |
 | Tampering: write outside the project | Path `../../x` or `.git/hooks/x` | `_inside` refuses `..`, absolute paths and `.git`; only paths git reports as conflicted are written. |
@@ -305,11 +334,20 @@ prevents textual conflicts only).
 
 ## Not built
 
-- Editing a held proposal before accepting it: the person accepts it as
-  DevOps wrote it, or resolves by hand.
 - A baseline for the suite itself: a test that already failed at the base
   still fails the merged tree (`tests_failed`); only the type check and the
-  lint are compared with the base.
+  lint are compared with the base. Left out of the slice that built editing
+  because it cannot be done safely from what the platform reads today. The
+  type check and the lint print one line per error naming a file, which the
+  backend keys and counts. A suite's output has no such shape: the project's
+  test command is free-form, so the backend has only its exit status and its
+  bytes. Comparing exit statuses would hide a new failure behind an old one,
+  and reading test names from free-form output would be a guess, against the
+  rule that a check is an observation. It needs a structured report the
+  platform reads itself, for example JUnit XML (pytest `--junitxml`, the
+  `junit` reporter of Vitest or Jest), in a path the daemon names, so a
+  failure is keyed by its test's id and counted like a lint line. It also
+  runs the whole suite a second time at the base. Both are their own change.
 - The resolver round lives in `services/loop/worker/` rather than in
   `services/learning/`: the loop's public interface to `learning` is listed in
   the protected `docs/architecture/contexts.json`, and its keep-or-revert

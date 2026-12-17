@@ -14,8 +14,9 @@ integration branch and opens one pull or merge request for the sprint
 (``services/release/integration_publish.py``).
 ``POST /v1/sprints/{id}/integration/{integration_id}/resolutions/{n}/accept``
 (Manager, not the sprint's requester) accepts a DevOps resolution the daemon
-held for a person, then integrates again
-(``services/release/resolution_accept.py``, issue #781).
+held for a person, as written or edited by the person first (``edit``), then
+integrates again (``services/release/resolution_accept.py``,
+``resolution_edit.py``, issue #781).
 ``GET /v1/companies/{id}/integration/conflict_metrics`` (Viewer) is the
 company's merge-conflict metrics, measured from its recorded integrations
 (``services/release/conflict_metrics.py``, issue #781).
@@ -26,6 +27,8 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request
 from models import Sprint, User
 from models.integration import SprintIntegration
+from pydantic import Field
+from schemas import RequestModel
 from services.loop import sod_requesters
 from services.platform import sod
 from services.release import (
@@ -34,6 +37,7 @@ from services.release import (
     integration_checks,
     integration_review,
     resolution_accept,
+    resolution_edit,
 )
 from services.release.git_publish import PublishRefused
 from services.release.integration_publish import publish_spec, record_publication
@@ -57,6 +61,31 @@ router = APIRouter(prefix="/v1", tags=["Integration"])
 # A push and the platform's CLI run on the person's machine; give them time.
 PUBLISH_TIMEOUT_SECONDS = 150.0
 HISTORY_LIMIT = 20
+
+
+class EditedRegions(RequestModel):
+    path: str = Field(min_length=1, max_length=500)
+    regions: list[str] = Field(max_length=40)
+
+
+class NamedDrop(RequestModel):
+    path: str = Field(min_length=1, max_length=500)
+    side: str = Field(pattern="^(ours|theirs)$")
+    line: str = Field(min_length=1, max_length=resolution_edit.MAX_DROP_LINE)
+    reason: str = Field(min_length=1, max_length=resolution_edit.MAX_DROP_REASON)
+
+
+class ResolutionEdit(RequestModel):
+    """A person's edit of the held proposal: each region's text, and the lines it drops."""
+
+    files: list[EditedRegions] = Field(min_length=1, max_length=50)
+    drops: list[NamedDrop] = Field(default_factory=list)
+
+
+class AcceptAsked(EmergencyAsked):
+    """Accept a held resolution, as written or with the person's ``edit``."""
+
+    edit: ResolutionEdit | None = None
 
 
 def _sprint(session: Session, user: User | None, sprint_id: int, role: str) -> Sprint:
@@ -266,16 +295,19 @@ async def accept_conflict_resolution(
     integration_id: int,
     index: int,
     request: Request,
-    payload: EmergencyAsked | None = None,
+    payload: AcceptAsked | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Accept the lines a held DevOps resolution drops, and integrate again.
 
     The daemon checks the proposal again and commits it only when it drops
-    exactly the lines shown. The person who started the sprint does not
-    accept it (segregation of duties, ``sod.ACCEPT_HELD``), unless the body's
-    ``emergency_reason`` lets it through as an emergency change (issue #831).
+    exactly the lines shown. With ``edit`` the person's own region texts are
+    sent instead, a claim the daemon checks from the start and commits only
+    when it drops exactly the lines the edit names. The person who started
+    the sprint does not accept it (segregation of duties, ``sod.ACCEPT_HELD``),
+    unless the body's ``emergency_reason`` lets it through as an emergency
+    change (issue #831).
     """
     sprint = _sprint(session, user, sprint_id, "Manager")
     nats_client = getattr(request.app.state, "nats_client", None)
@@ -286,9 +318,8 @@ async def accept_conflict_resolution(
                 status_code=409, detail="An integration of this sprint is running"
             )
         try:
-            row, _note = resolution_accept.target(
-                session, sprint, integration_id, index
-            )
+            row, note = resolution_accept.target(session, sprint, integration_id, index)
+            edited = _edited(note, payload.edit if payload else None)
             actor = sod.actor_of(session, user)
             outcome = resolution_accept.segregate(
                 session,
@@ -306,6 +337,7 @@ async def accept_conflict_resolution(
                 by=_who(user),
                 by_user_id=actor.user_id if actor else None,
                 sod_outcome=outcome,
+                edited=edited,
             )
         except resolution_accept.AcceptRefused as exc:
             raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
@@ -327,3 +359,17 @@ async def accept_conflict_resolution(
             reason = getattr(exc, "detail", None) or getattr(exc, "message", str(exc))
             return {"accepted": entry, "integration": None, "integration_error": reason}
     return {"accepted": entry, "integration": {"id": after.id, "status": after.status}}
+
+
+def _edited(note: dict, edit: ResolutionEdit | None) -> list[dict] | None:
+    """The person's edit as the daemon's files, or ``None``; 422 when it does not fit the proposal."""
+    if edit is None:
+        return None
+    try:
+        return resolution_edit.edited_files(
+            note,
+            [f.model_dump() for f in edit.files],
+            [d.model_dump() for d in edit.drops],
+        )
+    except resolution_edit.EditRefused as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

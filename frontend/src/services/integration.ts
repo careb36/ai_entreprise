@@ -86,6 +86,8 @@ export interface ResolutionFileCheck {
    */
   tests?: { required: number | null; kept: number | null; missing: string[]; unverifiable?: string | null } | null
   dropped?: ResolutionDrop[]
+  /** Lines each side added that the resolution lost, as the daemon observed them. */
+  lost?: Partial<Record<'ours' | 'theirs', string[]>>
 }
 
 /** What the resolver proposed: a claim, never written unless the daemon committed it. */
@@ -129,6 +131,23 @@ export interface ResolutionAcceptance {
   /** Segregation of duties' outcome: separated, exception, emergency, not_held or unattributed. */
   sod: string
   observed: ResolutionObserved
+  /** The person's edit of the proposal before accepting it: their claim, with the platform's hash. */
+  edit?: ResolutionEditRecord
+}
+
+/** A person's edit of a held proposal, as the note keeps it (`resolution_edit.record_of`). */
+export interface ResolutionEditRecord {
+  by: string
+  files: { path: string; regions: string[] }[]
+  drops: (ResolutionDrop & { path: string })[]
+  /** Computed by the platform over what it sent to the daemon. */
+  sha256: string
+}
+
+/** What a person sends to edit a held proposal: each region's text, and the lines it drops with a reason. */
+export interface ResolutionEditAsked {
+  files: { path: string; regions: string[] }[]
+  drops: (ResolutionDrop & { path: string })[]
 }
 
 /** An earlier integration in the plan's history, newest first. */
@@ -200,15 +219,20 @@ export interface AcceptedResolution {
 
 /**
  * Manager, not the sprint's requester (segregation of duties), unless as an
- * emergency change: accept the lines a held DevOps resolution drops (issue #781).
- * Refreshes the plan and its history.
+ * emergency change: accept the lines a held DevOps resolution drops (issue #781),
+ * as DevOps wrote it or with the person's `edit`, which the daemon checks
+ * again. Refreshes the plan and its history.
  */
 export function useAcceptResolution(sprintId: number) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ integrationId, index, emergencyReason }: { integrationId: number; index: number; emergencyReason: string | null }) =>
-      action<AcceptedResolution>(sprintId, `integration/${integrationId}/resolutions/${index}/accept`,
-        emergencyReason ? { emergency_reason: emergencyReason } : {}),
+    mutationFn: ({ integrationId, index, emergencyReason, edit }: {
+      integrationId: number; index: number; emergencyReason: string | null; edit?: ResolutionEditAsked
+    }) =>
+      action<AcceptedResolution>(sprintId, `integration/${integrationId}/resolutions/${index}/accept`, {
+        ...(emergencyReason ? { emergency_reason: emergencyReason } : {}),
+        ...(edit ? { edit } : {}),
+      }),
     onSuccess: () => client.invalidateQueries({ queryKey: integrationKey(sprintId) }),
   })
 }

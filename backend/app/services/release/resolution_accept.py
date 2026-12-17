@@ -33,6 +33,12 @@ one step instead of resolving by hand.
   After a commit the integration runs again (the caller does it, still under
   the lock), so the suite, the type check and the lint judge the result; a
   person still merges or publishes it.
+- **Or edited first** (``resolution_edit``): the person may amend DevOps's
+  region texts and name the lines the edit drops. The edit is the person's
+  claim, kept on ``accepted`` as ``edit`` with the platform's hash; the daemon
+  checks it from the start like DevOps's (``accept.edited``) and commits only
+  when it drops exactly the lines the person named. The audit entry names
+  the person as editor and acceptor.
 
 Reference: GitHub's conflict editor (the person sees each side and commits the
 resolution as themself) and the four-eyes release of ``sod`` (ISO/IEC
@@ -51,7 +57,7 @@ from sqlmodel import Session, select
 from services.loop import sod_requesters
 from services.platform import sod
 from services.platform.agent_service import AgentService
-from services.release import conflict_resolution
+from services.release import conflict_resolution, resolution_edit
 from services.workspace import workspace_daemon
 
 ACCEPTED = "conflict_resolution_accepted"
@@ -184,8 +190,30 @@ def segregate(
         raise AcceptRefused(refused.status, refused.detail) from refused
 
 
-def request_of(row: SprintIntegration, note: dict[str, Any], by: str) -> dict[str, Any]:
-    """The ``workspace.git.resolve`` request that resends the proposal, accepted by *by*."""
+def request_of(
+    row: SprintIntegration,
+    note: dict[str, Any],
+    by: str,
+    edited: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """The ``workspace.git.resolve`` request that resends the proposal, accepted by *by*.
+
+    With *edited* (``resolution_edit.edited_files``), the person's edit is sent
+    instead, and the lines it names as dropped are the ones accepted."""
+    if edited is not None:
+        resolver = note.get("resolver") or "DevOps"
+        return {
+            "workspace_root": row.repository,
+            "branch": row.branch,
+            "merge": note.get("branch"),
+            "files": edited,
+            "resolver": f"{by}, editing {resolver}'s proposal",
+            "accept": {
+                "by": by,
+                "dropped": resolution_edit.dropped_of(edited),
+                "edited": True,
+            },
+        }
     return {
         "workspace_root": row.repository,
         "branch": row.branch,
@@ -205,8 +233,11 @@ def record(
     by: str,
     by_user_id: int | None,
     sod_outcome: str,
+    edit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Keep the daemon's answer on the note as ``accepted``, audited; the entry kept."""
+    """Keep the daemon's answer on the note as ``accepted``, audited; the entry kept.
+
+    *edit* is the person's edit (``resolution_edit.record_of``), kept as a claim."""
     row = session.get(SprintIntegration, row_id)
     committed = conflict_resolution.status_of(report) == "committed"
     entry = {
@@ -216,6 +247,7 @@ def record(
         "at": _now().isoformat(),
         "sod": sod_outcome,
         "observed": conflict_resolution.observed_of(report),
+        **({"edit": edit} if edit is not None else {}),
     }
     details = dict(row.details or {})
     notes = [dict(n) for n in details.get("resolutions") or []]
@@ -237,6 +269,12 @@ def record(
             "branch": notes[index].get("branch"),
             "by_user_id": by_user_id,
             "sod": sod_outcome,
+            "accepted_by": by,
+            **(
+                {"edited_by": edit["by"], "edit_sha256": edit["sha256"]}
+                if edit is not None
+                else {}
+            ),
         },
         result={
             "commit": entry["observed"]["commit"],
@@ -258,8 +296,10 @@ async def accept(
     by: str,
     by_user_id: int | None,
     sod_outcome: str,
+    edited: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Resend the held proposal with the person's acceptance; the ``accepted`` entry kept.
+    """Resend the held proposal, or the person's edit of it, with the person's
+    acceptance; the ``accepted`` entry kept.
 
     Raises ``workspace_daemon.DaemonUnavailable`` or ``DaemonError`` when the
     daemon could not answer; nothing is recorded then."""
@@ -267,7 +307,7 @@ async def accept(
     report = await workspace_daemon.daemon_request(
         nats_client,
         "workspace.git.resolve",
-        request_of(row, note, by),
+        request_of(row, note, by, edited),
         conflict_resolution.RESOLVE_TIMEOUT_SECONDS,
     )
     return record(
@@ -278,6 +318,7 @@ async def accept(
         by=by,
         by_user_id=by_user_id,
         sod_outcome=sod_outcome,
+        edit=resolution_edit.record_of(edited, by) if edited is not None else None,
     )
 
 

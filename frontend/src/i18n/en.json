@@ -5757,6 +5757,16 @@
     "acceptedIntegrated": "Committed. Integration #{{id}} ran on the result: {{status}}.",
     "acceptedNotIntegrated": "Committed, but the integration did not run again: {{reason}}",
     "acceptNotCommitted": "The daemon did not commit it: see what it observed below.",
+    "edit": {
+      "open": "Edit before accepting",
+      "hint": "Your edit is your claim: the daemon checks it from the start, as it checked DevOps's proposal (no marker left, the file parses, the rest as git merged it, no test lost, every line either side added kept or named below), and commits it only if it drops exactly the lines you name. Then the sprint is integrated again and the suite, type check and lint judge it.",
+      "dropsTitle": "Lines your edit drops",
+      "dropLine": "Drop a line {{side}} added in {{path}}:",
+      "reason": "Why these lines are dropped",
+      "submit": "Check the edit and commit it",
+      "cancel": "Cancel",
+      "claimTitle": "What {{name}} wrote (an edit, a claim; hash {{hash}})"
+    },
     "acceptedBy": "Accepted by {{name}} (segregation of duties: {{sod}})",
     "acceptance": {
       "committed": "accepted and committed",

@@ -199,6 +199,39 @@ describe('accepting a held resolution (issue #781)', () => {
     )
   })
 
+  it('lets a Manager edit the proposal and name the lines the edit drops', async () => {
+    // The last edit lost a line: the daemon's report offers it to be named.
+    const lastEdit = {
+      status: 'not_committed' as const, by: 'Ana', by_user_id: 2, at: '', sod: 'separated',
+      edit: { by: 'Ana', files: [{ path: 'page.py', regions: ['side = 1\n'] }], drops: [], sha256: 'a'.repeat(64) },
+      observed: { commit: null, problems: [], file_checks: [{ path: 'page.py', ok: false, problems: ['drops'], lost: { ours: ['side = True'] } }] },
+    }
+    const fetch = vi.fn(async () => respond(201, { accepted: { ...lastEdit, status: 'committed' }, integration: { id: 12, status: 'tests_passed' } }))
+    vi.stubGlobal('fetch', fetch)
+    renderHeld([{ ...heldRow, resolutions: [{ ...heldAttempt, accepted: lastEdit }] }])
+    expect(screen.getByText(i18n.t('conflictResolution.edit.claimTitle', { name: 'Ana', hash: 'a'.repeat(12) }))).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('conflictResolution.edit.open') }))
+    const region = screen.getByRole('textbox', { name: i18n.t('conflictResolution.region', { path: 'page.py', number: 1 }) })
+    // It starts from the person's last edit, not committed.
+    expect(region).toHaveValue('side = 1\n')
+    fireEvent.change(region, { target: { value: 'side = 2\n' } })
+    const lost = screen.getByRole('checkbox', { name: /side = True/ })
+    fireEvent.click(lost)
+    const submit = screen.getByRole('button', { name: i18n.t('conflictResolution.edit.submit') })
+    // A named drop needs a reason before it is sent.
+    expect(submit).toBeDisabled()
+    fireEvent.change(screen.getByRole('textbox', { name: i18n.t('conflictResolution.edit.reason') }), { target: { value: 'replaced by side = 2' } })
+    fireEvent.click(submit)
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({
+      edit: {
+        files: [{ path: 'page.py', regions: ['side = 2\n'] }],
+        drops: [{ path: 'page.py', side: 'ours', line: 'side = True', reason: 'replaced by side = 2' }],
+      },
+    })
+  })
+
   it('shows the refusal of segregation of duties', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => respond(403, { detail: 'Segregation of duties: you started the sprint, so another person approves it.' })))
     renderHeld([heldRow])

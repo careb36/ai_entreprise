@@ -24,6 +24,7 @@ from services.release import (
     integration,
     integration_jobs,
     resolution_accept,
+    resolution_edit,
 )
 from sod_helpers import _audits, _person
 
@@ -468,6 +469,112 @@ def test_a_resolution_the_daemon_does_not_commit_stays_held(
     assert accepted["status"] == "not_committed"
     assert accepted["observed"]["problems"] == moved["problems"]
     assert _audits(sqlite_session, company.id, resolution_accept.NOT_COMMITTED)
+
+
+# --- a person edits the held proposal before accepting it ------------------
+
+EDIT = {"files": [{"path": "page.py", "regions": ["side = True\nwide = True\n"]}]}
+
+
+def test_an_edit_must_fit_the_held_proposal():
+    fit = resolution_edit.edited_files(HELD_NOTE, EDIT["files"], [])
+    assert fit == EDIT["files"] and resolution_edit.dropped_of(fit) == {"page.py": []}
+    drop = {"path": "page.py", "side": "theirs", "line": "wide = True", "reason": "r"}
+    named = resolution_edit.edited_files(HELD_NOTE, EDIT["files"], [drop])
+    assert named[0]["drops"] == [
+        {"side": "theirs", "line": "wide = True", "reason": "r"}
+    ]
+    for files, drops in (
+        ([{"path": "other.py", "regions": ["x"]}], []),
+        ([{"path": "page.py", "regions": ["a", "b"]}], []),
+        ([], []),
+        (EDIT["files"], [{**drop, "path": "other.py"}]),
+        (EDIT["files"], [{**drop, "line": "a\nb"}]),
+        (EDIT["files"], [{**drop, "reason": " "}]),
+    ):
+        with pytest.raises(resolution_edit.EditRefused):
+            resolution_edit.edited_files(HELD_NOTE, files, drops)
+    # The hash is the platform's, over what it sends.
+    assert resolution_edit.record_of(fit, "M")["sha256"] == resolution_edit.sha256(fit)
+    assert resolution_edit.sha256(fit) != resolution_edit.sha256(named)
+
+
+@pytest.mark.usefixtures("enforcement")
+def test_a_person_edits_a_held_resolution_and_the_platform_checks_it_again(
+    monkeypatch, sqlite_session, test_client
+):
+    company = _company_only(sqlite_session)
+    starter, as_starter = _person(sqlite_session, company.id, "Manager")
+    other, as_other = _person(sqlite_session, company.id, "Manager")
+    sprint, row = _held(sqlite_session, company, started_by=starter.id)
+    lost = {
+        "ok": False,
+        "commit": None,
+        "problems": [],
+        "files": [{"path": "page.py", "ok": False, "lost": {"theirs": ["x"]}}],
+    }
+    sent, attempts = _accepting(monkeypatch, lost)
+    # The starter edits no more than accepts; a file the proposal lacks is refused.
+    assert (
+        test_client.post(
+            _url(sprint, row), json={"edit": EDIT}, headers=as_starter
+        ).status_code
+        == 403
+    )
+    wrong = {"files": [{"path": "other.py", "regions": ["x"]}]}
+    assert (
+        test_client.post(
+            _url(sprint, row), json={"edit": wrong}, headers=as_other
+        ).status_code
+        == 422
+    )
+    assert sent == []
+
+    # An edit that fails the daemon's checks is not committed; what was lost is kept.
+    failed = test_client.post(_url(sprint, row), json={"edit": EDIT}, headers=as_other)
+    assert failed.status_code == 201 and failed.json()["integration"] is None
+    ((_subject, body),) = sent
+    assert body["files"] == EDIT["files"]
+    assert body["accept"] == {
+        "by": other.full_name,
+        "dropped": {"page.py": []},
+        "edited": True,
+    }
+    assert body["resolver"] == f"{other.full_name}, editing DevOps (m)'s proposal"
+    sqlite_session.refresh(row)
+    accepted = row.details["resolutions"][0]["accepted"]
+    assert (
+        accepted["status"] == "not_committed"
+        and accepted["edit"]["by"] == other.full_name
+    )
+    assert accepted["observed"]["file_checks"][0]["lost"] == {"theirs": ["x"]}
+    assert attempts == []
+
+    # Committed: the integration runs again, and the audit names the editor with the platform's hash.
+    sent.clear()
+    monkeypatch.setattr(
+        resolution_accept.workspace_daemon,
+        "daemon_request",
+        lambda *_a: _done(sent, _a),
+    )
+    done = test_client.post(_url(sprint, row), json={"edit": EDIT}, headers=as_other)
+    assert done.status_code == 201, done.text
+    assert done.json()["integration"] == {"id": 999, "status": "tests_passed"}
+    sqlite_session.refresh(row)
+    (note,) = row.details["resolutions"]
+    assert note["claim"] == HELD_NOTE["claim"] and note["status"] == "needs_person"
+    edit = note["accepted"]["edit"]
+    assert edit["files"] == EDIT["files"] and edit["drops"] == []
+    assert edit["sha256"] == resolution_edit.sha256(EDIT["files"])
+    (audit, *_rest) = _audits(sqlite_session, company.id, resolution_accept.ACCEPTED)
+    details = audit.details if isinstance(audit.details, dict) else {}
+    assert details.get("edited_by") == other.full_name
+    assert details.get("edit_sha256") == edit["sha256"]
+
+
+async def _done(sent, args):
+    sent.append(args)
+    return COMMITTED
 
 
 def _company_only(session):
