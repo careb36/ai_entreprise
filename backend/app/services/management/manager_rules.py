@@ -262,9 +262,30 @@ CHECKS: dict[str, Callable[[dict[str, Any], Any], str | None]] = {
 }
 
 
+# The rules that accept a held delivery, which a task's workflow may narrow
+# (``contracts/workflows.APPROVE_RULES``; a parity test).
+ACCEPT_RULES = ("accept_delivery", "accept_high_risk")
+
+
+def _workflow_narrows(rule: str, facts: dict[str, Any]) -> str | None:
+    """Why the task's pinned ``approve`` step leaves *rule* out (issue #829
+    slice 5, I9): ``person_only``, or a subset of the accept rules that does
+    not name it. A step only narrows the policy: a rule the policy does not
+    name never holds, whatever the step says. Unreadable is person-only."""
+    if rule not in ACCEPT_RULES or "workflow_approvers" not in facts:
+        return None
+    allowed = facts.get("workflow_approvers")
+    if not isinstance(allowed, list):
+        return "the task's workflow asks a person to accept it (approve: person_only)"
+    if rule not in allowed:
+        shown = ", ".join(str(r) for r in allowed) or "no rule"
+        return f"the task's workflow lets only {shown} accept it, not {rule}"
+    return None
+
+
 def rule_holds(rule: str, facts: dict[str, Any], policy: Any) -> str | None:
     """Why *rule* does not hold for *facts*, or ``None`` when it does."""
     check = CHECKS.get(rule)
     if check is None:
         return "unknown rule"
-    return check(facts, policy)
+    return _workflow_narrows(rule, facts) or check(facts, policy)

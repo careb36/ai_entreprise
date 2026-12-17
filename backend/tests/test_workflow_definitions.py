@@ -15,7 +15,7 @@ import hashlib
 import json
 
 import pytest
-from services.contracts import roles, workflow_validation, workflows
+from services.contracts import roles, workflow_plan, workflow_validation, workflows
 from services.contracts.workflow_validation import validate
 
 
@@ -422,7 +422,7 @@ def test_parallel_steps_never_share_the_worktree_with_a_writer():
     steps = [
         *MINIMAL,
         _s("r1", "review", ("v",)),
-        _s("r2", "review", ("v",)),
+        _s("r2", "review", ("v",), role="Architect"),
         _s("n", "notify", ("v",)),
         _s("a", "approve", ("r1", "r2")),
     ]
@@ -510,3 +510,71 @@ def test_without_a_review_a_verified_run_closes_on_evidence():
         "event": "closed_on_evidence",
     }
     assert _guard()["event"] == workflows.CLOSED_BY_REVIEW
+
+
+# --- slice 5: reviews in sequence and the approve step ----------------------
+
+
+def _reviewed(*reviews, approve=None):
+    steps = [*MINIMAL]
+    after = "v"
+    for key, role in reviews:
+        steps.append(_s(key, "review", (after,), role=role))
+        after = key
+    if approve is not None:
+        steps.append(_s("a", "approve", (after,), **approve))
+    return _work(*steps)
+
+
+def test_a_second_review_is_another_roles():
+    same = validate(_reviewed(("r1", "QA"), ("r2", "QA")), delivery_tests=False)
+    assert _reasons(same) == ["review_role_duplicate"]
+    assert same["refusals"][0]["step"] == "r2"
+    two = _reviewed(("r1", "QA"), ("r2", "Architect"))
+    assert validate(two, delivery_tests=False)["valid"]
+
+
+def test_the_engine_runs_reviews_in_sequence_by_any_role():
+    plan = workflow_plan.plan(_reviewed(("qa", "QA"), ("arch", "Architect")))
+    assert plan["runs"] and plan["has_review"]
+    assert plan["reviews"] == [
+        {"key": "qa", "role": "QA"},
+        {"key": "arch", "role": "Architect"},
+    ]
+    assert workflow_plan.plan(_reviewed(("sec", "Architect")))["runs"]
+    # Side by side is slice 7's.
+    side = _work(
+        *MINIMAL,
+        _s("r1", "review", ("v",)),
+        _s("r2", "review", ("v",), role="Architect"),
+    )
+    plan = workflow_plan.plan(side)
+    assert not plan["runs"]
+    assert ("engine_order", 7) in [(r["reason"], r["slice"]) for r in plan["refusals"]]
+
+
+@pytest.mark.parametrize(
+    ("config", "when", "approver"),
+    [
+        ({}, "guard", sorted(workflows.APPROVE_RULES)),
+        ({"approver": "person_only"}, "guard", "person_only"),
+        ({"approver": ["accept_high_risk"]}, "guard", ["accept_high_risk"]),
+        (
+            {"when": "always", "approver": ["accept_delivery"]},
+            "always",
+            ["accept_delivery"],
+        ),
+    ],
+)
+def test_the_engine_runs_an_approve_step_that_only_narrows(config, when, approver):
+    plan = workflow_plan.plan(_reviewed(("qa", "QA"), approve=config))
+    assert plan["runs"]
+    assert plan["approve"] == {"key": "a", "when": when, "approver": approver}
+    assert workflow_plan.plan(_reviewed(("qa", "QA")))["approve"] is None
+
+
+def test_an_approve_step_cannot_widen_the_policy():
+    # I9: anything but person_only or a subset of the accept rules is refused.
+    for value in (["accept_delivery", "merge_local"], [], "manager", ["x"]):
+        result = validate(_reviewed(("qa", "QA"), approve={"approver": value}))
+        assert _reasons(result) == ["config_invalid"], value

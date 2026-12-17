@@ -421,6 +421,21 @@ def test_the_projection_covers_every_step_of_the_built_in(kind):
     assert workflow_view.NOT_PROJECTED not in {s["state"] for s in steps}
 
 
+def test_each_of_two_reviews_shows_its_own_reviewers_verdict():
+    graph = workflows.builtin_for(workflows.WORK, None)
+    graph["steps"].insert(-1, {"key": "arch", "type": "review", "after": ["qa"]})
+    ok = {"kind": "reviewed", "actor": "QA", "payload": {"verdict": "approved"}}
+    events = [{"kind": "claimed", "actor": "system"}, ok]
+    roles = {"qa": "QA", "arch": "Architect"}
+    steps = {
+        s["key"]: s
+        for s in workflow_view.project_steps(
+            graph, events, {}, "in_review", "QA", roles
+        )
+    }
+    assert (steps["qa"]["state"], steps["arch"]["state"]) == ("done", "running")
+
+
 def test_a_stored_version_shows_as_what_will_run_then_as_the_pin(
     test_client, db, signing_key
 ):

@@ -171,6 +171,7 @@ function StepRow({ step }: { step: WorkflowStep }) {
           {step.tests?.outcome && t('workflow.tests', { outcome: step.tests.outcome })}
         </p>
       )}
+      {step.type === 'approve' && <ApproveRule config={step.config} />}
       {step.detail && <p className="line-clamp-3 whitespace-pre-wrap break-words text-fg">{step.detail}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {step.run_ids.map(id => (
@@ -184,6 +185,22 @@ function StepRow({ step }: { step: WorkflowStep }) {
       <Produced items={step.produces} />
     </li>
   )
+}
+
+/**
+ * Who an `approve` step lets accept (docs/WORKFLOWS.md I9, slice 5): a person
+ * only, or the Manager policy's accept rules it names, of which only those the
+ * company's policy also names apply; and whether it asks every time.
+ */
+function ApproveRule({ config }: { config: Record<string, unknown> }) {
+  const { t } = useTranslation()
+  const approver = config.approver
+  const rules = Array.isArray(approver) ? approver.map(String).join(', ') : ''
+  let who: string | null = null
+  if (approver === 'person_only') who = t('workflow.approver.personOnly')
+  else if (rules) who = t('workflow.approver.rules', { rules })
+  const when = config.when === 'always' ? t('workflow.approver.always') : t('workflow.approver.guard')
+  return <p className="text-fg-muted">{who ? `${when} ${who}` : when}</p>
 }
 
 function GuardRow({ guard }: { guard: WorkflowGuard }) {

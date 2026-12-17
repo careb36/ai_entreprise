@@ -36,6 +36,7 @@ from services.loop.answers import llm_failure as _llm_failure
 from services.loop.worker import close, execute, messages, review_prompt, scope_review
 from services.loop.worker.qa_review_reads import answer as review_answer
 from services.loop.worker.review_hold import person_hold as _person_hold
+from services.loop.worker.review_steps import passed as _step_passed
 from services.models import model_routing
 from services.platform import company_limits_setting
 from services.platform.glassroom import publish_glassroom
@@ -114,8 +115,9 @@ async def _qa_review(
     deliverable: str,
     qa_review_failures: int,
     quality_gate_blocked_ids: set[int],
+    step: dict[str, Any] | None = None,
 ) -> None:
-    """QA reviews one delivery; a task QA leaves blocked joins ``quality_gate_blocked_ids``."""
+    """QA, or a workflow's review *step*, reviews one delivery (blocked: the set)."""
     # The task branch as the daemon reads it: every attempt, not only this one.
     branch, branch_reply = await review_prompt.task_branch_view(
         session, nats_client, item, sprint
@@ -181,6 +183,9 @@ async def _qa_review(
         normalized_review, needs_work, scope_decisions = scope_review.apply(
             normalized_review, verdict == RESULT_NEEDS_WORK, scope_blocks
         )
+        if step and not step["last"] and not needs_work:  # the next review follows
+            ctx = (session, nats_client, item, sprint, reviewer_dict)
+            return await _step_passed(*ctx, normalized_review, scope_decisions, step)
         risk_hold, risk_check = await _person_hold(
             session, item, sprint, deliverable, needs_work
         )

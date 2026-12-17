@@ -1003,7 +1003,8 @@
       "gate_blocked": "❌ El control previo a la revisión bloqueó el entregable de: {{task}} ({{detail}}).",
       "workflow_closed_on_evidence": "✅ {{task}} se cerró con evidencia verificada: su flujo no tiene revisión → terminada",
       "workflow_awaiting_person": "🛡️ {{task}} está verificada, pero su flujo no tiene revisión; espera que una persona la acepte.",
-      "workflow_refused": "❌ El flujo de {{task}} no se puede ejecutar ({{detail}}). Bloqueada hasta que una persona actúe."
+      "workflow_refused": "❌ El flujo de {{task}} no se puede ejecutar ({{detail}}). Bloqueada hasta que una persona actúe.",
+      "review_step_approved": "✅ {{agent}} aprobó {{task}}: revisión {{step}} de {{count}}; sigue la próxima revisión."
     },
     "previousSprintValue": "{{done}}/{{total}} completadas ({{rate}}%)",
     "daemonState": {
@@ -6173,7 +6174,13 @@
     "resolvedPinned": "Esta tarea ejecuta la versión de la empresa fijada cuando empezó; su sha256 se vuelve a comprobar antes de cada paso.",
     "resolvedActive": "Esta tarea no ha empezado: ejecutará la versión activa de la empresa, que se fijará cuando empiece.",
     "resolvedBound": "Esta tarea no ha empezado: ejecutará el flujo vinculado a {{column}}, que se fijará cuando empiece.",
-    "pinBroken": "La versión fijada ya no se puede comprobar ({{reason}}), así que la tarea espera a una persona y no se ejecuta ningún paso."
+    "pinBroken": "La versión fijada ya no se puede comprobar ({{reason}}), así que la tarea espera a una persona y no se ejecuta ningún paso.",
+    "approver": {
+      "personOnly": "Solo una persona acepta: el agente Manager nunca lo hace.",
+      "rules": "Acepta una persona, o el agente Manager con {{rules}}, solo donde la política de la empresa también la nombra.",
+      "always": "Cada entrega espera a que alguien la acepte.",
+      "guard": "Pide que alguien acepte cuando la guarda lo pide."
+    }
   },
   "workflows": {
     "title": "Flujos de trabajo",

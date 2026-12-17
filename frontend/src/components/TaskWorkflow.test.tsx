@@ -147,6 +147,20 @@ describe('TaskWorkflow', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('digest_mismatch')
   })
 
+  it('says who an approve step lets accept, and whether it asks every time', async () => {
+    const body = projection({
+      steps: [
+        step('accept', 'approve', { config: { when: 'always', approver: 'person_only' } }),
+        step('late', 'approve', { config: { when: 'guard', approver: ['accept_high_risk'] } }),
+      ],
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, body)))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/Every delivery waits for acceptance\. Only a person accepts/)).toBeInTheDocument()
+    expect(screen.getByText(/Manager agent under accept_high_risk/)).toBeInTheDocument()
+  })
+
   it('shows a load error with a retry', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(404, { detail: 'Task not found' })))
     renderPanel()

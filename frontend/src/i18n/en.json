@@ -1003,7 +1003,8 @@
       "gate_blocked": "❌ The pre-review gate blocked the deliverable for: {{task}} ({{detail}}).",
       "workflow_closed_on_evidence": "✅ {{task}} closed on verified evidence: its workflow has no review → done",
       "workflow_awaiting_person": "🛡️ {{task}} is verified but its workflow has no review; waiting for a person to accept it.",
-      "workflow_refused": "❌ The workflow of {{task}} cannot run ({{detail}}). Blocked for a person."
+      "workflow_refused": "❌ The workflow of {{task}} cannot run ({{detail}}). Blocked for a person.",
+      "review_step_approved": "✅ {{agent}} approved {{task}}: review {{step}} of {{count}}; the next review follows."
     },
     "previousSprintValue": "{{done}}/{{total}} done ({{rate}}%)",
     "daemonState": {
@@ -6173,7 +6174,13 @@
     "resolvedPinned": "This task runs the company version pinned when it started; its sha256 is checked again before every step.",
     "resolvedActive": "This task has not started: it will run the company's active version, pinned when it starts.",
     "resolvedBound": "This task has not started: it will run the workflow bound to {{column}}, pinned when it starts.",
-    "pinBroken": "The pinned version no longer checks out ({{reason}}), so the task waits for a person and no step runs on it."
+    "pinBroken": "The pinned version no longer checks out ({{reason}}), so the task waits for a person and no step runs on it.",
+    "approver": {
+      "personOnly": "Only a person accepts: the Manager agent never does.",
+      "rules": "A person accepts, or the Manager agent under {{rules}}, only where the company's policy names it too.",
+      "always": "Every delivery waits for acceptance.",
+      "guard": "Asks for acceptance when the guard does."
+    }
   },
   "workflows": {
     "title": "Workflows",

@@ -1,7 +1,7 @@
 # Workflows per board column: a design
 
 > **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
-> built, 2026-12-16; slice 4 and the first part of slice 5 built,
+> built, 2026-12-16; slice 4 and the first two parts of slice 5 built,
 > 2026-12-17 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
@@ -18,12 +18,14 @@
 > ([§7.4](#74-what-slice-4-built)); an Owner's bindings of a work workflow
 > to a `todo` column and a task kind, read by the engine at the claim, a
 > definition's budgets within the ceiling, and no removing a bound column
-> or deactivating a bound workflow ([§7.5](#75-what-slice-5-built-so-far)).
+> or deactivating a bound workflow ([§7.5](#75-what-slice-5-built-so-far));
+> reviews by several roles one after another, and an `approve` step that
+> holds every delivery or narrows the Manager policy, never widening it
+> ([§7.6](#76-what-the-second-part-of-slice-5-built)).
 > With nothing bound or active the worker runs the built-in, which is
 > today's loop, byte for byte, and with no column the board is today's.
-> Remaining: the rest of slice 5 (a second `review`, `approve` with a
-> narrowed Manager policy, `notify`, rework counted per source; §7.5) and
-> slices 6 to 9.
+> Remaining: the rest of slice 5 (`notify` and rework counted per source;
+> §7.6) and slices 6 to 9.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -652,15 +654,92 @@ is the one the claim records, never the card's placement read later
 read from the pin and only while its digest holds, and a mismatch is left
 to the stage's own check, which blocks for a person (fail closed).
 
-Not built yet, for the next pull request of slice 5: a second `review` and
-the rule that no role reviews its own work across two reviews, `approve` as
-a step the engine runs with `person_only` or a subset of the Manager
+Left by this part for the next pull request of slice 5: a second `review`
+and the rule that no role reviews its own work across two reviews, `approve`
+as a step the engine runs with `person_only` or a subset of the Manager
 policy's accept rules applied as the intersection with the current policy
 (I9), `notify` through the webhook outbox, and `rework_counting:
-"per_source"`. Each is still refused by name by `contracts/workflow_plan`,
-so activation is a 409 `engine_unsupported` for a definition that uses it.
+"per_source"`. The first two are built (§7.6); `notify` and the budget per
+source are still refused by name by `contracts/workflow_plan`, so
+activation is a 409 `engine_unsupported` for a definition that uses them.
 Also not here: bindings for `done` columns and the sprint's close (slice 8)
 and refining a column with a saved view's filter (§3.5).
+
+### 7.6 What the second part of slice 5 built
+
+Issue #829. The review stage: reviews by several roles in sequence, and an
+`approve` step the engine runs. Removing QA's review was built with slice 3
+(§7.3). With nothing bound or active, or a pinned definition with one review
+by QA, the review stage records the golden event sequences of §7.3
+unchanged.
+
+- **What the engine runs** (`contracts/workflow_plan`). A work definition
+  may name more than one `review`, one after another, each by any catalogue
+  role (`config.role`); `plan` returns them in order (`reviews`). Reviews
+  side by side stay refused (`engine_order`, slice 7), and a second step of
+  any other type stays refused (`engine_step_count`, which no slice plans).
+  The `approve` step runs with any `when` (`guard` or `always`) and
+  `approver` the validator allows; `plan` returns them (`approve`).
+- **The validator** (`contracts/workflow_validation`). Two reviews by one
+  role are refused (`review_role_duplicate`): the same role reading the same
+  work twice is one review. An `approver` other than `person_only` or a
+  non-empty subset of the two accept rules was already refused
+  (`config_invalid`, I9).
+- **Reviews in sequence** (`worker/review_steps`, called by
+  `worker/workflow_stage.next_review` before the review). Each step's
+  reviewer is its role, except that a role never reviews its own work: a
+  step whose role is the task's assignee goes to the Architect when the
+  company hired one, as today's QA review does. With two reviews or more the
+  rule is strict at run time: a reviewer who is still the assignee, or two
+  steps that come to one role, block the task for a person (`blocked` with
+  `needs_person`, reason `workflow review_role`), never one review counted
+  twice. The next review is the first whose reviewer has not approved the
+  current delivery (its `reviewed` events since the latest `delivered`). An
+  approval before the last is a `reviewed` event naming its
+  `workflow_step`, with no status change: the task stays `in_review` for the
+  next reviewer, and no hold is read. Only the last review's approval meets
+  the hold check and the terminal guard, so no review closes alone. Any
+  review's `NEEDS WORK:` is today's send-back, from the one shared rework
+  budget; the next delivery is read by every review again. The unusable
+  answers are counted per task across its reviews, as today.
+- **The approve step** (`workflow_engine.approve_of`). With `when: always`,
+  `worker/review_hold.person_hold` holds every approval (and, without a
+  review, every verified delivery) for acceptance, with the step named in
+  the hold. Such a hold is not the autonomy level's, so the Manager agent
+  may accept it only under the strict rule `accept_high_risk`, as the
+  history checker already requires. Its `approver` narrows who may accept:
+  the Manager agent's inbox reads it for a held task
+  (`sprint_control.workflow_approvers`, the loop's public reader, into the
+  fact `workflow_approvers`), and `management/manager_rules.rule_holds`
+  lets an accept rule hold only when the step names it too; `person_only`
+  names none. The policy's own rules are weighed first, so a rule the
+  company's policy does not name never holds whatever the step names: only
+  the intersection applies (I9). A pin whose graph no longer hashes to its
+  sha256 reads as `person_only` and `always`.
+- **Readers.** The task page's Workflow panel shows each review's own
+  verdict, the next one running and the guard waiting until every review
+  approved, and, for an `approve` step, who may accept and whether it asks
+  every time. Glassroom says when a review approved and the next follows
+  (`glassroom.events.review_step_approved`).
+
+Decisions made while building it: a second review must be another role's,
+at save and at run time, after the separation of duties of NIST SP 800-53
+AC-5; with one review a self-review keeps today's rule (the Architect if
+hired, else the reviewer itself), so a definition with QA's review alone
+runs today's loop. The narrowing is applied where the Manager agent
+decides, from facts read at decision time, not stored with the suggestion
+(NIST SP 800-53 AC-6, least privilege; OWASP ASVS 4.0.3 V1.4, fail
+closed). An intermediate approval records no hold and no status, so a task
+never waits for a person before every reviewer read it, and the history
+checker's rules hold unchanged; it gains no rule here (`history_check.py`
+is protected), and a stricter one (`done` only after every review of a
+pinned graph) is left to the owner.
+
+Not built yet, for the next pull request of slice 5: `notify` through the
+webhook outbox (the loop does not import `integrations`; the outbox's own
+`before_flush` watcher is the place, §3.2) and `rework_counting:
+"per_source"` (a counter per source at the text gate, the delivery gate and
+each reviewer). Both are still refused by name, with slice 5.
 
 ## 8. Risks, and what is not taken from Flow
 

@@ -223,7 +223,11 @@ back while delivery tests run. `workflow_plan.plan` (slice 3) says whether
 the task worker runs a work definition as written: its steps in ready-set
 order, which must follow the worker's stages, whether it has a review, and
 each part the engine cannot run yet by name with the slice of §7 that
-brings it. From Aixle Flow (Apache 2.0), read as data only.
+brings it. Since slice 5 it also returns the `reviews` in order (several,
+each by a catalogue role) and the `approve` step's `when` and `approver`
+(`approvers`: `person_only` or a subset of the accept rules), and the
+validator refuses two reviews by one role (`review_role_duplicate`). From
+Aixle Flow (Apache 2.0), read as data only.
 
 ## See also
 

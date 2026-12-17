@@ -14,6 +14,12 @@ answers whether the task worker can run it as written, and how:
 - ``limits``: since slice 5 the engine applies a definition's budgets
   (``rework`` and ``review_failures``, within the ceiling the validator
   holds) in place of the company's; one shared rework budget, as today.
+- ``reviews``: the ``review`` steps in order, each with its ``key`` and the
+  ``role`` it names (slice 5: one or more, each by another role; the run
+  time rule that no role reviews its own work is ``worker/review_steps``).
+- ``approve``: the ``approve`` step's ``when`` and ``approver`` (slice 5):
+  ``person_only`` or a subset of the Manager policy's accept rules, which
+  only ever narrows the policy (I9); ``None`` without one.
 - ``refusals``: what this slice's engine cannot run yet, each by name, with
   the slice that brings it (§7). The engine never runs part of a definition
   and never falls back to the built-in for a definition an Owner activated:
@@ -22,10 +28,11 @@ answers whether the task worker can run it as written, and how:
 
 What slice 3 runs is today's loop with two choices a definition may make:
 whether QA's review is in it (§9 decision 1), and whether an ``approve``
-step is written out (the guard asks a person either way, I2); slice 5 adds
-its budgets. Every other
-field must say what today's loop does; the rest comes with slices 5, 7, 8
-and 9.
+step is written out (the guard asks a person either way, I2). Slice 5 adds
+its budgets, reviews by any catalogue role in sequence, and an ``approve``
+step that asks for acceptance every time or narrows who may accept. Every
+other field must say what today's loop does; the rest (``notify``, a rework
+budget per source) comes later in slice 5, and with slices 7, 8 and 9.
 
 Pure: no I/O. Taken from Aixle Flow (Apache 2.0), read as data only:
 ready-set scheduling with an unsatisfiable graph treated as a failure.
@@ -40,6 +47,7 @@ from services.contracts.workflows import (
     ACCEPTANCE_TESTS_KIND,
     APPROVE_RULES,
     ASSIGNEE,
+    PERSON_ONLY,
     WORK,
     ready_sets,
     steps_of,
@@ -55,12 +63,17 @@ _TODAY: dict[str, dict[str, Any]] = {
     "review": {"role": "QA"},
     "approve": {"when": "guard", "approver": sorted(APPROVE_RULES)},
 }
-# The slice of §7 that brings what this one refuses.
-_LATER = {
+# Config the engine runs whatever the value the validator allows (slice 5).
+_RUNS_ANY = {("review", "role"), ("approve", "when"), ("approve", "approver")}
+# A type that may appear more than once, one step after another.
+_REPEATABLE = ("review",)
+# The slice of §7 that brings what this one refuses; ``None``: no slice plans
+# it (a second step of a type other than ``review``).
+_LATER: dict[str, int | None] = {
     "notify": 5,
     "limits": 5,
     "config": 5,
-    "count": 5,
+    "count": None,
     "order": 7,
     "lifecycle": 8,
     "console": 9,
@@ -89,7 +102,7 @@ def _config(step: Mapping[str, Any], kind: str | None) -> list[dict]:
     for name, value in step["config"].items():
         if name == "approver" and isinstance(value, list):
             value = sorted(map(str, value))
-        if value == today.get(name):
+        if value == today.get(name) or (step["type"], name) in _RUNS_ANY:
             continue
         later = "console" if (name, value) == ("producer", "console") else "config"
         out.append(
@@ -141,7 +154,7 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
                 )
             )
             continue
-        if step["type"] in seen:
+        if step["type"] in seen and step["type"] not in _REPEATABLE:
             refusals.append(
                 _refusal(
                     "engine_step_count",
@@ -184,13 +197,51 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
                     "count",
                 )
             )
-    return _result(refusals, order, "review" in seen)
+    by_key = {s["key"]: s for s in steps}
+    reviews = [
+        {"key": k, "role": by_key[k]["config"].get("role", "QA")}
+        for k in order
+        if by_key[k]["type"] == "review"
+    ]
+    approve = next(
+        (
+            {
+                "key": k,
+                "when": by_key[k]["config"].get("when", "guard"),
+                "approver": approvers(by_key[k]["config"]),
+            }
+            for k in order
+            if by_key[k]["type"] == "approve"
+        ),
+        None,
+    )
+    return _result(refusals, order, bool(reviews), reviews, approve)
 
 
-def _result(refusals: list[dict], order: list[str], has_review: bool) -> dict:
+def approvers(config: Mapping[str, Any]) -> str | list[str]:
+    """Who an ``approve`` step lets accept: ``person_only``, or the accept
+    rules it names (all of them when it names none). At run time only their
+    intersection with the company's Manager policy applies (I9)."""
+    value = config.get("approver")
+    if value == PERSON_ONLY:
+        return PERSON_ONLY
+    if isinstance(value, list):
+        return sorted(r for r in map(str, value) if r in APPROVE_RULES)
+    return sorted(APPROVE_RULES)
+
+
+def _result(
+    refusals: list[dict],
+    order: list[str],
+    has_review: bool,
+    reviews: list[dict] | None = None,
+    approve: dict | None = None,
+) -> dict:
     return {
         "runs": not refusals,
         "refusals": refusals,
         "order": order,
         "has_review": has_review,
+        "reviews": reviews or [],
+        "approve": approve,
     }

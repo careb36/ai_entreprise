@@ -41,9 +41,9 @@ from models import BacklogItem, Sprint
 from models.agent_run import Verification
 from sqlmodel import Session, select
 
-from services.contracts import workflow_validation, workflows
+from services.contracts import workflow_plan, workflow_validation, workflows
 from services.loop import workflow_bindings, workflow_engine
-from services.loop.worker import qa_review, record, review, review_hold
+from services.loop.worker import qa_review, record, review, review_hold, review_steps
 from services.platform import company_limits_setting
 from services.tasks import task_events, task_projection
 from services.tasks.board import DELIVERY_GATE_AUTHOR, QUALITY_GATE_AUTHOR
@@ -158,8 +158,19 @@ def _verify(attempt: list, verifications: Mapping[int, Any]) -> dict[str, Any]:
     return _step(PENDING, [])
 
 
-def _review(attempt: list, status: str, reviewer: str) -> dict[str, Any]:
-    verdicts = [e for e in attempt if e.get("kind") == "reviewed" and _by_role(e)]
+def _review(
+    attempt: list, status: str, reviewer: str, own: bool = False, turn: bool = True
+) -> dict[str, Any]:
+    """A review step: with several (slice 5), only *reviewer*'s verdicts are
+    its own (*own*), and it runs only once the reviews before it approved
+    (*turn*)."""
+    verdicts = [
+        e
+        for e in attempt
+        if e.get("kind") == "reviewed"
+        and _by_role(e)
+        and (not own or e.get("actor") == reviewer)
+    ]
     failed = [e for e in attempt if e.get("kind") == "review_failed"]
     exhausted = [
         e
@@ -179,7 +190,7 @@ def _review(attempt: list, status: str, reviewer: str) -> dict[str, Any]:
         return _step(state, mine, verdict=verdict, reviewer=last.get("actor"))
     if exhausted:
         return _step(BLOCKED, mine, reviewer=reviewer, failures=len(failed))
-    state = RUNNING if status == "in_review" else PENDING
+    state = RUNNING if status == "in_review" and turn else PENDING
     return _step(state, mine, reviewer=reviewer, failures=len(failed))
 
 
@@ -204,13 +215,15 @@ def project_steps(
     verifications: Mapping[int, Any],
     status: str,
     reviewer: str,
+    reviewers: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Each step of *definition* with its state in the latest attempt, in the
-    order the steps become ready (``ready_set`` is the set's index)."""
+    order the steps become ready (``ready_set`` is the set's index).
+    *reviewers* names each review step's role when there are several."""
     attempt = latest_attempt(events)
     steps = {s["key"]: s for s in workflows.steps_of(definition)}
     sets, _ = workflows.ready_sets(list(steps.values()))
-    out = []
+    out: list[dict[str, Any]] = []
     for index, keys in enumerate(sets):
         for key in keys:
             step = steps[key]
@@ -221,6 +234,9 @@ def project_steps(
                 state = _run_tests(attempt, verifications)
             elif kind == "verify":
                 state = _verify(attempt, verifications)
+            elif kind == "review" and reviewers:
+                turn = all(o["state"] == DONE for o in out if o["type"] == "review")
+                state = _review(attempt, status, reviewers[key], True, turn)
             elif kind == "review":
                 state = _review(attempt, status, reviewer)
             elif kind == "approve":
@@ -284,8 +300,10 @@ async def _guard(
     events: list,
     has_review: bool,
     deliverable: str,
+    reviews: Sequence[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
-    """The terminal guard's reading of the task now."""
+    """The terminal guard's reading of the task now; with several *reviews*
+    (their projected steps) the work is approved only once every one is."""
     status = item.status or "todo"
     attempt = latest_attempt(events)
     closing = [e for e in events if e.get("task_status") == "done"]
@@ -322,6 +340,13 @@ async def _guard(
     review_verdict = (
         (verdicts[-1].get("payload") or {}).get("verdict") if verdicts else None
     )
+    if len(reviews) > 1:
+        states = [r.get("state") for r in reviews]
+        review_verdict = (
+            "approved"
+            if all(s == DONE for s in states)
+            else ("needs_work" if SENT_BACK in states or BLOCKED in states else None)
+        )
     hold_reasons: list[str] = []
     hold_source = "not_read"
     if verdict == "verified" and review_verdict != "needs_work":
@@ -376,11 +401,13 @@ async def task_workflow(
         _verifications(session, sprint.company_id, events),
         status,
         review._reviewer_role(session, sprint, item),
+        _reviewers(session, item, sprint, definition),
     )
-    has_review = any(s["type"] == "review" for s in steps)
+    reviews = [s for s in steps if s["type"] == "review"]
     guard = await _guard(
-        session, item, sprint, events, has_review, task_record.deliverable()
+        session, item, sprint, events, bool(reviews), task_record.deliverable(), reviews
     )
+    has_review = bool(reviews)
     kind_builtin = item.kind == workflows.ACCEPTANCE_TESTS_KIND
     builtin = "builtin_kind" if kind_builtin else "builtin_default"
     return {
@@ -409,6 +436,19 @@ async def task_workflow(
         "steps": steps,
         "guard": guard,
     }
+
+
+def _reviewers(
+    session: Session, item: BacklogItem, sprint: Sprint, definition: Mapping
+) -> dict[str, str] | None:
+    """Each review step's role when the definition has several (slice 5), as
+    the review stage resolves it (``review_steps.roles``); else ``None``."""
+    reviews = workflow_plan.plan(definition)["reviews"]
+    if len(reviews) < 2:
+        return None
+    architect = review_steps.hired(session, sprint.company_id, review_steps.SUBSTITUTE)
+    who = review_steps.roles(reviews, item.assignee, architect)
+    return {step["key"]: role for step, role in zip(reviews, who, strict=True)}
 
 
 def _resolved(session: Session, item: BacklogItem, company_id: int) -> dict[str, Any]:

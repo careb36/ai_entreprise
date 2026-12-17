@@ -26,7 +26,9 @@ The refusals, in the order they are checked:
   follows every ``produce`` and only ``run_tests`` sits between them, so no
   step consumes a deliverable without a Verification), and
   ``parallel_not_allowed`` (two steps with no path between them that would
-  share the worktree with a writer).
+  share the worktree with a writer), and ``review_role_duplicate`` (two
+  ``review`` steps naming one role: a second review is another role's,
+  slice 5).
 
 Pure, like ``workflows``. Taken from Aixle Flow (Apache 2.0), read as data
 only: the cycle check that names the path and an unsatisfiable graph refused
@@ -341,7 +343,30 @@ def _graph(steps: list[dict[str, Any]], lifecycle: str) -> list[dict[str, Any]]:
             )
     if lifecycle == WORK:
         out += _verify_after_produce(steps, types)
+        out += _review_roles(steps)
     out += _parallel(steps, types, before)
+    return out
+
+
+def _review_roles(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A second ``review`` is another role's: the same role reading the same
+    work twice is one review (NIST SP 800-53 AC-5, separation of duties)."""
+    seen: dict[str, str] = {}
+    out = []
+    for step in steps:
+        if step["type"] != "review":
+            continue
+        role = step["config"].get("role", "QA")
+        if role in seen:
+            out.append(
+                _refusal(
+                    "review_role_duplicate",
+                    f"{step['key']} and {seen[role]} are both reviews by {role}; "
+                    "a second review is another role's",
+                    step["key"],
+                )
+            )
+        seen.setdefault(role, step["key"])
     return out
 
 
