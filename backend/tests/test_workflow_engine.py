@@ -221,7 +221,11 @@ def test_a_workflow_without_review_runs_and_says_so():
             "engine_step_type",
             5,
         ),
-        (lambda g: g.update(limits={"rework": 1}), "engine_limits", 5),
+        (
+            lambda g: g.update(limits={"rework_counting": "per_source"}),
+            "engine_limits",
+            5,
+        ),
         (
             lambda g: g["steps"][-1]["config"].update(approver="person_only"),
             "engine_config",

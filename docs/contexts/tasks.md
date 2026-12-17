@@ -41,7 +41,10 @@ compose the tools from them.
 - A status change through `task_events.record` clears the card's custom
   board column (`BacklogItem.board_column_id`) when the column is not of the
   new status: a custom column is a view of one status (issue #829, slice 4,
-  [`WORKFLOWS.md`](../WORKFLOWS.md) I11). No event records a column.
+  [`WORKFLOWS.md`](../WORKFLOWS.md) I11). The event that clears it names the
+  column it left (`left_board_column_id`), so a claim records the column a
+  workflow binding resolves from (slice 5); no event moves a card between
+  columns.
 - The chain is append-only and keyed with `AUDIT_SIGNING_KEY` (a chain apart
   from the audit log). `verify_chain` reports an unsigned event after a signed
   one as `downgrade`.

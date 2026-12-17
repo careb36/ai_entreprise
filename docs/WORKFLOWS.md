@@ -1,7 +1,8 @@
 # Workflows per board column: a design
 
 > **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
-> built, 2026-12-16; slice 4 built, 2026-12-17 (issue #829).** The owner's decisions are in
+> built, 2026-12-16; slice 4 and the first part of slice 5 built,
+> 2026-12-17 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
 > validator, the terminal guard as a function and a read-only projection
@@ -14,10 +15,15 @@
 > `done` and a workflow without review closing on evidence
 > ([§7.3](#73-what-slice-3-built)); custom board columns as views over the
 > six statuses, a Manager's, with Board → Columns
-> ([§7.4](#74-what-slice-4-built)). With nothing active the worker runs the
-> built-in, which is today's loop, byte for byte, and with no column the
-> board is today's. Remaining: slices 5 to 9. No definition can be bound to
-> a column yet.
+> ([§7.4](#74-what-slice-4-built)); an Owner's bindings of a work workflow
+> to a `todo` column and a task kind, read by the engine at the claim, a
+> definition's budgets within the ceiling, and no removing a bound column
+> or deactivating a bound workflow ([§7.5](#75-what-slice-5-built-so-far)).
+> With nothing bound or active the worker runs the built-in, which is
+> today's loop, byte for byte, and with no column the board is today's.
+> Remaining: the rest of slice 5 (a second `review`, `approve` with a
+> narrowed Manager policy, `notify`, rework counted per source; §7.5) and
+> slices 6 to 9.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -564,9 +570,97 @@ bounded (OWASP API Security Top 10 2023, API4).
 Not in slice 4: refining a column with a saved view's filter (§3.5; a column
 is its status, whole, until a binding needs more), ordering columns across
 statuses, a custom label for a status's own column, and the rule that a
-column a binding names cannot be removed (with bindings, slice 5). The
+column a binding names cannot be removed (built with bindings, §7.5). The
 keyboard move (Alt+←/→) and the card's status menu move between statuses
 and land in the status's own column.
+
+### 7.5 What slice 5 built so far
+
+Issue #829. The first part of slice 5: bindings, budgets and the guards
+that keep a binding honest. With nothing bound the engine resolves as in
+slice 3, and the golden event sequences of §7.3 hold unchanged.
+
+- **The table** (`models/workflow.py`, migration `0077_workflow_bindings`):
+  `workflow_bindings`, one row per binding with its `company_id`, the point
+  (`todo`), the custom column or none (the status's own column), the task
+  kind or none (any), the workflow's name and `slot`, the binding point the
+  backend computes, unique per company. `task_workflow_runs.binding_id`
+  names the binding a pin resolved from.
+- **The rules** (`services/loop/workflow_bindings.py`). A binding names a
+  work workflow by name, so its version in force is the name's active one
+  and a new version moves every binding of the name, for tasks started
+  after it (§3.5). Only `todo` columns take one here; a `done` column or
+  the sprint's close is a 409 `binding_point_later` until slice 8, and a
+  column of another status a 409 `column_not_todo` (I11). A binding's kind
+  must fit the workflow's `applies_to` (`binding_kind_mismatch`): a
+  workflow for one kind binds only for that kind, and one for any kind
+  never binds for QA's test-writing kind, whose built-in differs. A
+  binding may precede the workflow's first activation and is not in force
+  until then. Each binding and unbinding is a signed-in Owner's (§9
+  decision 2, I4) and audited (`workflow_bound`, `workflow_unbound`).
+- **Resolution** (`workflow_engine.resolve`, at the claim). Most specific
+  first: the binding for the column the task was claimed from and its kind,
+  then that column for any kind, then slice 3's rule over the active work
+  versions no binding names, then the built-in. The claim records the
+  custom column it took the card out of (`left_board_column_id`, written by
+  `tasks/task_events.record` when a status change clears a placement), so
+  the column read is the one at the claim, atomically. A binding made after
+  a task's run started does not apply to that run, as a version activated
+  after it does not (§9 decision 6).
+- **The guards.** A column a binding names cannot be removed (409
+  `column_bound`); a workflow a binding names cannot be deactivated (409
+  `workflow_bound`), Flow's "no retiring a definition that is still
+  bound"; a version whose kind no longer fits a binding of its name is not
+  activated (`binding_kind_mismatch`). A bound name takes no part in
+  `kind_taken`, and unbinding the last binding of a name whose active
+  version would then apply by kind where another unbound version already
+  does is a 409 `kind_taken`: one configuration in force per kind.
+- **Budgets** (`workflow_engine.budget`). A pinned definition's
+  `limits.rework` and `limits.review_failures` replace the company's rework
+  budget and the three unusable reviews for that task, read by
+  `qa_review.rework_limit` (the delivery gate, the quality gate, QA) and
+  the review stage; the validator holds each within the ceiling of 5 (I7)
+  and the engine applies them only while the pin's graph hashes to its
+  sha256. Rework is counted in one shared budget, as today;
+  `rework_counting: "per_source"` is still refused by the engine.
+- **The routes** (`routers/workflows.py`): `GET` and `POST
+  /v1/companies/{id}/workflow_bindings` (a Viewer reads; a signed-in Owner
+  binds; an API token is refused like a Manager) and `DELETE
+  /v1/workflow_bindings/{id}` (Owner). `GET /v1/companies/{id}/workflows`
+  says `bindings_read` and lists them.
+- **Readers.** Company → Workflows gains a Bindings panel
+  (`pages/workflows/WorkflowBindings.tsx`): each binding with whether it is
+  in force, and the Owner's bind and unbind. The task page's Workflow panel
+  says which column's binding a task not started will run, and shows the
+  budgets from the pin.
+- **I11.** Loop code still reads only `BacklogItem.status`; the binding
+  resolution is the one reader of a column, at the claim, and the test of
+  slice 4 names it.
+
+Decisions made while building it: a binding names a workflow, not a
+version, so activation stays the one act that changes what runs and every
+run still pins its version (NIST SP 800-53 CM-3, configuration change
+control); one binding per point is a unique key over a slot the backend
+computes rather than two partial indexes, so a NULL column and a NULL kind
+both count and it holds on every database the tests use (ISO/IEC
+27001:2022 A.8.32); a binding before the first activation is allowed and not
+in force, so an Owner can confine a second workflow for a kind to a column
+before it ever applies company-wide (NIST SP 800-53 CM-3, one configuration
+in force; ISO/IEC 20000-1 change management); the column a task runs under
+is the one the claim records, never the card's placement read later
+(OWASP ASVS 4.0.3 V1.4: decide on the authoritative record); budgets are
+read from the pin and only while its digest holds, and a mismatch is left
+to the stage's own check, which blocks for a person (fail closed).
+
+Not built yet, for the next pull request of slice 5: a second `review` and
+the rule that no role reviews its own work across two reviews, `approve` as
+a step the engine runs with `person_only` or a subset of the Manager
+policy's accept rules applied as the intersection with the current policy
+(I9), `notify` through the webhook outbox, and `rework_counting:
+"per_source"`. Each is still refused by name by `contracts/workflow_plan`,
+so activation is a 409 `engine_unsupported` for a definition that uses it.
+Also not here: bindings for `done` columns and the sprint's close (slice 8)
+and refining a column with a saved view's filter (§3.5).
 
 ## 8. Risks, and what is not taken from Flow
 

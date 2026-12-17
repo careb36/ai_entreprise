@@ -29,7 +29,7 @@ from nats_client import NATSClient
 from sqlmodel import Session
 
 from services.contracts import company_limits
-from services.loop import sprint_control
+from services.loop import sprint_control, workflow_engine
 from services.loop.answers import REVIEW_MAX_TOKENS
 from services.loop.answers import llm_content as _llm_content
 from services.loop.answers import llm_failure as _llm_failure
@@ -75,17 +75,23 @@ def _max_reworks() -> int:
 MAX_REWORKS = _max_reworks()
 
 
-def rework_limit(session: Session, company_id: int | None) -> int:
-    """A task's rework budget: the company's ``max_reworks`` when it set one
+def rework_limit(
+    session: Session, company_id: int | None, task_id: int | None = None
+) -> int:
+    """A task's rework budget: its pinned workflow's ``limits.rework`` when it
+    sets one (issue #829 slice 5, within the ceiling of 5), else the
+    company's ``max_reworks`` when it set one
     (``services/platform/company_limits_setting.py``), else the deployment's."""
     own = company_limits_setting.stored(session, company_id).get("max_reworks")
-    return MAX_REWORKS if own is None else own
+    return workflow_engine.budget(
+        session, task_id, "rework", MAX_REWORKS if own is None else own
+    )
 
 
-def rework_limit_of(company_id: int | None) -> int:
+def rework_limit_of(company_id: int | None, task_id: int | None = None) -> int:
     """``rework_limit`` in a session of its own (for a thread)."""
     with Session(engine) as session:
-        return rework_limit(session, company_id)
+        return rework_limit(session, company_id, task_id)
 
 
 # What a rework asks for (issue #766): the earlier attempts are on the task
@@ -180,7 +186,7 @@ async def _qa_review(
         )
         if scope_overflow and not needs_work:
             risk_hold, risk_check = True, scope_review.held(risk_check, scope_overflow)
-        limit = rework_limit(session, sprint.company_id)
+        limit = rework_limit(session, sprint.company_id, item.id)
         previous_reworks, autopilot_rework_allowed, review_status = _rework_budget(
             task_record, reviewer_dict, needs_work, risk_hold, limit
         )
