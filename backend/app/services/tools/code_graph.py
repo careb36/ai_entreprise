@@ -54,6 +54,11 @@ Fifth slice (``docs/design/code-graph-tasks.md``): given the task, the section
 ends with the tasks that cover the same criteria and the tasks it depends on,
 each with the verdict of its latest run (``code_graph_tasks``), read from the
 stored edges or, with none stored for the task, from the records now.
+
+Sixth slice (``docs/design/code-graph-tasks.md``): the tasks that wait for
+this one join that part, and the recent runs come from the stored
+``touched`` and verdict edges (``code_graph_runs``), with the scan of the
+latest runs when none is stored; the note says which.
 """
 
 from __future__ import annotations
@@ -64,12 +69,15 @@ from collections.abc import Callable
 from typing import Any
 
 from config import settings
-from sqlmodel import Session
 
 from services.contracts.verdicts import VERDICT_REFUTED
-from services.evidence import touched
 from services.evidence.context_read import redact_secrets
-from services.tools import code_graph_edges, code_graph_store, code_graph_tasks
+from services.tools import (
+    code_graph_edges,
+    code_graph_runs,
+    code_graph_store,
+    code_graph_tasks,
+)
 from services.workspace.workspace_daemon import no_responders
 
 logger = logging.getLogger("fabrique-task-worker")
@@ -127,6 +135,7 @@ _STORED_NOTE = (
     "that tie them. A change to a starting file can break the files that use "
     "it; read them before you change a name they use."
 )
+_RUNS_HEADING = "### Recent runs that touched these files"
 _RUNS_NOTE = (
     "What the daemon reported earlier deliveries wrote, with the verdict the "
     "Verifier recorded for each run."
@@ -279,8 +288,10 @@ def render(
     runs: list[dict[str, Any]],
     max_chars: int,
     tasks: str = "",
+    runs_from: str = "",
 ) -> str:
-    """The section from the daemon's *reply*, the *runs* and the *tasks*
+    """The section from the daemon's *reply*, the *runs* (*runs_from* ends
+    their note: where they were read, ``code_graph_runs``) and the *tasks*
     around this one (``code_graph_tasks``); ``""`` without files. The files
     that use the starting files and the tests to run come before what the
     starting files use: a cut at the budget drops the end."""
@@ -303,8 +314,10 @@ def render(
         parts.append("### What they use\n" + "\n".join(_lines(around["uses"])))
     if runs:
         parts.append(
-            "### Recent runs that touched these files\n"
+            _RUNS_HEADING
+            + "\n"
             + _RUNS_NOTE
+            + runs_from
             + "\n"
             + "\n".join(_run_line(r) for r in runs)
         )
@@ -397,9 +410,14 @@ def related_outcome(
     tasks, tasks_found = code_graph_tasks.section(
         engine, company_id, edges_root or root, task_id
     )
-    text = render(reply, _runs(reply, company_id, engine), max_chars, tasks)
+    runs, runs_from, runs_found = code_graph_runs.recent(
+        reply, company_id, engine, edges_root or root, RUNS_SHOWN
+    )
+    text = render(reply, runs, max_chars, tasks, runs_from)
     if tasks_found is not None:
         found["tasks"] = {**tasks_found, "shown": code_graph_tasks.HEADING in text}
+    if runs_found is not None:
+        found["runs"] = {**runs_found, "shown": _RUNS_HEADING in text}
     return text, {
         "status": INCLUDED,
         "reason": None,
@@ -426,24 +444,6 @@ def _stored(
     except Exception as exc:  # noqa: BLE001 - The on-demand path.
         logger.info("Could not read the stored code graph of %s: %s", root, exc)
         return None
-
-
-def _runs(
-    reply: dict[str, Any], company_id: int | None, engine: Any
-) -> list[dict[str, Any]]:
-    paths = [
-        f["path"]
-        for f in reply["files"]
-        if isinstance(f, dict) and isinstance(f.get("path"), str)
-    ]
-    runs: list[dict[str, Any]] = []
-    if paths and engine is not None:
-        try:
-            with Session(engine) as session:
-                runs = touched.runs_touching(session, company_id, paths, RUNS_SHOWN)
-        except Exception as exc:  # noqa: BLE001 - The graph alone.
-            logger.info("Could not read the runs that touched the files: %s", exc)
-    return runs
 
 
 def persist(

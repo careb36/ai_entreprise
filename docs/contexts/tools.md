@@ -8,7 +8,7 @@ code and the research tools. Read this before changing
 - **Folder:** `backend/app/services/tools/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [evidence](evidence.md), [workspace](workspace.md).
 - **Interface:** `board_tools`, `code_graph`, `code_level`, `developer_tools`, `edit_lint`, `mcp_tools`, `registry_lookup`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `workspace_edits`.
-- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `mcp_client`, `mcp_config`, `mcp_policy`, `mcp_tools`, `program_runs`, `registry_lookup`, `repo_map`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
+- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `mcp_client`, `mcp_config`, `mcp_policy`, `mcp_tools`, `program_runs`, `registry_lookup`, `repo_map`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
 - **HTTP adapters:** `mcp_client` (the MCP transports), `research_http` (`default_http`, raising `ResearchFetchError`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -419,12 +419,20 @@ call written as text; the tool budget had run out" if it happens again.
   or `observation`. Design:
   [`code-graph-edges.md`](../design/code-graph-edges.md).
 - `code_graph_tasks.py`: the last part of `## Related code`, the tasks that
-  cover the same criteria (or the whole requirement) and the tasks this one
-  depends on, each with its latest run's verdict. The edges are the stored
+  cover the same criteria (or the whole requirement), the tasks this one
+  depends on and the tasks that wait for it, each with its latest run's
+  verdict. The edges are the stored
   plan and relation edges of the project folder (`around`), or the same
   edges computed from the records when none are stored for the task; the
   verdicts come from the Verifier's records. `CODE_GRAPH_TASK_EDGES` turns it
   off. Design: [`code-graph-tasks.md`](../design/code-graph-tasks.md).
+- `code_graph_runs.py`: the recent runs of `## Related code`, read from the
+  stored `touched` and `verified` / `refuted` edges of the section's files,
+  each file marked when the daemon's sha256 now differs from the one it read
+  back after the run; with no `touched` edge stored for them, the scan of the
+  latest runs (`evidence/touched.runs_touching`, unchanged). The part's note
+  says which; with `CODE_GRAPH_TASK_EDGES` off it is the scan with the note
+  as it was. Design: [`code-graph-tasks.md`](../design/code-graph-tasks.md).
 - `code_level.py`: the code level of the documentation pack, read from the
   stored graph only.
 
