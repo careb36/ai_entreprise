@@ -428,7 +428,9 @@ def test_the_tasks_around_come_from_the_stored_edges(sqlite_session):
         _store(sqlite_session), engine, company.id, ROOT, None
     )
     text, found = code_graph_tasks.section(engine, company.id, ROOT, t.a.id)
-    assert found == {"source": "stored", "same_criteria": 2, "depends_on": 1}
+    assert found == {
+        "source": "stored", "same_criteria": 2, "depends_on": 1, "dependents": 0,
+    }  # fmt: skip
     assert text.startswith(code_graph_tasks.HEADING)
     assert "as recorded at the last sync" in text
     assert _lines_of(text) == [
@@ -461,7 +463,9 @@ def test_without_stored_edges_the_records_give_the_same_tasks(sqlite_session):
     sqlite_session.commit()
     sqlite_session.refresh(late)
     text, found = code_graph_tasks.section(engine, company.id, ROOT, late.id)
-    assert found == {"source": "records", "same_criteria": 2, "depends_on": 0}
+    assert found == {
+        "source": "records", "same_criteria": 2, "depends_on": 0, "dependents": 0,
+    }  # fmt: skip
     assert [line.split('"')[1] for line in _lines_of(text)] == ["Orders", "Cart"]
 
 
@@ -471,14 +475,47 @@ def test_the_tasks_around_are_left_out_when_off_or_alone(sqlite_session, monkeyp
     engine = sqlite_session.get_bind()
     alone, found = code_graph_tasks.section(engine, company.id, ROOT, t.d.id)
     assert alone == "" and found == {
-        "source": "records",
-        "same_criteria": 0,
-        "depends_on": 0,
-    }
+        "source": "records", "same_criteria": 0, "depends_on": 0, "dependents": 0,
+    }  # fmt: skip
     assert code_graph_tasks.section(None, company.id, ROOT, t.a.id) == ("", None)
     assert code_graph_tasks.section(engine, company.id, ROOT, "7") == ("", None)
     monkeypatch.setattr(settings, "CODE_GRAPH_TASK_EDGES", False)
     assert code_graph_tasks.section(engine, company.id, ROOT, t.a.id) == ("", None)
+
+
+def test_the_tasks_waiting_for_a_task_are_named_newest_first(sqlite_session):
+    company = _company(sqlite_session)
+    t = _around_tasks(sqlite_session, company.id)
+    pay = BacklogItem(sprint_id=t.sprint.id, title="Pay", covers=["REQ-4.1"])
+    sqlite_session.add(pay)
+    sqlite_session.commit()
+    sqlite_session.refresh(pay)
+    # A confirmed blocked_by, across the plan: Pay waits for Schema too.
+    _relation(
+        sqlite_session, company.id, pay, t.e, kind="blocked_by", state="confirmed"
+    )
+    engine = sqlite_session.get_bind()
+    code_graph_edges.record_edges(
+        _store(sqlite_session), engine, company.id, ROOT, None
+    )
+    text, found = code_graph_tasks.section(engine, company.id, ROOT, t.e.id)
+    assert found == {
+        "source": "stored", "same_criteria": 0, "depends_on": 0, "dependents": 2,
+    }  # fmt: skip
+    waiting = text.split("Tasks that wait for this one")[1]
+    assert _lines_of(waiting) == [
+        f'- task {pay.id} "Pay": no run yet',
+        f'- task {t.a.id} "Checkout": no run yet',
+    ]
+    assert "which wait for it is the plan's claim" in text
+    # The same tasks from the records when nothing is stored for the folder.
+    records, found = code_graph_tasks.section(engine, company.id, "/x", t.e.id)
+    assert found["source"] == "records" and _lines_of(records) == _lines_of(text)
+    # The list is bounded.
+    many = {"same": {}, "depends_on": [], "dependents": list(range(10, 0, -1))}
+    names = {n: f"T{n}" for n in range(1, 11)}
+    shown = _lines_of(code_graph_tasks.render(many, names, {}, ""))
+    assert len(shown) == code_graph_tasks.DEPENDENTS_SHOWN
 
 
 def test_the_tasks_come_last_in_the_section_and_are_cut_first(monkeypatch):

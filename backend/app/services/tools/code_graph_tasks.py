@@ -9,7 +9,9 @@ section (``code_graph.render``):
 - the other tasks that cover one of the same criteria (or the whole
   requirement a criterion belongs to: ``REQ-1`` for ``REQ-1.2``), most
   shared criteria first;
-- the tasks this one depends on.
+- the tasks this one depends on;
+- the tasks that depend on this one (sixth slice): the reverse ``depends_on``
+  edges, the tasks a change here could hold up.
 
 Each is named with the verdict the Verifier recorded on its latest
 task-worker run, read from the same records the stored ``verified`` and
@@ -50,6 +52,7 @@ logger = logging.getLogger("fabrique-task-worker")
 
 SAME_SHOWN = 6
 DEPENDS_SHOWN = 4
+DEPENDENTS_SHOWN = 4
 CRITERIA_SHOWN = 4
 STORED = "stored"
 RECORDS = "records"
@@ -60,9 +63,10 @@ _TASK = "task:"
 _REQ = "requirement:"
 _RUN_REF = "task-"
 _NOTE = (
-    "Which tasks cover the same criteria and which this one waits for is the "
-    "plan's claim{when}. Each verdict is the Verifier's record of that task's "
-    "latest run, about its own delivery, not about this task."
+    "Which tasks cover the same criteria, which this one waits for and which "
+    "wait for it is the plan's claim{when}. Each verdict is the Verifier's "
+    "record of that task's latest run, about its own delivery, not about this "
+    "task."
 )
 
 
@@ -125,18 +129,31 @@ def neighbours(
     store: Any, company_id: int, root: str, task_id: int
 ) -> dict[str, Any] | None:
     """The task's ``criteria``, the tasks covering the ``same`` ones (task id
-    → the criteria shared), the tasks it ``depends_on`` and when its edges
-    were ``recorded``; None when *store* holds no claim edge from the task."""
+    → the criteria shared), the tasks it ``depends_on``, the ``dependents``
+    that wait for it (newest first) and when its edges were ``recorded``;
+    None when *store* holds no claim edge from or to the task."""
     me = f"{_TASK}{task_id}"
-    own = [
+    mine = [
         edge
         for edge in code_graph_edges.around(
             store, company_id, root, [me], ("implements", "depends_on")
         )
-        if edge.get("source") in _TASK_SOURCES and edge["from_ref"] == me
+        if edge.get("source") in _TASK_SOURCES
+        and me in (edge["from_ref"], edge["to_ref"])
     ]
-    if not own:
+    if not mine:
         return None
+    own = [edge for edge in mine if edge["from_ref"] == me]
+    dependents = sorted(
+        {
+            other
+            for edge in mine
+            if edge["kind"] == "depends_on" and edge["to_ref"] == me
+            for other in [_task_id(edge["from_ref"])]
+            if other is not None and other != task_id
+        },
+        reverse=True,
+    )
     criteria = sorted(
         {
             e["to_ref"]
@@ -160,11 +177,12 @@ def neighbours(
             names = same.setdefault(other, [])
             if edge["to_ref"][len(_REQ) :] not in names:
                 names.append(edge["to_ref"][len(_REQ) :])
-    stamps = [e.get("recorded_at") for e in own if e.get("recorded_at") is not None]
+    stamps = [e.get("recorded_at") for e in mine if e.get("recorded_at") is not None]
     return {
         "criteria": [c[len(_REQ) :] for c in criteria],
         "same": same,
         "depends_on": depends,
+        "dependents": dependents,
         "recorded": max(stamps) if stamps else None,
     }
 
@@ -202,7 +220,7 @@ def latest_verdicts(
     }
 
 
-def _titles(session: Session, company_id: int, ids: list[int]) -> dict[int, str]:
+def titles(session: Session, company_id: int, ids: list[int]) -> dict[int, str]:
     """The titles of the company's tasks among *ids*; another company's are absent."""
     if not ids:
         return {}
@@ -245,7 +263,8 @@ def render(
         if task in titles
     ][:SAME_SHOWN]
     depends = [t for t in found["depends_on"] if t in titles][:DEPENDS_SHOWN]
-    if not same and not depends:
+    waiting = [t for t in found["dependents"] if t in titles][:DEPENDENTS_SHOWN]
+    if not same and not depends and not waiting:
         return ""
     parts = [HEADING + "\n" + _NOTE.format(when=when)]
     if same:
@@ -257,6 +276,11 @@ def render(
         parts.append(
             "Tasks this one depends on:\n"
             + "\n".join(_line(t, titles, verdicts, []) for t in depends)
+        )
+    if waiting:
+        parts.append(
+            "Tasks that wait for this one (a change here could hold them up):\n"
+            + "\n".join(_line(t, titles, verdicts, []) for t in waiting)
         )
     return "\n".join(parts)
 
@@ -284,7 +308,8 @@ def section(
 ) -> tuple[str, dict[str, Any] | None]:
     """The ``### Tasks around this one`` text for *task_id* (or ``""``) and
     what it found: ``source`` (``stored`` or ``records``), how many tasks
-    cover the same criteria and how many it depends on, before the caps.
+    cover the same criteria, how many it depends on and how many wait for
+    it, before the caps.
     ``("", None)`` when the part is off or there is nothing to ask."""
     if not settings.CODE_GRAPH_TASK_EDGES or engine is None or company_id is None:
         return "", None
@@ -304,19 +329,24 @@ def section(
                     from_records(session, company_id), company_id, "", task_id
                 )
             if found is None:
-                return "", {"source": source, "same_criteria": 0, "depends_on": 0}
-            ids = list(found["same"]) + found["depends_on"]
-            titles = _titles(session, company_id, ids)
+                return "", {
+                    "source": source,
+                    "same_criteria": 0,
+                    "depends_on": 0,
+                    "dependents": 0,
+                }
+            ids = list(found["same"]) + found["depends_on"] + found["dependents"]
+            named = titles(session, company_id, ids)
             verdicts = latest_verdicts(
-                session, company_id, [t for t in ids if t in titles]
+                session, company_id, [t for t in ids if t in named]
             )
     except Exception as exc:  # noqa: BLE001 - The section without this part.
         logger.info("Could not read the tasks around task %s: %s", task_id, exc)
         return "", None
-    when = _when(source, found.get("recorded"))
-    text = render(found, titles, verdicts, when)
+    text = render(found, named, verdicts, _when(source, found.get("recorded")))
     return text, {
         "source": source,
         "same_criteria": len(found["same"]),
         "depends_on": len(found["depends_on"]),
+        "dependents": len(found["dependents"]),
     }

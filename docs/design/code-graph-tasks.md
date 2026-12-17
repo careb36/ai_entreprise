@@ -124,13 +124,125 @@ on each list before the caps, and whether the cut left the part in
 
 No code was taken from any of them.
 
+## Sixth slice: the tasks that wait, and the runs from the edges
+
+The fifth slice left two things out. This slice builds both; the modules are
+`code_graph_tasks.py` (changed) and `code_graph_runs.py` (new).
+
+### The tasks that wait for this one
+
+`### Tasks around this one` gains a third list, after the other two:
+
+```
+Tasks that wait for this one (a change here could hold them up):
+- task 40 "Payments": no run yet
+- task 33 "Checkout": latest run verified
+```
+
+- **From the reverse `depends_on` edges.** `around` already returns the
+  edges that end at the task; the `depends_on` ones from the `plan` and
+  `task_relations` sources name the tasks that wait for it, from the plan
+  or a confirmed `blocked_by`. Newest first; at most four
+  (`DEPENDENTS_SHOWN`). The same records fallback answers it, so the list
+  reads the same with or without a store.
+- **A stored task with only incoming edges counts as stored.** The store is
+  read when it holds a claim edge from *or to* the task; a task with no
+  criteria and no dependencies of its own, that others wait for, is read
+  from the store.
+- **The note names it as a claim** ("which wait for it is the plan's
+  claim"). The outcome on the run's prompt measure gains `dependents`, the
+  count before the cap.
+- **Order.** It is the last list of the last part, so the cap drops it
+  first: what this task needs (the same criteria, its dependencies) ranks
+  above what it could hold up.
+
+### The recent runs from the stored edges
+
+`### Recent runs that touched these files` was read by scanning the
+company's latest 200 task-worker runs and their reports
+(`evidence/touched.runs_touching`) on every prompt. The fourth slice stores
+the same observations as edges. The part now reads them by file:
+
+- **Runs from `touched`.** The `touched` edges (source `workspace`) that end
+  at one of the section's files, grouped by run, newest run first, at most
+  five (`RUNS_SHOWN`, unchanged). Each run lists the section's files it
+  wrote.
+- **Verdicts from `verified` / `refuted`.** The verdict edges (source
+  `verification`) of those files. A run with neither (an `unverifiable`
+  verdict, or none when the edges were recorded) reads "neither verified nor
+  refuted": no verdict edge is stored for it, and the part does not guess
+  which.
+- **Changed since.** A `touched` edge carries the sha256 the daemon read
+  back after the run; the section's files carry the sha256 the daemon
+  reports now. When both are known and differ, the file is marked
+  `(changed since)`: two observations of the same observer, so the reader
+  can tell whether a verdict was about the content on disk now. This is the
+  use the fourth slice stored the hash for.
+- **The title** is the task's title now (`BacklogItem`, the company's only),
+  where the scan used the run's subject.
+- **The records when nothing is stored.** When the store is off, cannot be
+  read, or holds no `touched` edge for any of the files (nothing synced yet,
+  or no run wrote them), the scan reads the records as before.
+- **The note says which.** It ends "Read from the edges stored at the last
+  sync (date); a run finished since is not named." or "Read from the latest
+  runs' records now." The outcome on the run's prompt measure gains `runs`:
+  the `source`, how many runs were `found` (before the cap for the edges;
+  the scan stops at the cap), and whether the cut left the part in
+  (`shown`).
+- **The project folder's edges.** As for the tasks, the edges of the
+  company's project folder are read whichever folder the task works in; the
+  section's paths are relative, so they name the same files.
+
+### One switch for both
+
+`CODE_GRAPH_TASK_EDGES` covers both parts, the same switch the fifth slice
+added: off, the tasks part is left out and the runs come from the scan with
+the note as it was, so the section is byte-identical to the fourth slice's.
+The bench has not measured the fifth slice yet, so one switch gives one
+comparison, the section that reads the record edges against the one that
+does not, instead of two half-measured ones (the controlled comparison of
+Google's *Site Reliability Workbook*, ch. 16, "Canarying Releases"; one
+change, one flag).
+
+### Rules it keeps
+
+- **Context, never evidence.** The Verifier reads none of it. A verdict is
+  copied from the Verifier's records through its edge, never made here.
+- **Code edges from observations only.** `touched` comes from the daemon's
+  report of what a run wrote, and its sha256 is the one the daemon read
+  back; nothing a producer said about its own files is read.
+- **Bounded.** At most four waiting tasks and five runs shown; the reads by
+  ref ask at most `MAX_FILES` (30) files.
+- **The budget.** The section keeps its priority (3) and
+  `CODE_GRAPH_MAX_CHARS`; the runs keep their place, and the tasks stay
+  last, cut first.
+
+### What was studied
+
+- **Aider's repository map** (Apache-2.0): rank, then cut to the budget.
+  Taken again: the new list is the lowest-ranked and goes first at the cap.
+- **Sourcegraph SCIP.** An index read by document and symbol, with each
+  document's occurrences replaced as a whole. Taken: the runs are read by
+  file from the stored index (`around` by `file:` ref) instead of
+  re-deriving them from every run's report on each prompt.
+- **OpenHands and SWE-agent.** Their repository retrieval starts from the
+  issue text and the files, and reads no record of earlier runs or of other
+  tasks. Nothing taken.
+- **Kiro.** `tasks.md` orders tasks by their dependencies; the reverse
+  reading (who waits on this one) is what a task's change can hold up.
+  Taken as the idea of the third list; no code.
+
+No code was taken from any of them.
+
 ## Later
 
-- **The bench.** Measure the section with and without the part
+- **The bench.** Measure the section with and without the edge-read parts
   (`CODE_GRAPH_TASK_EDGES`), on prompt tokens and rework, before deciding
-  whether it stays on by default. Not in this slice.
-- **The tasks that depend on this one.** The reverse `depends_on` edges,
-  the tasks a change here could hold up.
-- **Earlier runs on a file from the edges.** The `Recent runs` part could
-  read the stored `touched` and verdict edges instead of scanning the
-  latest runs.
+  whether they stay on by default. Not in the fifth or the sixth slice: a
+  bench run spends model tokens, and it is the owner's call when to run it.
+- **The runs finished since the last sync.** The stored edges lag the
+  records by one sync; the scan could fill in the runs after the edges'
+  stamp. Not needed while the sync follows each task.
+- **An index on `from_ref` / `to_ref`.** The reads by ref scan one company's
+  edges, which the fourth slice's bounds keep small; the index waits until a
+  measurement shows the read is slow.

@@ -7,7 +7,9 @@ section's named outcome (``code_graph.related_outcome``) and the one line the
 prompt carries when the daemon cannot be read, the seeds a task's own text
 names (``loop/worker/related``), the outcome on the run's prompt measure
 (``prompt_budget.fit``, ``section_outcomes``) and its count in the cost views
-(``models/prompt_weight``).
+(``models/prompt_weight``). Sixth slice: the recent runs read from the stored
+``touched`` and verdict edges (``code_graph_runs``), with the scan when none
+is stored.
 """
 
 from __future__ import annotations
@@ -17,14 +19,21 @@ import pytest
 import repo_map
 import worker_stages
 from config import settings
+from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.company import Company
 from models.sprint import BacklogItem, Sprint
 from services.loop.worker import execute as worker_execute
 from services.loop.worker import prompt_budget, related, sprint_notes
 from services.models import prompt_weight
-from services.tools import code_graph, developer_tools
+from services.tools import (
+    code_graph,
+    code_graph_edges,
+    code_graph_runs,
+    code_graph_store,
+    developer_tools,
+)
 from services.tools.developer_tools import DaemonReplyError
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 
 @pytest.fixture(autouse=True)
@@ -336,3 +345,71 @@ def test_the_cost_views_count_why_the_section_was_left_out():
         }
     }
     assert prompt_weight.summarize([])["outcomes"] == {}
+
+
+# --- the recent runs from the stored edges (sixth slice) -----------------------
+
+
+def _delivery(session, company_id, item, verdict, writes):
+    run = AgentRun(
+        company_id=company_id, external_ref=f"task-{item.id}",
+        version=len(session.exec(select(AgentRun)).all()) + 1,
+        producer=TASK_WORKER_PRODUCER, artifact_digest="0" * 64, artifact_size=0,
+        subject={"backlog_item_id": item.id, "title": f"old {item.title}"},
+    )  # fmt: skip
+    session.add(run)
+    session.commit()
+    session.refresh(run)
+    written = [{"path": p, "status": "written", "sha256": h} for p, h in writes]
+    session.add(
+        Verification(
+            company_id=company_id, agent_run_id=run.id, verdict=verdict,
+            evidence={"workspace_writes": written},
+        )
+    )  # fmt: skip
+    session.commit()
+    return run
+
+
+def test_the_recent_runs_come_from_the_stored_edges(sqlite_session, monkeypatch):
+    monkeypatch.setattr(settings, "CODE_GRAPH_STORE", "postgres")
+    company, item = _task(sqlite_session, "Store", "")
+    engine = sqlite_session.get_bind()
+    _delivery(sqlite_session, company.id, item, "refuted", [("pkg/a.py", "1" * 64)])
+    _delivery(
+        sqlite_session, company.id, item, "unverifiable", [("pkg/b.py", "2" * 64)]
+    )
+    last = _delivery(
+        sqlite_session, company.id, item, "verified",
+        [("pkg/a.py", "3" * 64), ("pkg/c.py", "4" * 64)],
+    )  # fmt: skip
+    store = code_graph_store.SqlStore(engine)
+    code_graph_edges.record_edges(store, engine, company.id, "/proj", None)
+    reply = {
+        "files": [
+            {"path": "pkg/a.py", "sha256": "3" * 64},  # as the last run left it
+            {"path": "pkg/b.py", "sha256": "9" * 64},  # changed since
+        ]
+    }
+    runs, note, found = code_graph_runs.recent(reply, company.id, engine, "/proj", 2)
+    assert found == {"source": "stored", "found": 3}
+    assert "edges stored at the last sync" in note
+    assert [(r["run_id"], r["title"], r["verdict"], r["written"]) for r in runs] == [
+        (last.id, "Store", "verified", ["pkg/a.py"]),  # c.py is not in the section
+        (last.id - 1, "Store", "neither verified nor refuted",
+         ["pkg/b.py (changed since)"]),
+    ]  # fmt: skip
+    # The section's note says where they were read; the outcome keeps the count.
+    text = code_graph.render(
+        {"files": [{"path": "pkg/a.py", "seed": True}]}, runs, 4000, "", note
+    )
+    assert code_graph._RUNS_NOTE + note + "\n" in text
+    # Nothing stored for the folder: the scan of the records, and it says so.
+    runs, note, found = code_graph_runs.recent(reply, company.id, engine, "/x", 5)
+    assert found == {"source": "records", "found": 3}
+    assert note == " Read from the latest runs' records now."
+    assert [r["verdict"] for r in runs] == ["verified", "unverifiable", "refuted"]
+    # Off: the scan, with the note as it was.
+    monkeypatch.setattr(settings, "CODE_GRAPH_TASK_EDGES", False)
+    off, note, found = code_graph_runs.recent(reply, company.id, engine, "/proj", 5)
+    assert (note, found) == ("", None) and off == runs
