@@ -11,8 +11,9 @@
  * word): the integration's own, or, after a committed resolution, those of the
  * integration that followed it. A failed one holds the merge for a person.
  * A `needs_person` attempt shows the claim and the observations side by side,
- * and a Manager may accept it there (`ResolutionAccept`); the acceptance and
- * what the daemon observed then are shown apart from DevOps's attempt.
+ * and a Manager may accept it there (`ResolutionAccept`), as written or edited
+ * first (`ResolutionEdit`); the acceptance, the person's edit (their claim)
+ * and what the daemon observed then are shown apart from DevOps's attempt.
  */
 import { useTranslation } from 'react-i18next'
 import { Ban, CheckCircle2, CircleAlert, FileWarning, ShieldCheck, UserCheck, XCircle } from 'lucide-react'
@@ -83,11 +84,11 @@ function checksFor(history: IntegrationHistoryEntry[], row: IntegrationHistoryEn
 }
 
 /** The resolver's proposal: a claim, written to the branch only if the daemon committed it. */
-function Claim({ claim, open = false }: { claim: ResolutionClaim; open?: boolean }) {
+function Claim({ claim, open = false, title }: { claim: ResolutionClaim; open?: boolean; title?: string }) {
   const { t } = useTranslation()
   return (
     <details className="rounded border border-surface-700 px-2 py-1" open={open}>
-      <summary className="cursor-pointer text-fg">{t('conflictResolution.claimTitle')}</summary>
+      <summary className="cursor-pointer text-fg">{title ?? t('conflictResolution.claimTitle')}</summary>
       <div className="mt-1 space-y-1.5">
         {claim.files.map(file => file.regions.map((text, i) => (
           <div key={`${file.path}-${i}`}>
@@ -200,6 +201,10 @@ function Acceptance({ accepted }: { accepted: ResolutionAcceptance }) {
           {t('conflictResolution.acceptedBy', { name: accepted.by, sod: t(`conflictResolution.sod.${accepted.sod}`, { defaultValue: accepted.sod }) })}
         </span>
       </div>
+      {accepted.edit && (
+        <Claim claim={{ files: accepted.edit.files, drops: accepted.edit.drops, truncated: false }}
+          title={t('conflictResolution.edit.claimTitle', { name: accepted.edit.by, hash: accepted.edit.sha256.slice(0, 12) })} />
+      )}
       <Observed observed={accepted.observed} />
     </div>
   )
@@ -243,7 +248,7 @@ function Attempt({ attempt, accept }: { attempt: ConflictResolution; accept: Acc
         </>
       )}
       {attempt.accepted && <Acceptance accepted={attempt.accepted} />}
-      {accept && <ResolutionAccept {...accept} />}
+      {accept && <ResolutionAccept {...accept} claim={attempt.claim} accepted={attempt.accepted} />}
     </li>
   )
 }

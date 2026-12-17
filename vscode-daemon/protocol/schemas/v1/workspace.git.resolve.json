@@ -91,6 +91,10 @@
               "minLength": 1,
               "maxLength": 200
             },
+            "edited": {
+              "type": "boolean",
+              "description": "The person edited the held proposal before accepting it: the regions are the person's own text, checked like any other, and the commit carries Fabrique-Edited-By. An edit that keeps both sides accepts no dropped line (dropped may then be empty). An older daemon refuses an empty dropped as malformed and writes nothing."
+            },
             "dropped": {
               "type": "object",
               "additionalProperties": {
@@ -225,6 +229,10 @@
         "accepted_by": {
           "type": "string",
           "description": "The person whose acceptance let the held resolution be committed."
+        },
+        "edited_by": {
+          "type": "string",
+          "description": "The person whose edit of the held proposal was committed (with accept.edited)."
         }
       },
       "required": [

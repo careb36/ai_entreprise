@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `resolution_accept`, `review_sync`, `self_change`.
+- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `resolution_accept`, `resolution_edit`, `review_sync`, `self_change`.
 
 ## How it works
 
@@ -151,6 +151,13 @@ the daemon observed.
   outcome, the daemon's report), audited `conflict_resolution_accepted` or
   `conflict_resolution_accept_failed`; the route then integrates again under
   the sprint's lock. The SoD report lists the acceptance as an approval.
+- `resolution_edit.py`: the person may edit the held proposal first (the
+  same route, body `edit`: each region's text and the lines the edit drops,
+  with a reason). Only DevOps's files and regions, kept whole. The edit is
+  the person's claim, kept on `accepted` as `edit` with a hash the backend
+  computes; the daemon checks it from the start (`accept.edited`) and
+  commits only when it drops exactly the lines the person named. The audit
+  entry names the editor and the acceptor and carries the edit's hash.
 - `integration_jobs.py`: the job that survives a restart; after a closed
   sprint's integration, `resolve_and_retry` integrates again while DevOps's
   resolution is committed; `retry_loop` retries

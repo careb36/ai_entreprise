@@ -29,7 +29,9 @@ text proposed, so a resolver's report never decides them:
   showed dropped. The resolution is checked again from the start, and
   committed only when every other check holds and the lines it drops now are
   exactly those the person accepted, per file (a branch that moved since
-  would drop others).
+  would drop others). A person may also edit the held proposal first
+  (``edited``): the regions are then the person's own text, a claim checked
+  like any other, and an edit that keeps both sides accepts no dropped line.
 """
 
 import ast
@@ -195,11 +197,13 @@ MAX_ACCEPTED_BY = 200
 
 
 def valid_acceptance(accept: Any) -> Optional[Dict[str, Any]]:
-    """*accept* as ``{"by", "dropped": {path: Counter((side, line))}}``, or ``None`` when malformed."""
+    """*accept* as ``{"by", "dropped": {path: Counter((side, line))}, "edited"}``, or ``None`` when malformed."""
     if not isinstance(accept, dict):
         return None
-    by, dropped = accept.get("by"), accept.get("dropped")
+    by, dropped, edited = accept.get("by"), accept.get("dropped"), accept.get("edited", False)
     if not isinstance(by, str) or not by.strip() or len(by) > MAX_ACCEPTED_BY or not isinstance(dropped, dict):
+        return None
+    if not isinstance(edited, bool):
         return None
     out: Dict[str, Counter] = {}
     for path, lines in dropped.items():
@@ -214,9 +218,10 @@ def valid_acceptance(accept: Any) -> Optional[Dict[str, Any]]:
                 return None
             seen[(side, line)] += 1
         out[path] = seen
-    if not any(out.values()):
+    if not edited and not any(out.values()):
         return None  # Nothing to accept: a resolution that drops nothing needs no person.
-    return {"by": " ".join(by.split()), "dropped": out}
+    # A person's edit that keeps both sides accepts no dropped line: it must drop none.
+    return {"by": " ".join(by.split()), "dropped": out, "edited": edited}
 
 
 def acceptance_differs(files: List[Dict[str, Any]], accepted: Dict[str, Counter]) -> List[str]:
