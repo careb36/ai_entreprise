@@ -534,6 +534,7 @@ docker compose logs backend --since 24h | grep 'error_id=<id>'
 | A timing test fails | Rerun; failing twice on a quiet machine is real. |
 | `exit code 137`, `Killed` | OOM: `dmesg -T \| grep -i 'out of memory'`; see [Runner capacity](#runner-capacity). |
 | Job stuck with no log lines | Cancel, then restart the runners (above). |
+| `auth.docker.io` answers `401 incorrect username or password` or `429 too many failed login attempts` | The runner's stored Docker Hub login is rejected. The image builds and e2e run `scripts/docker_anonymous_pulls.sh` first, so they pull public images without it; its log lists the registries the runner's config names. A job that still fails this way needs that step. |
 
 ## Landing locally
 
