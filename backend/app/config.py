@@ -267,12 +267,12 @@ class Settings(BaseSettings):
     # definitions beside the tree; 0 leaves them out.
     REPO_MAP_MAX_CHARS: int = 3000
     # The related code in the Developer's prompt (``services/tools/code_graph.py``):
-    # the files around the task's modules and earlier writes, from the
-    # daemon's parse, and the recent runs that wrote them; 0 leaves it out.
+    # the files around the task's seeds, the recent runs that wrote them and
+    # (TASK_EDGES, ``code_graph_tasks.py``) the tasks around it; 0 leaves it out.
     CODE_GRAPH_MAX_CHARS: int = 2500
-    # Where the code graph the daemon reports is kept (issue #438, second slice;
-    # ``services/tools/code_graph_store.py``): "postgres" (the tables), "neo4j"
-    # (the knowledge graph, only while NEO4J_ENABLED; else Postgres) or "off"
+    CODE_GRAPH_TASK_EDGES: bool = True
+    # Where the code graph the daemon reports is kept (``code_graph_store.py``):
+    # "postgres", "neo4j" (only while NEO4J_ENABLED; else Postgres) or "off"
     # (nothing stored; the section is computed on demand, as before).
     CODE_GRAPH_STORE: str = "postgres"
     # The sprint board in every task prompt (``services/loop/worker/sprint_notes.py``,

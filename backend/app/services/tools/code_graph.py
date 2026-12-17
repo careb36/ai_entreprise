@@ -49,6 +49,11 @@ the daemon could not be read (none answering, a timeout, an error, a reply
 not understood), the prompt carries one line naming the cause instead of
 nothing, so the model looks for itself; when the graph answered and nothing
 was found, the prompt stays as it was.
+
+Fifth slice (``docs/design/code-graph-tasks.md``): given the task, the section
+ends with the tasks that cover the same criteria and the tasks it depends on,
+each with the verdict of its latest run (``code_graph_tasks``), read from the
+stored edges or, with none stored for the task, from the records now.
 """
 
 from __future__ import annotations
@@ -64,7 +69,7 @@ from sqlmodel import Session
 from services.contracts.verdicts import VERDICT_REFUTED
 from services.evidence import touched
 from services.evidence.context_read import redact_secrets
-from services.tools import code_graph_edges, code_graph_store
+from services.tools import code_graph_edges, code_graph_store, code_graph_tasks
 from services.workspace.workspace_daemon import no_responders
 
 logger = logging.getLogger("fabrique-task-worker")
@@ -269,10 +274,16 @@ def _test_lines(around: dict[str, Any]) -> list[str]:
     return (direct + indirect)[:TESTS_SHOWN]
 
 
-def render(reply: dict[str, Any], runs: list[dict[str, Any]], max_chars: int) -> str:
-    """The section from the daemon's *reply* and the *runs*; ``""`` without
-    files. The files that use the starting files and the tests to run come
-    before what the starting files use: a cut at the budget drops the end."""
+def render(
+    reply: dict[str, Any],
+    runs: list[dict[str, Any]],
+    max_chars: int,
+    tasks: str = "",
+) -> str:
+    """The section from the daemon's *reply*, the *runs* and the *tasks*
+    around this one (``code_graph_tasks``); ``""`` without files. The files
+    that use the starting files and the tests to run come before what the
+    starting files use: a cut at the budget drops the end."""
     around = neighbourhood(reply)
     if around is None or max_chars <= 0:
         return ""
@@ -297,6 +308,8 @@ def render(reply: dict[str, Any], runs: list[dict[str, Any]], max_chars: int) ->
             + "\n"
             + "\n".join(_run_line(r) for r in runs)
         )
+    if tasks:
+        parts.append(tasks)
     if reply.get("partial"):
         parts.append(
             "[the project is larger than the daemon walked; some files are not in it]"
@@ -329,12 +342,17 @@ def related_outcome(
     company_id: int | None,
     engine: Any,
     origins: dict[str, int] | None = None,
+    task_id: int | None = None,
+    edges_root: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """The section for *seeds* in *root* (or ``""``) and its ``outcome``:
     ``status``, ``reason`` (None when included), the seeds asked (with
     *origins*, how many came from where), and once the graph answered its
     ``source`` (``stored`` or ``daemon``), how many seeds it matched, the
-    files it reached, the callers and tests it named, and ``partial``."""
+    files it reached, the callers and tests it named, and ``partial``. With
+    *task_id*, ``tasks`` says what ``code_graph_tasks`` found in the edges of
+    *edges_root* (the project folder; *root* without it) and whether the
+    budget left its part in (``shown``)."""
     max_chars = settings.CODE_GRAPH_MAX_CHARS
     seeds = clean_seeds(seeds)
     asked: dict[str, Any] = {"seeds": len(seeds), "origins": dict(origins or {})}
@@ -376,7 +394,12 @@ def related_outcome(
     }
     if around is None:
         return "", omitted(NOT_IN_PROJECT, **asked, **found)
-    text = render(reply, _runs(reply, company_id, engine), max_chars)
+    tasks, tasks_found = code_graph_tasks.section(
+        engine, company_id, edges_root or root, task_id
+    )
+    text = render(reply, _runs(reply, company_id, engine), max_chars, tasks)
+    if tasks_found is not None:
+        found["tasks"] = {**tasks_found, "shown": code_graph_tasks.HEADING in text}
     return text, {
         "status": INCLUDED,
         "reason": None,

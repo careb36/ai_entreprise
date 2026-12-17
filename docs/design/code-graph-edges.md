@@ -124,10 +124,11 @@ No code was taken from any of them.
 
 ## Later
 
-- **A reader in the prompt.** Once the bench has measured the section, the
-  earlier runs on a file could come from the stored `touched` and verdict
-  edges instead of a scan of the latest runs, and the tasks a task depends
-  on could be named beside its related code.
+- **A reader in the prompt.** The tasks a task depends on and those on the
+  same criteria are named in its related code, behind a switch the bench
+  can compare: [`code-graph-tasks.md`](code-graph-tasks.md) (fifth slice).
+  The earlier runs on a file could still come from the stored `touched` and
+  verdict edges instead of a scan of the latest runs.
 - **Neo4j against a real instance.** Today the Neo4j store is exercised only
   through a fake driver.
 - **The architecture's `depends_on` against the file edges.** Check that the

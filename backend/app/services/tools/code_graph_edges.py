@@ -270,7 +270,8 @@ def recorded_writes(session: Session, company_id: int) -> list[dict[str, Any]]:
     return out
 
 
-def _tasks(session: Session, company_id: int) -> list[Any]:
+def company_tasks(session: Session, company_id: int) -> list[Any]:
+    """The company's latest ``MAX_TASKS`` tasks, newest first."""
     return list(
         session.exec(
             select(BacklogItem)
@@ -282,7 +283,8 @@ def _tasks(session: Session, company_id: int) -> list[Any]:
     )
 
 
-def _relations(session: Session, company_id: int) -> list[Any]:
+def confirmed_relations(session: Session, company_id: int) -> list[Any]:
+    """The company's latest ``MAX_RELATIONS`` confirmed ``blocked_by`` relations."""
     return list(
         session.exec(
             select(TaskRelation)
@@ -312,8 +314,8 @@ def record_edges(
         writes = recorded_writes(session, company_id)
         per_source = {
             "architecture": architecture_edges(arch, architecture_id),
-            "plan": plan_edges(_tasks(session, company_id)),
-            "task_relations": relation_edges(_relations(session, company_id)),
+            "plan": plan_edges(company_tasks(session, company_id)),
+            "task_relations": relation_edges(confirmed_relations(session, company_id)),
             "workspace": touched_edges(writes),
             "verification": verdict_edges(writes),
         }
