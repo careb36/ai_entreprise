@@ -63,7 +63,7 @@ export function SprintIntegration({ sprintId, companyId, canReview = false, canC
             )}
           </p>
         )}
-        <IntegrationResolutions history={integration?.history} />
+        <IntegrationResolutions history={integration?.history} sprintId={sprintId} canAccept={canReview} />
         {companyId !== undefined && <IntegrationActions plan={data} companyId={companyId} canManage={canReview} />}
         {integration?.latest && companyId !== undefined && (
           <IntegrationReview sprintId={sprintId} companyId={companyId} canReview={canReview} canConfigure={canConfigure} />

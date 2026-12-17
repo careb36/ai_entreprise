@@ -91,9 +91,16 @@ def _refused(target: dict[str, Any], check: str, command: str, why: str) -> dict
     }
 
 
-async def run(ctx: Context, changed: list[str] | None = None) -> None:
+async def run(
+    ctx: Context,
+    changed: list[str] | None = None,
+    outputs: dict[tuple[str, str], str] | None = None,
+) -> None:
     """Run the lint and the type check where the delivery wrote (or where
-    *changed*, the daemon's list of a sprint's changed files, says)."""
+    *changed*, the daemon's list of a sprint's changed files, says). With
+    *outputs*, each run's output is kept there by ``(folder, check)``: a
+    sprint's integration compares it with the same check at the base
+    (``release/integration_baseline``)."""
     evidence = ctx.evidence
     if changed is None:
         changed = delivery_commands.changed_paths(evidence)
@@ -124,4 +131,6 @@ async def run(ctx: Context, changed: list[str] | None = None) -> None:
             )
             record["check"] = check
             record.update(command_runs.static_reading(output, place["files"]))
+            if outputs is not None:
+                outputs[(place["folder"], check)] = output
         evidence.setdefault("command_runs", []).append(record)
