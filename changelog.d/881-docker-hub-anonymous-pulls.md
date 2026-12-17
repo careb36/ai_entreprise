@@ -1,0 +1,2 @@
+Fixed
+* **The image builds and the end-to-end run pull public images without the runner's stored Docker Hub login (issue #881).** On 2026-12-16 Docker Hub rejected that login on the GitHub-hosted runners (401, then 429), and every image build and e2e job failed before running any of our code. `scripts/docker_anonymous_pulls.sh` gives the rest of the job an empty Docker client config, and logs which registries the runner's own config names, by name only.
