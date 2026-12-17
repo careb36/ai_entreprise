@@ -140,6 +140,16 @@ def _with_full(result: dict[str, Any], keep_full: bool) -> dict[str, Any]:
     return result
 
 
+# The policy of a command this module already judged before adding its own
+# line (``junit_report.wrap``); never something a request can send.
+_JUDGED = object()
+
+
+def host_shell() -> str:
+    """The name of the shell a host command runs through (``build_shell_command``)."""
+    return os.path.basename(build_shell_command("")[0]).lower()
+
+
 def execute_shell_command(
     command: str, cwd: str = ".", sandbox: Any = None, policy: Any = None, timeout: Any = None,
     keep_full: bool = False, test_report: Any = None,
@@ -170,22 +180,19 @@ def execute_shell_command(
         captured before the kill, so the caller can tell "hung" from "ran and
         failed".
     """
-    refused = command_policy.refusal(command, policy)
+    seconds = bounded_timeout(timeout)
+    refused = None if policy is _JUDGED else command_policy.refusal(command, policy)
     if refused:
         logger.warning(f"Not running {command!r}: {refused}")
         return {"success": False, "refused": True, "error": refused}
-    if test_report is not None:  # The policy saw the command as sent.
+    if test_report is not None:
         import junit_report
 
+        # The policy judged the command as sent; the daemon's own line is not re-judged.
         return junit_report.around(
-            test_report, command, cwd, sandbox, lambda wrapped: _execute(wrapped, cwd, sandbox, timeout, keep_full)
+            test_report, command, cwd, sandbox,
+            lambda wrapped: execute_shell_command(wrapped, cwd, sandbox, _JUDGED, timeout, keep_full),
         )
-    return _execute(command, cwd, sandbox, timeout, keep_full)
-
-
-def _execute(command: str, cwd: str, sandbox: Any, timeout: Any, keep_full: bool) -> dict[str, Any]:
-    """*command*, past the command policy, in the sandbox the rules give."""
-    seconds = bounded_timeout(timeout)
     # Every command goes through the sandbox's rules (``sandbox.py``), the
     # daemon's own floor included: a request without ``sandbox`` is a
     # ``host`` request, which ``FABRIQUE_SANDBOX_REQUIRED`` raises to its mode

@@ -77,7 +77,7 @@ def plan(request: Any, cwd: str, sandbox_request: Any) -> Tuple[Optional[Dict[st
     name = f"{PREFIX}{uuid.uuid4().hex}.xml"
     here = os.path.join(os.path.abspath(cwd), name)
     if box["mode"] == "host":
-        shell = os.path.basename(shell_exec.build_shell_command("")[0]).lower()
+        shell = shell_exec.host_shell()
         if shell_exec.IS_WINDOWS or shell not in POSIX_SHELLS:
             return None, _note(UNSUPPORTED, f"the host runs commands through {shell}, not a POSIX shell")
         return {"path": here, "in_run": here}, None
