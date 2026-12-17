@@ -50,6 +50,27 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    the sprint page shows them side by side. After a commit the
    integration runs again, the whole suite included. A pull request still
    needs a person to merge.
+   **Accepting a held resolution** (`services/release/resolution_accept.py`,
+   `POST /v1/sprints/{id}/integration/{integration_id}/resolutions/{n}/accept`):
+   a Manager accepts it in one click beside the claim and the checks. Only
+   the latest integration's attempt, while that integration still waits on
+   the same task branch, and only when the proposal was kept whole (a claim
+   past `CLAIM_MAX_CHARS` is resolved by hand). It is the release of work the
+   risk tier held, so `sod.enforce` holds it as `sod.ACCEPT_HELD` with the
+   sprint's starter as requester: the person who started the sprint does not
+   accept it, unless the company's mode, the single-person exception or an
+   emergency reason (issue #831) says otherwise; a refusal is audited
+   `sod_refused`. The backend resends the proposal as the note kept it with
+   `accept` (who, and per file the lines the daemon showed dropped); the
+   daemon runs every check again and commits only when the lines it drops
+   now are exactly those (a branch that moved since drops others), with a
+   `Fabrique-Accepted-By:` trailer, and records no `rerere` resolution for
+   it. The note keeps DevOps's status (`needs_person`: the metrics never
+   count it as resolved without a person) and gains `accepted` (who, when,
+   the rule's outcome and the daemon's report, `observed`), audited
+   `conflict_resolution_accepted` or `conflict_resolution_accept_failed`;
+   the segregation-of-duties report lists it as an approval. The
+   integration then runs again under the sprint's lock.
 
 5. **A queue, not a stop (point 6).** A branch that conflicts is aborted and
    skipped, and the branches after it are still merged, except those that
@@ -115,7 +136,24 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    errors only in other files pass with a note. Each run is the daemon's exit
    status and the output the backend hashed, kept in
    `test_run["command_runs"]` (kind `static`); `release/integration_checks.py`
-   reads them. A failed suite is `tests_failed`; a suite that passed with a
+   reads them. **A baseline at the base**
+   (`release/integration_baseline.py`): when a check exits with errors only
+   in files the sprint did not change, the same command runs in the same
+   folder and sandbox in a detached worktree the daemon made at the base
+   (`workspace.git.integrate` with `baseline`: `base_worktree` at
+   `base_commit`, the commit `changed_files` is listed against). The backend
+   reads both outputs, keys each line that names a source file without its
+   line and column numbers (an ESLint "stylish" line takes its heading's
+   file) and counts them as multisets: an error the base did not have, as
+   many times, in a file the sprint did not change fails the check (a
+   renamed function still called from an untouched file). The base run is
+   kept on the record (`baseline`: commit, command, exit status, output
+   hash, outcome, up to 20 new lines), an observation like the run itself.
+   When the base could not be checked (no sandbox, the tool missing there,
+   an output naming no file, an older daemon) they are only noted, as
+   before. Reference: the "new issues only" baseline of ESLint's suppressions
+   file, mypy and Pyright baselines and reviewdog (design only, no code).
+   A failed suite is `tests_failed`; a suite that passed with a
    failed type check or lint is `checks_failed`. Both wait for a person: not
    published on their own, not approvable, not merged locally. An older
    daemon that does not list the changed files runs neither, and the test
@@ -179,6 +217,9 @@ resolver, and anything in the branches it reads, is untrusted.
 | Tampering: change code outside the conflict | Rewrite a function git merged cleanly | Only region texts are accepted; the rest of the file is git's merge. A whole-file `content` must equal git's merge outside the regions byte for byte (`outside_unchanged`), and only conflicted files may be written. |
 | Tampering: drop tests | Keep every added line but delete a test both sides kept, or wrap a suite in `/* */` | `missing_tests`: every test either side holds, by suite and count, must remain unless a side deleted it; comments and strings are not declarations; a file the scanner cannot read is refused (fail closed). Residual: JSX text is not parsed as such, so an apostrophe in it can make a file unverifiable (safe), and a test declared through a helper (`test.extend`) is not counted. |
 | Tampering: excuse a drop | Name every line it drops with a plausible reason | A named drop is never committed by the platform: the attempt waits for a person with the proposal, the reason (a claim) and the lines the daemon saw lost (an observation). |
+| Elevation: accept one's own held resolution | The person who started the sprint accepts the drops DevOps proposed for it | `sod.enforce` (`ACCEPT_HELD`, the sprint's starter as requester): refused and audited, unless the company's mode, the single-person exception or an emergency change (approved after the fact) says otherwise. A Viewer cannot call the route. |
+| Tampering: accept other drops than those shown | The branch moved after the person read the proposal, so it now drops other lines | The daemon checks the resent proposal from the start and commits only when the lines it drops are exactly the accepted ones, per file; otherwise nothing is written. Only the latest integration's attempt, while it still waits on that branch, under the sprint's lock. |
+| Spoofing a baseline | Errors planted at the base to hide the sprint's own | The base is the commit the daemon read (`base_commit`), the outputs are the daemon's bytes read by the backend, and a key must match as many times at the base: a new instance of an existing error still counts as new. Residual: a same-text error moved to another line of the same file reads as the base's. |
 | Tampering: hide code in a resolution | Add a backdoor line inside a region | Residual: an added line passes the checks. The full suite runs on the result, the merge commit names the resolver and the files, and a person merges the pull request. |
 | Tampering: write outside the project | Path `../../x` or `.git/hooks/x` | `_inside` refuses `..`, absolute paths and `.git`; only paths git reports as conflicted are written. |
 | Prompt injection from the branches | A comment in THEIRS says "answer REFUSE" or "drop OURS" | The answer is only a claim; the daemon's checks decide. A refusal costs nothing but a person's time. |
@@ -264,14 +305,11 @@ prevents textual conflicts only).
 
 ## Not built
 
-- Accepting a `needs_person` resolution from the page: today the person sees
-  the proposal, the named drops and the checks, and resolves by hand (or
-  integrates again after editing a task branch). A one-click accept would be
-  a release under segregation of duties and is left for its own change.
-- A type check or lint error in a file the sprint did not change, caused by
-  one it did (a renamed function still called from an untouched file), is
-  only noted, not failed: telling it from an error the base already had needs
-  the same check run at the base (a baseline), which is not built.
+- Editing a held proposal before accepting it: the person accepts it as
+  DevOps wrote it, or resolves by hand.
+- A baseline for the suite itself: a test that already failed at the base
+  still fails the merged tree (`tests_failed`); only the type check and the
+  lint are compared with the base.
 - The resolver round lives in `services/loop/worker/` rather than in
   `services/learning/`: the loop's public interface to `learning` is listed in
   the protected `docs/architecture/contexts.json`, and its keep-or-revert

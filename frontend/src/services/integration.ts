@@ -112,6 +112,23 @@ export interface ConflictResolution {
   reason?: string
   claim?: ResolutionClaim
   observed?: ResolutionObserved
+  /** A person's acceptance of a held resolution, and what the daemon observed then (issue #781). */
+  accepted?: ResolutionAcceptance
+}
+
+/**
+ * A Manager accepted the lines a `needs_person` resolution drops: the daemon
+ * checked the proposal again and committed it only when it dropped exactly
+ * those (`status` `committed`), else nothing was written (`not_committed`).
+ */
+export interface ResolutionAcceptance {
+  status: 'committed' | 'not_committed'
+  by: string
+  by_user_id: number | null
+  at: string
+  /** Segregation of duties' outcome: separated, exception, emergency, not_held or unattributed. */
+  sod: string
+  observed: ResolutionObserved
 }
 
 /** An earlier integration in the plan's history, newest first. */
@@ -126,6 +143,8 @@ export interface MergedTreeCheck {
   outcome: string
   observation: string
   output_sha256?: string | null
+  /** The same check at the base, when the merged tree had errors only in files the sprint did not change. */
+  baseline?: { commit: string | null; outcome: string; exit_code: number | null; new_count?: number | null; output_sha256?: string | null }
 }
 
 export interface IntegrationHistoryEntry {
@@ -171,6 +190,28 @@ export const integrationApi = {
 }
 
 export const integrationKey = (sprintId: number) => ['sprint-integration', sprintId] as const
+
+/** What accepting a held resolution answers: the acceptance kept, and the integration that ran after it. */
+export interface AcceptedResolution {
+  accepted: ResolutionAcceptance
+  integration: { id: number; status: string } | null
+  integration_error?: string
+}
+
+/**
+ * Manager, not the sprint's requester (segregation of duties), unless as an
+ * emergency change: accept the lines a held DevOps resolution drops (issue #781).
+ * Refreshes the plan and its history.
+ */
+export function useAcceptResolution(sprintId: number) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ integrationId, index, emergencyReason }: { integrationId: number; index: number; emergencyReason: string | null }) =>
+      action<AcceptedResolution>(sprintId, `integration/${integrationId}/resolutions/${index}/accept`,
+        emergencyReason ? { emergency_reason: emergencyReason } : {}),
+    onSuccess: () => client.invalidateQueries({ queryKey: integrationKey(sprintId) }),
+  })
+}
 
 /** Integrate or publish; each refreshes the plan, the reviews and the diff (all under the plan's key). */
 export function useIntegrationAction(sprintId: number, kind: 'integrate' | 'publish') {

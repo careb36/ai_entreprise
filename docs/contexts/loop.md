@@ -433,7 +433,9 @@ instead, stays readable by id, and an Owner may unarchive it.
   what had to run in `static_expected`, and refuses a lint that may rewrite
   files (`edit_lint.writes_files`). Nothing runs without a report of the
   files written; a sprint's integration passes the files the daemon saw the
-  sprint change against its base (`changed`, issue #781 point 4). Issue #782.
+  sprint change against its base (`changed`, issue #781 point 4), and keeps
+  each output (`outputs`) for the same check at the base
+  (`release/integration_baseline`). Issue #782.
 - `docs_checks.py`: for a delivery that writes documentation, runs the stack
   profile's `docs_build` in the sandbox and looks up the project names its
   fenced snippets use in the daemon's code graph, for the Verifier's

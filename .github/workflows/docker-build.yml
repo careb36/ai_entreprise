@@ -81,6 +81,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.BUILD == 'true'
 
+      # The base images are public: pull them without the runner's stored
+      # Docker Hub login, which Docker Hub rejected on 2026-12-16 (401, then
+      # 429) and failed every build.
+      - name: Pull base images anonymously
+        if: env.BUILD == 'true'
+        run: bash scripts/docker_anonymous_pulls.sh
+
       - name: Build ${{ matrix.name }}
         if: env.BUILD == 'true'
         run: |

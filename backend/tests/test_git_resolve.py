@@ -271,6 +271,45 @@ def test_a_drop_the_resolver_did_not_name_still_fails(repo):
     assert page["named_not_lost"] == [{"side": "ours", "line": "side = True"}]
 
 
+def test_a_person_accepts_exactly_the_drops_shown_and_it_is_committed(repo):
+    reply = _conflicted(repo)
+    before = git(repo, "rev-parse", "fabrique/sprint-9")
+    drop = {"side": "theirs", "line": "wide = True", "reason": "side replaces it"}
+    files = [{"path": "page.py", "regions": ["side = True\n"], "drops": [drop]}]
+    shown = {"page.py": [{"side": "theirs", "line": "wide = True"}]}
+
+    def accept(dropped, by="Ana"):
+        return git_resolve.resolve(
+            str(repo),
+            "fabrique/sprint-9",
+            "fabrique/task-2",
+            files,
+            "DevOps",
+            accept={"by": by, "dropped": dropped},
+        )
+
+    # Other lines than those the person saw: nothing is written.
+    other = accept({"page.py": [{"side": "ours", "line": "side = True"}]})
+    assert other["commit"] is None and other["held"] is True
+    assert any("differ from those Ana accepted" in p for p in other["problems"])
+    for malformed in ({}, {"page.py": [{"side": "both", "line": "x"}]}):
+        refused = accept(malformed)
+        assert refused["commit"] is None
+        assert "the acceptance is malformed" in refused["problems"]
+    assert accept(shown, by=" ")["commit"] is None
+    assert git(repo, "rev-parse", "fabrique/sprint-9") == before
+    assert git(Path(reply["worktree"]), "status", "--porcelain") == ""
+
+    done = accept(shown)
+    assert done["ok"] is True and done["accepted_by"] == "Ana"
+    assert git(repo, "rev-parse", "fabrique/sprint-9") == done["commit"]
+    message = git(repo, "log", "-1", "--format=%B", done["commit"])
+    assert "Fabrique-Accepted-By: Ana" in message
+    assert "only the lines Ana accepted dropped" in message
+    page = git(repo, "show", f"{done['commit']}:page.py")
+    assert "side = True" in page and "wide = True" not in page
+
+
 def test_malformed_named_drops_are_refused(repo):
     _conflicted(repo)
     for drops in (
@@ -431,6 +470,22 @@ def test_a_region_of_a_crlf_file_keeps_its_line_endings(repo):
     )
     assert git_resolve.apply_regions(marked, ["a\nb"]) == "x\r\na\r\nb\r\n"
     assert git_resolve._MARKER.search("x\r\n=======\r\ny\r\n")
+
+
+def test_an_acceptance_is_read_and_compared_per_file():
+    ok = git_resolve_checks.valid_acceptance(
+        {"by": "  Ana\n B ", "dropped": {"a.py": [{"side": "ours", "line": "x"}]}}
+    )
+    assert ok["by"] == "Ana B"
+    files = [{"path": "a.py", "dropped": [{"side": "ours", "line": "x"}]}]
+    assert git_resolve_checks.acceptance_differs(files, ok["dropped"]) == []
+    twice = git_resolve_checks.valid_acceptance(
+        {"by": "Ana", "dropped": {"a.py": [{"side": "ours", "line": "x"}] * 2}}
+    )
+    assert git_resolve_checks.acceptance_differs(files, twice["dropped"]) == ["a.py"]
+    assert git_resolve_checks.acceptance_differs([], ok["dropped"]) == ["a.py"]
+    assert git_resolve_checks.valid_acceptance({"by": "Ana", "dropped": {}}) is None
+    assert git_resolve_checks.valid_acceptance("Ana") is None
 
 
 def test_named_drops_are_matched_against_what_was_lost():

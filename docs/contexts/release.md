@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `review_sync`, `self_change`.
+- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `resolution_accept`, `review_sync`, `self_change`.
 
 ## How it works
 
@@ -129,7 +129,28 @@ the daemon observed.
   daemon saw the sprint change (`changed_files`). A failed type check or
   lint with a passing suite is `checks_failed`, which waits for a person like
   `tests_failed`; `summary` is what the sprint page shows beside DevOps's
-  resolution.
+  resolution. An error only in files the sprint did not change fails it when
+  the same check at the base did not have it (`integration_baseline`).
+- `integration_baseline.py`: when a static check at the integrated commit
+  exits with errors only in other files, runs the same command, folder and
+  sandbox in the daemon's detached worktree at the base (`base_worktree`,
+  `workspace.git.integrate` with `baseline`), keys each output line that
+  names a source file without its line and column numbers, and keeps the
+  base run on the record (`baseline`: commit, command, exit status, output
+  hash, `new_errors`, `no_new_errors` or `unverifiable`). A new error in a
+  file the sprint did not change fails the check; a base that could not be
+  checked leaves them noted only.
+- `resolution_accept.py`: a Manager accepts a `needs_person` resolution
+  (`POST /v1/sprints/{id}/integration/{integration_id}/resolutions/{n}/accept`):
+  only the latest integration's, while it still waits on that conflict, and
+  only when the proposal was kept whole. `sod.enforce` holds it as
+  `ACCEPT_HELD` with the sprint's starter as requester (an emergency reason
+  as for a release). The proposal is resent with the lines the daemon showed
+  dropped (`accept`); the daemon commits only when it drops exactly those.
+  The note keeps DevOps's status and gains `accepted` (who, when, the rule's
+  outcome, the daemon's report), audited `conflict_resolution_accepted` or
+  `conflict_resolution_accept_failed`; the route then integrates again under
+  the sprint's lock. The SoD report lists the acceptance as an approval.
 - `integration_jobs.py`: the job that survives a restart; after a closed
   sprint's integration, `resolve_and_retry` integrates again while DevOps's
   resolution is committed; `retry_loop` retries
