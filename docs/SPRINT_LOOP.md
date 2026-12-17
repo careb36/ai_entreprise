@@ -249,7 +249,12 @@ the LangGraph graph is only an optional kickoff conversation.
    the base already had, is the regression case.
 6. The review loop sends a refuted/unconfirmed delivery or a failed test run back
    for rework without asking an LLM; otherwise QA reviews, and only an explicit
-   `APPROVED:` closes the task. A test run that found no tests (pytest exit 5,
+   `APPROVED:` closes the task. Under a company's active work workflow, pinned
+   on the task when it started and re-checked by its sha256 before every use
+   (`services/loop/workflow_engine.py`, [design](WORKFLOWS.md#73-what-slice-3-built)),
+   an approval closes only a `verified` delivery, and a workflow without review
+   closes a verified delivery as `closed_on_evidence` or holds it for a person;
+   with none active this step is exactly as written here. A test run that found no tests (pytest exit 5,
    exit 4 for a path that does not exist, jest's or vitest's "no tests found";
    `services/evidence/test_collection.py`) is not a failed test run: `tests_run`
    is unverifiable with the reason "the test command found no tests at <path>",

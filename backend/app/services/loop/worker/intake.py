@@ -51,6 +51,7 @@ from services.loop import (
     run_window_gate,
     sprint_budget,
     sprint_control,
+    workflow_engine,
 )
 from services.loop.worker import board_writes, deliver, execute, review, task_run
 from services.platform.glassroom import publish_glassroom
@@ -275,6 +276,10 @@ async def _claim(
             item["id"],
             item.get("status"),
         )
+        return None
+    # The workflow it runs, pinned at its start; one that cannot run blocks it
+    # for a person. A built-in pins nothing (``workflow_engine``).
+    if not await asyncio.to_thread(workflow_engine.start_task, engine, item["id"]):
         return None
     return ctx
 

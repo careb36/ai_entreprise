@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `workflow_definitions`, `workflow_view`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`
+- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_stage`, `workflow_definitions`, `workflow_engine`, `workflow_view`.
 
 ## How it works
 
@@ -541,8 +541,10 @@ review failures `review`'s, a risk hold `approve`'s. The terminal guard reads
 the latest Verification (`record._latest_task_verification`, what the
 delivery gate reads), QA's verdict and, for a delivery in review, the hold
 reasons from `worker/review_hold.person_hold`, the function the review
-stage calls; a recorded risk hold is shown as recorded. It writes nothing,
-and the worker does not read it.
+stage calls; a recorded risk hold is shown as recorded. It writes nothing.
+Since slice 3 it shows the version a task's run pinned (or, for a task not
+started, the active version it will pin) with the engine's own check of it
+(`workflow_engine.check`).
 
 ### A company's stored workflows
 
@@ -557,8 +559,29 @@ an API token or the Manager agent (`change_workflow` is in `ALWAYS_ESCALATE`).
 Activation is a 409 while the validator refuses anything or the digest no
 longer matches, and retires the active version of the same name in the same
 transaction (conditional updates, one active version per name by a partial
-unique index). Each change is audited. No binding is read yet: a task still
-resolves to the built-ins and the worker runs today's loop.
+unique index). Each change is audited. Since slice 3 `check` also says what
+the engine cannot run yet (`contracts/workflow_plan`), and activation is a
+409 `engine_unsupported` while anything remains, or `kind_taken` while
+another active work version applies to the same task kind.
+
+### The engine: the workflow a task runs
+
+`workflow_engine.py`, `worker/workflow_stage.py` (issue #829,
+[`WORKFLOWS.md`](../WORKFLOWS.md) §7.3, slice 3). No binding exists yet, so
+an active work version replaces the built-in of the task kind it applies to.
+At the claim (`worker/intake`) a task whose run started after the version's
+activation gets a pin (`task_workflow_runs`: the definition's id, name,
+version, graph and sha256), kept across re-attempts until the task is done
+or discarded; a built-in pins nothing and writes nothing, so the loop is
+today's. Every use recomputes the pinned sha256 against the pin and the
+stored version and reads the plan again; a mismatch, a definition the engine
+cannot run or two active versions for one kind block the task for a person
+(audited `workflow_refused`), never a fallback. Under a pin the terminal
+guard joins the holds (`worker/review_hold`): no approval closes a delivery
+whose latest Verification is not `verified`. A pinned workflow without
+review is decided by `worker/workflow_stage` before QA: `closed_on_evidence`
+(actor `system`) when the guard asks no person, else a `risk_hold` for a
+person.
 
 ### Elsewhere
 

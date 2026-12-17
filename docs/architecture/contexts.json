@@ -1897,6 +1897,9 @@
       "test_workflow_definitions.py": [
         "contracts"
       ],
+      "test_workflow_engine.py": [
+        "loop"
+      ],
       "test_workflow_pinning.py": [
         "repo"
       ],

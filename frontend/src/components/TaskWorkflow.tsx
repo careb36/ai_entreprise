@@ -79,16 +79,25 @@ function WorkflowBody({ data }: { data: Projection }) {
         <div className="flex flex-wrap items-center gap-2">
           <code className="chip font-mono">{data.definition.name}</code>
           <span className="text-fg-muted">{t('workflow.version', { version: data.definition.version })}</span>
-          <Badge tone="neutral">{t('workflow.builtin')}</Badge>
+          <Badge tone="neutral">{data.source === 'stored' ? t('workflow.stored') : t('workflow.builtin')}</Badge>
           <code className="font-mono text-fg-muted" title={data.definition_sha256}>
             {t('workflow.sha', { sha: data.definition_sha256.slice(0, 12) })}
           </code>
         </div>
         <p className="text-fg-muted">
-          {data.resolved_from === 'builtin_kind'
-            ? t('workflow.resolvedKind', { kind: data.binding.kind })
-            : t('workflow.resolvedDefault')}
+          {data.resolved_from === 'pinned'
+            ? t('workflow.resolvedPinned')
+            : data.resolved_from === 'active'
+              ? t('workflow.resolvedActive')
+              : data.resolved_from === 'builtin_kind'
+                ? t('workflow.resolvedKind', { kind: data.binding.kind })
+                : t('workflow.resolvedDefault')}
         </p>
+        {data.pinned && !data.pinned.check.runs && (
+          <p role="alert" className="alert-error">
+            {t('workflow.pinBroken', { reason: data.pinned.check.reason ?? '' })}
+          </p>
+        )}
         {!data.validation.valid && (
           <ul role="alert" className="alert-error list-none flex-col gap-1">
             {data.validation.refusals.map(r => <li key={`${r.reason}-${r.step}`}><code>{r.reason}</code> {r.detail}</li>)}

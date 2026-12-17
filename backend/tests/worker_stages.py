@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from models import TaskWorkflowRun, WorkflowDefinition
 from services.loop import task_worker
 from services.loop.worker import (
     board_writes,
@@ -30,6 +31,7 @@ from services.loop.worker import (
     standards_round,
     task_run,
 )
+from sqlalchemy.engine import Engine
 
 STAGES = (
     task_worker,
@@ -51,6 +53,11 @@ STAGES = (
 
 
 def use_engine(monkeypatch: Any, engine: Any) -> None:
-    """``monkeypatch.setattr(<module>, "engine", engine)`` for the worker and each stage."""
+    """``monkeypatch.setattr(<module>, "engine", engine)`` for the worker and each
+    stage, and the tables the worker reads a task's pinned workflow from
+    (issue #829, slice 3), which the shared engine does not create itself."""
     for module in STAGES:
         monkeypatch.setattr(module, "engine", engine)
+    if isinstance(engine, Engine):
+        for table in (WorkflowDefinition.__table__, TaskWorkflowRun.__table__):
+            table.create(engine, checkfirst=True)

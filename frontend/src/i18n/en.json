@@ -1000,7 +1000,10 @@
       "delivery_gate": "🧱 {{problem}} for {{task}}: {{detail}}",
       "retrying": "🔄 Retrying blocked task: {{task}}",
       "gate_rework": "↩️ Sent back for rework: {{task}} ({{detail}}).",
-      "gate_blocked": "❌ The pre-review gate blocked the deliverable for: {{task}} ({{detail}})."
+      "gate_blocked": "❌ The pre-review gate blocked the deliverable for: {{task}} ({{detail}}).",
+      "workflow_closed_on_evidence": "✅ {{task}} closed on verified evidence: its workflow has no review → done",
+      "workflow_awaiting_person": "🛡️ {{task}} is verified but its workflow has no review; waiting for a person to accept it.",
+      "workflow_refused": "❌ The workflow of {{task}} cannot run ({{detail}}). Blocked for a person."
     },
     "previousSprintValue": "{{done}}/{{total}} done ({{rate}}%)",
     "daemonState": {
@@ -6155,7 +6158,11 @@
     "closedBy": "Closed by {{actor}}",
     "holdCheck": "When the review approves, a person must accept, as the review stage's hold check says:",
     "holdRecorded": "Why a person must accept, as recorded:",
-    "holdUnavailable": "The hold check could not be read, so whether a person must accept is unknown."
+    "holdUnavailable": "The hold check could not be read, so whether a person must accept is unknown.",
+    "stored": "Company version",
+    "resolvedPinned": "This task runs the company version pinned when it started; its sha256 is checked again before every step.",
+    "resolvedActive": "This task has not started: it will run the company's active version, pinned when it starts.",
+    "pinBroken": "The pinned version no longer checks out ({{reason}}), so the task waits for a person and no step runs on it."
   },
   "workflows": {
     "title": "Workflows",
@@ -6164,7 +6171,7 @@
     "loading": "Loading the workflows…",
     "loadingVersion": "Loading the version…",
     "loadError": "Could not load the workflows: {{message}}",
-    "notBound": "No workflow is bound to a column or task kind yet, so an active version is recorded but every task still follows the built-in loop.",
+    "notBound": "No workflow is bound to a column yet. An active task workflow replaces the built-in of the task kind it applies to, for tasks started after its activation; after-done and sprint-close versions are recorded but not run yet.",
     "companyVersions": "Company versions",
     "countLabel_one": "{{count}} version",
     "countLabel_other": "{{count}} versions",
@@ -6215,7 +6222,9 @@
       "lifecycle_invalid": "The lifecycle must be work, after_done or sprint_close.",
       "revision_mismatch": "A revision keeps the name and the lifecycle of the version it revises.",
       "not_an_object": "A definition is a JSON object.",
-      "too_large": "The definition is too large."
+      "too_large": "The definition is too large.",
+      "engine_unsupported": "The task worker cannot run this version as written yet, so it cannot be activated.",
+      "kind_taken": "Another active workflow applies to the same task kind. Deactivate it first."
     },
     "editor": {
       "newTitle": "New workflow",
@@ -6226,7 +6235,9 @@
       "notJson": "This is not valid JSON.",
       "save": "Save as draft",
       "cancel": "Cancel"
-    }
+    },
+    "engineRefusalsLabel": "What the task worker cannot run yet, so this version cannot be activated",
+    "engineSlice": "(comes with slice {{slice}})"
   },
   "emergency": {
     "toggle": "Approve as an emergency change",

@@ -44,7 +44,7 @@ from services.loop import (
     run_window_gate,
     sprint_control,
 )
-from services.loop.worker import close, messages, qa_review, record
+from services.loop.worker import close, messages, qa_review, record, workflow_stage
 from services.models import model_routing
 from services.platform import locks
 from services.platform.glassroom import publish_glassroom
@@ -177,6 +177,12 @@ async def _review_task(
         )
         return
 
+    # A pinned workflow with no review, or one that no longer checks out,
+    # decides here (``workflow_stage``); a built-in goes on to QA as today.
+    if await workflow_stage.decided(
+        session, nats_client, item, sprint, deliverable, quality_gate_blocked_ids
+    ):
+        return
     with in_flight.running(
         sprint.id, item.id, reviewer_dict.get("role"), in_flight.REVIEW
     ):

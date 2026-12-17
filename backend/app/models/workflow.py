@@ -10,8 +10,17 @@ issue #829).
   next. At most one version of a name is active per company (a partial
   unique index), and ``(company_id, name, version)`` is unique.
 
-Nothing reads an active definition to run a task yet: bindings are slice 5
-and the engine slice 3. The measurement columns of §3.6 come with slice 6.
+- ``TaskWorkflowRun`` — the version a task runs, pinned when it starts
+  (slice 3, ``services/loop/workflow_engine.py``): the definition's id, name,
+  version, the graph as it was and the sha256 the backend computed over it,
+  re-checked before every use. Written only for a stored definition: a
+  built-in is code, the same for every task, and pins nothing, so a company
+  with nothing active writes nothing new. ``state`` is ``running``, ``done``
+  (closed on evidence) or ``refused`` (it could not run; the task was blocked
+  for a person). The task's events stay the record of what happened; this
+  row is what the task runs.
+
+The measurement columns of §3.6 come with slice 6; bindings with slice 5.
 """
 
 from datetime import UTC, datetime
@@ -67,3 +76,27 @@ class WorkflowDefinition(SQLModel, table=True):
     # replaced it, or a rejection of the draft.
     deactivated_by: str | None = None
     deactivated_at: datetime | None = None
+
+
+class TaskWorkflowRun(SQLModel, table=True):
+    __tablename__ = "task_workflow_runs"
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    task_id: int = Field(foreign_key="backlog_items.id", index=True)
+    definition_id: int = Field(foreign_key="workflow_definitions.id")
+    name: str
+    version: int
+    # The graph the task runs, as the version held it when the run started.
+    graph: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    # ``contracts/workflows.definition_sha256(graph)``, computed by the backend.
+    graph_sha256: str
+    # The task's ``claimed`` event that started the run: a ``done`` or
+    # ``discarded`` event after it ends the pin.
+    start_event_id: int | None = None
+    # "running" | "done" | "refused"
+    state: str = "running"
+    # Why it could not run (``workflow_engine`` names the reason).
+    reason: str | None = None
+    started_at: datetime = Field(default_factory=_utcnow)
+    ended_at: datetime | None = None
