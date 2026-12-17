@@ -8,17 +8,32 @@ Sprint 3's task 18 was sent back nine times: the quality gate, the delivery
 gate and QA each counted their own two requests. QA never saw the tests'
 outcome, and every rework asked for every file in full, so each attempt
 rewrote what the branch already held.
+
+A pinned workflow may opt out of the one budget (issue #829 slice 5,
+``rework_counting: "per_source"``): each source, the text gate, the delivery
+gate and each reviewer, then spends a budget of its own, as before #766. Its
+``notify`` steps, which the review stage records beside the budgets, are
+checked here too: recorded once per attempt, never moving the task.
 """
 
 from __future__ import annotations
 
 import pytest
 from config import settings
-from models import BacklogItem
+from models import BacklogItem, CompanyWebhook, OutboxEvent
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
-from services.loop.worker import qa_review, review_evidence, review_prompt, scope_review
+from services.integrations import webhooks
+from services.loop import workflow_engine, workflow_view
+from services.loop.worker import (
+    qa_review,
+    review_evidence,
+    review_prompt,
+    scope_review,
+    workflow_notify,
+)
 from services.tasks import task_events, task_projection
-from services.tasks.board import DELIVERY_GATE_AUTHOR
+from services.tasks.board import DELIVERY_GATE_AUTHOR, QUALITY_GATE_AUTHOR
+from sqlmodel import select
 from test_task_event_decisions import (
     DELIVERABLE,
     _company,
@@ -29,6 +44,15 @@ from test_task_event_decisions import (
     _verified_run,
     db,  # noqa: F401 - the fixture
 )
+from test_workflow_engine import (
+    _activate,
+    _claim,
+    _definition,
+    _deliver,
+    _events_after_delivery,
+    _two_reviews,
+)
+from test_workflow_engine import _review as _workflow_review
 
 
 def _record(session, item):
@@ -341,3 +365,162 @@ def test_a_check_recorded_before_ids_is_still_decided(db, monkeypatch):  # noqa:
     _review(monkeypatch, db, item.id, "APPROVED: fine")
     db.expire_all()
     assert _kinds(db, item.id)[-1] == "review_failed"
+
+
+# --- issue #829 slice 5: rework per source and notify steps ------------------
+
+
+@pytest.fixture()
+def pinned_loop(monkeypatch):
+    monkeypatch.setattr(settings, "DELIVERY_TESTS_ENABLED", True)
+    monkeypatch.setattr(qa_review, "AUTOPILOT_QA_REWORK_ENABLED", True)
+
+
+def test_a_record_counts_one_source_s_requests(db):  # noqa: F811
+    item = _item(db, _sprint(db, _company(db)))
+    for actor, author in (("gate", DELIVERY_GATE_AUTHOR), ("QA", "QA"), ("QA", "QA")):
+        task_events.record(
+            db, item, "reviewed", actor, author=author, text="NEEDS WORK: again"
+        )
+    db.commit()
+    db.refresh(item)
+    record = _record(db, item)
+    spent = workflow_engine._spent_by
+    assert (spent(record, "QA"), spent(record, DELIVERY_GATE_AUTHOR)) == (2, 1)
+    assert spent(record, QUALITY_GATE_AUTHOR) == 0 and record.reworks() == 3
+    thread = task_projection.TaskRecord(record.comments)  # no events: the thread
+    assert thread.source == "comments" and spent(thread, "QA") == 2
+
+
+@pytest.mark.parametrize(
+    ("counting", "after"), [("shared", "blocked"), ("per_source", "todo")]
+)
+def test_per_source_the_gate_s_send_back_spends_none_of_qa_s_budget(
+    db,  # noqa: F811
+    monkeypatch,
+    pinned_loop,
+    counting,
+    after,
+):
+    company = _company(db)
+    sprint = _sprint(db, company)
+    _activate(
+        db, company, _definition(limits={"rework": 1, "rework_counting": counting})
+    )
+    item = _item(db, sprint, status="todo")
+    _item(db, sprint, status="todo")
+    assert _claim(db, item)
+    task_events.record(
+        db,
+        item,
+        "reviewed",
+        "gate",
+        author=DELIVERY_GATE_AUTHOR,
+        text="NEEDS WORK: tests fail",
+        status="todo",
+    )
+    db.commit()
+    _deliver(db, company, item)
+
+    _workflow_review(db, monkeypatch, item, "NEEDS WORK: split the module")
+
+    assert db.get(BacklogItem, item.id).status == after
+    assert workflow_engine.rework_counting(db, item.id) == counting
+    limits = workflow_view.effective_limits(db, company.id, item.id)
+    assert (limits["rework"], limits["rework_counting"]) == (1, counting)
+
+
+def test_a_built_in_counts_every_cause_in_one_budget(db, pinned_loop):  # noqa: F811
+    item = _item(db, _sprint(db, _company(db)))
+    task_events.record(
+        db, item, "reviewed", "gate", author=DELIVERY_GATE_AUTHOR, text="NEEDS WORK: x"
+    )
+    db.commit()
+    db.refresh(item)
+    record = _record(db, item)
+    assert workflow_engine.record_for(db, item.id, record, "QA") is record
+    assert workflow_engine.reworks(db, item.id, record, "QA") == 1
+
+
+def _notifying():
+    graph = _two_reviews()
+    graph["steps"] += [
+        {"key": "tested", "type": "notify", "after": ["verify"]},
+        {"key": "read", "type": "notify", "after": ["qa"]},
+    ]
+    return graph
+
+
+def _notified(db, company):  # noqa: F811
+    rows = db.exec(
+        select(OutboxEvent).where(OutboxEvent.event_type == webhooks.EVENT_TYPE)
+    ).all()
+    return [
+        r.payload["body"]["step"]
+        for r in rows
+        if r.payload["body"]["event"] == webhooks.WORKFLOW_NOTIFY
+        and r.payload["body"]["company_id"] == company.id
+    ]
+
+
+def test_notify_steps_are_recorded_once_per_attempt_and_never_move_the_task(
+    db,  # noqa: F811
+    monkeypatch,
+    pinned_loop,
+):
+    webhooks.install()
+    company = _company(db)
+    # The webhook asks for no event of its own: the workflow's step is enough.
+    db.add(
+        CompanyWebhook(
+            company_id=company.id,
+            url="https://hooks.example.com/x",
+            encrypted_secret="x",
+            events=[],
+        )
+    )
+    sprint = _sprint(db, company)
+    _activate(db, company, _notifying())
+    item = _item(db, sprint, status="todo")
+    _item(db, sprint, status="todo")
+    assert _claim(db, item)
+    _deliver(db, company, item)
+
+    _workflow_review(db, monkeypatch, item, "APPROVED: QA ok")
+
+    events = _events_after_delivery(db, item)
+    steps = [(e[0], e[3].get("step") or e[3].get("workflow_step")) for e in events]
+    assert steps == [("notified", "tested"), ("reviewed", "qa"), ("notified", "read")]
+    assert all(e[2] is None for e in events)  # no status: nothing settles
+    assert db.get(BacklogItem, item.id).status == "in_review"
+    assert _notified(db, company) == ["tested", "read"]
+
+    _workflow_review(db, monkeypatch, item, "APPROVED: the design holds")
+
+    kinds = [e[0] for e in _events_after_delivery(db, item)]
+    assert kinds.count("notified") == 2  # not again in the same attempt
+    assert db.get(BacklogItem, item.id).status == "done"
+    assert _notified(db, company) == ["tested", "read"]
+
+
+def test_a_notify_that_cannot_be_recorded_never_stops_the_review(
+    db,  # noqa: F811
+    monkeypatch,
+    pinned_loop,
+):
+    def broken(*args, **kwargs):
+        raise RuntimeError("no record")
+
+    monkeypatch.setattr(workflow_notify, "finished", broken)
+    company = _company(db)
+    sprint = _sprint(db, company)
+    _activate(db, company, _notifying())
+    item = _item(db, sprint, status="todo")
+    _item(db, sprint, status="todo")
+    assert _claim(db, item)
+    _deliver(db, company, item)
+
+    _workflow_review(db, monkeypatch, item, "APPROVED: QA ok")
+
+    assert [e[0] for e in _events_after_delivery(db, item)] == ["reviewed"]
+    assert db.get(BacklogItem, item.id).status == "in_review"

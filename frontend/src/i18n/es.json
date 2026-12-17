@@ -6109,9 +6109,12 @@
     "rework": "Retrabajo",
     "reviewFailures": "Revisiones inservibles",
     "usedOf": "{{used}} de {{limit}}",
+    "perSource": "(el límite de este flujo, un presupuesto por origen: la verificación del texto, la de la entrega y cada revisor)",
+    "sourceUsed": "{{source}}: {{used}} de {{limit}}",
     "reworkSource": {
       "company": "(el límite de la empresa, un solo presupuesto para todas las causas)",
-      "deployment": "(el límite de la instalación, un solo presupuesto para todas las causas)"
+      "deployment": "(el límite de la instalación, un solo presupuesto para todas las causas)",
+      "workflow": "(el límite de este flujo, un solo presupuesto para todas las causas)"
     },
     "stepsLabel": "Pasos de este flujo, en el orden en que se ejecutan",
     "produces": "Lo que produce este paso",

@@ -45,7 +45,12 @@ before every use (``docs/WORKFLOWS.md`` §3.5, §4 and §7.3, slice 3; issue
 - **Budgets** (``limits_of``, slice 5). A pinned definition's ``limits``
   replace the company's rework budget and the unusable-review budget for
   the task, each within the ceiling of 5 the validator holds (I7); a
-  built-in keeps the company's settings, as today.
+  built-in keeps the company's settings, as today. ``reworks`` is what a
+  source has spent of it: every cause's send-backs in one shared budget, as
+  today, or, under ``rework_counting: "per_source"``, only that source's
+  (the text gate, the delivery gate, each reviewer by name), as before
+  issue #766. Each source then has the whole budget, so a task still
+  settles: at most the budget times the number of sources (I7).
 
 The worker's review stage asks ``worker/workflow_stage`` what the pinned
 definition decides; this module never moves a task except to block it for a
@@ -70,7 +75,7 @@ from sqlmodel import Session, select
 from services.contracts import workflow_plan, workflows
 from services.loop import workflow_bindings
 from services.platform.agent_service import AgentService
-from services.tasks import task_events
+from services.tasks import board, task_events, task_projection
 
 logger = setup_logger("fabrique-workflow-engine")
 
@@ -280,6 +285,54 @@ def budget(session: Session, task_id: int | None, name: str, default: int) -> in
     """The pinned definition's budget *name* for the task, else *default*."""
     value = limits_of(session, task_id).get(name)
     return value if isinstance(value, int) and not isinstance(value, bool) else default
+
+
+def rework_counting(session: Session, task_id: int | None) -> str:
+    """``per_source`` when the task's pinned definition counts rework per
+    source (and its graph still hashes to the pin), else ``shared``."""
+    return workflow_plan.rework_counting({"limits": limits_of(session, task_id)})
+
+
+def reworks(
+    session: Session, task_id: int | None, task_record: Any, source: str
+) -> int:
+    """The send-backs that count against *source*'s rework budget: every
+    cause's since a person's send-back (one shared budget, today's), or only
+    *source*'s (the comment author of a gate or a reviewer) per source."""
+    if rework_counting(session, task_id) == workflow_plan.PER_SOURCE:
+        return _spent_by(task_record, source)
+    return task_record.reworks()
+
+
+def _spent_by(task_record: Any, source: str) -> int:
+    """*source*'s rework requests since a person's send-back, from the events
+    when they cover the thread, else from the thread (as before #766)."""
+    if task_record.events is None:
+        return board.rework_requests_by(task_record.comments, source)
+    return task_projection.rework_requests_by_from_events(task_record.events, source)
+
+
+class _SourceRecord:
+    """A task record whose ``reworks`` is one source's spent budget."""
+
+    def __init__(self, task_record: Any, spent: int):
+        self._record, self._spent = task_record, spent
+
+    def reworks(self) -> int:
+        return self._spent
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._record, name)
+
+
+def record_for(
+    session: Session, task_id: int | None, task_record: Any, source: str
+) -> Any:
+    """*task_record* as *source*'s budget reads it: itself under one shared
+    budget, else a record whose ``reworks`` counts *source*'s send-backs."""
+    if rework_counting(session, task_id) != workflow_plan.PER_SOURCE:
+        return task_record
+    return _SourceRecord(task_record, _spent_by(task_record, source))
 
 
 def refuse(session: Session, item: BacklogItem, error: CannotRun) -> None:

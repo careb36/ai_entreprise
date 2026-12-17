@@ -13,7 +13,16 @@ answers whether the task worker can run it as written, and how:
   (``closed_on_evidence``, actor ``system``) or asks a person.
 - ``limits``: since slice 5 the engine applies a definition's budgets
   (``rework`` and ``review_failures``, within the ceiling the validator
-  holds) in place of the company's; one shared rework budget, as today.
+  holds) in place of the company's, and counts rework in one shared budget
+  (``rework_counting: "shared"``, today's) or one per source
+  (``"per_source"``: the text gate, the delivery gate and each reviewer).
+- ``notify``: the ``notify`` steps, each with the keys it follows
+  (``after``, transitively, without other notify steps). A notify step is
+  outside the worker's stage order: it never blocks, never settles a task
+  and nothing waits for it (§3.4), so a step whose ``after`` names one is
+  refused, and so is one that follows the ``approve`` step, which finishes
+  only when the task closes: notifying then is the after-done workflow's
+  (slice 8), and the webhook's ``task_done`` already says it.
 - ``reviews``: the ``review`` steps in order, each with its ``key`` and the
   ``role`` it names (slice 5: one or more, each by another role; the run
   time rule that no role reviews its own work is ``worker/review_steps``).
@@ -30,9 +39,9 @@ What slice 3 runs is today's loop with two choices a definition may make:
 whether QA's review is in it (§9 decision 1), and whether an ``approve``
 step is written out (the guard asks a person either way, I2). Slice 5 adds
 its budgets, reviews by any catalogue role in sequence, and an ``approve``
-step that asks for acceptance every time or narrows who may accept. Every
-other field must say what today's loop does; the rest (``notify``, a rework
-budget per source) comes later in slice 5, and with slices 7, 8 and 9.
+step that asks for acceptance every time or narrows who may accept, its
+``notify`` steps and a rework budget per source. Every other field must say
+what today's loop does; the rest comes with slices 7, 8 and 9.
 
 Pure: no I/O. Taken from Aixle Flow (Apache 2.0), read as data only:
 ready-set scheduling with an unsatisfiable graph treated as a failure.
@@ -49,12 +58,16 @@ from services.contracts.workflows import (
     ASSIGNEE,
     PERSON_ONLY,
     WORK,
+    ancestors,
     ready_sets,
     steps_of,
 )
 
 # The worker's stages, in the order it runs them.
 STAGES = ("produce", "run_tests", "verify", "review", "approve")
+# A step outside the stage order: it follows steps and nothing follows it.
+NOTIFY = "notify"
+PER_SOURCE = "per_source"
 # Per type: the config today's loop runs, a missing field reading as this.
 _TODAY: dict[str, dict[str, Any]] = {
     "produce": {"role": ASSIGNEE, "producer": "llm"},
@@ -70,12 +83,12 @@ _REPEATABLE = ("review",)
 # The slice of §7 that brings what this one refuses; ``None``: no slice plans
 # it (a second step of a type other than ``review``).
 _LATER: dict[str, int | None] = {
-    "notify": 5,
-    "limits": 5,
+    "type": None,
     "config": 5,
     "count": None,
     "order": 7,
     "lifecycle": 8,
+    "after_done": 8,
     "console": 9,
 }
 
@@ -130,26 +143,23 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             )
         )
         return _result(refusals, [], False)
-    limits = definition.get("limits") or {}
-    if isinstance(limits, Mapping) and limits.get("rework_counting") == "per_source":
-        refusals.append(
-            _refusal(
-                "engine_limits",
-                "a rework budget per source is not applied yet; one shared "
-                "budget per task is, as today",
-                "limits",
-            )
-        )
     kind = (definition.get("applies_to") or {}).get("kind")
-    steps = steps_of(definition)
+    all_steps = steps_of(definition)
+    notify, refusals = _notify_steps(all_steps)
+    told = {n["key"] for n in notify}
+    steps = [
+        {**s, "after": [k for k in s["after"] if k not in told]}
+        for s in all_steps
+        if s["type"] != NOTIFY
+    ]
     seen: dict[str, str] = {}
     for step in steps:
         if step["type"] not in STAGES:
             refusals.append(
                 _refusal(
                     "engine_step_type",
-                    f"a {step['type']} step is not run yet",
-                    "notify",
+                    f"a {step['type']} step is not run in a work workflow",
+                    "type",
                     step["key"],
                 )
             )
@@ -165,7 +175,8 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             )
         seen[step["type"]] = step["key"]
         refusals += _config(step, kind)
-    sets, never = ready_sets(steps)
+    sets, _ = ready_sets(steps)
+    never = ready_sets(all_steps)[1]
     if never:
         refusals.append(
             _refusal(
@@ -215,7 +226,50 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
         ),
         None,
     )
-    return _result(refusals, order, bool(reviews), reviews, approve)
+    return _result(refusals, order, bool(reviews), reviews, approve, notify)
+
+
+def _notify_steps(steps: list[dict[str, Any]]) -> tuple[list[dict], list[dict]]:
+    """The notify steps, each with the stage steps it follows, and why the
+    engine refuses any of them."""
+    by_key = {s["key"]: s for s in steps}
+    before = ancestors(steps)
+    notify: list[dict] = []
+    refusals: list[dict] = []
+    for step in steps:
+        if step["type"] == NOTIFY:
+            follows = sorted(
+                k for k in before.get(step["key"], ()) if by_key[k]["type"] != NOTIFY
+            )
+            notify.append({"key": step["key"], "after": follows})
+            if any(by_key[k]["type"] == "approve" for k in follows):
+                refusals.append(
+                    _refusal(
+                        "engine_notify_after_close",
+                        "a notify step after the approve step would run when the "
+                        "task closes: that is the after-done workflow's, and the "
+                        "webhook's task_done event already says it",
+                        "after_done",
+                        step["key"],
+                    )
+                )
+        elif any(by_key.get(k, {}).get("type") == NOTIFY for k in step["after"]):
+            refusals.append(
+                _refusal(
+                    "engine_after_notify",
+                    "no step waits for a notify step: a notify never blocks",
+                    "type",
+                    step["key"],
+                )
+            )
+    return notify, refusals
+
+
+def rework_counting(definition: Mapping[str, Any]) -> str:
+    """How the definition counts rework: ``shared`` (today's) or ``per_source``."""
+    limits = definition.get("limits")
+    counting = limits.get("rework_counting") if isinstance(limits, Mapping) else None
+    return PER_SOURCE if counting == PER_SOURCE else "shared"
 
 
 def approvers(config: Mapping[str, Any]) -> str | list[str]:
@@ -236,6 +290,7 @@ def _result(
     has_review: bool,
     reviews: list[dict] | None = None,
     approve: dict | None = None,
+    notify: list[dict] | None = None,
 ) -> dict:
     return {
         "runs": not refusals,
@@ -244,4 +299,5 @@ def _result(
         "has_review": has_review,
         "reviews": reviews or [],
         "approve": approve,
+        "notify": notify or [],
     }

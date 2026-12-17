@@ -161,6 +161,20 @@ describe('TaskWorkflow', () => {
     expect(screen.getByText(/Manager agent under accept_high_risk/)).toBeInTheDocument()
   })
 
+  it('shows what each source spent when the workflow counts rework per source', async () => {
+    const body = projection({
+      limits: { rework: 2, rework_source: 'workflow', rework_counting: 'per_source', review_failures: 3, ceiling: 5 },
+      used: { reworks: 2, review_failures: 0, reworks_by_source: { Verifier: 1, QA: 1 } },
+      steps: [step('ping', 'notify', { state: 'done', event_ids: [14] })],
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, body)))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/Verifier: 1 of 2 · QA: 1 of 2/)).toBeInTheDocument()
+    expect(screen.getByText(/a budget per source/)).toBeInTheDocument()
+    expect(screen.getByText('Notify')).toBeInTheDocument()
+  })
+
   it('shows a load error with a retry', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(404, { detail: 'Task not found' })))
     renderPanel()

@@ -218,13 +218,16 @@ def test_a_workflow_without_review_runs_and_says_so():
             lambda g: g["steps"].append(
                 {"key": "ping", "type": "notify", "after": ["accept"]}
             ),
-            "engine_step_type",
-            5,
+            "engine_notify_after_close",
+            8,
         ),
         (
-            lambda g: g.update(limits={"rework_counting": "per_source"}),
-            "engine_limits",
-            5,
+            lambda g: (
+                g["steps"].append({"key": "ping", "type": "notify", "after": ["qa"]}),
+                g["steps"][-2].update(after=["ping"]),
+            ),
+            "engine_after_notify",
+            None,
         ),
         (
             lambda g: g["steps"].append(

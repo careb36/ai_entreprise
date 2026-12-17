@@ -6,6 +6,8 @@ delivery that passed the delivery gate, before QA's review. It answers the
 review to run, or ``None`` when the workflow settled the task here:
 
 - **A built-in** (no pin): ``{}`` at once, and QA reviews as today.
+- **The notify steps** that follow only steps the delivery gate passed are
+  recorded first (``workflow_notify.fire``); they never decide anything.
 - **A pin that no longer checks out** (its sha256, or a definition this
   engine cannot run): the task is blocked for a person
   (``workflow_engine.refuse``) and nothing reviews it.
@@ -49,6 +51,7 @@ from services.loop.worker import (
     review_prompt,
     review_steps,
     scope_review,
+    workflow_notify,
 )
 from services.platform.glassroom import publish_glassroom
 from services.tasks import task_events
@@ -76,8 +79,10 @@ async def next_review(
     pinned workflow settled the task here."""
     try:
         run = workflow_engine.running(session, item)
+        # Past the delivery gate: the notify steps that follow it are due.
+        workflow_notify.fire(session, item, sprint, run)
         if run is not None and run["plan"]["has_review"]:
-            return review_steps.next_step(session, item, sprint, run)
+            return {**review_steps.next_step(session, item, sprint, run), "run": run}
     except workflow_engine.CannotRun as error:
         workflow_engine.refuse(session, item, error)
         session.commit()

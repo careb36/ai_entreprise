@@ -33,6 +33,9 @@ Kinds:
 - ``closed_on_evidence``: the platform (actor ``system``) closed a task whose
   pinned workflow has no review, on a verified run, the terminal guard
   asking no person (``docs/WORKFLOWS.md`` §5, slice 3);
+- ``notified``: a pinned workflow's ``notify`` step was reached (actor
+  ``system``, ``payload.step``); the webhook outbox delivers it. An event
+  only: no comment, no status, never a verdict (§3.2, slice 5);
 - ``review_failed``, ``retried``, ``recovered``, ``paused``: the worker's own
   steps; ``moved``: a person changed the status on the board; ``note``: a note
   with no transition;
@@ -90,6 +93,7 @@ KINDS = frozenset(
         "carried_over",
         "risk_hold",
         "closed_on_evidence",
+        "notified",
         "review_failed",
         "retried",
         "recovered",

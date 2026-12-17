@@ -13,10 +13,13 @@ import asyncio
 import re
 from typing import Any
 
+from database import engine
 from logging_config import setup_logger
 from nats_client import NATSClient
+from sqlmodel import Session
 
 from services.contracts.manifest import parse_file_manifest
+from services.loop import workflow_engine
 from services.loop.worker import board_writes, messages, qa_review
 from services.platform.glassroom import publish_glassroom
 from services.tasks import task_projection
@@ -89,6 +92,19 @@ def _validate_minimum_deliverable(
     return True, "ok"
 
 
+def _budget(
+    company_id: int | None, task_id: int | None, item: dict[str, Any]
+) -> tuple[int, int]:
+    """The text gate's spent rework and the task's budget, in a session of its
+    own (for a thread): ``workflow_engine.reworks``, ``qa_review.rework_limit``."""
+    task_record = task_projection.record_from_dict(item)
+    with Session(engine) as session:
+        return (
+            workflow_engine.reworks(session, task_id, task_record, QUALITY_GATE_AUTHOR),
+            qa_review.rework_limit(session, company_id, task_id),
+        )
+
+
 async def _send_back_from_quality_gate(
     nats_client: NATSClient,
     item: dict[str, Any],
@@ -106,10 +122,11 @@ async def _send_back_from_quality_gate(
     (``qa_review.rework_limit``: the pinned workflow's, else the company's,
     else ``MAX_REWORKS``)
     attempts the task is blocked for a person and escalated to the ScrumMaster.
+    What the gate has spent of it is every cause's send-backs, or only its own
+    when the pinned workflow counts rework per source (``_budget``).
     """
-    previous_reworks = task_projection.record_from_dict(item).reworks()
-    limit = await asyncio.to_thread(
-        qa_review.rework_limit_of, sprint["company_id"], item.get("id")
+    previous_reworks, limit = await asyncio.to_thread(
+        _budget, sprint["company_id"], item.get("id"), item
     )
     rework = previous_reworks < limit
     text = (

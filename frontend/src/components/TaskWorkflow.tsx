@@ -116,8 +116,12 @@ function WorkflowBody({ data }: { data: Projection }) {
           <div className="flex gap-1">
             <dt className="text-fg-muted">{t('workflow.rework')}</dt>
             <dd className="tabular-nums text-fg">
-              {t('workflow.usedOf', { used: used.reworks, limit: limits.rework })}{' '}
-              <span className="text-fg-muted">{t(`workflow.reworkSource.${limits.rework_source}`)}</span>
+              {used.reworks_by_source
+                ? Object.entries(used.reworks_by_source).map(([source, spent]) => t('workflow.sourceUsed', { source, used: spent, limit: limits.rework })).join(' · ')
+                : t('workflow.usedOf', { used: used.reworks, limit: limits.rework })}{' '}
+              <span className="text-fg-muted">
+                {t(limits.rework_counting === 'per_source' ? 'workflow.perSource' : `workflow.reworkSource.${limits.rework_source}`)}
+              </span>
             </dd>
           </div>
           <div className="flex gap-1">
