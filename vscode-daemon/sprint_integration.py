@@ -32,7 +32,10 @@ this attempt only (the backend's ``attempt`` token): the suite runs there, so
 neither a later integration nor a retry of this one changes what it tested.
 ``changed_files`` lists the files the sprint branch changed against the base
 (the backend judges the merged tree's type check and lint on them, #781
-point 4). ``ancestry`` answers, for each commit the request names in its own
+point 4). Asked for a ``baseline``, ``base_worktree`` is a detached worktree
+at ``base_commit``, the base they are listed against, of this attempt only:
+the backend runs the same checks there, so an error the base already had is
+told from one the sprint caused. ``ancestry`` answers, for each commit the request names in its own
 ``ancestry`` (the committed conflict resolutions), whether it is still in the
 branch's history and whether a later commit says it reverts it (point 7).
 """
@@ -60,8 +63,9 @@ MAX_HUNKS_CHARS = 20_000
 # The hunks of each conflict after the first, which a resolver reads only once it is first.
 MAX_OTHER_HUNKS_CHARS = 4_000
 MAX_BRANCHES = 200
-# Detached worktrees kept per sprint branch, the newest first.
-KEEP_SNAPSHOTS = 3
+# Detached worktrees kept per sprint branch, the newest first (an attempt may
+# make two: the integrated commit and its base).
+KEEP_SNAPSHOTS = 6
 # A snapshot this recent is never removed: its suite may be about to start.
 SNAPSHOT_GRACE_SECONDS = 600
 # Snapshot paths a command is running in now (``while_active``), with a count.
@@ -201,6 +205,16 @@ def changed_files(worktree: Path, base: str, commit: str) -> Dict[str, Any]:
     return {"changed_files": files[:MAX_CHANGED_FILES], "changed_files_truncated": len(files) > MAX_CHANGED_FILES}
 
 
+def _baseline(worktree: Path, root: Path, base_commit: str, attempt: str) -> Dict[str, Any]:
+    """``base_commit`` and a detached worktree at it, beside the attempt's own."""
+    token = f"{attempt[:31]}b" if re.fullmatch(r"[0-9a-z]{1,32}", attempt or "") else ""
+    try:
+        path = snapshot_worktree(worktree, root, base_commit, token)
+    except GitError:  # The same request sent again: the base gets a token of its own.
+        path = snapshot_worktree(worktree, root, base_commit, "")
+    return {"base_commit": base_commit, "base_worktree": str(path)}
+
+
 def ancestry(worktree: Path, commits: Any) -> list:
     """Per commit named: ``in_history``, ``reverted`` (a later commit says
     "This reverts commit <sha>", as ``git revert`` writes), ``not_in_history``,
@@ -330,6 +344,7 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
         resolved += done
     conflict = conflicts[0] if conflicts else None
     commit = _head(worktree)
+    attempt = str(spec.get("attempt") or "")
     return {
         "ok": conflict is None,
         "repository": str(root),
@@ -341,7 +356,9 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
         "commit": commit,
         # Every requested branch merged or already in: nothing missing or refused.
         "complete": conflict is None and not missing and not refused,
-        "test_worktree": str(snapshot_worktree(worktree, root, commit, str(spec.get("attempt") or ""))) if conflict is None else None,
+        "test_worktree": str(snapshot_worktree(worktree, root, commit, attempt)) if conflict is None else None,
+        # The base the sprint is compared with, to run the same checks on (#781 point 4).
+        **(_baseline(worktree, root, base_commit, attempt) if spec.get("baseline") and conflict is None else {}),
         "sources": sources,
         "merged": merged,
         "already_merged": already,

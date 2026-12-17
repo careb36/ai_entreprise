@@ -12,6 +12,10 @@ does it on its own when a sprint closes (``services/release/integration.py``).
 ``POST /v1/sprints/{id}/integration/publish`` (Manager) pushes the
 integration branch and opens one pull or merge request for the sprint
 (``services/release/integration_publish.py``).
+``POST /v1/sprints/{id}/integration/{integration_id}/resolutions/{n}/accept``
+(Manager, not the sprint's requester) accepts a DevOps resolution the daemon
+held for a person, then integrates again
+(``services/release/resolution_accept.py``, issue #781).
 ``GET /v1/companies/{id}/integration/conflict_metrics`` (Viewer) is the
 company's merge-conflict metrics, measured from its recorded integrations
 (``services/release/conflict_metrics.py``, issue #781).
@@ -29,6 +33,7 @@ from services.release import (
     integration,
     integration_checks,
     integration_review,
+    resolution_accept,
 )
 from services.release.git_publish import PublishRefused
 from services.release.integration_publish import publish_spec, record_publication
@@ -250,3 +255,75 @@ async def merge_sprint_integration(
     ) as exc:
         session.rollback()
         raise _refused(exc) from exc
+
+
+@router.post(
+    "/sprints/{sprint_id}/integration/{integration_id}/resolutions/{index}/accept",
+    status_code=201,
+)
+async def accept_conflict_resolution(
+    sprint_id: int,
+    integration_id: int,
+    index: int,
+    request: Request,
+    payload: EmergencyAsked | None = None,
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
+    """Accept the lines a held DevOps resolution drops, and integrate again.
+
+    The daemon checks the proposal again and commits it only when it drops
+    exactly the lines shown. The person who started the sprint does not
+    accept it (segregation of duties, ``sod.ACCEPT_HELD``), unless the body's
+    ``emergency_reason`` lets it through as an emergency change (issue #831).
+    """
+    sprint = _sprint(session, user, sprint_id, "Manager")
+    nats_client = getattr(request.app.state, "nats_client", None)
+    engine = session.get_bind()
+    async with integration.sprint_lock(engine, sprint.id) as owned:
+        if not owned:
+            raise HTTPException(
+                status_code=409, detail="An integration of this sprint is running"
+            )
+        try:
+            row, _note = resolution_accept.target(
+                session, sprint, integration_id, index
+            )
+            actor = sod.actor_of(session, user)
+            outcome = resolution_accept.segregate(
+                session,
+                sprint,
+                row,
+                index,
+                actor,
+                payload.emergency_reason if payload else None,
+            )
+            entry = await resolution_accept.accept(
+                nats_client,
+                session,
+                row,
+                index,
+                by=_who(user),
+                by_user_id=actor.user_id if actor else None,
+                sod_outcome=outcome,
+            )
+        except resolution_accept.AcceptRefused as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+        except (DaemonUnavailable, DaemonError) as exc:
+            session.rollback()
+            raise _refused(exc) from exc
+        if entry["status"] != "committed":
+            return {"accepted": entry, "integration": None}
+        # The suite, the type check and the lint judge the result, as after DevOps's own commit.
+        try:
+            after = await integration.attempt(
+                nats_client,
+                engine,
+                sprint.id,
+                trigger="manual",
+                requested_by=f"human:{_who(user)}",
+            )
+        except (integration.IntegrationRefused, DaemonUnavailable, DaemonError) as exc:
+            reason = getattr(exc, "detail", None) or getattr(exc, "message", str(exc))
+            return {"accepted": entry, "integration": None, "integration_error": reason}
+    return {"accepted": entry, "integration": {"id": after.id, "status": after.status}}

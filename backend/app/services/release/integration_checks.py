@@ -9,7 +9,10 @@ set or the project's own files declare (``loop/delivery_static.runs``),
 judged on the files the daemon saw the sprint change against its base
 (``vscode-daemon/sprint_integration.changed_files``), as reviewdog's
 ``-filter-mode=file`` does: an error in one of those files fails the check;
-errors only in other files pass with a note. Each run is the daemon's exit
+errors only in other files are compared with the same check at the base
+(``integration_baseline``): one the base did not have fails the check, the
+others pass with a note, as do all of them when the base could not be
+checked. Each run is the daemon's exit
 status and the output the backend hashed, kept in ``test_run["command_runs"]``
 (kind ``static``, ``check``); an agent's word about it is never read.
 
@@ -24,10 +27,13 @@ from typing import Any
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 from services.evidence import command_runs
+from services.release import integration_baseline
 
 STATIC = "static"
 # What a record is called on the page: the static check's own name, else its kind.
 _KIND_CHECK = {"suite": "tests", "every_delivery": "check", "install": "install"}
+# What the page shows of the same check at the base (``integration_baseline``).
+_BASELINE_SHOWN = ("commit", "outcome", "exit_code", "new_count", "output_sha256")
 NO_CHANGED_FILES = (
     "the daemon did not report the files the sprint changed (an older daemon): "
     "the type check and the lint were not run on the merged tree"
@@ -47,12 +53,22 @@ def suite_failed(test_run: dict[str, Any] | None) -> bool:
 
 
 def static_failed(test_run: dict[str, Any] | None) -> bool:
-    """Whether the type check or the lint found an error in a file the sprint changed."""
+    """Whether the type check or the lint found an error in a file the sprint
+    changed, or one in another file that the base did not have."""
     return any(
-        command_runs.outcome_of(r)[0] == VERDICT_REFUTED
+        _static_outcome(r)[0] == VERDICT_REFUTED
         for r in _records(test_run)
         if r.get("kind") == STATIC
     )
+
+
+def _static_outcome(record: dict[str, Any]) -> tuple[str, str]:
+    """A static run's outcome and sentence, with what the base run adds."""
+    outcome, text = command_runs.outcome_of(record)
+    added = integration_baseline.sentence(record)
+    if integration_baseline.failed(record):
+        return VERDICT_REFUTED, f"{text}; {added}"
+    return outcome, f"{text}; {added}" if added else text
 
 
 def _root(test_run: dict[str, Any]) -> dict[str, Any] | None:
@@ -88,7 +104,12 @@ def summary(test_run: dict[str, Any] | None) -> list[dict[str, Any]]:
     for record in _records(test_run):
         kind = record.get("kind")
         check = record.get("check") if kind == STATIC else _KIND_CHECK.get(kind, kind)
-        outcome, text = command_runs.outcome_of(record)
+        outcome, text = (
+            _static_outcome(record)
+            if kind == STATIC
+            else command_runs.outcome_of(record)
+        )
+        baseline = record.get("baseline")
         rows.append(
             {
                 "check": str(check or "check"),
@@ -98,6 +119,11 @@ def summary(test_run: dict[str, Any] | None) -> list[dict[str, Any]]:
                 "outcome": outcome,
                 "observation": text,
                 "output_sha256": record.get("output_sha256"),
+                **(
+                    {"baseline": {k: baseline.get(k) for k in _BASELINE_SHOWN}}
+                    if isinstance(baseline, dict)
+                    else {}
+                ),
             }
         )
     return rows

@@ -10,11 +10,24 @@ again after a committed resolution (``integration_jobs.resolve_and_retry``).
 from __future__ import annotations
 
 import asyncio
+import secrets
+from types import SimpleNamespace
 
+import pytest
+import test_git_workflow
 from models import Agent, Company, Procedure, Sprint
 from models.integration import SprintIntegration
 from services.contracts import roles
-from services.release import conflict_resolution, integration_jobs
+from services.management import sod_report
+from services.release import (
+    conflict_resolution,
+    integration,
+    integration_jobs,
+    resolution_accept,
+)
+from sod_helpers import _audits, _person
+
+enforcement = test_git_workflow.enforcement
 
 STAGES = [
     {
@@ -263,3 +276,202 @@ def test_a_long_proposal_is_kept_up_to_the_cap():
     assert conflict_resolution.status_of({"ok": True, "commit": "c"}) == "committed"
     assert conflict_resolution.status_of({"ok": False, "held": True}) == "needs_person"
     assert conflict_resolution.status_of({"ok": False}) == "checks_failed"
+
+
+# --- a person accepts a held resolution (issue #781, point 5) ----------------
+
+HELD_DROP = {"side": "theirs", "line": "wide = True", "reason": "side replaces it"}
+HELD_NOTE = {
+    "resolver": "DevOps (m)",
+    "branch": "fabrique/task-2",
+    "task_id": 2,
+    "files": ["page.py"],
+    "status": "needs_person",
+    "claim": {
+        "files": [{"path": "page.py", "regions": ["side = True\n"]}],
+        "drops": [{"path": "page.py", **HELD_DROP}],
+        "truncated": False,
+    },
+    "observed": {
+        "commit": None,
+        "held": True,
+        "problems": [],
+        "file_checks": [
+            {"path": "page.py", "ok": True, "problems": [], "dropped": [HELD_DROP]}
+        ],
+    },
+}
+COMMITTED = {"ok": True, "commit": "d" * 40, "problems": [], "files": []}
+
+
+def test_the_held_proposal_is_resent_as_shown_with_the_observed_drops():
+    assert resolution_accept.proposal_of(HELD_NOTE) == [
+        {"path": "page.py", "regions": ["side = True\n"], "drops": [HELD_DROP]}
+    ]
+    assert resolution_accept.observed_drops(HELD_NOTE) == {
+        "page.py": [{"side": "theirs", "line": "wide = True"}]
+    }
+    cut = {**HELD_NOTE, "claim": {**HELD_NOTE["claim"], "truncated": True}}
+    assert resolution_accept.proposal_of(cut) is None
+    gone = {"files": [{"path": "page.py", "regions": [None]}], "drops": []}
+    assert resolution_accept.proposal_of({**HELD_NOTE, "claim": gone}) is None
+
+
+def _held(session, company, started_by=None, note=HELD_NOTE):
+    sprint = Sprint(
+        company_id=company.id,
+        sprint_name="S",
+        scope_size="S",
+        started_by_user_id=started_by,
+    )
+    session.add(sprint)
+    session.commit()
+    row = SprintIntegration(
+        company_id=company.id,
+        sprint_id=sprint.id,
+        trigger="sprint_closed",
+        requested_by="task_worker",
+        status="conflict",
+        branch=f"fabrique/sprint-{sprint.id}",
+        base="",
+        repository="/repo",
+        conflict=CONFLICT,
+        details={"resolutions": [note]},
+    )
+    session.add(row)
+    session.commit()
+    return sprint, row
+
+
+def _accepting(monkeypatch, report):
+    sent, attempts = [], []
+
+    async def daemon_request(_nc, subject, body, _timeout):
+        sent.append((subject, body))
+        return report
+
+    async def attempt(_nc, _engine, sprint_id, **kwargs):
+        attempts.append(kwargs)
+        return SimpleNamespace(id=999, status="tests_passed")
+
+    monkeypatch.setattr(
+        resolution_accept.workspace_daemon, "daemon_request", daemon_request
+    )
+    monkeypatch.setattr(integration, "attempt", attempt)
+    return sent, attempts
+
+
+def _url(sprint, row, index=0):
+    return f"/v1/sprints/{sprint.id}/integration/{row.id}/resolutions/{index}/accept"
+
+
+@pytest.mark.usefixtures("enforcement")
+def test_another_manager_accepts_a_held_resolution_and_it_is_integrated_again(
+    monkeypatch, sqlite_session, test_client
+):
+    company = _company_only(sqlite_session)
+    starter, as_starter = _person(sqlite_session, company.id, "Manager")
+    other, as_other = _person(sqlite_session, company.id, "Manager")
+    _v, as_viewer = _person(sqlite_session, company.id, "Viewer")
+    sprint, row = _held(sqlite_session, company, started_by=starter.id)
+    sent, attempts = _accepting(monkeypatch, COMMITTED)
+
+    assert test_client.post(_url(sprint, row), headers=as_viewer).status_code == 403
+    # The person who started the sprint does not accept its resolution.
+    refused = test_client.post(_url(sprint, row), headers=as_starter)
+    assert refused.status_code == 403 and "Segregation of duties" in refused.text
+    assert sent == [] and _audits(sqlite_session, company.id, "sod_refused")
+
+    done = test_client.post(_url(sprint, row), headers=as_other)
+    assert done.status_code == 201, done.text
+    assert done.json()["integration"] == {"id": 999, "status": "tests_passed"}
+    ((subject, body),) = sent
+    assert subject == "workspace.git.resolve" and body["merge"] == "fabrique/task-2"
+    assert body["files"][0]["drops"] == [HELD_DROP]
+    assert body["accept"] == {
+        "by": other.full_name,
+        "dropped": {"page.py": [{"side": "theirs", "line": "wide = True"}]},
+    }
+    assert attempts[0]["requested_by"] == f"human:{other.full_name}"
+    sqlite_session.refresh(row)
+    (note,) = row.details["resolutions"]
+    # DevOps's attempt stays held for a person; the acceptance is kept apart.
+    assert note["status"] == "needs_person" and note["claim"] == HELD_NOTE["claim"]
+    accepted = note["accepted"]
+    assert accepted["status"] == "committed" and accepted["by_user_id"] == other.id
+    assert accepted["observed"]["commit"] == "d" * 40 and accepted["sod"] == "separated"
+    assert _audits(sqlite_session, company.id, resolution_accept.ACCEPTED)
+    # The approval is in the segregation-of-duties report.
+    approvals = sod_report.report(sqlite_session, company.id)["approvals"]
+    (approval,) = [
+        a for a in approvals if a["subject"]["kind"] == "sprint_integration_resolution"
+    ]
+    assert approval["status"] == "separated"
+    # Accepted once: never again.
+    assert test_client.post(_url(sprint, row), headers=as_other).status_code == 409
+
+
+@pytest.mark.usefixtures("enforcement")
+def test_only_the_held_resolution_of_the_conflict_waiting_now_is_accepted(
+    monkeypatch, sqlite_session, test_client
+):
+    company = _company_only(sqlite_session)
+    _m, as_manager = _person(sqlite_session, company.id, "Manager")
+    sent, _attempts = _accepting(monkeypatch, COMMITTED)
+    cut = {**HELD_NOTE, "claim": {**HELD_NOTE["claim"], "truncated": True}}
+    for note, status in (
+        (cut, 409),
+        ({**HELD_NOTE, "status": "checks_failed"}, 409),
+        ({**HELD_NOTE, "branch": "fabrique/task-7"}, 409),
+    ):
+        held = _held(sqlite_session, company, note=note)
+        assert test_client.post(_url(*held), headers=as_manager).status_code == status
+    sprint, row = _held(sqlite_session, company)
+    assert test_client.post(_url(sprint, row, 3), headers=as_manager).status_code == 404
+    # A later integration: this one is no longer the conflict waiting.
+    later = SprintIntegration(
+        **{
+            k: getattr(row, k)
+            for k in ("company_id", "sprint_id", "branch", "base", "repository")
+        },
+        trigger="manual",
+        requested_by="human:x",
+        status="conflict",
+        conflict=CONFLICT,
+    )
+    sqlite_session.add(later)
+    sqlite_session.commit()
+    assert test_client.post(_url(sprint, row), headers=as_manager).status_code == 409
+    assert sent == []
+
+
+@pytest.mark.usefixtures("enforcement")
+def test_a_resolution_the_daemon_does_not_commit_stays_held(
+    monkeypatch, sqlite_session, test_client
+):
+    company = _company_only(sqlite_session)
+    _m, as_manager = _person(sqlite_session, company.id, "Manager")
+    sprint, row = _held(sqlite_session, company)
+    moved = {
+        "ok": False,
+        "held": True,
+        "commit": None,
+        "problems": ["the lines it drops now differ from those M accepted: page.py"],
+        "files": [],
+    }
+    _sent, attempts = _accepting(monkeypatch, moved)
+    done = test_client.post(_url(sprint, row), headers=as_manager)
+    assert done.status_code == 201, done.text
+    assert done.json()["integration"] is None and attempts == []
+    sqlite_session.refresh(row)
+    accepted = row.details["resolutions"][0]["accepted"]
+    assert accepted["status"] == "not_committed"
+    assert accepted["observed"]["problems"] == moved["problems"]
+    assert _audits(sqlite_session, company.id, resolution_accept.NOT_COMMITTED)
+
+
+def _company_only(session):
+    company = Company(company_name=f"Duties {secrets.token_hex(3)}", git_workflow=True)
+    session.add(company)
+    session.commit()
+    return company

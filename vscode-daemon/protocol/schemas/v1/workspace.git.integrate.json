@@ -44,6 +44,10 @@
           },
           "description": "Commits (40 or 64 hex) of the sprint's committed conflict resolutions (issue #781, point 7): the reply says whether each is still in the branch's history. An older daemon ignores it."
         },
+        "baseline": {
+          "type": "boolean",
+          "description": "Ask for base_worktree, a detached worktree at base_commit, when every merge was made (issue #781, point 4): the backend runs the same type check and lint there to tell an error the base had from one the sprint caused. An older daemon ignores it."
+        },
         "forge_policy": {
           "type": "string",
           "enum": [
@@ -105,6 +109,14 @@
         },
         "changed_files_truncated": {
           "type": "boolean"
+        },
+        "base_commit": {
+          "type": "string",
+          "description": "The base changed_files is listed against; with baseline only."
+        },
+        "base_worktree": {
+          "type": "string",
+          "description": "A detached worktree at base_commit, of this attempt only; with baseline only, when every merge was made."
         },
         "ancestry": {
           "type": "array",

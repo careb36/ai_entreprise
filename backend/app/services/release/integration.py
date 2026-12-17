@@ -39,6 +39,7 @@ from services.platform import forge_policy_setting, locks
 from services.platform.agent_service import AgentService
 from services.release import (
     conflict_metrics,
+    integration_baseline,
     integration_checks,
     integration_events,
     integration_queue,
@@ -279,6 +280,7 @@ def integration_spec(
         "attempt": secrets.token_hex(8),
         # Committed resolutions: still in the branch's history? (#781 point 7)
         "ancestry": conflict_metrics.resolution_commits(session, sprint_id),
+        "baseline": True,  # A worktree at the base, for its type check and lint (#781).
     }
     context = {
         "company_id": company.id,
@@ -320,17 +322,22 @@ async def _run_suite(
         return {"command": None, "reason": "the daemon named no worktree at the commit"}
     # An empty acceptance asks for per-test lines, so the failing tests are named.
     evidence: dict[str, Any] = {"workspace_root": worktree, "acceptance": {"all": []}}
-    changed = reply.get("changed_files")
+    changed, outputs = reply.get("changed_files"), {}
+    sprint = {"id": context["sprint_id"], "company_id": context["company_id"]}
     await delivery_checks.run_delivery_tests(
         nats_client,
-        {"id": context["sprint_id"], "company_id": context["company_id"]},
+        sprint,
         evidence,
         engine,
         # The tests alone: the integration's status reads only the test run.
         application=False,
         # Type check and lint on the merged tree, judged on these (#781 point 4).
         static_files=changed if isinstance(changed, list) else None,
+        static_outputs=outputs,
     )
+    # Errors in files the sprint did not change, against the same check at the base.
+    runs = evidence.get("command_runs") or []
+    await integration_baseline.run(nats_client, engine, sprint, reply, runs, outputs)
     test_run = dict(evidence.get("test_run") or {})
     test_run.pop("criteria", None)
     if evidence.get("command_runs"):  # Suites, required and static checks (F5).
