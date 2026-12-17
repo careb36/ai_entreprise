@@ -38,6 +38,10 @@ compose the tools from them.
   reason, as a `discarded` event; the history checker refuses one without.
 - `task_events.record` is the only way a transition is written. The event's
   actor must match the comment's author. The caller commits.
+- A status change through `task_events.record` clears the card's custom
+  board column (`BacklogItem.board_column_id`) when the column is not of the
+  new status: a custom column is a view of one status (issue #829, slice 4,
+  [`WORKFLOWS.md`](../WORKFLOWS.md) I11). No event records a column.
 - The chain is append-only and keyed with `AUDIT_SIGNING_KEY` (a chain apart
   from the audit log). `verify_chain` reports an unsigned event after a signed
   one as `downgrade`.

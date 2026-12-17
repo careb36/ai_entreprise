@@ -6254,5 +6254,23 @@
     "reasonLabel": "Why it cannot wait for another person (10 to 500 characters)",
     "hint": "Used only if segregation of duties would refuse you. It is recorded with your reason, listed in the brief and in the company's chat, counts against the company's cap, and another Manager approves it after the fact before its deadline.",
     "tooShort": "Say why in at least {{min}} characters."
+  },
+  "boardColumns": {
+    "toolbar": "Columns",
+    "title": "Custom columns",
+    "intro": "A custom column is a view over one status. Moving a card between columns of the same status changes nothing about its work; moving it to another status is a status move, as before.",
+    "close": "Close the custom columns",
+    "empty": "No custom columns yet: the board shows one column per status.",
+    "over": "Over {{status}}",
+    "viewOf": "{{column}} (a view of {{status}})",
+    "status": "Status",
+    "label": "Column name",
+    "labelPlaceholder": "Design review",
+    "save": "Save",
+    "moveLeft": "Move {{column}} left",
+    "moveRight": "Move {{column}} right",
+    "remove": "Remove {{column}}; its cards return to their status's column",
+    "add": "Add column",
+    "full": "A company has at most {{count}} custom columns."
   }
 }

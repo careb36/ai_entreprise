@@ -30,7 +30,13 @@ from schemas import (
     SprintStartRequest,
 )
 from services.evidence import acceptance
-from services.loop import board_moves, live_state, run_window_gate, sprint_archive
+from services.loop import (
+    board_columns,
+    board_moves,
+    live_state,
+    run_window_gate,
+    sprint_archive,
+)
 from services.loop.carry_over import CarryOverError, carry_over
 from services.loop.run_review import ReviewRefused, segregate_board_acceptance
 from services.models import run_cost
@@ -507,7 +513,9 @@ async def get_sprint_board(
         col = item["status"] if item["status"] in columns else "todo"
         columns[col].append(item)
 
-    return {"sprint": sprint_data, "columns": columns, "total": len(items)}
+    # Custom columns (issue #829 slice 4): absent with none, today's board.
+    extra = board_columns.board_view(session, sprint.company_id, list(items_db))
+    return {"sprint": sprint_data, "columns": columns, "total": len(items), **extra}
 
 
 @router.patch("/backlog/{item_id}")

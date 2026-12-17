@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  Activity, AlertTriangle, Hourglass, LayoutList, Maximize2, Minimize2, RefreshCw, Rows3, Search, UserRoundCheck, X,
+  Activity, AlertTriangle, Columns3, Hourglass, LayoutList, Maximize2, Minimize2, RefreshCw, Rows3, Search, UserRoundCheck, X,
   type LucideIcon,
 } from 'lucide-react'
 import { BOARD_PRESETS, EMPTY_FILTERS, filtersActive, type BoardFilters, type BoardPreset } from '../../lib/kanban'
@@ -33,6 +33,10 @@ export interface BoardToolbarProps {
   onRefresh: () => void
   refreshing: boolean
   searchRef: RefObject<HTMLInputElement>
+  /** A Manager's Board → Columns (issue #829, slice 4); absent for everyone else. */
+  columnsOpen?: boolean
+  onToggleColumns?: () => void
+  columnsPanelId?: string
 }
 
 const TOOL = 'btn-tool'
@@ -67,6 +71,13 @@ export function BoardToolbar(props: BoardToolbarProps) {
             <Activity size={13} aria-hidden="true" />
             <span>{t('kanbanBoard.toolbar.activity')}</span>
           </button>
+          {props.onToggleColumns && (
+            <button type="button" className={`${TOOL} ${props.columnsOpen ? 'btn-tool-on' : ''}`}
+              aria-expanded={!!props.columnsOpen} aria-controls={props.columnsOpen ? props.columnsPanelId : undefined} onClick={props.onToggleColumns}>
+              <Columns3 size={13} aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('boardColumns.toolbar')}</span>
+            </button>
+          )}
           <button type="button" className={TOOL} onClick={props.onRefresh} disabled={props.refreshing}>
             <RefreshCw size={13} aria-hidden="true" className={props.refreshing ? 'animate-spin motion-reduce:animate-none' : ''} />
             <span className="sr-only sm:not-sr-only">{t('kanban.refresh')}</span>

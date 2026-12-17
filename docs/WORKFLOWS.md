@@ -1,7 +1,7 @@
 # Workflows per board column: a design
 
 > **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
-> built, 2026-12-16 (issue #829).** The owner's decisions are in
+> built, 2026-12-16; slice 4 built, 2026-12-17 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
 > validator, the terminal guard as a function and a read-only projection
@@ -12,9 +12,12 @@
 > active work version of a task's kind, pinned when the task starts and
 > re-checked by its sha256 before every use, with the terminal guard on
 > `done` and a workflow without review closing on evidence
-> ([§7.3](#73-what-slice-3-built)). With nothing active the worker runs the
-> built-in, which is today's loop, byte for byte. Remaining: slices 4 to 9.
-> No definition can be bound to a column yet.
+> ([§7.3](#73-what-slice-3-built)); custom board columns as views over the
+> six statuses, a Manager's, with Board → Columns
+> ([§7.4](#74-what-slice-4-built)). With nothing active the worker runs the
+> built-in, which is today's loop, byte for byte, and with no column the
+> board is today's. Remaining: slices 5 to 9. No definition can be bound to
+> a column yet.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -32,7 +35,7 @@ code was run.
 - Step types are a closed list in code. The rules live in a validator and
   in a terminal guard on `done`, not in the graph. `verify` and the guard
   are mandatory; QA's `review` is optional.
-- Only an Owner activates a workflow. Custom columns are views over the five
+- Only an Owner activates a workflow. Custom columns are views over the six
   statuses. Each version is measured and reverts if clearly worse.
 - With no configuration, the built-in default equals today's loop.
 
@@ -500,6 +503,70 @@ CM-3, one configuration in force).
 Not in slice 3: step rows (`task_step_runs`), `sprint_workflow_runs` and
 step-level resumption (with the delivery-identity prerequisite), bindings
 and custom columns (slices 4 and 5), and everything `plan` names as later.
+
+### 7.4 What slice 4 built
+
+Issue #829. A company's custom columns are views over the six statuses;
+nothing about how work is done changes, and no workflow is bound to a
+column.
+
+- **The table** (`models/workflow.py`, migration `0076_board_columns`):
+  `board_columns`, one row per column with its `company_id`, the status it
+  is a view of (fixed once created), its label and its position among the
+  columns of that status; and `BacklogItem.board_column_id`, the custom
+  column a card sits in, always one of its own status's (§5).
+- **The rules** (`services/loop/board_columns.py`). The board shows the six
+  statuses left to right, as before; each status's own column comes first,
+  then its custom columns in order. A card sits in its status's own column
+  unless placed in one of its custom columns. `place` moves a card between
+  columns of one status through a conditional update on the status it has:
+  no status change, no task event, no `updated_at`; a column of another
+  status is a 409 `status_mismatch`. A move to another status is today's
+  `PATCH /v1/backlog/{id}`, with its rules, and `tasks/task_events.record`
+  clears a placement the new status does not match, whichever writer
+  changed the row's status, so a card that comes back never reappears in a
+  stale column. Removing a column returns its cards to their status's own
+  column. Each change to a column is audited (`board_column_added`,
+  `board_column_changed`, `board_column_removed`); a placement is a view
+  and is not. At most 24 columns per company and 60 characters per label.
+- **The routes** (`routers/board_columns.py`, §5): `GET` and `POST
+  /v1/companies/{id}/board_columns` (a Viewer reads; a Manager adds),
+  `PATCH` and `DELETE /v1/board_columns/{id}` (Manager) and `POST
+  /v1/tasks/{id}/board_column` (Manager, as a Manager moves cards).
+  `GET /v1/sprints/{id}/board` gains `board_columns` and `placements` only
+  when the company has a column: with none, its answer is today's, byte for
+  byte.
+- **The board** (`components/KanbanBoard.tsx`, `lib/kanban.boardLanes` and
+  `dropAction`): a custom column after its status's own, named by its label,
+  with the status it is a view of in its title. A drop within one status
+  only places the card; any other drop is the status move, then the
+  placement once the status holds. Board → Columns
+  (`components/board/ColumnsEditor.tsx`, the toolbar's Columns, a Manager's
+  only) adds, renames, orders and removes columns; every refusal is the
+  server's.
+- **I11.** Task events, the history checker, dependencies, the inbox,
+  sprint closing and the task worker read only `BacklogItem.status`; a test
+  holds that no module under `services/` but `loop/board_columns.py` and
+  the event writer names a column.
+
+Decisions made while building it: a Manager edits columns, as §5 says, not
+an Owner: a column is a view and changes nothing about how work is done,
+while binding a workflow to one is an activation and the Owner's (§9
+decision 2, slice 5) (ISO/IEC 27001:2022 A.5.15, least privilege for what
+the action can change). A column's status is fixed, since moving it would
+leave its cards in a column of another status; a column of another status is
+another column. Columns order within their status and statuses keep their
+order, so every lane still reads as its status. A placement is not audited:
+it changes no record a decision rests on (ISO/IEC 20000-1 change management
+covers the column, not the view). The number of columns and the label are
+bounded (OWASP API Security Top 10 2023, API4).
+
+Not in slice 4: refining a column with a saved view's filter (§3.5; a column
+is its status, whole, until a binding needs more), ordering columns across
+statuses, a custom label for a status's own column, and the rule that a
+column a binding names cannot be removed (with bindings, slice 5). The
+keyboard move (Alt+←/→) and the card's status menu move between statuses
+and land in the status's own column.
 
 ## 8. Risks, and what is not taken from Flow
 

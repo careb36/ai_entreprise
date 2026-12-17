@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_stage`, `workflow_definitions`, `workflow_engine`, `workflow_view`.
+- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_stage`, `workflow_definitions`, `workflow_engine`, `workflow_view`.
 
 ## How it works
 
@@ -582,6 +582,24 @@ whose latest Verification is not `verified`. A pinned workflow without
 review is decided by `worker/workflow_stage` before QA: `closed_on_evidence`
 (actor `system`) when the guard asks no person, else a `risk_hold` for a
 person.
+
+### Custom board columns, as views only
+
+`board_columns.py` (issue #829, [`WORKFLOWS.md`](../WORKFLOWS.md) §7.4,
+slice 4), routes in `routers/board_columns.py`. A company's columns
+(`board_columns`, `models/workflow.py`), each a label and a position over
+exactly one of the six statuses, fixed once added. `place` puts a card in
+one of its status's columns (`BacklogItem.board_column_id`) through a
+conditional update on the status it has: no status change, no task event,
+no `updated_at`. A move to another status is `PATCH /v1/backlog/{id}`, as
+before, and `tasks/task_events.record` clears a placement the new status
+does not match. `board_view` adds the columns and the matching placements
+to `GET /v1/sprints/{id}/board` only when the company has a column, so a
+company with none gets today's answer. Any member reads the columns; a
+Manager adds, renames, orders and removes them (audited
+`board_column_added`, `board_column_changed`, `board_column_removed`) and
+places cards. Nothing else in the loop reads a column (I11; a test in
+`test_workflow_store.py` holds it).
 
 ### Elsewhere
 

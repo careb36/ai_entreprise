@@ -258,3 +258,164 @@ def test_two_names_never_run_the_same_task_kind(sqlite_session, test_client):
     assert (
         test_client.post(url.format(third["id"]), headers=h["Owner"]).status_code == 200
     )
+
+
+# -- custom board columns, as views only (slice 4, §3.5 and I11) ------------
+
+
+def _board(session):
+    from models import BacklogItem, Sprint
+
+    company, h = _people(session)
+    sprint = Sprint(company_id=company.id, sprint_name="Columns")
+    session.add(sprint)
+    session.commit()
+    item = BacklogItem(sprint_id=sprint.id, title="A card", status="in_review")
+    session.add(item)
+    session.commit()
+    return company, h, sprint, item
+
+
+def _column(client, company_id, headers, status="in_review", label="Design review"):
+    return client.post(
+        f"/v1/companies/{company_id}/board_columns",
+        json={"status": status, "label": label},
+        headers=headers,
+    )
+
+
+def test_a_viewer_reads_columns_and_only_a_manager_edits_them(
+    sqlite_session, test_client
+):
+    company, h, _, _ = _board(sqlite_session)
+    url = f"/v1/companies/{company.id}/board_columns"
+    assert _column(test_client, company.id, h["Viewer"]).status_code == 403
+    for status, label in (("shipped", "X"), ("todo", "   "), ("todo", "x" * 61)):
+        bad = _column(test_client, company.id, h["Manager"], status, label)
+        assert bad.status_code == 422, bad.text
+    made = _column(test_client, company.id, h["Manager"])
+    assert made.status_code == 201, made.text
+    listed = test_client.get(url, headers=h["Viewer"]).json()
+    assert [c["label"] for c in listed["columns"]] == ["Design review"]
+    assert listed["statuses"][2] == "in_review"
+    column_url = f"/v1/board_columns/{made.json()['id']}"
+    assert (
+        test_client.patch(column_url, json={"label": "QA"}, headers=h["Viewer"])
+    ).status_code == 403
+    outsider = _person(sqlite_session, _company(sqlite_session).id, "Owner")[1]
+    assert test_client.get(url, headers=outsider).status_code == 403
+    assert test_client.delete(column_url, headers=outsider).status_code == 403
+    assert _audits(sqlite_session, company.id, "board_column_added")
+
+
+def test_with_no_column_the_board_is_todays(sqlite_session, test_client):
+    _, h, sprint, _ = _board(sqlite_session)
+    board = test_client.get(f"/v1/sprints/{sprint.id}/board", headers=h["Viewer"])
+    assert set(board.json()) == {"sprint", "columns", "total"}
+
+
+def test_a_move_within_one_status_changes_nothing_but_the_view(
+    sqlite_session, test_client
+):
+    from models import BacklogItem, TaskEvent
+
+    company, h, sprint, item = _board(sqlite_session)
+    design = _column(test_client, company.id, h["Manager"]).json()
+    ready = _column(test_client, company.id, h["Manager"], "todo", "Ready").json()
+    before = (item.status, item.updated_at)
+    place = f"/v1/tasks/{item.id}/board_column"
+    assert (
+        test_client.post(place, json={"board_column_id": design["id"]})
+    ).status_code == 401
+    moved = test_client.post(
+        place, json={"board_column_id": design["id"]}, headers=h["Manager"]
+    )
+    assert moved.status_code == 200, moved.text
+    sqlite_session.expire_all()
+    row = sqlite_session.get(BacklogItem, item.id)
+    assert (row.status, row.updated_at) == before
+    assert row.board_column_id == design["id"]
+    assert not sqlite_session.exec(
+        select(TaskEvent).where(TaskEvent.task_id == item.id)
+    ).all()
+    board = test_client.get(f"/v1/sprints/{sprint.id}/board", headers=h["Viewer"])
+    assert board.json()["placements"] == {str(item.id): design["id"]}
+    assert [c["id"] for c in board.json()["board_columns"]] == [
+        ready["id"],
+        design["id"],
+    ]
+    # A column of another status is a status move, never a placement.
+    across = test_client.post(
+        place, json={"board_column_id": ready["id"]}, headers=h["Manager"]
+    )
+    assert across.status_code == 409
+    assert across.json()["detail"]["reason"] == "status_mismatch"
+    other = _column(test_client, _company(sqlite_session).id, h["Manager"])
+    assert other.status_code == 403
+
+
+def test_a_status_change_returns_the_card_to_its_status_column(
+    sqlite_session, test_client
+):
+    from models import BacklogItem
+    from services.tasks import task_events
+
+    company, h, sprint, item = _board(sqlite_session)
+    design = _column(test_client, company.id, h["Manager"]).json()
+    test_client.post(
+        f"/v1/tasks/{item.id}/board_column",
+        json={"board_column_id": design["id"]},
+        headers=h["Manager"],
+    )
+    sqlite_session.expire_all()
+    row = sqlite_session.get(BacklogItem, item.id)
+    # A same-status event keeps the placement; a status change clears it.
+    task_events.record(sqlite_session, row, "moved", "system", status="in_review")
+    assert row.board_column_id == design["id"]
+    task_events.record(sqlite_session, row, "moved", "system", status="done")
+    sqlite_session.commit()
+    assert row.board_column_id is None
+    board = test_client.get(f"/v1/sprints/{sprint.id}/board", headers=h["Viewer"])
+    assert board.json()["placements"] == {}
+
+
+def test_columns_reorder_and_removing_one_returns_its_cards(
+    sqlite_session, test_client
+):
+    from models import BacklogItem
+
+    company, h, _, item = _board(sqlite_session)
+    first = _column(test_client, company.id, h["Manager"], label="First").json()
+    second = _column(test_client, company.id, h["Manager"], label="Second").json()
+    moved = test_client.patch(
+        f"/v1/board_columns/{second['id']}", json={"position": 0}, headers=h["Manager"]
+    )
+    assert moved.json()["position"] == 0
+    url = f"/v1/companies/{company.id}/board_columns"
+    listed = test_client.get(url, headers=h["Viewer"]).json()["columns"]
+    assert [c["label"] for c in listed] == ["Second", "First"]
+    test_client.post(
+        f"/v1/tasks/{item.id}/board_column",
+        json={"board_column_id": first["id"]},
+        headers=h["Manager"],
+    )
+    gone = test_client.delete(f"/v1/board_columns/{first['id']}", headers=h["Manager"])
+    assert gone.json() == {"id": first["id"], "cards_returned": 1}
+    sqlite_session.expire_all()
+    assert sqlite_session.get(BacklogItem, item.id).board_column_id is None
+    assert _audits(sqlite_session, company.id, "board_column_removed")
+
+
+def test_the_loop_never_reads_a_column():
+    # I11: only the columns' own module and the event writer that clears a
+    # placement name it; the worker, gates and readers read the status.
+    from pathlib import Path
+
+    services = Path(__file__).resolve().parents[1] / "app" / "services"
+    allowed = {"loop/board_columns.py", "tasks/task_events.py"}
+    readers = {
+        str(path.relative_to(services))
+        for path in services.rglob("*.py")
+        if "board_column" in path.read_text(encoding="utf-8")
+    }
+    assert readers <= allowed, readers - allowed

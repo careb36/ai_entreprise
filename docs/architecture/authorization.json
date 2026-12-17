@@ -59,6 +59,9 @@
       "access": "authenticated",
       "why": "The caller unlinks their own identity; another person's is a 404."
     },
+    "DELETE /v1/board_columns/{column_id}": {
+      "access": "Manager"
+    },
     "DELETE /v1/companies/{company_id}": {
       "access": "Owner",
       "why": "A signed-in Owner, never an API token; the name typed back; refused while a sprint or an owner action runs."
@@ -267,6 +270,9 @@
       "access": "Viewer"
     },
     "GET /v1/companies/{company_id}/autonomy": {
+      "access": "Viewer"
+    },
+    "GET /v1/companies/{company_id}/board_columns": {
       "access": "Viewer"
     },
     "GET /v1/companies/{company_id}/brief": {
@@ -660,6 +666,12 @@
     "PATCH /v1/backlog/{item_id}": {
       "access": "Manager"
     },
+    "PATCH /v1/board_columns/{column_id}": {
+      "access": "Manager",
+      "body": {
+        "label": "Design review"
+      }
+    },
     "PATCH /v1/companies/{company_id}": {
       "access": "Owner"
     },
@@ -846,6 +858,13 @@
     },
     "POST /v1/companies/{company_id}/architecture/revisions": {
       "access": "Manager"
+    },
+    "POST /v1/companies/{company_id}/board_columns": {
+      "access": "Manager",
+      "body": {
+        "status": "in_review",
+        "label": "Design review"
+      }
     },
     "POST /v1/companies/{company_id}/chat/links/{provider}/code": {
       "access": "Viewer"
@@ -1525,6 +1544,12 @@
     "POST /v1/companies/{company_id}/sso/directory-sync/release-guard": {
       "access": "Owner",
       "why": "A signed-in Owner, never an API token: lets the next run apply the removals the guard held (issue #716)."
+    },
+    "POST /v1/tasks/{task_id}/board_column": {
+      "access": "Manager",
+      "body": {
+        "board_column_id": null
+      }
     }
   }
 }

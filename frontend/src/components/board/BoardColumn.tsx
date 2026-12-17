@@ -24,6 +24,10 @@ const COLUMN_LOOK: Record<BoardStatus, { Icon: typeof Circle; tone: string }> = 
 
 export interface BoardColumnProps {
   id: BoardStatus
+  /** A custom column's lane key (`column-<id>`), its drop target and fold key; the status's own column has none. */
+  laneKey?: string
+  /** For a custom column: the status it is a view of, in words. */
+  statusTitle?: string
   title: string
   items: BacklogItem[]
   /** The column's cards before the board's filters. */
@@ -32,7 +36,7 @@ export interface BoardColumnProps {
   sprintId: number
   density: BoardDensity
   collapsed: boolean
-  onToggleCollapse: (id: BoardStatus) => void
+  onToggleCollapse: (key: string) => void
   onStatusChange: (id: number, status: BoardStatus, announce?: boolean) => void
   updatingId: number | null
   activeItemId: number | null
@@ -54,9 +58,11 @@ function ColumnCount({ shown, total, filtered }: { shown: number; total: number;
 export function BoardColumn(props: BoardColumnProps) {
   const { t } = useTranslation()
   const { id, title, items, total, filtered, sprintId, collapsed, onToggleCollapse, activeItemId } = props
-  const { setNodeRef, isOver } = useDroppable({ id })
+  const key = props.laneKey ?? id
+  const { setNodeRef, isOver } = useDroppable({ id: key })
   const { Icon, tone } = COLUMN_LOOK[id]
-  const headingId = `board-column-${id}`
+  const headingId = `board-column-${key}`
+  const fullTitle = props.statusTitle ? t('boardColumns.viewOf', { column: title, status: props.statusTitle }) : title
   const attention = items.filter(needsPerson).length
   const attentionLabel = t('kanbanBoard.column.needsPerson', { count: attention })
   const dropRing = isOver ? 'ring-2 ring-focus ring-offset-0' : ''
@@ -65,7 +71,7 @@ export function BoardColumn(props: BoardColumnProps) {
     return (
       <section aria-labelledby={headingId}
         className={`flex max-h-full w-11 flex-shrink-0 flex-col items-center gap-2.5 panel py-2 transition-shadow motion-reduce:transition-none ${dropRing}`}>
-        <button type="button" data-column-toggle={id} onClick={() => onToggleCollapse(id)} aria-expanded={false}
+        <button type="button" data-column-toggle={key} onClick={() => onToggleCollapse(key)} aria-expanded={false}
           aria-label={t('kanbanBoard.column.expand', { column: title })} title={t('kanbanBoard.column.expand', { column: title })}
           className="btn-ghost h-7 w-7 rounded-md p-0">
           <ChevronsRight size={14} aria-hidden="true" />
@@ -92,13 +98,13 @@ export function BoardColumn(props: BoardColumnProps) {
     <section aria-labelledby={headingId}
       className={`flex w-[85vw] max-w-[20rem] flex-shrink-0 snap-start flex-col panel transition-shadow motion-reduce:transition-none sm:w-72 lg:w-auto lg:min-w-[11.5rem] lg:max-w-none lg:flex-1 ${dropRing}`}>
       <header className="sticky top-0 z-10 flex h-11 items-center gap-1 rounded-t-xl border-b border-surface-700 bg-surface-900/95 pl-1 pr-2 backdrop-blur-sm">
-        <button type="button" data-column-toggle={id} onClick={() => onToggleCollapse(id)} aria-expanded={true}
+        <button type="button" data-column-toggle={key} onClick={() => onToggleCollapse(key)} aria-expanded={true}
           aria-label={t('kanbanBoard.column.collapse', { column: title })} title={t('kanbanBoard.column.collapse', { column: title })}
           className="btn-ghost h-7 w-6 flex-shrink-0 rounded-md p-0">
           <ChevronsLeft size={14} aria-hidden="true" />
         </button>
         <Icon size={13} className={`flex-shrink-0 ${tone}`} aria-hidden="true" />
-        <h3 id={headingId} title={title} className="min-w-0 truncate text-sm font-semibold text-fg">{title}</h3>
+        <h3 id={headingId} title={fullTitle} className="min-w-0 truncate text-sm font-semibold text-fg">{title}</h3>
         <ColumnCount shown={items.length} total={total} filtered={filtered} />
         {attention > 0 && (
           <span role="img" aria-label={attentionLabel} title={attentionLabel}

@@ -431,6 +431,7 @@ the sources; the logic is in `components/glassroom/liveStatus.ts` and
 | Status | Source | Definition |
 |---|---|---|
 | column, card actions menu | `status` | The task's status is its column; the card's actions menu (`board/CardMenu.tsx`) moves it to another column, never offering its own. |
+| custom column | `board_columns`, `placements` | A company's custom column (issue #829, slice 4) is a view over one status, after that status's own column (`lib/kanban.boardLanes`); a placed card sits in it. A drop within one status only places the card (`POST /v1/tasks/{id}/board_column`, no status change, no event); any other drop is the status move, then the placement (`lib/kanban.dropAction`). A Manager edits the columns from the toolbar's Columns (`board/ColumnsEditor.tsx`). With none, the board shows its six status columns. |
 | hold chip | `observed.hold.kind` | `person` waits for a person; `dependency` waits for the tasks listed (`#30`); `retry_pending` and `review_pending` the worker runs on its own; `frozen`; `risk_hold` waits for a person to accept the risk; `run_window` ready, held until the window opens. |
 | Needs a person | `observed.waits_for_person` | Only a person releases the hold (person, risk hold, frozen); a dependency wait is not one. |
 | left edge | `status` and the hold | Danger for blocked, warning for blocked by a dependency, info for a pending retry or review. |

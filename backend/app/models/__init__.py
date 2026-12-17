@@ -88,7 +88,7 @@ from .task_relation import TaskRelation
 from .team import Team, TeamHistoryStart, TeamMember, TeamMembershipPeriod
 from .webhook import CompanyWebhook
 from .wiki import WikiLink, WikiPage, WikiPageVersion, WikiSettings
-from .workflow import TaskWorkflowRun, WorkflowDefinition
+from .workflow import BoardColumn, TaskWorkflowRun, WorkflowDefinition
 
 __all__ = [
     "AccessReview",
@@ -104,6 +104,7 @@ __all__ = [
     "AuditChainCheckpoint",
     "AuditLog",
     "BacklogItem",
+    "BoardColumn",
     "BugReport",
     "BusinessUnit",
     "ChatApprovalMessage",

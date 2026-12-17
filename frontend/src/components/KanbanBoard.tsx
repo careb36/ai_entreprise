@@ -10,6 +10,12 @@
  * of the last change, built-in presets beside the filters, an activity side
  * panel and the "/" shortcut to the search. Re-implemented here in React and
  * TailwindCSS; no code was copied. The parts are in components/board/.
+ *
+ * A company's custom columns (docs/WORKFLOWS.md §3.5, issue #829 slice 4)
+ * are views over the statuses: each status's own column comes first, then
+ * its custom columns. A move between two columns of one status only places
+ * the card (no status change, no event); a move to another status is the
+ * status move above. With no custom column the board is today's.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -21,6 +27,7 @@ import {
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { BacklogItem, errorDetail } from '../services/api'
 import type { BoardMoveResult } from '../services/boardMoves'
+import { usePlaceCard } from '../services/boardColumns'
 import { useAgentRuns, useCurrentRole, useSprintBoard, useUpdateBacklogItem } from '../hooks/useQueries'
 import { useBoardPreferences } from '../hooks/useBoardPreferences'
 import { useNavigate } from 'react-router-dom'
@@ -29,18 +36,17 @@ import { useAppStore } from '../store/useAppStore'
 import { TASK_WORKER_PRODUCER, latestRunsByTask } from '../lib/taskEvidence'
 import { prefersReducedMotion } from '../lib/motion'
 import {
-  BOARD_COLUMNS, BOARD_PRESETS, EMPTY_FILTERS, MOVABLE_STATUSES, describeCarry, describeMove, filterColumns,
-  filtersActive, findColumnIdByItemId, matchesPreset, rolesOf, type BoardFilters, type BoardPreset, type BoardStatus,
+  BOARD_COLUMNS, BOARD_PRESETS, EMPTY_FILTERS, MOVABLE_STATUSES, boardLanes, describeCarry, describeMove, dropAction, filterColumns,
+  filtersActive, findLaneKeyByItemId, matchesPreset, rolesOf, type BoardFilters, type BoardPreset, type BoardStatus,
 } from '../lib/kanban'
 import { MoveToSprint } from './MoveToSprint'
 import { ActivityPanel } from './board/ActivityPanel'
 import { BoardColumn } from './board/BoardColumn'
 import { BoardToolbar } from './board/BoardToolbar'
+import { ColumnsEditor } from './board/ColumnsEditor'
 import { CardPreview } from './board/TaskCard'
 import { useEdgeFades } from './board/useEdgeFades'
 import { useBoardDndAccessibility } from './board/dndAccessibility'
-
-const COLUMN_IDS = BOARD_COLUMNS.map(column => column.id)
 
 function BoardSkeleton() {
   return (
@@ -61,9 +67,11 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   const uid = useId()
   const hintId = `${uid}-keys`
   const activityPanelId = `${uid}-activity`
+  const columnsPanelId = `${uid}-columns`
 
   const { data: board, isLoading, isError, refetch } = useSprintBoard(idNum)
   const updateMutation = useUpdateBacklogItem()
+  const placeMutation = usePlaceCard(idNum)
   const companyId = useAppStore(state => state.companyId)
   // One request per board, not one per card: every task-worker run in this sprint.
   const { data: sprintRuns } = useAgentRuns(idNum ? companyId : null, {
@@ -78,6 +86,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
   const [filters, setFilters] = useState<BoardFilters>(EMPTY_FILTERS)
   const [activityOpen, setActivityOpen] = useState(false)
+  const [columnsOpen, setColumnsOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
   const columnsRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -119,10 +128,16 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   }, [])
 
   const columns = useMemo(() => board?.columns ?? {}, [board])
+  // The lanes the board shows: today's six, or each status's own and its custom columns.
+  const { lanes, items: laneItems } = useMemo(() => boardLanes(board ?? { columns: {} }), [board])
+  const custom = (board?.board_columns ?? []).length > 0
+  const laneNames = useMemo(() => (custom
+    ? Object.fromEntries(lanes.map(lane => [lane.key, lane.label ?? t(lane.titleKey)]))
+    : undefined), [custom, lanes, t])
   const allItems = useMemo(() => Object.values(columns).flat(), [columns])
-  const visible = useMemo(() => filterColumns(columns, filters), [columns, filters])
+  const visible = useMemo(() => filterColumns(laneItems, filters), [laneItems, filters])
   const fades = useEdgeFades(columnsRef, [board, visible])
-  const dndAccessibility = useBoardDndAccessibility(columns)
+  const dndAccessibility = useBoardDndAccessibility(laneItems, laneNames)
   const roles = useMemo(() => rolesOf(columns), [columns])
   const presetCounts = useMemo(() => Object.fromEntries(
     BOARD_PRESETS.map(preset => [preset, allItems.filter(item => matchesPreset(item, preset)).length]),
@@ -143,7 +158,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
     setFocusTarget(null)
   }, [focusTarget, allItems, visible, prefs.collapsed])
 
-  const handleStatusChange = (itemId: number, newStatus: BoardStatus, announce = false) => {
+  const handleStatusChange = (itemId: number, newStatus: BoardStatus, announce = false, columnId: number | null = null) => {
     setNotice(null)
     if (newStatus === 'discarded') {
       setNotice({ text: t('kanban.discardFromTask'), error: true })
@@ -157,7 +172,15 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
           ?? (announce && item && column ? t('kanbanBoard.card.moved', { title: item.title, column: t(column.titleKey) }) : null)
         setNotice(text ? { text } : null)
         if (announce) setFocusTarget({ id: itemId, status: newStatus })
+        // Dropped on a custom column: once the status move holds, place it there.
+        if (columnId !== null && (result as BacklogItem).status === newStatus) placeCard(itemId, columnId)
       },
+      onError: error => setNotice({ text: errorDetail(error), error: true }),
+    })
+  }
+
+  const placeCard = (itemId: number, columnId: number | null) => {
+    placeMutation.mutate({ taskId: itemId, columnId }, {
       onError: error => setNotice({ text: errorDetail(error), error: true }),
     })
   }
@@ -176,9 +199,14 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
     const { active, over } = event
     if (!over || active.id === over.id) return
     const overId = String(over.id)
-    const targetColumnId = BOARD_COLUMNS.find(column => column.id === overId)?.id
-      ?? findColumnIdByItemId(columns, Number(over.id))
-    if (targetColumnId) handleStatusChange(active.id as number, targetColumnId)
+    const laneKey = lanes.some(lane => lane.key === overId) ? overId : findLaneKeyByItemId(laneItems, Number(over.id))
+    const lane = lanes.find(entry => entry.key === laneKey)
+    if (!lane) return
+    const itemId = active.id as number
+    const placedIn = board?.placements?.[String(itemId)] ?? null
+    const action = dropAction(allItems.find(entry => entry.id === itemId), lane, custom, placedIn)
+    if (action?.kind === 'place') placeCard(itemId, action.columnId)  // Within one status: a view change only.
+    else if (action?.kind === 'status') handleStatusChange(itemId, action.status, false, action.columnId)
   }
 
   if (!idNum) {
@@ -216,7 +244,8 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
 
   const filtering = filtersActive(filters)
   const shown = Object.values(visible).reduce((sum, items) => sum + items.length, 0)
-  const allCollapsed = COLUMN_IDS.every(id => prefs.collapsed.includes(id))
+  const laneKeys = lanes.map(lane => lane.key)
+  const allCollapsed = laneKeys.every(id => prefs.collapsed.includes(id))
 
   return (
     <div ref={rootRef} className="flex h-full flex-col">
@@ -231,14 +260,20 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
         density={prefs.density}
         onDensityChange={prefs.setDensity}
         allCollapsed={allCollapsed}
-        onToggleAll={() => prefs.setAllCollapsed(allCollapsed ? [] : [...COLUMN_IDS])}
+        onToggleAll={() => prefs.setAllCollapsed(allCollapsed ? [] : laneKeys)}
         activityOpen={activityOpen}
         onToggleActivity={() => setActivityOpen(open => !open)}
         activityPanelId={activityPanelId}
         onRefresh={() => refetch()}
         refreshing={isLoading}
         searchRef={searchRef}
+        columnsOpen={columnsOpen}
+        onToggleColumns={canManage ? () => setColumnsOpen(open => !open) : undefined}
+        columnsPanelId={columnsPanelId}
       />
+      {canManage && columnsOpen && (
+        <ColumnsEditor companyId={board.sprint.company_id} panelId={columnsPanelId} onClose={() => setColumnsOpen(false)} />
+      )}
       <p id={hintId} className="sr-only">{t('kanbanBoard.keyboardHint')}</p>
 
       {(board.sprint.planner_fallback || board.sprint.objective) && (
@@ -282,17 +317,19 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
             className="min-h-[26rem] min-w-0 scroll-pt-12 snap-x snap-mandatory overflow-auto overscroll-x-contain focus-visible:outline-offset-[-2px] sm:snap-none lg:max-h-[calc(100dvh-14rem)]"
           >
             <div className="flex min-w-max items-start gap-3 p-3 sm:p-4 lg:min-w-0 lg:gap-2 lg:p-3">
-              {BOARD_COLUMNS.filter(({ id }) => id !== 'discarded' || (columns[id] ?? []).length > 0).map(({ id, titleKey }) => (
+              {lanes.filter(({ key, status }) => status !== 'discarded' || (laneItems[key] ?? []).length > 0).map(lane => (
                 <BoardColumn
-                  key={id}
-                  id={id}
-                  title={t(titleKey)}
-                  items={visible[id] ?? []}
-                  total={(columns[id] ?? []).length}
+                  key={lane.key}
+                  id={lane.status}
+                  laneKey={lane.columnId === null ? undefined : lane.key}
+                  statusTitle={lane.label === undefined ? undefined : t(lane.titleKey)}
+                  title={lane.label ?? t(lane.titleKey)}
+                  items={visible[lane.key] ?? []}
+                  total={(laneItems[lane.key] ?? []).length}
                   filtered={filtering}
                   sprintId={idNum}
                   density={prefs.density}
-                  collapsed={prefs.collapsed.includes(id)}
+                  collapsed={prefs.collapsed.includes(lane.key)}
                   onToggleCollapse={prefs.toggleColumn}
                   onStatusChange={handleStatusChange}
                   updatingId={updateMutation.isPending ? updateMutation.variables?.itemId ?? null : null}
