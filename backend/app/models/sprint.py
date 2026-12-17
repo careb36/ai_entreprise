@@ -135,6 +135,11 @@ class BacklogItem(SQLModel, table=True):
     # When the pin was settled: set with no set id, the task started with none
     # in force and stays judged by the catalogue alone (migration 0067).
     company_standards_pinned_at: datetime | None = None
+    # The custom column the card sits in (``BoardColumn``, issue #829 slice
+    # 4): a view over ``status``, only ever one of its status's columns.
+    # A status change clears it (``services/tasks/task_events.record``); the
+    # loop never reads it (docs/WORKFLOWS.md I11).
+    board_column_id: int | None = Field(default=None, foreign_key="board_columns.id")
     created_at: datetime | None = Field(default_factory=_utcnow)
     updated_at: datetime | None = Field(default_factory=_utcnow)
 

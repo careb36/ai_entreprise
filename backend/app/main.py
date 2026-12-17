@@ -29,6 +29,7 @@ from routers.architectures import router as architectures_router
 from routers.audit_anchors import router as audit_anchors_router
 from routers.auth import router as auth_router
 from routers.bench import router as bench_router
+from routers.board_columns import router as board_columns_router
 from routers.board_moves import router as board_moves_router
 from routers.board_notes import router as board_notes_router
 from routers.chat_approvals import router as chat_approvals_router
@@ -236,6 +237,7 @@ app.include_router(notifications_router)
 app.include_router(sprint_progress_router)
 app.include_router(task_relations_router)
 app.include_router(workflows_router)
+app.include_router(board_columns_router)
 app.include_router(wiki_router)
 app.include_router(procedures_router)
 app.include_router(reviews_router)

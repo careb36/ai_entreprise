@@ -68,7 +68,7 @@ from typing import Any
 
 import audit_signing
 from audit_signing import SIGNED_PREFIX, UNSIGNED_PREFIX
-from models import BacklogItem, Sprint, TaskEvent
+from models import BacklogItem, BoardColumn, Sprint, TaskEvent
 from sqlalchemy import text as sql_text
 from sqlmodel import Session, select
 
@@ -326,6 +326,13 @@ def record(
     for name, value in (flags or {}).items():
         body[name] = value
     if status:
+        if item.board_column_id is not None:
+            # A custom column is a view of one status (issue #829 slice 4,
+            # I11): a card leaving it returns to its new status's own column,
+            # whichever writer changed the row's status first.
+            column = session.get(BoardColumn, item.board_column_id)
+            if column is None or column.status != status:
+                item.board_column_id = None
         item.status = status
     event = TaskEvent(
         company_id=company_id,

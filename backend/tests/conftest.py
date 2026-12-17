@@ -160,7 +160,6 @@ from sqlmodel import Session, SQLModel, create_engine
 # own and no worker sees another's rows. The one connection's transaction
 # belongs to the checkout that opened it (``shared_sqlite``): the app writes
 # from ``asyncio.to_thread`` while the loop goes on with sessions of its own.
-# ---------------------------------------------------------------------------
 _SQLITE_URL = "sqlite://"
 
 _engine = create_engine(
@@ -447,6 +446,7 @@ SQLModel.metadata.create_all(
         Company.metadata.tables["scim_group_members"],
         Company.metadata.tables["sso_directory_syncs"],  # issue #716
         Company.metadata.tables["sso_directory_sync_runs"],
+        Company.metadata.tables["board_columns"],  # issue #829, slice 4
         DocumentationPack.__table__,
         DocumentationLogo.__table__,  # issue #694
         SessionFamily.__table__,

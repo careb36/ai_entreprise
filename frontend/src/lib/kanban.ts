@@ -5,7 +5,7 @@
  * client-side filters and presets.
  */
 import type { useTranslation } from 'react-i18next'
-import type { BacklogItem } from '../services/api'
+import type { BacklogItem, SprintBoard } from '../services/api'
 import type { BoardMoveResult, CarryResult } from '../services/boardMoves'
 
 export type BoardStatus = BacklogItem['status']
@@ -20,6 +20,80 @@ export const BOARD_COLUMNS: readonly { id: BoardStatus; titleKey: string }[] = [
   { id: 'blocked', titleKey: 'kanban.blocked' },
   { id: 'discarded', titleKey: 'kanban.discarded' },
 ]
+
+/**
+ * One column the board shows: a status's own column, or a company's custom
+ * column over it (docs/WORKFLOWS.md §3.5, issue #829 slice 4). A custom
+ * column is a view: a card in it still has its status.
+ */
+export interface BoardLane {
+  /** The drop target and fold key: the status for its own column, `column-<id>` for a custom one. */
+  key: string
+  status: BoardStatus
+  /** The custom column's id, or null for the status's own column. */
+  columnId: number | null
+  /** A custom column's label, as the company wrote it. */
+  label?: string
+  titleKey: string
+}
+
+/**
+ * The board's lanes and their cards. With no custom column, today's six
+ * columns and the board's own grouping, unchanged. Otherwise each status's
+ * own column, then its custom columns in order; a card sits in the custom
+ * column the server placed it in, else in its status's own column.
+ */
+export function boardLanes(board: Pick<SprintBoard, 'columns' | 'board_columns' | 'placements'>): {
+  lanes: BoardLane[]
+  items: Record<string, BacklogItem[]>
+} {
+  const own = BOARD_COLUMNS.map(column => ({ key: column.id, status: column.id, columnId: null, titleKey: column.titleKey }))
+  const custom = board.board_columns ?? []
+  if (custom.length === 0) return { lanes: own, items: board.columns }
+  const lanes: BoardLane[] = []
+  const items: Record<string, BacklogItem[]> = {}
+  for (const lane of own) {
+    lanes.push(lane)
+    items[lane.key] = []
+    for (const column of custom.filter(entry => entry.status === lane.status)) {
+      const key = `column-${column.id}`
+      lanes.push({ key, status: lane.status, columnId: column.id, label: column.label, titleKey: lane.titleKey })
+      items[key] = []
+    }
+  }
+  for (const [status, cards] of Object.entries(board.columns)) {
+    for (const card of cards) {
+      const placed = board.placements?.[String(card.id)]
+      const key = placed !== undefined && items[`column-${placed}`] ? `column-${placed}` : status
+      ;(items[key] ??= []).push(card)
+    }
+  }
+  return { lanes, items }
+}
+
+/** The lane holding *itemId*, if any. */
+export function findLaneKeyByItemId(items: Record<string, BacklogItem[]>, itemId: number): string | undefined {
+  return Object.keys(items).find(key => (items[key] ?? []).some(item => item.id === itemId))
+}
+
+/** What dropping a card on a lane does: a placement within its status, a status move, or nothing. */
+export type DropAction =
+  | { kind: 'place'; columnId: number | null }
+  | { kind: 'status'; status: BoardStatus; columnId: number | null }
+  | null
+
+/**
+ * With custom columns, a drop on a lane of the card's own status only places
+ * it (no status change, no event), and nothing when it is already there.
+ * Every other drop is a status move, then a placement when the lane is a
+ * custom one. With none, every drop is today's status move.
+ */
+export function dropAction(item: BacklogItem | undefined, lane: BoardLane, custom: boolean, placedIn: number | null): DropAction {
+  if (custom && item && item.status === lane.status) {
+    return placedIn === lane.columnId ? null : { kind: 'place', columnId: lane.columnId }
+  }
+  return { kind: 'status', status: lane.status, columnId: lane.columnId }
+}
 
 export const VALID_STATUSES: BoardStatus[] = BOARD_COLUMNS.map(column => column.id)
 

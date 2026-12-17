@@ -20,6 +20,12 @@ issue #829).
   for a person). The task's events stay the record of what happened; this
   row is what the task runs.
 
+- ``BoardColumn`` — a custom board column (slice 4, ``services/loop/
+  board_columns.py``): a label and a position over **exactly one** of the
+  six task statuses, so a column is a view over a status (I11). A card's
+  ``BacklogItem.board_column_id`` places it in one of its status's columns;
+  nothing in the loop reads either. A Manager edits columns (§5).
+
 The measurement columns of §3.6 come with slice 6; bindings with slice 5.
 """
 
@@ -100,3 +106,19 @@ class TaskWorkflowRun(SQLModel, table=True):
     reason: str | None = None
     started_at: datetime = Field(default_factory=_utcnow)
     ended_at: datetime | None = None
+
+
+class BoardColumn(SQLModel, table=True):
+    __tablename__ = "board_columns"
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    # One of the six statuses (``services/tasks/board.VALID_STATUSES``);
+    # fixed once created: a column of another status is another column.
+    status: str
+    label: str
+    # Left to right among the custom columns of the same status.
+    position: int = 0
+    created_by: str
+    created_at: datetime = Field(default_factory=_utcnow)
+    updated_at: datetime = Field(default_factory=_utcnow)

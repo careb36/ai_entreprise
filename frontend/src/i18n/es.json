@@ -6244,5 +6244,23 @@
     "reasonLabel": "Por qué no puede esperar a otra persona (de 10 a 500 caracteres)",
     "hint": "Solo se usa si la segregación de funciones te lo rechazaría. Queda registrado con tu motivo, aparece en el resumen y en el chat de la empresa, cuenta para el límite de la empresa y otro Manager lo aprueba después, antes de su plazo.",
     "tooShort": "Explica el motivo con al menos {{min}} caracteres."
+  },
+  "boardColumns": {
+    "toolbar": "Columnas",
+    "title": "Columnas personalizadas",
+    "intro": "Una columna personalizada es una vista de un estado. Mover una tarjeta entre columnas del mismo estado no cambia nada de su trabajo; moverla a otro estado es un cambio de estado, como antes.",
+    "close": "Cerrar las columnas personalizadas",
+    "empty": "Todavía no hay columnas personalizadas: el tablero muestra una columna por estado.",
+    "over": "Sobre {{status}}",
+    "viewOf": "{{column}} (una vista de {{status}})",
+    "status": "Estado",
+    "label": "Nombre de la columna",
+    "labelPlaceholder": "Revisión de diseño",
+    "save": "Guardar",
+    "moveLeft": "Mover {{column}} a la izquierda",
+    "moveRight": "Mover {{column}} a la derecha",
+    "remove": "Quitar {{column}}; sus tarjetas vuelven a la columna de su estado",
+    "add": "Añadir columna",
+    "full": "Una empresa tiene como máximo {{count}} columnas personalizadas."
   }
 }

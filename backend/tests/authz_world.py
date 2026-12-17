@@ -52,7 +52,7 @@ from models.rsi_cycle import RsiCycle
 from models.run_secret import RunSecret
 from models.specification import Specification
 from models.wiki import WikiPage, WikiPageVersion
-from models.workflow import WorkflowDefinition
+from models.workflow import BoardColumn, WorkflowDefinition
 from services.contracts.workflows import definition_sha256
 
 ROLES = ("Viewer", "Manager", "Owner")
@@ -319,6 +319,10 @@ def build_world(session) -> World:
             created_by="authz@example.com",
         ),
     )
+    column = _add(
+        session,
+        BoardColumn(company_id=cid, status="todo", label="Ready", created_by="authz"),
+    )
     pack = _add(
         session,
         DocumentationPack(
@@ -380,6 +384,7 @@ def build_world(session) -> World:
         "server_id": server.id,
         "provider_id": provider.id,
         "workflow_id": workflow.id,
+        "column_id": column.id,
         "user_id": bystander.id,
         "index": 0,
         "provider": "slack",

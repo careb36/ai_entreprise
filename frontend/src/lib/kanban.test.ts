@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BacklogItem, ObservedFacts } from '../services/api'
 import {
-  EMPTY_FILTERS, adjacentStatus, filterColumns, filtersActive, latestMessages, matchesFilters, needsPerson,
+  BOARD_COLUMNS, EMPTY_FILTERS, adjacentStatus, boardLanes, dropAction, filterColumns, filtersActive, latestMessages, matchesFilters, needsPerson,
   relativeTime, roleInitials, roleTone, rolesOf,
 } from './kanban'
 
@@ -84,5 +84,42 @@ describe('the board helpers', () => {
     expect(relativeTime('2026-10-01T09:00:00Z', 'en', now)).toBe('3 hr. ago')
     expect(relativeTime('not a date', 'en', now)).toBeNull()
     expect(relativeTime(undefined, 'en', now)).toBeNull()
+  })
+})
+
+describe('custom columns (issue #829, slice 4)', () => {
+  it('leaves the board as it is with no custom column', () => {
+    const columns = { todo: [item(1)], done: [item(2, { status: 'done' })] }
+    const { lanes, items } = boardLanes({ columns })
+    expect(items).toBe(columns)
+    expect(lanes.map(lane => lane.key)).toEqual(BOARD_COLUMNS.map(column => column.id))
+    expect(lanes.every(lane => lane.columnId === null)).toBe(true)
+  })
+
+  it('puts each custom column after its status and a placed card in it', () => {
+    const review = [item(3, { status: 'in_review' }), item(4, { status: 'in_review' })]
+    const { lanes, items } = boardLanes({
+      columns: { todo: [item(1)], in_review: review },
+      board_columns: [{ id: 9, company_id: 1, status: 'in_review', label: 'Design review', position: 0 }],
+      placements: { '4': 9 },
+    })
+    expect(lanes.map(lane => lane.key)).toEqual(['todo', 'in_progress', 'in_review', 'column-9', 'done', 'blocked', 'discarded'])
+    expect(lanes[3]).toMatchObject({ status: 'in_review', columnId: 9, label: 'Design review' })
+    expect(items.in_review.map(card => card.id)).toEqual([3])
+    expect(items['column-9'].map(card => card.id)).toEqual([4])
+    expect(items.todo.map(card => card.id)).toEqual([1])
+  })
+
+  it('places a card within its status and moves its status otherwise', () => {
+    const card = item(4, { status: 'in_review' })
+    const own = { key: 'in_review', status: 'in_review' as const, columnId: null, titleKey: 'kanban.review' }
+    const design = { ...own, key: 'column-9', columnId: 9, label: 'Design review' }
+    const done = { key: 'done', status: 'done' as const, columnId: null, titleKey: 'kanban.done' }
+    expect(dropAction(card, design, true, null)).toEqual({ kind: 'place', columnId: 9 })
+    expect(dropAction(card, own, true, 9)).toEqual({ kind: 'place', columnId: null })
+    expect(dropAction(card, design, true, 9)).toBeNull()
+    expect(dropAction(card, done, true, 9)).toEqual({ kind: 'status', status: 'done', columnId: null })
+    // With no custom column, every drop is today's status move.
+    expect(dropAction(card, own, false, null)).toEqual({ kind: 'status', status: 'in_review', columnId: null })
   })
 })

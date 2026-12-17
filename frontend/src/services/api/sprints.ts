@@ -111,6 +111,20 @@ export interface SprintBoard {
   }
   columns: Record<string, BacklogItem[]>
   total: number
+  /** The company's custom columns, in board order; absent when it has none (issue #829, slice 4). */
+  board_columns?: BoardColumnDef[]
+  /** Task id to the custom column of its status it sits in; a task not named sits in its status's own column. */
+  placements?: Record<string, number>
+}
+
+/** A custom board column: a label and a position over exactly one status, a view only. */
+export interface BoardColumnDef {
+  id: number
+  company_id: number
+  status: BacklogItem['status']
+  label: string
+  /** Left to right among the custom columns of the same status, from 0. */
+  position: number
 }
 
 export interface SprintSummary {
