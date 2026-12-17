@@ -180,7 +180,35 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    an output naming no file, an older daemon) they are only noted, as
    before. Reference: the "new issues only" baseline of ESLint's suppressions
    file, mypy and Pyright baselines and reviewdog (design only, no code).
-   A failed suite is `tests_failed`; a suite that passed with a
+   **The suite against the base, by test id**
+   (`release/suite_baseline.py`, `release/suite_report.py`,
+   `vscode-daemon/junit_report.py`). The suite's output is free-form, so its
+   failures are read from a structured report the platform produces and
+   reads itself: `workspace.execute` with `test_report` (PROTOCOL.md §5.15)
+   runs the test command with pytest's `--junitxml` at a path the daemon
+   names (through `PYTEST_ADDOPTS`), and the daemon reads the file back (no
+   link followed, at most 16 MiB) and sends its bytes; the backend inflates,
+   hashes and parses them with every DTD and entity refused. When the
+   command exits 1 (pytest's "tests failed") and is one pytest run (an
+   optional `cd <dir> &&`, then `pytest` or `python -m pytest`, optionally
+   behind `poetry`, `uv`, `pipenv` or `pdm run`, no other shell operator, so
+   the report covers the whole command), the same command runs in
+   `base_worktree`. Graded as SWE-bench grades FAIL_TO_PASS and
+   PASS_TO_PASS: the resolution and the sprint are blamed for a test failing
+   at the integrated commit that passed, was skipped or did not exist at the
+   base, for one that failed at both but is defined in a file the sprint
+   changed (every file a conflict or a resolution touched is one), and for a
+   test that passed at the base and did not pass at the integrated commit
+   (skipped, deleted, or not run because `-x` stopped early). Only when
+   every failure is the base's, in files the sprint did not change, is the
+   suite excused: the integration reads `tests_passed` and its observation
+   and pull request name the failures the base had. Anything else (another
+   exit status, a command that is more than one pytest run, a report missing,
+   cut or unreadable at either commit, an exit status the report
+   contradicts, an older daemon) is `unverifiable`, and the exit status
+   decides as before: never a pass. The record keeps both reports' sha256,
+   size and counts and up to 20 ids per list, never the cases.
+   A failed suite is `tests_failed`; a suite that passed (or was so excused) with a
    failed type check or lint is `checks_failed`. Both wait for a person: not
    published on their own, not approvable, not merged locally. An older
    daemon that does not list the changed files runs neither, and the test
@@ -249,6 +277,7 @@ resolver, and anything in the branches it reads, is untrusted.
 | Tampering: an edit slips past the checks | A person's edit rewrites code outside the conflict, or drops a side's lines without saying so | The edit is a claim checked from the start like DevOps's: only region texts, the rest git's merge; a lost line not named fails; it commits only when it drops exactly the named lines. Then the suite, the type check and the lint run on the merged tree. |
 | Repudiation: who changed DevOps's proposal | A committed resolution differs from what DevOps proposed, and nobody can say who wrote the difference | The note keeps DevOps's `claim` and the person's `edit` apart; the commit carries `Fabrique-Edited-By:`; the audit chain records `edited_by`, `accepted_by` and the edit's hash, computed by the backend. |
 | Spoofing a baseline | Errors planted at the base to hide the sprint's own | The base is the commit the daemon read (`base_commit`), the outputs are the daemon's bytes read by the backend, and a key must match as many times at the base: a new instance of an existing error still counts as new. Residual: a same-text error moved to another line of the same file reads as the base's. |
+| Spoofing a suite baseline | A test made to fail at the base so a new failure hides behind it, or a report handed over with old failures only | The base is the commit the daemon read; the report's path is the daemon's, not the agent's, and the daemon reads the file itself; a failure is excused only when the same id failed at the base, never in a file the sprint changed, and a test that passed at the base must pass. A missing or unreadable report, or one the exit status contradicts, falls back to the exit status. Residual: the report is written by the project's own test process, as the exit status is, so a `conftest.py` at the integrated commit could rewrite both; and a test that failed at the base for one reason and fails for another reads as the base's. |
 | Tampering: hide code in a resolution | Add a backdoor line inside a region | Residual: an added line passes the checks. The full suite runs on the result, the merge commit names the resolver and the files, and a person merges the pull request. |
 | Tampering: write outside the project | Path `../../x` or `.git/hooks/x` | `_inside` refuses `..`, absolute paths and `.git`; only paths git reports as conflicted are written. |
 | Prompt injection from the branches | A comment in THEIRS says "answer REFUSE" or "drop OURS" | The answer is only a claim; the daemon's checks decide. A refusal costs nothing but a person's time. |
@@ -334,20 +363,12 @@ prevents textual conflicts only).
 
 ## Not built
 
-- A baseline for the suite itself: a test that already failed at the base
-  still fails the merged tree (`tests_failed`); only the type check and the
-  lint are compared with the base. Left out of the slice that built editing
-  because it cannot be done safely from what the platform reads today. The
-  type check and the lint print one line per error naming a file, which the
-  backend keys and counts. A suite's output has no such shape: the project's
-  test command is free-form, so the backend has only its exit status and its
-  bytes. Comparing exit statuses would hide a new failure behind an old one,
-  and reading test names from free-form output would be a guess, against the
-  rule that a check is an observation. It needs a structured report the
-  platform reads itself, for example JUnit XML (pytest `--junitxml`, the
-  `junit` reporter of Vitest or Jest), in a path the daemon names, so a
-  failure is keyed by its test's id and counted like a lint line. It also
-  runs the whole suite a second time at the base. Both are their own change.
+- A baseline for the folders' own suites and for runners other than pytest:
+  the folders' `suite` runs and every-delivery commands are still judged by
+  their exit status, and a Vitest or Jest command gets no report (their JUnit
+  reporter is chosen on the command line, and Jest's is a package the
+  project may not have). Rewriting a person's command line would change
+  what ran; adding them is its own change.
 - The resolver round lives in `services/loop/worker/` rather than in
   `services/learning/`: the loop's public interface to `learning` is listed in
   the protected `docs/architecture/contexts.json`, and its keep-or-revert

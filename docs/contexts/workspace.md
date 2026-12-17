@@ -95,7 +95,10 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
 
 - `delivery_commands.py`: the one entry point for install, tests, folder
   commands and the application check. It composes requests and returns
-  replies; the loop chooses the commands.
+  replies; the loop chooses the commands. `run_tests` asks for the JUnit
+  report when the evidence says `test_report: "junit"` (a sprint's
+  integration) and keeps the daemon's answer, unparsed, as
+  `test_report_reply`; `release/suite_report` decodes and parses it.
 - `stack_profiles.py`, `project_profile.py`: how to install, test, lint,
   type-check (`typecheck`: the package's type-check script or `tsc --noEmit`
   with a `tsconfig.json`; mypy when the project configures it) and start a
@@ -196,7 +199,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   per-run `/artifacts` under `FABRIQUE_ARTIFACTS_ROOT` with a free-space
   floor and a one-second size watch that kills the run, limits capped by
   `FABRIQUE_PROGRAM_MAX_*`, a manifest of each artifact's sha256 read back,
-  symlinks listed and never followed; it parses no metric).
+  symlinks listed and never followed; it parses no metric),
+  `junit_report.py` (`test_report` on `workspace.execute`, PROTOCOL.md §5.15:
+  pytest's JUnit report at a path the daemon names, through
+  `PYTEST_ADDOPTS` with a POSIX shell only; read back without following a
+  link, at most 16 MiB, removed after the run, and sent gzip-compressed and
+  base64-encoded, never parsed or hashed by the daemon).
 - Application check: `app_run.py` (`workspace.app.check`), `security_probe.py`,
   `browser_probe.py`, `playwright_pin.py`, the browser image in `images/browser/`.
 - Git: `git_workspace.py` (worktrees, `run_git`), `git_base.py` (where a branch

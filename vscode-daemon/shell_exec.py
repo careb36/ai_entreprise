@@ -142,7 +142,7 @@ def _with_full(result: dict[str, Any], keep_full: bool) -> dict[str, Any]:
 
 def execute_shell_command(
     command: str, cwd: str = ".", sandbox: Any = None, policy: Any = None, timeout: Any = None,
-    keep_full: bool = False,
+    keep_full: bool = False, test_report: Any = None,
 ) -> dict[str, Any]:
     """Execute a shell command and return a structured result.
 
@@ -159,6 +159,9 @@ def execute_shell_command(
         timeout: The request's ``timeout_seconds`` (``bounded_timeout``).
         keep_full: Keep each stream whole (up to the full log's cap) under
                  ``run_logs.KEY`` for the caller to upload (``run_logs.py``).
+        test_report: The request's ``test_report``; with it the command runs
+                 asking pytest for a JUnit report at a path the daemon names,
+                 read back into the reply's ``test_report`` (``junit_report.py``).
 
     Returns:
         Dict with keys ``success`` (bool), ``stdout``, ``stderr``,
@@ -167,11 +170,22 @@ def execute_shell_command(
         captured before the kill, so the caller can tell "hung" from "ran and
         failed".
     """
-    seconds = bounded_timeout(timeout)
     refused = command_policy.refusal(command, policy)
     if refused:
         logger.warning(f"Not running {command!r}: {refused}")
         return {"success": False, "refused": True, "error": refused}
+    if test_report is not None:  # The policy saw the command as sent.
+        import junit_report
+
+        return junit_report.around(
+            test_report, command, cwd, sandbox, lambda wrapped: _execute(wrapped, cwd, sandbox, timeout, keep_full)
+        )
+    return _execute(command, cwd, sandbox, timeout, keep_full)
+
+
+def _execute(command: str, cwd: str, sandbox: Any, timeout: Any, keep_full: bool) -> dict[str, Any]:
+    """*command*, past the command policy, in the sandbox the rules give."""
+    seconds = bounded_timeout(timeout)
     # Every command goes through the sandbox's rules (``sandbox.py``), the
     # daemon's own floor included: a request without ``sandbox`` is a
     # ``host`` request, which ``FABRIQUE_SANDBOX_REQUIRED`` raises to its mode
