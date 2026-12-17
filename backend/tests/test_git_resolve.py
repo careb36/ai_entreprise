@@ -310,6 +310,64 @@ def test_a_person_accepts_exactly_the_drops_shown_and_it_is_committed(repo):
     assert "side = True" in page and "wide = True" not in page
 
 
+def test_a_person_edits_a_held_proposal_and_it_is_checked_again(repo):
+    _conflicted(repo)
+    before = git(repo, "rev-parse", "fabrique/sprint-9")
+
+    def edit(text, drops=(), edited=True):
+        dropped = {"page.py": [{"side": d["side"], "line": d["line"]} for d in drops]}
+        return git_resolve.resolve(
+            str(repo),
+            "fabrique/sprint-9",
+            "fabrique/task-2",
+            [{"path": "page.py", "regions": [text], "drops": list(drops)}],
+            "Ana, editing DevOps's proposal",
+            accept={"by": "Ana", "dropped": dropped, "edited": edited},
+        )
+
+    # The edit is a claim: a line it loses without naming it fails the checks.
+    lost = edit("side = True\n")
+    assert lost["commit"] is None and lost["files"][0]["lost"] == {
+        "theirs": ["wide = True"]
+    }
+    # Without `edited`, an acceptance of no dropped line is malformed.
+    unedited = edit("side = True\nwide = True\n", edited=False)
+    assert "the acceptance is malformed" in unedited["problems"]
+    assert edit("<<<<<<< x\n")["commit"] is None
+    assert git(repo, "rev-parse", "fabrique/sprint-9") == before
+
+    # An edit that keeps both sides and writes a line of its own is committed, naming the person.
+    done = edit("side = True\nwide = True\nnote = 'both'\n")
+    assert done["ok"] is True and done["edited_by"] == "Ana"
+    message = git(repo, "log", "-1", "--format=%B", done["commit"])
+    assert (
+        "Fabrique-Edited-By: Ana" in message and "Fabrique-Accepted-By: Ana" in message
+    )
+    assert "both sides kept" in message
+    assert "note = 'both'" in git(repo, "show", f"{done['commit']}:page.py")
+
+
+def test_a_person_edit_may_drop_only_the_lines_it_names(repo):
+    _conflicted(repo)
+    drop = {"side": "theirs", "line": "wide = True", "reason": "Ana keeps side only"}
+    done = git_resolve.resolve(
+        str(repo),
+        "fabrique/sprint-9",
+        "fabrique/task-2",
+        [{"path": "page.py", "regions": ["side = True\n"], "drops": [drop]}],
+        "Ana",
+        accept={
+            "by": "Ana",
+            "dropped": {"page.py": [{"side": "theirs", "line": "wide = True"}]},
+            "edited": True,
+        },
+    )
+    assert done["ok"] is True and done["edited_by"] == "Ana"
+    message = git(repo, "log", "-1", "--format=%B", done["commit"])
+    assert "only the lines Ana accepted dropped" in message
+    assert "wide = True" not in git(repo, "show", f"{done['commit']}:page.py")
+
+
 def test_malformed_named_drops_are_refused(repo):
     _conflicted(repo)
     for drops in (

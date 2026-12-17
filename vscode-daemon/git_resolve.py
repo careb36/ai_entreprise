@@ -44,6 +44,9 @@ A person may accept a held resolution (``accept``: who, and the lines the
 daemon showed dropped, per file). The same request is checked again from the
 start and committed only when every check holds and the lines it drops are
 exactly those accepted; the commit names the person (``Fabrique-Accepted-By``).
+With ``accept.edited`` the person edited the proposal first: the regions are
+the person's text, checked the same way, and the commit also carries
+``Fabrique-Edited-By``. A merge a person accepted is never recorded for rerere.
 
 A committed resolution is recorded with ``git rerere`` (``git_rerere``), so
 the same conflict met again (the next integration, a task brought up to date
@@ -387,8 +390,12 @@ def _resolve(worktree: Path, branch: str, ref: str, files: list, resolver: str,
         git_rerere.record(worktree)
         verified, trailer = "both sides kept", ""
     else:
-        verified = f"only the lines {accepted['by']} accepted dropped"
+        verified = (f"only the lines {accepted['by']} accepted dropped" if any(accepted["dropped"].values())
+                    else "both sides kept")
         trailer = f"\nFabrique-Accepted-By: {accepted['by']}"
+        if accepted["edited"]:
+            trailer += f"\nFabrique-Edited-By: {accepted['by']}"
+            report["edited_by"] = accepted["by"]
     run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
          "commit", "--no-verify", "-m",

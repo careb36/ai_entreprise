@@ -5757,6 +5757,16 @@
     "acceptedIntegrated": "Confirmada. La integración n.º {{id}} se ejecutó sobre el resultado: {{status}}.",
     "acceptedNotIntegrated": "Confirmada, pero la integración no volvió a ejecutarse: {{reason}}",
     "acceptNotCommitted": "El daemon no la confirmó: vea abajo lo que observó.",
+    "edit": {
+      "open": "Editar antes de aceptar",
+      "hint": "Su edición es su afirmación: el daemon la comprueba desde el principio, como comprobó la propuesta de DevOps (sin marcadores, el archivo se analiza, el resto como lo fusionó git, ninguna prueba perdida, cada línea que añadió un lado se conserva o se nombra abajo), y la confirma solo si descarta exactamente las líneas que usted nombra. Después el sprint se integra de nuevo y la suite, la comprobación de tipos y el lint la juzgan.",
+      "dropsTitle": "Líneas que su edición descarta",
+      "dropLine": "Descartar una línea que añadió {{side}} en {{path}}:",
+      "reason": "Por qué se descartan estas líneas",
+      "submit": "Comprobar la edición y confirmarla",
+      "cancel": "Cancelar",
+      "claimTitle": "Lo que escribió {{name}} (una edición, una afirmación; hash {{hash}})"
+    },
     "acceptedBy": "Aceptada por {{name}} (segregación de funciones: {{sod}})",
     "acceptance": {
       "committed": "aceptada y confirmada",

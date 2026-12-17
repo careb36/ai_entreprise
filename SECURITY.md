@@ -229,9 +229,20 @@ runs on GitHub-hosted runners.
 dev dependencies included: 0 critical, 0 high, 10 moderate, all in the
 electron-builder chain (E-19); `--omit=dev`: 0.
 
+*Read again on 2026-12-16 (#878):* 0 with dev dependencies, after
+`frontend/package.json` gave `app-builder-lib` the packages electron-builder 27
+itself declares (`@electron/asar` 4.3.4, `@electron/universal` 3.0.6), raised
+its `semver` 7 to 7.8.6 (GHSA-rfgr-cjwv-66j6; `semver` 6 and 5 are outside the
+range) and gave `rimraf` 2 under `temp` `glob` 14.0.9. `rimraf` 2's callback
+`glob()` call is gone in `glob` 14; it is reached only by an asynchronous
+remove of a missing path with glob characters, which `electron-winstaller` never
+makes (it tracks `temp.mkdir` directories and removes them synchronously at
+exit). These overrides go when electron-builder 27 is tagged `latest`. E-19 is
+closed.
+
 Triage by surface. `vite`, `vitest`, `esbuild`, `electron` and the
 electron-builder chain never reach the built `dist/` bundle, so an advisory
-there matters for a compromised build machine, not for a visitor (E-19). A
+there matters for a compromised build machine, not for a visitor. A
 runtime advisory is fixed by a lock update in the week it is read: `filelock`
 in `llm-proxy/poetry.lock` was fixed by #820. Majors held back in
 `.github/dependabot.yml` are entries of §17.1.
@@ -641,12 +652,12 @@ An entry past its review date goes back to the owner. *Read on 2026-12-08;
 | E-16 | `pypi:pillow`, MIT-CMU | Permissive, attribution only; through WeasyPrint | Review | 2027-11-20 | Owner, by delegation (company standards), 2026-11-20 |
 | E-17 | `pypi:pyphen`, GPL OR LGPL OR MPL 1.1 | Taken under MPL 1.1, unmodified; through WeasyPrint | Review | 2027-11-20 | Owner, by delegation, 2026-11-20 |
 | E-18 | `pypi:numpy`, includes Zlib | Permissive, attribution only; through onnxruntime (proxy) | Review | 2027-11-20 | Owner, by delegation, 2026-11-20 |
-| E-19 | npm advisories in the build toolchain, moderate only since #839: `glob` <= 14.0.5 through `@electron/asar` 3 and through `rimraf` 2 and `temp` (`electron-winstaller`), and the electron-builder packages above them | Desktop packaging only, never in `dist/`; `npm audit --omit=dev` is 0. #839 cleared the high `tar` < 8.0.2 and `minimatch` and the critical `cross-spawn` with overrides in `frontend/package.json` (`tar` 8, `node-gyp` 13, `cross-spawn` 7.1.2, `minimatch` 11.0.8+), checked by a Linux packaging run and a native rebuild. The rest need majors electron-builder 26 cannot take (`@electron/asar` 4 is ESM-only; `rimraf` 6 drops the callback API `temp` calls) | electron-builder 27 tagged `latest` | 2027-02-28 (proposed) | Not recorded |
 | E-20 | Semgrep `use-defused-xml` silenced by `nosemgrep` in `scripts/bench/junit_xml.py` and `vscode-daemon/document_text.py` | expat handlers refuse every DTD and entity declaration before expansion, in the document's own encoding; held by `backend/tests/test_bench_grading.py` and `vscode-daemon/tests/test_document_text.py` | `defusedxml` becomes a dependency there | 2027-06-08 (proposed) | Not recorded |
 | E-21 | `main` requires no check, so a pull request can merge before its scans finish | Between the runners' retirement (2026-12-07) and #820, #783 and #814 to #818 merged with their security checks queued or cancelled. Since #820 the checks run again and passed on `main` at `f8e788a`; this review also ran the scans locally (§17.2) | Required checks on `main` (#834) | 2026-12-15 (proposed) | Not recorded |
 
 Closed: E-10 (vite majors ignore removed), E-12 (`react-router-dom` 7.18.5
-carries the fix), E-14 (`pip-audit` and `npm audit` now fail the job).
+carries the fix), E-14 (`pip-audit` and `npm audit` now fail the job), E-19
+(`npm audit` with dev dependencies is 0 since #878; §5.4).
 
 **Open owner decisions:** E-01 to E-05 (#838); every "proposed" date and
 "not recorded" acceptor; required checks and Code Owners review (#834); #835.
