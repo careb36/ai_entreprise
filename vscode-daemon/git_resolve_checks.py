@@ -24,6 +24,12 @@ text proposed, so a resolver's report never decides them:
   resolution; when every lost line was named, the resolution is never
   committed by the platform, it waits for a person (the risk tier: dropping
   either side's work is a person's decision).
+- **A person's acceptance** (``valid_acceptance``, ``acceptance_differs``): a
+  person who read the held proposal may accept it, naming the lines the daemon
+  showed dropped. The resolution is checked again from the start, and
+  committed only when every other check holds and the lines it drops now are
+  exactly those the person accepted, per file (a branch that moved since
+  would drop others).
 """
 
 import ast
@@ -183,3 +189,38 @@ def match_drops(lost: Dict[str, List[str]], drops: List[Dict[str, str]],
         for line in sorted((named[side] - gone).elements()):
             not_lost.append({"side": side, "line": line})
     return {"undeclared": undeclared, "dropped": dropped, "not_lost": not_lost}
+
+
+MAX_ACCEPTED_BY = 200
+
+
+def valid_acceptance(accept: Any) -> Optional[Dict[str, Any]]:
+    """*accept* as ``{"by", "dropped": {path: Counter((side, line))}}``, or ``None`` when malformed."""
+    if not isinstance(accept, dict):
+        return None
+    by, dropped = accept.get("by"), accept.get("dropped")
+    if not isinstance(by, str) or not by.strip() or len(by) > MAX_ACCEPTED_BY or not isinstance(dropped, dict):
+        return None
+    out: Dict[str, Counter] = {}
+    for path, lines in dropped.items():
+        if not isinstance(path, str) or not isinstance(lines, list) or len(lines) > MAX_DROPS:
+            return None
+        seen: Counter = Counter()
+        for entry in lines:
+            if not isinstance(entry, dict):
+                return None
+            side, line = entry.get("side"), entry.get("line")
+            if side not in ("ours", "theirs") or not isinstance(line, str) or len(line) > MAX_DROP_LINE:
+                return None
+            seen[(side, line)] += 1
+        out[path] = seen
+    if not any(out.values()):
+        return None  # Nothing to accept: a resolution that drops nothing needs no person.
+    return {"by": " ".join(by.split()), "dropped": out}
+
+
+def acceptance_differs(files: List[Dict[str, Any]], accepted: Dict[str, Counter]) -> List[str]:
+    """The files whose observed drops are not exactly the accepted ones; empty when they match."""
+    observed = {f["path"]: Counter((d["side"], d["line"]) for d in f.get("dropped") or []) for f in files}
+    paths = set(observed) | {p for p, lines in accepted.items() if lines}
+    return sorted(p for p in paths if observed.get(p, Counter()) != accepted.get(p, Counter()))

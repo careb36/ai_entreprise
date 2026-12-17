@@ -4566,7 +4566,8 @@
         "task": "Task #{{id}}",
         "agent_run": "Run #{{id}}",
         "sprint_integration": "Integration #{{id}}",
-        "sprint_integration_review": "Integration #{{id}}"
+        "sprint_integration_review": "Integration #{{id}}",
+        "sprint_integration_resolution": "Conflict resolution on integration #{{id}}"
       },
       "inboxTitle": "Emergency changes waiting for another person's approval",
       "inboxHint": "Each went through while segregation of duties refused it. Approve it if you neither asked for the work nor declared it."
@@ -5751,6 +5752,23 @@
     "observedDrops": "Lines the daemon observed dropped",
     "observedDrop": "Dropped, a line {{side}} added:",
     "held": "Every check passed, but the resolution drops lines it named. Nothing was committed: a person decides.",
+    "accept": "Accept these drops and commit",
+    "acceptHint": "Accepting is yours to decide: the daemon checks the proposal again and commits it only if it drops exactly the lines shown, then the sprint is integrated again. The person who started the sprint cannot accept it.",
+    "acceptedIntegrated": "Committed. Integration #{{id}} ran on the result: {{status}}.",
+    "acceptedNotIntegrated": "Committed, but the integration did not run again: {{reason}}",
+    "acceptNotCommitted": "The daemon did not commit it: see what it observed below.",
+    "acceptedBy": "Accepted by {{name}} (segregation of duties: {{sod}})",
+    "acceptance": {
+      "committed": "accepted and committed",
+      "not_committed": "accepted, not committed"
+    },
+    "sod": {
+      "separated": "another person than the requester",
+      "exception": "single-person exception",
+      "emergency": "emergency change",
+      "not_held": "not held by the company's mode",
+      "unattributed": "no recorded requester"
+    },
     "status": {
       "committed": "committed",
       "refused": "refused, a person decides",

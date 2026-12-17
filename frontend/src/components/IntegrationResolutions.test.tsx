@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import i18n from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +7,7 @@ import { ConflictMetrics } from './ConflictMetrics'
 import { conflictMetricsApi, type ConflictMetrics as Metrics } from '../services/conflictMetrics'
 import type { IntegrationHistoryEntry } from '../services/integration'
 import { queryClient } from '../lib/queryClient'
+import { useAuthStore } from '../store/useAuthStore'
 
 const history: IntegrationHistoryEntry[] = [
   {
@@ -141,6 +142,93 @@ describe('DevOps conflict resolutions on the sprint integration', () => {
   it('shows nothing without an attempt', () => {
     const { container } = render(<IntegrationResolutions history={[history[0]]} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+const heldDrop = { side: 'theirs' as const, line: 'wide = True', reason: 'side replaces it' }
+const heldAttempt = {
+  resolver: 'DevOps (model-a)', branch: 'fabrique/task-2', task_id: 2, files: ['page.py'],
+  status: 'needs_person',
+  claim: { files: [{ path: 'page.py', regions: ['side = True\n'] }], drops: [{ path: 'page.py', ...heldDrop }], truncated: false },
+  observed: { commit: null, held: true, problems: [], file_checks: [{ path: 'page.py', ok: true, problems: [], dropped: [heldDrop] }] },
+}
+const heldRow: IntegrationHistoryEntry = {
+  id: 11, status: 'conflict', trigger: 'sprint_closed', commit: null, created_at: '', resolutions: [heldAttempt],
+}
+
+function respond(status: number, body: unknown = {}) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body } as Response
+}
+
+function renderHeld(history: IntegrationHistoryEntry[], canAccept = true) {
+  useAuthStore.setState({ expiresAt: Date.now() + 60_000, memberships: [{ company_id: 4, human_role: 'Manager' }] })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <IntegrationResolutions history={history} sprintId={3} canAccept={canAccept} />
+    </QueryClientProvider>,
+  )
+}
+
+describe('accepting a held resolution (issue #781)', () => {
+  beforeEach(() => queryClient.clear())
+  afterEach(() => {
+    queryClient.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it('offers a Manager one click beside the claim and the observations', async () => {
+    const accepted = {
+      status: 'committed', by: 'Ana', by_user_id: 2, at: '', sod: 'separated',
+      observed: { commit: 'd'.repeat(40), problems: [], file_checks: [] },
+    }
+    const fetch = vi.fn(async () => respond(201, { accepted, integration: { id: 12, status: 'tests_passed' } }))
+    vi.stubGlobal('fetch', fetch)
+    renderHeld([heldRow])
+    // The claim is open beside what the daemon observed.
+    expect(screen.getByText(i18n.t('conflictResolution.claimTitle')).closest('details')).toHaveAttribute('open')
+    expect(screen.getByText(i18n.t('conflictResolution.held'))).toBeInTheDocument()
+    const button = screen.getByRole('button', { name: i18n.t('conflictResolution.accept') })
+    expect(button).toHaveAccessibleDescription(i18n.t('conflictResolution.acceptHint'))
+    fireEvent.click(button)
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(new URL(url).pathname).toBe('/v1/sprints/3/integration/11/resolutions/0/accept')
+    expect(init.method).toBe('POST')
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      i18n.t('conflictResolution.acceptedIntegrated', { id: 12, status: i18n.t('integrationReview.status.tests_passed') }),
+    )
+  })
+
+  it('shows the refusal of segregation of duties', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => respond(403, { detail: 'Segregation of duties: you started the sprint, so another person approves it.' })))
+    renderHeld([heldRow])
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('conflictResolution.accept') }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Segregation of duties')
+  })
+
+  it('is not offered to a Viewer, on an older integration or once accepted', () => {
+    const { unmount } = renderHeld([heldRow], false)
+    expect(screen.queryByRole('button', { name: i18n.t('conflictResolution.accept') })).not.toBeInTheDocument()
+    unmount()
+    const later: IntegrationHistoryEntry = { id: 12, status: 'tests_passed', trigger: 'manual', commit: 'e'.repeat(40), created_at: '' }
+    const again = renderHeld([later, heldRow])
+    expect(screen.queryByRole('button', { name: i18n.t('conflictResolution.accept') })).not.toBeInTheDocument()
+    again.unmount()
+    const done: IntegrationHistoryEntry = {
+      ...heldRow,
+      resolutions: [{
+        ...heldAttempt,
+        accepted: {
+          status: 'committed', by: 'Ana', by_user_id: 2, at: '', sod: 'separated',
+          observed: { commit: 'd'.repeat(40), problems: [], file_checks: [] },
+        },
+      }],
+    }
+    renderHeld([done])
+    expect(screen.queryByRole('button', { name: i18n.t('conflictResolution.accept') })).not.toBeInTheDocument()
+    expect(screen.getByText(i18n.t('conflictResolution.acceptance.committed'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('conflictResolution.acceptedBy', { name: 'Ana', sod: i18n.t('conflictResolution.sod.separated') }))).toBeInTheDocument()
+    expect(screen.getByText('ddddddd')).toBeInTheDocument()
   })
 })
 

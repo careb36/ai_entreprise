@@ -4566,7 +4566,8 @@
         "task": "Tarea n.º {{id}}",
         "agent_run": "Ejecución n.º {{id}}",
         "sprint_integration": "Integración n.º {{id}}",
-        "sprint_integration_review": "Integración n.º {{id}}"
+        "sprint_integration_review": "Integración n.º {{id}}",
+        "sprint_integration_resolution": "Resolución de conflicto en la integración n.º {{id}}"
       },
       "inboxTitle": "Cambios de emergencia que esperan la aprobación de otra persona",
       "inboxHint": "Cada uno pasó aunque la segregación de funciones lo rechazaba. Apruébalo si no pediste el trabajo ni lo declaraste."
@@ -5751,6 +5752,23 @@
     "observedDrops": "Líneas que el daemon observó descartadas",
     "observedDrop": "Descartada, una línea que añadió {{side}}:",
     "held": "Todas las comprobaciones pasaron, pero la resolución descarta líneas que declaró. No se confirmó nada: decide una persona.",
+    "accept": "Aceptar estos descartes y confirmar",
+    "acceptHint": "Aceptarla es decisión suya: el daemon vuelve a comprobar la propuesta y la confirma solo si descarta exactamente las líneas mostradas; después se vuelve a integrar el sprint. Quien inició el sprint no puede aceptarla.",
+    "acceptedIntegrated": "Confirmada. La integración n.º {{id}} se ejecutó sobre el resultado: {{status}}.",
+    "acceptedNotIntegrated": "Confirmada, pero la integración no volvió a ejecutarse: {{reason}}",
+    "acceptNotCommitted": "El daemon no la confirmó: vea abajo lo que observó.",
+    "acceptedBy": "Aceptada por {{name}} (segregación de funciones: {{sod}})",
+    "acceptance": {
+      "committed": "aceptada y confirmada",
+      "not_committed": "aceptada, sin confirmar"
+    },
+    "sod": {
+      "separated": "una persona distinta de quien la solicitó",
+      "exception": "excepción de persona única",
+      "emergency": "cambio de emergencia",
+      "not_held": "el modo de la empresa no la sujeta",
+      "unattributed": "sin solicitante registrado"
+    },
     "status": {
       "committed": "confirmada",
       "refused": "rechazada, decide una persona",

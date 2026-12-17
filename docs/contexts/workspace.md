@@ -158,7 +158,9 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   byte, no test either side holds is lost and every line both branches added
   is kept; lines the resolver names as dropped, with a reason, are matched
   against what was lost and, when every check else holds, the resolution is
-  `held` for a person and nothing is committed; otherwise aborted and nothing
+  `held` for a person and nothing is committed; a person's `accept` commits
+  a held one only when it drops exactly the lines accepted, with a
+  `Fabrique-Accepted-By:` trailer; otherwise aborted and nothing
   written, #781; the checks are in `git_resolve_checks.py`, the JS and TS
   test inventory in `js_test_scan.py` (comments and strings skipped, tests
   named by suite and counted, `unverifiable` refused); line endings are kept
