@@ -3160,6 +3160,7 @@
       "model_unknown": "price unknown (model not recorded)"
     },
     "reportedTokens": "{{tokens}} reported tokens",
+    "cacheHit": "{{ratio}}% of input from cache ({{turns}} of {{total}} turns)",
     "weightTitle": "Prompt weight by section"
   },
   "gitSettings": {

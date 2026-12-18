@@ -36,6 +36,12 @@ rows.
   window's preset) or peak. A call without a time is charged the peak rate,
   so a report never under-states. `off_peak_turns` counts the ones charged
   half.
+- Prompt cache: a turn's cache hit/miss split is the provider's reported
+  figure (DeepSeek's `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens`,
+  OpenAI's `prompt_tokens_details.cached_tokens`), kept only when the two are
+  counts that add up to `prompt_tokens`; otherwise the split is dropped and
+  `cache_split_dropped` says why. Only the reported hits are charged the
+  cache-hit price; any other input token is charged the cache-miss price.
 - An empty answer is a named error, never a success; the reasoning is never
   returned as the answer.
 - The proxy sends a model only when the provider's live list has it; an
@@ -149,8 +155,12 @@ backend observed in the answer.
 ### What a run, a task and a sprint cost
 
 `run_cost.py` sums the turn rows into tokens and unrounded cents per run, task
-and sprint. `model_prices.py` reads prices from the catalogue, with
-`PUBLISHED_PRICES` for DeepSeek where models.dev lags. Routes:
+and sprint. `model_prices.py` reads prices from the catalogue (`cost_input`,
+`cost_output`, `cost_cache_read`), with `PUBLISHED_PRICES` for DeepSeek where
+models.dev lags (cache-miss and cache-hit input, output). Each answer carries
+`cache_hit_tokens`, `cache_miss_tokens`, `cache_reported_turns` and
+`cache_hit_ratio` (`null` when no turn reported the split), shown on the cost
+line (issue #890). Routes:
 `GET /v1/agent_runs/{id}/cost`, `/v1/tasks/{id}/cost`,
 `/v1/sprints/{id}/cost` (Viewer).
 
