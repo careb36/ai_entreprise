@@ -105,7 +105,9 @@ Paperclip's agent configuration revisions (MIT).
 ### A sprint's budget in money
 
 `sprint_budget.py`: an Owner may set `sprint_budget_cents` (and
-`budget_warn_percent`, default 80) in the company's limits. Before a task's
+`budget_warn_percent`, default 80) in the company's limits, read through
+`platform/company_limits_setting.stored` (an out-of-range stored budget
+keeps the strict side, issue #925). Before a task's
 model turn the worker reads the sprint's cost as the platform priced it from
 the proxy's usage (`services/models/run_cost`), never a figure an agent
 reported. At or past the budget the sprint pauses with the reason, the task
