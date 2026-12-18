@@ -466,7 +466,13 @@ request goes through the command policy and then the sandbox's rules
 the reply carries `sandbox` with `forced_by_daemon: true`. When that mode
 cannot run (no Docker or Podman, no bubblewrap), the reply is
 `{"success": false, "error": "sandbox unavailable: <reason>"}` and nothing
-ran: never the host. Without a floor nothing changes: the host, and **no
+ran: never the host. In container mode a run that ended is "unavailable" only
+on the runtime's own evidence (issue #898): it wrote no container ID to the
+`--cidfile` in a folder of the daemon's, or `container inspect` says the
+container it created never started. Never on the exit code or the output,
+which are the command's to choose: a command that exits 125 (the runtime's own
+failure code, and `git bisect`'s skip code) replies with `exit_code: 125`, a
+failure like any other. Without a floor nothing changes: the host, and **no
 `sandbox` in the reply of a request that did not ask**, so a backend from
 before this change reads the same replies. The report appears whenever the
 command left the host, because then the evidence must say where it ran.

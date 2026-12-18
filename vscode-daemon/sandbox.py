@@ -46,6 +46,7 @@ import math
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import uuid
 from typing import Any
@@ -74,8 +75,14 @@ BASE_ENV = {
 # so a command that prints without end cannot fill the daemon's memory.
 MAX_OUTPUT_BYTES = 1024 * 1024
 # ``docker run`` / ``podman run`` exit with this when the runtime itself
-# failed (no daemon, no image, a bad flag): the command never started.
+# failed (a bad flag, no image), but so does a command that exits 125 on its
+# own (``git bisect``'s skip code, ``sys.exit(125)``), and Docker's client
+# exits 1 when its daemon cannot be reached: the code alone never says which.
+# ``ContainerLaunch`` decides from what the runtime did, not from the code.
 RUNTIME_FAILURE_EXIT = 125
+# The time a container that never started reports as ``State.StartedAt``
+# (Docker ``0001-01-01T00:00:00Z``, Podman ``0001-01-01 00:00:00 +0000 UTC``).
+NEVER_STARTED = "0001-01-01"
 _BWRAP_RO = ("/usr", "/bin", "/lib", "/lib64", "/lib32", "/etc", "/opt", "/sbin")
 # What a request may say a command is for; anything else reads as ``test``.
 # ``assistant``: a console assistant's consultation, advice rather than
@@ -423,6 +430,65 @@ def run_bounded(
     return result
 
 
+class ContainerLaunch:
+    """Out-of-band evidence of whether a container run's command started.
+
+    The runtime writes the container's ID to ``--cidfile`` once it has
+    created the container, in a folder of the daemon's that is never mounted
+    into it; the run keeps the container (no ``--rm``) until the daemon has
+    asked the runtime whether it started, then removes it. The command's exit
+    code and output are the command's to choose, so neither alone ever makes
+    a run "unavailable" (issue #898; the rule after DeepSeek Harness's
+    post-mortem 0004, a conjunction of evidence, never a shared prefix)."""
+
+    def __init__(self, runtime: str, name: str) -> None:
+        self.runtime, self.name = runtime, name
+        self.folder = tempfile.mkdtemp(prefix="fabrique-cid-")
+        self.path = os.path.join(self.folder, "cid")
+
+    def args(self) -> list[str]:
+        return ["--cidfile", self.path]
+
+    def _runtime(self, *args: str) -> subprocess.CompletedProcess | None:
+        try:
+            return subprocess.run([self.runtime, *args], capture_output=True, text=True, timeout=60, check=False)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+    def runtime_failure(self, exit_code: int | None) -> str | None:
+        """Why the runtime, not the command, failed, or ``None`` when nothing
+        the runtime did shows that (then the exit code is the command's):
+        no container was created (no ID in the cidfile), or the runtime says
+        the one it created never started. Asked only after a nonzero exit."""
+        if not exit_code:
+            return None
+        try:
+            with open(self.path, encoding="utf-8") as handle:
+                cid = handle.read().strip()
+        except OSError:
+            cid = ""
+        if not cid:
+            return "no container was created"
+        probe = self._runtime("container", "inspect", "--format", "{{.State.StartedAt}}", cid)
+        if probe is None or probe.returncode != 0:
+            return None  # no evidence either way: the exit code stays the command's
+        started = probe.stdout.strip()
+        if started.startswith(NEVER_STARTED):
+            return "the container was created but never started"
+        return None
+
+    def close(self) -> None:
+        self._runtime("rm", "-f", self.name)
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def unavailable(runtime: str, why: str, stderr: str) -> SandboxUnavailable:
+    """The error for a container run whose command never started."""
+    return SandboxUnavailable(
+        f"{os.path.basename(runtime)} could not start the container ({why}): {stderr.strip()[-500:] or 'no message'}"
+    )
+
+
 def run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full: bool = False) -> dict[str, Any]:
     """Run *command* in *cwd* as the request's sandbox says; the result carries
     ``sandbox`` (what was applied). Host mode is the caller's own runner.
@@ -430,8 +496,8 @@ def run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full:
     (``run_logs.KEY``), which the caller uploads and removes.
 
     Raises ``SandboxUnavailable`` when the container runtime could not start
-    the container: nothing ran, so there is no exit status and no sandbox to
-    report."""
+    the container (``ContainerLaunch``: never a command's own exit code):
+    nothing ran, so there is no exit status and no sandbox to report."""
     box = normalize(request)
     if box["mode"] == "host":
         raise ValueError("host mode is run by the caller")
@@ -439,7 +505,8 @@ def run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full:
     name = f"fabrique-run-{uuid.uuid4().hex[:12]}"
     cache: dict[str, Any] | None = None
     env: dict[str, Any] | None = None
-    stack = None
+    stack = identity = None
+    launch: ContainerLaunch | None = None
     if runtime:
         box, stack = resolve_image(runtime, box, cwd)
         # Run from the image's content ID, observed now (``sandbox_image``).
@@ -451,51 +518,55 @@ def run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full:
             env = sandbox_cache.prepare_env(runtime, box["image"], cwd, box["purpose"], box["scope"], BASE_ENV["PATH"], run_box["image"])
         # The environment's variables last: they win over the cache's for Go.
         extra = [*(cache or {}).get("args", []), *(env or {}).get("args", [])]
-        argv = container_command(runtime, run_box, command, cwd, name, extra)
+        launch = ContainerLaunch(runtime, name)
+        argv = container_command(runtime, run_box, command, cwd, name, [*extra, *launch.args()])
+        argv.remove("--rm")  # Kept until the runtime says whether it started; removed below.
     else:
         argv = bwrap_command(box, command, cwd)
     applied = report(box, runtime)
     if stack is not None:
         applied["stack_image"] = stack
     logger.info("Sandboxed (%s): %s in %s", box["mode"], command, cwd)
-    run = run_bounded(argv, timeout, keep_full=keep_full)
-    spools = {run_logs.KEY: run.pop(run_logs.KEY)} if run_logs.KEY in run else {}
-    if runtime:
-        applied["image_identity"] = sandbox_image.observed_after(runtime, box["image"], identity)
-    if run["timed_out"]:
+    try:
+        run = run_bounded(argv, timeout, keep_full=keep_full)
+        spools = {run_logs.KEY: run.pop(run_logs.KEY)} if run_logs.KEY in run else {}
         if runtime:
-            subprocess.run([runtime, "kill", name], capture_output=True, check=False)
+            applied["image_identity"] = sandbox_image.observed_after(runtime, box["image"], identity)
+        if run["timed_out"]:
+            if runtime:
+                subprocess.run([runtime, "kill", name], capture_output=True, check=False)
+            if cache is not None:
+                applied["cache"] = sandbox_cache.finish(runtime, cache, box["purpose"], False, cwd)
+            if env is not None:
+                applied["environment"] = sandbox_cache.finish_env(runtime, env, box["purpose"], False)
+            return {
+                "success": False,
+                "stdout": run["stdout"],
+                "stderr": run["stderr"],
+                "output_truncated": run["output_truncated"],
+                "timed_out": True,
+                "timeout_seconds": timeout,
+                "error": f"command timed out after {timeout}s",
+                "sandbox": applied,
+                **spools,
+            }
+        why = launch.runtime_failure(run["exit_code"]) if launch is not None else None
+        if why:
+            run_logs.discard(spools)
+            raise unavailable(runtime, why, run["stderr"])
         if cache is not None:
-            applied["cache"] = sandbox_cache.finish(runtime, cache, box["purpose"], False, cwd)
+            applied["cache"] = sandbox_cache.finish(runtime, cache, box["purpose"], run["exit_code"] == 0, cwd)
         if env is not None:
-            applied["environment"] = sandbox_cache.finish_env(runtime, env, box["purpose"], False)
+            applied["environment"] = sandbox_cache.finish_env(runtime, env, box["purpose"], run["exit_code"] == 0)
         return {
-            "success": False,
+            "success": run["exit_code"] == 0,
             "stdout": run["stdout"],
             "stderr": run["stderr"],
             "output_truncated": run["output_truncated"],
-            "timed_out": True,
-            "timeout_seconds": timeout,
-            "error": f"command timed out after {timeout}s",
+            "exit_code": run["exit_code"],
             "sandbox": applied,
             **spools,
         }
-    if runtime and run["exit_code"] == RUNTIME_FAILURE_EXIT:
-        run_logs.discard(spools)
-        raise SandboxUnavailable(
-            f"{os.path.basename(runtime)} could not start the container: "
-            f"{run['stderr'].strip()[-500:] or 'no message'}"
-        )
-    if cache is not None:
-        applied["cache"] = sandbox_cache.finish(runtime, cache, box["purpose"], run["exit_code"] == 0, cwd)
-    if env is not None:
-        applied["environment"] = sandbox_cache.finish_env(runtime, env, box["purpose"], run["exit_code"] == 0)
-    return {
-        "success": run["exit_code"] == 0,
-        "stdout": run["stdout"],
-        "stderr": run["stderr"],
-        "output_truncated": run["output_truncated"],
-        "exit_code": run["exit_code"],
-        "sandbox": applied,
-        **spools,
-    }
+    finally:
+        if launch is not None:
+            launch.close()  # The container goes only once its start was judged.

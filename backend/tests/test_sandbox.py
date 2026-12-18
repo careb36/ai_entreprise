@@ -34,7 +34,11 @@ def fake_runtime(tmp_path, monkeypatch):
     """A ``docker`` on the PATH that records its arguments and runs the
     command it was given on the host, in the mounted folder (no real
     container, the same argument shape). ``image inspect`` answers with
-    ``FAKE_IMAGE_ID`` and a registry digest, unlogged."""
+    ``FAKE_IMAGE_ID`` and a registry digest, unlogged; ``container inspect``
+    and ``rm`` too. A run writes ``--cidfile`` and its container started,
+    unless ``FAKE_DOCKER`` says ``down`` (exit 1 before any container, as
+    Docker's client does with no daemon) or ``unstarted`` (created, never
+    started: exit 125)."""
     log = tmp_path / "docker.log"
     script = tmp_path / "bin" / "docker"
     script.parent.mkdir()
@@ -45,13 +49,22 @@ def fake_runtime(tmp_path, monkeypatch):
         f'"RepoDigests": ["python@sha256:{FAKE_DIGEST}"]}}]\'\n'
         "  exit 0\n"
         "fi\n"
+        'if [ "$1" = "rm" ]; then exit 0; fi\n'
+        'if [ "$1" = "container" ]; then\n'
+        '  if [ "$FAKE_DOCKER" = "unstarted" ]; then echo 0001-01-01T00:00:00Z;'
+        " else echo 2026-12-18T10:00:00Z; fi; exit 0\n"
+        "fi\n"
         f'printf "%s\\n" "$@" > {log}\n'
         'if [ "$1" = "kill" ]; then exit 0; fi\n'
+        'if [ "$FAKE_DOCKER" = "down" ]; then echo "Cannot connect to the Docker daemon" >&2; exit 1; fi\n'
         # The workdir is the -v source; the command is everything after "-c".
-        'src=""; prev=""; for a in "$@"; do\n'
+        'src=""; cid=""; prev=""; for a in "$@"; do\n'
         '  if [ "$prev" = "-v" ]; then src="${a%%:/workspace:rw}"; fi\n'
+        '  if [ "$prev" = "--cidfile" ]; then cid="$a"; fi\n'
         '  prev="$a"\n'
         "done\n"
+        'if [ -n "$cid" ]; then echo fakecontainerid > "$cid"; fi\n'
+        'if [ "$FAKE_DOCKER" = "unstarted" ]; then echo "docker: Error response from daemon: OCI runtime create failed" >&2; exit 125; fi\n'
         'while [ "$1" != "-c" ]; do shift; done; shift\n'
         'cd "$src" && exec /bin/sh -c "$1"\n'
     )
@@ -59,6 +72,7 @@ def fake_runtime(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{script.parent}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.delenv("FABRIQUE_SANDBOX_RUNTIME", raising=False)
     monkeypatch.delenv("FABRIQUE_SANDBOX_REQUIRED", raising=False)
+    monkeypatch.delenv("FAKE_DOCKER", raising=False)
     return log
 
 
@@ -82,7 +96,8 @@ def test_container_mode_runs_isolated_and_reports_what_it_applied(
     assert result["success"] and result["stdout"] == "in the worktree\n"
     args = fake_runtime.read_text().splitlines()
     joined = " ".join(args)
-    assert args[:2] == ["run", "--rm"]
+    # Kept until the daemon asked whether it started (issue #898), then removed.
+    assert args[0] == "run" and "--rm" not in args and "--cidfile" in args
     assert "--network none" in joined and "--cap-drop ALL" in joined
     assert "--security-opt no-new-privileges" in joined
     assert (
@@ -462,18 +477,65 @@ def test_sandboxed_output_is_bounded_and_decoded(fake_runtime, tmp_path, monkeyp
     json.dumps(hung)
 
 
+@pytest.mark.parametrize(
+    ("fake", "why", "message"),
+    [
+        ("down", "no container was created", "Cannot connect"),
+        ("unstarted", "the container was created but never started", "OCI runtime"),
+    ],
+)
 def test_a_container_that_could_not_start_is_unavailable_not_a_test_result(
-    fake_runtime, tmp_path
+    fake_runtime, tmp_path, monkeypatch, fake, why, message
 ):
+    monkeypatch.setenv("FAKE_DOCKER", fake)
     result = shell_exec.execute_shell_command(
-        "echo 'Cannot connect to the Docker daemon' >&2; exit 125",
-        str(tmp_path),
-        {"mode": "container"},
+        "echo ran", str(tmp_path), {"mode": "container"}
     )
     assert "exit_code" not in result and "sandbox" not in result
     assert result["success"] is False
-    assert result["error"].startswith("sandbox unavailable: docker could not start")
-    assert "Cannot connect" in result["error"]
+    assert result["error"].startswith(
+        f"sandbox unavailable: docker could not start the container ({why})"
+    )
+    assert message in result["error"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "exit 125",  # git bisect's skip code, a test's sys.exit(125)
+        # The runtime's own words on stderr are the command's to print too.
+        "echo 'docker: Error response from daemon: x' >&2; exit 125",
+        "echo 'Cannot connect to the Docker daemon' >&2; exit 1",
+    ],
+)
+def test_a_command_that_exits_125_itself_failed_and_cannot_choose_unavailable(
+    fake_runtime, tmp_path, command
+):
+    """Issue #898: the container started, so the code is the command's."""
+    result = shell_exec.execute_shell_command(
+        command, str(tmp_path), {"mode": "container"}
+    )
+    assert "error" not in result or "unavailable" not in result["error"]
+    assert result["success"] is False and result["sandbox"]["mode"] == "container"
+    assert result["exit_code"] == int(command.rsplit(" ", 1)[1])
+
+
+def test_bwrap_reports_a_125_as_the_commands_exit(tmp_path, monkeypatch):
+    """bwrap's own failures exit 1 before the command and it has no 125 of
+    its own: a 125 there was always the command's, and stays so."""
+    fake = tmp_path / "bin" / "bwrap"
+    fake.parent.mkdir()
+    fake.write_text(
+        '#!/bin/sh\nwhile [ "$1" != "-c" ]; do shift; done\nexec /bin/sh -c "$2"\n'
+    )
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.delenv("FABRIQUE_SANDBOX_REQUIRED", raising=False)
+    result = daemon_sandbox.run_sandboxed(
+        "exit 125", str(tmp_path), {"mode": "bwrap"}, 30
+    )
+    assert result["exit_code"] == 125 and result["success"] is False
+    assert result["sandbox"]["mode"] == "bwrap"
 
 
 def test_rootless_podman_keeps_the_persons_uid(monkeypatch):

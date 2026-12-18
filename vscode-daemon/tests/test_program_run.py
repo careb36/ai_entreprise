@@ -48,7 +48,13 @@ def docker(tmp_path, monkeypatch):
             except (OSError, ValueError):
                 pass
             sys.exit(0)
+        if args[0] == "run" and os.environ.get("FAKE_DOCKER") == "down":  # no container created
+            sys.stderr.write("Cannot connect to the Docker daemon"); sys.exit(1)
+        if args[:2] == ["container", "inspect"]:  # every run's container started
+            print("2026-12-18T10:00:00Z"); sys.exit(0)
         if args[0] == "run":
+            if "--cidfile" in args:  # the runtime created the container
+                open(args[args.index("--cidfile") + 1], "w").write("fakecontainerid")
             name = args[args.index("--name") + 1]
             env = dict(os.environ)
             for i, a in enumerate(args):
@@ -67,7 +73,7 @@ def docker(tmp_path, monkeypatch):
     monkeypatch.setenv("FABRIQUE_ARTIFACTS_ROOT", str(tmp_path / "artifacts"))
     monkeypatch.setenv("FABRIQUE_ARTIFACTS_MIN_FREE_MB", "0")
     monkeypatch.setenv("FABRIQUE_SANDBOX_CACHE_STATE", str(tmp_path / "cache-state"))
-    for name in ("FABRIQUE_SANDBOX_RUNTIME", "FABRIQUE_SANDBOX_REQUIRED", *(v[0] for v in program_run.MAXIMA.values())):
+    for name in ("FAKE_DOCKER", "FABRIQUE_SANDBOX_RUNTIME", "FABRIQUE_SANDBOX_REQUIRED", *(v[0] for v in program_run.MAXIMA.values())):
         monkeypatch.delenv(name, raising=False)
     return state
 
@@ -260,3 +266,26 @@ def test_the_daemon_announces_program_runs_on_execute():
 def _with_command(docker, work, text, timeout=30, **over):
     (work / "prog.sh").write_text(text)
     return program_run.run("sh prog.sh", str(work), _request(**over), timeout)
+
+
+# ---------------------------------------------------------------------------
+# Exit 125: the command's own unless the runtime shows otherwise (issue #898)
+# ---------------------------------------------------------------------------
+
+
+def test_a_program_that_exits_125_itself_failed_and_its_container_is_removed(docker, tmp_path):
+    reply = _run(tmp_path, "exit 125")
+    assert reply["success"] is False and reply["exit_code"] == 125
+    run = _runs(docker)[-1]
+    assert "--rm" not in run and "--cidfile" in run
+    calls = _calls(docker)
+    asked = calls.index(["container", "inspect", "--format", "{{.State.StartedAt}}", "fakecontainerid"])
+    assert calls[asked + 1] == ["rm", "-f", _flag(run, "--name")]
+    assert not os.path.exists(_flag(run, "--cidfile"))  # the daemon's folder is gone too
+
+
+def test_a_runtime_that_creates_no_container_is_unavailable(docker, tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_DOCKER", "down")
+    with pytest.raises(sandbox.SandboxUnavailable, match=r"could not start the container \(no container was created\)"):
+        _run(tmp_path, "true")
+
