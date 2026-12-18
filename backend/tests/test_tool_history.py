@@ -38,7 +38,7 @@ def _load_daemon():
 @pytest.fixture(autouse=True)
 def _every_round(monkeypatch):
     """These tests pin what a compaction does; a watermark of 0 compacts every
-    round. When it happens (issue #933) is in ``test_mcp_tools.py``."""
+    round. When it happens (issue #933) is in ``test_tool_observability.py``."""
     monkeypatch.setattr(settings, "TOOL_HISTORY_COMPACT_AT_CHARS", 0)
 
 
