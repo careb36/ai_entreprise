@@ -38,6 +38,14 @@ rows.
   half.
 - An empty answer is a named error, never a success; the reasoning is never
   returned as the answer.
+- How the model stopped is read (issue #895). `stop` and `tool_calls` are a
+  complete answer; `length` is passed on and named by the backend's gate. A
+  content filter or refusal is `content_refused`, and an answer with text that
+  stopped any other way (DeepSeek's `insufficient_system_resource`, `aborted`,
+  an undocumented value) is `answer_cut`. Neither is retried on the same or
+  another provider; both report the tokens billed. An empty answer that is not
+  a refusal stays `empty_content`, retriable. Gemini's safety stops are a
+  refusal.
 - The proxy sends a model only when the provider's live list has it; an
   unknown id is refused (`unknown_model`), never replaced.
 - Every call names its thinking mode; no call is left to the provider's
@@ -84,7 +92,8 @@ there too.
   fallback on 429/5xx within the request's time budget.
 - `providers.py`, `upstream.py`, `gemini.py`: one chat completion per
   provider; `UpstreamError` names the failure (`upstream_timeout`,
-  `empty_content`, `empty_content_reasoning_exhausted`).
+  `empty_content`, `empty_content_reasoning_exhausted`, `content_refused`,
+  `answer_cut`).
 - `thinking.py`: DeepSeek's `thinking` field, dropped for other providers;
   `LLM_THINKING` overrides.
 - `inline_tool_calls.py`: a tool call DeepSeek wrote as text in `content` is
