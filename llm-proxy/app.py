@@ -32,6 +32,7 @@ import embedding
 import provider_keys
 import provider_status
 import providers
+import recording
 import requests  # noqa: F401 - tests replace requests.post through this module
 import routing
 import telemetry
@@ -255,6 +256,8 @@ threading.Thread(target=lambda: (time.sleep(3600), _refresh_nebius_models()), da
 # --- Governance Middleware ---
 app.before_request(enforce_business_unit_quota)
 app.after_request(add_quota_warning_header)
+# Off unless LLM_RECORD_DIR is set: transcripts for tests, never evidence (recording.py).
+recording.install(app, upstream, lambda: [_configured_key(p) for p in provider_status.PROVIDERS])
 
 
 # --- API Endpoints ---

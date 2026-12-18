@@ -130,6 +130,9 @@ there too.
   `fetch_embedding_model.py`: embeddings from a local model pinned by sha256,
   fetched at image build time, never at run time.
 - `telemetry.py`: OpenTelemetry, exported only when configured.
+- `recording.py`: off unless `LLM_RECORD_DIR` is set; appends each chat
+  exchange (bodies only, keys redacted, size bounded) per role for keyless
+  replay in tests (issue #892). A recording is never evidence.
 
 ### Thinking mode
 

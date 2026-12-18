@@ -142,6 +142,57 @@ project's app check, and self-hosting. CI's `e2e.yml` runs it twice, with the
 host sandbox and the container sandbox. The steps and what each asserts are in
 the script.
 
+### Recorded transcripts
+
+The scripted fake answers by prompt header, so it never produces what a real
+DeepSeek answer carries: `reasoning_content` that must go back on the next
+tool round, tool arguments cut at `finish_reason: length`, the empty answer
+after a length cut, tool calls written as text. Record and replay fills that
+gap without a key (issue #892, after DeepSeek Harness's `llm-replay`, MIT):
+
+- **Record.** Start the proxy with `LLM_RECORD_DIR=<dir>`
+  ([`CONFIGURATION.md`](CONFIGURATION.md), proxy only): each chat exchange is
+  one line of `<dir>/<role>.jsonl` with the request, the proxy's response and
+  each provider answer it got (`llm-proxy/recording.py`). Bodies only, keys
+  redacted, size bounded. Read a recording before committing it: prompts are
+  written as they are.
+- **Replay.** `FAKE_LLM_REPLAY=<dir>` makes `scripts/e2e/fake_llm.py` serve
+  the recording instead of its scripted answers (`scripts/e2e/llm_replay.py`):
+  each role gets its recorded answers in call order. A role with no
+  recording, a call past the end, or a request whose shape differs from the
+  recorded one (the tools offered; per message, its role and whether it
+  carries `reasoning_content` or `tool_calls`) is answered 500 and written to
+  the violations log; an answer is never made up. `GET /replay/remaining`
+  lists the calls not made yet. Calls of one role that run concurrently are
+  replayed in recorded order only.
+- **Impossible results are refused.** A recording whose request carries the
+  loop's unknown-tool reply (`mcp_tools.unknown_tool_note`), or whose answer
+  calls a tool the request did not offer, fails to load
+  (`impossible_recording`): the run that produced it misbehaved, and
+  replaying it would lock the regression in as the expected answer (DeepSeek
+  Harness, postmortem 0002). Record it again.
+- **Inject.** A sidecar, `replay.override.json` in the directory or
+  `FAKE_LLM_REPLAY_OVERRIDE`, patches a role's script for what a recording
+  cannot hold: `{"patches": [{"role", "at", "mode": "replace" | "insert",
+  "entry": {"kind": "empty" | "length_cut" | "http_error" | "hang" |
+  "response", ...}}]}`. `insert` puts a failure before a recorded call, for a
+  retry path; `hang` waits (`seconds`) after writing `ready_file`.
+- **The sample.** `scripts/e2e/replay/deepseek_sample/` was recorded through
+  the real proxy with DeepSeek's documented answer shapes as the upstream (no
+  key): a tool round with `reasoning_content`, cut tool arguments, an empty
+  answer after a length cut (with the fallback model's attempt), and an
+  inline tool call. `llm-proxy/tests/test_recording.py` feeds the proxy the
+  recorded upstream answers again and checks it still makes the recorded
+  responses; `backend/tests/test_tool_observability.py` runs the real client
+  and tool loop against the replay over HTTP. When the loop changes what it
+  sends (a tool offered from the first round, `results__read` for one), the
+  replay refuses the new shape: record the sample again rather than loosen
+  the match.
+
+Mock only the model, the network and the clock; assert on what the code
+under test did, never on what the model said it did. A recording is a test
+fixture, never evidence.
+
 ## The bench
 
 `scripts/bench/run.sh` drives the reference specifications in `bench/specs/`
