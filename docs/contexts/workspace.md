@@ -74,6 +74,10 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   observed on its own clock. An unknown state is never shown as stopped.
 - A daemon outside `SUPPORTED_PROTOCOL` is `incompatible`, with a reason naming
   the side to update, never a generic timeout.
+- "Sandbox unavailable" comes from what the container runtime did (no
+  container ID in its `--cidfile`, or a container that never started), never
+  from the command's exit code or output: a command's own exit 125 is a
+  failure (issue #898).
 - `vscode-daemon/sandbox.py`, `sandbox_image.py`, `sandbox_cache.py` and
   `run_logs.py` are protected paths: bench grading imports them
   (`scripts/bench/sandbox_grading.py`, threat model
