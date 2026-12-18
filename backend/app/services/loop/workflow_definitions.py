@@ -41,6 +41,14 @@ kind is a 409 ``binding_kind_mismatch``, and a bound version cannot be
 deactivated (``workflow_bound``) until it is unbound. After-done and sprint-close
 versions are recorded, not run (slice 8).
 
+Since slice 6 (§3.6) an activation records the version it retired
+(``replaced_id``) and the numbers to beat (``workflow_measure.baseline_for``),
+and clears any earlier measurement: a version activated again is measured
+again. ``revert`` is the platform's only change of what is in force
+(``workflow_revert``): the measured version becomes ``reverted`` and the one
+it replaced, which an Owner had activated, is active again, in one
+transaction of conditional updates, audited ``workflow_reverted``.
+
 Taken from Aixle Flow (Apache 2.0), read as data only: versioned
 definitions, a new version instead of an edit, and the digest computed by
 the server and pinned to the version.
@@ -58,11 +66,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
 from services.contracts import workflow_plan, workflow_validation, workflows
-from services.loop import workflow_bindings
+from services.loop import workflow_bindings, workflow_measure
 from services.platform.agent_service import AgentService
 
 DRAFT, ACTIVE, RETIRED, REJECTED = "draft", "active", "retired", "rejected"
-STATUSES = (DRAFT, ACTIVE, RETIRED, REJECTED)
+REVERTED = "reverted"
+STATUSES = (DRAFT, ACTIVE, RETIRED, REJECTED, REVERTED)
+# Who the platform's own changes are recorded as (slice 6).
+PLATFORM = "platform:workflows"
 # The built-ins' names (``contracts/workflows.DEFAULT_NAME`` and the rest).
 RESERVED_PREFIX = "fabrique."
 # The canonical JSON of a definition, at most (20 steps fit many times over).
@@ -90,13 +101,14 @@ def delivery_tests() -> bool:
     return bool(settings.DELIVERY_TESTS_ENABLED)
 
 
-def _audit(session: Session, row: WorkflowDefinition, by: str, action: str, **result):
+def audit(session: Session, row: WorkflowDefinition, by: str, action: str, **result):
     AgentService().audit_interaction(
         session=session,
         company_id=row.company_id,
         interaction_id=f"company:{row.company_id}:workflows",
-        # An API token acts as ``api-token:<id>``; a person as ``human:<email>``.
-        agent_id=by if by.startswith(TOKEN) else f"human:{by}",
+        # An API token acts as ``api-token:<id>``; a person as ``human:<email>``;
+        # the platform as itself.
+        agent_id=by if by.startswith((TOKEN, "platform:")) else f"human:{by}",
         action=action,
         details={"company_id": str(row.company_id), "workflow_id": row.id},
         result={
@@ -234,7 +246,7 @@ def draft(
         raise WorkflowRefused(
             409, "changed_concurrently", "another version was saved at once"
         ) from exc
-    _audit(
+    audit(
         session,
         row,
         by,
@@ -264,7 +276,7 @@ def check(row: WorkflowDefinition) -> dict[str, Any]:
         "computed_sha256": computed,
         "intact": intact,
         "engine": engine,
-        "can_activate": row.status in (DRAFT, RETIRED)
+        "can_activate": row.status in (DRAFT, RETIRED, REVERTED)
         and reading["valid"]
         and intact
         and not engine["refusals"],
@@ -282,7 +294,7 @@ def _engine_reading(row: WorkflowDefinition, reading: dict[str, Any]) -> dict:
     return {"runs": plan["runs"], "applies": True, "refusals": plan["refusals"]}
 
 
-def _same_kind(session: Session, row: WorkflowDefinition) -> WorkflowDefinition | None:
+def same_kind(session: Session, row: WorkflowDefinition) -> WorkflowDefinition | None:
     """Another unbound active work version that applies to the kind *row*
     applies to, when *row* is unbound too: a bound name applies only where
     its bindings say (slice 5)."""
@@ -334,7 +346,8 @@ def activate(
     session: Session, row: WorkflowDefinition, *, by: str, user_id: int | None
 ) -> WorkflowDefinition:
     """Put *row* in force; the active version of its name is retired."""
-    expected = _require(row, DRAFT, RETIRED, action="activated")
+    # A reverted version too: the numbers decided, the Owner may overrule.
+    expected = _require(row, DRAFT, RETIRED, REVERTED, action="activated")
     reading = check(row)
     if not reading["intact"]:
         raise WorkflowRefused(
@@ -367,7 +380,7 @@ def activate(
                 f"{row.name} is bound for {binding.kind or 'any kind'}, and this "
                 f"version applies to {kind or 'any kind'}: unbind it first",
             )
-    if (other := _same_kind(session, row)) is not None:
+    if (other := same_kind(session, row)) is not None:
         raise WorkflowRefused(
             409,
             "kind_taken",
@@ -376,6 +389,7 @@ def activate(
         )
     now = _now()
     replaced = active_of(session, row.company_id, row.name)
+    baseline = workflow_measure.baseline_for(session, row)
     if replaced is not None:
         _move(
             session,
@@ -395,8 +409,13 @@ def activate(
         activated_at=now,
         deactivated_by=None,
         deactivated_at=None,
+        replaced_id=replaced.id if replaced else None,
+        baseline=baseline,
+        measurement=None,
+        result=None,
+        measured_at=None,
     )
-    _audit(
+    audit(
         session,
         row,
         by,
@@ -404,6 +423,7 @@ def activate(
         replaced_version=replaced.version if replaced else None,
         replaced_sha256=replaced.graph_sha256 if replaced else None,
         notes=[n["note"] for n in reading["notes"]],
+        baseline=baseline,
     )
     try:
         session.commit()
@@ -414,6 +434,58 @@ def activate(
         ) from exc
     session.refresh(row)
     return row
+
+
+def revert(
+    session: Session,
+    row: WorkflowDefinition,
+    previous: WorkflowDefinition | None,
+    *,
+    measurement: dict[str, Any],
+    reasons: list[str],
+) -> None:
+    """The platform's revert of the active *row* (slice 6): *row* becomes
+    ``reverted`` and *previous*, the retired version an Owner had activated
+    and *row* replaced, is active again; with no *previous* the built-in
+    applies again. Committed by the caller."""
+    now = _now()
+    _move(
+        session,
+        row,
+        ACTIVE,
+        status=REVERTED,
+        deactivated_by=PLATFORM,
+        deactivated_at=now,
+        measurement={**measurement, "reasons": reasons},
+        result=workflow_measure.REVERTED,
+        measured_at=now,
+    )
+    if previous is not None:
+        _move(
+            session,
+            previous,
+            RETIRED,
+            status=ACTIVE,
+            activated_by=PLATFORM,
+            activated_by_user_id=None,
+            activated_at=now,
+            deactivated_by=None,
+            deactivated_at=None,
+            # Brought back, not chosen again: never measured again.
+            result=previous.result or "restored",
+        )
+    audit(
+        session,
+        row,
+        PLATFORM,
+        "workflow_reverted",
+        reasons=reasons,
+        baseline=row.baseline,
+        measurement=measurement,
+        restored_id=previous.id if previous else None,
+        restored_version=previous.version if previous else None,
+        restored_sha256=previous.graph_sha256 if previous else None,
+    )
 
 
 def deactivate(
@@ -431,7 +503,7 @@ def deactivate(
     _move(
         session, row, ACTIVE, status=RETIRED, deactivated_by=by, deactivated_at=_now()
     )
-    _audit(session, row, by, "workflow_deactivated")
+    audit(session, row, by, "workflow_deactivated")
     session.commit()
     session.refresh(row)
     return row
@@ -443,7 +515,7 @@ def reject(session: Session, row: WorkflowDefinition, *, by: str) -> WorkflowDef
     _move(
         session, row, DRAFT, status=REJECTED, deactivated_by=by, deactivated_at=_now()
     )
-    _audit(session, row, by, "workflow_rejected")
+    audit(session, row, by, "workflow_rejected")
     session.commit()
     session.refresh(row)
     return row
@@ -465,6 +537,11 @@ def serialize(row: WorkflowDefinition, *, full: bool = True) -> dict[str, Any]:
         "activated_at": _iso(row.activated_at),
         "deactivated_by": row.deactivated_by,
         "deactivated_at": _iso(row.deactivated_at),
+        "replaced_id": row.replaced_id,
+        "baseline": row.baseline,
+        "measurement": row.measurement,
+        "result": row.result,
+        "measured_at": _iso(row.measured_at),
     }
     reading = check(row)
     out["valid"], out["can_activate"] = reading["valid"], reading["can_activate"]

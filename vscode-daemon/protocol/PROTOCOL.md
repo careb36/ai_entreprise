@@ -87,7 +87,7 @@ connects), under `abilities` (`vscode-daemon/abilities.py`):
 | --- | --- |
 | `abilities_version` | The announcement's own shape (`abilities.ABILITIES_VERSION`, 1). Adding a subject or a feature keeps it; the backend reads versions up to `daemon_abilities.SUPPORTED_ABILITIES_VERSION` and treats a higher one as no announcement. |
 | `subjects` | Every request subject the daemon serves (kept equal to `daemon.subscriptions` by `test_daemon_protocol.py`). |
-| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15). |
+| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15, §5.16). `lsp` on `workspace.related` (§5.16) is announced only while the daemon's machine configures a usable language server. |
 
 **A claim, never an observation.** The backend (`daemon_liveness`, with
 `daemon_abilities`) keeps the announcement per daemon under
@@ -107,6 +107,7 @@ choose whether to send a request and how to word a reply that lacks a field:
 | `task_branch` on `workspace.git.resolve` (`services/loop/task_branch_resolution`, issue #781) | Not asked: an `update_from` conflict is left to the integration, as before. | Not asked either. |
 | `workspace.git.tag` (`services/release/audit_tag`, issue #830) | Not asked: the sprint's `git_tag` anchor is recorded `failed`, "the workspace daemon does not announce workspace.git.tag". | Asked; nobody answering is recorded the same way, as undelivered. |
 | `workspace.instructions` (`services/loop/worker/project_instructions.py`) | Not asked: the prompts go without the project's instruction files, as before. | Asked; nobody answering (an older daemon) or an error leaves the section out, as before. |
+| `lsp` on `workspace.related` (`services/tools/lsp_navigation`, issue #893) | Not asked: the navigation tools answer from the code graph. | Not asked either. |
 | `full_log` (`services/workspace/run_logs.observe`) | A reply without it is "does not announce full_log on <subject>". | "a daemon from before full logs". With `true`, it says the daemon announced it but sent none. |
 
 What a run did is still read from that run's reply: an announced feature
@@ -213,11 +214,11 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.search` | request | `workspace_read.py` | `workspace_root`, `pattern`, `path`? | `pattern`, `matches`, `files_scanned`, `match_count`, `truncated`, … |
 | `workspace.find` | request | `workspace_read.py` | `workspace_root`, `pattern`, `path`? | `pattern`, `path`, `files`, `match_count`, `truncated` |
 | `workspace.map` | request | `repo_map.py` | `workspace_root`, `max_chars`? | `map`, `fingerprint`, `definitions`, `shown`, `partial`, `cached`, … |
-| `workspace.instructions` | request | `agent_instructions.py` | `workspace_root`, `paths`?, `max_bytes`? (§5.16) | `files` (`path`, `folder`, `sha256`, `bytes`, `text`, `truncated`), `skipped` (`path`, `reason`, `duplicate_of`?), `folders`, `ignored`, `max_bytes`, `bytes` |
+| `workspace.instructions` | request | `agent_instructions.py` | `workspace_root`, `paths`?, `max_bytes`? (§5.17) | `files` (`path`, `folder`, `sha256`, `bytes`, `text`, `truncated`), `skipped` (`path`, `reason`, `duplicate_of`?), `folders`, `ignored`, `max_bytes`, `bytes` |
 | `workspace.edit` | request | `workspace_edit.py`, `workspace_move.py`, `workspace_tree.py` | `workspace_root`, `session`, `op`? (`edit`, `move`, `delete`, §5.1.4; `rename`, `delete_folder`, §5.1.6), `path`, lines or `search` / `replace`, or `to_path` / `to_line`? | `path`, `sha256_before`, `sha256_after`, `bytes`, `lines`, `checked`, the window; a move `moved_lines`, `moved_sha256`, `source`, `target`; a delete `deleted`; a rename `moved_sha256`, `source`, `target`; a folder deletion `deleted`, `existed`, `folders`, `files` |
 | `workspace.edit.finish` | request | `workspace_edit.py` | `workspace_root`, `session` | `session`, `files`, `folders`? (§5.1.6) |
 | `workspace.signatures` | request | `signatures.py` | `workspace_root`, `wanted` (`path`, `names`) | `files` (per file `status`, `sha256`, per name `found` / `unknown` / `missing`) |
-| `workspace.related` | request | `code_graph.py`, `code_lookup.py`, `project_facts.py`, `manifest_deps.py` | `workspace_root`, `seeds`, `hops`?, `max_files`?, `lookup`? (§5.7, §5.10) | `files` (`path`, `sha256`, `hop`, `seed`, `uses`, `used_by`), `partial`, `seeds_matched`, `seeds_unmatched`; with `lookup`, `lookup` (§5.7, §5.10) |
+| `workspace.related` | request | `code_graph.py`, `code_lookup.py`, `project_facts.py`, `manifest_deps.py`, `lsp_lookup.py`, `lsp_server.py`, `lsp_wire.py` | `workspace_root`, `seeds`, `hops`?, `max_files`?, `lookup`? (§5.7, §5.10, §5.16) | `files` (`path`, `sha256`, `hop`, `seed`, `uses`, `used_by`), `partial`, `seeds_matched`, `seeds_unmatched`; with `lookup`, `lookup` (§5.7, §5.10, §5.16) |
 | `workspace.graph` | request | `code_graph.py` | `workspace_root`, `known` (path to sha256), `max_files`? | `files` (`path`, `sha256`, `status`, `defs`, `refs`, `truncated`) for the files whose sha256 the backend does not hold, `unchanged`, `removed`, `more`, `partial` |
 | `workspace.console.prepare` | request | `console_run.py`, `git_overlap.py` | `workspace_root`, `git` (with `update_from`?, §5.13), `private_git`? (§5.1.5) | `ok`, `worktree`, `branch`, `head`, `updated`, `guard`, `private_git`, … |
 | `workspace.console.collect` | request | `console_run.py` | `workspace_root`, `head`, `guard` | `ok`, `files`, `refused`, `restored`, … |
@@ -992,7 +993,67 @@ status. Announced as the feature `test_report` of `workspace.execute`
 (§2.1). Covered by `vscode-daemon/tests/test_junit_report.py` and, with a
 real pytest at both commits, `backend/tests/test_merged_tree_checks.py`.
 
-### 5.16 The project's instruction files (additive, subject `workspace.instructions`)
+### 5.16 A language server's definitions, references and hover (additive, issue #893, feature `lsp`)
+
+`workspace.related` with `lookup.source: "lsp"` asks a language server the
+daemon starts and owns, instead of the code graph, for the agents'
+`workspace__definition` and `workspace__references`
+(`backend/app/services/tools/lsp_navigation.py`). Off unless the person
+running the daemon names a server per language in `FABRIQUE_LSP_SERVERS`
+(`docs/CONFIGURATION.md`); announced as the `lsp` feature of
+`workspace.related` only while one is configured and usable, so the backend
+never asks a daemon without it. A daemon from before it reads the request as
+a §5.7 lookup (the `source` field ignored); the backend asks only one that
+announces `lsp`, and falls back to the graph on any reply whose `lookup` is
+not `source: "lsp"` with `state: "ok"`.
+
+| Request `lookup` | Meaning |
+| --- | --- |
+| `source` | `"lsp"`. |
+| `kind` | `definition`, `references` (the declaration included) or `hover`. |
+| `path` | A project-relative file; absolute, with `..` or a folder is a 400. |
+| `name`? | One identifier: its column on `line`, or, without `line`, the line that defines it in `path`, else the first that names it. |
+| `line`?, `column`? | 1-based; `column` counts UTF-16 code units and needs `line`. `name` or `line` is required. |
+
+The reply's `lookup` has `kind`, `source`, `state`, `reason`, `server` (the
+executable's name), `name`, `path`, `path_found`, `line` and `column` (the
+position asked), `locations` (`path`, `sha256` of the file as the daemon
+read it, `line`, `column`, `end_line`, `end_column`, all 1-based, and
+`snippet`: that line, stripped, at most 200 characters), `dropped`, `more`
+(past `max_files`, default 20, at most 30), `hover` (at most 2,000
+characters, `hover_truncated`; a definition asks for the hover at the same
+position too), and empty `definitions` and `references`.
+
+| `state` | Meaning: the backend answers from the graph unless `ok` |
+| --- | --- |
+| `ok` | The server answered; `locations` (and `hover`) are what it said, filtered. |
+| `not_configured` | No usable server on this machine; `reason` names the setting's problem. |
+| `unsupported_language` | None for this file's extension. |
+| `no_file` | `path` is not a UTF-8 file the daemon reads (at most 2 MiB, not in a skipped or hidden folder). |
+| `no_symbol` | `name` is not in the file (or on `line`). |
+| `unsupported` | The server does not offer that operation or `didOpen`/`didClose`. |
+| `busy`, `timeout`, `unavailable`, `server_error`, `error`, `refused` | Every server the daemon may run is busy; the request ran past its deadline (the server is stopped); it could not start or stopped; it answered an error; its stream broke the protocol; its executable lies inside the project. |
+
+A location is kept only when its `file:` URI, symlinks resolved, is a
+regular file inside the project, in no folder a listing skips or a hidden
+one, and not a file that may hold secrets (`workspace_read.is_sensitive`);
+the others are counted in `dropped`, never shown. A file that may hold
+secrets named as `path` is a 403. The server gets the queried file's text
+from the daemon (`didOpen`, then `didClose`), is asked one question at a
+time, and is used read-only: the client advertises no edit, code action or
+command, and answers `workspace/applyEdit` and every request it does not
+know with an error. The process, its bounds, its environment and its
+optional bubblewrap confinement are in `lsp_server.py` and the threat model
+[`docs/design/lsp-code-lookup-threat-model.md`](../../docs/design/lsp-code-lookup-threat-model.md).
+The design follows DeepSeek Harness's `packages/lsp` (MIT, Copyright (c)
+2026 DeepSeek): framing and answer normalization in `lsp_wire.py` and the
+process's handshake, transient open, cancellation and shutdown in
+`lsp_server.py` are ported from its `lsp-stdio`. Covered by
+`vscode-daemon/tests/test_lsp_lookup.py` (a fake server), the fixture
+`workspace.related/a-language-server-lookup-without-a-server.json` and
+`backend/tests/test_workspace_navigation.py`.
+
+### 5.17 The project's instruction files (additive, subject `workspace.instructions`)
 
 `workspace.instructions` answers the instruction files a project keeps for
 coding agents, which the backend puts in the Developer's, the Architect's
@@ -1056,7 +1117,7 @@ plain JSON:
 Fixtures cover `workspace.status`, `workspace.heartbeat`,
 `workspace.capabilities`, `workspace.generate`, `workspace.execute`,
 `workspace.list`, `workspace.read`, `workspace.search`, `workspace.find`,
-`workspace.map`, `workspace.instructions`, `workspace.related`, `workspace.graph`, `workspace.signatures`,
+`workspace.map`, `workspace.instructions`, `workspace.related` (a language-server lookup without a server too, §5.16), `workspace.graph`, `workspace.signatures`,
 `workspace.hash`, `workspace.sandbox.reset`, `workspace.inspect` and
 `workspace.browse` (`workspace.execute` also with `full_log`, replayed
 against an in-memory object store, and read back and hashed by the backend's

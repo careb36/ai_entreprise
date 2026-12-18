@@ -3160,6 +3160,7 @@
       "model_unknown": "precio desconocido (modelo no registrado)"
     },
     "reportedTokens": "{{tokens}} tokens informados",
+    "cacheHit": "{{ratio}} % de la entrada desde la caché ({{turns}} de {{total}} turnos)",
     "weightTitle": "Peso del prompt por sección"
   },
   "gitSettings": {
@@ -5323,6 +5324,8 @@
       "integration_waiting": "La integración de un sprint espera a una persona",
       "standards_flagged": "Los números señalaron los estándares de la empresa en vigor; una reversión espera a un Owner",
       "standards_proposed": "Un borrador de estándares de la empresa espera a un Owner",
+      "workflow_reverted": "Los números revirtieron una versión de flujo de trabajo a la que reemplazó",
+      "workflow_flagged": "Los números encontraron peor una versión de flujo de trabajo; sigue en vigor hasta que decida un Owner",
       "audit_anchors_uncovered": "Los anclajes de la cadena de auditoría ya no la cubren",
       "password_changed": "Se cambió tu contraseña",
       "other": "Una notificación"
@@ -6225,7 +6228,8 @@
       "draft": "Borrador",
       "active": "Activo",
       "retired": "Retirado",
-      "rejected": "Rechazado"
+      "rejected": "Rechazado",
+      "reverted": "Revertida"
     },
     "lifecycle": {
       "work": "Trabajo de la tarea",
@@ -6285,6 +6289,24 @@
       "bind": "Vincular",
       "unbind": "Desvincular",
       "ownerBinds": "Solo un Owner vincula o desvincula un flujo."
+    },
+    "measure": {
+      "title": "Los números del tablero",
+      "help": "Los calcula la plataforma a partir de las tareas fijadas a esta versión, nunca a partir del informe de un agente. Deciden dos sprints completados tras la activación.",
+      "measuring": "Midiendo: {{sprints}} de {{window}} sprints",
+      "result": {
+        "kept": "Conservada por los números",
+        "reverted": "Revertida por los números",
+        "flagged": "Peor, señalada a los Owners",
+        "unmeasured": "Sin medir",
+        "restored": "Restaurada por una reversión"
+      },
+      "rework": "Retrabajo por tarea",
+      "blocked": "Proporción bloqueada",
+      "firstAttempt": "Proporción al primer intento",
+      "number": "{{label}}: {{baseline}} → {{measured}}",
+      "tasks": "{{baseline}} tareas de referencia, {{measured}} tareas fijadas (cada lado necesita {{min}})",
+      "reasonsLabel": "Por qué"
     }
   },
   "emergency": {

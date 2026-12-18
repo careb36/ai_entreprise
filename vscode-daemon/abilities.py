@@ -116,10 +116,27 @@ FEATURES = {
 }
 
 
+# Definitions, references and hover from a language server the person
+# configured (lsp_lookup.py, §5.16): announced only while one is usable.
+LSP_FEATURE = "lsp"
+
+
+def features() -> Dict[str, Any]:
+    """``FEATURES``, with ``lsp`` on ``workspace.related`` when this machine
+    configured a usable language server (``lsp_server``, §5.16): a setting of
+    the person running the daemon, so it is announced only when it is on."""
+    import lsp_server  # Reads this machine's settings when asked.
+
+    out = {subject: list(names) for subject, names in sorted(FEATURES.items())}
+    if lsp_server.enabled():
+        out["workspace.related"].append(LSP_FEATURE)
+    return out
+
+
 def announcement() -> Dict[str, Any]:
     """The ``abilities`` field of ``workspace.status`` and the heartbeat."""
     return {
         "abilities_version": ABILITIES_VERSION,
         "subjects": list(SUBJECTS),
-        "features": {subject: list(names) for subject, names in sorted(FEATURES.items())},
+        "features": features(),
     }

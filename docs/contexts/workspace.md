@@ -34,6 +34,10 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   `FABRIQUE_SANDBOX_REQUIRED` set, the daemon raises a request to that mode or
   refuses it, never the host.
 - Every command goes through the daemon's command policy (`command_policy.py`).
+- A language server (`lsp_server.py`) runs only when the person's
+  `FABRIQUE_LSP_SERVERS` names an allow-listed one; never from a request, a
+  project file or an agent. It runs on the host (or under bubblewrap with
+  `FABRIQUE_LSP_CONFINE=bwrap`, which `FABRIQUE_SANDBOX_REQUIRED` demands).
 - A delivery never touches the person's checkout when the Git workflow is on:
   it commits on `fabrique/task-<id>` in a worktree. A folder that is not a
   repository is delivered with a snapshot that can be undone.
@@ -232,14 +236,23 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   nothing but what the session created, never following a symlink; a
   delivery's `delete_folder` entry, taken last, removed only while empty and
   made again by an undo; PROTOCOL.md §5.1.6, issue #832), `repo_map.py`,
-  `agent_instructions.py` (`workspace.instructions`, PROTOCOL.md §5.16: the
+  `agent_instructions.py` (`workspace.instructions`, PROTOCOL.md §5.17: the
   project's `AGENTS.md` / `CLAUDE.md` chain and `.local` overlays from the
   root down to the folders a task names, deduplicated per folder, the most
   specific kept first within a byte budget, each with the sha256 of the bytes
   read; never above the root, through a symlink out or into a skipped or
   secret folder; see [loop](loop.md), `worker/project_instructions`),
   `code_graph.py`, `code_lookup.py` (definition and references lookups on
-  `workspace.related`, PROTOCOL.md §5.7), `project_facts.py` and
+  `workspace.related`, PROTOCOL.md §5.7), `lsp_lookup.py`, `lsp_server.py`
+  and `lsp_wire.py` (the same lookups, and hover, from a language server the
+  person configured in `FABRIQUE_LSP_SERVERS`, off by default, announced as
+  the `lsp` feature: an allow-listed executable already installed, started
+  by the daemon without a shell, with a scrubbed environment, bounded in
+  number, time and message size, shut down when idle, read-only (no edit,
+  code action or command), optionally under bubblewrap; locations outside
+  the project dropped; PROTOCOL.md §5.16, issue #893, threat model
+  [`lsp-code-lookup-threat-model.md`](../design/lsp-code-lookup-threat-model.md);
+  ported from DeepSeek Harness's `packages/lsp`, MIT), `project_facts.py` and
   `manifest_deps.py` (the API surface, the configuration variables and the
   manifests' dependencies, read statically for the same subject's
   `api_surface`, `config_vars` and `dependencies` lookups, each announced

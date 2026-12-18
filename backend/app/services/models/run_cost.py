@@ -18,6 +18,14 @@ enters the cents; a turn whose model has no price in the catalogue
 (``model_prices``), or whose input/output split was not recorded, makes the
 cost ``None`` with the reason, never 0.
 
+Prompt cache: a turn whose provider reported how much of its prompt was a
+cache hit (``cache_hit_tokens`` / ``cache_miss_tokens``, ``token_usage``) is
+charged the cache-hit price for the hits, when the price has one
+(``model_prices.cents``); any other turn is charged the full input price, as
+before. ``cache_hit_ratio`` is hits over hits plus misses, summed over the
+turns that reported the split (``cache_reported_turns``), or ``None`` when
+none did: a provider's figure, never an estimate.
+
 Attribution to a run: a task's turns (``interaction_id`` ``task-<id>``) go to
 the first version of its task-worker run ingested at or after the turn, so a
 version carries the turns that led to its delivery; turns after the latest
@@ -93,6 +101,12 @@ def turn_cost(
         turn["reason"] = SPLIT_UNKNOWN
         return turn
     turn["input_tokens"], turn["output_tokens"] = tokens_in, tokens_out
+    hit, miss = (
+        _int(details.get("cache_hit_tokens")),
+        _int(details.get("cache_miss_tokens")),
+    )
+    if hit is not None and miss is not None and hit + miss == tokens_in:
+        turn["cache_hit_tokens"], turn["cache_miss_tokens"] = hit, miss
     provider = str(details.get("provider") or "")
     connection = None
     if provider.startswith("connection:"):
@@ -104,7 +118,9 @@ def turn_cost(
     if calendars is None:
         calendars = model_prices.off_peak_calendars()
     charged, off_peak = model_prices.at_time(price, row.created_at, calendars)
-    turn["cents"] = model_prices.cents(tokens_in, tokens_out, charged)
+    turn["cents"] = model_prices.cents(
+        tokens_in, tokens_out, charged, turn.get("cache_hit_tokens", 0)
+    )
     if off_peak:
         turn["off_peak"] = True
     return turn
@@ -121,6 +137,10 @@ def summarize(turns: Iterable[dict[str, Any]]) -> dict[str, Any]:
         "input_tokens": 0,
         "output_tokens": 0,
         "estimated_tokens": 0,
+        "cache_reported_turns": 0,
+        "cache_hit_tokens": 0,
+        "cache_miss_tokens": 0,
+        "cache_hit_ratio": None,
         "cost_cents": None,
         "off_peak_turns": 0,
         "reason": None,
@@ -144,6 +164,10 @@ def summarize(turns: Iterable[dict[str, Any]]) -> dict[str, Any]:
         out["reported_tokens"] += turn.get("tokens", 0)
         out["input_tokens"] += turn.get("input_tokens", 0)
         out["output_tokens"] += turn.get("output_tokens", 0)
+        if "cache_hit_tokens" in turn:
+            out["cache_reported_turns"] += 1
+            out["cache_hit_tokens"] += turn["cache_hit_tokens"]
+            out["cache_miss_tokens"] += turn["cache_miss_tokens"]
         if "cents" in turn:
             cents += turn["cents"]
             out["off_peak_turns"] += int(bool(turn.get("off_peak")))
@@ -152,6 +176,9 @@ def summarize(turns: Iterable[dict[str, Any]]) -> dict[str, Any]:
         if turn["reason"] != SPLIT_UNKNOWN:
             unpriced.add(str(turn.get("model") or "?"))
     out["models"], out["unpriced_models"] = sorted(models), sorted(unpriced)
+    cached = out["cache_hit_tokens"] + out["cache_miss_tokens"]
+    if cached:
+        out["cache_hit_ratio"] = round(out["cache_hit_tokens"] / cached, 4)
     if not out["turns"]:
         out["reason"] = NO_TURNS
     elif not out["reported_turns"]:

@@ -1,0 +1,47 @@
+{
+  "description": "A language-server lookup (lookup.source lsp, lsp_lookup.py, \u00a75.16) on a daemon whose machine configured no language server: the state says so and the backend answers from the code graph instead.",
+  "subject": "workspace.related",
+  "workspace": {
+    "files": {
+      "src/greeting.py": "def greet(name, punctuation=None):\n    \"\"\"Say hello.\"\"\"\n    return f\"Hello, {name}\"\n",
+      "src/main.py": "from greeting import greet\n\n\ndef main():\n    print(greet(\"World\"))\n"
+    }
+  },
+  "request": {
+    "workspace_root": "$WORKSPACE",
+    "seeds": [],
+    "lookup": {
+      "source": "lsp",
+      "kind": "definition",
+      "name": "greet",
+      "path": "src/main.py",
+      "line": 5
+    },
+    "max_files": 10
+  },
+  "reply": {
+    "files": [],
+    "partial": false,
+    "seeds_matched": [],
+    "seeds_unmatched": [],
+    "lookup": {
+      "kind": "definition",
+      "source": "lsp",
+      "state": "not_configured",
+      "reason": "no language server is configured on this machine",
+      "server": null,
+      "name": "greet",
+      "path": "src/main.py",
+      "path_found": null,
+      "line": 5,
+      "column": null,
+      "locations": [],
+      "dropped": 0,
+      "more": 0,
+      "hover": null,
+      "hover_truncated": false,
+      "definitions": [],
+      "references": []
+    }
+  }
+}

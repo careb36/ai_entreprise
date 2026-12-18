@@ -4,7 +4,7 @@ A project often tells coding agents how to work in it: the tests to run, the
 conventions to keep, what not to touch. The daemon reads the chain of
 ``AGENTS.md``, ``CLAUDE.md`` and their ``.local`` overlays from the project
 root down to the folders the task names (``workspace.instructions``,
-``vscode-daemon/agent_instructions.py``, PROTOCOL.md §5.16): deduplicated,
+``vscode-daemon/agent_instructions.py``, PROTOCOL.md §5.17): deduplicated,
 bounded by ``PROJECT_INSTRUCTIONS_MAX_BYTES``, each file with the sha256 of
 the bytes read. The idea is DeepSeek Harness's
 ``packages/context/agent-instructions`` (MIT; no code taken).
