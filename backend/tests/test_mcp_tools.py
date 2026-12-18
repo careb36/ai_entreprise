@@ -8,7 +8,9 @@ proxy that answers with tool calls and then with content.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -471,3 +473,80 @@ def test_the_worker_records_the_calls_as_evidence_beside_the_claims(
     assert verification.evidence["tool_calls"] == agent["tool_calls"]
     run = sqlite_session.get(AgentRun, recorded[0])
     assert "tool_calls" not in (run.claims or {})
+
+
+class _Sized:
+    """A toolbox whose every call returns 6000 characters, cut to 4000 with a
+    spill handle as ``Toolbox.call`` does."""
+
+    max_rounds, result_max_chars = 15, 4000
+
+    def schemas(self):
+        return [{"type": "function", "function": {"name": "t__get", "parameters": {}}}]
+
+    def call(self, call, round_no):
+        text = f"{call['id']} " + "".join(f"line {n}\n" for n in range(800))[:6000]
+        observation = {"server": "t", "tool": "get", "round": round_no}
+        observation.update(result_sha256=hashlib.sha256(text.encode()).hexdigest())
+        return observation, mcp_tools.result_spill.fit(text, 4000, observation)
+
+
+def _long_loop(watermark, monkeypatch):
+    """15 rounds of two calls each (about 8000 characters a round), the
+    requests serialized as the provider receives their messages."""
+    monkeypatch.setattr(mcp_tools.settings, "TOOL_HISTORY_COMPACT_AT_CHARS", watermark)
+    answers = [
+        _answer_with_calls(
+            *({**_call("t__get", n=f"{r}.{i}"), "id": f"c{r}.{i}"} for i in (1, 2))
+        )
+        for r in range(1, 16)
+    ]
+    model = _Model([*answers, _answer("done")])
+    _result, observations = mcp_tools.chat_with_tools(
+        model, [], "m", "Developer", _Sized()
+    )
+    sent = [
+        "".join(json.dumps(m, sort_keys=True) for m in r["messages"])
+        for r in model.requests
+    ]
+    return model, observations, sent
+
+
+def _cache_share(sent):
+    """Characters each request shares, from its start, with the one before it,
+    over all characters sent: what a prefix cache could have served."""
+    shared = sum(len(os.path.commonprefix([a, b])) for a, b in itertools.pairwise(sent))
+    return shared / sum(len(s) for s in sent)
+
+
+def test_the_history_changes_only_at_a_compaction_so_the_prefix_stays_stable(
+    monkeypatch,
+):
+    """Issue #933: compacting every round rewrote the round that had just aged,
+    so each request from the fifth on broke the provider's prefix cache. At a
+    high watermark the history is only appended to between compactions."""
+    breaks, shares, records = {}, {}, {}
+    for watermark in (0, 96000):
+        model, observations, sent = _long_loop(watermark, monkeypatch)
+        breaks[watermark] = [
+            n for n in range(1, len(sent)) if not sent[n].startswith(sent[n - 1])
+        ]
+        shares[watermark] = _cache_share(sent)
+        records[watermark] = [o["result_sha256"] for o in observations]
+    assert len(breaks[0]) == 12  # Every request from round 5 on, and the final.
+    assert len(breaks[96000]) == 1  # One compaction, before round 13's request.
+    # What a prefix cache could serve, in characters: 18% before, 80% after.
+    assert shares[0] < 0.2 and shares[96000] > 0.75
+    # The evidence is the same either way; a compacted line names its handle.
+    assert records[0] == records[96000] and len(records[0]) == 30
+    tools = [m for m in model.requests[-1]["messages"] if m.get("role") == "tool"]
+    assert tools[0]["content"].startswith(tool_history.PREFIX)
+    assert "results__read handle=r1-" in tools[0]["content"]
+    assert tool_history.ROUND_NOTE not in tools[1]["content"]  # Gone with its round.
+    assert "[Tool round 15 of 15" in tools[-1]["content"]
+    # Below the watermark nothing is touched, the round notes included.
+    history = [{"role": "tool", "content": "x" + mcp_tools.round_note(1, 15)}]
+    assert tool_history.compress(history, [(0, 1, {})], 9, 3, 0, 96000) == 0
+    assert history[0]["content"].endswith(
+        "stop calling tools and give the complete deliverable.]"
+    )

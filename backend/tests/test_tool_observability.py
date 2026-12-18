@@ -8,6 +8,7 @@ on the observation."""
 from __future__ import annotations
 
 import importlib.util
+import itertools
 import json
 import threading
 from http.server import ThreadingHTTPServer
@@ -456,3 +457,24 @@ def test_the_sidecar_injects_a_5xx_before_the_recorded_call_and_a_hang(
     assert fake.REPLAY.remaining() == {"Architect": 2, "Developer": 1, "SecOps": 1}
     with pytest.raises(fake.llm_replay.ReplayError, match="replay_unconsumed"):
         fake.REPLAY.assert_consumed()
+
+
+def test_each_recorded_request_starts_with_the_one_before_it():
+    """Issue #933: in the sample every tool round's request starts with the
+    previous request byte for byte, tools included (one round per role, so
+    no compaction either way): 76% of a later request is the earlier one,
+    which a provider's prefix cache could serve."""
+    shared = total = 0
+    for path in sorted(SAMPLE.glob("*.jsonl")):
+        sent = [
+            json.dumps(json.loads(line)["request"].get("tools"), sort_keys=True)
+            + "".join(
+                json.dumps(m, sort_keys=True)
+                for m in json.loads(line)["request"]["messages"]
+            )
+            for line in path.read_text().splitlines()
+        ]
+        for before, now in itertools.pairwise(sent):
+            assert now.startswith(before), path.name
+            shared, total = shared + len(before), total + len(now)
+    assert total and 0.7 < shared / total < 0.8

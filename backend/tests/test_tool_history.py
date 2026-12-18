@@ -35,6 +35,13 @@ def _load_daemon():
     return module
 
 
+@pytest.fixture(autouse=True)
+def _every_round(monkeypatch):
+    """These tests pin what a compaction does; a watermark of 0 compacts every
+    round. When it happens (issue #933) is in ``test_mcp_tools.py``."""
+    monkeypatch.setattr(settings, "TOOL_HISTORY_COMPACT_AT_CHARS", 0)
+
+
 @pytest.fixture()
 def project(tmp_path):
     root = tmp_path / "proj"
