@@ -3,7 +3,8 @@
  *
  * The cost is shown as currency only when the backend priced every reported
  * turn; otherwise "price unknown" with the reason. Estimated tokens are shown
- * apart and labelled as such: they are never part of the cost.
+ * apart and labelled as such: they are never part of the cost. The prompt
+ * cache's hit ratio is shown only over the turns whose provider reported it.
  */
 import { useTranslation } from 'react-i18next'
 import { Coins } from 'lucide-react'
@@ -39,6 +40,15 @@ export function CostLine({ cost }: { cost: Cost }) {
       {cost.estimated_tokens > 0 && (
         <span className="tabular-nums text-fg-subtle">
           {t('cost.estimatedTokens', { tokens: formatTokens(cost.estimated_tokens) })}
+        </span>
+      )}
+      {typeof cost.cache_hit_ratio === 'number' && (
+        <span className="tabular-nums" data-testid="cost-cache-hit">
+          {t('cost.cacheHit', {
+            ratio: Math.round(cost.cache_hit_ratio * 100),
+            turns: cost.cache_reported_turns ?? 0,
+            total: cost.reported_turns,
+          })}
         </span>
       )}
     </p>

@@ -537,3 +537,50 @@ def test_a_call_without_a_time_or_another_provider_is_charged_in_full():
     price = {"input": 1.0, "output": 1.0, "provider": "alibaba", "model": "qwen"}
     charged, off_peak = model_prices.at_time(price, datetime(2026, 11, 7, 7, 0), {})
     assert charged == price and off_peak is False
+
+
+# --- the prompt cache (#890) --------------------------------------------------
+
+
+def test_usage_fields_keep_the_cache_split_only_when_it_adds_up():
+    def fields(**usage):
+        base = {"prompt_tokens": 10, "completion_tokens": 5}
+        return usage_fields({"usage": {**base, **usage}, "usage_status": "reported"})
+
+    hit = fields(prompt_cache_hit_tokens=6, prompt_cache_miss_tokens=4)
+    assert (hit["cache_hit_tokens"], hit["cache_miss_tokens"]) == (6, 4)
+    openai = fields(prompt_tokens_details={"cached_tokens": 3})
+    assert (openai["cache_hit_tokens"], openai["cache_miss_tokens"]) == (3, 7)
+    for bad, why in (
+        ({"prompt_cache_hit_tokens": 6, "prompt_cache_miss_tokens": 5}, "prompt"),
+        ({"prompt_cache_hit_tokens": -1, "prompt_cache_miss_tokens": 11}, "counts"),
+        ({"prompt_cache_hit_tokens": 6}, "counts"),
+        ({"prompt_tokens_details": {"cached_tokens": 11}}, "prompt"),
+    ):
+        out = fields(**bad)
+        assert "cache_hit_tokens" not in out and out["input_tokens"] == 10
+        assert why in out["cache_split_dropped"], bad
+    assert "cache_split_dropped" not in fields(prompt_tokens_details={})
+
+
+def test_cache_hits_are_charged_the_published_hit_price_and_the_ratio_shown():
+    """DeepSeek's page (read 2026-12-18): hit 0.006 (Flash), 0.044 (Pro), peak."""
+    flash, _ = model_prices.price_for("deepseek-flash", "deepseek")
+    pro, _ = model_prices.price_for("deepseek-v4-pro", "deepseek")
+    assert (flash["cache_hit"], pro["cache_hit"]) == (0.006, 0.044)
+    row = _deepseek_turn(datetime(2026, 11, 2, 7, 0))
+    row.details = {**row.details, "output_tokens": 0}
+    row.details.update(cache_hit_tokens=600_000, cache_miss_tokens=400_000)
+    peak = run_cost.turn_cost(row, {}, {})
+    assert peak["cents"] == pytest.approx((0.4 * 0.30 + 0.6 * 0.006) * 100)
+    row.created_at = datetime(2026, 11, 7, 7, 0)  # a Saturday: half
+    assert run_cost.turn_cost(row, {}, {})["cents"] == pytest.approx(peak["cents"] / 2)
+    # A split that does not add up to the input is not used: the full price.
+    row.details.update(cache_hit_tokens=600_000, cache_miss_tokens=1)
+    whole = run_cost.turn_cost(row, {}, {})
+    assert "cache_hit_tokens" not in whole and whole["cents"] == pytest.approx(15.0)
+    total = run_cost.summarize([peak, whole])
+    assert (total["cache_reported_turns"], total["cache_hit_ratio"]) == (1, 0.6)
+    assert run_cost.summarize([whole])["cache_hit_ratio"] is None
+    # Without a hit price every input token is charged in full.
+    assert model_prices.cents(10, 0, {"input": 1.0, "output": 1.0}, 10) == 10 / 1e4
