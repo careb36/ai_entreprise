@@ -17,12 +17,14 @@ Nothing here builds SQL from the filter. The query is the company's tasks,
 narrowed by bound parameters to the sprints a filter is limited to
 (``task_filters.sprint_ids``); every condition is then evaluated in Python
 against the facts. Only the facts the filter, the order and the grouping need
-are loaded for every task; the rest are loaded for the page returned.
+are loaded for every task; the rest are loaded for the page returned. A filter
+that reads no record fact reads every task's row as plain columns, never as a
+``BacklogItem``: the page budget (300 ms over 5,000 tasks) depends on it.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from models import AgentRun, BacklogItem, Sprint, Verification
@@ -60,22 +62,72 @@ def _chunks(values: list[Any]) -> Iterable[list[Any]]:
         yield values[start : start + _CHUNK]
 
 
+def _company_tasks(statement: Any, company_id: int, sprint_ids: set[int] | None) -> Any:
+    statement = statement.join(
+        Sprint,
+        BacklogItem.sprint_id == Sprint.id,  # type: ignore[arg-type]
+    ).where(Sprint.company_id == company_id)
+    if sprint_ids is not None:
+        statement = statement.where(
+            BacklogItem.sprint_id.in_(sorted(sprint_ids))  # type: ignore[attr-defined]
+        )
+    return statement.order_by(BacklogItem.id)
+
+
 def tasks_of(
     session: Session, company_id: int, sprint_ids: set[int] | None = None
 ) -> list[BacklogItem]:
     """The company's tasks, only those of *sprint_ids* when given, by id."""
-    statement = (
-        select(BacklogItem)
-        .join(Sprint, BacklogItem.sprint_id == Sprint.id)  # type: ignore[arg-type]
-        .where(Sprint.company_id == company_id)
-    )
-    if sprint_ids is not None:
-        if not sprint_ids:
-            return []
-        statement = statement.where(
-            BacklogItem.sprint_id.in_(sorted(sprint_ids))  # type: ignore[attr-defined]
+    if sprint_ids is not None and not sprint_ids:
+        return []
+    statement = _company_tasks(select(BacklogItem), company_id, sprint_ids)
+    return list(session.exec(statement).all())
+
+
+# The columns ``_row_facts`` reads. A filter that reads no record fact loads
+# only these for every task, as plain rows: a whole ``BacklogItem`` costs an
+# identity-map entry, the mutable ``comments`` list and the description, and
+# over 5,000 tasks those took two thirds of the filter's time and fed the
+# garbage collector a full sweep of the process on every call (issue #535).
+_ROW_COLUMNS = (
+    BacklogItem.id,
+    BacklogItem.sprint_id,
+    BacklogItem.title,
+    BacklogItem.status,
+    BacklogItem.priority,
+    BacklogItem.assignee,
+    BacklogItem.kind,
+    BacklogItem.covers,
+    BacklogItem.updated_at,
+)
+
+
+def _task_facts(
+    session: Session, company_id: int, sprint_ids: set[int] | None
+) -> dict[int, dict[str, Any]]:
+    """``_row_facts`` of the tasks ``tasks_of`` names, by id, read from
+    ``_ROW_COLUMNS`` only. Each row is dropped once read, so none of them
+    lives long enough for the garbage collector to sweep it."""
+    if sprint_ids is not None and not sprint_ids:
+        return {}
+    statement = _company_tasks(select(*_ROW_COLUMNS), company_id, sprint_ids)
+    rows = session.exec(statement)
+    return {row.id: _row_facts(row) for row in rows}
+
+
+def _whole(session: Session, task_ids: list[int]) -> list[BacklogItem]:
+    """The tasks *task_ids* as ``BacklogItem`` objects, read in chunks, for the
+    facts ``_ROW_COLUMNS`` do not carry (``comments``)."""
+    items: list[BacklogItem] = []
+    for chunk in _chunks(task_ids):
+        items.extend(
+            session.exec(
+                select(BacklogItem)
+                .where(BacklogItem.id.in_(chunk))  # type: ignore[union-attr]
+                .order_by(BacklogItem.id)
+            ).all()
         )
-    return list(session.exec(statement.order_by(BacklogItem.id)).all())  # type: ignore[arg-type]
+    return items
 
 
 def board_status(status: str | None) -> str:
@@ -83,8 +135,11 @@ def board_status(status: str | None) -> str:
     return status if status in task_filters.STATUSES else "todo"
 
 
-def _row_facts(item: BacklogItem) -> dict[str, Any]:
+def _row_facts(item: Any) -> dict[str, Any]:
+    """The facts of a task's own row: a ``BacklogItem`` or a ``_ROW_COLUMNS`` row."""
     covers = item.covers if isinstance(item.covers, list) else []
+    if isinstance(item, BacklogItem) or not all(type(c) is str for c in covers):
+        covers = [str(c) for c in covers]  # a copy: never the ORM object's own
     return {
         "id": item.id,
         "sprint_id": item.sprint_id,
@@ -94,7 +149,7 @@ def _row_facts(item: BacklogItem) -> dict[str, Any]:
         "assignee": item.assignee,
         "assignee_role": roles.canonical(item.assignee) or None,
         "kind": item.kind,
-        "covers": [str(c) for c in covers],
+        "covers": covers,
         "updated_at": item.updated_at.isoformat() if item.updated_at else None,
     }
 
@@ -109,11 +164,15 @@ def _add_record_facts(
         facts[item.id]["waits_for_person"] = record.waits_for_a_person(item.status)
 
 
-def latest_runs(
-    session: Session, company_id: int, task_ids: list[int]
-) -> dict[int, dict[str, Any]]:
-    """Per task: its latest run's producer and its latest verification's verdict
-    and risk tier, or ``None`` for each when there is none."""
+def _latest(
+    session: Session,
+    company_id: int,
+    task_ids: list[int],
+    read: Callable[[Any], Any] = lambda checks: checks,
+) -> tuple[dict[int, tuple[int, int, str]], dict[int, tuple[int, str, Any]]]:
+    """Per task, its latest run ``(id, version, producer)``; per such run, its
+    latest verification ``(id, verdict, read(checks))``, *read* keeping only
+    what the caller needs of the checks. Read in chunks of ids."""
     refs = {f"task-{task_id}": task_id for task_id in task_ids}
     runs: dict[int, tuple[int, int, str]] = {}
     for chunk in _chunks(list(refs)):
@@ -143,7 +202,16 @@ def latest_runs(
         ).all()
         for verification_id, run_id, verdict, checks in rows:
             if run_id not in verified or verification_id > verified[run_id][0]:
-                verified[run_id] = (verification_id, verdict, checks)
+                verified[run_id] = (verification_id, verdict, read(checks))
+    return runs, verified
+
+
+def latest_runs(
+    session: Session, company_id: int, task_ids: list[int]
+) -> dict[int, dict[str, Any]]:
+    """Per task: its latest run's producer and its latest verification's verdict
+    and risk tier, or ``None`` for each when there is none."""
+    runs, verified = _latest(session, company_id, task_ids)
     out: dict[int, dict[str, Any]] = {}
     for task_id in task_ids:
         run = runs.get(task_id)
@@ -271,26 +339,38 @@ def board_observations(
 def _add_run_facts(
     session: Session,
     company_id: int,
-    items: list[BacklogItem],
+    task_ids: list[int],
     facts: dict[int, dict[str, Any]],
 ) -> None:
-    for task_id, run_facts in latest_runs(
-        session, company_id, [item.id for item in items]
-    ).items():
-        facts[task_id].update({key: run_facts[key] for key in _RUN_FIELDS})
+    """The ``_RUN_FIELDS`` of *task_ids*, the values ``latest_runs`` gives,
+    written into each task's facts without building the other run facts (three
+    lists per task) or keeping the checks once their tier is read."""
+    runs, verified = _latest(session, company_id, task_ids, _tier)
+    for task_id in task_ids:
+        task = facts[task_id]
+        run = runs.get(task_id)
+        seen = verified.get(run[0]) if run is not None else None
+        task["producer"] = run[2] if run is not None else None
+        task["verdict"] = seen[1] if seen is not None else None
+        task["risk_tier"] = seen[2] if seen is not None else None
 
 
 def _load(
     session: Session,
     company_id: int,
-    items: list[BacklogItem],
+    task_ids: list[int],
     facts: dict[int, dict[str, Any]],
     needed: set[str],
+    items: list[BacklogItem] | None = None,
 ) -> None:
+    """The facts *needed* of *task_ids*; the record facts from *items*, the
+    tasks themselves, when they are loaded already."""
     if needed & _RECORD_FIELDS:
+        if items is None:
+            items = _whole(session, task_ids)
         _add_record_facts(session, items, facts)
     if needed & _RUN_FIELDS:
-        _add_run_facts(session, company_id, items, facts)
+        _add_run_facts(session, company_id, task_ids, facts)
 
 
 def _sort_key(field: str):
@@ -363,30 +443,29 @@ def query(
     (``text_matches``), so a search sees every task, not the first page.
     """
     limit = max(0, min(limit, MAX_LIMIT))
-    items = tasks_of(session, company_id, task_filters.sprint_ids(tree))
-    facts = {item.id: _row_facts(item) for item in items}
+    sprint_ids = task_filters.sprint_ids(tree)
     needed = task_filters.fields_of(tree)
     for extra in (order_by.lstrip("-") if order_by else None, group_by):
         if extra:
             needed.add(extra)
-    _load(session, company_id, items, facts, needed)
+    # Whole tasks only when every task's record is read; else plain rows.
+    items: list[BacklogItem] | None = None
+    if needed & _RECORD_FIELDS:
+        items = tasks_of(session, company_id, sprint_ids)
+        facts = {item.id: _row_facts(item) for item in items}
+    else:
+        facts = _task_facts(session, company_id, sprint_ids)
+    _load(session, company_id, list(facts), facts, needed, items)
     passing = [
-        facts[i.id]
-        for i in items
-        if text_matches(facts[i.id], text) and task_filters.matches(tree, facts[i.id])
+        row
+        for row in facts.values()
+        if text_matches(row, text) and task_filters.matches(tree, row)
     ]
     ordered = _order(passing, order_by)
     page = ordered[offset : offset + limit]
     missing = (_RECORD_FIELDS | _RUN_FIELDS) - needed
     if page and missing:
-        page_ids = {row["id"] for row in page}
-        _load(
-            session,
-            company_id,
-            [i for i in items if i.id in page_ids],
-            facts,
-            missing,
-        )
+        _load(session, company_id, sorted(row["id"] for row in page), facts, missing)
     result: dict[str, Any] = {"tasks": page, "count": len(passing)}
     if group_by:
         groups: dict[str, int] = {}
