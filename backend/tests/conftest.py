@@ -232,13 +232,13 @@ PROCESS_STATE = {
     "services.loop.in_flight._runs": "agent runs in flight, by registration id",
     "services.management.manager_observe._last_credit_probe": "by company id",
     "services.management.manager_observe._bridge": "a test's NATS, loop, requester",
-    # A background integration that an earlier test's event loop dropped
-    # mid-attempt never released its lock, so a later test's sprint 1 found
-    # it held and was never integrated.
+    # A background integration an earlier test's loop dropped mid-attempt kept
+    # its lock, so a later test's sprint 1 found it held and was never integrated.
     "services.platform.locks._local_held": "by sprint or task id",
     "services.platform.login_throttle._records": "sign-in failures by account",
     "services.platform.oidc._discovery_cache": "by issuer, reused by each fake IdP",
     "services.platform.oidc._jwks_cache": "by JWKS URL, holding another test's keys",
+    "services.platform.company_limits_setting._reported": "logged once, by company id",
     "services.models.routing_policy._warned": "warned once: a later test sees none",
     "services.release.integration._LOCKS": "by sprint id",
     "services.release.integration_jobs._RUNNING": "integrations, each of a sprint id",
