@@ -13,7 +13,9 @@ whether it existed and, if so, its bytes (a blob) and their sha256; after
 writing, the sha256 of the bytes read back. The manifest and the blobs form
 one tree, pointed at by ``refs/fabrique/snapshots/<id>`` in a bare store per
 project under ``FABRIQUE_SNAPSHOT_STATE`` (default
-``~/.fabrique-daemon/snapshots``), named by the sha256 of the project's path.
+``~/.fabrique-daemon/snapshots``), named by the sha256 of the project's path. The state folder is private to
+the person (``0700``, ``atomic_write.private_dir``), and tightened when an
+older daemon left it open.
 
 Undo is all or nothing: every file must still lead to where it was written
 (inside the project, no VCS metadata, no symlink along the way) and hold the
@@ -61,6 +63,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+import atomic_write
 import project_lock
 import workspace_edit
 import workspace_read
@@ -112,7 +115,8 @@ def _git(store: Path, args: List[str], data: Optional[bytes] = None, check: bool
 def _open_store(root: Path) -> Path:
     store = store_for(root)
     if not (store / "HEAD").is_file():
-        store.mkdir(parents=True, exist_ok=True)
+        atomic_write.private_dir(state_dir())  # The bytes of the person's files: 0700.
+        store.mkdir(parents=True, exist_ok=True, mode=0o700)
         _git(store, ["init", "--bare", "--quiet", str(store)])
         # The blobs are referenced from a tree; never collect them on our own.
         _git(store, ["config", "gc.auto", "0"])

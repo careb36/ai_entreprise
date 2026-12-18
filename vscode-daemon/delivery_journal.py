@@ -10,7 +10,9 @@ instead of touching the files again.
 
 The journal lives in ``FABRIQUE_DAEMON_STATE`` (default
 ``~/.fabrique-daemon/deliveries``), one small JSON file per job, removed once
-the job is acknowledged. A job without an id is simply run.
+the job is acknowledged, written in one step as a ``0600`` file in a ``0700``
+folder (``atomic_write``: a response names the person's files). A job without
+an id is simply run.
 """
 
 from __future__ import annotations
@@ -22,6 +24,8 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+import atomic_write
 
 logger = logging.getLogger("fabrique-daemon")
 
@@ -49,10 +53,7 @@ def once(job_id: Any, deliver: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         logger.warning("Delivery journal entry unreadable (%s); delivering again", exc)
     response = deliver()
     try:
-        entry.parent.mkdir(parents=True, exist_ok=True)
-        tmp = entry.with_suffix(".tmp")
-        tmp.write_text(json.dumps(response), encoding="utf-8")
-        tmp.replace(entry)
+        atomic_write.write_private(entry, json.dumps(response).encode("utf-8"))
     except OSError as exc:
         logger.warning("Delivery journal not written (%s); a redelivery would apply again", exc)
     return response
