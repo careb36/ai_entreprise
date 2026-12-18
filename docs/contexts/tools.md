@@ -8,7 +8,7 @@ code and the research tools. Read this before changing
 - **Folder:** `backend/app/services/tools/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [evidence](evidence.md), [workspace](workspace.md).
 - **Interface:** `board_tools`, `code_graph`, `code_level`, `developer_tools`, `edit_lint`, `mcp_tools`, `registry_lookup`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `workspace_edits`.
-- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_instructions`, `mcp_outcome`, `mcp_policy`, `mcp_sessions`, `mcp_tools`, `parallel_calls`, `program_runs`, `registry_lookup`, `repeat_guard`, `repo_map`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `result_spill`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `tool_names`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
+- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_instructions`, `mcp_outcome`, `mcp_policy`, `mcp_sessions`, `mcp_tools`, `parallel_calls`, `program_runs`, `registry_lookup`, `repeat_guard`, `repo_map`, `research_charset`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `result_spill`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `tool_names`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
 - **HTTP adapters:** `mcp_client` (the MCP transports), `research_http` (`default_http`, raising `ResearchFetchError`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -175,6 +175,15 @@ call written as text; the tool budget had run out" if it happens again.
   architecture; `sources.check_sources` is the Verifier's `sources` check.
 - `research_registries.py`: PyPI, npm, crates.io, the Go proxy, OSV.
 - `research_schemas.py`: the tool schemas. `research_http.py`: the fetch.
+- `research_charset.py`: the encoding of a fetched page (issue #929): a byte
+  order mark, then the `Content-Type` charset (RFC 9110), then an HTML
+  `<meta>` in the first 1024 bytes, else UTF-8; labels resolved by the WHATWG
+  Encoding Standard's table onto Python's codecs, decoded strictly. An unknown
+  charset or bytes that do not decode under it fail the fetch by name
+  (`CharsetError`, the observation's `charset_refused`) rather than reach the
+  model as substituted characters; the text is context, never evidence. A
+  malformed list naming UTF-8 (`utf-8,gbk`) is read as strict UTF-8, after
+  DeepSeek Harness (MIT). The observation records `charset` and `charset_from`.
 
 ### The record tools (family E)
 
