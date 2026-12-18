@@ -13,11 +13,14 @@ arguments, whether it erred, how long it took, the sha256 of what came back
 — and the Verifier shows them (``tools_used``); a tool without a read-only
 annotation raises the delivery's risk tier. What the model says it learned
 from a tool stays a claim. Tool results are masked for the server's own
-secrets and cut at ``result_max_chars`` before the model sees them. A failed
-call's observation keeps the start of the error text it got (``error``,
-secret-looking lines redacted), and the answer carries ``tool_loop``: the
-rounds used, the limit, whether it was reached, and ``not_a_deliverable``
-when the final answer is only a tool call typed out as text.
+secrets and fitted to ``result_max_chars`` before the model sees them: head
+and tail, the whole text kept for ``results__read`` (``result_spill``). A
+failed call's observation keeps the start of the error text it got
+(``error``, secret-looking lines redacted), and the answer carries
+``tool_loop``: the rounds used, the limit, whether it was reached,
+``not_a_deliverable`` when the final answer is only a tool call typed out as
+text, and ``repeat_chain`` when a call was repeated with the same arguments
+(``repeat_guard``, a reminder appended to that call's result).
 
 A server the operator does not allow (``mcp_config.start_refusal``: a stdio
 command off ``MCP_STDIO_ALLOWED_COMMANDS``, a URL that is not public https)
@@ -46,7 +49,13 @@ from services.contracts.tool_calls import (
     written_as_text,
 )
 from services.evidence.context_read import redact_secrets
-from services.tools import mcp_client, mcp_config, tool_history
+from services.tools import (
+    mcp_client,
+    mcp_config,
+    repeat_guard,
+    result_spill,
+    tool_history,
+)
 
 logger = logging.getLogger("fabrique-task-worker")
 
@@ -95,18 +104,25 @@ def error_excerpt(text: str) -> str:
 
 
 def loop_record(
-    result: dict[str, Any], used: int, rounds: int, exhausted: bool
+    result: dict[str, Any],
+    used: int,
+    rounds: int,
+    exhausted: bool,
+    repeat_chain: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """*result* with ``tool_loop``: the rounds the loop ran with tool calls,
     its limit and whether the limit was reached (the backend's own count),
     and ``not_a_deliverable`` when the final answer is only a tool call typed
     out as text (``tool_calls.written_as_text``), which the worker treats as
-    an empty answer (``loop.answers.llm_failure``)."""
+    an empty answer (``loop.answers.llm_failure``); ``repeat_chain`` when
+    the guard counted a repeated call (``repeat_guard.RepeatGuard.record``)."""
     record: dict[str, Any] = {
         "rounds_used": used,
         "rounds_max": rounds,
         "rounds_exhausted": exhausted,
     }
+    if repeat_chain:
+        record["repeat_chain"] = repeat_chain
     try:
         content = result["choices"][0]["message"].get("content")
     except (KeyError, IndexError, TypeError, AttributeError):
@@ -360,10 +376,7 @@ class Toolbox:
             full_name, arguments, round_no, result["is_error"], elapsed_ms, text
         )
         observation["read_only"] = bool(tool.get("read_only"))
-        if len(text) > self.result_max_chars:
-            observation["truncated"] = True
-            text = text[: self.result_max_chars] + "\n[result cut here]"
-        return observation, text
+        return observation, result_spill.fit(text, self.result_max_chars, observation)
 
     def _observation(
         self,
@@ -404,6 +417,15 @@ def tool_calls_of(result: dict[str, Any]) -> list[dict[str, Any]]:
     return [c for c in calls if isinstance(c, dict)]
 
 
+def _result_budget(toolbox: Any) -> int:
+    """The result budget a ``results__read`` reply stays within: the box's
+    (a combined box's workspace's, set per model by ``apply_limits``)."""
+    for box in (toolbox, getattr(toolbox, "workspace", None)):
+        if isinstance(getattr(box, "result_max_chars", None), int):
+            return box.result_max_chars
+    return settings.MCP_RESULT_MAX_CHARS
+
+
 def chat_with_tools(
     client: Any,
     messages: list[dict[str, Any]],
@@ -428,17 +450,49 @@ def chat_with_tools(
     billing = {"bu_id": bu_id} if bu_id else {}
     if not schemas:
         return client.chat(messages=messages, model=model, role=role, **billing), []
+    if result_spill.enabled():  # Offered from the first round: a stable prefix.
+        schemas = [*schemas, result_spill.READ_SCHEMA]
     rounds = (
         max_rounds
         or getattr(toolbox, "max_rounds", None)
         or settings.MCP_MAX_TOOL_ROUNDS
     )
+    with result_spill.run_scope():
+        return _rounds(
+            client,
+            messages,
+            model,
+            role,
+            toolbox,
+            schemas,
+            rounds,
+            on_round,
+            billing,
+            exhausted_note,
+        )
+
+
+def _rounds(
+    client: Any,
+    messages: list[dict[str, Any]],
+    model: str,
+    role: str,
+    toolbox: Any,
+    schemas: list[dict[str, Any]],
+    rounds: int,
+    on_round: Callable[[dict[str, Any], list[dict[str, Any]]], None] | None,
+    billing: dict[str, Any],
+    exhausted_note: str,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The rounds of ``chat_with_tools``, inside its ``result_spill.run_scope``."""
     observations: list[dict[str, Any]] = []
     history = list(messages)
     # (index in history, round, observation) of each tool result, so the old
     # ones go to the model as one line (``services/tool_history.py``).
     results: list[tuple[int, int, dict[str, Any]]] = []
     keep, budget = settings.TOOL_HISTORY_KEEP_ROUNDS, settings.TOOL_HISTORY_MAX_CHARS
+    read_max = _result_budget(toolbox)
+    guard = repeat_guard.RepeatGuard()
     for round_no in range(1, rounds + 1):
         tool_history.compress(history, results, round_no, keep, budget)
         result = client.chat(
@@ -446,14 +500,26 @@ def chat_with_tools(
         )
         calls = tool_calls_of(result)
         if not calls or result.get("error"):
-            return loop_record(result, round_no - 1, rounds, False), observations
+            return loop_record(
+                result, round_no - 1, rounds, False, guard.record()
+            ), observations
         if on_round is not None:
             on_round(result, calls)
         history.append(result["choices"][0]["message"])
         for index, call in enumerate(calls, 1):
-            observation, text = toolbox.call(call, round_no)
+            if result_spill.is_read(call):
+                observation, text = result_spill.read_call(call, round_no, read_max)
+            else:
+                observation, text = toolbox.call(call, round_no)
             if observation.get("is_error") and "error" not in observation:
                 observation["error"] = error_excerpt(text)
+            count, reminder = guard.observe(
+                call, bool(observation.get("is_error")), round_no
+            )
+            if count >= 2:
+                observation["repeat_count"] = count
+            if reminder:  # On this, the newest message; older ones stay as sent.
+                text = f"{text}\n\n[{reminder}]"
             observations.append(observation)
             results.append((len(history), round_no, observation))
             if index == len(calls):  # Appended once, never changed after.
@@ -468,4 +534,4 @@ def chat_with_tools(
     tool_history.compress(history, results, rounds + 1, keep, budget)
     history.append({"role": "user", "content": exhausted_note})
     final = client.chat(messages=history, model=model, role=role, **billing)
-    return loop_record(final, rounds, rounds, True), observations
+    return loop_record(final, rounds, rounds, True, guard.record()), observations

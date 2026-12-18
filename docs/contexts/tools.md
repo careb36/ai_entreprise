@@ -8,7 +8,7 @@ code and the research tools. Read this before changing
 - **Folder:** `backend/app/services/tools/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [evidence](evidence.md), [workspace](workspace.md).
 - **Interface:** `board_tools`, `code_graph`, `code_level`, `developer_tools`, `edit_lint`, `mcp_tools`, `registry_lookup`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `workspace_edits`.
-- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `mcp_client`, `mcp_config`, `mcp_policy`, `mcp_tools`, `program_runs`, `registry_lookup`, `repo_map`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
+- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `mcp_client`, `mcp_config`, `mcp_policy`, `mcp_tools`, `program_runs`, `registry_lookup`, `repeat_guard`, `repo_map`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `result_spill`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
 - **HTTP adapters:** `mcp_client` (the MCP transports), `research_http` (`default_http`, raising `ResearchFetchError`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -63,7 +63,8 @@ call written as text; the tool budget had run out" if it happens again.
   every start and again on connect. Every stdio start is audited before it
   happens, and a start that cannot be audited does not happen.
 - MCP secrets are Fernet-encrypted; the API returns only their names. Results
-  are masked for the server's secrets and cut.
+  are masked for the server's secrets and fitted to the result budget
+  (`result_spill`).
 - The workspace tools never reach outside the project, into VCS metadata, a
   file that may hold secrets or a symlink that leads out. Secret-looking lines
   are redacted before the model sees them (`context_read.redact_secrets`).
@@ -84,6 +85,40 @@ call written as text; the tool budget had run out" if it happens again.
   `check_script`; the retrospective counts both as tool demand.
 
 ## Components
+
+### Long results and repeated calls (issue #897)
+
+- `result_spill.py`: a result over the box's `result_max_chars`, in every
+  toolbox (workspace, MCP, research, board), is shown as its head, `[...]`,
+  its tail and a notice naming a handle, all within the budget (`fit`). The
+  whole text, as the model would have seen it (an MCP server's secrets
+  masked, a read redacted), is kept in the backend's memory for the turn's
+  tool loop (`run_scope`, opened by `chat_with_tools`), keyed by the run, the
+  call's sequence and the sha256; never on the user's disk or through the
+  daemon. `results__read` (handle, offset, length; offered by
+  `chat_with_tools` from the first round, read-only) gives any part of it
+  back, at most the result budget per call, only within the same loop. The
+  observation of the cut call carries `spill` (handle, sha256, characters
+  kept and shown); a `results__read` carries `spill_read`. The store holds at
+  most `TOOL_RESULT_SPILL_MAX_CHARS` characters (oldest dropped first; `0`:
+  off), nothing older than an hour, and drops a loop's texts when it ends.
+  When the text cannot be kept the cut is head-only as before; the
+  observation's `result_sha256` is always the whole text's. An old result
+  summarized by `tool_history` names its handle. `results` is a reserved
+  server name. The head-and-tail fitting is ported from DeepSeek Harness's
+  spill policy (MIT).
+- `repeat_guard.py`: inside one `chat_with_tools` loop, the run of calls in a
+  row with the same tool name and the same arguments (deep key sort). At each
+  count of `TOOL_REPEAT_THRESHOLDS` (3, 5, 8) a reminder is appended to that
+  call's result, the newest message (older ones are never edited, so the
+  prefix a provider caches stays): a short one first, then one naming the
+  tool, the count and the arguments (500 characters at most). Advisory: no
+  call is refused or changed. A successful call to a polling tool
+  (`*__wait*`, `*__poll*`) ends the run. The observation of a repeated call
+  carries `repeat_count`; `tool_loop.repeat_chain` (the longest run and each
+  reminder, with the arguments' sha256) goes on the run's evidence
+  (`workspace_edits.observe_tools`), the backend's own count. Ported from
+  DeepSeek Harness's `repeat-tool-reminder` (MIT).
 
 ### MCP tools
 
@@ -438,7 +473,7 @@ call written as text; the tool budget had run out" if it happens again.
 
 ## See also
 
-- Settings (`MCP_*`, `DEVELOPER_TOOLS_ENABLED`, `REPO_MAP_MAX_CHARS`, `CODE_GRAPH_*`, `EDIT_LINT_*`, `TOOL_HISTORY_KEEP_ROUNDS`, `TOOL_HISTORY_MAX_CHARS`, `RESEARCH_*`, `GROUNDING_*`): [configuration](../CONFIGURATION.md).
+- Settings (`MCP_*`, `DEVELOPER_TOOLS_ENABLED`, `REPO_MAP_MAX_CHARS`, `CODE_GRAPH_*`, `EDIT_LINT_*`, `TOOL_HISTORY_KEEP_ROUNDS`, `TOOL_HISTORY_MAX_CHARS`, `TOOL_RESULT_SPILL_MAX_CHARS`, `TOOL_REPEAT_THRESHOLDS`, `RESEARCH_*`, `GROUNDING_*`): [configuration](../CONFIGURATION.md).
 - The daemon side (`vscode-daemon/workspace_read.py`, `workspace_edit.py`, `repo_map.py`, `code_graph.py`, `signatures.py`): [workspace](workspace.md).
 - The evidence side (`context_read`, `grounding`, `sources`, `risk`): [evidence](evidence.md).
 - How the context was moved into its folder: [the migration record](../architecture/MIGRATION.md#step-7-tools).

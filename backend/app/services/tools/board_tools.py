@@ -38,7 +38,7 @@ from typing import Any
 from config import settings
 
 from services.evidence.context_read import redact_secrets
-from services.tools import developer_tools, mcp_tools
+from services.tools import developer_tools, mcp_tools, result_spill
 
 SERVER = "board"
 TASK = "task"
@@ -211,10 +211,7 @@ class BoardToolbox:
         observation["duration_ms"] = int((time.monotonic() - started) * 1000)
         text = redact_secrets("board record", text)
         observation.update(result_sha256=_sha256(text), result_chars=len(text))
-        if len(text) > self.result_max_chars:
-            observation["truncated"] = True
-            text = text[: self.result_max_chars] + "\n[result cut here]"
-        return observation, text
+        return observation, result_spill.fit(text, self.result_max_chars, observation)
 
     def _run(
         self, tool: str, arguments: dict[str, Any], observation: dict[str, Any]

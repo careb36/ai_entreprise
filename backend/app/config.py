@@ -4,11 +4,6 @@ Application settings for Fabrique Enterprise Backend.
 All values can be overridden by environment variables or a local ``.env`` file.
 pydantic-settings automatically reads env vars that match the field names
 (case-sensitive by default, see the inner ``Config`` class).
-
-Usage::
-
-    from config import settings
-    db_url = settings.POSTGRES_HOST
 """
 
 from typing import Any
@@ -304,6 +299,11 @@ class Settings(BaseSettings):
     # latest view stays whole while all results fit MAX_CHARS (0: no bound).
     TOOL_HISTORY_KEEP_ROUNDS: int = 3
     TOOL_HISTORY_MAX_CHARS: int = 120000
+    # A result over its budget (``tools/result_spill.py``): the whole text kept for
+    # ``results__read``, at most this many characters in all (0: off); and the
+    # counts of one call repeated at which the loop reminds the model (empty: off).
+    TOOL_RESULT_SPILL_MAX_CHARS: int = 8000000
+    TOOL_REPEAT_THRESHOLDS: str = "3,5,8"
     # Named sections of the Developer's task prompt left out of every prompt,
     # comma-separated (``services/loop/worker/prompt_budget.py``, issue #443):
     # a with/without comparison for the bench. Empty: nothing is off.

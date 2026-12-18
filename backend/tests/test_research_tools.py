@@ -452,6 +452,7 @@ def test_the_po_consults_a_source_and_the_draft_keeps_it(
         "research__fetch",
         "research__package",
         "research__advisories",
+        "results__read",  # The tool loop's own (issue #897).
     ]
     assert (
         client.rounds[1][0][-1]["role"] == "tool"
