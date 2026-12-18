@@ -106,6 +106,7 @@ choose whether to send a request and how to word a reply that lacks a field:
 | `workspace.git.resolve` (issue #781) | No resolution: the conflict waits for a person, as before. | Not asked: only a daemon that announces it resolves. |
 | `task_branch` on `workspace.git.resolve` (`services/loop/task_branch_resolution`, issue #781) | Not asked: an `update_from` conflict is left to the integration, as before. | Not asked either. |
 | `workspace.git.tag` (`services/release/audit_tag`, issue #830) | Not asked: the sprint's `git_tag` anchor is recorded `failed`, "the workspace daemon does not announce workspace.git.tag". | Asked; nobody answering is recorded the same way, as undelivered. |
+| `workspace.instructions` (`services/loop/worker/project_instructions.py`) | Not asked: the prompts go without the project's instruction files, as before. | Asked; nobody answering (an older daemon) or an error leaves the section out, as before. |
 | `full_log` (`services/workspace/run_logs.observe`) | A reply without it is "does not announce full_log on <subject>". | "a daemon from before full logs". With `true`, it says the daemon announced it but sent none. |
 
 What a run did is still read from that run's reply: an announced feature
@@ -212,6 +213,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.search` | request | `workspace_read.py` | `workspace_root`, `pattern`, `path`? | `pattern`, `matches`, `files_scanned`, `match_count`, `truncated`, … |
 | `workspace.find` | request | `workspace_read.py` | `workspace_root`, `pattern`, `path`? | `pattern`, `path`, `files`, `match_count`, `truncated` |
 | `workspace.map` | request | `repo_map.py` | `workspace_root`, `max_chars`? | `map`, `fingerprint`, `definitions`, `shown`, `partial`, `cached`, … |
+| `workspace.instructions` | request | `agent_instructions.py` | `workspace_root`, `paths`?, `max_bytes`? (§5.16) | `files` (`path`, `folder`, `sha256`, `bytes`, `text`, `truncated`), `skipped` (`path`, `reason`, `duplicate_of`?), `folders`, `ignored`, `max_bytes`, `bytes` |
 | `workspace.edit` | request | `workspace_edit.py`, `workspace_move.py`, `workspace_tree.py` | `workspace_root`, `session`, `op`? (`edit`, `move`, `delete`, §5.1.4; `rename`, `delete_folder`, §5.1.6), `path`, lines or `search` / `replace`, or `to_path` / `to_line`? | `path`, `sha256_before`, `sha256_after`, `bytes`, `lines`, `checked`, the window; a move `moved_lines`, `moved_sha256`, `source`, `target`; a delete `deleted`; a rename `moved_sha256`, `source`, `target`; a folder deletion `deleted`, `existed`, `folders`, `files` |
 | `workspace.edit.finish` | request | `workspace_edit.py` | `workspace_root`, `session` | `session`, `files`, `folders`? (§5.1.6) |
 | `workspace.signatures` | request | `signatures.py` | `workspace_root`, `wanted` (`path`, `names`) | `files` (per file `status`, `sha256`, per name `found` / `unknown` / `missing`) |
@@ -990,6 +992,36 @@ status. Announced as the feature `test_report` of `workspace.execute`
 (§2.1). Covered by `vscode-daemon/tests/test_junit_report.py` and, with a
 real pytest at both commits, `backend/tests/test_merged_tree_checks.py`.
 
+### 5.16 The project's instruction files (additive, subject `workspace.instructions`)
+
+`workspace.instructions` answers the instruction files a project keeps for
+coding agents, which the backend puts in the Developer's, the Architect's
+and QA's prompts as the project owner's guidance: context, never evidence,
+and below La Fabrique's own rules (`backend/app/services/loop/worker/
+project_instructions.py`). After DeepSeek Harness's
+`packages/context/agent-instructions` (MIT; the design, no code taken).
+
+- **The chain.** In each folder from `workspace_root` down to the folder of
+  each entry of `paths` (files or folders relative to the root, at most 50;
+  none: the root alone), `AGENTS.md`, `CLAUDE.md`, then the local overlays
+  `AGENTS.local.md` and `CLAUDE.local.md`, broad to specific (`folders`).
+  Nothing above the root is read, nor any file in the person's home.
+- **Duplicates.** In one folder, a file whose trimmed content matches an
+  earlier one is `skipped` with `reason: duplicate` and `duplicate_of`.
+- **The budget.** `max_bytes` (default 12 KiB, at most 64 KiB; `0` reads
+  nothing) bounds the UTF-8 text sent. The most specific files are kept
+  first; a broader file that does not fit is `skipped` with `reason:
+  budget`, and only the most specific is cut, at a character boundary,
+  with `truncated: true`. A file over 256 KiB is `too_large`, unread.
+- **Guards.** A folder a listing skips or that may hold secrets is not
+  entered; a file that resolves outside the project (`outside`), is not a
+  regular file (`not_a_file`) or may hold secrets (`sensitive`) is never
+  read. An absolute path or one with `..` is named in `ignored`.
+
+Each file carries the sha256 of the bytes the daemon read (the whole file,
+also when its text was cut). Announced as a subject (§2.1); an older daemon
+that does not answer leaves the prompts as they were.
+
 ## 6. Conformance fixtures
 
 `fixtures/v1/<subject>/<scenario>.json`, one recorded exchange per file, in
@@ -1024,7 +1056,7 @@ plain JSON:
 Fixtures cover `workspace.status`, `workspace.heartbeat`,
 `workspace.capabilities`, `workspace.generate`, `workspace.execute`,
 `workspace.list`, `workspace.read`, `workspace.search`, `workspace.find`,
-`workspace.map`, `workspace.related`, `workspace.graph`, `workspace.signatures`,
+`workspace.map`, `workspace.instructions`, `workspace.related`, `workspace.graph`, `workspace.signatures`,
 `workspace.hash`, `workspace.sandbox.reset`, `workspace.inspect` and
 `workspace.browse` (`workspace.execute` also with `full_log`, replayed
 against an in-memory object store, and read back and hashed by the backend's

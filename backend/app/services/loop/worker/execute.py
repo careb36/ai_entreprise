@@ -39,10 +39,12 @@ from services.loop.worker import (
     changelog_prompt,
     execute_tools,
     messages,
+    project_instructions,
     prompt,
     prompt_budget,
     related,
     sprint_notes,
+    today,
     wiki_section,
 )
 from services.models import edit_format, model_profile, model_routing
@@ -77,15 +79,6 @@ class LLMCallError(RuntimeError):
     def __init__(self, message: str, credit_provider: str | None = None):
         super().__init__(message)
         self.credit_provider = credit_provider
-
-
-def _developer_system_prompt(agent: dict[str, Any]) -> str:
-    """The agent's own system prompt, else one from its seniority, role and specialty."""
-    return agent.get("system_prompt") or (
-        f"You are a {agent.get('seniority', 'Senior')} {agent.get('role', 'Developer')} "
-        f"specializing in {agent.get('specialty', 'software engineering')}. "
-        "Produce clear, actionable, production-quality deliverables."
-    )
 
 
 def _developer_prompt(
@@ -123,6 +116,8 @@ def _developer_prompt(
             (output_format or prompt.FILE_MANIFEST_INSTRUCTIONS).lstrip("\n"),
         ),
         Section("standards_and_procedures", procedures_context or "", 2),
+        # The project's own AGENTS.md / CLAUDE.md: its owner's guidance, below ours.
+        project_instructions.section(item, company_id, engine=engine),
     ]
     if lessons_context:
         sections.append(
@@ -137,6 +132,7 @@ def _developer_prompt(
             )
         )
     sections += [
+        today.section(),  # Changes once a day: after what holds across tasks.
         Section(
             "task",
             f"\n\n## Task: {item['title']}\n\n"
@@ -274,7 +270,7 @@ def _execute_task(
     limits["company_limits_read"] = own is not None
     client.max_tokens = limits["max_output_tokens"] or None
 
-    system_prompt = _developer_system_prompt(agent) + prompt.language_note(
+    system_prompt = prompt.developer_system_prompt(agent) + prompt.language_note(
         company_id, engine
     )
     # The task's worktree before the first turn (Git workflow): the prompt's
@@ -426,6 +422,8 @@ def _consult_architect(
     request += developer_tools.repository_section(
         sprint["company_id"], KPI_ROLE_ARCHITECT, item.get("id"), engine=engine
     )
+    request += project_instructions.read(item, sprint["company_id"], engine=engine)[0]
+    request += today.line()
 
     client = LLMProxyClient(settings.LLM_PROXY_URL)
     client.max_tokens, client.company_id = BRIEF_MAX_TOKENS, sprint["company_id"]

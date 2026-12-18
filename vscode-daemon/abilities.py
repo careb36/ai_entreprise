@@ -57,6 +57,7 @@ SUBJECTS = (
     "workspace.graph",
     "workspace.hash",
     "workspace.inspect",
+    "workspace.instructions",
     "workspace.list",
     "workspace.map",
     "workspace.read",

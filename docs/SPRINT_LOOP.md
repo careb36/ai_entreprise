@@ -119,6 +119,15 @@ the LangGraph graph is only an optional kickoff conversation.
    what the Verifier's records observed beside the files it names, and how
    to write a note (`services/loop/worker/sprint_notes.py`,
    [design](archive/design/SPRINT_BOARD.md)).
+   After the standards and procedures come the **Project instructions**: the
+   project's own `AGENTS.md` / `CLAUDE.md` files (and `.local` overlays) from
+   the root down to the folders the task names, read by the daemon within
+   `PROJECT_INSTRUCTIONS_MAX_BYTES`, framed as the project owner's guidance
+   that never overrides La Fabrique's rules and is never evidence
+   (`services/loop/worker/project_instructions.py`); the Architect's
+   consultation and QA's review get them too. Before the task, one line
+   gives today's UTC date from the backend's clock
+   (`services/loop/worker/today.py`).
    The tools follow the step, not the role (`services/contracts/tool_steps.py`):
    an execution turn of any role (a TechWriter, SecOps, Architect or PO task
    too) reads the project, runs the folder's tests and committed scripts,
