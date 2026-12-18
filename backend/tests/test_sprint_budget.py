@@ -151,8 +151,15 @@ def test_the_budget_stays_in_the_range_the_code_holds():
     ):
         with pytest.raises(company_limits.InvalidLimits):
             company_limits.validate(bad)
-    # A stored value that no longer validates is dropped, never applied.
-    assert company_limits.parse({"sprint_budget_cents": -5}) == {}
+    # A stored budget out of range keeps the strict side (issue #925): a
+    # negative budget is 1 cent, never "no budget"; one above the ceiling is
+    # the ceiling, never "no budget" either.
+    assert company_limits.parse({"sprint_budget_cents": -5}) == {
+        "sprint_budget_cents": 1
+    }
+    assert company_limits.parse({"sprint_budget_cents": 10_000_001}) == {
+        "sprint_budget_cents": 10_000_000
+    }
 
 
 class _Nats:

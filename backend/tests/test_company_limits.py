@@ -76,10 +76,85 @@ def test_a_limit_outside_the_range_is_refused_with_the_reason(raw, says):
         company_limits.validate(raw)
 
 
-def test_a_stored_value_that_no_longer_validates_is_never_applied():
+def test_a_stored_value_out_of_range_keeps_the_strict_side_and_is_listed():
+    """Issue #925: a stored limit the range no longer accepts is clamped
+    toward the strict side, never dropped for the deployment's value."""
     stored = {"tool_rounds": 9999, "max_reworks": 2, "nonsense": 1}
-    assert company_limits.parse(stored) == {"max_reworks": 2}
+    assert company_limits.parse(stored) == {"tool_rounds": 50, "max_reworks": 2}
+    assert company_limits.adjusted(stored) == [
+        {"limit": "tool_rounds", "stored": 9999, "applied": 50},
+        {"limit": "nonsense", "stored": 1, "applied": None},
+    ]
     assert company_limits.parse("not an object") == {}
+    assert company_limits.adjusted("not an object") == []
+    assert company_limits.adjusted({"max_reworks": 2}) == []
+
+
+@pytest.mark.parametrize(
+    ("key", "stored", "applied"),
+    [
+        # Lower is stricter: below the floor applies the floor.
+        ("tool_rounds", 0, 1),
+        ("result_max_chars", 10, 500),
+        ("max_reworks", -1, 0),
+        ("budget_warn_percent", 0, 1),
+        # Lower is stricter: above the ceiling applies the ceiling.
+        ("max_reworks", 11, 10),
+        ("budget_warn_percent", 150, 100),
+        # 0 is "none" (the loosest): a negative cap is the strictest allowed
+        # value, a cap above the ceiling is the ceiling, never "none".
+        ("max_output_tokens", -3, 1),
+        ("max_output_tokens", 2_000_000, 1_048_576),
+        ("sprint_budget_cents", -5, 1),
+        # No direction can be read: the strictest allowed value.
+        ("tool_rounds", "12", 1),
+        ("sprint_budget_cents", True, 1),
+        ("max_output_tokens", None, 1),
+    ],
+)
+def test_each_limit_direction_clamps_toward_the_strict_side(key, stored, applied):
+    assert company_limits.parse({key: stored}) == {key: applied}
+
+
+def test_a_narrowed_range_never_lifts_a_company_s_stricter_limit(monkeypatch):
+    """A raised floor or lowered ceiling: the stored value keeps its side."""
+    monkeypatch.setitem(company_limits.FLOORS, "tool_rounds", 5)
+    monkeypatch.setitem(company_limits.CEILINGS, "max_reworks", 4)
+    monkeypatch.setitem(company_limits.FLOORS, "sprint_budget_cents", 100)
+    monkeypatch.setitem(company_limits.FLOORS, "max_output_tokens", 256)
+    assert company_limits.parse(
+        {
+            "tool_rounds": 2,  # stricter than the new floor: the floor
+            "max_reworks": 6,  # looser than the new ceiling: the ceiling
+            "sprint_budget_cents": 50,  # a tighter budget: the new floor
+            "max_output_tokens": 0,  # "no cap" no longer allowed: the ceiling
+        }
+    ) == {
+        "tool_rounds": 5,
+        "max_reworks": 4,
+        "sprint_budget_cents": 100,
+        "max_output_tokens": 1_048_576,
+    }
+
+
+def test_an_adjusted_limit_is_logged_once_and_shown(sqlite_session, caplog):
+    company = _company(sqlite_session, limits={"max_reworks": 1})
+    company.limits = {"max_reworks": -2, "retired_limit": 4}
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    with caplog.at_level("WARNING", logger=company_limits_setting.__name__):
+        for _ in range(3):
+            assert company_limits_setting.stored(sqlite_session, company.id) == {
+                "max_reworks": 0
+            }
+    warnings = [r.getMessage() for r in caplog.records]
+    assert len(warnings) == 2
+    assert any("max_reworks=-2" in w and "0 applies" in w for w in warnings)
+    assert any("'retired_limit'" in w for w in warnings)
+    assert company_limits_setting.state(sqlite_session, company.id)["adjusted"] == [
+        {"limit": "max_reworks", "stored": -2, "applied": 0},
+        {"limit": "retired_limit", "stored": 4, "applied": None},
+    ]
 
 
 def test_the_deployment_rework_budget_and_its_old_name():
@@ -162,9 +237,10 @@ def test_the_company_s_limit_wins_over_the_model_override_within_the_ceiling(
     assert p["tool_rounds"] == 12 and p["sources"]["tool_rounds"] == "company"
     p = model_profile.profile("deepseek-v4-pro", None)
     assert p["tool_rounds"] == 16 and p["sources"]["tool_rounds"] == "override"
-    # A stored value past the ceiling is dropped, never applied.
+    # A stored value past the ceiling applies the ceiling, the most a
+    # company may set (issue #925), never more.
     p = model_profile.profile("deepseek-v4-pro", {"tool_rounds": 9999})
-    assert p["tool_rounds"] == 16
+    assert p["tool_rounds"] == 50 and p["sources"]["tool_rounds"] == "company"
     assert (
         model_profile.CEILINGS["tool_rounds"] == company_limits.CEILINGS["tool_rounds"]
     )

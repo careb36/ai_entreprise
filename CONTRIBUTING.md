@@ -222,8 +222,11 @@ In La Fabrique:
 - **Company settings** (`companies.*`). A stored value that a narrowed check
   no longer accepts is rewritten by the migration that narrows it, or kept
   on the strict side (a lower limit, the safer mode). Dropping it falls back
-  to the deployment's value, which can lift a company's limit
-  (`services/contracts/company_limits.parse`).
+  to the deployment's value, which can lift a company's limit. The company
+  limits are the model (`services/contracts/company_limits.parse`, issue
+  #925): an out-of-range value is clamped to the nearest allowed value that
+  is not looser than it, a malformed one to the strictest allowed, and each
+  clamp is logged once and shown under `adjusted` by the `GET`.
 - **The company export format** (`la-fabrique.company-export/1`).
   `services/management/company_import.py` is the model: an empty value of a
   field it does not take is ignored, a value with an effect is listed under

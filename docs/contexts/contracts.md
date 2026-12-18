@@ -111,7 +111,11 @@ found at the default branch; one with none is refused
 - `forge_policy.py`: `none`, `fetch`, `publish`; default `none`. The daemon
   keeps the same values. The setting is [platform](platform.md)'s.
 - `company_limits.py`: the Developer's limits within fixed floors and
-  ceilings.
+  ceilings. A stored value outside them sets a limit, so `parse` never drops
+  it for the deployment's value: it clamps it toward the strict side (every
+  limit is lower-is-stricter, `0` is "none" for `max_output_tokens` and
+  `sprint_budget_cents`, a malformed value takes the strictest allowed), and
+  `adjusted` lists each clamp (issue #925).
 - `run_window.py`: a run window over IANA zones, never fixed offsets, with
   presets and holidays passed in. The gate is [loop](loop.md)'s.
 - `language.py`: the line asking agents to write a person's prose in the

@@ -272,7 +272,9 @@ Each is a column read and changed by one module, audited only on a change.
   calendars from `holiday_calendars/<name>/<year>.json` (each cites its
   source). The gate is [loop](loop.md#the-run-window).
 - `company_limits_setting.py`: the Developer's limits within the floors and
-  ceilings of `contracts/company_limits`.
+  ceilings of `contracts/company_limits`. `stored` logs once per process
+  each stored value that was clamped toward the strict side or names an
+  unknown limit, and `GET` shows them under `adjusted` (issue #925).
 - `company_removal.py`: renaming a company, and deleting it with every row it
   holds (found from the models' foreign keys, children first, in one
   transaction); a signed-in Owner types the name back, a running sprint or

@@ -14,10 +14,29 @@ migration 0061) or an object with some of ``LIMITS``:
 
 Each stays within ``[FLOORS, CEILINGS]``, fixed here: a company chooses
 inside a range the code holds (AixleHQ/flow's ``MAX_RETRIES = 10``), and a
-value outside it is refused when set. A stored value that no longer
-validates is dropped when read, never applied (Orca's rule: a malformed
-setting cannot lift a limit). ``services/models/model_profile.py`` reads the
-ceilings of the Developer's limits from here.
+value outside it is refused when set. ``services/models/model_profile.py``
+reads the ceilings of the Developer's limits from here.
+
+A stored value the range no longer accepts (a later change narrowed it, or a
+row was written outside the API) sets a limit, so it is never dropped: the
+deployment's value could be looser (issue #925; ``CONTRIBUTING.md`` §6, tier
+"must not be ignored"). ``parse`` clamps it toward the strict side instead.
+Every limit is lower-is-stricter, except that ``0`` is "none", the loosest,
+for the limits in ``ZERO_IS_NONE``:
+
+- stricter than the strictest allowed value: the strictest allowed value
+  (``tool_rounds: 0`` under a floor of 1 applies 1; a budget of ``-5``
+  cents applies 1 cent, never "no budget");
+- looser than every allowed value: the loosest allowed value (``0``, "no
+  cap", under a floor raised to 100 applies the ceiling);
+- otherwise the ceiling (a cap above it, where ``0`` is still allowed);
+- not a whole number: no direction can be read, so the strictest allowed
+  value. ``budget_warn_percent`` counts as lower-is-stricter: an earlier
+  warning is the cautious reading.
+
+A company may already choose any value in its range, the ceiling included,
+so a clamped value never gives it more than it could set, and never more
+than it stored. ``adjusted`` lists each clamp, for the platform to report.
 """
 
 from __future__ import annotations
@@ -41,6 +60,8 @@ CEILINGS: Final[dict[str, int]] = {
     "budget_warn_percent": 100,
 }
 LIMITS: Final = tuple(FLOORS)
+# Limits where ``0`` means "none": the loosest value, not the strictest.
+ZERO_IS_NONE: Final = frozenset({"max_output_tokens", "sprint_budget_cents"})
 # A task's rework budget when neither the deployment nor the company sets one.
 DEFAULT_MAX_REWORKS: Final = 3
 # A sprint budget's warning, as a share of it, when the company sets none.
@@ -74,15 +95,56 @@ def validate(raw: Any) -> dict[str, int] | None:
     return {key: raw[key] for key in LIMITS if key in raw}
 
 
+def _looseness(key: str, value: int) -> float:
+    """Orders the values of *key* from strictest to loosest."""
+    return float("inf") if key in ZERO_IS_NONE and value == 0 else float(value)
+
+
+def _strictest(key: str) -> int:
+    floor, ceiling = FLOORS[key], CEILINGS[key]
+    return 1 if key in ZERO_IS_NONE and floor == 0 and ceiling >= 1 else floor
+
+
+def _loosest(key: str) -> int:
+    return 0 if key in ZERO_IS_NONE and FLOORS[key] == 0 else CEILINGS[key]
+
+
+def clamp(key: str, value: Any) -> int:
+    """The value of *key* that applies for a stored *value*: itself when in
+    range, else the nearest allowed value on the strict side (module doc)."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        return _strictest(key)
+    if FLOORS[key] <= value <= CEILINGS[key]:
+        return value
+    looseness = _looseness(key, value)
+    if looseness < _looseness(key, _strictest(key)):
+        return _strictest(key)
+    if looseness > _looseness(key, _loosest(key)):
+        return _loosest(key)
+    return CEILINGS[key]
+
+
 def parse(stored: Any) -> dict[str, int]:
-    """What a stored value applies: the valid entries only (``{}`` for none)."""
+    """What a stored value applies (``{}`` for none): each known limit,
+    clamped toward the strict side when out of range; unknown keys apply
+    nothing."""
     if not isinstance(stored, dict):
         return {}
-    return {
-        key: stored[key]
-        for key in LIMITS
-        if key in stored and _problem(key, stored[key]) is None
-    }
+    return {key: clamp(key, stored[key]) for key in LIMITS if key in stored}
+
+
+def adjusted(stored: Any) -> list[dict[str, Any]]:
+    """Each stored entry that does not apply as written: ``{"limit",
+    "stored", "applied"}``, ``applied`` being ``None`` for an unknown key."""
+    if not isinstance(stored, dict):
+        return []
+    out: list[dict[str, Any]] = []
+    for key, value in stored.items():
+        if key not in FLOORS:
+            out.append({"limit": key, "stored": value, "applied": None})
+        elif _problem(key, value) is not None:
+            out.append({"limit": key, "stored": value, "applied": clamp(key, value)})
+    return out
 
 
 def deployment_rework_limit(max_reworks: int | None, legacy: int | None = None) -> int:
