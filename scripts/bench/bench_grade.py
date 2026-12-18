@@ -8,7 +8,9 @@ By default the tests run in the daemon's container sandbox
 ``/graders``, no network, CPU, memory, process and time limits, and the
 JUnit report read from the run's output by the runner. A grade the sandbox
 could not give is ``unmeasured``: every criterion ``missing``, never
-``pass``. ``in_process=True`` (``scorecard.py grade --in-process``,
+``pass``. A project whose code exits 125 in a container that ran (the
+runtime's own failure code, issue #927) fails every criterion.
+``in_process=True`` (``scorecard.py grade --in-process``,
 ``BENCH_GRADE_IN_PROCESS=1``) keeps the earlier isolated pytest on the
 runner's own Python, for local development; the grade says so.
 """
@@ -122,6 +124,10 @@ def _sandboxed_report(
     }
     code, report = run["exit_code"], run["report"] or ""
     reason = run["reason"]
+    if run["ran"] and code == sandbox_grading.RUNTIME_EXIT:
+        # The container ran (``run_pytest``): the 125 is the project's own.
+        extra["failed"] = sandbox_grading.own_125()
+        return "", code, (run["stdout"] + run["stderr"])[-4000:], extra
     if reason is None and code not in (0, 1):
         reason = f"exit status {code}: pytest did not finish a run"
     if reason is None:
@@ -211,6 +217,8 @@ def grade(
             finished = exit_code in (0, 1) and report.exists()
             xml_text = report.read_text(encoding="utf-8") if finished else ""
     results = criteria_from_junit(xml_text, criteria)
+    if extra.get("failed"):
+        results = dict.fromkeys(criteria, FAIL)
     return {
         "passed": sum(1 for r in results.values() if r == PASS),
         "total": len(criteria),

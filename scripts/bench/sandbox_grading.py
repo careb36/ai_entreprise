@@ -29,10 +29,12 @@ file the candidate could write. The report must be the last thing on the
 output, carry this run's nonce and the same exit status, or nothing is read.
 
 Every way this can go wrong reads as ``unmeasured`` with a reason, never as
-passed: no runtime, a runtime that cannot start the container, no image, a
-mode without limits (``bwrap``), a timeout, a kill (the memory limit), an
-exit status pytest does not give for a finished run, a missing or
-inconsistent report. What it does not stop: the code under test runs inside
+passed: no runtime, a runtime that cannot start the container (shown by
+the runtime itself, the daemon's ``ContainerLaunch``: never by an exit
+status, which the code under test can choose; its own 125 is a failure,
+issue #927), no image, a mode without limits (``bwrap``), a timeout, a kill
+(the memory limit), an exit status pytest does not give for a finished run,
+a missing or inconsistent report. What it does not stop: the code under test runs inside
 the grading pytest process, so code written to forge pytest's result from
 within (``os._exit(0)`` after rewriting the report in-process) is caught
 only by the consistency checks; the threat model records it as residual.
@@ -82,6 +84,10 @@ FULL_KIB = 1024
 CANDIDATE, GRADERS = "/candidate", "/graders"
 LIMITS = {"cpus": 2.0, "memory_mb": 2048, "pids_limit": 256}
 FRAME = "@@FABRIQUE-GRADE"
+# The runtime's own failure code (``docker run``/``podman run``). Reached by a
+# verdict only when ``ContainerLaunch`` showed the container ran: then it is
+# the graded command's choice, impersonating the runtime, and a failure.
+RUNTIME_EXIT = 125
 TAIL_LINES = 30
 IN_PROCESS_WARNING = (
     "graded in-process: the candidate's code ran in the runner's own Python, "
@@ -256,6 +262,11 @@ def run_pytest(
             raise Unavailable(
                 "the daemon's sandbox.py cannot give a bounded scratch (no scratch_mb)"
             )
+        if not hasattr(sandbox, "ContainerLaunch"):
+            raise Unavailable(
+                "the daemon's sandbox.py cannot tell the runtime's failure from "
+                "the command's exit 125 (no ContainerLaunch)"
+            )
         runtime = sandbox.container_runtime()
     except (Unavailable, RuntimeError, ValueError) as exc:
         return unavailable(str(exc))
@@ -280,6 +291,7 @@ def run_pytest(
     for path, host in mounts.items():
         extra += ["-v", f"{Path(host).resolve()}:{path}:ro"]
     name = f"fabrique-grade-{uuid.uuid4().hex[:12]}"
+    launch = sandbox.ContainerLaunch(runtime, name)
     # No folder of the host is writable: /workspace is a bounded tmpfs.
     command = sandbox.container_command(
         runtime,
@@ -287,9 +299,31 @@ def run_pytest(
         wrapper(argv, cwd, nonce, env),
         "/nonexistent",
         name,
-        extra,
+        [*extra, *launch.args()],
         scratch_mb=SCRATCH_MB,
     )
+    # Kept until the runtime says whether it started, then removed.
+    command.remove("--rm")
+    try:
+        return _judged_run(sandbox, launch, command, applied, nonce, timeout)
+    finally:
+        launch.close()
+
+
+def _judged_run(
+    sandbox: Any,
+    launch: Any,
+    command: list[str],
+    applied: dict[str, Any],
+    nonce: str,
+    timeout: float,
+) -> dict[str, Any]:
+    """Run *command* and read it. Its exit status is the command's unless
+    the runtime itself shows the command never ran (``ContainerLaunch``: no
+    container created, or created and never started) and the output carries
+    nothing of this run's wrapper. A 125 alone is never enough: the code
+    under test can exit with it (issue #927), and then it is a failure."""
+    runtime, name = launch.runtime, launch.name
     run = sandbox.run_bounded(command, timeout, own_group=True)
     if run["timed_out"]:
         return {
@@ -301,10 +335,12 @@ def run_pytest(
             "cleanup": kill(runtime, name),
         }
     report, why = read_frame(run["stdout"], nonce, run["exit_code"])
-    if report is None and run["exit_code"] == sandbox.RUNTIME_FAILURE_EXIT:
+    launch_failed = launch.runtime_failure(run["exit_code"])
+    if launch_failed and nonce not in run["stdout"]:
         tail = run["stderr"].strip()[-500:] or "no message"
         return unavailable(
-            f"{os.path.basename(runtime)} could not start the container: {tail}",
+            f"{os.path.basename(runtime)} could not start the container "
+            f"({launch_failed}): {tail}",
             applied,
         )
     return {
@@ -348,10 +384,14 @@ def measure_verdict(run: dict[str, Any]) -> tuple[str, str | None]:
     ``pass``: exit status 0 and a report whose every test passed. ``fail``:
     exit status 1 or 2 (a test failed, or one could not be collected) and a
     report naming a test that did not pass, or exit 0 with a test skipped.
-    Anything else is ``unmeasured``: never read as a pass."""
+    ``fail`` too: exit 125 from a run whose container ran (``run_pytest``
+    read the runtime's evidence), the code under test choosing the runtime's
+    failure code. Anything else is ``unmeasured``: never read as a pass."""
     code = run.get("exit_code")
     if not run.get("ran") or run.get("timed_out"):
         return UNMEASURED, run.get("reason") or "the measure did not run"
+    if code == RUNTIME_EXIT:
+        return FAIL, own_125()
     if code not in (0, 1, 2):
         killed = (
             " (killed: the memory or process limit, or a signal)"
@@ -380,6 +420,14 @@ def measure_verdict(run: dict[str, Any]) -> tuple[str, str | None]:
     return (
         UNMEASURED,
         f"exit status {code} and a report where every test passed disagree",
+    )
+
+
+def own_125() -> str:
+    """Why a run that exited 125 after its container ran is a failure."""
+    return (
+        f"exit status {RUNTIME_EXIT} from the graded command itself (the "
+        "runtime started the container): never read as the sandbox failing"
     )
 
 
