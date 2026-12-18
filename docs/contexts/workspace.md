@@ -34,6 +34,20 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   `FABRIQUE_SANDBOX_REQUIRED` set, the daemon raises a request to that mode or
   refuses it, never the host.
 - Every command goes through the daemon's command policy (`command_policy.py`).
+- A host-mode command (`sandbox.mode: host`, and the application check on
+  the host) runs through `host_process.py`: an environment without the
+  daemon's own settings, the bus credentials or anything credential-shaped
+  (`FABRIQUE_HOST_ENV_ALLOW` names exceptions, never the daemon's own), and a
+  process tree of its own (a session on POSIX, a kill-on-close Job Object on
+  Windows). The run ends when its process exits, not when its pipes close;
+  the whole tree is killed at the timeout and once the shell exits, and
+  every live tree when the daemon gets SIGTERM, SIGINT or SIGHUP or exits
+  (issue #900). Host mode is still not isolation: the command reads what the
+  daemon's user can read.
+- A git run the daemon killed at its timeout may leave `index.lock`;
+  `git_lock.py` removes it only when it was not there before the run, was
+  written during it and no other git process runs on the machine, and the
+  error says what it did.
 - A language server (`lsp_server.py`) runs only when the person's
   `FABRIQUE_LSP_SERVERS` names an allow-listed one; never from a request, a
   project file or an agent. It runs on the host (or under bubblewrap with
@@ -211,7 +225,9 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   its own; no structured merge: Mergiraf is GPL-3.0, outside the licence
   policy), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
-- Execution: `command_policy.py`, `shell_exec.py`, `sandbox.py`,
+- Execution: `command_policy.py`, `shell_exec.py`, `host_process.py` (host
+  runs: the scrubbed environment, the process tree, the kill on the daemon's
+  exit; ported in part from DeepSeek Harness, MIT), `sandbox.py`,
   `sandbox_image.py` (which image ran, by content ID), `sandbox_cache.py`
   (per-project cache and environment volumes, quarantine), `stack_image.py`,
   `win_job.py` (Windows process trees), `run_logs.py` (full logs to the object
@@ -228,7 +244,8 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   base64-encoded, never parsed or hashed by the daemon).
 - Application check: `app_run.py` (`workspace.app.check`), `security_probe.py`,
   `browser_probe.py`, `playwright_pin.py`, the browser image in `images/browser/`.
-- Git: `git_workspace.py` (worktrees, `run_git`), `git_base.py` (where a branch
+- Git: `git_workspace.py` (worktrees, `run_git`), `git_lock.py` (the
+  `index.lock` a timed-out run left), `git_base.py` (where a branch
   starts), `git_env.py` (never a prompt), `git_local.py`, `git_sync.py`
   (fast-forward the person's base), `git_read_at.py` (files at the base's
   head; with `worktree`, `worktree_read.py`: the working tree's bytes), `git_diff.py`, `git_view.py` (the agents' read-only views on

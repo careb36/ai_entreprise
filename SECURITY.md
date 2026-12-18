@@ -361,7 +361,12 @@ whether it runs and the sandbox decides where.
 
 - `host`: no isolation. `DELIVERY_SANDBOX` defaults to `container`
   (`backend/app/config.py`); a company chooses `host` only with an Owner's
-  acknowledgement.
+  acknowledgement. A host command still gets an environment without the
+  daemon's bus credentials, its own settings or anything credential-shaped
+  (`FABRIQUE_HOST_ENV_ALLOW` names exceptions), and a process tree of its own
+  that is killed at the timeout, when the shell exits and when the daemon
+  stops (`vscode-daemon/host_process.py`, issue #900). The files the daemon's
+  user can read stay readable.
 - `container`: an ephemeral container with only the worktree mounted,
   network off by default, resource limits, every capability dropped,
   `no-new-privileges`, and the image pinned by content ID.

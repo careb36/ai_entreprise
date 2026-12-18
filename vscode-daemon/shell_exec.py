@@ -12,7 +12,9 @@ Every ``workspace.execute`` passes through ``execute_shell_command``: the
 command policy first, then the sandbox's rules (``sandbox.normalize``) whether
 or not the request named a sandbox, so the daemon's
 ``FABRIQUE_SANDBOX_REQUIRED`` reaches every command; only then the host shell
-(``run_on_host``).
+(``run_on_host``), through ``host_process``: an environment without the
+daemon's own settings or anything credential-shaped, and a process tree of its
+own that is killed at the timeout, once the shell exits and with the daemon.
 """
 
 from __future__ import annotations
@@ -21,12 +23,13 @@ import json
 import logging
 import os
 import re
-import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
 import command_policy
+import host_process
+import run_logs
 
 logger = logging.getLogger("fabrique-daemon.shell")
 
@@ -66,8 +69,9 @@ def under_git_dir(cwd: str) -> bool:
 
 
 def build_command_env() -> dict[str, str]:
-    """Provide a stable host-like environment for assistant CLI execution."""
-    env = os.environ.copy()
+    """A host command's environment: the daemon's, scrubbed (``host_process.scrubbed_env``),
+    with the person's usual tool folders on ``PATH``."""
+    env = host_process.scrubbed_env()
     home = env.get("HOME") or str(Path.home())
     env["HOME"] = home
     if IS_WINDOWS:
@@ -121,23 +125,6 @@ def summarize_command_result(command: str, result: dict[str, Any]) -> str:
     if output:
         return f"Workspace command failed (exit {exit_code}): {output[:240]}"
     return f"Workspace command failed (exit {exit_code}): {command_preview}"
-
-
-def _text(data: Any) -> str:
-    """Output captured before a timeout: text, or bytes on some platforms."""
-    if isinstance(data, bytes):
-        return data.decode("utf-8", errors="replace")
-    return data or ""
-
-
-def _with_full(result: dict[str, Any], keep_full: bool) -> dict[str, Any]:
-    """A host run captured each stream whole: kept for the full log when asked."""
-    if keep_full:
-        import run_logs
-
-        run_logs.keep(result, "stdout", run_logs.spool_of(result.get("stdout")))
-        run_logs.keep(result, "stderr", run_logs.spool_of(result.get("stderr")))
-    return result
 
 
 # The policy of a command this module already judged before adding its own
@@ -237,32 +224,19 @@ def run_on_host(command: str, cwd: str, seconds: int, keep_full: bool = False) -
     once the command policy and the sandbox's rules leave it on the host."""
     logger.info(f"Executing: {command} in {cwd}")
     try:
-        result = subprocess.run(
-            build_shell_command(command),
-            cwd=cwd,
-            check=False,
-            env=build_command_env(),
-            capture_output=True,
-            text=True,
-            timeout=seconds,
-        )
-        return _with_full({
-            "success": result.returncode == 0,
-            "stdout": result.stdout,
-            "stderr": result.stderr,
-            "exit_code": result.returncode,
-        }, keep_full)
-    except subprocess.TimeoutExpired as e:
-        return _with_full({
-            "success": False,
-            "stdout": _text(e.output),
-            "stderr": _text(e.stderr),
-            "timed_out": True,
-            "timeout_seconds": seconds,
-            "error": f"command timed out after {seconds}s",
-        }, keep_full)
+        # Done at its process's exit; its whole tree killed then or at the timeout.
+        run = host_process.run(build_shell_command(command), seconds, cwd=cwd, env=build_command_env(), keep_full=keep_full)
     except Exception as e:  # noqa: BLE001 - a command that cannot start must not kill the daemon
         return {"success": False, "error": str(e)}
+    spools = {run_logs.KEY: run.pop(run_logs.KEY)} if run_logs.KEY in run else {}
+    result: dict[str, Any] = {"success": False, "stdout": run["stdout"], "stderr": run["stderr"], **spools}
+    if run["output_truncated"]:
+        result["output_truncated"] = True
+    if run["timed_out"]:
+        result.update({"timed_out": True, "timeout_seconds": seconds, "error": f"command timed out after {seconds}s"})
+    else:
+        result.update({"success": run["exit_code"] == 0, "exit_code": run["exit_code"]})
+    return result
 
 
 # What a fitted stream keeps from its start; the rest of the room goes to its

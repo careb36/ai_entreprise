@@ -60,7 +60,7 @@ import nats_connect
 import nats_scope
 import run_logs
 import git_diff, local_merge, platform_reviews, sprint_integration  # noqa: E401 - one line: this file may only shrink.
-import shell_exec
+import host_process, shell_exec  # noqa: E401 - one line: this file may only shrink.
 import code_graph, console_run, delivery_snapshot, repo_map, sandbox_cache, signatures, stack_image, workspace_edit, workspace_move, workspace_read, workspace_tree  # noqa: E401 - one line: this file may only shrink.
 from shell_exec import COMMAND_TIMEOUT_SECONDS, execute_shell_command  # noqa: F401 - re-exported
 _build_shell_command = shell_exec.build_shell_command  # Old private name; the logic is in shell_exec.
@@ -447,6 +447,8 @@ async def main():
 
 
 if __name__ == "__main__":
+    # SIGTERM, SIGINT, SIGHUP and exit kill the process trees host runs left (``host_process``).
+    host_process.install_exit_handlers()
     try:
         asyncio.run(main())
     except KeyboardInterrupt:

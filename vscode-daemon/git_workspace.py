@@ -41,7 +41,7 @@ from typing import Any, Dict, Optional
 from urllib.parse import quote, urlsplit
 
 import forge_gate
-import git_env
+import git_env, git_lock  # noqa: E401 - one line: this file is at its size limit.
 
 GIT_TIMEOUT_SECONDS = 60
 WORKTREES_DIR = "fabrique-worktrees"
@@ -70,7 +70,7 @@ def run_git(
     args: list[str], cwd: Path, check: bool = True, timeout: float = GIT_TIMEOUT_SECONDS
 ) -> subprocess.CompletedProcess:
     """``git <args>`` in *cwd*: no shell, no prompt (``git_env``), C locale, bounded in time."""
-    env = git_env.env_for(args, cwd)
+    env, lock = git_env.env_for(args, cwd), git_lock.watch(cwd)  # A lock it leaves at the timeout is removed.
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv, no shell.
             ["git", *args],
@@ -84,7 +84,7 @@ def run_git(
     except FileNotFoundError as e:
         raise GitError("git is not installed on this machine") from e
     except subprocess.TimeoutExpired as e:
-        raise GitError(f"git {args[0]} took more than {timeout:g} s") from e
+        raise GitError(f"git {args[0]} took more than {timeout:g} s{git_lock.release(lock)}") from e
     if check and result.returncode != 0:
         raise GitError(
             (result.stderr or result.stdout).strip() or f"git {args[0]} failed"
