@@ -3,15 +3,19 @@
 A malformed URL is a 400 when saved and a reason when listed, never a 500;
 the task worker audits a stdio row it refuses; saving resolves DNS off the
 event loop; a host that resolves to a private address when connecting is
-audited as a refused start beside the start attempt.
+audited as a refused start beside the start attempt. A toolbox's held
+connection is reopened within its budget and a request is sent again only
+when it provably did not run (issue #934).
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import secrets
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,11 +24,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import auth_tokens
 from config import settings
 from egress_fakes import PUBLIC, FakeResolver
+from mcp.shared.exceptions import MCPError
 from models.audit import AuditLog
 from models.company import Company, CompanyMember, User
 from models.mcp import McpServer
 from services.platform import egress
-from services.tools import mcp_client, mcp_policy, mcp_tools
+from services.tools import (
+    mcp_client,
+    mcp_config,
+    mcp_outcome,
+    mcp_policy,
+    mcp_sessions,
+    mcp_tools,
+)
 from sqlmodel import select
 
 ALLOWED = "/opt/mcp/bin/tracker-server"
@@ -205,3 +217,101 @@ def test_a_host_private_at_connect_time_is_audited_as_a_refused_start(
     assert resp.status_code == 409 and "private" in resp.json()["detail"]
     actions = [action for action, _ in _actions(sqlite_session, company["id"])]
     assert actions == ["mcp_server_start", "mcp_server_start_refused"]
+
+
+# -- 5. one connection per loop: reconnects and resends (issue #934) ----------
+
+
+class _Client:
+    """A held connection's client: answers from *script*, in order."""
+
+    def __init__(self, script, sent):
+        self.script, self.sent, self.instructions = script, sent, None
+
+    async def call_tool(self, name, arguments, read_timeout_seconds=None):
+        self.sent.append(name)
+        answer = self.script.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return SimpleNamespace(content=[SimpleNamespace(text=answer)], is_error=False)
+
+
+def _sessions(monkeypatch, script, budget=1):
+    sent, opened = [], []
+
+    @contextlib.asynccontextmanager
+    async def connect(spec):
+        opened.append(spec["name"])
+        yield _Client(script, sent)
+
+    monkeypatch.setattr(mcp_client, "connect", connect)
+    conns = mcp_sessions.Connections(connect_timeout=5, reconnect_budget=budget)
+    return conns, sent, opened
+
+
+def test_a_terminated_session_is_sent_once_more_on_a_new_connection(monkeypatch):
+    ended = MCPError(code=mcp_outcome.INVALID_REQUEST, message="Session terminated")
+    conns, sent, opened = _sessions(monkeypatch, [ended, ended])
+    result = asyncio.run(conns.call_tool({"name": "s"}, "write", {}, 1))
+    # Not processed by the server, so resent once; the second refusal stays.
+    assert sent == ["write", "write"] and opened == ["s", "s"]
+    assert result["outcome"] == "not_run" and "Nothing was sent" in result["text"]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        MCPError(code=mcp_outcome.REQUEST_TIMEOUT, message="Timed out"),
+        MCPError(code=mcp_outcome.CONNECTION_CLOSED, message="Connection closed"),
+        TimeoutError(),
+    ],
+)
+def test_a_request_that_may_have_run_is_never_resent(monkeypatch, error):
+    conns, sent, opened = _sessions(monkeypatch, [error, "late"])
+    try:
+        result = asyncio.run(conns.call_tool({"name": "s"}, "write", {}, 1))
+    except TimeoutError as exc:  # Classified by the toolbox, as here.
+        result = mcp_outcome.failed(exc)
+    assert sent == ["write"] and opened == ["s"]
+    assert result["outcome"] == "unknown" and "not retried" in result["text"]
+
+
+def test_a_closed_connection_is_reopened_within_the_budget_then_refused(monkeypatch):
+    conns, sent, opened = _sessions(monkeypatch, ["1", "2", "3"], budget=1)
+
+    async def run():
+        first = await conns.call_tool({"name": "s"}, "read", {}, 1)
+        await conns._drop("s")  # The connection ended before the next request.
+        second = await conns.call_tool({"name": "s"}, "read", {}, 1)
+        await conns._drop("s")
+        third = await conns.call_tool({"name": "s"}, "read", {}, 1)
+        await conns.close()
+        return first, second, third
+
+    first, second, third = asyncio.run(run())
+    assert [first["text"], second["text"]] == ["1", "2"] and opened == ["s", "s"]
+    assert third["outcome"] == "not_run" and "reconnect budget" in third["text"]
+    assert sent == ["read", "read"]  # The refused one was never sent.
+
+
+def test_the_company_s_read_only_list_is_saved_listed_and_audited(sqlite_session):
+    company = Company(company_name=f"MCP list {secrets.token_hex(3)}")
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    url = "https://mcp.public.test/m"
+    for listed in (["search", " get "], ["search", " get "], []):
+        definitions = mcp_config.parse_mcp_servers(
+            {"docs": {"url": url, "readOnlyTools": listed}}
+        )
+        rows = mcp_config.upsert_servers(sqlite_session, company.id, definitions, "m")
+    assert mcp_config.serialize(rows[0])["read_only_tools"] == []
+    audit = sqlite_session.exec(
+        select(AuditLog).where(AuditLog.action == "mcp_read_only_tools_set")
+    ).all()
+    assert [a.result for a in audit if a.company_id == company.id] == [
+        {"before": [], "after": ["get", "search"]},
+        {"before": ["get", "search"], "after": []},
+    ]  # Saving the same list again records nothing.
+    for bad in ("search", ["x" * 200], ["t"] * 201):
+        with pytest.raises(mcp_config.McpConfigError, match="readOnlyTools"):
+            mcp_config.normalize_server("x", {"url": url, "readOnlyTools": bad})

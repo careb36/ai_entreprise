@@ -1200,6 +1200,7 @@
     "claimPaths_other": "{{count}} rutas declaradas",
     "verdictSummary": "Veredicto",
     "noChecksYet": "Todavía no hay chequeos registrados.",
+    "outcomeUnknown": "{{tool}}: resultado desconocido — no se reintentó",
     "observedBy": "Observado por el Verificador el {{when}}",
     "notVerifiedYet": "El Verificador todavía no revisó esta ejecución.",
     "outcomeCount": {
@@ -1527,6 +1528,8 @@
     "refused": "Este despliegue no lo iniciaría: {{reason}}",
     "roles": "Roles: {{roles}}",
     "allRoles": "Todos los roles",
+    "readOnlyTools": "De solo lectura según la lista de la empresa: {{tools}}",
+    "noReadOnlyTools": "Ninguna herramienta figura como de solo lectura: cada llamada eleva el nivel de riesgo",
     "secrets": "Secretos: {{names}}",
     "noSecrets": "Sin secretos",
     "secretsUnreadable": "Sus secretos no se pueden leer con la clave de este despliegue",

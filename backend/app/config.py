@@ -215,33 +215,33 @@ class Settings(BaseSettings):
     # A console producer's run (services/producers/console_producer.py): the CLI's wall clock
     # on the daemon (which caps a request at 900 s).
     CONSOLE_PRODUCER_TIMEOUT_SECONDS: float = 600.0
-    # MCP tools (``services/mcp_tools.py``): how many rounds of tool calls a
-    # task may make before the model must answer, how long one call and one
-    # connection may take, and how much of a result the model is shown.
+    # MCP tools (``services/tools/mcp_tools.py``): rounds before the answer, one
+    # call's and one connection's time, the result shown; new connections per
+    # server per loop after the first, a server's instructions' cap and how many
+    # safe calls of a round run side by side (``mcp_sessions``, issue #934).
     MCP_MAX_TOOL_ROUNDS: int = 6
     MCP_TOOL_TIMEOUT_SECONDS: float = 60.0
     MCP_CONNECT_TIMEOUT_SECONDS: float = 20.0
     MCP_RESULT_MAX_CHARS: int = 4000
+    MCP_RECONNECT_BUDGET: int = 2
+    MCP_INSTRUCTIONS_MAX_CHARS: int = 4000
+    TOOL_CALLS_MAX_PARALLEL: int = 4
     # Who may run what (``services/tools/mcp_policy.py``), set by the operator
-    # in the environment and never through the API: the absolute paths of the
-    # commands a stdio server may spawn (comma-separated; empty disables stdio
-    # servers), and the hosts an HTTP server may reach over plain http.
+    # in the environment, never through the API: the absolute paths a stdio
+    # server may spawn (comma-separated; empty: no stdio), plain-http hosts.
     MCP_STDIO_ALLOWED_COMMANDS: str = ""
     MCP_HTTP_ALLOWED_HOSTS: str = ""
-    # The Developer's workspace tools (``services/developer_tools.py``): read
-    # the project through the daemon (list, read, search) and run its tests
-    # before delivering, for at most this many rounds. ``run_tests`` is offered
-    # only with ``DELIVERY_TESTS_ENABLED``.
+    # The Developer's workspace tools (``services/developer_tools.py``): read the
+    # project through the daemon and run its tests, for at most this many rounds
+    # (``run_tests`` only with ``DELIVERY_TESTS_ENABLED``).
     DEVELOPER_TOOLS_ENABLED: bool = True
-    # 5, measured in phase D (issue #766): with 8, a third of the runs used
-    # every round, they were verified no more often, and the bench's specs 01
-    # and 02 did not fit a million tokens; with 5 both did, every criterion
-    # passed, and spec 01 cost a third less (DeepSeek) to three fifths less (Qwen).
+    # 5, measured in phase D (issue #766): with 8, a third of the runs used every
+    # round, were verified no more often, and specs 01 and 02 did not fit a
+    # million tokens; with 5 both did, and spec 01 cost a third to 3/5 less.
     DEVELOPER_TOOL_ROUNDS: int = 5
     QA_REVIEW_TOOL_ROUNDS: int = 3  # QA's read-only rounds before its verdict
-    # The read-only rounds of the steps that only read (contracts/tool_steps):
-    # the PO's sprint planning (and its specification drafts, beside research)
-    # and the ScrumMaster's decision on a blocked task. 0: no reads, as before.
+    # Read-only rounds of the steps that only read (contracts/tool_steps): the PO's
+    # planning and specification drafts, the ScrumMaster's decision. 0: no reads.
     PLANNING_TOOL_ROUNDS: int = 3
     SCRUM_TRIAGE_TOOL_ROUNDS: int = 3
     # The record tools (services/tools/board_tools.py): board__task and

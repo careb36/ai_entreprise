@@ -33,6 +33,9 @@ def summarize(observations: list[dict[str, Any]]) -> str:
     line = f"{len(observations)} MCP tool call(s): {named}"
     if errors:
         line += f"; {errors} returned an error"
+    unknown = sum(1 for obs in observations if obs.get("outcome") == "unknown")
+    if unknown:  # Sent, no answer: the tool may have run (issue #934).
+        line += f"; {unknown} with an unknown outcome, not retried"
     return line
 
 

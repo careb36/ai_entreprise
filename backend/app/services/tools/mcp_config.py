@@ -16,6 +16,11 @@ server only for a command on ``MCP_STDIO_ALLOWED_COMMANDS``, an HTTP server
 only on a public https URL. ``start_refusal`` re-checks a stored row, since
 the allowlist can shrink after it was saved, and ``audit_start`` records each
 start in the company's audit chain before it happens.
+
+``readOnlyTools`` names the server's tools the company holds to be read-only
+(issue #934): a Manager's decision, audited when it changes, and the only
+thing that keeps an MCP call from raising a delivery's risk tier or lets it
+run beside other reads. A tool's ``readOnlyHint`` is the server's claim.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ from services.platform.agent_service import AgentService
 from services.tools import mcp_policy
 
 NAME_LIMIT = 64
+READ_ONLY_TOOLS_LIMIT = 200  # A Manager's list, bounded like any input.
 # Names the built-in toolboxes use for their tools (``<name>__<tool>``).
 RESERVED_SERVER_NAMES = {"workspace", "research", "board", "results"}
 _TRANSPORT_ALIASES = {
@@ -99,6 +105,19 @@ def normalize_server(name: str, raw: Any, *, resolve: bool = True) -> dict[str, 
     roles = raw.get("roles") or []
     if not isinstance(roles, list) or not all(isinstance(r, str) for r in roles):
         raise McpConfigError(f"{name}: 'roles' must be a list of role names")
+    read_only = raw.get("readOnlyTools") or []
+    if (
+        not isinstance(read_only, list)
+        or len(read_only) > READ_ONLY_TOOLS_LIMIT
+        or not all(
+            isinstance(t, str) and 0 < len(t.strip()) <= NAME_LIMIT * 2
+            for t in read_only
+        )
+    ):
+        raise McpConfigError(
+            f"{name}: 'readOnlyTools' must be a list of at most "
+            f"{READ_ONLY_TOOLS_LIMIT} tool names"
+        )
     timeout = raw.get("timeout")
     if timeout is not None and (
         isinstance(timeout, bool)
@@ -126,6 +145,7 @@ def normalize_server(name: str, raw: Any, *, resolve: bool = True) -> dict[str, 
         "env": env,
         "headers": headers,
         "roles": roles,
+        "read_only_tools": sorted({t.strip() for t in read_only}),
         "enabled": bool(raw.get("enabled", True)),
         "description": raw.get("description")
         if isinstance(raw.get("description"), str)
@@ -192,6 +212,7 @@ def apply(server: McpServer, fields: Mapping[str, Any]) -> McpServer:
         "args",
         "cwd",
         "roles",
+        "read_only_tools",
         "enabled",
         "description",
         "timeout_seconds",
@@ -223,13 +244,40 @@ def upsert_servers(
             transport=fields["transport"],
             created_by=actor,
         )
+        before = sorted(row.read_only_tools or [])
         apply(row, fields)
+        if before != list(row.read_only_tools or []):
+            # The list keeps calls from raising the risk tier: who changed it
+            # is in the audit chain (issue #934).
+            _audit_read_only(session, company_id, name, before, row, actor)
         session.add(row)
         rows.append(row)
     session.commit()
     for row in rows:
         session.refresh(row)
     return rows
+
+
+def _audit_read_only(
+    session: Session,
+    company_id: int,
+    name: str,
+    before: list[str],
+    row: McpServer,
+    actor: str | None,
+) -> None:
+    AgentService().audit_interaction(
+        session=session,
+        company_id=company_id,
+        interaction_id=f"mcp:{company_id}:{name}",
+        agent_id=actor or "unknown",
+        action="mcp_read_only_tools_set",
+        details={"company_id": company_id, "server": name},
+        result={"before": before, "after": list(row.read_only_tools or [])},
+        decision_signature=None,
+        cost_tokens=0,
+        commit=False,  # Committed with the change it records.
+    )
 
 
 def serialize(server: McpServer) -> dict[str, Any]:
@@ -244,6 +292,7 @@ def serialize(server: McpServer) -> dict[str, Any]:
         "args": list(server.args or []),
         "cwd": server.cwd,
         "roles": list(server.roles or []),
+        "read_only_tools": list(server.read_only_tools or []),
         "enabled": server.enabled,
         "description": server.description,
         "timeout_seconds": server.timeout_seconds,
@@ -327,6 +376,7 @@ def connection_spec(server: McpServer) -> dict[str, Any]:
         "env": secrets["env"],
         "headers": secrets["headers"],
         "timeout_seconds": server.timeout_seconds,
+        "read_only_tools": list(server.read_only_tools or []),
     }
 
 

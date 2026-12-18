@@ -38,6 +38,10 @@ class McpServer(SQLModel, table=True):
     # Agent roles allowed to call its tools; empty means every role that
     # executes tasks.
     roles: list[Any] | None = Field(default=None, sa_column=Column(JSON))
+    # The tools of this server the company holds to be read-only (issue #934):
+    # a Manager's decision, the only thing that keeps an MCP call from raising a
+    # delivery's risk tier. The server's own ``readOnlyHint`` does not count.
+    read_only_tools: list[Any] | None = Field(default=None, sa_column=Column(JSON))
     enabled: bool = True
     description: str | None = None
     timeout_seconds: float | None = None

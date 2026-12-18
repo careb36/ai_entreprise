@@ -1200,6 +1200,7 @@
     "claimPaths_other": "{{count}} paths claimed",
     "verdictSummary": "Verdict",
     "noChecksYet": "No checks recorded yet.",
+    "outcomeUnknown": "{{tool}}: outcome unknown — not retried",
     "observedBy": "Observed by the Verifier on {{when}}",
     "notVerifiedYet": "The Verifier has not looked at this run yet.",
     "outcomeCount": {
@@ -1527,6 +1528,8 @@
     "refused": "This deployment would not start it: {{reason}}",
     "roles": "Roles: {{roles}}",
     "allRoles": "Every role",
+    "readOnlyTools": "Read-only by the company's list: {{tools}}",
+    "noReadOnlyTools": "No tool listed as read-only: every call raises the risk tier",
     "secrets": "Secrets: {{names}}",
     "noSecrets": "No secrets",
     "secretsUnreadable": "Its secrets cannot be read with this deployment's key",

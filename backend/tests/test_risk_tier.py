@@ -313,3 +313,56 @@ def test_the_inbox_marks_the_hold(db, monkeypatch, test_client):
     [listed] = [t for t in body["blocked_tasks"] if t["id"] == item.id]
     assert listed["risk_hold"] is True
     assert listed["reason"].startswith(RISK_HOLD_PREFIX)
+
+
+# -- tool calls (issue #934) ----------------------------------------------------
+
+
+def _mcp(tool, **fields):
+    hints = {"read_only_hint": True, "destructive_hint": False}
+    return {
+        "server": "s",
+        "tool": tool,
+        "read_only": False,
+        "is_error": False,
+        "outcome": "completed",
+        "server_annotations": hints,
+        **fields,
+    }
+
+
+@pytest.mark.parametrize(
+    ("call", "reason"),
+    [
+        # The server's own read-only hint is its claim: it keeps nothing down.
+        (_mcp("search"), "MCP tools not listed as read-only ran: s.search"),
+        # A timeout after the request left: the write may have happened.
+        (
+            _mcp("create", is_error=True, outcome="unknown"),
+            "MCP calls with an unknown outcome (sent, no answer): s.create",
+        ),
+        # An error the server answered is its word that nothing changed.
+        (
+            _mcp("create", is_error=True),
+            "MCP tools not listed as read-only ran: s.create",
+        ),
+    ],
+)
+def test_a_tool_call_that_may_have_written_raises_the_tier(call, reason):
+    raised = risk.raise_for_tool_calls({"tier": "low", "reasons": []}, [call])
+    assert raised == {"tier": "medium", "reasons": [reason]}
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        _mcp("search", read_only=True),  # On the company's list.
+        _mcp("create", is_error=True, outcome="not_run"),  # Never sent.
+        _mcp("create", read_only=True, outcome="unknown"),
+        # An older record without an outcome keeps the earlier rule.
+        {"server": "s", "tool": "create", "is_error": True, "read_only": False},
+    ],
+)
+def test_a_tool_call_known_to_have_changed_nothing_keeps_the_tier(call):
+    low = {"tier": "low", "reasons": []}
+    assert risk.raise_for_tool_calls(low, [call]) == low
