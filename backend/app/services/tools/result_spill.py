@@ -236,8 +236,12 @@ def fit(text: str, max_chars: int, observation: dict[str, Any]) -> str:
         handle = f"r{run.calls}-{sha256[:12]}"
         shown = bound(text, max_chars, handle, sha256)
         STORE.put(run.key, handle, text, sha256)
-    except Exception as exc:  # noqa: BLE001 - The cut as before; the sha256 stays.
+    except (LookupError, ValueError) as exc:
+        # No tool loop, or too large to keep: the cut as before.
         logger.debug("Tool result not kept: %s", exc)
+        return text[:max_chars] + CUT_MARK
+    except Exception:  # A fault in keeping never fails the tool call.
+        logger.exception("Keeping a tool result failed; the result is cut")
         return text[:max_chars] + CUT_MARK
     observation["spill"] = {
         "handle": handle,

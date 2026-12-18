@@ -199,8 +199,13 @@ def read(
     ask = requester or developer_tools._request_from_thread
     try:
         reply = ask(SUBJECT, request_payload(root, task_paths(item)), TIMEOUT_SECONDS)
-    except Exception as exc:  # noqa: BLE001 - The prompt goes without the section.
-        logger.info("No project instructions for item=%s: %s", _field(item, "id"), exc)
+    except Exception as exc:  # The prompt goes without the section.
+        logger.info(
+            "No project instructions for item=%s: %s",
+            _field(item, "id"),
+            exc,
+            exc_info=True,
+        )
         return "", outcome(None, UNANSWERED)
     return render(reply), outcome(reply)
 
@@ -228,7 +233,12 @@ async def fetch(nats_client: Any, item: Any, company_id: int, *, engine: Any) ->
             request_payload(root, task_paths(item)),
             TIMEOUT_SECONDS,
         )
-    except Exception as exc:  # noqa: BLE001 - The review goes without the section.
-        logger.info("No project instructions for item=%s: %s", _field(item, "id"), exc)
+    except Exception as exc:  # The review goes without the section.
+        logger.info(
+            "No project instructions for item=%s: %s",
+            _field(item, "id"),
+            exc,
+            exc_info=True,
+        )
         return ""
     return render(reply)
