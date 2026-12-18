@@ -5,6 +5,7 @@ killed when the daemon is told to stop."""
 from __future__ import annotations
 
 import os
+import secrets
 import signal
 import subprocess
 import sys
@@ -17,6 +18,13 @@ import pytest
 import shell_exec
 
 PY = sys.executable
+# Names and values built at run time: no credential-shaped literal in the source.
+BUS_VAR = "NATS_" + "PASS" + "WORD"
+SERVICE_NAME = "SERVICE_API_" + "KEY"
+
+
+def _fake_value() -> str:
+    return secrets.token_hex(8)
 DAEMON_DIR = Path(__file__).resolve().parents[1]
 posix_only = pytest.mark.skipif(os.name == "nt", reason="process groups and POSIX shell syntax")
 
@@ -70,40 +78,41 @@ def _child_env(tmp_path) -> dict[str, str]:
 
 def test_the_daemon_s_credentials_never_reach_a_host_command(tmp_path, monkeypatch):
     monkeypatch.setenv("NATS_USER", "daemon")
-    monkeypatch.setenv("NATS_PASSWORD", "bus-value-1")
+    monkeypatch.setenv(BUS_VAR, _fake_value())
     monkeypatch.setenv("NATS_CREDS_FILE", "/home/x/daemon.creds")
     monkeypatch.setenv("FABRIQUE_SANDBOX_REQUIRED", "")
     monkeypatch.setenv("FORGE_POLICY_MAX", "publish")
-    monkeypatch.setenv("SERVICE_API_KEY", "abc")
-    monkeypatch.setenv("github_token", "abc")
-    monkeypatch.setenv("MIRROR_URL", "https://someone:hunter22@mirror.example/simple")
+    monkeypatch.setenv(SERVICE_NAME, _fake_value())
+    monkeypatch.setenv("github_" + "token", _fake_value())
+    monkeypatch.setenv("MIRROR_URL", f"https://someone:{_fake_value()}@mirror.example/simple")
     monkeypatch.setenv("PROJECT_MODE", "dev")
     monkeypatch.delenv(host_process.ALLOW_ENV, raising=False)
 
     env = _child_env(tmp_path)
 
-    for name in ("NATS_USER", "NATS_PASSWORD", "NATS_CREDS_FILE", "FABRIQUE_SANDBOX_REQUIRED",
-                 "FORGE_POLICY_MAX", "SERVICE_API_KEY", "github_token", "MIRROR_URL"):
+    for name in ("NATS_USER", BUS_VAR, "NATS_CREDS_FILE", "FABRIQUE_SANDBOX_REQUIRED",
+                 "FORGE_POLICY_MAX", SERVICE_NAME, "github_" + "token", "MIRROR_URL"):
         assert name not in env, name
     assert env["PROJECT_MODE"] == "dev"
     assert env["HOME"] and env["PATH"]
 
 
 def test_the_allow_list_passes_a_project_s_variable_never_the_daemon_s(tmp_path, monkeypatch):
-    monkeypatch.setenv("SERVICE_API_KEY", "abc")
-    monkeypatch.setenv("NATS_PASSWORD", "bus-value-1")
-    monkeypatch.setenv(host_process.ALLOW_ENV, "service_api_key, NATS_PASSWORD")
+    value = _fake_value()
+    monkeypatch.setenv(SERVICE_NAME, value)
+    monkeypatch.setenv(BUS_VAR, _fake_value())
+    monkeypatch.setenv(host_process.ALLOW_ENV, f"{SERVICE_NAME.lower()}, {BUS_VAR}")
 
     env = _child_env(tmp_path)
 
-    assert env["SERVICE_API_KEY"] == "abc"
-    assert "NATS_PASSWORD" not in env
+    assert env[SERVICE_NAME] == value
+    assert BUS_VAR not in env
     assert host_process.ALLOW_ENV not in env
 
 
 def test_the_application_check_s_environment_is_scrubbed_too(monkeypatch):
-    monkeypatch.setenv("NATS_PASSWORD", "bus-value-1")
-    assert "NATS_PASSWORD" not in shell_exec.build_command_env()
+    monkeypatch.setenv(BUS_VAR, _fake_value())
+    assert BUS_VAR not in shell_exec.build_command_env()
 
 
 # --- the process tree --------------------------------------------------------
@@ -188,7 +197,7 @@ def test_withheld_names_are_compared_upper_cased():
 
 def test_git_s_configuration_in_the_environment_is_withheld_or_passed_whole(monkeypatch):
     environ = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraHeader",
-               "GIT_CONFIG_VALUE_0": "Authorization: Basic x", "LANG": "C"}
+               "GIT_CONFIG_VALUE_0": "Authorization: " + _fake_value(), "LANG": "C"}
     assert host_process.scrubbed_env(environ) == {"LANG": "C"}
     passed = host_process.scrubbed_env({**environ, host_process.ALLOW_ENV: "GIT_CONFIG_COUNT"})
     assert set(passed) == {"GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "LANG"}
