@@ -56,6 +56,9 @@ MAX_LOCATIONS_READ = 500
 SNIPPET_CHARS = 200
 HOVER_CHARS = 2000
 _IDENTIFIER = re.compile(r"^[A-Za-z_$][\w$]*$")
+# The protocol's line breaks; ``str.splitlines`` also splits at form feeds
+# and Unicode separators, which would shift the lines a server counts.
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _DEFINES = (
     r"^\s*(?:async\s+def|def|class)\s+{name}\b",
     r"\b(?:function\*?|class|interface|type|enum|const|let|var)\s+{name}\b",
@@ -116,6 +119,11 @@ def _read(root: Path, resolved: Path) -> Optional[Tuple[str, str]]:
         return raw.decode("utf-8"), hashlib.sha256(raw).hexdigest()
     except (OSError, UnicodeDecodeError):
         return None
+
+
+def _lines(text: str) -> List[str]:
+    lines = _LINE_BREAK.split(text)
+    return lines[:-1] if lines and lines[-1] == "" else lines
 
 
 def _utf16(text: str) -> int:
@@ -181,7 +189,7 @@ def _locations(root: Path, payload: Any, max_files: int) -> Tuple[List[Dict[str,
         relative, resolved = found
         if resolved not in files:
             read = _read(root, resolved)
-            files[resolved] = (read[0].splitlines(), read[1]) if read else None
+            files[resolved] = (_lines(read[0]), read[1]) if read else None
         content = files[resolved]
         if content is None:
             dropped += 1
@@ -224,7 +232,7 @@ def _answer(root: Path, kind: str, name: str, path: str, line: Optional[int], co
     if read is None:
         return _not_served(result, "no_file", f"{path} is not a UTF-8 source file the daemon reads (at most {MAX_FILE_BYTES} bytes)")
     text, _digest = read
-    position = _position(text.splitlines(), name, line, column)
+    position = _position(_lines(text), name, line, column)
     if position is None:
         where = f" on line {line}" if line else ""
         return _not_served(result, "no_symbol", f"`{name}` is not in {path}{where}")

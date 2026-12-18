@@ -213,6 +213,18 @@ def enabled() -> bool:
     return bool(settings()["servers"])
 
 
+def report_at_start() -> None:
+    """Log what the daemon will serve: each usable server, a warning when one
+    runs on the host unconfined (the weaker opt-in), and each problem."""
+    config = settings()
+    for language, spec in sorted(config["servers"].items()):
+        logger.info("Language server for %s: %s (confine %s).", language, spec["command"], config["confine"])
+    if config["servers"] and config["confine"] == "none":
+        logger.warning("Language servers run on the host with your privileges; set %s=bwrap to confine them (Linux).", CONFINE_ENV)
+    for problem in config["problems"]:
+        logger.warning("Language server not used: %s", problem)
+
+
 def server_for(config: Dict[str, Any], relative: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """The configured server for a file and its language id, by its extension."""
     suffix = Path(relative).suffix.lower()
@@ -259,6 +271,7 @@ class Instance:
                 cwd=str(root), env=_environment(root, confine), **kwargs)
         except OSError as exc:
             raise Unavailable("unavailable", f"could not start {spec['name']}: {exc.strerror or exc}") from None
+        logger.info("Started %s (pid %s, confine %s) for %s.", spec["name"], self.process.pid, confine, root)
         self.lock = threading.Lock()  # One query at a time.
         self._write = threading.Lock()
         self._ids = itertools.count(1)
@@ -416,6 +429,7 @@ class Instance:
                 pass
         self.dead = True
         if self.process.poll() is None:
+            logger.info("Stopping %s (pid %s).", self.spec["name"], self.process.pid)
             import sandbox  # kill_tree: the process group (POSIX) or tree (Windows).
 
             sandbox.kill_tree(self.process)

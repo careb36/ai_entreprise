@@ -118,6 +118,11 @@ def test_capabilities_and_encoding():
         lsp_wire.capabilities({"capabilities": {"positionEncoding": "utf-8"}})
 
 
+def test_lines_are_split_as_the_protocol_counts_them():
+    assert lsp_lookup._lines("a\fb\r\nc\rd\u2028e\n") == ["a\fb", "c", "d\u2028e"]
+    assert lsp_lookup._from_utf16("x😀y", 3) == 2 and lsp_lookup._utf16("x😀") == 3
+
+
 # The settings: off by default, only allow-listed executables.
 
 def test_off_by_default_and_not_announced():
@@ -330,3 +335,12 @@ def test_malformed_requests_are_refused(tmp_path, lookup, message):
     with pytest.raises(workspace_read.ReadError) as caught:
         lsp_lookup.lookup(str(root), {"lookup": {"source": "lsp", **lookup}})
     assert caught.value.status == 400 and message in caught.value.message
+
+
+@posix_only
+def test_the_unconfined_opt_in_warns_at_start(tmp_path, monkeypatch, caplog):
+    _server(tmp_path, monkeypatch, {})
+    with caplog.at_level("INFO", logger="fabrique-daemon.lsp"):
+        lsp_server.report_at_start()
+    assert "Language server for python" in caplog.text
+    assert "FABRIQUE_LSP_CONFINE=bwrap" in caplog.text
