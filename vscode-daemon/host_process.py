@@ -8,7 +8,9 @@ machine with no isolation, so three things are held here (issue #900):
   credentials, the nkey and TLS key paths), any name that looks like a
   credential (``SENSITIVE_ENV``) or a value carrying a URL's user and password.
   ``FABRIQUE_HOST_ENV_ALLOW`` names variables a project needs passed anyway
-  (an assistant CLI's key, say); the daemon's own are never passed. Names are
+  (an assistant CLI's key, say); the daemon's own are never passed. Git's
+  configuration in the environment (``GIT_CONFIG_COUNT`` and its keys) goes
+  as one setting. A host run's ``sandbox.env`` says ``scrubbed``. Names are
   compared upper-cased: Windows names are case-insensitive. This removes the
   ambient leak, not the host's files: host mode is not a sandbox.
 - **The process tree.** Each run is a session of its own on POSIX and a
@@ -38,6 +40,7 @@ import re
 import signal
 import subprocess
 import threading
+import time
 from collections.abc import Mapping
 from typing import Any, Optional
 
@@ -55,6 +58,13 @@ DAEMON_PREFIXES = ("NATS_", "FABRIQUE_")
 # The daemon's settings without a prefix, and the agent of the person's SSH keys.
 DAEMON_NAMES = frozenset({"WORKSPACE_ROOT", "FORGE_POLICY_MAX", "CONSOLE_ASSISTANT_COMMANDS", "SSH_AUTH_SOCK"})
 _URL_CREDENTIALS = re.compile(r"://[^/\s@:]+:[^/\s@]+@")
+# Git's configuration passed in the environment (``GIT_CONFIG_COUNT`` with its
+# numbered ``GIT_CONFIG_KEY_<n>`` / ``GIT_CONFIG_VALUE_<n>``, and what ``git -c``
+# leaves in ``GIT_CONFIG_PARAMETERS``) is one setting: it may carry an
+# ``http.extraHeader`` with a token, and a count without its keys breaks every
+# git command. Withheld whole, or passed whole when the allow-list names
+# ``GIT_CONFIG_COUNT``.
+_GIT_CONFIG = re.compile(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)")
 # How long the pipes may drain after the process exited and its tree was killed.
 DRAIN_SECONDS = 2.0
 
@@ -78,6 +88,8 @@ def withheld(name: str, value: str, allowed: frozenset[str]) -> bool:
     upper = name.upper()
     if _daemon_own(upper):
         return True
+    if _GIT_CONFIG.fullmatch(upper):
+        return "GIT_CONFIG_COUNT" not in allowed
     if upper in allowed:
         return False
     return bool(SENSITIVE_ENV.search(upper) or _URL_CREDENTIALS.search(value or ""))
@@ -177,6 +189,29 @@ class _Drain:
         return bytes(self.data).decode("utf-8", errors="replace")
 
 
+def _exited(process: subprocess.Popen, timeout: float) -> bool:
+    """Whether *process* exited within *timeout*, leaving it unreaped on POSIX
+    (``waitid`` with ``WNOWAIT``) so its group is killed before its PID is free."""
+    if IS_WINDOWS or not hasattr(os, "waitid"):
+        try:
+            process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return False
+        return True
+    deadline, pause = time.monotonic() + timeout, 0.005
+    while True:
+        try:
+            if os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None:
+                return True
+        except ChildProcessError:  # Reaped already: it exited.
+            return True
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return False
+        time.sleep(min(pause, left))
+        pause = min(pause * 2, 0.05)
+
+
 def run(
     argv: list[str], timeout: float, cwd: Optional[str] = None, env: Optional[dict[str, str]] = None,
     keep_full: bool = False,
@@ -191,12 +226,11 @@ def run(
     process, job = start(argv, cwd, env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out = _Drain(process.stdout, sandbox.MAX_OUTPUT_BYTES, run_logs.Spool() if keep_full else None)
     err = _Drain(process.stderr, sandbox.MAX_OUTPUT_BYTES, run_logs.Spool() if keep_full else None)
-    timed_out = False
+    timed_out = True
     try:
-        process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        timed_out = True
+        timed_out = not _exited(process, timeout)
     finally:
+        # The leader is not reaped yet: its PID, and so its group's, cannot be reused.
         if forget(process) is not None:
             kill(process, job)
         process.wait()

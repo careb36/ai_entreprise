@@ -199,7 +199,7 @@ def _run_host(req: Dict[str, Any], box: Dict[str, Any]) -> Dict[str, Any]:
         return {"error": f"port {port} is already in use on the daemon's machine"}
     env = shell_exec.build_command_env()
     env.update({"PORT": str(port), "APP_URL": req["app_url"]})
-    out: Dict[str, Any] = {"sandbox": sandbox.report(box)}
+    out: Dict[str, Any] = {"sandbox": {**sandbox.report(box), "env": "scrubbed"}}  # host_process.scrubbed_env
     with tempfile.TemporaryFile() as log:
         # A session (a kill-on-close job on Windows) of its own, killed with
         # the daemon if it is stopped during the check (``host_process``).
