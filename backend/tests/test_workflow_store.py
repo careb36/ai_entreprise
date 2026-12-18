@@ -560,3 +560,27 @@ def test_a_bound_name_takes_no_part_in_kind_taken_until_unbound(
     off = test_client.delete(f"/v1/workflow_bindings/{bound['id']}", headers=h["Owner"])
     assert off.status_code == 409
     assert off.json()["detail"]["reason"] == "kind_taken"
+
+
+def test_an_activation_records_what_it_replaced_and_an_owner_may_overrule(
+    sqlite_session, test_client
+):
+    company, h = _people(sqlite_session)
+    first = _draft(test_client, company.id, h["Manager"]).json()
+    test_client.post(f"/v1/workflows/{first['id']}/activate", headers=h["Owner"])
+    url = f"/v1/workflows/{first['id']}/revise"
+    second = test_client.post(url, json={"definition": GOOD}, headers=h["Manager"])
+    second_id = second.json()["id"]
+    on = test_client.post(f"/v1/workflows/{second_id}/activate", headers=h["Owner"])
+    body = on.json()
+    assert body["replaced_id"] == first["id"] and body["result"] is None
+    assert body["baseline"]["tasks"] == 0 and body["baseline"]["sprint_ids"] == []
+    # A version the numbers reverted is the Owner's to activate again.
+    row = sqlite_session.get(WorkflowDefinition, first["id"])
+    row.status = "reverted"
+    sqlite_session.add(row)
+    sqlite_session.commit()
+    again = test_client.post(
+        f"/v1/workflows/{first['id']}/activate", headers=h["Owner"]
+    )
+    assert again.status_code == 200 and again.json()["replaced_id"] == second_id

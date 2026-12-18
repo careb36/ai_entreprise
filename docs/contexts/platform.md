@@ -318,7 +318,9 @@ the app and snoozed at most 24 hours. Email is a copy, queued only while
 in platform, `password_change` (`password_changed` to the person), the SSO
 break-glass team exclusion and `sso_domains.notify_lapsed`
 (`sso_domain_lapsed` to every Owner: a re-check's definite negative, or 14
-days without a definite positive answer, `lapsed_unconfirmed`).
+days without a definite positive answer, `lapsed_unconfirmed`). The loop's
+`workflow_revert` (issue #829, slice 6) sends `workflow_reverted` and
+`workflow_flagged` to the Owners.
 
 ### Audit anchors
 
