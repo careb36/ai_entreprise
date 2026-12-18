@@ -85,6 +85,11 @@ function ServerRow({ server, canManage }: { server: McpServer; canManage: boolea
           ? (server.env_keys.length + server.header_names.length > 0 ? t('mcp.secrets', { names: [...server.env_keys, ...server.header_names].join(', ') }) : t('mcp.noSecrets'))
           : t('mcp.secretsUnreadable')}
       </p>
+      <p className="text-fg-muted">
+        {(server.read_only_tools ?? []).length > 0
+          ? t('mcp.readOnlyTools', { tools: (server.read_only_tools ?? []).join(', ') })
+          : t('mcp.noReadOnlyTools')}
+      </p>
       {canManage && (
         <div className="flex flex-wrap items-end gap-2">
           <button type="button" className="btn-tool border border-surface-700" disabled={change.isPending || (!server.enabled && Boolean(server.start_refused))}

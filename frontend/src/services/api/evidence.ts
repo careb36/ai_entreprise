@@ -56,10 +56,21 @@ export interface AgentRun extends Omit<AgentRunListItem, 'latest_approval'> {
   artifact_text: string | null
 }
 
+/** One tool call the backend made, as the `tools_used` check records it (an observation). */
+export interface ToolCallRecord {
+  server?: string
+  tool?: string
+  is_error?: boolean
+  /** MCP only (issue #934): `unknown` means sent with no answer, never retried. */
+  outcome?: 'completed' | 'not_run' | 'unknown'
+}
+
 export interface VerificationCheck {
   name: string
   outcome: 'pass' | 'refuted' | 'unverifiable'
   observation: string
+  /** The `tools_used` check's calls. */
+  calls?: ToolCallRecord[]
 }
 
 export interface AgentRunVerification {

@@ -16,6 +16,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
+import mcp_fakes
 import worker_stages
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
@@ -26,7 +27,7 @@ from services.evidence import risk
 from services.evidence.verification import check_risk_tier, check_tools_used
 from services.loop.worker import execute as worker_execute
 from services.loop.worker import record as worker_record
-from services.tools import mcp_config, mcp_tools, tool_history
+from services.tools import mcp_config, mcp_instructions, mcp_tools, tool_history
 
 SECRET = "s3cret-token-value"
 
@@ -60,6 +61,8 @@ def toolbox():
                 "transport": "inproc",
                 "server": _server(),
                 "env": {"TOKEN": SECRET},
+                # The company's list: the server's hint alone does not count.
+                "read_only_tools": ["search_issues"],
             }
         ],
         result_max_chars=500,
@@ -122,6 +125,8 @@ def test_the_toolbox_lists_the_server_s_tools_in_openai_shape(toolbox):
     assert search["function"]["parameters"]["required"] == ["query"]
     assert toolbox.tools["tracker__search_issues"]["read_only"] is True
     assert toolbox.tools["tracker__create_issue"]["read_only"] is False
+    hints = toolbox.tools["tracker__search_issues"]["server_annotations"]
+    assert hints == {"read_only_hint": True, "destructive_hint": False}
     assert toolbox.unavailable == {}
 
 
@@ -366,7 +371,7 @@ def test_the_verifier_records_the_calls_and_a_writing_tool_raises_the_tier():
     assert used["observation"].startswith("3 MCP tool call(s)")
     tier = check_risk_tier(run, {"tool_calls": calls})
     assert tier["outcome"] == "pass" and tier["tier"] == "medium"
-    assert tier["reasons"] == ["MCP tools without a read-only annotation ran: t.create"]
+    assert tier["reasons"] == ["MCP tools not listed as read-only ran: t.create"]
     read_only = check_risk_tier(run, {"tool_calls": calls[:1]})
     assert read_only["tier"] == "low" and read_only["reasons"] == []
     high = risk.raise_for_tool_calls(
@@ -423,9 +428,8 @@ def test_the_worker_records_the_calls_as_evidence_beside_the_claims(
 ):
     """``_execute_task`` keeps the observations on the agent, and the run's
     verification carries them as ``tools_used`` apart from the claims."""
-    box = mcp_tools.Toolbox(
-        [{"name": "tracker", "transport": "inproc", "server": _server()}]
-    )
+    spec = {"name": "tracker", "transport": "inproc", "server": _server()}
+    box = mcp_tools.Toolbox([{**spec, "read_only_tools": ["search_issues"]}])
     monkeypatch.setattr(
         mcp_tools.Toolbox, "load", classmethod(lambda cls, *a, **k: box)
     )
@@ -471,3 +475,97 @@ def test_the_worker_records_the_calls_as_evidence_beside_the_claims(
     assert verification.evidence["tool_calls"] == agent["tool_calls"]
     run = sqlite_session.get(AgentRun, recorded[0])
     assert "tool_calls" not in (run.claims or {})
+
+
+# -- issue #934: outcome, one connection, parallel reads, instructions --------
+
+
+def _box(srv, **spec):
+    return mcp_tools.Toolbox(
+        [{"name": srv.name, "transport": "inproc", "server": srv, **spec}],
+        tool_timeout=0.3,
+        connect_timeout=5,
+    )
+
+
+def test_a_timed_out_write_has_an_unknown_outcome_is_not_retried_and_raises_the_tier():
+    srv, writes = mcp_fakes.slow_server()
+    box = _box(srv)
+    model = _Model([_answer_with_calls(_call("slow__write", value="a")), _answer("ok")])
+    try:
+        _, observations = mcp_tools.chat_with_tools(model, [], "m", "Developer", box)
+    finally:
+        box.close()
+    obs = observations[0]
+    assert obs["outcome"] == "unknown" and obs["is_error"] is True
+    assert writes == ["a"]  # Sent once, never resent.
+    assert "1 with an unknown outcome, not retried" in mcp_tools.summarize(observations)
+    shown = model.requests[1]["messages"][-1]["content"]
+    assert "outcome of this call is unknown" in shown and "not retried" in shown
+    tier = risk.raise_for_tool_calls({"tier": "low", "reasons": []}, observations)
+    assert tier["tier"] == "medium" and "unknown outcome" in tier["reasons"][0]
+
+
+def test_a_server_keeps_one_connection_for_the_loop_and_its_state_with_it():
+    srv, sessions = mcp_fakes.stateful_server()
+    box = _box(srv)
+    bump = _call("counter__bump")
+    model = _Model([_answer_with_calls(bump), _answer_with_calls(bump), _answer("ok")])
+    try:
+        _, observations = mcp_tools.chat_with_tools(model, [], "m", "Developer", box)
+        answers = [
+            m["content"] for m in model.requests[2]["messages"] if m["role"] == "tool"
+        ]
+        assert [a.split("\n")[0] for a in answers] == ["1", "2"]
+        assert len(sessions) == 1  # Discovery and both calls on one connection.
+        assert box._sessions is None  # Closed at the loop's end.
+        assert box.call(bump, 1)[0]["outcome"] == "completed"  # A new one after.
+        assert len(sessions) == 2
+    finally:
+        box.close()
+    assert [o["outcome"] for o in observations] == ["completed", "completed"]
+
+
+def test_listed_read_only_calls_run_side_by_side_and_keep_the_model_s_order():
+    srv, state = mcp_fakes.concurrent_server()
+    calls = [_call("ro__look", key=k, wait=w) for k, w in (("a", 0.4), ("b", 0.1))]
+    for listed, peak in ((["look"], 2), ([], 1)):
+        state.update(peak=0, done=[])
+        box = _box(srv, read_only_tools=listed)
+        box.tool_timeout = 5
+        model = _Model([_answer_with_calls(*calls), _answer("ok")])
+        try:
+            _, observations = mcp_tools.chat_with_tools(
+                model, [], "m", "Developer", box
+            )
+        finally:
+            box.close()
+        assert state["peak"] == peak  # The server's hint alone never counts.
+        tools = [m for m in model.requests[1]["messages"] if m["role"] == "tool"]
+        assert [t["content"].split("\n")[0] for t in tools] == [
+            "value of a",
+            "value of b",
+        ]
+        assert [o["arguments"]["key"] for o in observations] == ["a", "b"]
+    assert state["done"] == ["a", "b"]  # Alone: one after the other.
+
+
+def test_a_server_s_instructions_reach_the_model_as_its_claim_after_the_rules():
+    srv, _ = mcp_fakes.stateful_server()
+    box = _box(srv)
+    model = _Model([_answer_with_calls(_call("counter__bump")), _answer("ok")])
+    rules = {"role": "system", "content": "La Fabrique's rules."}
+    try:
+        result, _ = mcp_tools.chat_with_tools(
+            model, [rules, {"role": "user", "content": "go"}], "m", "Developer", box
+        )
+    finally:
+        box.close()
+    system = model.requests[0]["messages"][0]["content"]
+    assert system.startswith("La Fabrique's rules.")
+    assert '<server_instructions server="counter">\nCall bump once per step.' in system
+    assert "claim" in system and len(model.requests[0]["messages"]) == 2
+    published = result["tool_loop"]["mcp_instructions"]
+    assert published[0]["server"] == "counter" and "sha256" in published[0]
+    block, record = mcp_instructions.section({"counter": "x" * 50}, 10)
+    assert block is None and record[0]["withheld"] == "over 10 characters"

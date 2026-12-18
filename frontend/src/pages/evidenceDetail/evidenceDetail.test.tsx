@@ -132,4 +132,17 @@ describe('the evidence page, made readable (issue #793, phase 6)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save decision' }))
     expect(approve).toHaveBeenCalledWith({ company_id: 42, approver_name: 'Ada Lovelace', decision: 'approved' })
   })
+
+  it('names an MCP call sent with no answer as outcome unknown, not retried (issue #934)', () => {
+    render(<CheckList checks={[{
+      name: 'tools_used', outcome: 'pass', observation: '2 MCP tool call(s)',
+      calls: [
+        { server: 'tracker', tool: 'create', is_error: true, outcome: 'unknown' },
+        { server: 'tracker', tool: 'search', is_error: false, outcome: 'completed' },
+      ],
+    }]} />)
+    const unknown = screen.getByTestId('tool-outcome-unknown')
+    expect(within(unknown).getAllByRole('listitem').map(item => item.textContent)).toEqual(['tracker.create: outcome unknown — not retried'])
+    expect(es.evidence.outcomeUnknown).toBe('{{tool}}: resultado desconocido — no se reintentó')
+  })
 })

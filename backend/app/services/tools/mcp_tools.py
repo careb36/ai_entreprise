@@ -10,9 +10,14 @@ makes, give it the results, ask again, at most ``max_rounds`` times; the last
 request carries no tools, so the loop always ends in an answer. Each call is
 recorded as an observation the backend made itself — which tool, with which
 arguments, whether it erred, how long it took, the sha256 of what came back
-— and the Verifier shows them (``tools_used``); a tool without a read-only
-annotation raises the delivery's risk tier. What the model says it learned
-from a tool stays a claim. Tool results are masked for the server's own
+— and the Verifier shows them (``tools_used``); a tool the company does not
+list as read-only raises the delivery's risk tier, whatever its server's
+annotation says (kept apart as ``server_annotations``, the server's claim).
+A call's ``outcome`` says what the backend knows: ``completed``,
+``not_run`` or ``unknown`` (sent, no answer: not retried, ``mcp_outcome``).
+Safe calls of a round run side by side (``parallel_calls``) and the
+servers' instructions go to the model as their claims (``mcp_instructions``).
+What the model says it learned from a tool stays a claim. Tool results are masked for the server's own
 secrets and fitted to ``result_max_chars`` before the model sees them: head
 and tail, the whole text kept for ``results__read`` (``result_spill``). A
 failed call's observation keeps the start of the error text it got
@@ -24,18 +29,20 @@ text, and ``repeat_chain`` when a call was repeated with the same arguments
 
 A server the operator does not allow (``mcp_config.start_refusal``: a stdio
 command off ``MCP_STDIO_ALLOWED_COMMANDS``, a URL that is not public https)
-is never started: ``load`` names it in ``unavailable`` with the reason. Every
-start of a stdio server (its discovery and each call, since a connection
-lasts one exchange) is audited before it happens through ``audit``; without
-a way to audit, a stdio server is not started.
+is never started: ``load`` names it in ``unavailable`` with the reason. A
+server keeps one connection for the tool loop (``mcp_sessions``: from
+discovery to the loop's end, a bounded reconnect budget). Every start of a
+stdio server (its discovery connection and each reconnect) is audited before
+it happens through ``audit``; without a way to audit, a stdio server is not
+started.
 """
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import json
 import logging
+import threading
 import time
 from collections.abc import Callable
 from typing import Any
@@ -52,14 +59,24 @@ from services.evidence.context_read import redact_secrets
 from services.tools import (
     mcp_client,
     mcp_config,
+    mcp_instructions,
+    mcp_outcome,
+    mcp_sessions,
+    parallel_calls,
     repeat_guard,
     result_spill,
     tool_history,
 )
+from services.tools.tool_names import (  # noqa: F401 - re-exported
+    TOOL_ALIASES,
+    TOOL_NAME_SEP,
+    call_name,
+    resolve_tool_name,
+    unknown_tool_note,
+)
 
 logger = logging.getLogger("fabrique-task-worker")
 
-TOOL_NAME_SEP = "__"
 ROUNDS_EXHAUSTED_NOTE = (
     "The tool budget for this task is spent; answer now with the complete "
     "deliverable from what you already know."
@@ -136,60 +153,6 @@ def loop_record(
     return result
 
 
-# Names models use for an offered tool under its own name (``workspace__search``
-# called ``grep``): read only when the call names no offered tool.
-TOOL_ALIASES = {
-    "grep": "search",
-    "read_file": "read",
-    "cat": "read",
-    "ls": "list",
-    "list_files": "list",
-}
-
-
-def resolve_tool_name(name: str, offered: Any) -> str:
-    """*name* when it is offered; else the one offered tool it plainly means.
-
-    A model often drops the server prefix (``read`` for ``workspace__read``),
-    keeps it on a tool's common alias (``workspace__grep``) or both. When
-    exactly one offered name has that tool part, the call goes to it instead
-    of costing a round on "unknown tool"; otherwise *name* comes back
-    unchanged and the caller answers with ``unknown_tool_note``.
-    """
-    names = [str(n) for n in offered or []]
-    if name in names:
-        return name
-    part = str(name or "").strip().rpartition(TOOL_NAME_SEP)[2]
-    part = TOOL_ALIASES.get(part, part)
-    if not part:
-        return name
-    matches = [n for n in names if n.partition(TOOL_NAME_SEP)[2] == part]
-    return matches[0] if len(matches) == 1 else name
-
-
-def call_name(function: dict[str, Any], offered: Any) -> tuple[str, str]:
-    """The name a tool call asked for and the offered name it goes to."""
-    requested = str(function.get("name") or "")
-    return requested, resolve_tool_name(requested, offered)
-
-
-def unknown_tool_note(name: str, offered: Any) -> str:
-    """The reply to a call of a tool that is not offered: the name it used
-    (or that it named none), the nearest offered name and every offered name,
-    so the model can call the right one next round."""
-    names = sorted(str(n) for n in offered or [])
-    asked = str(name or "").strip()[:100]
-    near = [n for n in names if asked and n.endswith(TOOL_NAME_SEP + asked)]
-    near = near or difflib.get_close_matches(asked, names, n=1, cutoff=0.6)
-    what = f"Unknown tool {asked!r}." if asked else "The call named no tool."
-    hint = f" Did you mean {near[0]}?" if near else ""
-    return (
-        f"{what}{hint} Call a tool by its exact name: "
-        + (", ".join(names) or "none is offered")
-        + "."
-    )
-
-
 def _sha256(text: str) -> str:
     return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
@@ -214,8 +177,13 @@ class Toolbox:
         self.result_max_chars = result_max_chars or settings.MCP_RESULT_MAX_CHARS
         self.tools: dict[str, dict[str, Any]] = {}
         self.unavailable: dict[str, str] = dict(unavailable or {})
+        self.reconnect_budget = settings.MCP_RECONNECT_BUDGET
         self._loop: mcp_client.Loop | None = None
+        self._sessions: mcp_sessions.Connections | None = None
+        self._lock = threading.Lock()  # Calls of a round may come from a pool.
         self._discovered = False
+        # Each server's instructions from its initialisation (``instructions``).
+        self.server_instructions: dict[str, str] = {}
 
     @classmethod
     def load(
@@ -274,19 +242,28 @@ class Toolbox:
             )
         self._audit(spec, purpose)
 
-    def _run(self, coro, timeout: float):
-        if self._loop is None:
-            self._loop = mcp_client.Loop()
-        return self._loop.run(coro, timeout)
+    def _connections(self) -> tuple[mcp_client.Loop, mcp_sessions.Connections]:
+        """The private loop and the open connections, made on first use."""
+        with self._lock:
+            if self._loop is None:
+                self._loop = mcp_client.Loop()
+            if self._sessions is None:
+                self._sessions = mcp_sessions.Connections(
+                    connect_timeout=self.connect_timeout,
+                    reconnect_budget=self.reconnect_budget,
+                    on_start=self._starting,
+                )
+            return self._loop, self._sessions
 
     def discover(self) -> None:
         if self._discovered:
             return
         self._discovered = True
+        loop, sessions = self._connections()
         for name, spec in self.specs.items():
             try:
-                self._starting(spec, "discovery")
-                tools = self._run(mcp_client.list_tools(spec), self.connect_timeout)
+                # The connection stays open for the calls (``mcp_sessions``).
+                tools = loop.run(sessions.list_tools(spec), self.connect_timeout * 2)
             except Exception as exc:  # noqa: BLE001 - The server is left out and named.
                 reason = (
                     f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
@@ -294,11 +271,38 @@ class Toolbox:
                 self.unavailable[name] = reason[:300]
                 logger.warning("MCP server %s unavailable: %s", name, reason)
                 continue
+            read_only = {str(t) for t in spec.get("read_only_tools") or []}
             for tool in tools:
                 self.tools[f"{name}{TOOL_NAME_SEP}{tool['name']}"] = {
                     **tool,
                     "server": name,
+                    # La Fabrique's classification: the company's list only.
+                    "read_only": tool["name"] in read_only,
+                    # What the server says of its tool: a claim, kept apart.
+                    "server_annotations": {
+                        "read_only_hint": bool(tool.get("read_only")),
+                        "destructive_hint": bool(tool.get("destructive")),
+                    },
                 }
+        self.server_instructions = dict(sessions.instructions)
+
+    def concurrency_safe(self, full_name: str) -> bool:
+        """Whether a call of *full_name* may run beside other safe calls: only
+        a tool the company lists as read-only (``parallel_calls``)."""
+        return bool((self.tools.get(full_name) or {}).get("read_only"))
+
+    def instructions(self) -> tuple[str | None, list[dict[str, Any]]]:
+        """The servers' instructions as a system-prompt block, and the record."""
+        self.discover()
+        return mcp_instructions.section(
+            {
+                k: v
+                for k, v in self.server_instructions.items()
+                if k not in self.unavailable
+            },
+            settings.MCP_INSTRUCTIONS_MAX_CHARS,
+            {name: self._secret_values(name) for name in self.server_instructions},
+        )
 
     def schemas(self) -> list[dict[str, Any]]:
         """The tools in the OpenAI ``tools`` shape, in a stable order."""
@@ -341,20 +345,26 @@ class Toolbox:
         except (ValueError, TypeError) as exc:
             arguments = {"_raw": str(raw_arguments)[:500]}
             observation = self._observation(full_name, arguments, round_no, True, 0, "")
-            observation["reason"] = f"malformed arguments: {exc}"
+            observation.update(
+                reason=f"malformed arguments: {exc}", outcome=mcp_outcome.NOT_RUN
+            )
             return observation, f"Error: malformed arguments ({exc})."
         requested = full_name
         full_name = resolve_tool_name(full_name, self.tools)
         tool = self.tools.get(full_name)
         if tool is None:
             observation = self._observation(full_name, arguments, round_no, True, 0, "")
-            observation.update(reason="unknown tool", requested=requested[:200])
+            observation.update(
+                reason="unknown tool",
+                requested=requested[:200],
+                outcome=mcp_outcome.NOT_RUN,
+            )
             return observation, unknown_tool_note(requested, self.tools)
         started = time.monotonic()
         try:
-            self._starting(self.specs[tool["server"]], f"call {tool['name']}")
-            result = self._run(
-                mcp_client.call_tool(
+            loop, sessions = self._connections()
+            result = loop.run(
+                sessions.call_tool(
                     self.specs[tool["server"]],
                     tool["name"],
                     arguments,
@@ -363,11 +373,8 @@ class Toolbox:
                 self.tool_timeout + self.connect_timeout,
             )
         except Exception as exc:  # noqa: BLE001 - The failure is the result the model sees.
-            reason = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
-            result = {
-                "text": f"Error: the tool could not be run ({reason[:300]}).",
-                "is_error": True,
-            }
+            # Past the wait: the request may have been sent (``mcp_outcome``).
+            result = mcp_outcome.failed(exc)
         elapsed_ms = int((time.monotonic() - started) * 1000)
         text = result["text"]
         for value in self._secret_values(tool["server"]):
@@ -375,7 +382,11 @@ class Toolbox:
         observation = self._observation(
             full_name, arguments, round_no, result["is_error"], elapsed_ms, text
         )
+        observation["outcome"] = result["outcome"]
         observation["read_only"] = bool(tool.get("read_only"))
+        if observation["read_only"]:
+            observation["read_only_source"] = "company list"
+        observation["server_annotations"] = dict(tool.get("server_annotations") or {})
         return observation, result_spill.fit(text, self.result_max_chars, observation)
 
     def _observation(
@@ -402,7 +413,19 @@ class Toolbox:
             "truncated": False,
         }
 
+    def release(self) -> None:
+        """Close the servers' connections (the end of a tool loop); a later
+        call opens new ones with a fresh reconnect budget."""
+        with self._lock:
+            loop, sessions, self._sessions = self._loop, self._sessions, None
+        if loop is not None and sessions is not None:
+            try:
+                loop.run(sessions.close(), mcp_sessions.CLOSE_TIMEOUT_SECONDS * 2)
+            except TimeoutError:  # Closing never fails the task.
+                logger.warning("MCP connections not closed in time")
+
     def close(self) -> None:
+        self.release()
         if self._loop is not None:
             self._loop.close()
             self._loop = None
@@ -446,30 +469,48 @@ def chat_with_tools(
     ``exhausted_note`` asks for the answer once the rounds are spent (QA's
     review asks for its verdict, not a deliverable).
     """
-    schemas = toolbox.schemas() if toolbox is not None else []
-    billing = {"bu_id": bu_id} if bu_id else {}
-    if not schemas:
-        return client.chat(messages=messages, model=model, role=role, **billing), []
-    if result_spill.enabled():  # Offered from the first round: a stable prefix.
-        schemas = [*schemas, result_spill.READ_SCHEMA]
-    rounds = (
-        max_rounds
-        or getattr(toolbox, "max_rounds", None)
-        or settings.MCP_MAX_TOOL_ROUNDS
-    )
-    with result_spill.run_scope():
-        return _rounds(
-            client,
-            messages,
-            model,
-            role,
-            toolbox,
-            schemas,
-            rounds,
-            on_round,
-            billing,
-            exhausted_note,
+    mcp_box = _mcp_box(toolbox)
+    try:
+        schemas = toolbox.schemas() if toolbox is not None else []
+        billing = {"bu_id": bu_id} if bu_id else {}
+        if not schemas:
+            return client.chat(messages=messages, model=model, role=role, **billing), []
+        if result_spill.enabled():  # Offered from the first round: a stable prefix.
+            schemas = [*schemas, result_spill.READ_SCHEMA]
+        rounds = (
+            max_rounds
+            or getattr(toolbox, "max_rounds", None)
+            or settings.MCP_MAX_TOOL_ROUNDS
         )
+        # The servers' instructions, after the rules (``mcp_instructions``).
+        block, published = mcp_box.instructions() if mcp_box else (None, [])
+        with result_spill.run_scope():
+            result, observations = _rounds(
+                client,
+                mcp_instructions.publish(messages, block),
+                model,
+                role,
+                toolbox,
+                schemas,
+                rounds,
+                on_round,
+                billing,
+                exhausted_note,
+            )
+        if published and isinstance(result.get("tool_loop"), dict):
+            result["tool_loop"]["mcp_instructions"] = published
+        return result, observations
+    finally:
+        if mcp_box is not None:  # One connection per server per loop.
+            mcp_box.release()
+
+
+def _mcp_box(toolbox: Any) -> Toolbox | None:
+    """The MCP toolbox in *toolbox* (itself, or a combined box's), if any."""
+    for box in (toolbox, getattr(toolbox, "mcp", None)):
+        if isinstance(box, Toolbox):
+            return box
+    return None
 
 
 def _rounds(
@@ -506,11 +547,17 @@ def _rounds(
         if on_round is not None:
             on_round(result, calls)
         history.append(result["choices"][0]["message"])
-        for index, call in enumerate(calls, 1):
+
+        def run_one(call: dict[str, Any], round_no: int = round_no):
             if result_spill.is_read(call):
-                observation, text = result_spill.read_call(call, round_no, read_max)
-            else:
-                observation, text = toolbox.call(call, round_no)
+                return result_spill.read_call(call, round_no, read_max)
+            return toolbox.call(call, round_no)
+
+        # Safe calls side by side, the results in the model's order.
+        ran = parallel_calls.run_round(toolbox, calls, run_one)
+        for index, (call, (observation, text)) in enumerate(
+            zip(calls, ran, strict=True), 1
+        ):
             if observation.get("is_error") and "error" not in observation:
                 observation["error"] = error_excerpt(text)
             count, reminder = guard.observe(
