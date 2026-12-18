@@ -11,6 +11,10 @@ Its rule step ``container hardening`` runs ``scripts/check_containers.py``
 examples and holds the Dockerfiles this suite's CI filter covers to them:
 every base image by digest, and a final ``USER`` that is a numeric, non-zero
 UID (CIS Docker Benchmark 4.1).
+
+Its rule step ``silent excepts`` runs ``scripts/check_silent_excepts.py``
+(issue #901): a file's count of S110 and BLE001 sites, ``noqa`` included,
+never grows past its baseline entry; the end of this file tests the rule.
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ RULE_STEPS = [
     "configuration in one place",
     "changelog fragments",
     "container hardening",
+    "silent excepts",
 ]
 
 
@@ -292,3 +297,38 @@ def test_limits_and_host_namespaces_are_checked():
     pod["volumes"] = [{"name": "docker", "hostPath": {"path": "/var/run/docker.sock"}}]
     findings = check.workload_findings("x.yaml", doc)
     assert len(findings) == 3, findings
+
+
+# --- silent excepts (scripts/check_silent_excepts.py) --------------------------
+
+_silent_spec = importlib.util.spec_from_file_location(
+    "check_silent_excepts", REPO / "scripts" / "check_silent_excepts.py"
+)
+assert _silent_spec and _silent_spec.loader
+silent = importlib.util.module_from_spec(_silent_spec)
+_silent_spec.loader.exec_module(silent)
+
+
+def test_sites_are_counted_per_repository_path():
+    found = [
+        {"filename": str(REPO / "backend/app/a.py"), "code": "BLE001"},
+        {"filename": str(REPO / "backend/app/a.py"), "code": "S110"},
+        {"filename": "vscode-daemon/b.py", "code": "BLE001"},
+    ]
+    assert silent.counts(found, REPO) == {
+        "backend/app/a.py": 2,
+        "vscode-daemon/b.py": 1,
+    }
+
+
+def test_a_file_may_shrink_but_never_grow_and_a_new_one_may_not_start():
+    baseline = {"a.py": 2, "b.py": 1}
+    assert silent.problems({"a.py": 2, "b.py": 0}, baseline) == []
+    grown = silent.problems({"a.py": 3, "c.py": 1}, baseline)
+    assert [line.split(":")[0] for line in grown] == ["a.py", "c.py"]
+
+
+def test_update_lowers_and_drops_entries_and_never_raises_one():
+    baseline = {"a.py": 3, "b.py": 1, "c.py": 2}
+    found = {"a.py": 1, "c.py": 5, "d.py": 4}
+    assert silent.lowered(found, baseline) == {"a.py": 1, "c.py": 2}

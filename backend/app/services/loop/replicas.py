@@ -18,7 +18,11 @@ to one replica. What remained were the places that assumed one process:
   :func:`recover_inflight` returns only the tasks whose lock nobody holds,
   and :func:`recover_stale` runs it at the start of every review cycle,
   under the cycle's lock, so a survivor dispatches the task again within a
-  cycle.
+  cycle. A task that takes its backend down every time it runs would come
+  back forever: after ``TASK_RECOVERY_LIMIT`` recoveries with no progress
+  between them (:func:`recoveries_without_progress`) it is blocked for a
+  person instead (issue #901, after DeepSeek Harness's session auto-resume,
+  which stops resuming a session that keeps crashing).
 - **Closing a sprint.** Two replicas could both read ``active``, both mark
   it completed and both post the retrospective, measure the procedures,
   ask for proposals and open a follow-up. :func:`close_once` runs the close
@@ -41,6 +45,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
+from config import settings
 from logging_config import setup_logger
 from models import AgentMessage, BacklogItem, Sprint
 from sqlalchemy import update
@@ -58,6 +63,49 @@ RECOVERY_NOTE = (
     "Worker recovery — unfinished in-progress task no live worker holds "
     "(a backend restarted or stopped) returned to todo for redispatch."
 )
+# Read by the board as waiting for a person ("manual triage").
+CRASH_LOOP_NOTE = (
+    "Worker recovery stopped — this task was returned to todo {count} times "
+    "with no progress between, each time no live worker held it (it may stop "
+    "the backend that runs it); blocked for manual triage."
+)
+# What a run that dies before it delivers leaves between two recoveries; any
+# other event (a delivery, a verdict, a person's move) is progress.
+_NOT_PROGRESS = frozenset(
+    {
+        "claimed",
+        "recovered",
+        "advised",
+        "note",
+        "notified",
+        "board_note",
+        "relation",
+        "effort_observed",
+        "edited",
+        "run_window_wait",
+        "run_window_release",
+    }
+)
+
+
+def recoveries_without_progress(events: list[Any]) -> int:
+    """How many times the task went back to ``todo`` since it last made progress."""
+    count = 0
+    for event in reversed(events):
+        if event.event_type not in _NOT_PROGRESS:
+            break
+        if event.event_type == "recovered" and event.task_status == "todo":
+            count += 1
+    return count
+
+
+def _crash_looping(session: Session, item: BacklogItem) -> int | None:
+    """The recoveries so far when one more would pass the limit, else ``None``."""
+    limit = settings.TASK_RECOVERY_LIMIT
+    if limit < 1:
+        return None
+    count = recoveries_without_progress(task_events.for_task(session, item.id))
+    return count if count >= limit else None
 
 
 def claim_todo(engine: Engine, item_id: int) -> bool:
@@ -111,6 +159,23 @@ def recover_inflight(engine: Engine) -> list[dict[str, Any]]:
                         session, item, "blocked", "system", status="blocked"
                     )
                     session.commit()
+                    continue
+                count = _crash_looping(session, item)
+                if count is not None:
+                    task_events.record(
+                        session,
+                        item,
+                        "blocked",
+                        "system",
+                        status="blocked",
+                        text=CRASH_LOOP_NOTE.format(count=count),
+                    )
+                    session.commit()
+                    logger.warning(
+                        "Blocked item=%s: recovered %s times with no progress",
+                        item.id,
+                        count,
+                    )
                     continue
                 task_events.record(
                     session,

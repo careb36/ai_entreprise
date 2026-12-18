@@ -5,13 +5,19 @@ the review cycle "recovered" them to review and the gate judged their old
 delivery again, spending a rework of the new attempt's budget. The cycle's
 session still held them as ``blocked``, and ``next_step`` read the delivery
 from before the send-back as one to review.
+
+The last section is the other recovery that must stop (issue #901): a task
+returned to todo ``TASK_RECOVERY_LIMIT`` times with no progress between is
+blocked for a person, not redispatched forever.
 """
 
 from __future__ import annotations
 
 import asyncio
 
+import test_replicas
 from models import BacklogItem
+from services.loop import replicas
 from services.loop.worker import review as worker_review
 from services.tasks import board, task_events, task_projection
 from sqlmodel import Session
@@ -191,3 +197,59 @@ def test_a_delivery_after_the_send_back_still_goes_to_review(db):  # noqa: F811
 
     db.expire_all()
     assert db.get(BacklogItem, item.id).status == "in_review"
+
+
+# --- a task that takes its backend down every run (issue #901) ----------------
+
+engine = test_replicas.engine  # the fixture: its own file-backed database
+
+
+def _crash_and_recover(engine, item_id):
+    """A worker claims the task and dies before any progress; a survivor recovers it."""
+    assert replicas.claim_todo(engine, item_id)
+    return replicas.recover_inflight(engine)
+
+
+def test_a_task_recovered_too_often_without_progress_is_blocked_for_a_person(
+    engine,
+    monkeypatch,
+):
+    monkeypatch.setattr(replicas.settings, "TASK_RECOVERY_LIMIT", 2)
+    sprint_id = test_replicas._sprint(
+        engine, test_replicas._company(engine), items=("todo",)
+    )
+    item_id = test_replicas._items(engine, sprint_id)[0].id
+
+    assert [r["id"] for r in _crash_and_recover(engine, item_id)] == [item_id]
+    assert [r["id"] for r in _crash_and_recover(engine, item_id)] == [item_id]
+    assert _crash_and_recover(engine, item_id) == []
+
+    with Session(engine) as session:
+        item = session.get(BacklogItem, item_id)
+        assert item.status == "blocked"
+        assert item.comments[-1]["text"] == replicas.CRASH_LOOP_NOTE.format(count=2)
+        record = task_projection.record_of(session, item)
+        assert record.waits_for_a_person("blocked")
+        assert board.blocked_item_next_step(item.comments, item.assignee) is None
+
+
+def test_progress_between_recoveries_starts_the_count_again(engine):
+    sprint_id = test_replicas._sprint(
+        engine, test_replicas._company(engine), items=("todo",)
+    )
+    item_id = test_replicas._items(engine, sprint_id)[0].id
+    for _ in range(3):
+        _crash_and_recover(engine, item_id)
+    with Session(engine) as session:
+        events = task_events.for_task(session, item_id)
+        assert replicas.recoveries_without_progress(events) == 3
+        item = session.get(BacklogItem, item_id)
+        # A person moves it, or a delivery lands: that is progress.
+        task_events.record(
+            session, item, "delivered", "Developer", author="Dev", text=DELIVERABLE
+        )
+        session.commit()
+        assert (
+            replicas.recoveries_without_progress(task_events.for_task(session, item_id))
+            == 0
+        )

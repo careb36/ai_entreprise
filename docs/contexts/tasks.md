@@ -48,6 +48,10 @@ compose the tools from them.
 - The chain is append-only and keyed with `AUDIT_SIGNING_KEY` (a chain apart
   from the audit log). `verify_chain` reports an unsigned event after a signed
   one as `downgrade`.
+- The chain's encoding is a stored format: `test_task_events.py` pins
+  `CHAIN_VERSION` 1 with known-answer hashes (issue #901). A change to the
+  encoding needs a new `CHAIN_VERSION` and its own vector, and every older
+  version stays verifiable; a vector is never edited to make a test pass.
 - The thread is re-read under the chain's lock before a comment is appended,
   so a stale writer never drops a comment committed meanwhile.
 - A person's text is kept whole; text the platform writes is capped at

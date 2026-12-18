@@ -225,7 +225,10 @@ export const useAgentStore = create<AgentStore>((set, get) => {
               agent: normalized.agentRole || 'System',
               role: normalized.agentRole || 'System',
               task: normalized.task?.title || normalized.nodeName,
-              content: `Error in ${normalized.nodeName}: ${normalized.error}`,
+              content: i18n.t('glassroom.events.node_error', {
+                node: normalized.nodeName,
+                error: normalized.error,
+              }),
               type: 'error',
             })
           } else if (normalized.kind === 'system') {

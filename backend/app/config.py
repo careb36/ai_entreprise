@@ -534,12 +534,13 @@ class Settings(BaseSettings):
     SMTP_TIMEOUT_SECONDS: float = 20.0
 
     # ---------------------------------------------------------------------------
-    # Operational values that were read with os.getenv where they are used
-    # (issue #766, phase A of the configuration work): the same names and
-    # defaults, now in one place; the modules keep their floors.
+    # Operational values once read with os.getenv where used (issue #766,
+    # phase A): same names and defaults, in one place; modules keep floors.
     # ---------------------------------------------------------------------------
     # The task worker re-dispatches a To do item no sooner than this.
     DISPATCH_REQUEUE_COOLDOWN_SECONDS: int = 90
+    # Recoveries of an orphaned task with no progress between, then blocked (#901).
+    TASK_RECOVERY_LIMIT: int = 3
     # QA's "needs rework" sends the task back to the Developer on its own.
     AUTOPILOT_QA_REWORK_ENABLED: bool = True
     # A task's one rework budget, every cause together (issue #766); a company
@@ -551,7 +552,6 @@ class Settings(BaseSettings):
     # this many run at once per process (at least 1).
     INTEGRATION_RETRY_SECONDS: float = 60.0
     INTEGRATION_MAX_CONCURRENT: int = 2
-    # The backend's retries when the LLM proxy cannot be reached.
     LLM_PROXY_MAX_RETRIES: int = 2
     LLM_PROXY_RETRY_BACKOFF_SEC: float = 1.0
     # How long a coding CLI missing from the sandbox is not offered again.
