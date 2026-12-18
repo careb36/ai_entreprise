@@ -3160,6 +3160,7 @@
       "model_unknown": "precio desconocido (modelo no registrado)"
     },
     "reportedTokens": "{{tokens}} tokens informados",
+    "cacheHit": "{{ratio}} % de la entrada desde la caché ({{turns}} de {{total}} turnos)",
     "weightTitle": "Peso del prompt por sección"
   },
   "gitSettings": {

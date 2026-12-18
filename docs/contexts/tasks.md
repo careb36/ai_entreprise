@@ -117,6 +117,10 @@ waits for another task is not shown as waiting for a person.
 
 `task_filter.py` evaluates a filter over an allowlist of fields from the
 records the board reads (the Verifier's verdict, never the run's claims).
+Over every task it reads only the columns the row facts need, as plain rows;
+whole `BacklogItem` objects only when the filter reads a record fact
+(`rework_count`, `waits_for_person`), and otherwise for the page returned.
+That keeps a filter over 5,000 tasks within the specification's 300 ms (#535).
 `board_observations` keeps `observed` and `reported` apart per task.
 `GET /v1/tasks?q=` is a person's search (the command palette): `#12` names a
 task's id, other words must all be in the title. It is applied before the page

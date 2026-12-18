@@ -42,6 +42,13 @@ a daemon that announces ``lookup`` serves the walk, which came first. The
 idea of a walk the agent steers by direction and hops is LocAgent's
 ``TraverseGraph`` (arXiv 2503.09089); no code was taken.
 
+A language server (issue #893, ``lsp_navigation``): when every daemon
+announces the ``lsp`` feature and the call names a ``path``, the definition
+and references are asked of the language server the daemon's machine
+configured, at ``line`` (or where ``name`` is defined or first named in the
+file); when it does not answer, the graph does, and the text says which
+source answered and, for the graph, why the language server did not.
+
 ``workspace__lint`` (``workspace_lint``) is offered beside them in execution
 turns; ``schemas`` and ``run`` serve all four for ``WorkspaceToolbox``.
 """
@@ -51,7 +58,7 @@ from __future__ import annotations
 from typing import Any
 
 from services.evidence.context_read import redact_secrets
-from services.tools import mcp_tools, workspace_lint
+from services.tools import lsp_navigation, mcp_tools, workspace_lint
 from services.tools.code_graph import is_test_path
 from services.tools.developer_tool_schemas import SERVER
 from services.tools.workspace_git import clean_path
@@ -67,6 +74,7 @@ TOOLS = (*NAVIGATION, workspace_lint.TOOL)
 TIMEOUT_SECONDS = 20.0
 MAX_FILES = 20
 MAX_NAME = 200
+MAX_LINE = 1_000_000
 # The walk: files the daemon may reach (its cap is 60), files shown with
 # their edges, names shown per edge.
 WALK_MAX_FILES = 30
@@ -84,6 +92,7 @@ def offer(box: Any) -> None:
     """Set *box*'s ``navigation`` (whether the two tools are offered)."""
     if box is not None:
         box.navigation = offered()
+        box.lsp = box.navigation and lsp_navigation.offered()
 
 
 def _name(tool: str) -> str:
@@ -108,6 +117,10 @@ DEFINITION_SCHEMA = {
                     "type": "string",
                     "description": "Optional: only definitions in this file, relative to the project root.",
                 },
+                "line": {
+                    "type": "integer",
+                    "description": "Optional, with `path`: the line (1-based) where `name` is used; a language server, when the daemon has one, answers for that use.",
+                },
             },
             "required": ["name"],
         },
@@ -130,6 +143,10 @@ REFERENCES_SCHEMA = {
                 "path": {
                     "type": "string",
                     "description": "A file, relative to the project root.",
+                },
+                "line": {
+                    "type": "integer",
+                    "description": "Optional, with `path`: the line (1-based) where `name` is used; a language server, when the daemon has one, answers for that use.",
                 },
             },
         },
@@ -303,6 +320,10 @@ def navigate(
     path = clean_path(raw_path) if raw_path not in (None, "") else ""
     if tool == REFERENCES and not (name or path):
         raise ValueError("give `name`, `path` or both")
+    line = _clean_line(arguments.get("line"), path)
+    text, fallback = lsp_navigation.ask(box, tool, name, path, line, extra)
+    if text is not None:
+        return text
     lookup_request: dict[str, Any] = {"kind": tool}
     if name:
         lookup_request["name"] = name
@@ -330,9 +351,35 @@ def navigate(
         more=lookup.get("more") or 0,
         partial=partial,
     )
-    if tool == DEFINITION:
-        return _definition_text(name, lookup, partial)
-    return _references_text(name, path, lookup, partial)
+    extra["source"] = "graph"
+    if fallback:
+        extra["lsp_fallback"] = fallback
+    text = (
+        _definition_text(name, lookup, partial)
+        if tool == DEFINITION
+        else _references_text(name, path, lookup, partial)
+    )
+    if getattr(box, "lsp", False):
+        why = f"; the language server was not used: {fallback}" if fallback else ""
+        text += redact_secrets(
+            tool, f"\n[source: the code graph (names, not types){why}]"
+        )
+    return text
+
+
+def _clean_line(value: Any, path: str) -> int | None:
+    if value in (None, ""):
+        return None
+    number = 0
+    if isinstance(value, int) and not isinstance(value, bool):
+        number = value
+    elif isinstance(value, str) and value.strip().isdigit():
+        number = int(value)
+    if not 1 <= number <= MAX_LINE:
+        raise ValueError("`line` must be a line number from 1")
+    if not path:
+        raise ValueError("`line` needs `path`")
+    return number
 
 
 def _walk_request(arguments: dict[str, Any]) -> tuple[str, int, str]:
