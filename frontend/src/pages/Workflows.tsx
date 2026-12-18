@@ -10,7 +10,7 @@ import {
 import { Badge, Button, CountPill, LoadError, LoadingLine, PageHeader, Panel } from '../components/ui'
 import { useAppStore } from '../store/useAppStore'
 import { WorkflowEditor, type Editing } from './workflows/WorkflowEditor'
-import { ActionError, GraphSteps, StatusOf, ValidationReading, ValidityOf } from './workflows/WorkflowParts'
+import { ActionError, GraphSteps, StatusOf, ValidationReading, ValidityOf, WorkflowMeasurement } from './workflows/WorkflowParts'
 import { WorkflowBindings } from './workflows/WorkflowBindings'
 
 const NEW_TEMPLATE = {
@@ -142,6 +142,7 @@ function VersionRow({ version, role, latest, onRevise }: {
         {version.activated_by && <>{' · '}{t('workflows.activatedBy', { who: version.activated_by })}</>}
         {version.deactivated_by && <>{' · '}{t('workflows.endedBy', { who: version.deactivated_by })}</>}
       </p>
+      <WorkflowMeasurement version={version} />
       <div className="flex flex-wrap gap-2">
         {canDraft && (
           <Button size="sm" icon={ShieldCheck} loading={validate.isPending} onClick={() => validate.mutate(version.id)}>

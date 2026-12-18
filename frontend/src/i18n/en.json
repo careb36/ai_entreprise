@@ -5323,6 +5323,8 @@
       "integration_waiting": "A sprint's integration waits for a person",
       "standards_flagged": "The numbers flagged the company's standards in force; a revert waits for an Owner",
       "standards_proposed": "A company standards draft waits for an Owner",
+      "workflow_reverted": "The numbers reverted a workflow version to the one it replaced",
+      "workflow_flagged": "The numbers found a workflow version worse; it stays in force for an Owner to decide",
       "audit_anchors_uncovered": "The audit chain's anchors no longer cover it",
       "password_changed": "Your password was changed",
       "other": "A notification"
@@ -6225,7 +6227,8 @@
       "draft": "Draft",
       "active": "Active",
       "retired": "Retired",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "reverted": "Reverted"
     },
     "lifecycle": {
       "work": "Task work",
@@ -6285,6 +6288,24 @@
       "bind": "Bind",
       "unbind": "Unbind",
       "ownerBinds": "Only an Owner binds or unbinds a workflow."
+    },
+    "measure": {
+      "title": "The board's numbers",
+      "help": "Computed by the platform from the tasks pinned to this version, never from an agent's report. Two completed sprints after activation decide.",
+      "measuring": "Measuring: {{sprints}} of {{window}} sprints",
+      "result": {
+        "kept": "Kept by the numbers",
+        "reverted": "Reverted by the numbers",
+        "flagged": "Worse, flagged to the Owners",
+        "unmeasured": "Unmeasured",
+        "restored": "Restored by a revert"
+      },
+      "rework": "Rework per task",
+      "blocked": "Blocked share",
+      "firstAttempt": "First-attempt share",
+      "number": "{{label}}: {{baseline}} → {{measured}}",
+      "tasks": "{{baseline}} baseline tasks, {{measured}} pinned tasks (each side needs {{min}})",
+      "reasonsLabel": "Why"
     }
   },
   "emergency": {
