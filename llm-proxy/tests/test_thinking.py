@@ -220,6 +220,54 @@ def test_an_invalid_field_is_replaced_not_forwarded():
 
 # --- the timeouts derive from one setting ----------------------------------------
 
+def test_deepseek_receives_a_valid_effort_and_the_answer_says_so(client, upstream):
+    upstream.set("deepseek", _deepseek("planned"))
+
+    resp = _chat(client, thinking={"type": "enabled"}, reasoning_effort="max")
+
+    assert upstream.calls[0]["json"]["reasoning_effort"] == "max"
+    assert resp.get_json()["reasoning_effort"] == "max"
+
+
+def test_a_request_without_an_effort_is_sent_without_one(client, upstream):
+    upstream.set("deepseek", _deepseek("planned"))
+
+    resp = _chat(client, thinking={"type": "enabled"})
+
+    assert "reasoning_effort" not in upstream.calls[0]["json"]
+    assert "reasoning_effort" not in resp.get_json()
+
+
+def test_only_deepseek_receives_the_effort(client, upstream):
+    upstream.set("qwen", openai_ok("from qwen"))
+
+    resp = _chat(client, model="qwen3.7-plus", thinking={"type": "enabled"}, reasoning_effort="low")
+
+    assert "reasoning_effort" not in upstream.calls[0]["json"]
+    assert "reasoning_effort" not in resp.get_json()
+
+
+@pytest.mark.parametrize(("data", "env"), [
+    ({"thinking": {"type": "disabled"}, "reasoning_effort": "high"}, {}),
+    ({"thinking": {"type": "enabled"}, "reasoning_effort": "high"}, {"LLM_THINKING": "off"}),
+    ({"thinking": {"type": "enabled"}, "reasoning_effort": "ultra"}, {}),
+])
+def test_an_effort_without_thinking_or_undocumented_is_dropped(data, env):
+    assert "reasoning_effort" not in thinking.prepare("deepseek", data, env=env)
+
+
+def test_the_retry_without_thinking_drops_the_effort(client, upstream):
+    upstream.set("deepseek", [
+        _deepseek(None, "length", reasoning="long reasoning", tokens=4096),
+        _deepseek('{"tasks": []}', tokens=300),
+    ])
+
+    resp = _chat(client, headers=STRUCTURED, thinking={"type": "enabled"}, reasoning_effort="max")
+
+    assert [c["json"].get("reasoning_effort") for c in upstream.calls] == ["max", None]
+    assert "reasoning_effort" not in resp.get_json()
+
+
 def test_the_timeouts_derive_from_the_upstream_budget():
     assert timeouts.upstream_timeout_seconds({}) == 300.0
     assert timeouts.worker_timeout_seconds({}) == 330
