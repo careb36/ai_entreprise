@@ -2,11 +2,13 @@
 // its new page, the sub-navigation's groups with the danger zone last, the
 // sidebar and the command palette pointing at the same pages, and deleting
 // the company only once its name is typed back.
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import App from '../../App'
 import { api } from '../../services/api'
 import { useAuthStore } from '../../store/useAuthStore'
+import { useAppStore } from '../../store/useAppStore'
+import type { CompanyMembership } from '../../services/api'
 import { STORAGE_KEY_SIDEBAR } from '../../lib/constants'
 import { LEGACY_SETTINGS_ROUTES } from '../../components/shell/settingsSections'
 import { authenticate, installAppTestHooks, render } from '../../test/appFixtures'
@@ -95,13 +97,17 @@ describe('the Settings area', () => {
 })
 
 describe('the danger zone', () => {
-  it('deletes the company only once its name is typed back', async () => {
-    authenticate()
+  // The account as the backend answers `/me` once the company is gone. The
+  // real `loadMe` runs: stubbing it out would leave the deleted company as a
+  // membership, which the route guard re-selects and sends home (`/evidence`).
+  function deleteCompanyLeaving(remaining: CompanyMembership[]) {
     vi.spyOn(api, 'companyDeletion').mockResolvedValue({ rows: { sprints: 2 }, blockers: [] })
     const remove = vi.spyOn(api, 'deleteCompany').mockResolvedValue({ company_id: 1, company_name: 'Example company', rows: {} })
-    const loadMe = useAuthStore.getState().loadMe
-    useAuthStore.setState({ loadMe: vi.fn().mockResolvedValue(undefined) })
-    onTestFinished(() => { useAuthStore.setState({ loadMe }) })
+    vi.spyOn(api, 'me').mockResolvedValue({ user_id: 7, email: 'owner@example.test', full_name: 'Owner', memberships: remaining })
+    return remove
+  }
+
+  async function typeTheNameAndDelete() {
     open('/settings/danger')
     expect(await screen.findByRole('heading', { level: 1, name: 'Danger zone' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Delete company/ }))
@@ -113,8 +119,29 @@ describe('the danger zone', () => {
     fireEvent.change(typed, { target: { value: 'Example company' } })
     expect(confirm).toBeEnabled()
     fireEvent.click(confirm)
+  }
+
+  it('deletes the company only once its name is typed back', async () => {
+    authenticate()
+    const others: CompanyMembership[] = [{ company_id: 2, human_role: 'Manager' }, { company_id: 3, human_role: 'Viewer' }]
+    useAuthStore.setState({ memberships: [{ company_id: 1, human_role: 'Owner' }, ...others] })
+    const remove = deleteCompanyLeaving(others)
+    await typeTheNameAndDelete()
     await waitFor(() => expect(remove).toHaveBeenCalledWith(1, 'Example company'))
-    await waitFor(() => expect(window.location.pathname).toBe('/companies/select'))
+    // The selector renders only once the guard has let the refreshed account through.
+    expect(await screen.findByRole('heading', { name: 'Select a company' })).toBeInTheDocument()
+    expect(useAuthStore.getState().memberships).toEqual(others)
+    expect(window.location.pathname).toBe('/companies/select')
+    expect(useAppStore.getState().companyId).toBeNull()
+  })
+
+  it('sends the Owner of no company left to create one', async () => {
+    authenticate()
+    const remove = deleteCompanyLeaving([])
+    await typeTheNameAndDelete()
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(1, 'Example company'))
+    await waitFor(() => expect(window.location.pathname).toBe('/companies/new'))
+    expect(useAppStore.getState().companyId).toBeNull()
   })
 
   it('keeps the delete closed to anyone but an Owner', async () => {

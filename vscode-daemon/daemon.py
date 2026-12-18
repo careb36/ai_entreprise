@@ -54,6 +54,7 @@ import git_resolve
 import git_base, git_sync, git_workspace  # noqa: E401 - one line: this file may only shrink.
 from git_workspace import git_info, remote_web_url  # noqa: F401 - re-exported for callers of daemon.py
 import host_folders
+import lsp_server
 from host_folders import WorkspaceError, browse, filesystem_roots, inspect_project, project_snapshot  # noqa: F401 - re-exported
 import nats_connect
 import nats_scope
@@ -436,6 +437,7 @@ async def main():
     heartbeat = asyncio.create_task(daemon_status.heartbeat_loop(nc))
 
     logger.info("Daemon ready on %s (%s), home %s, protocol %d.", host["hostname"], host["platform"], host["home"], daemon_status.PROTOCOL_VERSION)
+    lsp_server.report_at_start()  # Off unless FABRIQUE_LSP_SERVERS names one (§5.16).
     try:
         while True:
             await asyncio.sleep(3600)

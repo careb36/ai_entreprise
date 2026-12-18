@@ -41,7 +41,8 @@ rows.
 - The proxy sends a model only when the provider's live list has it; an
   unknown id is refused (`unknown_model`), never replaced.
 - Every call names its thinking mode; no call is left to the provider's
-  default.
+  default. A reasoning effort is sent only when configured, only with
+  thinking on, and only to DeepSeek; the turn records the one the proxy sent.
 - A company connection's key and headers are encrypted at rest and never
   serialized; it has no fallback to the deployment's providers.
 - Suggestions are never applied on their own. The routing record, the
@@ -85,8 +86,8 @@ there too.
 - `providers.py`, `upstream.py`, `gemini.py`: one chat completion per
   provider; `UpstreamError` names the failure (`upstream_timeout`,
   `empty_content`, `empty_content_reasoning_exhausted`).
-- `thinking.py`: DeepSeek's `thinking` field, dropped for other providers;
-  `LLM_THINKING` overrides.
+- `thinking.py`: DeepSeek's `thinking` and `reasoning_effort` fields, dropped
+  for other providers; `LLM_THINKING` overrides.
 - `inline_tool_calls.py`: a tool call DeepSeek wrote as text in `content` is
   read back into `tool_calls`, or retried once when the request offered no
   tools.
@@ -112,6 +113,19 @@ Architect, SecOps, the developer roles and Designer, with
 `LLM_THINKING_RESERVE_TOKENS` added to `max_tokens`; off otherwise. A
 structured call that ran out of budget reasoning is retried once with thinking
 off.
+
+Reasoning effort (issue #891): DeepSeek's chat completions take
+`reasoning_effort` (`low`, `high`, `max`; `high` by default). A thinking call
+carries one only when configured: `LLM_REASONING_EFFORT_BY_ROLE` for a role,
+else `LLM_REASONING_EFFORT` (`""` sends none, so requests stay as they were;
+`auto` the role defaults: `max` for PO and Architect, `high` for SecOps, `low`
+for the developer roles and Designer; or one level for every call). The
+reserve follows the effort: half for `low`, double for `max`. The proxy sends
+the field to DeepSeek only and only with thinking on, drops it on the
+structured retry, and reports the effort it sent in the answer
+(`reasoning_effort`); the turn's audit row keeps it in
+`details.reasoning_effort`, an observation, so its cost is read from the turn
+rows. The levels and their guidance follow DeepSeek Harness (MIT).
 
 ### Model routing
 

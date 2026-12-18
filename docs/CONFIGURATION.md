@@ -164,7 +164,9 @@ slowapi limits, per client address unless noted, stored in `RATE_LIMIT_STORAGE_U
 | `LLM_PROXY_URL` | `http://localhost:5100` | Where every model call goes. Compose: `http://llm-proxy:5100`. |
 | `LLM_UPSTREAM_TIMEOUT_SECONDS` | `300` | Budget of one chat request at the proxy, fallbacks included. The backend waits this plus 15 s. Backend and proxy. |
 | `LLM_THINKING` | `auto` | DeepSeek's thinking mode: `auto`, `on` or `off`. Policy in [models](contexts/models.md). Backend and proxy. |
-| `LLM_THINKING_RESERVE_TOKENS` | `16384` | Added to a thinking call's `max_tokens` for the reasoning. |
+| `LLM_THINKING_RESERVE_TOKENS` | `16384` | Added to a thinking call's `max_tokens` for the reasoning: half with `reasoning_effort: low`, double with `max`. |
+| `LLM_REASONING_EFFORT` | `""` | DeepSeek's `reasoning_effort` on a thinking call: `""` sends none (DeepSeek's default, `high`); `auto` the role defaults (`max` PO and Architect, `high` SecOps, `low` the developer roles and Designer); `low`, `high` or `max` for every thinking call. Policy in [models](contexts/models.md). |
+| `LLM_REASONING_EFFORT_BY_ROLE` | `""` | One role's effort, JSON: `{"<role>": "low" \| "high" \| "max"}`; wins over `LLM_REASONING_EFFORT`. An unreadable entry is ignored. |
 | `LLM_PROXY_MAX_RETRIES` | `2` | Backend retries when the proxy cannot be reached. |
 | `LLM_PROXY_RETRY_BACKOFF_SEC` | `1.0` | Backoff between those retries. |
 | `AGENT_MODEL` | `""` | One model id for every role instead of the DeepSeek defaults. Use ids from the proxy's `GET /v1/models`. |
@@ -401,6 +403,12 @@ Read by `vscode-daemon/` on the computer that holds the projects. Protocol: [`vs
 | `FABRIQUE_ARTIFACTS_MIN_FREE_MB` | `1024` | A program run is refused when less space is free under the artifacts root. |
 | `FABRIQUE_ARTIFACTS_RETENTION_DAYS` | `14` | Run folders older than this are removed when the next program run starts (the owner's decision 8). |
 | `FABRIQUE_COMMAND_DENY` | unset | Comma-separated command patterns the daemon always refuses; a request cannot relax it. |
+| `FABRIQUE_LSP_SERVERS` | unset (off) | Language servers for code navigation (PROTOCOL.md §5.16, issue #893), a JSON object by language: `{"python": "pyright-langserver", "typescript": {"command": "typescript-language-server", "tsserver_path": "/usr/lib/node_modules/typescript/lib"}}`. A command is one executable, absolute or on the `PATH`, already installed (the daemon installs nothing) and allow-listed: `pyright-langserver` or `basedpyright-langserver` for `python`, `typescript-language-server` for `typescript`; it runs with `--stdio` only, never from inside the project. `typescript-language-server` needs `tsserver_path`, a TypeScript outside the project, so the project's own `node_modules` never runs. A server that cannot be used is left out and the `lsp` feature is not announced for it. |
+| `FABRIQUE_LSP_CONFINE` | `none` | `bwrap` (Linux) runs each language server under bubblewrap: the whole file system read-only, no network, its own process namespace. Required when `FABRIQUE_SANDBOX_REQUIRED` is set; without it no language server runs then. With `none` the daemon warns at start that its servers run on the host. |
+| `FABRIQUE_LSP_MAX_SERVERS` | `4` | Language-server processes at once (1–16); the least recently used idle one is stopped to make room. |
+| `FABRIQUE_LSP_START_SECONDS` | `30` | Deadline of a server's `initialize` (1–120). |
+| `FABRIQUE_LSP_REQUEST_SECONDS` | `10` | Deadline of one request (1–60); past it the request is cancelled and the server stopped. |
+| `FABRIQUE_LSP_IDLE_SECONDS` | `300` | A server idle this long is shut down (5–3600). |
 | `FABRIQUE_SELF_HOST_SOURCE` | the La Fabrique repository the daemon runs from | The repository `workspace.self_host.checkout` copies for an owner action (PROTOCOL.md §5.9). The request never names it. |
 | `FABRIQUE_SELF_HOST_ROOT` | `~/fabrique-self-host` | The folder the self-hosting snapshots go under; the request names only a folder inside it. |
 | `FABRIQUE_SELF_HOST_LAND_TIMEOUT` | `5400` | Seconds the owner action `land_branch` lets `scripts/land.sh` run on `FABRIQUE_SELF_HOST_SOURCE` (its `check.sh full` included) before the daemon kills its process group (PROTOCOL.md §5.11). land.sh runs without this daemon's own `LAND_*` variables, with `LAND_OWNER=1` only when the request asks, and with `PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring` unless the daemon's environment sets another, so the proxy's Poetry install in `check.sh full` never waits on a desktop keyring. `push_main` uses this machine's own git credentials for `origin` (an ssh key without a passphrase, an agent or a credential helper; nothing prompts). |

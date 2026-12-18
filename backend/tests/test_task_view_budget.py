@@ -114,6 +114,29 @@ def test_a_filter_s_queries_grow_only_by_its_chunks_never_per_task(sqlite_sessio
     assert few <= many <= few + 2 * chunks, (few, many, chunks)
 
 
+def test_a_filter_loads_whole_tasks_only_for_its_page(sqlite_session):
+    """The deterministic half of the time (#894): a filter that reads no
+    record fact reads every task as plain columns, and whole ``BacklogItem``
+    objects (identity map, mutable comments) only for the page it returns,
+    whose ``waits_for_person`` and ``rework_count`` read the comments."""
+    company_id = _seed_tasks(sqlite_session, 300).id
+    tree = task_filters.parse_filter(_BUDGET_FILTER)
+    loaded = []
+
+    def load(target, _context):
+        loaded.append(target.id)
+
+    sqlite_session.expire_all()
+    event.listen(BacklogItem, "load", load)
+    try:
+        result = task_filter.query(sqlite_session, company_id, tree, limit=10)
+    finally:
+        event.remove(BacklogItem, "load", load)
+    assert len(result["tasks"]) == 10 < result["count"]
+    assert sorted(loaded) == [task["id"] for task in result["tasks"]]
+    assert all("waits_for_person" in task for task in result["tasks"])
+
+
 @pytest.mark.xdist_group("wall_clock")
 def test_a_filter_over_five_thousand_tasks_answers_within_the_page_budget(
     sqlite_session,
