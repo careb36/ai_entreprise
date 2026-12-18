@@ -3,6 +3,7 @@ import { api } from '../services/api'
 import { type GlassroomStream, openGlassroomStream } from '../services/api/stream'
 import i18n from '../i18n'
 import { parseTimestamp } from '../lib/kanban'
+import { createFrameBatcher, mergeByTime } from './streamBatch'
 import {
   type AgentEvent,
   type AgentFsmState,
@@ -132,7 +133,133 @@ function closeActiveEventSource() {
   activeEventSource = null
 }
 
+type LiveSlice = Pick<AgentStore, 'agentStates' | 'rolePalettes' | 'lastRetro'>
+
+function liveCopy(state: LiveSlice): LiveSlice {
+  return {
+    agentStates: { ...state.agentStates },
+    rolePalettes: { ...state.rolePalettes },
+    lastRetro: state.lastRetro,
+  }
+}
+
+/** *event* applied to *live*, a copy the caller owns (see applyAgentEvent). */
+function applyEventTo(live: LiveSlice, event: AgentEvent): void {
+  const palettes = live.rolePalettes
+  const agentStates = live.agentStates
+
+  const upsertRole = (role: string, patch: Partial<AgentLiveState>) => {
+    const color = assignRolePalette(palettes, role)
+    palettes[role] = color
+    const defaults: AgentLiveState = {
+      role,
+      fsmState: 'idle',
+      currentActivity: '',
+      color,
+      lastSeen: new Date().toISOString(),
+      lastTaskTitle: undefined,
+      lastTaskId: undefined,
+      lastSemanticType: undefined,
+    }
+    agentStates[role] = Object.assign(
+      defaults,
+      agentStates[role] ?? {},
+      patch,
+      { lastSeen: event.timestamp || new Date().toISOString() },
+    )
+  }
+
+  switch (event.kind) {
+    case 'nodeStart':
+      upsertRole(event.agentRole, {
+        fsmState: 'active',
+        currentActivity: event.status,
+        lastTaskTitle: event.task?.title ?? event.nodeName,
+        lastTaskId: event.task?.id,
+        lastSemanticType: event.semanticType,
+      })
+      break
+    case 'nodeEnd':
+      upsertRole(event.agentRole, {
+        fsmState: 'waiting',
+        currentActivity: '',
+        lastTaskTitle: event.task?.title ?? event.nodeName,
+        lastTaskId: event.task?.id,
+        lastSemanticType: event.semanticType,
+      })
+      break
+    case 'nodeError':
+      upsertRole(event.agentRole, {
+        fsmState: 'error',
+        currentActivity: event.error,
+        lastTaskTitle: event.task?.title ?? event.nodeName,
+        lastTaskId: event.task?.id,
+        lastSemanticType: event.semanticType,
+      })
+      break
+    case 'agentMessage':
+      upsertRole(event.agentRole, {
+        fsmState: 'active',
+        currentActivity: event.content.slice(0, 60),
+        lastTaskTitle: event.task?.title,
+        lastTaskId: event.task?.id,
+        lastSemanticType: event.semanticType,
+      })
+      break
+    // 'system' events don't map to a specific role
+    case 'retrospective': {
+      const retro = event as AgentRetrospectiveEvent
+      live.lastRetro = {
+        completionRate: retro.completionRate,
+        doneTasks: retro.doneTasks,
+        totalTasks: retro.totalTasks,
+        reworkCycles: retro.reworkCycles,
+        blockedTasks: retro.blockedTasks,
+        qaFailures: retro.qaFailures,
+        receivedAt: retro.timestamp,
+      }
+      break
+    }
+  }
+}
+
+/** One streamed event: what it changes in the agents' state, and what it shows. */
+interface StreamItem {
+  event?: AgentEvent
+  message?: AgentMessage
+}
+
+/**
+ * Whether *message* is shown: the backend replays the sprint's history on
+ * every connection, with the same event ids each time, so after a
+ * reconnection what is already shown is not shown again.
+ */
+function admit(message: AgentMessage): boolean {
+  if (!message.eventId) return true
+  if (seenEventIds.has(message.eventId)) return false
+  seenEventIds.add(message.eventId)
+  return true
+}
+
+function capped(messages: AgentMessage[]): AgentMessage[] {
+  return messages.length > MAX_MESSAGES ? messages.slice(-MAX_MESSAGES) : messages
+}
+
 export const useAgentStore = create<AgentStore>((set, get) => {
+  // The stream's events wait here and reach the store together, once per
+  // animation frame (streamBatch.ts): the history replayed on every
+  // connection is one change to the store, not one per event.
+  const streamQueue = createFrameBatcher<StreamItem>((items) => {
+    const shown = items.flatMap(item => (item.message && admit(item.message) ? [item.message] : []))
+    const events = items.flatMap(item => (item.event ? [item.event] : []))
+    if (shown.length === 0 && events.length === 0) return
+    set((state) => {
+      const live = liveCopy(state)
+      for (const event of events) applyEventTo(live, event)
+      return { ...live, messages: capped(mergeByTime(state.messages, shown)) }
+    })
+  })
+
   // An EventSource cannot send an Authorization header: with authentication
   // required the stream takes a short-lived ticket for the sprint, fetched
   // anew for every connection and reconnection. Without one (no login, or the
@@ -184,19 +311,18 @@ export const useAgentStore = create<AgentStore>((set, get) => {
             ...taskMeta,
           }
 
-          get().applyAgentEvent(normalized)
-
+          let message: AgentMessage | undefined
           if (normalized.kind === 'nodeStart') {
-            get().addMessage({
+            message = {
               ...messageBase,
               agent: normalized.agentRole || 'System',
               role: normalized.agentRole || 'System',
               task: normalized.task?.title || normalized.nodeName,
               content: normalized.status,
               type: 'agent_start',
-            })
+            }
           } else if (normalized.kind === 'nodeEnd') {
-            get().addMessage({
+            message = {
               ...messageBase,
               agent: normalized.agentRole || 'System',
               role: normalized.agentRole || 'System',
@@ -208,9 +334,9 @@ export const useAgentStore = create<AgentStore>((set, get) => {
                   task: normalized.nodeName,
                 }),
               type: 'agent_complete',
-            })
+            }
           } else if (normalized.kind === 'agentMessage') {
-            get().addMessage({
+            message = {
               ...messageBase,
               agent: normalized.agentRole || 'System',
               role: normalized.agentRole || 'System',
@@ -218,9 +344,9 @@ export const useAgentStore = create<AgentStore>((set, get) => {
               preview: typeof raw.preview === 'string' ? raw.preview : undefined,
               content: normalized.content,
               type: 'message',
-            })
+            }
           } else if (normalized.kind === 'nodeError') {
-            get().addMessage({
+            message = {
               ...messageBase,
               agent: normalized.agentRole || 'System',
               role: normalized.agentRole || 'System',
@@ -230,21 +356,22 @@ export const useAgentStore = create<AgentStore>((set, get) => {
                 error: normalized.error,
               }),
               type: 'error',
-            })
+            }
           } else if (normalized.kind === 'system') {
-            get().addMessage({
+            message = {
               ...messageBase,
               id: normalized.eventId || crypto.randomUUID(),
               agent: 'System',
               task: normalized.task?.title,
               content: normalized.content,
               type: 'status',
-            })
+            }
           }
+          streamQueue.push({ event: normalized, message })
           return
         }
 
-        get().addMessage({
+        streamQueue.push({ message: {
           id: String(raw.id || crypto.randomUUID()),
           eventId: typeof raw.event_id === 'string' ? raw.event_id : undefined,
           timestamp: String(raw.timestamp || new Date().toISOString()),
@@ -270,7 +397,7 @@ export const useAgentStore = create<AgentStore>((set, get) => {
             raw.type === 'message'
               ? raw.type
               : 'message',
-        })
+        } })
       } catch (error) {
         console.error('Failed to parse SSE message:', error)
       }
@@ -282,6 +409,8 @@ export const useAgentStore = create<AgentStore>((set, get) => {
         return
       }
 
+      // What arrived before the drop is shown now, not after the reconnection.
+      streamQueue.flush()
       closeActiveEventSource()
       set({ isConnected: false })
 
@@ -318,17 +447,8 @@ export const useAgentStore = create<AgentStore>((set, get) => {
     lastRetro: null,
 
     addMessage: (message) => {
-      // The backend replays the sprint's history on every connection, with
-      // the same event ids each time: after a reconnection, what is already
-      // shown is not shown again.
-      if (message.eventId) {
-        if (seenEventIds.has(message.eventId)) return
-        seenEventIds.add(message.eventId)
-      }
-      set((state) => {
-        const next = insertByTime(state.messages, message)
-        return { messages: next.length > MAX_MESSAGES ? next.slice(-MAX_MESSAGES) : next }
-      })
+      if (!admit(message)) return
+      set((state) => ({ messages: capped(insertByTime(state.messages, message)) }))
     },
 
     /**
@@ -338,84 +458,9 @@ export const useAgentStore = create<AgentStore>((set, get) => {
      */
     applyAgentEvent: (event: AgentEvent) => {
       set((state) => {
-        const palettes = { ...state.rolePalettes }
-        const agentStates = { ...state.agentStates }
-
-        const upsertRole = (role: string, patch: Partial<AgentLiveState>) => {
-          const color = assignRolePalette(palettes, role)
-          palettes[role] = color
-          const defaults: AgentLiveState = {
-            role,
-            fsmState: 'idle',
-            currentActivity: '',
-            color,
-            lastSeen: new Date().toISOString(),
-            lastTaskTitle: undefined,
-            lastTaskId: undefined,
-            lastSemanticType: undefined,
-          }
-          agentStates[role] = Object.assign(
-            defaults,
-            agentStates[role] ?? {},
-            patch,
-            { lastSeen: event.timestamp || new Date().toISOString() },
-          )
-        }
-
-        switch (event.kind) {
-          case 'nodeStart':
-            upsertRole(event.agentRole, {
-              fsmState: 'active',
-              currentActivity: event.status,
-              lastTaskTitle: event.task?.title ?? event.nodeName,
-              lastTaskId: event.task?.id,
-              lastSemanticType: event.semanticType,
-            })
-            break
-          case 'nodeEnd':
-            upsertRole(event.agentRole, {
-              fsmState: 'waiting',
-              currentActivity: '',
-              lastTaskTitle: event.task?.title ?? event.nodeName,
-              lastTaskId: event.task?.id,
-              lastSemanticType: event.semanticType,
-            })
-            break
-          case 'nodeError':
-            upsertRole(event.agentRole, {
-              fsmState: 'error',
-              currentActivity: event.error,
-              lastTaskTitle: event.task?.title ?? event.nodeName,
-              lastTaskId: event.task?.id,
-              lastSemanticType: event.semanticType,
-            })
-            break
-          case 'agentMessage':
-            upsertRole(event.agentRole, {
-              fsmState: 'active',
-              currentActivity: event.content.slice(0, 60),
-              lastTaskTitle: event.task?.title,
-              lastTaskId: event.task?.id,
-              lastSemanticType: event.semanticType,
-            })
-            break
-          // 'system' events don't map to a specific role
-          case 'retrospective': {
-            const retro = event as AgentRetrospectiveEvent
-            const retroEntry: SprintRetro = {
-              completionRate: retro.completionRate,
-              doneTasks: retro.doneTasks,
-              totalTasks: retro.totalTasks,
-              reworkCycles: retro.reworkCycles,
-              blockedTasks: retro.blockedTasks,
-              qaFailures: retro.qaFailures,
-              receivedAt: retro.timestamp,
-            }
-            return { agentStates, rolePalettes: palettes, lastRetro: retroEntry }
-          }
-        }
-
-        return { agentStates, rolePalettes: palettes }
+        const live = liveCopy(state)
+        applyEventTo(live, event)
+        return live
       })
     },
 
@@ -423,6 +468,8 @@ export const useAgentStore = create<AgentStore>((set, get) => {
     setConnectionError: (error) => set({ connectionError: error }),
     setSprintId: (sprintId) => set({ sprintId }),
     clearMessages: () => {
+      // What the previous connection queued belongs to what is cleared.
+      streamQueue.drop()
       seenEventIds.clear()
       set({ messages: [], agentStates: {}, rolePalettes: {}, lastRetro: null })
     },
@@ -438,6 +485,9 @@ export const useAgentStore = create<AgentStore>((set, get) => {
     },
 
     disconnect: () => {
+      // What arrived before leaving is kept, as it was when each event was
+      // published on arrival; the next connect() clears it.
+      streamQueue.flush()
       connectionToken += 1
       reconnectAttempt = 0
       clearReconnectTimer()
