@@ -24,6 +24,22 @@ each line naming the path and lines and the call that shows them again.
 Whole reads also keep the history's prefix stable for a provider's prompt
 cache.
 
+Compaction happens at a high watermark, not every round (issue #933): while
+the tool results in the history together stay within
+``TOOL_HISTORY_COMPACT_AT_CHARS`` nothing is changed and the history is only
+appended to, so each request starts with the previous one byte for byte and
+a provider's prefix cache (DeepSeek's) hits on all of it. Past the
+watermark every round older than the last *keep* is compacted at once, and
+the old reads still current stay whole only while the results fit half the
+watermark, so the next compaction is at least that many characters of new
+results away. Compacting every round instead rewrote the round that had
+just aged, a point that moved forward each round, and the cache missed from
+there on. Taken from DeepSeek Harness (MIT; the design, no code): its basic
+compaction triggers at ``thresholdRatio`` of a budget, and its image offload
+drops a fixed quantum at a "stepped high watermark" so that an old request
+prefix is not rewritten after every new image. A watermark of 0 compacts
+every round, as before.
+
 The assistant messages (the calls, and any provider's signature on them)
 are never changed; only the content of the old ``tool`` messages.
 """
@@ -42,7 +58,8 @@ PREFIX = (
     "[Earlier result, summarized to save space; call the tool again for all of it] "
 )
 # How the tool loop's budget note opens (``mcp_tools.round_note``): stale once
-# its round is old, so an old result loses it whether or not it is summarized.
+# its round is old, so a result loses it when it is compacted, summarized or
+# not; between compactions it stays as it was appended.
 ROUND_NOTE = "\n\n[Tool round "
 
 
@@ -180,23 +197,39 @@ def _shrink(
     return len(whole) - len(line)
 
 
+def tool_chars(
+    history: list[dict[str, Any]], results: list[tuple[int, int, dict[str, Any]]]
+) -> int:
+    """The characters of every ``tool`` message in *history*, as sent."""
+    return sum(len(str(history[i].get("content") or "")) for i, _r, _o in results)
+
+
 def compress(
     history: list[dict[str, Any]],
     results: list[tuple[int, int, dict[str, Any]]],
     current_round: int,
     keep: int,
     max_chars: int = 0,
+    compact_at: int = 0,
 ) -> int:
     """Replace, in place, the ``tool`` messages of rounds older than the last
     *keep* before *current_round* with their summary line. *results* holds
     ``(index in history, round, observation)`` for each tool message.
 
-    An old read that is still the latest view of its lines stays whole while
-    every tool message together is at most *max_chars* characters (0: no
-    bound); past it the oldest such reads are summarized until it fits.
-    Returns how many characters were taken out."""
+    With *compact_at* above 0 nothing happens until the tool messages
+    together pass *compact_at* characters (the high watermark); then the
+    whole block is compacted at once and *max_chars* is at most half of
+    *compact_at*. An old read that is still the latest view of its lines
+    stays whole while every tool message together is at most *max_chars*
+    characters (0: no bound); past it the oldest such reads are summarized
+    until it fits. Returns how many characters were taken out."""
     if keep <= 0:
         return 0
+    if compact_at > 0:
+        if tool_chars(history, results) <= compact_at:
+            return 0  # Below the watermark: the history is only appended to.
+        low = compact_at // 2
+        max_chars = min(max_chars, low) if max_chars > 0 else low
     notes, saved, live = _not_latest(results), 0, []
     for index, round_no, observation in results:
         if round_no > current_round - 1 - keep:
@@ -207,7 +240,7 @@ def compress(
         saved += _shrink(history, index, observation, notes.get(index, ""))
     if max_chars <= 0:
         return saved
-    total = sum(len(str(history[i].get("content") or "")) for i, _r, _o in results)
+    total = tool_chars(history, results)
     for index, observation in live:
         if total <= max_chars:
             break

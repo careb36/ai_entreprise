@@ -442,7 +442,17 @@ call written as text; the tool budget had run out" if it happens again.
   deletion of a folder holding it, no later read covering
   them) stays whole while all the results fit `TOOL_HISTORY_MAX_CHARS`; past
   it the oldest reads go, each line naming the path, the lines and the
-  `workspace__read` call that shows them again (issue #766).
+  `workspace__read` call that shows them again (issue #766). Compaction
+  happens only at a high watermark (issue #933): while the results together
+  stay within `TOOL_HISTORY_COMPACT_AT_CHARS` nothing is changed and the
+  history is only appended to, round notes included, so every request starts
+  with the one before it byte for byte and a provider's prefix cache
+  (DeepSeek's, counted as `cache_hit_tokens`) serves all of it. Past the
+  watermark every round older than the last `TOOL_HISTORY_KEEP_ROUNDS` is
+  compacted at once, and the still-current reads stay whole only within half
+  the watermark, so the next compaction is at least that far away. A round
+  note goes with its round's compaction. Design from DeepSeek Harness (MIT;
+  its `thresholdRatio` and stepped high watermark), no code.
 
 ### The repository map and the code graph
 
@@ -489,7 +499,7 @@ call written as text; the tool budget had run out" if it happens again.
 
 ## See also
 
-- Settings (`MCP_*`, `DEVELOPER_TOOLS_ENABLED`, `REPO_MAP_MAX_CHARS`, `CODE_GRAPH_*`, `EDIT_LINT_*`, `TOOL_HISTORY_KEEP_ROUNDS`, `TOOL_HISTORY_MAX_CHARS`, `TOOL_RESULT_SPILL_MAX_CHARS`, `TOOL_REPEAT_THRESHOLDS`, `RESEARCH_*`, `GROUNDING_*`): [configuration](../CONFIGURATION.md).
+- Settings (`MCP_*`, `DEVELOPER_TOOLS_ENABLED`, `REPO_MAP_MAX_CHARS`, `CODE_GRAPH_*`, `EDIT_LINT_*`, `TOOL_HISTORY_KEEP_ROUNDS`, `TOOL_HISTORY_MAX_CHARS`, `TOOL_HISTORY_COMPACT_AT_CHARS`, `TOOL_RESULT_SPILL_MAX_CHARS`, `TOOL_REPEAT_THRESHOLDS`, `RESEARCH_*`, `GROUNDING_*`): [configuration](../CONFIGURATION.md).
 - The daemon side (`vscode-daemon/workspace_read.py`, `workspace_edit.py`, `repo_map.py`, `code_graph.py`, `signatures.py`): [workspace](workspace.md).
 - The evidence side (`context_read`, `grounding`, `sources`, `risk`): [evidence](evidence.md).
 - How the context was moved into its folder: [the migration record](../architecture/MIGRATION.md#step-7-tools).

@@ -159,8 +159,7 @@ class Settings(BaseSettings):
     # With DELIVERY_TESTS_ENABLED: install the dependencies before the tests
     # when a manifest the delivery wrote differs from the last install's
     # (services/workspace/dependency_install.py), in the same sandbox, with
-    # the network open (a registry is needed) unless DELIVERY_INSTALL_NETWORK
-    # is false.
+    # the network open (a registry is needed) unless DELIVERY_INSTALL_NETWORK is false.
     DELIVERY_INSTALL_ENABLED: bool = True
     DELIVERY_INSTALL_TIMEOUT_SECONDS: float = 600.0
     DELIVERY_INSTALL_NETWORK: bool = True
@@ -296,11 +295,12 @@ class Settings(BaseSettings):
     # runs among them (the owner's decision 3: three; only the Owner raises it).
     PROGRAM_RUNS_PER_TASK: int = 5
     PROGRAM_EVAL_RUNS_PER_TASK: int = 3
-    # The tool loop (``tools/tool_history.py``): results older than the last KEEP
-    # rounds go to the model as one line (0: none); an old read that is still the
-    # latest view stays whole while all results fit MAX_CHARS (0: no bound).
+    # The tool loop (``tools/tool_history.py``), compacted only past COMPACT_AT chars
+    # (0: every round): results older than KEEP rounds become one line (0: none); a
+    # read still current stays whole while all results fit MAX_CHARS (0: no bound).
     TOOL_HISTORY_KEEP_ROUNDS: int = 3
     TOOL_HISTORY_MAX_CHARS: int = 120000
+    TOOL_HISTORY_COMPACT_AT_CHARS: int = 96000
     # A result over its budget (``tools/result_spill.py``): the whole text kept for
     # ``results__read``, at most this many characters in all (0: off); and the
     # counts of one call repeated at which the loop reminds the model (empty: off).

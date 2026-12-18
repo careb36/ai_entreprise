@@ -491,10 +491,11 @@ def _rounds(
     # ones go to the model as one line (``services/tool_history.py``).
     results: list[tuple[int, int, dict[str, Any]]] = []
     keep, budget = settings.TOOL_HISTORY_KEEP_ROUNDS, settings.TOOL_HISTORY_MAX_CHARS
+    watermark = settings.TOOL_HISTORY_COMPACT_AT_CHARS  # Issue #933.
     read_max = _result_budget(toolbox)
     guard = repeat_guard.RepeatGuard()
     for round_no in range(1, rounds + 1):
-        tool_history.compress(history, results, round_no, keep, budget)
+        tool_history.compress(history, results, round_no, keep, budget, watermark)
         result = client.chat(
             messages=history, model=model, role=role, tools=schemas, **billing
         )
@@ -531,7 +532,7 @@ def _rounds(
                     "content": text,
                 }
             )
-    tool_history.compress(history, results, rounds + 1, keep, budget)
+    tool_history.compress(history, results, rounds + 1, keep, budget, watermark)
     history.append({"role": "user", "content": exhausted_note})
     final = client.chat(messages=history, model=model, role=role, **billing)
     return loop_record(final, rounds, rounds, True, guard.record()), observations
