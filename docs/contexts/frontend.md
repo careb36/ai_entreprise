@@ -186,6 +186,16 @@ in `backend/tests/test_check_frontend_architecture.py`).
   per figure, section headings are sentence case, and an absolute path in a
   message reads as its last two segments with the whole path on hover
   (`lib/shortPaths.ts`).
+  The stream's events reach `store/agentStore.ts` in batches (issue #928,
+  `store/streamBatch.ts`): they are queued and published together once per
+  animation frame, or after 50 ms when no frame comes (a hidden tab), merged
+  into the time-ordered feed in one pass, de-duplicated by event id as
+  before. The history replayed after each (re)connection is one store change
+  instead of two per event (2,000 replayed events: 4,000 notifications
+  before, 1 after). A dropped connection or leaving the view publishes what
+  is queued at once; a new connection drops what the previous one queued
+  with the feed it clears. After DeepSeek Harness's "streaming publication
+  is batched" (MIT).
 - **Agents, documentation, specifications, wiki, findings** (phase 7): an
   empty list carries its way to fill it inside the `EmptyState` (Compile from
   the records, New page, Write one yourself, the self-improvement settings);

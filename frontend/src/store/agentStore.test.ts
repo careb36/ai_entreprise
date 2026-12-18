@@ -113,7 +113,7 @@ describe('Glassroom replayed history', () => {
     useAgentStore.getState().connect('7')
     await waitFor(() => expect(FakeEventSource.opened).toHaveLength(1))
     deliver(FakeEventSource.opened[0], replayed)
-    expect(useAgentStore.getState().messages).toHaveLength(1)
+    await waitFor(() => expect(useAgentStore.getState().messages).toHaveLength(1))
 
     // The connection drops; the store reconnects after its delay, and the
     // backend replays the same history before anything new.
@@ -125,7 +125,7 @@ describe('Glassroom replayed history', () => {
     deliver(FakeEventSource.opened[1], replayed)
     deliver(FakeEventSource.opened[1], { ...replayed, event_id: 'history-3-1', agent: 'QA', role: 'QA', message: 'NEEDS WORK: no test' })
 
-    expect(useAgentStore.getState().messages.map(m => m.eventId)).toEqual(['history-3-0', 'history-3-1'])
+    await waitFor(() => expect(useAgentStore.getState().messages.map(m => m.eventId)).toEqual(['history-3-0', 'history-3-1']))
   })
 
   it('shows each replayed comment with its own author and words, not as the assignee finishing', async () => {
@@ -135,8 +135,8 @@ describe('Glassroom replayed history', () => {
     deliver(FakeEventSource.opened[0], replayed)
     deliver(FakeEventSource.opened[0], { ...replayed, event_id: 'history-3-1', agent: 'QA', role: 'QA', message: 'NEEDS WORK: no test' })
 
-    const shown = useAgentStore.getState().messages.map(m => [m.agent, m.content])
-    expect(shown).toEqual([['Developer', 'Summary'], ['QA', 'NEEDS WORK: no test']])
+    await waitFor(() => expect(useAgentStore.getState().messages.map(m => [m.agent, m.content]))
+      .toEqual([['Developer', 'Summary'], ['QA', 'NEEDS WORK: no test']]))
   })
 
   it('shows a live completion with its own message, and a localized one without', async () => {
@@ -147,6 +147,7 @@ describe('Glassroom replayed history', () => {
     deliver(FakeEventSource.opened[0], { ...live, event_id: 'live-1', message: 'Dev completed it' })
     deliver(FakeEventSource.opened[0], { ...live, event_id: 'live-2' })
 
+    await waitFor(() => expect(useAgentStore.getState().messages).toHaveLength(2))
     const contents = useAgentStore.getState().messages.map(m => m.content)
     expect(contents[0]).toBe('Dev completed it')
     expect(contents[1]).toContain('Login form')
@@ -166,6 +167,7 @@ describe('Glassroom replayed history', () => {
     }
     deliver(FakeEventSource.opened[0], { ...failed, event_id: 'err-2' })
 
+    await waitFor(() => expect(useAgentStore.getState().messages).toHaveLength(2))
     const contents = useAgentStore.getState().messages.map(m => m.content)
     expect(contents).toEqual(['Error en Login form: timeout', 'Error in Login form: timeout'])
   })
