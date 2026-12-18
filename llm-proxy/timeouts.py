@@ -16,6 +16,15 @@ operator sets:
   plus its own margin (15 s), so the proxy's answer, error or not, arrives
   before the client gives up.
 
+A streamed call (``LLM_UPSTREAM_STREAMING``, on by default) also has an idle
+timeout, ``LLM_STREAM_IDLE_TIMEOUT_SECONDS``: the longest wait for the
+provider's next byte, keep-alive comments included. 60 s by default, a fifth of
+the default budget: long enough for the first token of a long prompt (the
+provider streams keep-alive comments while a request waits), short enough
+that a stall at the start leaves four fifths of the budget for the fallback
+model, where waiting for the deadline would leave none (issue #916). An idle
+timeout at or above the budget is the budget: only the deadline is left.
+
 300 s, not the 110 s before: a DeepSeek call that reasons first (thinking
 mode) on Pro routinely takes over a minute, and 37 s of the planner's
 reasoning already went unanswered under the old budget (issue #739).
@@ -25,6 +34,8 @@ import math
 import os
 
 DEFAULT_UPSTREAM_TIMEOUT_SECONDS = 300.0
+# The longest wait for a streamed answer's next byte (issue #916).
+DEFAULT_STREAM_IDLE_TIMEOUT_SECONDS = 60.0
 # How long to wait for a provider's TCP/TLS connection, within the budget.
 CONNECT_TIMEOUT_SECONDS = 10.0
 # What gunicorn allows beyond the budget: the proxy's own work and its answer.
@@ -39,6 +50,22 @@ def upstream_timeout_seconds(env=None) -> float:
     except ValueError:
         return DEFAULT_UPSTREAM_TIMEOUT_SECONDS
     return value if value > 0 else DEFAULT_UPSTREAM_TIMEOUT_SECONDS
+
+
+def stream_idle_timeout_seconds(env=None) -> float:
+    """``LLM_STREAM_IDLE_TIMEOUT_SECONDS``, or the default when unset or not a positive number."""
+    env = os.environ if env is None else env
+    try:
+        value = float(env.get("LLM_STREAM_IDLE_TIMEOUT_SECONDS", ""))
+    except ValueError:
+        return DEFAULT_STREAM_IDLE_TIMEOUT_SECONDS
+    return value if value > 0 else DEFAULT_STREAM_IDLE_TIMEOUT_SECONDS
+
+
+def streaming_enabled(env=None) -> bool:
+    """``LLM_UPSTREAM_STREAMING``: on unless set to ``off``, ``false``, ``0`` or ``no``."""
+    env = os.environ if env is None else env
+    return str(env.get("LLM_UPSTREAM_STREAMING", "on")).strip().lower() not in ("off", "false", "0", "no")
 
 
 def worker_timeout_seconds(env=None) -> int:

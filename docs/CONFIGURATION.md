@@ -183,6 +183,8 @@ Model choice, most specific first: an agent's own model, the company's model for
 
 | Variable | Default | What it does |
 |---|---|---|
+| `LLM_UPSTREAM_STREAMING` | `on` | DeepSeek, Qwen and Nebius answer as a stream (`stream: true` with `stream_options.include_usage`), read back into the same answer. `off`, `false`, `0` or `no`: plain answers, bounded only by `LLM_UPSTREAM_TIMEOUT_SECONDS`. Gemini and a company connection are never streamed. |
+| `LLM_STREAM_IDLE_TIMEOUT_SECONDS` | `60` | The longest wait for a streamed answer's next byte, keep-alive comments included; past it the call is `upstream_stalled` and the fallback model is tried while the budget lasts. 60 s, a fifth of the default budget: room for a long prompt's first token, four fifths of the budget left for the fallback. At or above the budget, only the budget applies. |
 | `LLM_FALLBACK_PROVIDERS` | `""` | Comma-separated providers (`deepseek`, `qwen`) a failed request may move to. Empty: a request never leaves its provider. |
 | `LLM_PROXY_WORKERS` | `2` | gunicorn workers. |
 | `LLM_PROXY_THREADS` | `8` | Threads per worker (`gthread`). |

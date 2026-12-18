@@ -278,11 +278,12 @@ def test_failed_fallbacks_return_the_original_error(cross_provider, client, upst
 
 
 def test_upstream_timeout_defaults_to_300_seconds(client, upstream, proxy):
-    upstream.set("deepseek", openai_ok())
+    upstream.set("gemini", gemini_ok())
 
-    _chat(client, "deepseek-v4-pro")
+    _chat(client, "gemini-3.8-flash")
 
-    # (connect, read): the read part is the budget; the deadline covers the whole body.
+    # (connect, read): not streamed, the read part is the budget (a streamed
+    # call's is the idle timeout, test_upstream_faults.py); the deadline covers the body.
     assert upstream.calls[0]["timeout"] == (10.0, 300.0)
     assert proxy.LLM_UPSTREAM_TIMEOUT_SECONDS == 300
 
