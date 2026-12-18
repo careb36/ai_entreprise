@@ -353,3 +353,182 @@ def test_related_is_bounded_and_never_reads_a_reply_without_a_walk(
     box = _box(project, lambda subject, payload, timeout: {"partial": False})
     obs, text = _ask(box, "related", path="pkg/store.py")
     assert obs["is_error"] and "does not serve the code graph" in text
+
+
+# --- a language server's answer, when the daemon offers one (#893) -----------
+
+
+@pytest.fixture()
+def lsp_announced():
+    daemon_liveness.reset()
+    announced = abilities.announcement()
+    features = dict(announced["features"])
+    features["workspace.related"] = [*features["workspace.related"], "lsp"]
+    daemon_liveness.observe_heartbeat(
+        {"daemon_id": "d1", "abilities": {**announced, "features": features}}
+    )
+    yield
+    daemon_liveness.reset()
+
+
+def _lsp_reply(**lookup):
+    reply = {
+        "files": [],
+        "partial": False,
+        "seeds_matched": [],
+        "seeds_unmatched": [],
+        "lookup": {
+            "kind": "definition",
+            "source": "lsp",
+            "state": "ok",
+            "reason": None,
+            "server": "pyright-langserver",
+            "name": "connect_database",
+            "path": "pkg/store.py",
+            "path_found": True,
+            "line": 6,
+            "column": 21,
+            "locations": [
+                {
+                    "path": "pkg/db.py",
+                    "sha256": "a" * 64,
+                    "line": 4,
+                    "column": 5,
+                    "end_line": 4,
+                    "end_column": 21,
+                    "snippet": "def connect_database(url, *, timeout=5):",
+                }
+            ],
+            "dropped": 2,
+            "more": 0,
+            "hover": "(function) def connect_database(url: str) -> str",
+            "hover_truncated": False,
+            "definitions": [],
+            "references": [],
+            **lookup,
+        },
+    }
+    _validator("reply").validate(reply)
+    return reply
+
+
+class _LspDaemon(_Daemon):
+    """The language-server lookup answered as recorded; the graph for real."""
+
+    def __init__(self, reply):
+        super().__init__()
+        self.reply = reply
+
+    def __call__(self, subject, payload, timeout):
+        if payload.get("lookup", {}).get("source") == "lsp":
+            self.calls.append((subject, payload))
+            _validator("request").validate(payload)
+            return self.reply
+        return super().__call__(subject, payload, timeout)
+
+    @property
+    def lsp_calls(self):
+        return [p for _, p in self.calls if p.get("lookup", {}).get("source") == "lsp"]
+
+
+def test_the_language_server_answers_when_offered(project, lsp_announced):
+    daemon = _LspDaemon(_lsp_reply())
+    box = _box(project, daemon)
+    assert box.lsp is True
+    obs, text = _ask(
+        box, "definition", name="connect_database", path="pkg/store.py", line=6
+    )
+    assert not obs["is_error"] and obs["source"] == "lsp"
+    assert obs["server"] == "pyright-langserver" and obs["dropped"] == 2
+    assert obs["files"] == [{"path": "pkg/db.py", "sha256": "a" * 64, "line": 4}]
+    [payload] = daemon.lsp_calls
+    assert payload["lookup"] == {
+        "source": "lsp",
+        "kind": "definition",
+        "path": "pkg/store.py",
+        "name": "connect_database",
+        "line": 6,
+    }
+    assert "source: the language server pyright-langserver" in text
+    assert "- pkg/db.py:4:5  def connect_database(url, *, timeout=5):" in text
+    assert "Hover at pkg/store.py:6:21:\n(function) def connect_database" in text
+    assert "[2 locations outside the project" in text
+    # Without a path the graph answers, as before: no language-server request.
+    obs, text = _ask(box, "definition", name="connect_database")
+    assert obs["source"] == "graph" and len(daemon.lsp_calls) == 1
+    assert (
+        "[source: the code graph (names, not types); the language server was not used"
+        in text
+    )
+
+
+def test_references_from_the_language_server_are_redacted(project, lsp_announced):
+    location = {
+        "path": "pkg/conf.py",
+        "sha256": "b" * 64,
+        "line": 1,
+        "column": 1,
+        "end_line": 1,
+        "end_column": 5,
+        "snippet": "password = 'hunter2hunter2hunter2'",
+    }
+    reply = _lsp_reply(kind="references", locations=[location], hover=None, more=3)
+    _, text = _ask(
+        _box(project, _LspDaemon(reply)),
+        "references",
+        name="Store",
+        path="pkg/store.py",
+    )
+    assert text.startswith("References to `Store` at pkg/store.py:6:21")
+    assert "hunter2" not in text and "[3 more locations not shown]" in text
+
+
+def test_without_a_server_the_graph_answers_and_says_why(project, lsp_announced):
+    """The real daemon, with no language server configured on its machine."""
+    daemon = _Daemon()
+    obs, text = _ask(
+        _box(project, daemon), "definition", name="connect_database", path="pkg/db.py"
+    )
+    assert [p["lookup"].get("source") for _, p in daemon.calls] == ["lsp", None]
+    assert obs["source"] == "graph" and obs["lsp_fallback"].startswith("not_configured")
+    assert "pkg/db.py:4" in text
+    assert text.endswith(
+        "[source: the code graph (names, not types); the language server was not "
+        "used: not_configured: no language server is configured on this machine]"
+    )
+
+
+def test_a_failed_language_server_lookup_falls_back(project, lsp_announced):
+    def broken(subject, payload, timeout):
+        if payload.get("lookup", {}).get("source") == "lsp":
+            raise developer_tools.DaemonReplyError("timed out")
+        return _Daemon()(subject, payload, timeout)
+
+    obs, text = _ask(
+        _box(project, broken), "references", name="Store", path="pkg/store.py"
+    )
+    assert not obs["is_error"] and obs["source"] == "graph"
+    assert "did not answer the language-server lookup: timed out" in text
+
+
+def test_the_line_is_checked_before_the_daemon_is_asked(project, lsp_announced):
+    daemon = _Daemon()
+    box = _box(project, daemon)
+    for arguments in (
+        {"name": "Store", "line": 3},
+        {"name": "Store", "path": "pkg/api.py", "line": 0},
+        {"name": "Store", "path": "pkg/api.py", "line": "x"},
+        {"name": "Store", "path": "pkg/api.py", "line": True},
+    ):
+        obs, _ = _ask(box, "definition", **arguments)
+        assert obs["is_error"], arguments
+    assert daemon.calls == []
+
+
+def test_the_language_server_is_not_asked_unless_announced(project, announced):
+    daemon = _LspDaemon(_lsp_reply())
+    box = _box(project, daemon)
+    assert box.lsp is False
+    obs, text = _ask(box, "definition", name="Store", path="pkg/store.py", line=4)
+    assert daemon.lsp_calls == [] and obs["source"] == "graph"
+    assert "source:" not in text
