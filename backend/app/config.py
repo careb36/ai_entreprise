@@ -266,6 +266,8 @@ class Settings(BaseSettings):
     # (``services/repo_map.py``): at most this many characters of ranked
     # definitions beside the tree; 0 leaves them out.
     REPO_MAP_MAX_CHARS: int = 3000
+    # Project AGENTS.md/CLAUDE.md chain in prompts, UTF-8 bytes (project_instructions.py); 0: off.
+    PROJECT_INSTRUCTIONS_MAX_BYTES: int = 12288
     # The related code in the Developer's prompt (``services/tools/code_graph.py``):
     # the files around the task's seeds, the recent runs that wrote them and
     # (TASK_EDGES, ``code_graph_tasks.py``) the tasks around it; 0 leaves it out.
@@ -547,8 +549,7 @@ class Settings(BaseSettings):
     # Unset: AUTOPILOT_MAX_REWORK_CYCLES (its old name, deprecated), else 3.
     MAX_REWORKS: int | None = None
     AUTOPILOT_MAX_REWORK_CYCLES: int | None = None
-    # A close's integration the daemon could not take is retried this often;
-    # this many run at once per process (at least 1).
+    # A close's integration the daemon could not take: retry period; per process at once (>=1).
     INTEGRATION_RETRY_SECONDS: float = 60.0
     INTEGRATION_MAX_CONCURRENT: int = 2
     # The backend's retries when the LLM proxy cannot be reached.
@@ -556,8 +557,7 @@ class Settings(BaseSettings):
     LLM_PROXY_RETRY_BACKOFF_SEC: float = 1.0
     # How long a coding CLI missing from the sandbox is not offered again.
     ASSISTANT_UNAVAILABLE_COOLDOWN_MINUTES: int = 30
-    # The workspace snapshot in the Developer's prompt
-    # (services/workspace/workspace_snapshot.py); each has a floor there.
+    # The workspace snapshot (services/workspace/workspace_snapshot.py); floors there.
     WORKSPACE_SNAPSHOT_ENABLED: bool = True
     WORKSPACE_SNAPSHOT_CACHE_TTL: int = 60
     WORKSPACE_SNAPSHOT_MAX_FILES: int = 4000

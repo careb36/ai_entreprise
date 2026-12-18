@@ -18,12 +18,16 @@ output (``review_evidence``): what the platform observed, which QA was never
 shown before (issue #766). Then the changes the task does not ask for, each
 with its hunk, which QA accepts or sends back one by one (``scope_review``,
 issue #782).
+
+``project_context`` adds the project's own instruction files and today's
+date at the end (``project_instructions``, ``today``).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from database import engine
 from models import BacklogItem, Company, Sprint
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from sqlmodel import Session, select
@@ -34,7 +38,12 @@ from services.learning import procedures
 from services.loop import review_digest
 from services.loop.answers import review_format_reminder as _review_format_reminder
 from services.loop.carry_over import previous_attempt_context
-from services.loop.worker import review_evidence, scope_review
+from services.loop.worker import (
+    project_instructions,
+    review_evidence,
+    scope_review,
+    today,
+)
 from services.planning import spec_planning
 from services.platform import forge_policy_setting
 from services.workspace import branch_view
@@ -105,6 +114,17 @@ def build(
         )
         + _language_note(session, sprint.company_id)
     )
+
+
+async def project_context(nats_client: Any, item: BacklogItem, sprint: Sprint) -> str:
+    """What follows the review's request: the project's own instruction files
+    (``project_instructions``: its owner's guidance, below the review's rules)
+    and today's date (``today``), so QA judges the delivery against the
+    project's conventions and the dates it writes against the calendar."""
+    instructions = await project_instructions.fetch(
+        nats_client, item, sprint.company_id, engine=engine
+    )
+    return instructions + today.line()
 
 
 def _language_note(session: Session, company_id: int) -> str:

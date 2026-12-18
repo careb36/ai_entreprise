@@ -183,6 +183,8 @@ Model choice, most specific first: an agent's own model, the company's model for
 
 | Variable | Default | What it does |
 |---|---|---|
+| `LLM_UPSTREAM_STREAMING` | `on` | DeepSeek, Qwen and Nebius answer as a stream (`stream: true` with `stream_options.include_usage`), read back into the same answer. `off`, `false`, `0` or `no`: plain answers, bounded only by `LLM_UPSTREAM_TIMEOUT_SECONDS`. Gemini and a company connection are never streamed. |
+| `LLM_STREAM_IDLE_TIMEOUT_SECONDS` | `60` | The longest wait for a streamed answer's next byte, keep-alive comments included; past it the call is `upstream_stalled` and the fallback model is tried while the budget lasts. 60 s, a fifth of the default budget: room for a long prompt's first token, four fifths of the budget left for the fallback. At or above the budget, only the budget applies. |
 | `LLM_FALLBACK_PROVIDERS` | `""` | Comma-separated providers (`deepseek`, `qwen`) a failed request may move to. Empty: a request never leaves its provider. |
 | `LLM_PROXY_WORKERS` | `2` | gunicorn workers. |
 | `LLM_PROXY_THREADS` | `8` | Threads per worker (`gthread`). |
@@ -294,6 +296,7 @@ Design: [`docs/design/rsi-loop.md`](design/rsi-loop.md). Both need the company t
 | `PROGRAM_RUNS_PER_TASK` | `5` | Runs of a declared program (`workspace__run_program`) one task attempt may make. See [`docs/design/project-programs-and-screenshots.md`](design/project-programs-and-screenshots.md). |
 | `PROGRAM_EVAL_RUNS_PER_TASK` | `3` | Runs of an `evaluation` program among them, with scores rounded to the declared precision (the owner's decision 3). Only the Owner, who sets the deployment, raises it. |
 | `REPO_MAP_MAX_CHARS` | `3000` | Repository map in prompts. `0` leaves it out. |
+| `PROJECT_INSTRUCTIONS_MAX_BYTES` | `12288` | "Project instructions" section of the Developer's, the Architect's and QA's prompts: the project's own `AGENTS.md` / `CLAUDE.md` (and `.local`) files from the root down to the folders the task names, read by the daemon (`workspace.instructions`, which caps it at 65536), in UTF-8 bytes. The most specific files are kept first; only the most specific one is cut. `0` leaves it out. |
 | `CODE_GRAPH_MAX_CHARS` | `2500` | "Related code" section: callers, tests to run, dependencies, recent runs, the tasks around this one, in that order, so the cap drops the end first. `0` leaves it out, recorded as `disabled` on the run's prompt measure. |
 | `CODE_GRAPH_STORE` | `postgres` | Where the code graph is kept: `postgres`, `neo4j` (only with `NEO4J_ENABLED`) or `off`. |
 | `CODE_GRAPH_TASK_EDGES` | `true` | "Related code" reads the stored record edges: it ends with the tasks that cover the same criteria, the tasks this one depends on and the tasks that wait for it, each with its latest run's verdict, and its recent runs come from the stored `touched` and verdict edges; with none stored, from the records, and the text says which. The tasks are last in the section, so the cap drops them first. `false` leaves the section as it was before the record edges were read. |

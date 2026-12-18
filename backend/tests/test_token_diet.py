@@ -12,6 +12,7 @@ from config import settings
 from services.learning import scrum_master
 from services.loop import answers
 from services.loop.worker import execute as worker_execute
+from services.loop.worker import prompt as worker_prompt
 from services.loop.worker import qa_review, task_run
 from services.management import reviewer_agent, support_agent
 from services.models import model_profile
@@ -58,11 +59,12 @@ def test_the_short_answers_are_capped_and_the_deliverable_is_not():
     assert 0 < reviewer_agent.ANSWER_MAX_TOKENS <= 1024
     assert 0 < sprint_planner.PLAN_MAX_TOKENS <= 8192
     source = Path(worker_execute.__file__).read_text(encoding="utf-8")
+    # From the Developer's prompt to the Architect's consultation; the system
+    # prompt's builder moved to ``worker/prompt.py``, which sets no cap either.
     execute = source[
-        source.index("def _developer_system_prompt(") : source.index(
-            "def _consult_architect("
-        )
+        source.index("def _developer_prompt(") : source.index("def _consult_architect(")
     ]
+    assert "max_tokens" not in Path(worker_prompt.__file__).read_text(encoding="utf-8")
     assert "def _execute_task(" in execute
     caps = [line.strip() for line in execute.splitlines() if "max_tokens" in line]
     assert caps == ['client.max_tokens = limits["max_output_tokens"] or None']

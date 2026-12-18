@@ -253,6 +253,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   nothing but what the session created, never following a symlink; a
   delivery's `delete_folder` entry, taken last, removed only while empty and
   made again by an undo; PROTOCOL.md §5.1.6, issue #832), `repo_map.py`,
+  `agent_instructions.py` (`workspace.instructions`, PROTOCOL.md §5.17: the
+  project's `AGENTS.md` / `CLAUDE.md` chain and `.local` overlays from the
+  root down to the folders a task names, deduplicated per folder, the most
+  specific kept first within a byte budget, each with the sha256 of the bytes
+  read; never above the root, through a symlink out or into a skipped or
+  secret folder; see [loop](loop.md), `worker/project_instructions`),
   `code_graph.py`, `code_lookup.py` (definition and references lookups on
   `workspace.related`, PROTOCOL.md §5.7), `lsp_lookup.py`, `lsp_server.py`
   and `lsp_wire.py` (the same lookups, and hover, from a language server the

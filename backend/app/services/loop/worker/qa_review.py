@@ -138,6 +138,7 @@ async def _qa_review(
         branch,
         scope_blocks,
     )
+    prompt_text += await review_prompt.project_context(nats_client, item, sprint)
 
     try:
         await publish_glassroom(
