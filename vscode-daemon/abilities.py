@@ -101,7 +101,9 @@ FEATURES = {
     # A task's own branch brought up to date with a done task's, resolved and
     # verified like the sprint's (git_resolve.py, issue #781 point 1).
     "workspace.git.resolve": ("task_branch",),
-    "workspace.git.reviews": _FORGE,
+    # The forge's thread state on each comment (resolved, outdated, the
+    # author's account kind; platform_reviews.py, §5.18, issue #920).
+    "workspace.git.reviews": _FORGE + ("thread_state",),
     "workspace.git.sync_base": _FORGE,
     # A document's text instead of its bytes (document_text.py, §5.8).
     "workspace.read": ("document_text",),

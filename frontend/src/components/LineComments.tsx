@@ -2,13 +2,17 @@
  * Comments on the lines of a run's changed files, as a pull request has
  * them: a thread under the line it is about, a form to add one (Managers),
  * and Resolve. A comment waits for the next submitted review, which carries
- * it to whoever must act (see `ReviewPanel`).
+ * it to whoever must act (see `ReviewPanel`). A comment brought from the
+ * forge shows what the forge said about it (issue #920): resolved there (not
+ * carried), outdated (kept off today's lines, with the line it was written
+ * on), or written by a bot.
  */
 import { createContext, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react'
 import { errorDetail } from '../services/api'
 import type { PatchRow } from '../lib/patch'
+import { isWaiting } from '../lib/reviewComments'
 import {
   type CommentSide,
   type ReviewComment,
@@ -44,16 +48,24 @@ export function LineReviewProvider({ companyId, runId, canComment, children }: {
   return <LineReviewContext.Provider value={{ canComment, comments, companyId, runId }}>{children}</LineReviewContext.Provider>
 }
 
-/** The comments on one file, keyed by `side:line`; `null` outside a provider. */
-export function useFileComments(path: string): { canComment: boolean; byLine: Map<string, ReviewComment[]> } {
+/**
+ * The comments on one file, keyed by `side:line`, and its outdated ones apart:
+ * their line is of the code they were written on, never of today's diff.
+ */
+export function useFileComments(path: string): { canComment: boolean; byLine: Map<string, ReviewComment[]>; outdated: ReviewComment[] } {
   const review = useContext(LineReviewContext)
   const byLine = new Map<string, ReviewComment[]>()
+  const outdated: ReviewComment[] = []
   for (const comment of review?.comments ?? []) {
     if (comment.path !== path || comment.line === null) continue
+    if (comment.external_outdated) {
+      outdated.push(comment)
+      continue
+    }
     const key = targetKey({ side: comment.side, line: comment.line })
     byLine.set(key, [...(byLine.get(key) ?? []), comment])
   }
-  return { canComment: review?.canComment ?? false, byLine }
+  return { canComment: review?.canComment ?? false, byLine, outdated }
 }
 
 /** Where a comment was written, when it was not here: a link to it on its platform. */
@@ -69,6 +81,15 @@ function PlatformBadge({ comment }: { comment: ReviewComment }) {
         </a>
       ) : label}
       {comment.external_state && <span className="badge bg-neutral-subtle text-fg">{t(`review.comment.state.${comment.external_state}`, { defaultValue: comment.external_state })}</span>}
+      {comment.external_author_type === 'bot' && <span className="badge bg-info-subtle text-info">{t('review.comment.forge.bot')}</span>}
+      {comment.external_resolved && <span className="badge bg-success-subtle text-success">{t('review.comment.forge.resolved')}</span>}
+      {comment.external_outdated && (
+        <span className="badge bg-warning-subtle text-warning">
+          {comment.external_anchor_commit
+            ? t('review.comment.forge.outdatedAt', { line: comment.line, commit: comment.external_anchor_commit.slice(0, 7) })
+            : t('review.comment.forge.outdated', { line: comment.line })}
+        </span>
+      )}
     </span>
   )
 }
@@ -80,14 +101,14 @@ export function CommentThread({ comments }: { comments: ReviewComment[] }) {
   return (
     <ul className="space-y-2">
       {comments.map(comment => (
-        <li key={comment.id} className={`rounded border border-surface-700 bg-surface-800 p-2 font-sans text-base ${comment.resolved_at ? 'opacity-60' : ''}`}>
+        <li key={comment.id} className={`rounded border border-surface-700 bg-surface-800 p-2 font-sans text-base ${comment.resolved_at || comment.external_resolved ? 'opacity-60' : ''}`}>
           <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
             <span className="font-semibold text-fg">{comment.author_name}</span>
             {comment.source && <PlatformBadge comment={comment} />}
             {comment.review_id !== null && <span>{t('review.comment.inReview', { id: comment.review_id })}</span>}
-            {comment.review_id === null && !comment.resolved_at && <span className="text-warning">{t('review.comment.pending')}</span>}
+            {isWaiting(comment) && <span className="text-warning">{t('review.comment.pending')}</span>}
             {comment.resolved_at && <span>{t('review.comment.resolved')}</span>}
-            {review?.canComment && !comment.resolved_at && comment.review_id === null && (
+            {review?.canComment && isWaiting(comment) && (
               <button type="button" onClick={() => resolve.mutate(comment.id)} disabled={resolve.isPending}
                 className="ml-auto flex items-center gap-1 text-fg-muted hover:text-fg">
                 <CheckCircle2 size={12} aria-hidden="true" />

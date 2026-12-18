@@ -87,7 +87,7 @@ connects), under `abilities` (`vscode-daemon/abilities.py`):
 | --- | --- |
 | `abilities_version` | The announcement's own shape (`abilities.ABILITIES_VERSION`, 1). Adding a subject or a feature keeps it; the backend reads versions up to `daemon_abilities.SUPPORTED_ABILITIES_VERSION` and treats a higher one as no announcement. |
 | `subjects` | Every request subject the daemon serves (kept equal to `daemon.subscriptions` by `test_daemon_protocol.py`). |
-| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15, §5.16). `lsp` on `workspace.related` (§5.16) is announced only while the daemon's machine configures a usable language server. |
+| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15, §5.16, §5.18). `lsp` on `workspace.related` (§5.16) is announced only while the daemon's machine configures a usable language server. |
 
 **A claim, never an observation.** The backend (`daemon_liveness`, with
 `daemon_abilities`) keeps the announcement per daemon under
@@ -238,7 +238,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.self_host.git` | request | `self_host_git.py` | `view` (`branches`, `land_preview` with `branch`, `origin`, `push_preview`, `fix_commit` with `issue`; §5.11) | `ok`, `view` and its fields |
 | `workspace.self_host.land` | request | `self_host_git.py` | `branch`, `expected_head`, `land_owner`? (§5.11) | `ok`, `exit_code`, `outcome`, `landed`, `main_before`, `main_after`, `record`, `output_tail` |
 | `workspace.self_host.push` | request | `self_host_git.py` | `main`, `origin_main` (§5.11) | `ok`, `before`, `after`, `main`, `pushed`, `notes_ref`, `refspecs`, `remote_url` |
-| `workspace.git.reviews` | request | `platform_reviews.py` | `workspace_root`, `url`, `provider`, `forge_policy`? (§5.3) | `ok`, `url`, `comments`, `truncated` |
+| `workspace.git.reviews` | request | `platform_reviews.py` | `workspace_root`, `url`, `provider`, `forge_policy`? (§5.3) | `ok`, `url`, `comments` (with the thread's `resolved`, `outdated`, `anchor_commit`, `author_type`, §5.18), `truncated`, `thread_state` |
 | `workspace.git.read_at` | request | `git_read_at.py` | `workspace_root`, `base`?, `commit`?, `paths`?, `folders`?, `list`?, `worktree`? | `ok`, `commit`, `worktree`?, `base`, `files` (per path `status` and `content_b64`), `folders` (every file under each, sorted), `tree`?, `sandbox_required` (§5.5) |
 | `workspace.app.check` | request | `app_run.py`, `browser_probe.py`, `security_probe.py`, `run_logs.py` | `workspace_root`, `start_command`, `port`, `probe_path`?, `e2e_command`?, `sandbox`?, `browser_probe`?, `security_probe`?, `full_log`? | `listening`, probes, the e2e run, `browser_probe`?, `security_probe`?, `full_log`?, or `error` |
 | `workspace.git.integrate` | request | `sprint_integration.py`, `git_auto_resolve.py` | `workspace_root`, `branch`, `merge`, `depends_on`? (§5.13), `ancestry`? (§5.13), `baseline`? (§5.13), `forge_policy`? (§5.3) | `ok`, the integration branch and its merges, `conflict` (the first) and `conflicts`, `skipped`, `resolved`, `changed_files`, `ancestry` (§5.13), `base_commit` and `base_worktree` (§5.13), `forge_policy`, `remote_contacted` |
@@ -1082,6 +1082,54 @@ project_instructions.py`). After DeepSeek Harness's
 Each file carries the sha256 of the bytes the daemon read (the whole file,
 also when its text was cut). Announced as a subject (§2.1); an older daemon
 that does not answer leaves the prompts as they were.
+
+### 5.18 The forge's thread state on review comments (additive, issue #920, feature `thread_state`)
+
+`workspace.git.reviews` (`platform_reviews.py`) adds, to each comment of its
+reply, what the forge answered about the comment's thread, read with the
+person's own `gh` or `glab` login as before. A key the forge did not answer is
+left out, never guessed:
+
+| Field | GitHub | GitLab |
+| --- | --- | --- |
+| `resolved` | The review thread's `isResolved`. | The note's `resolved`, on a resolvable discussion only. |
+| `outdated` | The thread's `isOutdated`. | Not sent: the discussions API has no such flag. |
+| `anchor_commit` | With `outdated: true`: the `originalCommit` of the thread's first comment. | Not sent. |
+| `author_type` | `bot` when the account's kind is `Bot` (`author.__typename`, or REST `user.type` for reviews and general comments), else `user`. | Not sent: the note's author carries no account kind. |
+
+- **Read as threads.** On GitHub the line comments come from GraphQL
+  `reviewThreads` (`gh api graphql`, pages of 50 threads, 100 comments each;
+  a cursor that does not advance stops the read), since REST
+  `pulls/{n}/comments` carries no resolution. A pending comment is left out,
+  as a pending review is. More comments than a page holds sets `truncated`.
+- **Never re-anchored.** An outdated comment's `line` is the thread's
+  `originalLine`, the line of the code it was written on at `anchor_commit`;
+  the REST read used `line or original_line`, a line number of other code.
+- **Fallback.** When the GraphQL read fails (`gh api` refused or answered no
+  threads), the REST comments are read as before, without `resolved`,
+  `outdated` or `anchor_commit`, and the reply says `thread_state: false`;
+  otherwise `thread_state: true`. A daemon from before #920 sends neither.
+- **The backend** (`services/release/review_sync.py`) keeps each value in its
+  own field (`external_resolved`, `external_outdated`,
+  `external_anchor_commit`, `external_author_type`), apart from a person's
+  `resolved_at`: a thread resolved on the forge is not carried as rework, an
+  outdated one is carried at its original line and commit marked outdated, a
+  bot's comment is kept and labelled as the bot's. A value of the wrong type
+  is stored as unknown. Without the fields, today's behaviour.
+
+Announced as the `thread_state` feature of `workspace.git.reviews` (§2.1),
+though it adds no request field: the backend asks the same way and reads
+whatever the reply carries, so the announcement is informative only.
+
+The forge's state is what the forge answered, relayed by the person's CLI:
+the backend never accepts it from an agent. Covered by
+`vscode-daemon/tests/test_platform_reviews.py` (recorded `gh api graphql` and
+`glab api` answers in `vscode-daemon/tests/data/`) and
+`backend/tests/test_review_sync.py`, which validates a reply built from the
+recordings against the schema. After DeepSeek Harness's
+`packages/experimental/forge-github` (`threads.ts`, MIT): the design (threads
+with their state, the original anchor kept apart from the current one, the
+`Bot` account kind), no code taken.
 
 ## 6. Conformance fixtures
 

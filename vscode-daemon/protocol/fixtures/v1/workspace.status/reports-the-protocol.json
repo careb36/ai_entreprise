@@ -123,7 +123,8 @@
           "task_branch"
         ],
         "workspace.git.reviews": [
-          "forge_policy"
+          "forge_policy",
+          "thread_state"
         ],
         "workspace.git.sync_base": [
           "forge_policy"

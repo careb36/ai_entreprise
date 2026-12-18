@@ -2541,6 +2541,12 @@
         "APPROVED": "Approved",
         "COMMENTED": "Commented",
         "DISMISSED": "Dismissed"
+      },
+      "forge": {
+        "bot": "Bot",
+        "resolved": "Resolved on the forge",
+        "outdated": "Outdated: was line {{line}}",
+        "outdatedAt": "Outdated: was line {{line}} at {{commit}}"
       }
     },
     "panel": {

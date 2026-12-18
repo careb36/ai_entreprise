@@ -2541,6 +2541,12 @@
         "APPROVED": "Aprobó",
         "COMMENTED": "Comentó",
         "DISMISSED": "Descartada"
+      },
+      "forge": {
+        "bot": "Bot",
+        "resolved": "Resuelto en la forja",
+        "outdated": "Desactualizado: era la línea {{line}}",
+        "outdatedAt": "Desactualizado: era la línea {{line}} en {{commit}}"
       }
     },
     "panel": {
