@@ -192,9 +192,3 @@ def test_git_s_configuration_in_the_environment_is_withheld_or_passed_whole(monk
     assert host_process.scrubbed_env(environ) == {"LANG": "C"}
     passed = host_process.scrubbed_env({**environ, host_process.ALLOW_ENV: "GIT_CONFIG_COUNT"})
     assert set(passed) == {"GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "LANG"}
-
-
-@posix_only
-def test_a_host_run_reports_a_scrubbed_environment(tmp_path):
-    result = shell_exec.execute_shell_command("true", str(tmp_path), sandbox={"mode": "host"})
-    assert result["sandbox"]["mode"] == "host" and result["sandbox"]["env"] == "scrubbed"

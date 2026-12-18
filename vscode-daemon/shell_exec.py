@@ -213,7 +213,6 @@ def execute_shell_command(
         # that did not gets the reply it always got. A run the floor moved
         # off the host always carries its report (``run_sandboxed``).
         result["sandbox"] = sandbox_runner.report(box)
-        result["sandbox"]["env"] = "scrubbed"  # host_process.scrubbed_env, not the daemon's whole environment.
         if under_git_dir(cwd):
             # Observed by the daemon: a failure may come from where it ran.
             result["sandbox"]["workdir_under_git_dir"] = True

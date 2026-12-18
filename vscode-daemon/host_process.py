@@ -10,7 +10,8 @@ machine with no isolation, so three things are held here (issue #900):
   ``FABRIQUE_HOST_ENV_ALLOW`` names variables a project needs passed anyway
   (an assistant CLI's key, say); the daemon's own are never passed. Git's
   configuration in the environment (``GIT_CONFIG_COUNT`` and its keys) goes
-  as one setting. A host run's ``sandbox.env`` says ``scrubbed``. Names are
+  as one setting. A host run's ``sandbox.env`` still says ``inherited`` (the
+  wire is unchanged): inherited through this scrub. Names are
   compared upper-cased: Windows names are case-insensitive. This removes the
   ambient leak, not the host's files: host mode is not a sandbox.
 - **The process tree.** Each run is a session of its own on POSIX and a
