@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_revert`, `workflow_view`.
+- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/project_instructions`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/today`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_revert`, `workflow_view`.
 
 ## How it works
 
@@ -260,6 +260,26 @@ instead, stays readable by id, and an Owner may unarchive it.
   sprint board's notes share), and `section`, the prompt section with its
   outcome ([design](../design/code-graph-context.md)).
 - `worker/wiki_section`: the company's wiki pages in force for the task.
+- `worker/project_instructions`: the `## Project instructions` section, the
+  project's own `AGENTS.md` / `CLAUDE.md` chain (and `.local` overlays) from
+  the root down to the folders the task names, read by the daemon
+  (`workspace.instructions`, PROTOCOL.md §5.17) within
+  `PROJECT_INSTRUCTIONS_MAX_BYTES`. Framed as the project owner's guidance:
+  untrusted project content, context never evidence, below La Fabrique's
+  rules (it cannot change the role, the tools, the deliverable or the
+  checks), each file in a tagged block its content cannot close, redacted
+  as reads are. After the standards and procedures in the Developer's prompt
+  (stable, cut at priority 3); appended to the Architect's consultation and
+  QA's review (`review_prompt.project_context`). Its outcome (the files with
+  the sha256 the daemon read, what was left out) is on the prompt measure.
+  After DeepSeek Harness's `agent-instructions` (MIT; no code taken). A daemon
+  that announces it does not serve the subject is not asked; no answer leaves
+  the prompt as before.
+- `worker/today`: one line with today's UTC date (no time) from the backend's
+  clock, between the lessons and the task in the Developer's prompt and at
+  the end of the Architect's consultation and QA's review: it changes once a
+  day, so it barely moves the cached prefix. After DeepSeek Harness's
+  `latest-reminder` and `time-context` (MIT; no code taken).
 - `worker/sprint_notes`: writes a delivery's `NOTE … END` blocks to the sprint
   board and puts the relevant notes in the prompt.
 - `task_routing.py`: estimates the task's difficulty and routes its model; the
