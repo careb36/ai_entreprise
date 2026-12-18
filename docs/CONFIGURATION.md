@@ -463,7 +463,12 @@ Read by the Electron main process (`frontend/electron/`).
 
 ## Removed, ignored if set
 
-Still declared so an old `.env` loads; the backend logs each one set at startup. Remove them: `CONSOLE_ASSISTANTS_ENABLED`, `CONSOLE_ASSISTANT_TIMEOUT_SECONDS`, `CONSOLE_ASSISTANT_STRATEGY`, `CONSOLE_ASSISTANT_ALLOWED_ROLES`, `COPILOT_CLI_COMMAND_TEMPLATE`, `CLAUDE_CLI_COMMAND_TEMPLATE`, `CLAUDE_CLI_ALLOWED_TOOLS`, `CLAUDE_CLI_APPEND_SYSTEM_PROMPT`, `CLAUDE_CLI_HIGH_VALUE_ROLES`, `OPENPROJECT_TOKEN_DEV`. The janitor warns about `RETENTION_GLASSROOM_DAYS`.
+Still declared so an old `.env` loads (the backend refuses an unknown key in that file). What a removed or narrowed variable's old value does is decided by its effect, as [`CONTRIBUTING.md`](../CONTRIBUTING.md) §6 sets out: a value that no longer does anything is accepted silently, one whose effect is lost is named at startup, and one that switched a check off or set a cap is refused.
+
+- Named at startup, the console assistants' (issue #750): `CONSOLE_ASSISTANTS_ENABLED`, `CONSOLE_ASSISTANT_TIMEOUT_SECONDS`, `CONSOLE_ASSISTANT_EXCERPT_CHARS`, `CONSOLE_ASSISTANT_STRATEGY`, `CONSOLE_ASSISTANT_ALLOWED_ROLES`, `COPILOT_CLI_COMMAND_TEMPLATE`, `CLAUDE_CLI_COMMAND_TEMPLATE`, `CLAUDE_CLI_ALLOWED_TOOLS`, `CLAUDE_CLI_APPEND_SYSTEM_PROMPT`, `CLAUDE_CLI_HIGH_VALUE_ROLES` (`backend/app/removed_settings.py`). Remove them.
+- Accepted silently, never read by any release: `OPENPROJECT_TOKEN_DEV`.
+- The janitor warns about `RETENTION_GLASSROOM_DAYS` when it is a positive number of days, not when it is `0`, unset or not a number.
+- No longer read by any component, no effect: `PROJECTS_ROOT_CONTAINER` (the daemon reads the projects, issue #111) and `FABRIQUE_VENDOR_SUPPORT_URL` (its export never worked; `ERROR_REPORT_URL` replaces it, issue #541).
 
 ## Legacy, unused
 

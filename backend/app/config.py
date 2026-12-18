@@ -353,11 +353,11 @@ class Settings(BaseSettings):
     # message names no reset time (services/producers/cli_cooldowns.py).
     CLAUDE_CLI_DEFAULT_COOLDOWN_MINUTES: int = 10
 
-    # Removed with the console assistants (issue #750): the team's Architect
-    # gives the second opinion. Never read; declared so a .env that still sets
-    # one does not stop the backend (the settings refuse unknown keys from that
-    # file), and named once at startup (``removed_settings.py``).
+    # Removed with the console assistants (issue #750). Never read; declared so
+    # a .env that sets one still loads (unknown keys from that file are refused),
+    # and named once at startup (removed_settings.py, CONTRIBUTING.md §6).
     CONSOLE_ASSISTANTS_ENABLED: str | None = None
+    CONSOLE_ASSISTANT_EXCERPT_CHARS: str | None = None
     CONSOLE_ASSISTANT_TIMEOUT_SECONDS: str | None = None
     CONSOLE_ASSISTANT_STRATEGY: str | None = None
     CONSOLE_ASSISTANT_ALLOWED_ROLES: str | None = None
