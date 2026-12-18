@@ -447,6 +447,23 @@ def test_without_a_loop_or_a_store_the_cut_is_head_only_as_before(monkeypatch):
     assert "spill" not in observation
 
 
+def test_a_fault_in_keeping_cuts_as_before_and_is_logged(monkeypatch, caplog):
+    """An unexpected error while keeping a result (issue #901) still gives
+    the head-only cut, and is logged with its traceback, not swallowed."""
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("store fault")
+
+    monkeypatch.setattr(result_spill.STORE, "put", broken)
+    observation = {}
+    with result_spill.run_scope(), caplog.at_level("ERROR"):
+        shown = result_spill.fit("y" * 900, 500, observation)
+    assert shown == "y" * 500 + "\n[result cut here]"
+    assert "spill" not in observation
+    record = next(r for r in caplog.records if "Keeping a tool result" in r.message)
+    assert record.exc_info and "store fault" in str(record.exc_info[1])
+
+
 def test_the_store_drops_the_oldest_past_its_bound(monkeypatch):
     monkeypatch.setattr(settings, "TOOL_RESULT_SPILL_MAX_CHARS", 3000)
     with result_spill.run_scope():

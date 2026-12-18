@@ -207,7 +207,13 @@ async def run(
     ):
         try:
             answered.append((branch, reviewer, _read(answer, blocks)))
-        except Exception as error:  # noqa: BLE001 - one branch's failure is its own
+        except Exception as error:  # one branch's failure is its own
+            logger.warning(
+                "Review branch %s of item=%s has no verdict",
+                branch.get("key"),
+                item.id,
+                exc_info=True,
+            )
             await qa_review._review_failed(
                 session, nats_client, item, sprint, reviewer, error
             )
@@ -263,7 +269,8 @@ async def run(
             for b, r, v in others:
                 _record(session, item, sprint, b, r, v, step)
             session.commit()
-    except Exception as error:  # noqa: BLE001 - a failed join is a failed review
+    except Exception as error:  # a failed join is a failed review
+        logger.exception("Reviews side by side of item=%s did not join", item.id)
         session.rollback()
         await qa_review._review_failed(
             session, nats_client, item, sprint, reviewer, error

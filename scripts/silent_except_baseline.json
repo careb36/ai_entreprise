@@ -46,7 +46,6 @@
     "backend/app/services/loop/worker/execute.py": 3,
     "backend/app/services/loop/worker/intake.py": 4,
     "backend/app/services/loop/worker/messages.py": 2,
-    "backend/app/services/loop/worker/procedures_round.py": 4,
     "backend/app/services/loop/worker/prompt.py": 3,
     "backend/app/services/loop/worker/qa_review.py": 1,
     "backend/app/services/loop/worker/qa_review_reads.py": 1,
