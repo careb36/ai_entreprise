@@ -95,6 +95,7 @@ def _slim_model(model: dict[str, Any]) -> dict[str, Any]:
         ("output", limit.get("output")),
         ("cost_input", cost.get("input")),
         ("cost_output", cost.get("output")),
+        ("cost_cache_read", cost.get("cache_read")),
     ):
         if value is not None:
             out[key] = value

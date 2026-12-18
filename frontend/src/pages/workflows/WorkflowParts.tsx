@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Archive, CircleCheck, FilePen, Lock, ShieldAlert, ShieldCheck, X } from 'lucide-react'
+import { Archive, CircleCheck, FilePen, Lock, RotateCcw, ShieldAlert, ShieldCheck, X } from 'lucide-react'
 import { errorDetail } from '../../services/api'
 import {
   workflowRefusal, type Refusal, type WorkflowGraph, type WorkflowStatus, type WorkflowValidation,
+  type WorkflowVersion,
 } from '../../services/workflows'
 import { StatusBadge, type StatusLook } from '../../components/ui'
 
@@ -12,6 +13,51 @@ export const STATUS_LOOK: Record<WorkflowStatus, StatusLook> = {
   active: { icon: CircleCheck, tone: 'success' },
   retired: { icon: Archive, tone: 'neutral' },
   rejected: { icon: X, tone: 'neutral' },
+  reverted: { icon: RotateCcw, tone: 'warning' },
+}
+
+const RESULT_TONE = { kept: 'success', reverted: 'warning', flagged: 'danger', unmeasured: 'neutral', restored: 'info' } as const
+const NUMBERS = [
+  ['rework_per_task', 'rework'],
+  ['blocked_rate', 'blocked'],
+  ['first_attempt_rate', 'firstAttempt'],
+] as const
+
+/**
+ * A work version's measurement (slice 6): the baseline fixed at activation
+ * beside the pinned tasks' numbers, and what the platform decided. Every
+ * number and result is the server's.
+ */
+export function WorkflowMeasurement({ version }: { version: WorkflowVersion }) {
+  const { t } = useTranslation()
+  const { baseline, measurement, result } = version
+  if (!baseline) return null
+  return (
+    <section className="space-y-0.5 text-xs" aria-label={t('workflows.measure.title')}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium text-fg">{t('workflows.measure.title')}</span>
+        {result
+          ? <StatusBadge icon={result === 'reverted' ? RotateCcw : CircleCheck} tone={RESULT_TONE[result] ?? 'neutral'}
+            label={t(`workflows.measure.result.${result}`, { defaultValue: result })} />
+          : measurement && <span className="text-fg-muted">
+            {t('workflows.measure.measuring', { sprints: measurement.sprints, window: measurement.window })}</span>}
+      </div>
+      <p className="text-fg-muted">{t('workflows.measure.help')}</p>
+      {measurement && (
+        <ul className="list-none text-fg-muted">
+          {NUMBERS.map(([key, label]) => (
+            <li key={key}>{t('workflows.measure.number', {
+              label: t(`workflows.measure.${label}`), baseline: baseline[key], measured: measurement[key],
+            })}</li>
+          ))}
+          <li>{t('workflows.measure.tasks', { baseline: baseline.tasks, measured: measurement.tasks, min: measurement.min_tasks })}</li>
+        </ul>
+      )}
+      {measurement?.reasons && measurement.reasons.length > 0 && (
+        <p className="break-words text-fg-muted">{t('workflows.measure.reasonsLabel')}: {measurement.reasons.join('; ')}</p>
+      )}
+    </section>
+  )
 }
 
 // The step types no definition may remove (`verify`) and the implicit terminal guard.

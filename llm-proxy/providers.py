@@ -65,7 +65,8 @@ def call_provider(
     deadline = time.monotonic() + timeout
     payload = thinking.prepare(provider, data)
     try:
-        return call_openai_compatible(provider, model, payload, timeout, api_key=api_key, base_url=base_url)
+        result, tokens = call_openai_compatible(provider, model, payload, timeout, api_key=api_key, base_url=base_url)
+        return thinking.annotate(result, payload), tokens
     except upstream.UpstreamError as first:
         remaining = deadline - time.monotonic()
         retry = _retry_payload(provider, payload, first.reason, structured)
@@ -80,7 +81,7 @@ def call_provider(
             second.tokens += first.tokens
             raise
         result[label] = {"reason": first.reason, "first_attempt_tokens": first.tokens}
-        return result, tokens + first.tokens
+        return thinking.annotate(result, payload_again), tokens + first.tokens
 
 
 def _retry_payload(provider: str, payload: dict, reason: str | None, structured: bool) -> tuple[dict, str] | None:

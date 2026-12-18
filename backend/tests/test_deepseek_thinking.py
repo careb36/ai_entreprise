@@ -24,6 +24,8 @@ from services.planning import sprint_planner
 def _policy_defaults(monkeypatch):
     monkeypatch.setattr(settings, "LLM_THINKING", "auto")
     monkeypatch.setattr(settings, "LLM_THINKING_RESERVE_TOKENS", 16384)
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", "")
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT_BY_ROLE", "")
 
 
 @pytest.mark.parametrize(
@@ -80,6 +82,67 @@ def test_the_langchain_clients_name_their_thinking_mode(monkeypatch):
     assert engram.max_tokens == 2048
     assert architect.extra_body == {"thinking": {"type": "enabled"}}
     assert architect.max_tokens == 4096 + 16384
+
+
+def test_without_configuration_no_effort_is_sent():
+    assert thinking.request_fields("Architect", structured=False, max_tokens=4096) == {
+        "thinking": {"type": "enabled"},
+        "max_tokens": 4096 + 16384,
+    }
+
+
+@pytest.mark.parametrize(
+    ("role", "effort", "cap"),
+    [
+        ("PO", "max", 4096 + 2 * 16384),
+        ("Architect", "max", 4096 + 2 * 16384),
+        ("SecOps", "high", 4096 + 16384),
+        ("Backend Developer", "low", 4096 + 16384 // 2),
+        ("Designer", "low", 4096 + 16384 // 2),
+    ],
+)
+def test_auto_gives_each_reasoning_role_its_effort(monkeypatch, role, effort, cap):
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", "auto")
+    fields = thinking.request_fields(role, structured=False, max_tokens=4096)
+    assert fields["reasoning_effort"] == effort
+    assert fields["max_tokens"] == cap
+
+
+@pytest.mark.parametrize(
+    ("role", "structured"), [("QA", False), ("Reviewer", False), ("PO", True)]
+)
+def test_a_call_without_thinking_carries_no_effort(monkeypatch, role, structured):
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", "max")
+    fields = thinking.request_fields(role, structured=structured, max_tokens=100)
+    assert "reasoning_effort" not in fields
+    assert fields["max_tokens"] == 100
+
+
+def test_a_role_setting_wins_and_bad_values_are_ignored(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", "high")
+    monkeypatch.setattr(
+        settings, "LLM_REASONING_EFFORT_BY_ROLE", '{"Developer": "LOW", "PO": "huge"}'
+    )
+    assert thinking.effort_for("developer", "enabled") == "low"
+    assert thinking.effort_for("PO", "enabled") == "high"
+    for raw in ("not json", "[1]"):
+        monkeypatch.setattr(settings, "LLM_REASONING_EFFORT_BY_ROLE", raw)
+        assert thinking.effort_for("Developer", "enabled") == "high"
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", "medium")
+    assert thinking.effort_for("Developer", "enabled") is None, "never guessed"
+
+
+def test_the_langchain_client_sends_the_effort(monkeypatch):
+    monkeypatch.setattr(settings, "LLM_REASONING_EFFORT", "auto")
+    monkeypatch.setattr(ModelFactory, "_model_cache", {})
+    architect = ModelFactory.get_model(AgentRole.ARCHITECT)
+    engram = ModelFactory.get_model(AgentRole.ENGRAM_PROCESSOR)
+    assert architect.extra_body == {
+        "thinking": {"type": "enabled"},
+        "reasoning_effort": "max",
+    }
+    assert architect.max_tokens == 4096 + 2 * 16384
+    assert engram.extra_body == {"thinking": {"type": "disabled"}}
 
 
 class _ProxyAnswer:

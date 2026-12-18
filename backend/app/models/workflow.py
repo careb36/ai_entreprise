@@ -33,7 +33,14 @@ issue #829).
   point the backend computes (column and kind), unique per company: one
   binding per point, NULLs included.
 
-The measurement columns of §3.6 come with slice 6.
+Since slice 6 (§3.6, ``services/loop/workflow_measure.py``) a work version
+records, at its activation, the version it replaced (``replaced_id``) and the
+numbers to beat (``baseline``); the platform measures it over the tasks
+pinned to it (``measurement``) and records ``result``: ``kept``,
+``reverted`` (its status becomes ``reverted`` and the version it replaced is
+active again), ``flagged`` (worse, with nothing the platform may restore),
+``unmeasured`` (too few tasks to judge) or ``restored`` (brought back by a
+revert, and not measured again).
 """
 
 from datetime import UTC, datetime
@@ -69,7 +76,7 @@ class WorkflowDefinition(SQLModel, table=True):
     version: int
     # ``contracts/workflows.LIFECYCLES``: "work" | "after_done" | "sprint_close"
     lifecycle: str
-    # "draft" | "active" | "retired" | "rejected"
+    # "draft" | "active" | "retired" | "rejected" | "reverted"
     status: str = "draft"
     # The definition as the validator would keep it, with ``version`` set by
     # the backend; never edited once stored.
@@ -89,6 +96,16 @@ class WorkflowDefinition(SQLModel, table=True):
     # replaced it, or a rejection of the draft.
     deactivated_by: str | None = None
     deactivated_at: datetime | None = None
+    # Slice 6 (§3.6): the active version this one's activation retired, which
+    # a revert brings back; None when it replaced the built-in.
+    replaced_id: int | None = None
+    # The numbers to beat, fixed at activation: the sprints and their numbers.
+    baseline: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    # The numbers of the tasks pinned to this version, and the platform's result.
+    measurement: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    # "kept" | "reverted" | "flagged" | "unmeasured" | "restored"
+    result: str | None = None
+    measured_at: datetime | None = None
 
 
 class TaskWorkflowRun(SQLModel, table=True):
