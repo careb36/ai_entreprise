@@ -292,6 +292,8 @@ Design: [`docs/design/rsi-loop.md`](design/rsi-loop.md). Both need the company t
 | `MCP_HTTP_ALLOWED_HOSTS` | `""` | Hosts an MCP server may reach over plain http. |
 | `TOOL_HISTORY_KEEP_ROUNDS` | `3` | Older tool results go to the model as one line each. `0` keeps all whole. |
 | `TOOL_HISTORY_MAX_CHARS` | `120000` | An old `workspace__read` still the latest view of its lines stays whole while all tool results in the history fit this many characters; past it the oldest reads become one line. `0`: no bound. |
+| `TOOL_RESULT_SPILL_MAX_CHARS` | `8000000` | A tool result over `MCP_RESULT_MAX_CHARS` is shown as head and tail with a handle; the whole text is kept in the backend's memory for the turn's tool loop, read back with `results__read`. At most this many characters kept in all, the oldest dropped first. `0`: off, results are cut head-only. |
+| `TOOL_REPEAT_THRESHOLDS` | `3,5,8` | The counts of the same tool call with the same arguments in a row, inside one turn's tool loop, at which a reminder is appended to that call's result (a short one at the first, a detailed one after). Advisory only. Empty: off. |
 | `EDIT_LINT_ENABLED` | `true` | Lint a file after `workspace__edit`, and offer `workspace__lint` in execution turns. |
 | `EDIT_LINT_TIMEOUT_SECONDS` | `60` | Timeout of that lint. |
 | `PROGRAM_RUNS_PER_TASK` | `5` | Runs of a declared program (`workspace__run_program`) one task attempt may make. See [`docs/design/project-programs-and-screenshots.md`](design/project-programs-and-screenshots.md). |

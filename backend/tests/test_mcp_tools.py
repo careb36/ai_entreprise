@@ -7,6 +7,7 @@ proxy that answers with tool calls and then with content.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -169,18 +170,63 @@ def test_the_loop_runs_the_calls_records_them_and_returns_the_final_answer(toolb
 
 
 def test_a_long_result_is_cut_for_the_model_and_the_record_says_so(toolbox):
+    whole = hashlib.sha256(b"x" * 10_000).hexdigest()
+    handle = f"r1-{whole[:12]}"  # Issue #897: head, tail and a handle.
     model = _Model(
-        [_answer_with_calls(_call("tracker__create_issue", title="t")), _answer("ok")]
+        [
+            _answer_with_calls(_call("tracker__create_issue", title="t")),
+            _answer_with_calls(_call("results__read", handle=handle, offset=9990)),
+            _answer("ok"),
+        ]
     )
     _result, observations = mcp_tools.chat_with_tools(
         model, [], "m", "Developer", toolbox
     )
     assert observations[0]["truncated"] is True
     assert observations[0]["result_chars"] == 10_000
+    assert observations[0]["result_sha256"] == whole
+    assert observations[0]["spill"]["handle"] == handle
+    assert "results__read" in [
+        t["function"]["name"] for t in model.requests[0]["tools"]
+    ]
     content = model.requests[1]["messages"][-1]["content"]
     result, note = content.split(tool_history.ROUND_NOTE)
-    assert len(result) < 600 and result.endswith("[result cut here]")
+    assert len(result) <= 500 and "\n\n[...]\n\n" in result and handle in result
     assert note.startswith("1 of ")
+    read = observations[1]
+    assert (read["server"], read["tool"], read["is_error"]) == (
+        "results",
+        "read",
+        False,
+    )
+    assert read["spill_read"] == {
+        "handle": handle,
+        "offset": 9990,
+        "end": 10_000,
+        "chars": 10_000,
+        "sha256": whole,
+    }
+    assert "x" * 10 in model.requests[2]["messages"][-1]["content"]
+
+
+def test_a_call_repeated_with_the_same_arguments_draws_a_reminder(toolbox):
+    calls = [
+        _call("tracker__search_issues", query="auth", limit=2),
+        _call("tracker__search_issues", limit=2, query="auth"),
+        _call("tracker__search_issues", query="auth", limit=2),
+    ]
+    model = _Model([_answer_with_calls(c) for c in calls] + [_answer("ok")])
+    result, observations = mcp_tools.chat_with_tools(
+        model, [], "m", "Developer", toolbox, max_rounds=5
+    )
+    third = model.requests[3]["messages"]
+    assert "repeating the exact same tool call" in third[-1]["content"]
+    # Earlier results are not edited: the prefix sent before stays as it was.
+    assert third[: len(model.requests[2]["messages"])] == model.requests[2]["messages"]
+    assert [o.get("repeat_count") for o in observations] == [None, 2, 3]
+    chain = result["tool_loop"]["repeat_chain"]
+    assert chain["longest"]["count"] == 3 and chain["reminders"][0]["level"] == "gentle"
+    assert result["choices"][0]["message"]["content"] == "ok"  # Never vetoed.
 
 
 def test_the_last_result_of_each_round_says_where_the_budget_stands(toolbox):

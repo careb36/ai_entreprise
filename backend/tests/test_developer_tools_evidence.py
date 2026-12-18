@@ -164,6 +164,7 @@ def test_the_worker_offers_the_tools_reads_through_the_daemon_and_keeps_the_read
         "workspace__read",
         "workspace__search",
         "workspace__find_file",
+        "results__read",  # The tool loop's own (issue #897).
     ]
     read = agent["tool_calls"][0]
     assert (

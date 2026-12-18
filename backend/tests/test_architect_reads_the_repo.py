@@ -93,7 +93,7 @@ def test_the_architect_is_offered_the_read_tools_only(consult, daemon):
     advice, client = consult([_answer("Reuse greet() in src/greet.py.")])
 
     assert advice == "Reuse greet() in src/greet.py."
-    assert _offered(client.calls[0]) == READ_TOOLS
+    assert _offered(client.calls[0]) == [*READ_TOOLS, "results__read"]
     request = client.calls[0]["messages"][-1]["content"]
     assert architect_brief.READ_NOTE.strip() in request
 

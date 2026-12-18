@@ -44,7 +44,7 @@ from services.evidence.sources import (  # noqa: F401 - re-exported
     packages_in,
     sources_of,
 )
-from services.tools import mcp_tools
+from services.tools import mcp_tools, result_spill
 from services.tools.research_http import default_http
 from services.tools.research_registries import (
     ECOSYSTEMS,
@@ -290,10 +290,7 @@ class ResearchToolbox:
             tool, arguments, round_no, is_error, elapsed_ms, text
         )
         observation.update(extra)
-        if len(text) > self.result_max_chars:
-            observation["truncated"] = True
-            text = text[: self.result_max_chars] + "\n[result cut here]"
-        return observation, text
+        return observation, result_spill.fit(text, self.result_max_chars, observation)
 
     # -- the tools --------------------------------------------------------
 

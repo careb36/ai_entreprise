@@ -429,8 +429,9 @@ def observe_tools(evidence: Any, agent: dict[str, Any]) -> Any:
     """The tool loop's observations onto the run's evidence, apart from the
     claims: the tools offered and withheld (``tools_offered``), the calls
     (``tool_calls``), the rounds the loop used, its limit and whether it was
-    reached (``rounds_used``, ``rounds_max``, ``rounds_exhausted``), the
-    edited files' texts as the daemon
+    reached (``rounds_used``, ``rounds_max``, ``rounds_exhausted``), a call
+    repeated with the same arguments (``repeat_chain``), the edited files'
+    texts as the daemon
     read them back (``tool_edit_files``, scanned by the standards check and
     read back by the acceptance guard), the files and folders it deleted
     (``tool_edit_deletions``, ``tool_edit_folder_deletions``) and the edits it
@@ -485,7 +486,7 @@ def observe_tools(evidence: Any, agent: dict[str, Any]) -> Any:
     ):
         if value:
             evidence[key] = value
-    for key in ("rounds_used", "rounds_max", "rounds_exhausted"):
+    for key in ("rounds_used", "rounds_max", "rounds_exhausted", "repeat_chain"):
         if key in loop:
             evidence[key] = loop[key]
     return evidence
