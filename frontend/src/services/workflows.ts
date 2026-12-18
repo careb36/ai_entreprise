@@ -190,6 +190,17 @@ export interface WorkflowVersion {
   measurement?: (WorkflowNumbers & { sprints: number; window: number; min_tasks: number; reasons?: string[] }) | null
   result?: WorkflowResult | null
   measured_at?: string | null
+  /** Slice 6: who proposed this draft at a retrospective (`agent:ScrumMaster`), or null for a person's. */
+  proposed_by?: string | null
+  /** The agent's reason: a claim, shown as one. */
+  proposal_claim?: string | null
+  /** What the platform recorded beside it: the sprint, the version revised and the sprint's numbers. */
+  proposal_evidence?: {
+    sprint_id?: number | null
+    revises_version?: number | null
+    proposal_sha256?: string | null
+    retrospective?: Record<string, number>
+  } | null
 }
 
 export interface BuiltinWorkflow {

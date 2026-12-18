@@ -46,6 +46,11 @@ merge-conflict resolution, so the board cannot judge it: the loop's
 `worker/resolver_round` keeps or reverts it on the conflict metrics, with the
 windows and `GAP_TOLERANCE` read from this module, before `evaluate` runs
 (issue #781).
+The ScrumMaster's request at the close (the loop's `worker/procedures_round`)
+also asks for company standards and work workflow versions in their own
+fixed formats; the loop's `workflow_proposals` reads the workflow block with
+this module's rules (one request, a `WHY:` claim, a bound per retrospective,
+nothing reverted or rejected proposed again), and only an Owner activates it.
 
 ### Company standards measured
 

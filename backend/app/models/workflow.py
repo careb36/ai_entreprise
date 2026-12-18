@@ -41,6 +41,12 @@ pinned to it (``measurement``) and records ``result``: ``kept``,
 active again), ``flagged`` (worse, with nothing the platform may restore),
 ``unmeasured`` (too few tasks to judge) or ``restored`` (brought back by a
 revert, and not measured again).
+
+Since the second part of slice 6 (§3.6, ``services/loop/workflow_proposals.py``)
+a draft the ScrumMaster proposed at a retrospective names its proposer
+(``proposed_by``) and keeps the agent's reason (``proposal_claim``, a claim)
+apart from the numbers the platform computed (``proposal_evidence``): a claim
+and an observation never share a field. Only an Owner activates it.
 """
 
 from datetime import UTC, datetime
@@ -106,6 +112,14 @@ class WorkflowDefinition(SQLModel, table=True):
     # "kept" | "reverted" | "flagged" | "unmeasured" | "restored"
     result: str | None = None
     measured_at: datetime | None = None
+    # Slice 6, proposals: who proposed this draft (``agent:ScrumMaster``), or
+    # None for a person's draft; the agent's reason, a claim; and what the
+    # platform recorded beside it (the sprint, its numbers), an observation.
+    proposed_by: str | None = None
+    proposal_claim: str | None = None
+    proposal_evidence: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON)
+    )
 
 
 class TaskWorkflowRun(SQLModel, table=True):

@@ -5326,6 +5326,7 @@
       "standards_proposed": "A company standards draft waits for an Owner",
       "workflow_reverted": "The numbers reverted a workflow version to the one it replaced",
       "workflow_flagged": "The numbers found a workflow version worse; it stays in force for an Owner to decide",
+      "workflow_proposed": "The ScrumMaster proposed a workflow version; the draft waits for an Owner",
       "audit_anchors_uncovered": "The audit chain's anchors no longer cover it",
       "password_changed": "Your password was changed",
       "other": "A notification"
@@ -6307,6 +6308,14 @@
       "number": "{{label}}: {{baseline}} → {{measured}}",
       "tasks": "{{baseline}} baseline tasks, {{measured}} pinned tasks (each side needs {{min}})",
       "reasonsLabel": "Why"
+    },
+    "proposal": {
+      "title": "Proposed by {{who}} at a retrospective",
+      "help": "Only an Owner activates it. The reason is the agent's claim; the sprint and its numbers were recorded by the platform.",
+      "claimLabel": "Why (the agent's claim)",
+      "sprint": "Sprint {{id}}",
+      "revises": "revises v{{version}}",
+      "numbers": "The sprint's numbers (observed): {{numbers}}"
     }
   },
   "emergency": {

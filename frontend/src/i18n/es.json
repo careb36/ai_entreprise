@@ -5326,6 +5326,7 @@
       "standards_proposed": "Un borrador de estándares de la empresa espera a un Owner",
       "workflow_reverted": "Los números revirtieron una versión de flujo de trabajo a la que reemplazó",
       "workflow_flagged": "Los números encontraron peor una versión de flujo de trabajo; sigue en vigor hasta que decida un Owner",
+      "workflow_proposed": "El ScrumMaster propuso una versión de flujo de trabajo; el borrador espera a un Owner",
       "audit_anchors_uncovered": "Los anclajes de la cadena de auditoría ya no la cubren",
       "password_changed": "Se cambió tu contraseña",
       "other": "Una notificación"
@@ -6307,6 +6308,14 @@
       "number": "{{label}}: {{baseline}} → {{measured}}",
       "tasks": "{{baseline}} tareas de referencia, {{measured}} tareas fijadas (cada lado necesita {{min}})",
       "reasonsLabel": "Por qué"
+    },
+    "proposal": {
+      "title": "Propuesta por {{who}} en una retrospectiva",
+      "help": "Solo un Owner la activa. El motivo es una afirmación del agente; el sprint y sus números los registró la plataforma.",
+      "claimLabel": "Por qué (afirmación del agente)",
+      "sprint": "Sprint {{id}}",
+      "revises": "revisa la v{{version}}",
+      "numbers": "Los números del sprint (observados): {{numbers}}"
     }
   },
   "emergency": {
