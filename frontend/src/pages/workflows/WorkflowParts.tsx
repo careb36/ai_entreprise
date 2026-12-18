@@ -60,6 +60,32 @@ export function WorkflowMeasurement({ version }: { version: WorkflowVersion }) {
   )
 }
 
+/**
+ * A draft the ScrumMaster proposed (slice 6): who, the agent's reason labelled
+ * as its claim, and apart from it what the platform recorded. Only an Owner
+ * activates it; the buttons are the page's own.
+ */
+export function WorkflowProposal({ version }: { version: WorkflowVersion }) {
+  const { t } = useTranslation()
+  if (!version.proposed_by) return null
+  const evidence = version.proposal_evidence ?? {}
+  const numbers = Object.entries(evidence.retrospective ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')
+  return (
+    <section className="space-y-0.5 text-xs" aria-label={t('workflows.proposal.title', { who: version.proposed_by })}>
+      <p className="font-medium text-fg">
+        {t('workflows.proposal.title', { who: version.proposed_by })}
+        {evidence.sprint_id != null && <>{' · '}{t('workflows.proposal.sprint', { id: evidence.sprint_id })}</>}
+        {evidence.revises_version != null && <>{' · '}{t('workflows.proposal.revises', { version: evidence.revises_version })}</>}
+      </p>
+      <p className="text-fg-muted">{t('workflows.proposal.help')}</p>
+      {version.proposal_claim && (
+        <p className="break-words text-fg-muted">{t('workflows.proposal.claimLabel')}: {version.proposal_claim}</p>
+      )}
+      {numbers && <p className="break-words text-fg-muted">{t('workflows.proposal.numbers', { numbers })}</p>}
+    </section>
+  )
+}
+
 // The step types no definition may remove (`verify`) and the implicit terminal guard.
 const LOCKED_TYPES = new Set(['verify'])
 const GUARD_KEY = 'close'

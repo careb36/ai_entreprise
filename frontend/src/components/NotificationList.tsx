@@ -38,6 +38,7 @@ export function notificationLink(notice: PersonalNotification): string {
       return '/company/procedures'
     case 'workflow_reverted':
     case 'workflow_flagged':
+    case 'workflow_proposed':
       return '/company/workflows'
     case 'audit_anchors_uncovered':
       return '/company/audit-anchors'

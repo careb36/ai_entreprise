@@ -99,6 +99,10 @@ KINDS: dict[str, Kind] = {
     # The numbers found a work workflow version worse, and nothing the
     # platform may restore: it stays in force for an Owner to decide.
     "workflow_flagged": Kind(False, "workflow_definition", ()),
+    # The ScrumMaster proposed a work workflow version at a retrospective;
+    # the draft waits for an Owner, the only one who activates it (issue
+    # #829, ``docs/WORKFLOWS.md`` §3.6): the Owners.
+    "workflow_proposed": Kind(False, "workflow_definition", ()),
     # The audit chain's anchors stopped covering it: an anchor no longer
     # matches, or rows stayed uncovered past the cadence (issue #830,
     # ``services/integrations/anchor_monitor.py``): the Owners.

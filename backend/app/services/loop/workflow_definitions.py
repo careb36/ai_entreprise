@@ -47,7 +47,10 @@ and clears any earlier measurement: a version activated again is measured
 again. ``revert`` is the platform's only change of what is in force
 (``workflow_revert``): the measured version becomes ``reverted`` and the one
 it replaced, which an Owner had activated, is active again, in one
-transaction of conditional updates, audited ``workflow_reverted``.
+transaction of conditional updates, audited ``workflow_reverted``. A draft
+may carry a ScrumMaster's proposal (``workflow_proposals``): its proposer,
+its reason (a claim) and the platform's numbers, audited
+``workflow_proposed``; it is activated, like any draft, only by an Owner.
 
 Taken from Aixle Flow (Apache 2.0), read as data only: versioned
 definitions, a new version instead of an edit, and the digest computed by
@@ -107,8 +110,8 @@ def audit(session: Session, row: WorkflowDefinition, by: str, action: str, **res
         company_id=row.company_id,
         interaction_id=f"company:{row.company_id}:workflows",
         # An API token acts as ``api-token:<id>``; a person as ``human:<email>``;
-        # the platform as itself.
-        agent_id=by if by.startswith((TOKEN, "platform:")) else f"human:{by}",
+        # the platform and an agent (``agent:<role>``) as themselves.
+        agent_id=by if by.startswith((TOKEN, "platform:", "agent:")) else f"human:{by}",
         action=action,
         details={"company_id": str(row.company_id), "workflow_id": row.id},
         result={
@@ -174,7 +177,7 @@ def builtins() -> list[dict[str, Any]]:
     return out
 
 
-def _name_and_lifecycle(definition: Any) -> tuple[str, str]:
+def name_and_lifecycle(definition: Any) -> tuple[str, str]:
     """What the row's columns need; the rest is the validator's to judge."""
     if not isinstance(definition, dict):
         raise WorkflowRefused(422, "not_an_object", "a definition is a JSON object")
@@ -207,9 +210,12 @@ def draft(
     by: str,
     user_id: int | None,
     revises: WorkflowDefinition | None = None,
+    proposal: dict[str, Any] | None = None,
 ) -> WorkflowDefinition:
-    """Store *definition* as a draft: a first version, or the next of *revises*."""
-    name, lifecycle = _name_and_lifecycle(definition)
+    """Store *definition* as a draft: a first version, or the next of
+    *revises*; *proposal* (``proposed_by``, ``claim``, ``evidence``) when an
+    agent proposed it."""
+    name, lifecycle = name_and_lifecycle(definition)
     latest = session.exec(
         select(func.max(WorkflowDefinition.version)).where(
             WorkflowDefinition.company_id == company_id,
@@ -237,6 +243,9 @@ def draft(
         supersedes_id=revises.id if revises is not None else None,
         created_by=by,
         created_by_user_id=user_id,
+        proposed_by=(proposal or {}).get("proposed_by"),
+        proposal_claim=(proposal or {}).get("claim"),
+        proposal_evidence=(proposal or {}).get("evidence"),
     )
     session.add(row)
     try:
@@ -250,8 +259,9 @@ def draft(
         session,
         row,
         by,
-        "workflow_drafted",
+        "workflow_proposed" if proposal else "workflow_drafted",
         supersedes_id=row.supersedes_id,
+        proposed_by=row.proposed_by,
         valid=kept["valid"],
         refusals=[r["reason"] for r in kept["refusals"]],
     )
@@ -542,6 +552,9 @@ def serialize(row: WorkflowDefinition, *, full: bool = True) -> dict[str, Any]:
         "measurement": row.measurement,
         "result": row.result,
         "measured_at": _iso(row.measured_at),
+        "proposed_by": row.proposed_by,
+        "proposal_claim": row.proposal_claim,
+        "proposal_evidence": row.proposal_evidence,
     }
     reading = check(row)
     out["valid"], out["can_activate"] = reading["valid"], reading["can_activate"]

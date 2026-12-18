@@ -101,6 +101,20 @@ describe('Workflows', () => {
     expect(within(measured).getByText(/blocked share 0.0 → 0.4/)).toBeInTheDocument()
   })
 
+  it("shows a ScrumMaster's proposal with its claim apart from the platform's numbers", async () => {
+    stubApi([version({
+      proposed_by: 'agent:ScrumMaster', proposal_claim: 'QA sent back nothing this sprint.',
+      proposal_evidence: { sprint_id: 4, revises_version: 1, retrospective: { rework_cycles: 3 } },
+    })])
+    renderAs('Manager')
+
+    const proposal = await screen.findByRole('region', { name: 'Proposed by agent:ScrumMaster at a retrospective' })
+    expect(within(proposal).getByText(/Sprint 4/)).toBeInTheDocument()
+    expect(within(proposal).getByText("Why (the agent's claim): QA sent back nothing this sprint.")).toBeInTheDocument()
+    expect(within(proposal).getByText("The sprint's numbers (observed): rework_cycles 3")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
+  })
+
   it('lets a Manager validate but leaves activation to an Owner', async () => {
     const fetch = stubApi([version()], {
       'POST /v1/workflows/7/validate': () => response(200, {
