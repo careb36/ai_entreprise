@@ -188,6 +188,8 @@ Model choice, most specific first: an agent's own model, the company's model for
 | `EMBEDDING_MODEL_DIR` | `models/multilingual-e5-small` next to `local_model.py` (image: `/app/models/multilingual-e5-small`) | Where `model.onnx` and `tokenizer.json` are. Outside the image, run `python llm-proxy/fetch_embedding_model.py` once. |
 | `EMBEDDING_THREADS` | `2` | ONNX Runtime threads per worker. |
 | `PROXY_PORT` | `5100` | Read only by `python app.py`; the image's gunicorn ignores it. |
+| `LLM_RECORD_DIR` | `""` (off) | Test fixtures only (issue #892): a directory where every chat exchange is appended as one JSON line to `<role>.jsonl`, in each role's call order, for keyless replay ([testing](TESTING.md#recorded-transcripts)). Bodies only, never headers; configured keys, the internal token and key-shaped strings are redacted. Prompts and answers are written as they are: never set it where they hold personal or client data. A recording is never evidence. |
+| `LLM_RECORD_MAX_BYTES` | `10000000` | Upper bound on the size of `LLM_RECORD_DIR`; past it exchanges are not written (one warning). |
 
 ### Telemetry
 

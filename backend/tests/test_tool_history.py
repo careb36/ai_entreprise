@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -369,3 +370,51 @@ def test_a_read_made_stale_or_repeated_by_a_later_call_is_summarized():
     assert texts[3].endswith("(the file changed after this read)")
     assert texts[6] == "x" * 5000
     assert texts[4].startswith(tool_history.PREFIX + "edited a.py")
+
+
+# --- recorded transcripts (issue #892) ---------------------------------------
+_E2E = Path(__file__).resolve().parents[2] / "scripts" / "e2e"
+SAMPLE = _E2E / "replay" / "deepseek_sample"
+
+
+def _load_replay():
+    spec = importlib.util.spec_from_file_location(
+        "e2e_llm_replay_892", _E2E / "llm_replay.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # its dataclass looks the module up
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_recording_with_an_impossible_result_is_refused_at_load(tmp_path):
+    """A refreshed fixture must not lock in a regression (DeepSeek Harness,
+    postmortem 0002): an unknown-tool reply, or a call of a tool the turn
+    did not offer, is refused when the recording loads."""
+    replay = _load_replay()
+    offered = ["tracker__boom", "tracker__search_issues"]
+    for asked in ("tracker__missing", "", "it's"):
+        assert replay.UNKNOWN_TOOL_REPLY.match(
+            mcp_tools.unknown_tool_note(asked, offered)
+        )
+    lines = (SAMPLE / "Developer.jsonl").read_text().splitlines()
+    second = json.loads(lines[1])
+    tool = next(m for m in second["request"]["messages"] if m["role"] == "tool")
+    tool["content"] = mcp_tools.unknown_tool_note("tracker__missing", offered)
+    first = json.loads(lines[0])
+    call = first["response"]["body"]["choices"][0]["message"]["tool_calls"][0]
+    call["function"]["name"] = "tracker__delete_everything"
+    for broken, name in ((second, "unknown-tool note"), (first, "did not offer")):
+        folder = tmp_path / name.replace(" ", "_")
+        folder.mkdir()
+        rows = [json.loads(line) for line in lines]
+        rows[broken["call"]] = broken
+        (folder / "Developer.jsonl").write_text(
+            "".join(json.dumps(r) + "\n" for r in rows)
+        )
+        with pytest.raises(replay.ReplayError, match=name) as refused:
+            replay.Replay.from_dir(folder)
+        assert refused.value.code == "impossible_recording"
+    # A dropped server prefix is what the loop resolves, so it stays allowed.
+    call["function"]["name"] = "search_issues"
+    assert replay.impossible(first) is None
