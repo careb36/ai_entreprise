@@ -1,8 +1,7 @@
 # Workflows per board column: a design
 
 > **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
-> built, 2026-12-16; slice 4 and the first two parts of slice 5 built,
-> 2026-12-17 (issue #829).** The owner's decisions are in
+> built, 2026-12-16; slices 4 and 5 built, 2026-12-17 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
 > validator, the terminal guard as a function and a read-only projection
@@ -21,11 +20,13 @@
 > or deactivating a bound workflow ([§7.5](#75-what-slice-5-built-so-far));
 > reviews by several roles one after another, and an `approve` step that
 > holds every delivery or narrows the Manager policy, never widening it
-> ([§7.6](#76-what-the-second-part-of-slice-5-built)).
+> ([§7.6](#76-what-the-second-part-of-slice-5-built)); `notify` steps through
+> the webhook outbox, rework counted per source, and the history checker's
+> rule that a task with several reviews closes only after every one
+> approved ([§7.7](#77-what-the-third-part-of-slice-5-built)).
 > With nothing bound or active the worker runs the built-in, which is
 > today's loop, byte for byte, and with no column the board is today's.
-> Remaining: the rest of slice 5 (`notify` and rework counted per source;
-> §7.6) and slices 6 to 9.
+> Remaining: slices 6 to 9.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -659,9 +660,7 @@ and the rule that no role reviews its own work across two reviews, `approve`
 as a step the engine runs with `person_only` or a subset of the Manager
 policy's accept rules applied as the intersection with the current policy
 (I9), `notify` through the webhook outbox, and `rework_counting:
-"per_source"`. The first two are built (§7.6); `notify` and the budget per
-source are still refused by name by `contracts/workflow_plan`, so
-activation is a 409 `engine_unsupported` for a definition that uses them.
+"per_source"`. The first two are built (§7.6), the last two in §7.7.
 Also not here: bindings for `done` columns and the sprint's close (slice 8)
 and refining a column with a saved view's filter (§3.5).
 
@@ -733,13 +732,96 @@ closed). An intermediate approval records no hold and no status, so a task
 never waits for a person before every reviewer read it, and the history
 checker's rules hold unchanged; it gains no rule here (`history_check.py`
 is protected), and a stricter one (`done` only after every review of a
-pinned graph) is left to the owner.
+pinned graph) is left to the owner (built in §7.7, with the owner's merge).
 
-Not built yet, for the next pull request of slice 5: `notify` through the
-webhook outbox (the loop does not import `integrations`; the outbox's own
-`before_flush` watcher is the place, §3.2) and `rework_counting:
-"per_source"` (a counter per source at the text gate, the delivery gate and
-each reviewer). Both are still refused by name, with slice 5.
+Left by this part, and built by the next (§7.7): `notify` through the
+webhook outbox, `rework_counting: "per_source"`, and the history checker's
+rule for several reviews.
+
+### 7.7 What the third part of slice 5 built
+
+Issue #829. The last of slice 5: `notify` steps, rework counted per source,
+and the history checker's rule for several reviews. With nothing bound or
+active, or a pinned definition with neither `notify` nor a budget per source,
+the review stage records the golden event sequences of §7.3 unchanged.
+
+- **What the engine runs** (`contracts/workflow_plan`). A work definition
+  may name `notify` steps (`plan` returns each with the stage steps it
+  follows, transitively, as `notify`) and `limits.rework_counting:
+  "per_source"` (`rework_counting`). A notify step is outside the stage
+  order: it never blocks, never settles a task and nothing waits for it
+  (§3.4), so a step whose `after` names one is refused
+  (`engine_after_notify`, which no slice plans), and so is a notify after
+  the `approve` step (`engine_notify_after_close`, slice 8): the approve
+  step finishes only when the task closes, which is the after-done
+  workflow's, and the webhook's `task_done` already says it. A step type the
+  work lifecycle does not run is `engine_step_type`, which no slice plans.
+- **Notify** (`worker/workflow_notify`). A notify step fires once per
+  attempt (the events since the task's last `claimed`) at the first point
+  the review stage passes after every step it follows finished: the
+  delivery passed the delivery gate (`produce`, `run_tests`, `verify`;
+  `workflow_stage.next_review` calls `fire` before any review or the guard),
+  or a review's reviewer approved the current delivery (`review` calls
+  `fire` after each review). It records a `notified` task event (actor
+  `system`, the pin, the step, the steps it follows): no text, no comment,
+  no status, no flag, an advice kind that never changes what the board
+  answers. A notify that cannot be recorded is logged and dropped; it never
+  stops the stage.
+- **The delivery** (`integrations/webhooks`). The loop may not import
+  `integrations`; the webhook's own `before_flush` watcher sees the new
+  `notified` event and queues a `workflow_notify` delivery in the same
+  transaction (so a rolled-back event sends nothing) whenever the company's
+  webhook is enabled, whatever events it asked for: the Owner's activation
+  of the workflow is the subscription. The body names the task, the
+  workflow's pin and the step, from the record; the outbox posts it signed
+  and retries a failure with backoff, as every delivery. A failure, or no
+  webhook, never reaches the task: the delivery is a record, not evidence.
+- **Rework per source** (`workflow_engine.reworks`, `record_for`). Under
+  `"per_source"` each source spends its own budget of `limits.rework`: the
+  text gate (`worker/quality_gate`), the delivery gate
+  (`worker/delivery_send_back`, moved out of `worker/review`, which is at
+  its 600-line limit) and each reviewer by name (`worker/review` hands QA a
+  record whose `reworks` is that reviewer's), each counting its own
+  `NEEDS WORK:` since a person's send-back
+  (`tasks/task_projection.rework_requests_by_from_events`, or the thread's `board.rework_requests_by`), as before issue #766. A
+  task still settles: at most the budget times the number of sources, each
+  budget within the ceiling of 5 (I7). One shared budget, or a built-in,
+  counts every cause, as today. The task page's Workflow panel shows how
+  rework is counted and, per source, what each spent.
+- **The history checker** (`history_check.py`, I6; a protected path that
+  lands with the owner's merge). `done_before_every_review`: under a pinned
+  graph of several reviews (the pin in force at the close, by its
+  `start_event_id`), a close to `done` other than by a person follows as many
+  distinct reviewers' approvals since the last `delivered` as the graph has
+  reviews; one reviewer approving twice is one review. And a close is no
+  longer dated at an approval before the last: an approval whose event names
+  its `workflow_step` closes nothing when `worked_before_dependency` reads a
+  dependency's close, so a two-review task closes at its last approval.
+- **Readers.** The task page's Workflow panel shows a notify step done once
+  its event is recorded, and the rework spent per source.
+
+Decisions made while building it: the engine records an event and the
+outbox's watcher delivers it, so the loop never imports `integrations` and
+the outbox keeps its retries (ISO/IEC 27001:2022 A.8.32; the dependency
+rule of ADR 0012); a notify step fires once per attempt at a point the
+engine already passes, never on a schedule of its own, and never after the
+close (Google SRE, alerting on symptoms the system observed; NIST SP 800-53
+CM-3 for the after-done point that slice 8 configures); the webhook's event
+filter is the Manager's choice of the built-in events, and an Owner-activated
+notify step is delivered whenever the webhook is on, since its activation
+already is the Owner's subscription (NIST SP 800-53 AC-6: the stronger
+role's explicit act); reviewers are counted per source by the name they sign
+with, the key the thread and the events share (issue #766's earlier rule);
+the history checker counts distinct approving actors rather than restating
+the run-time substitution of a self-review, which can only make two steps
+one role and is refused at run time (NIST SP 800-53 AC-5); a person's close
+is exempt, as every rule of the checker leaves a person's decision to her.
+
+Not in slice 5: a notify step after the close (slice 8, with after-done
+workflows), notify steps of sprint workflows (slice 8), notify steps side
+by side with reviews in parallel branches (slice 7), and a delivery record
+read back on the task page (the outbox row is the company webhook's, shown
+on its settings).
 
 ## 8. Risks, and what is not taken from Flow
 

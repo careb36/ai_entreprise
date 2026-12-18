@@ -241,10 +241,23 @@ def project_steps(
                 state = _review(attempt, status, reviewer)
             elif kind == "approve":
                 state = _approve(attempt, status)
+            elif kind == "notify":
+                state = _notify(attempt, key)
             else:
                 state = _step(NOT_PROJECTED, [])
             out.append({**step, "ready_set": index, **_type_facts(kind), **state})
     return out
+
+
+def _notify(attempt: list, key: str) -> dict[str, Any]:
+    """A notify step is done once the engine recorded it in this attempt; its
+    delivery is the outbox's and never the task's (slice 5)."""
+    mine = [
+        e
+        for e in attempt
+        if e.get("kind") == "notified" and (e.get("payload") or {}).get("step") == key
+    ]
+    return _step(DONE if mine else PENDING, mine[-1:])
 
 
 def _type_facts(kind: str) -> dict[str, Any]:
@@ -269,7 +282,7 @@ def effective_limits(
     return {
         "rework": qa_review.rework_limit(session, company_id, task_id),
         "rework_source": "workflow" if "rework" in pinned else source,
-        "rework_counting": "shared",
+        "rework_counting": workflow_engine.rework_counting(session, task_id),
         "review_failures": workflow_engine.budget(
             session, task_id, "review_failures", review.MAX_QA_REVIEW_FAILURES
         ),
@@ -431,10 +444,29 @@ async def task_workflow(
         "used": {
             "reworks": task_record.reworks(),
             "review_failures": task_record.review_failures(),
+            "reworks_by_source": _by_source(session, item, task_record, events),
         },
         "has_review": has_review,
         "steps": steps,
         "guard": guard,
+    }
+
+
+def _by_source(
+    session: Session, item: BacklogItem, task_record: Any, events: list
+) -> dict[str, int] | None:
+    """Under ``rework_counting: "per_source"``, each source's spent rework
+    (the text gate, the delivery gate, each reviewer by name), as the worker
+    counts it (``workflow_engine.reworks``); else ``None``."""
+    if workflow_engine.rework_counting(session, item.id) != workflow_plan.PER_SOURCE:
+        return None
+    reviewers = {
+        _author(e) for e in events if e.get("kind") == "reviewed" and _by_role(e)
+    }
+    sources = [QUALITY_GATE_AUTHOR, DELIVERY_GATE_AUTHOR, *sorted(reviewers - {""})]
+    return {
+        source: workflow_engine.reworks(session, item.id, task_record, source)
+        for source in sources
     }
 
 

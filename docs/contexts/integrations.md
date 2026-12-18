@@ -37,6 +37,14 @@ receiver that is down never holds up a sprint.
 `WEBHOOK_ALLOW_PRIVATE_HOSTS`. Bodies are signed
 `X-Fabrique-Signature-256` (GitHub's shape).
 
+A pinned workflow's `notify` step ([`WORKFLOWS.md`](../WORKFLOWS.md) §7.7,
+issue #829) arrives here as a `notified` task event the task worker records;
+the watcher queues a `workflow_notify` delivery (the task, the workflow's
+pin, the step and the steps it follows) whenever the webhook is enabled,
+whatever events it asked for: the Owner's activation of the workflow is the
+subscription. The loop does not import this context, and a failed post is
+the outbox's to retry; it never reaches the task.
+
 ### Approvals in Slack and Teams
 
 - `chat_connections.py`, `chat_links.py`: one Slack or Teams connection per

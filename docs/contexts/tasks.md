@@ -59,8 +59,9 @@ compose the tools from them.
 - Advice (a console-advice note, the Architect's brief) is never a verdict.
   The phrases that keep a task blocked count only from the system, a gate or a
   person (`BLOCK_VERDICT_AUTHORS`), never from a deliverable.
-- Advice kinds (`relation`, `board_note`, `effort_observed`…, listed in
-  `task_projection._ADVICE_KINDS`) never change what the board answers.
+- Advice kinds (`relation`, `board_note`, `effort_observed`, a workflow's
+  `notified`…, listed in `task_projection._ADVICE_KINDS`) never change what
+  the board answers.
 - Progress is built from events, never from a task's mutable fields. A claim
   (`delivered`) and an observation (a `verified` verdict) are separate lines
   and never merged.

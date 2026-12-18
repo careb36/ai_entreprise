@@ -111,7 +111,8 @@ export interface TaskWorkflow {
     review_failures_source?: 'default' | 'workflow'
     ceiling: number
   }
-  used: { reworks: number; review_failures: number }
+  /** `reworks_by_source`: each source's spent rework when the pin counts rework per source (slice 5), else null. */
+  used: { reworks: number; review_failures: number; reworks_by_source?: Record<string, number> | null }
   has_review: boolean
   steps: WorkflowStep[]
   guard: WorkflowGuard

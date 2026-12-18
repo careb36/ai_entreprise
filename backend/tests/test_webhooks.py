@@ -31,6 +31,7 @@ from models import (
 )
 from services.integrations import webhooks
 from services.platform import egress
+from services.tasks import task_events
 from sqlmodel import select
 
 KEY = Fernet.generate_key().decode()
@@ -173,6 +174,55 @@ def test_a_rolled_back_change_queues_nothing(sqlite_session):
     sqlite_session.flush()
     sqlite_session.rollback()
     assert _queued(sqlite_session, hook) == []
+
+
+def _notified(session, item, sprint):
+    task_events.record(
+        session,
+        item,
+        webhooks.NOTIFIED_EVENT,
+        task_events.SYSTEM,
+        payload={
+            "workflow": {"name": "acme.flow", "version": 2, "run_id": 7},
+            "step": "ping",
+            "after": ["verify"],
+        },
+    )
+
+
+def test_a_workflow_s_notify_step_is_queued_whatever_the_events_asked_for(
+    sqlite_session,
+):
+    """Issue #829 slice 5: the engine records a ``notified`` task event and
+    the watcher queues it, so the loop never imports this context. The
+    Owner's activation is the subscription; the webhook's switch still holds,
+    and a rolled-back event sends nothing."""
+    company = _company(sqlite_session)
+    hook = _hook(sqlite_session, company, events=["sprint_closed"])
+    sprint, item = _sprint_with_task(sqlite_session, company)
+    _notified(sqlite_session, item, sprint)
+    sqlite_session.rollback()
+    assert _queued(sqlite_session, hook) == []
+
+    _notified(sqlite_session, item, sprint)
+    sqlite_session.commit()
+    [row] = _queued(sqlite_session, hook)
+    body = row.payload["body"]
+    assert body["event"] == webhooks.WORKFLOW_NOTIFY
+    assert (body["task_id"], body["step"], body["after"]) == (
+        item.id,
+        "ping",
+        ["verify"],
+    )
+    assert body["workflow"]["name"] == "acme.flow" and body["company_id"] == company.id
+    assert sqlite_session.get(BacklogItem, item.id).status == "in_review"
+
+    hook.enabled = False
+    sqlite_session.add(hook)
+    sqlite_session.commit()
+    _notified(sqlite_session, item, sprint)
+    sqlite_session.commit()
+    assert len(_queued(sqlite_session, hook)) == 1
 
 
 def test_the_delivery_is_signed_and_recorded(sqlite_session):

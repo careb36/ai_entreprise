@@ -10,6 +10,13 @@ the shape GitHub uses for the webhooks this backend receives) and retries a
 failed post with backoff. A webhook that is down never holds up a sprint: the
 change is committed first, and the delivery is its own row.
 
+A pinned workflow's ``notify`` step (``docs/WORKFLOWS.md`` §3.2, issue #829)
+reaches the outside world here: the task worker records a ``notified`` task
+event and this watcher turns it into a ``workflow_notify`` delivery, so the
+loop never imports this context. It never blocks or settles the task: the
+event is committed with or without a webhook, and a failed post is the
+outbox's to retry.
+
 The events are watched in one place, a ``before_flush`` listener over the
 session (``install``), rather than at each of the places that change a task's
 status: a new place that closes or blocks a task is notified without knowing
@@ -36,7 +43,14 @@ from urllib.parse import urlsplit
 
 import crypto
 from logging_config import logger
-from models import BacklogItem, CompanyWebhook, OutboxEvent, Sprint, Verification
+from models import (
+    BacklogItem,
+    CompanyWebhook,
+    OutboxEvent,
+    Sprint,
+    TaskEvent,
+    Verification,
+)
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session as OrmSession
 from sqlmodel import Session, select
@@ -47,6 +61,11 @@ from services.tasks import board
 
 EVENT_TYPE = "webhook_post"
 EVENTS = ("task_done", "task_blocked", "sprint_closed", "run_refuted")
+# A pinned workflow's notify step (issue #829 slice 5): the task event the
+# engine records, and the delivery it becomes. Sent whenever the webhook is
+# enabled: the Owner's activation of the workflow is the subscription.
+NOTIFIED_EVENT = "notified"
+WORKFLOW_NOTIFY = "workflow_notify"
 PING = "ping"
 SIGNATURE_HEADER = "X-Fabrique-Signature-256"
 TIMEOUT_SECONDS = 10.0
@@ -250,6 +269,12 @@ def _events_in(session: OrmSession) -> list[tuple[int, str, dict[str, Any]]]:
                     )
                 )
         elif (
+            isinstance(obj, TaskEvent)
+            and obj in session.new
+            and obj.event_type == NOTIFIED_EVENT
+        ):
+            found.append((obj.company_id, WORKFLOW_NOTIFY, _notify_data(obj)))
+        elif (
             isinstance(obj, Verification)
             and obj in session.new
             and obj.verdict == "refuted"
@@ -262,6 +287,23 @@ def _events_in(session: OrmSession) -> list[tuple[int, str, dict[str, Any]]]:
                 )
             )
     return found
+
+
+def _notify_data(event: TaskEvent) -> dict[str, Any]:
+    """What a notify step's delivery says, from the event the engine wrote:
+    the task, the workflow's pin and the step, never an agent's claim."""
+    payload = event.payload or {}
+    workflow = payload.get("workflow") or {}
+    return {
+        "sprint_id": event.sprint_id,
+        "task_id": event.task_id,
+        "task_event_seq": event.seq,
+        "step": payload.get("step"),
+        "after": list(payload.get("after") or []),
+        "workflow": {
+            k: workflow.get(k) for k in ("name", "version", "graph_sha256", "run_id")
+        },
+    }
 
 
 def _before_flush(session: OrmSession, _context: Any, _instances: Any) -> None:
@@ -283,7 +325,11 @@ def _before_flush(session: OrmSession, _context: Any, _instances: Any) -> None:
                         .first()
                     )
                 hook = hooks[company_id]
-                if hook and hook.enabled and name in (hook.events or []):
+                if (
+                    hook
+                    and hook.enabled
+                    and (name == WORKFLOW_NOTIFY or name in (hook.events or []))
+                ):
                     enqueue(session, hook, name, data)
     except Exception:  # noqa: BLE001 - A notification never stops the change it reports.
         logger.warning("Webhook: could not queue a notification", exc_info=True)

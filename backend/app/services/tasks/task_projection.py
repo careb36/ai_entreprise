@@ -40,6 +40,7 @@ _ADVICE_KINDS = {
     "effort_observed",
     "run_window_wait",
     "run_window_release",
+    "notified",
 }
 # A dependency hold (``services/dependencies.py``) says so in its payload.
 DEPENDENCY_HOLD = "dependency"

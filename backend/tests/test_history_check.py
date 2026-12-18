@@ -250,3 +250,113 @@ def test_each_rule_on_a_close_on_evidence_holds_on_its_own():
 def test_a_close_on_evidence_comment_without_its_event_closes_nothing():
     task = _task("done", DELIVERABLE, CLOSE_TEXT)
     assert check_task(task, VERIFIED, [], {}, [], []) == ["done_without_approval"]
+
+
+# --- reviews in sequence under a pinned workflow (docs/WORKFLOWS.md slice 5) ---
+
+TWO_REVIEWS = {
+    **NO_REVIEW,
+    "steps": [
+        *NO_REVIEW["steps"],
+        {"key": "q", "type": "review"},
+        {"key": "a", "type": "review", "config": {"role": "Architect"}},
+    ],
+}
+
+
+def _reviewed(id_, actor, status=None, step=None):
+    payload = {"verdict": "approved", **({"workflow_step": step} if step else {})}
+    return {
+        "id": id_,
+        "kind": "reviewed",
+        "actor": actor,
+        "task_status": status,
+        "payload": payload,
+    }
+
+
+def _two_review_events(*approvals):
+    delivered = {
+        "id": 2,
+        "kind": "delivered",
+        "actor": "Developer",
+        "task_status": "in_review",
+    }
+    claimed = {
+        "id": 1,
+        "kind": "claimed",
+        "actor": "system",
+        "task_status": "in_progress",
+    }
+    return [claimed, delivered, *approvals]
+
+
+def test_with_several_reviews_done_only_after_every_review_approved():
+    pins = [{"graph": TWO_REVIEWS, "start_event_id": 1}]
+    task = _task("done", DELIVERABLE, APPROVAL)
+    both = _two_review_events(
+        _reviewed(3, "QA", step="q"), _reviewed(4, "Architect", "done")
+    )
+    assert check_task(task, VERIFIED, [], {}, both, pins) == []
+    one = _two_review_events(_reviewed(3, "QA", "done"))
+    assert check_task(task, VERIFIED, [], {}, one, pins) == [
+        "done_before_every_review: event 3 closes after 1 of 2 reviews approved the delivery"
+    ]
+    # One reviewer approving twice is one review, never two.
+    twice = _two_review_events(_reviewed(3, "QA", step="q"), _reviewed(4, "QA", "done"))
+    assert check_task(task, VERIFIED, [], {}, twice, pins)[0].startswith(
+        "done_before_every_review: event 4"
+    )
+    # A person decides on her own; one review is today's rule; no pin, no rule.
+    person = {
+        "id": 3,
+        "kind": "approved_by_person",
+        "actor": "person",
+        "task_status": "done",
+    }
+    assert check_task(task, VERIFIED, [], {}, _two_review_events(person), pins) == []
+    single = [{"graph": WITH_REVIEW, "start_event_id": 1}]
+    assert check_task(task, VERIFIED, [], {}, one, single) == []
+    assert check_task(task, VERIFIED, [], {}, one, []) == []
+
+
+def test_a_review_before_the_last_never_dates_the_close_of_a_dependency():
+    """#887: the first of two approvals read as the close of a task that
+    closed only at the second."""
+    at = "2026-12-17T10:{}:00".format
+    counter = {
+        "id": 19,
+        "status": "in_review",
+        "depends_on": [18],
+        "comments": [
+            {"author": "Developer", "text": "Counter done.", "created_at": at(30)}
+        ],
+    }
+    events = [_reviewed(7, "QA", step="q"), _reviewed(8, "Architect", "done")]
+    dependency = {
+        "status": "done",
+        "events": events,
+        "comments": [
+            {"author": "Developer", "text": "Greeting done.", "created_at": at(10)},
+            {
+                "author": "QA",
+                "text": "APPROVED: ok",
+                "created_at": at(20),
+                "event_id": 7,
+            },
+            {
+                "author": "Architect",
+                "text": "APPROVED: ok",
+                "created_at": at(40),
+                "event_id": 8,
+            },
+        ],
+    }
+    assert check_task(counter, [], [], {18: dependency}) == [
+        (
+            f"worked_before_dependency: task 18 got done at {at(40)}, "
+            f"after this task delivered at {at(30)}"
+        )
+    ]
+    # Without the events, the thread alone reads the first approval, as before.
+    assert check_task(counter, [], [], {18: {**dependency, "events": []}}) == []

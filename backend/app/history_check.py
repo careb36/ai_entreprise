@@ -1,60 +1,37 @@
-"""
-An independent checker of task histories.
+"""An independent checker of task histories.
 
-It reads what the database holds about each task (its status, its comment
-thread, the task worker's runs of it and the company's messages about it)
-and reports histories the loop must never produce:
+It reads what the database holds about each task (status, comment thread,
+the task worker's runs, the company's messages, the task's events and its
+pinned workflows) and reports histories the loop must never produce, each as
+``<rule>: <detail>``:
 
-- ``done_without_approval``: done with neither an explicit ``APPROVED:`` from
-  a reviewer nor a note from a person;
-- ``approved_without_delivery``: an ``APPROVED:`` with no deliverable before it;
-- ``done_without_verified_delivery``: closed by an approval while the task
-  worker's latest run of it was refuted, unverifiable or never recorded;
-- ``high_risk_done_without_person``: a high-risk hold closed with no note
-  from a person after it (a hold only for autonomy level 1 may also close
-  with the Manager agent's acceptance under the company's policy, and any
-  hold with its acceptance under the strict rule ``accept_high_risk``);
-- ``carried_twice``: one task carried into another sprint more than once;
-- ``worked_before_dependency``: a task that delivered before every task it
-  depends on was done: the dependency is not done, or it closed (its first
-  approval or person's note after its last deliverable, hold or override)
-  after this task's first deliverable;
-- ``decision_without_escalation``: a ScrumMaster decision that names an
-  escalation the task never had;
-- ``discarded_without_person``: discarded with no note from a person (the
-  reason) at or after the move;
-- ``criteria_verified_without_run``: a run whose Verifier marked a criterion's
-  acceptance test as passed with no observed test run (no exit status from the
-  daemon) in its evidence;
-- ``closed_on_evidence_*`` (``docs/WORKFLOWS.md`` I6, slice 3): a task the
-  platform closed with no review must have been closed by the ``system``,
-  to ``done``, after a delivery, on a latest run that is ``verified``, with
-  no hold since that delivery, under a pinned workflow (``task_workflow_runs``)
-  whose graph still hashes to the sha256 the event names and has no
-  ``review`` step. The hash is restated here, not imported.
+- ``done_without_approval``, ``approved_without_delivery``,
+  ``done_without_verified_delivery`` (closed by an approval while the latest
+  run was not ``verified``), ``high_risk_done_without_person`` (a hold closed
+  with no person after it; the Manager agent may close a hold of autonomy
+  level 1 under its policy, any hold under ``accept_high_risk``),
+  ``carried_twice``, ``worked_before_dependency`` (delivered before a task it
+  depends on was done: not done, or closed after this task's first
+  deliverable), ``decision_without_escalation``, ``discarded_without_person``,
+  ``criteria_verified_without_run`` and ``read_without_hash``;
+- ``closed_on_evidence_*`` (``docs/WORKFLOWS.md`` I6, slice 3): a close with
+  no review is the ``system``'s, to ``done``, after a delivery with no hold
+  since, on a ``verified`` latest run, under a pin whose graph hashes to the
+  sha256 the event names and has no ``review``;
+- ``done_before_every_review`` (slice 5): under a pinned graph of several
+  reviews, ``done`` (other than by a person) only after every review approved
+  the current delivery. An approval naming its ``workflow_step`` is one
+  before the last and never dates a close;
+- the events beside the thread (issue #324): ``comment_without_event``,
+  ``comment_differs_from_event``, ``event_without_comment``,
+  ``comments_out_of_order`` and, once the events render the whole thread,
+  ``done_without_approval_event``, ``discarded_without_event`` and
+  ``status_differs_from_events``.
 
-The task's events (``task_events``, issue #324) are a second record, read
-beside the thread and never instead of it:
-
-- ``comment_without_event``: a comment names an event the task does not have;
-- ``comment_differs_from_event``: a comment says something else than the
-  event it renders (its author or its text);
-- and, once the events render the whole thread (every comment names one and
-  none is a ``legacy`` marker): ``done_without_approval_event`` (done with no
-  ``reviewed`` approval and no ``approved_by_person`` event),
-  ``discarded_without_event`` (discarded with no ``discarded`` event from a
-  person carrying the reason) and
-  ``status_differs_from_events`` (the status the latest transition left is
-  not the task's).
-
-It deliberately imports none of the production readers (``services/tasks/board.py``,
-``services/loop/carry_over.py``, ``services/learning/scrum_master.py``) and restates the
-markers it looks for, so a bug shared with them cannot hide here. It runs in
-the tests (``tests/test_history_check.py``) and at the end of
-``scripts/e2e/run.sh`` against the run's database::
-
-    PYTHONPATH=.:app python app/history_check.py
-
+It imports none of the production readers and restates the markers and the
+definition hash it looks for, so a bug shared with them cannot hide here. It
+runs in ``tests/test_history_check.py`` and at the end of
+``scripts/e2e/run.sh`` (``PYTHONPATH=.:app python app/history_check.py``),
 which prints every violation and exits 1 when there is one.
 """
 
@@ -77,12 +54,9 @@ _TASK_WORKER = "le-fabrique-task-worker"
 _HUMAN_LED = "autonomy level 1: every approved task waits for a person"
 _MANAGER_AGENT = "manager agent"
 _AGENT_ACCEPTED = "Accepted by the Manager agent"
-# A person taking back the Manager agent's acceptance or send-back.
-_OVERRIDE = "Override:"
-# The strict rule a company may name to let the agent accept a high-risk hold.
-_HIGH_RISK_RULE = "(rule accept_high_risk,"
-# The platform's close of a task whose workflow has no review (slice 3).
-_CLOSED_ON_EVIDENCE = "closed_on_evidence"
+_OVERRIDE = "Override:"  # a person taking back the Manager agent's decision
+_HIGH_RISK_RULE = "(rule accept_high_risk,"  # lets the agent accept any hold
+_CLOSED_ON_EVIDENCE = "closed_on_evidence"  # a close with no review (slice 3)
 _CLOSED_ON_EVIDENCE_TEXT = "Closed on evidence"
 
 
@@ -92,6 +66,10 @@ def _author(comment: dict[str, Any]) -> str:
 
 def _text(comment: dict[str, Any]) -> str:
     return str(comment.get("text") or "").strip()
+
+
+def _payload(event: dict[str, Any]) -> dict[str, Any]:
+    return event.get("payload") or {}
 
 
 def _is_approval(comment: dict[str, Any]) -> bool:
@@ -168,19 +146,20 @@ def _reopens(comment: dict[str, Any]) -> bool:
     )
 
 
-def _closed_at(comments: list[dict[str, Any]]) -> datetime | None:
-    """When the task was closed: the first approval, person's note or Manager
-    agent's acceptance after the last thing that reopened it (a deliverable,
-    a hold, an override). A person's later note on a task already closed does
-    not close it again (run 43752094404: a note on a done task read as its
-    close). A thread whose last closing comment comes before what reopened
-    it falls back to that comment."""
+def _closed_at(
+    comments: list[dict[str, Any]], events: list[dict[str, Any]] | None = None
+) -> datetime | None:
+    """When the task was closed: the first closing comment after the last
+    that reopened it (a later note does not close it again, run 43752094404),
+    else the last closing one. An approval whose event names its
+    ``workflow_step`` is a review before the last (slice 5): it closes nothing."""
+    steps = {e.get("id") for e in events or [] if _payload(e).get("workflow_step")}
     closed: dict[str, Any] | None = None
     last_closing: dict[str, Any] | None = None
     for comment in comments:
         if _reopens(comment):
             closed = None
-        elif _is_closing(comment):
+        elif _is_closing(comment) and comment.get("event_id") not in steps:
             last_closing = comment
             if closed is None:
                 closed = comment
@@ -191,14 +170,9 @@ def _closed_at(comments: list[dict[str, Any]]) -> datetime | None:
 def check_events(
     comments: list[dict[str, Any]], status: Any, events: list[dict[str, Any]]
 ) -> list[str]:
-    """Where the thread and the events disagree.
-
-    Nothing for a task with neither events nor comments naming one (a thread
-    from before events existed). Every comment that names an event must
-    render it, and every event that renders text (``text`` in its payload;
-    an escalation or a bare block carries none) must keep its comment, in
-    the same order, so a comment deleted or moved is found.
-    """
+    """Where the thread and the events disagree (nothing for a thread from
+    before events): every comment naming an event renders it, and every event
+    with ``text`` keeps its comment, in order, so one deleted or moved shows."""
     if not events and not any("event_id" in c for c in comments):
         return []
     violations: list[str] = []
@@ -284,18 +258,14 @@ def check_task(
 ) -> list[str]:
     """The violations in one task's history, as ``"<rule>: <detail>"`` lines.
 
-    *task* has ``id``, ``status``, ``comments`` and ``depends_on``; *runs*
-    are the task worker's runs of it with ``version``, ``status``,
-    ``verified_criteria`` (the criteria its latest verification marked as
-    passed) and ``observed_test_run`` (whether that verification's evidence
-    holds an exit status from the daemon);
-    ``reads_without_hash`` (the files a workspace read recorded with no
-    sha256); *messages* are the company's messages about it with ``id``, ``kind``
-    and ``body``; *others* maps the ids of the tasks it depends on to their
-    ``status`` and ``comments`` (a bare status string is accepted); *events*
-    are its events in order, with ``id``, ``kind``, ``actor``,
-    ``task_status`` and ``payload``; *pins* are its pinned workflow runs
-    with ``graph`` and ``graph_sha256``.
+    *task* has ``id``, ``status``, ``comments``, ``depends_on``; *runs* are
+    the task worker's runs with ``version``, ``status``, ``verified_criteria``,
+    ``observed_test_run`` and ``reads_without_hash`` (``_run_facts``);
+    *messages* have ``id``, ``kind``, ``body``; *others* maps the tasks it
+    depends on to their ``status``, ``comments`` and ``events`` (a bare status
+    is accepted); *events* are its events in order (``id``, ``kind``,
+    ``actor``, ``task_status``, ``payload``); *pins* its pinned workflow runs
+    (``graph``, ``graph_sha256``, ``start_event_id``), oldest first.
     """
     comments = [c for c in task.get("comments") or [] if isinstance(c, dict)]
     status = task.get("status")
@@ -314,6 +284,7 @@ def check_task(
 
     closes = [e for e in events or [] if e.get("kind") == _CLOSED_ON_EVIDENCE]
     violations.extend(_closed_on_evidence(closes, events or [], runs, pins or []))
+    violations.extend(_every_review(events or [], pins or []))
     if status == "done":
         platform_closed = any(_is_platform_close(c) for c in comments) and closes
         if not approvals and not person_notes and not platform_closed:
@@ -359,7 +330,8 @@ def check_task(
             )
             continue
         closed = _closed_at(
-            [c for c in (other or {}).get("comments") or [] if isinstance(c, dict)]
+            [c for c in (other or {}).get("comments") or [] if isinstance(c, dict)],
+            (other or {}).get("events"),
         )
         if started is not None and closed is not None and started < closed:
             violations.append(
@@ -450,6 +422,37 @@ def _closed_on_evidence(
             for step in graph.get("steps") or []
         ):
             found.append(f"closed_on_evidence_with_review: {where}")
+    return found
+
+
+def _every_review(events: list[dict[str, Any]], pins: list[dict[str, Any]]) -> list:
+    """Under a pinned graph of several reviews, a close to ``done`` (other than
+    by a person) follows as many distinct reviewers' approvals since the last
+    ``delivered`` as the graph has reviews (their roles are distinct)."""
+    found, left, delivered = [], "todo", -1
+    for index, event in enumerate(events):
+        status, at = event.get("task_status"), event.get("id") or 0
+        delivered = index if event.get("kind") == "delivered" else delivered
+        if status == "done" and left != "done" and event.get("actor") != "person":
+            pin = [p for p in pins if (p.get("start_event_id") or 0) <= at][-1:]
+            steps = (pin[0].get("graph") or {}).get("steps") or [] if pin else []
+            reviews = sum(
+                1 for s in steps if isinstance(s, dict) and s.get("type") == "review"
+            )
+            approved = {
+                e.get("actor")
+                for e in events[delivered + 1 : index + 1]
+                if delivered >= 0
+                and e.get("kind") == "reviewed"
+                and _payload(e).get("verdict") == "approved"
+                and e.get("actor") not in ("system", "gate", "person")
+            }
+            if reviews > 1 and len(approved) < reviews:
+                found.append(
+                    f"done_before_every_review: event {at} closes after "
+                    f"{len(approved)} of {reviews} reviews approved the delivery"
+                )
+        left = status or left
     return found
 
 
@@ -549,13 +552,23 @@ def check_database() -> list[str]:
                 }
             )
         pins_by_task: dict[int, list[dict[str, Any]]] = {}
-        for pin in session.exec(select(TaskWorkflowRun)).all():
+        for pin in session.exec(
+            select(TaskWorkflowRun).order_by(TaskWorkflowRun.start_event_id)
+        ).all():
             pins_by_task.setdefault(pin.task_id, []).append(
-                {"graph": pin.graph or {}, "graph_sha256": pin.graph_sha256}
+                {
+                    "graph": pin.graph or {},
+                    "graph_sha256": pin.graph_sha256,
+                    "start_event_id": pin.start_event_id,
+                }
             )
         items = session.exec(select(BacklogItem)).all()
         others = {
-            item.id: {"status": item.status, "comments": item.comments or []}
+            item.id: {
+                "status": item.status,
+                "comments": item.comments or [],
+                "events": events_by_task.get(item.id, []),
+            }
             for item in items
         }
         for item in items:

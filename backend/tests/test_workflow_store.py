@@ -220,7 +220,9 @@ def test_a_version_the_engine_cannot_run_yet_is_never_activated(
     """Slice 3: the worker runs an active work version, so the engine reads
     it first; a part it cannot run is named with the slice that brings it."""
     company, h = _people(sqlite_session)
-    later = {**GOOD, "name": "acme.later", "limits": {"rework_counting": "per_source"}}
+    later = {**GOOD, "name": "acme.later"}
+    console = {**GOOD["steps"][0], "config": {"producer": "console"}}
+    later["steps"] = [console, GOOD["steps"][1]]
     body = _draft(test_client, company.id, h["Manager"], later).json()
     assert body["valid"] and not body["can_activate"]
     check = test_client.post(
@@ -229,7 +231,7 @@ def test_a_version_the_engine_cannot_run_yet_is_never_activated(
     engine = check.json()["engine"]
     assert engine["applies"] and not engine["runs"]
     assert [(r["reason"], r["slice"]) for r in engine["refusals"]] == [
-        ("engine_limits", 5)
+        ("engine_config", 9)
     ]
     refused = test_client.post(
         f"/v1/workflows/{body['id']}/activate", headers=h["Owner"]

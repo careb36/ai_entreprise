@@ -6109,9 +6109,12 @@
     "rework": "Rework",
     "reviewFailures": "Unusable reviews",
     "usedOf": "{{used}} of {{limit}}",
+    "perSource": "(this workflow's limit, a budget per source: the text gate, the delivery gate and each reviewer)",
+    "sourceUsed": "{{source}}: {{used}} of {{limit}}",
     "reworkSource": {
       "company": "(the company's limit, one budget for every cause)",
-      "deployment": "(the deployment's limit, one budget for every cause)"
+      "deployment": "(the deployment's limit, one budget for every cause)",
+      "workflow": "(this workflow's limit, one budget for every cause)"
     },
     "stepsLabel": "Steps of this workflow, in the order they run",
     "produces": "What this step produces",

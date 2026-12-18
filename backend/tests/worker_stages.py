@@ -4,9 +4,9 @@
 stage imports ``engine`` from ``database`` itself, so a test that runs the
 worker on its own engine patches every one of them, and a stage never writes
 to another database than the rest of the worker. Each stage's pull request
-adds its module to ``STAGES``; a stage module that opens no session of its own
-(``quality_gate``, which writes through ``messages`` and ``board_writes``) has
-no ``engine`` to point.
+adds its module to ``STAGES``. ``quality_gate`` writes through ``messages``
+and ``board_writes`` and opens a session only to read its rework budget
+(issue #829 slice 5: one shared, or its own per source).
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from services.loop.worker import (
     procedures_round,
     prompt,
     qa_review,
+    quality_gate,
     record,
     review,
     review_hold,
@@ -45,6 +46,7 @@ STAGES = (
     procedures_round,
     review,
     qa_review,
+    quality_gate,
     review_hold,
     intake,
     task_run,
