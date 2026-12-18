@@ -75,11 +75,10 @@ def _remember(folder: Path, manifest: Dict[str, Any], root: Path, relative: str,
     files = manifest["files"]
     if relative in files:
         return
-    folder.mkdir(parents=True, exist_ok=True)
     entry: Dict[str, Any] = {"original": None, "sha256": None, "sha256_written": None}
     if before is not None:
         entry["original"] = f"{len(files)}.orig"
-        (folder / entry["original"]).write_bytes(before)
+        edit.keep_original(folder, entry["original"], before)
         entry["sha256"] = entry["sha256_written"] = edit._sha256(before)
     else:
         entry["created_dirs"] = created_dirs or []

@@ -417,6 +417,11 @@ Read by `vscode-daemon/` on the computer that holds the projects. Protocol: [`vs
 | `FABRIQUE_MAP_STATE` | `~/.fabrique-daemon/maps` | Repository map cache. |
 | `CONSOLE_ASSISTANT_COMMANDS` | `copilot,claude` | CLIs reported on `workspace.capabilities`, for older backends. |
 
+The daemon's state folders (`FABRIQUE_DAEMON_STATE`, `_SNAPSHOT_STATE`,
+`_EDIT_STATE`, `_MAP_STATE`) are made `0700`, tightened when they already
+exist, and their files `0600`: they hold the bytes of the person's files
+(issue #902).
+
 The daemon also reads `NATS_URL`, `NATS_NAMESPACE`, the bus credentials and TLS variables, and `FORGE_POLICY_MAX` (above).
 
 ## Retention and backups
