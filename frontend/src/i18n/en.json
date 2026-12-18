@@ -1005,7 +1005,8 @@
       "workflow_closed_on_evidence": "✅ {{task}} closed on verified evidence: its workflow has no review → done",
       "workflow_awaiting_person": "🛡️ {{task}} is verified but its workflow has no review; waiting for a person to accept it.",
       "workflow_refused": "❌ The workflow of {{task}} cannot run ({{detail}}). Blocked for a person.",
-      "review_step_approved": "✅ {{agent}} approved {{task}}: review {{step}} of {{count}}; the next review follows."
+      "review_step_approved": "✅ {{agent}} approved {{task}}: review {{step}} of {{count}}; the next review follows.",
+      "review_branch_approved": "🔀 {{agent}} approved {{task}}; {{count}} reviews run side by side and the platform joins their verdicts."
     },
     "previousSprintValue": "{{done}}/{{total}} done ({{rate}}%)",
     "daemonState": {
@@ -6114,6 +6115,7 @@
     "sha": "sha256 {{sha}}…",
     "resolvedDefault": "No workflow is configured, so this task follows the built-in default: the loop as it runs today.",
     "resolvedKind": "No workflow is configured, so this task follows the built-in for {{kind}} tasks: the loop as it runs today.",
+    "sideBySide": "Reviews side by side with {{steps}}: each verdict is this branch's own; the platform joins them, and any NEEDS WORK sends the delivery back.",
     "noReview": "No reviewer reads this work: it closes on verified evidence and the guard.",
     "attempt": "Attempt",
     "notStarted": "not started",

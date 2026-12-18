@@ -538,19 +538,39 @@ def test_the_engine_runs_reviews_in_sequence_by_any_role():
     plan = workflow_plan.plan(_reviewed(("qa", "QA"), ("arch", "Architect")))
     assert plan["runs"] and plan["has_review"]
     assert plan["reviews"] == [
-        {"key": "qa", "role": "QA"},
-        {"key": "arch", "role": "Architect"},
+        {"key": "qa", "role": "QA", "group": 0},
+        {"key": "arch", "role": "Architect", "group": 1},
     ]
     assert workflow_plan.plan(_reviewed(("sec", "Architect")))["runs"]
-    # Side by side is slice 7's.
-    side = _work(
+
+
+def _side(*steps):
+    return _work(
         *MINIMAL,
         _s("r1", "review", ("v",)),
         _s("r2", "review", ("v",), role="Architect"),
+        *steps,
     )
-    plan = workflow_plan.plan(side)
-    assert not plan["runs"]
-    assert ("engine_order", 7) in [(r["reason"], r["slice"]) for r in plan["refusals"]]
+
+
+def test_the_engine_runs_reviews_side_by_side_joined_by_every_later_step():
+    # Slice 7: reviews of one ready set are one group, run in parallel.
+    plan = workflow_plan.plan(_side(_s("a", "approve", ("r1", "r2"))))
+    assert plan["runs"], plan["refusals"]
+    assert [(r["key"], r["group"]) for r in plan["reviews"]] == [("r1", 0), ("r2", 0)]
+    then = _side(_s("r3", "review", ("r1", "r2"), role="Developer"))
+    assert [r["group"] for r in workflow_plan.plan(then)["reviews"]] == [0, 0, 1]
+    # A later step that waits for one branch only is no join.
+    half = workflow_plan.plan(_side(_s("a", "approve", ("r1",))))
+    assert ("engine_join", None, "a") in [
+        (r["reason"], r["slice"], r["step"]) for r in half["refusals"]
+    ]
+    # Only reviews run side by side; one role twice is refused at save.
+    beside = _work(*MINIMAL, _s("r1", "review", ("v",)), _s("a", "approve", ("v",)))
+    beside = [(r["reason"], r["slice"]) for r in workflow_plan.plan(beside)["refusals"]]
+    assert ("engine_order", None) in beside
+    twice = _work(*MINIMAL, _s("r1", "review", ("v",)), _s("r2", "review", ("v",)))
+    assert _reasons(validate(twice, delivery_tests=False)) == ["review_role_duplicate"]
 
 
 @pytest.mark.parametrize(

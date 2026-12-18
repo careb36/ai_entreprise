@@ -13,7 +13,8 @@ review to run, or ``None`` when the workflow settled the task here:
   (``workflow_engine.refuse``) and nothing reviews it.
 - **A pinned definition with reviews** (slice 5): the review step that
   reads the delivery now, with its role (``review_steps.next_step``: in
-  order, no role reviewing its own work); the terminal guard's own rule
+  order, no role reviewing its own work; or, slice 7, the ``branches`` of a
+  group of reviews side by side); the terminal guard's own rule
   joins the holds the last review's approval meets
   (``review_hold.person_hold``).
 - **A pinned definition without a review** (§9 decision 1): the terminal

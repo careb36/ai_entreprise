@@ -235,7 +235,13 @@ def project_steps(
             elif kind == "verify":
                 state = _verify(attempt, verifications)
             elif kind == "review" and reviewers:
-                turn = all(o["state"] == DONE for o in out if o["type"] == "review")
+                # Reviews side by side share a ready set and run together
+                # (slice 7); each waits only for the reviews before its set.
+                turn = all(
+                    o["state"] == DONE
+                    for o in out
+                    if o["type"] == "review" and o["ready_set"] < index
+                )
                 state = _review(attempt, status, reviewers[key], True, turn)
             elif kind == "review":
                 state = _review(attempt, status, reviewer)

@@ -9,7 +9,7 @@ does not ask for, ``scope_review``), the hold for a person on an approved delive
 delivery that wrote no file), the rework budget (``_rework_budget``), the
 verdict's events, messages and
 escalation (``_record_verdict``) and what it leads to on Glassroom and at the
-sprint's close (``_announce_verdict``). A review that fails is recorded for a
+sprint's close (``qa_review_announce``). A review that fails is recorded for a
 retry, or pauses the sprint when the provider has no credit (``_review_failed``).
 The task's one rework budget (``MAX_REWORKS``), which the delivery gate and
 the quality gate read here too, is defined here. Moved out of
@@ -33,7 +33,8 @@ from services.loop import sprint_control, workflow_engine
 from services.loop.answers import REVIEW_MAX_TOKENS
 from services.loop.answers import llm_content as _llm_content
 from services.loop.answers import llm_failure as _llm_failure
-from services.loop.worker import close, execute, messages, review_prompt, scope_review
+from services.loop.worker import execute, messages, review_prompt, scope_review
+from services.loop.worker.qa_review_announce import announce_verdict
 from services.loop.worker.qa_review_reads import answer as review_answer
 from services.loop.worker.review_hold import person_hold as _person_hold
 from services.loop.worker.review_steps import passed as _step_passed
@@ -187,58 +188,89 @@ async def _qa_review(
         if step and not step["last"] and not needs_work:  # the next review follows
             ctx = (session, nats_client, item, sprint, reviewer_dict)
             return await _step_passed(*ctx, normalized_review, scope_decisions, step)
-        risk_hold, risk_check = await _person_hold(
-            session, item, sprint, deliverable, needs_work
-        )
-        if scope_overflow and not needs_work:
-            risk_hold, risk_check = True, scope_review.held(risk_check, scope_overflow)
-        limit = rework_limit(session, sprint.company_id, item.id)
-        previous_reworks, autopilot_rework_allowed, review_status = _rework_budget(
-            task_record, reviewer_dict, needs_work, risk_hold, limit
-        )
-        escalation = _record_verdict(
+        await _decide(
             session,
-            item,
-            sprint,
-            reviewer_dict,
-            normalized_review=normalized_review,
-            needs_work=needs_work,
-            review_status=review_status,
-            autopilot_rework_allowed=autopilot_rework_allowed,
-            previous_reworks=previous_reworks,
-            risk_hold=risk_hold,
-            risk_check=risk_check,
-            quality_gate_blocked_ids=quality_gate_blocked_ids,
-            limit=limit,
-            scope_decisions=scope_decisions,
-        )
-        if escalation is not None:
-            await asyncio.to_thread(
-                messages._triage_blocked_task,
-                sprint.company_id,
-                sprint.id,
-                item.id,
-                f"Still not accepted after {previous_reworks} rework(s). "
-                f"Last review: {normalized_review[:500]}",
-                escalation.id,
-            )
-
-        await _announce_verdict(
             nats_client,
             item,
             sprint,
             reviewer_dict,
-            normalized_review=normalized_review,
-            needs_work=needs_work,
-            autopilot_rework_allowed=autopilot_rework_allowed,
-            previous_reworks=previous_reworks,
-            risk_hold=risk_hold,
-            risk_check=risk_check,
-            limit=limit,
+            task_record,
+            deliverable,
+            (normalized_review, needs_work, scope_decisions, scope_overflow),
+            quality_gate_blocked_ids,
         )
 
     except Exception as e:  # noqa: BLE001 - Isolate review failures to the affected item.
         await _review_failed(session, nats_client, item, sprint, reviewer_dict, e)
+
+
+async def _decide(
+    session: Session,
+    nats_client: NATSClient,
+    item: BacklogItem,
+    sprint: Sprint,
+    reviewer_dict: dict[str, Any],
+    task_record: Any,
+    deliverable: str,
+    verdict: tuple[str, bool, list[dict[str, Any]] | None, Any],
+    quality_gate_blocked_ids: set[int],
+    join: dict[str, Any] | None = None,
+) -> None:
+    """What a deciding *verdict* leads to: the hold for a person on an
+    approval, the rework budget, the verdict's events and messages, and
+    Glassroom. QA's, the last review's in sequence, or the review that
+    decides a join of reviews side by side (``review_branches``, slice 7)."""
+    normalized_review, needs_work, scope_decisions, scope_overflow = verdict
+    risk_hold, risk_check = await _person_hold(
+        session, item, sprint, deliverable, needs_work
+    )
+    if scope_overflow and not needs_work:
+        risk_hold, risk_check = True, scope_review.held(risk_check, scope_overflow)
+    limit = rework_limit(session, sprint.company_id, item.id)
+    previous_reworks, autopilot_rework_allowed, review_status = _rework_budget(
+        task_record, reviewer_dict, needs_work, risk_hold, limit
+    )
+    escalation = _record_verdict(
+        session,
+        item,
+        sprint,
+        reviewer_dict,
+        normalized_review=normalized_review,
+        needs_work=needs_work,
+        review_status=review_status,
+        autopilot_rework_allowed=autopilot_rework_allowed,
+        previous_reworks=previous_reworks,
+        risk_hold=risk_hold,
+        risk_check=risk_check,
+        quality_gate_blocked_ids=quality_gate_blocked_ids,
+        limit=limit,
+        scope_decisions=scope_decisions,
+        join=join,
+    )
+    if escalation is not None:
+        await asyncio.to_thread(
+            messages._triage_blocked_task,
+            sprint.company_id,
+            sprint.id,
+            item.id,
+            f"Still not accepted after {previous_reworks} rework(s). "
+            f"Last review: {normalized_review[:500]}",
+            escalation.id,
+        )
+
+    await announce_verdict(
+        nats_client,
+        item,
+        sprint,
+        reviewer_dict,
+        normalized_review=normalized_review,
+        needs_work=needs_work,
+        autopilot_rework_allowed=autopilot_rework_allowed,
+        previous_reworks=previous_reworks,
+        risk_hold=risk_hold,
+        risk_check=risk_check,
+        limit=limit,
+    )
 
 
 def _rework_budget(
@@ -278,11 +310,13 @@ def _record_verdict(
     quality_gate_blocked_ids: set[int],
     limit: int | None = None,
     scope_decisions: list[dict[str, Any]] | None = None,
+    join: dict[str, Any] | None = None,
 ) -> AgentMessage | None:
     """The verdict's events and messages, committed; the escalation to triage, if any.
 
     *scope_decisions* are QA's decisions on the changes the task does not ask
     for: its claims, kept in the ``reviewed`` event apart from the Verifier's check.
+    *join* names the reviews side by side this verdict decides (slice 7).
     """
     # The verdict, then what it leads to: each an event and its comment.
     task_events.record(
@@ -296,6 +330,7 @@ def _record_verdict(
         payload={
             "verdict": "needs_work" if needs_work else "approved",
             **({"scope_decisions": scope_decisions} if scope_decisions else {}),
+            **({"workflow_join": join} if join else {}),
         },
     )
     if needs_work and autopilot_rework_allowed:
@@ -369,140 +404,6 @@ def _record_verdict(
         session.add(escalation)
     session.commit()
     return escalation
-
-
-async def _announce_verdict(
-    nats_client: NATSClient,
-    item: BacklogItem,
-    sprint: Sprint,
-    reviewer_dict: dict[str, Any],
-    *,
-    normalized_review: str,
-    needs_work: bool,
-    autopilot_rework_allowed: Any,
-    previous_reworks: int,
-    risk_hold: bool,
-    risk_check: dict[str, Any] | None,
-    limit: int | None = None,
-) -> None:
-    """The verdict on Glassroom; an approval, held or not, may close the sprint."""
-    cap = MAX_REWORKS if limit is None else limit
-    if needs_work:
-        if autopilot_rework_allowed:
-            await publish_glassroom(
-                nats_client,
-                sprint.id,
-                {
-                    "type": "status",
-                    "semantic_type": "task.rework_scheduled",
-                    "source": "task_worker",
-                    "agent": "System",
-                    "role": "System",
-                    "task_id": item.id,
-                    "task_status": "todo",
-                    "phase": "rework",
-                    "rework_count": previous_reworks + 1,
-                    "rework_limit": cap,
-                    "task": f"Reviewed: {item.title}",
-                    "message": f"🔁 Autopilot accepted QA feedback for: {item.title}. Rework attempt {previous_reworks + 1}/{cap}.",
-                    "message_key": "glassroom.events.rework_scheduled",
-                    "message_params": {
-                        "task": item.title,
-                        "attempt": previous_reworks + 1,
-                        "limit": cap,
-                    },
-                    "preview": normalized_review[:200],
-                },
-            )
-            logger.info(
-                "Reviewed item=%s → todo (autopilot rework) by %s [reworks=%s/%s]",
-                item.id,
-                reviewer_dict["name"],
-                previous_reworks + 1,
-                cap,
-            )
-        else:
-            await publish_glassroom(
-                nats_client,
-                sprint.id,
-                {
-                    "type": "error",
-                    "semantic_type": "task.blocked",
-                    "source": "task_worker",
-                    "agent": reviewer_dict["name"],
-                    "role": reviewer_dict["role"],
-                    "task_id": item.id,
-                    "task_status": "blocked",
-                    "phase": "qa_gate",
-                    "rework_count": previous_reworks + 1,
-                    "rework_limit": cap,
-                    "task": f"Reviewed: {item.title}",
-                    "message": f"❌ {reviewer_dict['name']} requested rework for: {item.title}. Blocked for manual triage.",
-                    "message_key": "glassroom.events.rework_blocked",
-                    "message_params": {
-                        "agent": reviewer_dict["name"],
-                        "task": item.title,
-                    },
-                    "preview": normalized_review[:200],
-                },
-            )
-            logger.info(
-                "Reviewed item=%s → blocked (needs work gate) by %s [reworks=%s/%s]",
-                item.id,
-                reviewer_dict["name"],
-                previous_reworks + 1,
-                cap,
-            )
-    elif risk_hold:
-        await publish_glassroom(
-            nats_client,
-            sprint.id,
-            {
-                "type": "status",
-                "semantic_type": "task.awaiting_person",
-                "source": "task_worker",
-                "agent": DELIVERY_GATE_AUTHOR,
-                "role": "System",
-                "task_id": item.id,
-                "task_status": "blocked",
-                "phase": "risk_hold",
-                "risk_tier": risk_check.get("tier"),
-                "task": f"Reviewed: {item.title}",
-                "message": f"🛡️ {reviewer_dict['name']} approved {item.title}; "
-                "high-risk delivery, waiting for a person to accept it.",
-                "message_key": "glassroom.events.awaiting_person",
-                "message_params": {"agent": reviewer_dict["name"], "task": item.title},
-                "preview": "; ".join(risk_check.get("reasons") or [])[:200],
-            },
-        )
-        logger.info(
-            "Reviewed item=%s → blocked (high risk, awaiting a person)",
-            item.id,
-        )
-        await close._finalize_sprint_if_ready(nats_client, sprint.id)
-    else:
-        await publish_glassroom(
-            nats_client,
-            sprint.id,
-            {
-                "type": "agent_complete",
-                "semantic_type": "task.approved",
-                "source": "task_worker",
-                "agent": reviewer_dict["name"],
-                "role": reviewer_dict["role"],
-                "task_id": item.id,
-                "task_status": "done",
-                "phase": "qa_approved",
-                "task": f"Reviewed: {item.title}",
-                "message": f"✅ {reviewer_dict['name']} approved: {item.title} → done",
-                "message_key": "glassroom.events.approved",
-                "message_params": {"agent": reviewer_dict["name"], "task": item.title},
-                "preview": normalized_review[:200],
-            },
-        )
-
-        logger.info("Reviewed item=%s → done by %s", item.id, reviewer_dict["name"])
-        await close._finalize_sprint_if_ready(nats_client, sprint.id)
 
 
 async def _review_failed(

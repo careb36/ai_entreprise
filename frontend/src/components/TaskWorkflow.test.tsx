@@ -175,6 +175,23 @@ describe('TaskWorkflow', () => {
     expect(screen.getByText('Notify')).toBeInTheDocument()
   })
 
+  it('shows each branch of reviews side by side with its own verdict', async () => {
+    const body = projection({
+      steps: [
+        step('qa', 'review', { ready_set: 3, state: 'done', reviewer: 'QA', verdict: 'approved' }),
+        step('arch', 'review', { ready_set: 3, state: 'sent_back', reviewer: 'Architect', verdict: 'needs_work' }),
+        step('accept', 'approve', { ready_set: 4 }),
+      ],
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, body)))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/Reviews side by side with arch:/)).toBeInTheDocument()
+    expect(screen.getByText(/Reviews side by side with qa:/)).toBeInTheDocument()
+    expect(screen.getByText('Verdict: approved')).toBeInTheDocument()
+    expect(screen.getByText('Verdict: needs_work')).toBeInTheDocument()
+  })
+
   it('shows a load error with a retry', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(404, { detail: 'Task not found' })))
     renderPanel()
