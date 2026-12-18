@@ -208,7 +208,10 @@ call written as text; the tool budget had run out" if it happens again.
   sandbox, its result shown to the model in the same turn.
 - `test_runs.py`: what `workspace__run_tests` may run, per folder, installing
   first in an isolated sandbox, and the one `workspace.execute` request every
-  run goes through. The delivery's own test run is the evidence.
+  run goes through. The delivery's own test run is the evidence. What the
+  install and the run printed reaches the model through `redact_output`
+  (also a program run's): the lines a read redacts, a credential-named
+  variable as `env` prints it and a URL with a password (issue #900).
 - `test_commands.py`: what a narrower `workspace__run_tests` command runs.
   Leading `VAR=value` assignments are set aside on both sides before the
   wrapper and the runner are compared; the folder command's own come back and

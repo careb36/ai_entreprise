@@ -47,7 +47,7 @@ Report", arXiv:2402.05672), licensed under the MIT License. The files are
 fetched at image build time and are not in this repository.
 
 Portions of vscode-daemon/host_process.py and the credential-named variable
-pattern in backend/app/services/evidence/context_read.py are adapted from
+pattern in backend/app/services/tools/test_runs.py are adapted from
 DeepSeek Harness (https://github.com/deepseek-ai/deepseek-harness),
 packages/subprocess/subprocess/src/index.ts and the design notes under
 .agents/notes/archived/bug-fix/, Copyright (c) 2026 DeepSeek, licensed under

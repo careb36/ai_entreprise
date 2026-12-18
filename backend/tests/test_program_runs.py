@@ -294,3 +294,40 @@ def test_the_evaluation_budget_is_three_runs(repo, announced):
     observation, _text = _call(box, {"program": "evaluate"})
     assert "evaluation budget is spent" in observation["program_run"]["refused"]
     assert len(daemon.executed()) == 3
+
+
+def test_command_output_hides_credentials_a_test_or_program_printed():
+    """Issue #900: a run that prints its environment shows the model no
+    credential, as a read would not; what is not one stays."""
+    from services.tools import test_runs
+
+    printed = (
+        "NATS_PASSWORD=bus-value-1\n"
+        "export SERVICE_API_KEY=abcdef123\n"
+        "MIRROR=https://someone:hunter22@mirror.example/simple\n"
+        "TOKEN=$FROM_SHELL\n"
+        "tests/test_auth.py::test_req_1_2_password_is_hashed PASSED\n"
+        "1 passed\n"
+    )
+    shown = test_runs.redact_output("test run", printed)
+    assert "bus-value-1" not in shown and "abcdef123" not in shown
+    assert "hunter22" not in shown
+    assert shown.count(test_runs.REDACTED) == 3
+    assert "TOKEN=$FROM_SHELL" in shown
+    assert "test_req_1_2_password_is_hashed PASSED" in shown
+    assert shown.endswith("1 passed\n")
+
+
+def test_the_developer_s_test_run_output_is_redacted():
+    from types import SimpleNamespace
+
+    from services.tools import test_runs
+
+    reply = {"exit_code": 0, "stdout": "NATS_PASSWORD=bus-value-1\nok\n", "stderr": ""}
+    box = SimpleNamespace(
+        workspace_root="/w", sandbox=None, requester=lambda subject, body, wait: reply
+    )
+    extra: dict = {}
+    exit_code, output, timed_out = test_runs.execute(box, "pytest -q", extra)
+    assert (exit_code, timed_out) == (0, False)
+    assert output == f"{test_runs.REDACTED}\nok\n"

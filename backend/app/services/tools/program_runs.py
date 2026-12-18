@@ -35,7 +35,8 @@ here and from ``metrics.json`` bytes hashed here, never from stderr and
 never from what the model says (``contracts/program_metrics``). Each carries
 its provenance. The model sees text: the exit status, the metrics and the
 output's tail in a block marked as program output (untrusted data),
-redacted (``context_read.redact_secrets``).
+redacted (``test_runs.redact_output``: as a read, and the credential-named
+variables ``env`` prints and URLs with a password, issue #900).
 """
 
 from __future__ import annotations
@@ -48,9 +49,9 @@ from typing import Any
 from config import settings
 
 from services.contracts import program_metrics, programs
-from services.evidence.context_read import redact_secrets
 from services.tools import check_scripts, mcp_tools
 from services.tools.developer_tool_schemas import SERVER
+from services.tools.test_runs import redact_output
 from services.workspace import daemon_liveness
 
 TOOL = "run_program"
@@ -258,7 +259,7 @@ def _text(
     record: dict[str, Any], reply: dict[str, Any], metrics: list[dict[str, Any]]
 ) -> str:
     output = f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
-    shown = redact_secrets(TOOL, output, output=True)[-TAIL_CHARS:]
+    shown = redact_output(TOOL, output)[-TAIL_CHARS:]
     if reply.get("timed_out"):
         head = f"The program ran past its time limit ({record['limits']['seconds']} s) and was stopped."
     elif record.get("exit_code") is None:

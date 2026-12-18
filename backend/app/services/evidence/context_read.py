@@ -10,39 +10,22 @@ the model is shown.
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from services.contracts.tool_calls import WORKSPACE_SERVER as SERVER
 
-# A variable as ``env``, ``printenv`` or ``export -p`` print it, whose name
-# looks like a credential (DeepSeek Harness's ``SENSITIVE_ENV_PATTERN``, MIT,
-# Copyright (c) 2026 DeepSeek): a test that dumps its environment (issue #900).
-_ENV_DUMP = re.compile(
-    r"^\s*(?:export\s+|declare\s+-x\s+)?[A-Za-z_]\w*"
-    r"(?i:key|password|passwd|secret|token|credential)\w*=(?!\$)\S.{2,}$"
-)
-# A URL carrying a user and a password.
-_URL_CREDENTIALS = re.compile(r"://[^/\s@:]+:[^/\s@]+@")
 
-
-def redact_secrets(path: str, text: str, output: bool = False) -> str:
+def redact_secrets(path: str, text: str) -> str:
     """*text* with every line that looks like it holds a secret replaced
     (``standards.secrets_in``, or ``standards.secret_line``, which fails
     closed on a secret-looking name followed by a quoted value whatever sits
-    between): what the daemon read is shown to the model without the value.
-    With *output* (what a command printed, not a file) also a credential-named
-    variable as ``env`` prints it and a URL with a password in it."""
+    between): what the daemon read is shown to the model without the value."""
     from services.evidence import standards
 
     lines = text.splitlines()
     out = []
     for line in lines:
-        if (
-            standards.secrets_in(path or "file", line)
-            or standards.secret_line(line)
-            or (output and (_ENV_DUMP.match(line) or _URL_CREDENTIALS.search(line)))
-        ):
+        if standards.secrets_in(path or "file", line) or standards.secret_line(line):
             out.append("[line redacted: it looks like a secret]")
         else:
             out.append(line)
