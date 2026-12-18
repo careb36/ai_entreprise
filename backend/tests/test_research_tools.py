@@ -487,3 +487,72 @@ def test_a_stored_alias_gets_the_research_tools_of_its_catalogue_role(monkeypatc
     )
     assert not research_tools.offered_to("Developer")
     assert not research_tools.offered_to(None)
+
+
+# Recorded bodies (issue #929): the bytes as the servers sent them.
+GBK_HTML = b"<html><body><p>\xd6\xd0\xce\xc4\xce\xc4\xb5\xb5</p></body></html>"
+SJIS_META = (
+    b'<html><head><meta charset="Shift_JIS"></head><body><p>'
+    b"\x93\xfa\x96{\x8c\xea\x82\xcc\x90\xe0\x96\xbe</p></body></html>"
+)
+LATIN1_EQUIV = (
+    b'<html><head><meta http-equiv="Content-Type" content="text/html; '
+    b'charset=ISO-8859-1"></head><body><p>Caf\xe9 cr\xe8me</p></body></html>'
+)
+UTF8_BOM = b"\xef\xbb\xbf\xc3\x9cn\xc3\xafc\xc3\xb6d\xc3\xa9"
+
+
+@pytest.mark.parametrize(
+    "content_type,body,text,charset,source",
+    [
+        ("text/html; charset=GBK", GBK_HTML, "中文文档", "GBK", "header"),
+        ("text/html", SJIS_META, "日本語の説明", "Shift_JIS", "meta"),
+        ("text/html", LATIN1_EQUIV, "Café crème", "windows-1252", "meta"),
+        ('text/plain; charset="latin1"', b"Caf\xe9", "Café", "windows-1252", "header"),
+        ("text/plain; charset=iso-8859-1", UTF8_BOM, "Ünïcödé", "UTF-8", "bom"),
+        ("text/plain", "plain é".encode(), "plain é", "UTF-8", "default"),
+        ("text/html; charset=utf-8,gbk", "<p>é</p>".encode(), "é", "UTF-8", "header"),
+    ],
+)
+def test_a_page_is_read_in_the_charset_it_declares(
+    enabled, content_type, body, text, charset, source
+):
+    url = "https://docs.python.org/3/x.html"
+    box = _box({url: (200, {"content-type": content_type}, body)})
+    observation, result = box.call(_tc("research__fetch", url=url), 1)
+    assert result == text and not observation["is_error"]
+    assert observation["charset"] == charset
+    assert observation["charset_from"] == source
+    assert observation["sha256"] == hashlib.sha256(body).hexdigest()
+
+
+@pytest.mark.parametrize(
+    "content_type,body,named",
+    [
+        ("text/html; charset=utf-8", GBK_HTML, "not UTF-8"),  # a lying header
+        ("text/html; charset=klingon-8", b"<p>x</p>", "'klingon-8'"),
+        ("text/html; charset=iso-2022-kr", b"<p>x</p>", "'iso-2022-kr'"),
+        ("text/html; charset=gbk,big5", b"<p>x</p>", "'gbk,big5'"),
+        ("text/html; charset=utf-8,gbk", GBK_HTML, "not UTF-8"),
+    ],
+)
+def test_a_charset_that_cannot_be_honoured_fails_the_fetch_by_name(
+    enabled, content_type, body, named
+):
+    url = "https://docs.python.org/3/y.html"
+    box = _box({url: (200, {"content-type": content_type}, body)})
+    observation, result = box.call(_tc("research__fetch", url=url), 1)
+    assert observation["is_error"] and result.startswith("Error: ")
+    assert named in result and "\ufffd" not in result
+    assert observation["charset_refused"] in result
+    assert observation["status"] == 200 and observation["bytes"] == len(body)
+
+
+def test_a_cut_page_drops_the_character_it_was_cut_inside(enabled, monkeypatch):
+    monkeypatch.setattr(settings, "RESEARCH_FETCH_MAX_BYTES", 7)
+    url = "https://docs.python.org/3/z.txt"
+    body = "中文文档".encode("gbk")[:7]  # three characters and half of the fourth
+    box = _box({url: (200, {"content-type": "text/plain; charset=gbk"}, body)})
+    observation, result = box.call(_tc("research__fetch", url=url), 1)
+    assert result == "中文文\n[page cut here]" and not observation["is_error"]
+    assert observation["cut_at_bytes"] == 7

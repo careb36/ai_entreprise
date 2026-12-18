@@ -44,7 +44,7 @@ from services.evidence.sources import (  # noqa: F401 - re-exported
     packages_in,
     sources_of,
 )
-from services.tools import mcp_tools, result_spill
+from services.tools import mcp_tools, research_charset, result_spill
 from services.tools.research_http import default_http
 from services.tools.research_registries import (
     ECOSYSTEMS,
@@ -344,10 +344,19 @@ class ResearchToolbox:
                     indent=1,
                     ensure_ascii=False,
                 )
-            elif kind.startswith("text/html") or kind == "application/xhtml+xml":
-                text = html_to_text(data.decode("utf-8", errors="replace"))
-            elif kind.startswith("text/") or not kind:
-                text = data.decode("utf-8", errors="replace")
+            elif kind.startswith(("text/", "application/xhtml+xml")) or not kind:
+                cut = len(data) >= settings.RESEARCH_FETCH_MAX_BYTES
+                content_type = headers.get("content-type") or ""
+                try:
+                    text, encoding, source = research_charset.decode_page(
+                        data, content_type, cut
+                    )
+                except research_charset.CharsetError as exc:
+                    extra.update(content_type=kind, charset_refused=str(exc))
+                    raise
+                extra.update(charset=encoding, charset_from=source)
+                if kind.startswith("text/html") or kind == "application/xhtml+xml":
+                    text = html_to_text(text)
             else:
                 raise ResearchError(f"The page is {kind}, not text.")
             extra["content_type"] = kind
