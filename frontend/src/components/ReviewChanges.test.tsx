@@ -147,6 +147,32 @@ describe('files changed', () => {
     expect(addComment).toHaveBeenCalledWith({ path: 'src/app.py', side: 'old', line: 2, body: 'Why?' }, expect.anything())
   })
 
+  it('shows what the forge said: resolved, bot, and an outdated comment kept off today\'s lines', () => {
+    answer({ data: changes() })
+    const base = {
+      agent_run_id: 7, path: 'src/app.py', side: 'new' as const, review_id: null, created_at: '2026-11-03T10:00:00Z',
+      resolved_at: null, source: 'github' as const, external_id: null, external_url: null, external_state: null,
+    }
+    const comments: ReviewComment[] = [
+      { ...base, id: 1, line: 2, body: 'Fixed already.', author_name: 'ana', external_resolved: true },
+      { ...base, id: 2, line: 1, body: 'Unused import.', author_name: 'lint[bot]', external_author_type: 'bot' },
+      { ...base, id: 3, line: 2, body: 'Quadratic loop.', author_name: 'mia', external_outdated: true, external_anchor_commit: '2222222bbbbbbbbb' },
+    ]
+    vi.mocked(useReviewComments).mockReturnValue({ data: { comments } } as never)
+    render(<ReviewChanges companyId={42} runId={7} canComment />)
+
+    expect(screen.getByText(i18n.t('review.comment.forge.resolved'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('review.comment.forge.bot'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('review.comment.forge.outdatedAt', { line: 2, commit: '2222222' }))).toBeInTheDocument()
+    // Only the bot's comment still waits: the resolved one is done, and the
+    // outdated one is listed apart, not under line 2 of today's diff.
+    expect(screen.getAllByText(i18n.t('review.comment.pending'))).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: i18n.t('review.comment.resolve') })).toHaveLength(2)
+    const row = document.querySelector('tr[data-kind="add"]')?.nextElementSibling as HTMLElement
+    expect(within(row).queryByText('Quadratic loop.')).not.toBeInTheDocument()
+    expect(screen.getByText(i18n.t('review.comment.elsewhere'))).toBeInTheDocument()
+  })
+
   it('offers a Viewer no comment button', () => {
     answer({ data: changes() })
     vi.mocked(useReviewComments).mockReturnValue({ data: { comments: [] } } as never)

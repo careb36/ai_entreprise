@@ -428,3 +428,171 @@ def test_a_publication_without_a_request_or_from_elsewhere_is_refused(
         ).status_code
         == 404
     )
+
+
+# --- the forge's thread state (issue #920) -------------------------------------
+
+
+def _threads_reply(*, resolved_later=False):
+    def item(i, **extra):
+        return {
+            "external_id": f"github:review_comment:{i}",
+            "kind": "line",
+            "path": "a.py",
+            "line": i,
+            "side": "new",
+            "body": f"Comment {i}.",
+            "author": "ana",
+            "url": f"{PR_URL}#discussion_r{i}",
+            "state": None,
+            **extra,
+        }
+
+    return {
+        "ok": True,
+        "url": PR_URL,
+        "truncated": False,
+        "thread_state": True,
+        "comments": [
+            item(1, resolved=resolved_later, outdated=False, author_type="user"),
+            item(2, resolved=True, outdated=False, author_type="user"),
+            item(
+                3,
+                resolved=False,
+                outdated=True,
+                anchor_commit="2222222BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                author_type="user",
+            ),
+            item(
+                4, resolved=False, outdated=False, author_type="bot", author="lint[bot]"
+            ),
+            # What the daemon must not be believed on: not a flag, not a commit.
+            item(
+                5,
+                resolved="yes",
+                outdated=True,
+                anchor_commit="HEAD",
+                author_type="admin",
+            ),
+        ],
+    }
+
+
+def _sync(test_client, monkeypatch, run, publication, company, reply):
+    daemon = getattr(test_client.app.state, "nats_client", None)
+    if isinstance(daemon, _Daemon):
+        daemon.reply = reply
+    else:
+        monkeypatch.setattr(test_client.app.state, "nats_client", _Daemon(reply))
+    answer = test_client.post(
+        f"/v1/agent_runs/{run.id}/publications/{publication.id}/sync",
+        params={"company_id": company.id},
+    )
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_resolved_threads_are_not_rework_and_outdated_ones_keep_their_anchor(
+    sqlite_session, test_client, monkeypatch
+):
+    from services.loop.run_review import open_comments
+
+    company = _company(sqlite_session, forge="publish")
+    run, publication = _published_run(sqlite_session, company)
+    result = _sync(
+        test_client, monkeypatch, run, publication, company, _threads_reply()
+    )
+    assert (result["added"], result["thread_state"]) == (5, True)
+
+    waiting = {c.external_id: c for c in open_comments(sqlite_session, run)}
+    assert "github:review_comment:2" not in waiting  # resolved on GitHub
+    outdated = waiting["github:review_comment:3"]
+    assert (
+        outdated.line,
+        outdated.external_outdated,
+        outdated.external_anchor_commit,
+    ) == (
+        3,
+        True,
+        "2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    )
+    doubtful = waiting["github:review_comment:5"]
+    assert (
+        doubtful.external_resolved,
+        doubtful.external_anchor_commit,
+        doubtful.external_author_type,
+    ) == (None, None, None)
+
+    text = feedback_text("Caro", None, list(waiting.values()))
+    assert "Comment 2." not in text
+    assert (
+        "- a.py:3 at 2222222bbbbb (outdated: the code there has changed since) "
+        "(ana on GitHub): Comment 3." in text
+    )
+    assert "- a.py:4 (lint[bot], a bot on GitHub): Comment 4." in text  # kept, labelled
+    assert "- a.py:1 (ana on GitHub): Comment 1." in text
+
+    # Resolved on GitHub after it was brought here: it stops waiting.
+    again = _sync(
+        test_client,
+        monkeypatch,
+        run,
+        publication,
+        company,
+        _threads_reply(resolved_later=True),
+    )
+    assert again["updated"] == 1
+    sqlite_session.expire_all()
+    assert "github:review_comment:1" not in {
+        c.external_id for c in open_comments(sqlite_session, run)
+    }
+
+
+def test_a_daemon_that_sends_no_thread_state_keeps_todays_behaviour(
+    sqlite_session, test_client, monkeypatch
+):
+    from services.loop.run_review import open_comments
+
+    company = _company(sqlite_session, forge="publish")
+    run, publication = _published_run(sqlite_session, company)
+    result = _sync(test_client, monkeypatch, run, publication, company, _reply())
+    assert result["thread_state"] is None
+
+    waiting = open_comments(sqlite_session, run)
+    assert len(waiting) == 2  # the line comment and the review, as before
+    assert {
+        (c.external_resolved, c.external_outdated, c.external_author_type)
+        for c in waiting
+    } == {(None, None, None)}
+
+
+def test_a_recorded_thread_read_fits_the_schema_and_imports(
+    sqlite_session, test_client, monkeypatch, tmp_path
+):
+    from test_daemon_protocol import schemas, validator
+
+    data = Path(__file__).resolve().parents[2] / "vscode-daemon" / "tests" / "data"
+    pages = [
+        json.loads((data / f"github_review_threads_page{n}.json").read_text())
+        for n in (1, 2)
+    ]
+    monkeypatch.setattr(
+        platform_reviews,
+        "_api",
+        lambda cli, args, cwd: (
+            [pages[1] if any(a.startswith("cursor=") for a in args) else pages[0]]
+            if args[0] == "graphql"
+            else []
+        ),
+    )
+    reply = platform_reviews.fetch(
+        str(tmp_path), {"provider": "github", "url": PR_URL, "forge_policy": "publish"}
+    )
+    schema = schemas()["workspace.git.reviews"]
+    assert not list(validator(schema, "reply").iter_errors(reply))
+
+    company = _company(sqlite_session, forge="publish")
+    run, publication = _published_run(sqlite_session, company)
+    assert (
+        _sync(test_client, monkeypatch, run, publication, company, reply)["added"] == 5
+    )

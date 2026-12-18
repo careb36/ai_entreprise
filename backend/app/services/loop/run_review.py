@@ -132,7 +132,11 @@ def check_comment_target(session: Session, run: AgentRun, path: str | None) -> N
 
 
 def open_comments(session: Session, run: AgentRun) -> list[ReviewComment]:
-    """The comments no review has carried yet, in the order they were written."""
+    """The comments no review has carried yet, in the order they were written.
+
+    A comment whose thread was resolved on the forge (``external_resolved``,
+    issue #920) is not rework any more, as one resolved here is not.
+    """
     return list(
         session.exec(
             select(ReviewComment)
@@ -141,6 +145,7 @@ def open_comments(session: Session, run: AgentRun) -> list[ReviewComment]:
                 ReviewComment.company_id == run.company_id,
                 ReviewComment.review_id.is_(None),
                 ReviewComment.resolved_at.is_(None),
+                ReviewComment.external_resolved.is_not(True),
             )
             .order_by(ReviewComment.created_at, ReviewComment.id)
         ).all()
@@ -153,6 +158,17 @@ def _where(comment: ReviewComment) -> str:
     if comment.line is None:
         return comment.path
     side = "" if comment.side == "new" else " (old)"
+    if comment.external_outdated:
+        # Where it was written, never re-anchored to today's code (issue #920).
+        at = (
+            f" at {comment.external_anchor_commit[:12]}"
+            if comment.external_anchor_commit
+            else ""
+        )
+        return (
+            f"{comment.path}:{comment.line}{side}{at} "
+            "(outdated: the code there has changed since)"
+        )
     return f"{comment.path}:{comment.line}{side}"
 
 
@@ -163,7 +179,8 @@ def _said_on(comment: ReviewComment) -> str:
     platform = {"github": "GitHub", "gitlab": "GitLab"}.get(
         comment.source, comment.source
     )
-    return f" ({comment.author_name} on {platform})"
+    bot = ", a bot" if comment.external_author_type == "bot" else ""
+    return f" ({comment.author_name}{bot} on {platform})"
 
 
 def feedback_text(author: str, body: str | None, comments: list[ReviewComment]) -> str:

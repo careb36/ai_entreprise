@@ -234,7 +234,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   head; with `worktree`, `worktree_read.py`: the working tree's bytes), `git_diff.py`, `git_view.py` (the agents' read-only views on
   `workspace.git.diff`: status, changed, one path's diff, log, and blame of
   a line range without names or e-mails; PROTOCOL.md §5.6), `local_merge.py`, `sprint_integration.py`,
-  `platform_reviews.py`, `forge_gate.py`, `git_audit_tag.py`
+  `platform_reviews.py` (`workspace.git.reviews`, PROTOCOL.md §5.18, issue
+  #920: a request's comments with the person's `gh`/`glab`; on GitHub the
+  line comments as review threads through `gh api graphql`, with the thread's
+  `resolved` and `outdated` state, an outdated one at the line and commit it
+  was written on, and the author's `author_type`; REST as before when that
+  read fails; GitLab sends `resolved` only), `forge_gate.py`, `git_audit_tag.py`
   (`workspace.git.tag`, PROTOCOL.md §5.14, issue #830: the audit chain's head
   as an annotated tag `fabrique/audit/<seq>` signed with the SSH key the
   person's git config names in `fabrique.auditSigningKey`, and only that key;

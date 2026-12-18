@@ -29,6 +29,15 @@ export interface ReviewComment {
   external_url: string | null
   /** A review submitted there: `CHANGES_REQUESTED`, `APPROVED`, `COMMENTED`. */
   external_state: string | null
+  /**
+   * What the forge said about the comment's thread (issue #920); `null` when
+   * it did not say. A thread resolved there is not carried as rework; an
+   * outdated one keeps the line it was written on, at `external_anchor_commit`.
+   */
+  external_resolved?: boolean | null
+  external_outdated?: boolean | null
+  external_anchor_commit?: string | null
+  external_author_type?: 'bot' | 'user' | null
 }
 
 export interface SyncResult {
@@ -37,6 +46,8 @@ export interface SyncResult {
   added: number
   updated: number
   truncated: boolean
+  /** Whether the daemon read the threads' state; `null` when it did not say. */
+  thread_state?: boolean | null
 }
 
 export interface RunReview {

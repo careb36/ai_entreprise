@@ -64,6 +64,10 @@ finalises a sprint once its tasks settle. The step-by-step flow is
 `run_review.py`: reviews as on a pull request, line comments and a review
 (`comment`, `approve`, `request_changes`). A Manager writes them, a Viewer
 reads them; audited `run_review_<event>` with `via` (`web`, `slack`, `teams`).
+A review carries the comments still open: not resolved here, nor resolved on
+the forge they were brought from (`external_resolved`, issue #920); an
+outdated one is named at the line and commit it was written on, and a bot's
+as the bot's ([release](release.md)).
 On a task-worker run a review acts only where the loop waits for a person
 (`request_changes` sends the task back with a `NEEDS WORK:` comment, `approve`
 accepts a risk hold); anything else is a 409. On another producer's run it

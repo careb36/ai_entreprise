@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, MessageSquare } from 'lucide-react'
 import { errorDetail } from '../services/api'
+import { isWaiting } from '../lib/reviewComments'
 import { type ReviewEvent, useReviewComments, useRunReviews, useSubmitReview } from '../services/runReviews'
 import { EmergencyReason, emergencyIncomplete, emergencyReasonOf, useEmergencyDraft } from './EmergencyReason'
 
@@ -28,7 +29,7 @@ export function ReviewPanel({ companyId, runId, canReview }: { companyId: number
   const [body, setBody] = useState('')
   // Only an approval may go through as an emergency change (issue #831).
   const [emergency, setEmergency] = useEmergencyDraft()
-  const pendingComments = (comments.data?.comments ?? []).filter(c => c.review_id === null && c.resolved_at === null).length
+  const pendingComments = (comments.data?.comments ?? []).filter(isWaiting).length
   const submitted = reviews.data?.reviews ?? []
 
   const send = (e: React.FormEvent) => {
