@@ -9,6 +9,9 @@ export type NotificationKind =
   | 'integration_waiting'
   | 'standards_flagged'
   | 'standards_proposed'
+  | 'workflow_reverted'
+  | 'workflow_flagged'
+  | 'workflow_proposed'
   | 'audit_anchors_uncovered'
   | 'password_changed'
 

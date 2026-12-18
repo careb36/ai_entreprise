@@ -115,6 +115,10 @@ services:
       # One budget for a chat call's provider calls; gunicorn's worker timeout
       # (gunicorn.conf.py) and the backend's wait derive from it.
       LLM_UPSTREAM_TIMEOUT_SECONDS: ${LLM_UPSTREAM_TIMEOUT_SECONDS:-300}
+      # Streamed answers with an idle timeout between chunks (issue #916):
+      # a stalled provider fails after the idle timeout, not the budget.
+      LLM_UPSTREAM_STREAMING: ${LLM_UPSTREAM_STREAMING:-on}
+      LLM_STREAM_IDLE_TIMEOUT_SECONDS: ${LLM_STREAM_IDLE_TIMEOUT_SECONDS:-60}
       LLM_PROXY_WORKERS: ${LLM_PROXY_WORKERS:-2}
       LLM_PROXY_THREADS: ${LLM_PROXY_THREADS:-8}
       # auto (each call's own choice), on or off: DeepSeek's thinking mode.
@@ -197,6 +201,8 @@ services:
       LLM_UPSTREAM_TIMEOUT_SECONDS: ${LLM_UPSTREAM_TIMEOUT_SECONDS:-300}
       LLM_THINKING: ${LLM_THINKING:-auto}
       LLM_THINKING_RESERVE_TOKENS: ${LLM_THINKING_RESERVE_TOKENS:-16384}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
+      LLM_REASONING_EFFORT_BY_ROLE: ${LLM_REASONING_EFFORT_BY_ROLE:-}
       AUDIT_LOG_PATH: /app/.factory/logs
       AGENT_WORKSPACE_ROOT: ${CONTAINER_WORKSPACE_ROOT:-/workspace}
       AGENT_GRAPH_ENABLED: ${AGENT_GRAPH_ENABLED:-false}

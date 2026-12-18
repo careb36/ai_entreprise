@@ -119,7 +119,18 @@ export interface TaskWorkflow {
 }
 
 /** One stored version of a company's workflow (docs/WORKFLOWS.md §5, slice 2). */
-export type WorkflowStatus = 'draft' | 'active' | 'retired' | 'rejected'
+export type WorkflowStatus = 'draft' | 'active' | 'retired' | 'rejected' | 'reverted'
+
+/** What the numbers decided of a work version (slice 6): the platform's, never an agent's. */
+export type WorkflowResult = 'kept' | 'reverted' | 'flagged' | 'unmeasured' | 'restored'
+
+/** The board's numbers over a set of tasks, as the backend computed them. */
+export interface WorkflowNumbers {
+  tasks: number
+  rework_per_task: number
+  blocked_rate: number
+  first_attempt_rate: number
+}
 
 export interface WorkflowValidation {
   valid: boolean
@@ -171,6 +182,25 @@ export interface WorkflowVersion {
   can_activate: boolean
   graph?: WorkflowGraph
   validation?: WorkflowValidation
+  /** Slice 6: the version this one's activation retired, which a revert brings back. */
+  replaced_id?: number | null
+  /** The numbers to beat, fixed at activation. */
+  baseline?: (WorkflowNumbers & { sprint_ids: number[] }) | null
+  /** The pinned tasks' numbers: running while `sprints` < `window`, then final. */
+  measurement?: (WorkflowNumbers & { sprints: number; window: number; min_tasks: number; reasons?: string[] }) | null
+  result?: WorkflowResult | null
+  measured_at?: string | null
+  /** Slice 6: who proposed this draft at a retrospective (`agent:ScrumMaster`), or null for a person's. */
+  proposed_by?: string | null
+  /** The agent's reason: a claim, shown as one. */
+  proposal_claim?: string | null
+  /** What the platform recorded beside it: the sprint, the version revised and the sprint's numbers. */
+  proposal_evidence?: {
+    sprint_id?: number | null
+    revises_version?: number | null
+    proposal_sha256?: string | null
+    retrospective?: Record<string, number>
+  } | null
 }
 
 export interface BuiltinWorkflow {

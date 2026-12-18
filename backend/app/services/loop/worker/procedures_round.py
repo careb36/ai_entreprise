@@ -7,7 +7,12 @@ for new ones after a sprint with rework or blocked tasks, adopted at once at
 autonomy level 3 and otherwise left for a Manager. ``learn`` runs both, with
 the company standards round (``standards_round``): its measurement before the
 ScrumMaster is asked, so the request shows this close's numbers, and its
-drafts after, from the answer; ``close._learn_from_close`` calls it. It is a module of its own so
+drafts after, from the answer; ``close._learn_from_close`` calls it. The
+work workflow versions in force are measured first (``_measure_workflows``,
+``workflow_revert``, issue #829 slice 6), so a revert applies to the next
+sprint's tasks; the ScrumMaster's proposed work workflow versions become
+drafts for an Owner after the answer (``_propose_workflows``,
+``workflow_proposals``, slice 6). It is a module of its own so
 the close stays under the size limit. Moved out of ``task_worker``, which still re-exports these names.
 """
 
@@ -21,6 +26,7 @@ from sqlmodel import Session, select
 
 from services.contracts import roles
 from services.learning import procedures, retrospective, scrum_master
+from services.loop import workflow_proposals, workflow_revert
 from services.loop.worker import messages, prompt, resolver_round, standards_round
 from services.tasks.board import SCRUM_MASTER_ROLE
 
@@ -36,6 +42,10 @@ async def learn(
     blocks closing."""
     company_id = retro_metrics["company_id"]
     try:
+        await asyncio.to_thread(_measure_workflows, company_id, sprint_id)
+    except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
+        logger.warning("Workflow measurement failed for sprint=%s: %s", sprint_id, exc)
+    try:
         await asyncio.to_thread(_evaluate_procedures, company_id, sprint_id)
     except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
         logger.warning("Procedure evaluation failed for sprint=%s: %s", sprint_id, exc)
@@ -48,6 +58,52 @@ async def learn(
     except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
         logger.warning("Procedure proposal failed for sprint=%s: %s", sprint_id, exc)
     await standards_round.run(nats_client, company_id, sprint_id, answer, retro_metrics)
+    if answer:
+        try:
+            await asyncio.to_thread(
+                _propose_workflows, company_id, sprint_id, answer, retro_metrics
+            )
+        except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
+            logger.warning("Workflow proposal failed for sprint=%s: %s", sprint_id, exc)
+
+
+def _say(session: Session, company_id: int, sprint_id: int, text: str) -> None:
+    session.add(
+        messages._message(
+            company_id,
+            sprint_id,
+            None,
+            SCRUM_MASTER_ROLE,
+            SCRUM_MASTER_ROLE,
+            None,
+            "proposal",
+            text,
+        )
+    )
+
+
+def _propose_workflows(
+    company_id: int, sprint_id: int, answer: str, retro_metrics: dict[str, Any]
+) -> None:
+    """The ScrumMaster's proposed work workflow versions as drafts for an
+    Owner (``workflow_proposals``), never activated here; the team is told."""
+    observed = standards_round.observed_numbers(retro_metrics)
+    with Session(engine) as session:
+        outcomes = workflow_proposals.propose(
+            session, company_id, sprint_id, answer, observed
+        )
+        for outcome in outcomes:
+            _say(session, company_id, sprint_id, workflow_proposals.describe(outcome))
+        session.commit()
+
+
+def _measure_workflows(company_id: int, sprint_id: int) -> None:
+    """Keep, revert or flag the work workflow versions whose window closed
+    (``workflow_revert``), and tell the team."""
+    with Session(engine) as session:
+        for outcome in workflow_revert.evaluate(session, company_id):
+            _say(session, company_id, sprint_id, workflow_revert.describe(outcome))
+        session.commit()
 
 
 def _evaluate_procedures(company_id: int, sprint_id: int) -> None:
@@ -128,6 +184,7 @@ def _ask_scrum_master_for_procedures(
             "change what made it fail.\n\n"
             + procedures.proposal_format(agent_roles)
             + standards_round.request_section(session, company_id)
+            + workflow_proposals.request_section(session, company_id)
         )
         model, system_prompt = scrum_master.profile(session, company_id)
     # Outside the session, usual retries: a transient error must not lose proposals.

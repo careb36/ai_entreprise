@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { Archive, CircleCheck, FilePen, Lock, ShieldAlert, ShieldCheck, X } from 'lucide-react'
+import { Archive, CircleCheck, FilePen, Lock, RotateCcw, ShieldAlert, ShieldCheck, X } from 'lucide-react'
 import { errorDetail } from '../../services/api'
 import {
   workflowRefusal, type Refusal, type WorkflowGraph, type WorkflowStatus, type WorkflowValidation,
+  type WorkflowVersion,
 } from '../../services/workflows'
 import { StatusBadge, type StatusLook } from '../../components/ui'
 
@@ -12,6 +13,77 @@ export const STATUS_LOOK: Record<WorkflowStatus, StatusLook> = {
   active: { icon: CircleCheck, tone: 'success' },
   retired: { icon: Archive, tone: 'neutral' },
   rejected: { icon: X, tone: 'neutral' },
+  reverted: { icon: RotateCcw, tone: 'warning' },
+}
+
+const RESULT_TONE = { kept: 'success', reverted: 'warning', flagged: 'danger', unmeasured: 'neutral', restored: 'info' } as const
+const NUMBERS = [
+  ['rework_per_task', 'rework'],
+  ['blocked_rate', 'blocked'],
+  ['first_attempt_rate', 'firstAttempt'],
+] as const
+
+/**
+ * A work version's measurement (slice 6): the baseline fixed at activation
+ * beside the pinned tasks' numbers, and what the platform decided. Every
+ * number and result is the server's.
+ */
+export function WorkflowMeasurement({ version }: { version: WorkflowVersion }) {
+  const { t } = useTranslation()
+  const { baseline, measurement, result } = version
+  if (!baseline) return null
+  return (
+    <section className="space-y-0.5 text-xs" aria-label={t('workflows.measure.title')}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium text-fg">{t('workflows.measure.title')}</span>
+        {result
+          ? <StatusBadge icon={result === 'reverted' ? RotateCcw : CircleCheck} tone={RESULT_TONE[result] ?? 'neutral'}
+            label={t(`workflows.measure.result.${result}`, { defaultValue: result })} />
+          : measurement && <span className="text-fg-muted">
+            {t('workflows.measure.measuring', { sprints: measurement.sprints, window: measurement.window })}</span>}
+      </div>
+      <p className="text-fg-muted">{t('workflows.measure.help')}</p>
+      {measurement && (
+        <ul className="list-none text-fg-muted">
+          {NUMBERS.map(([key, label]) => (
+            <li key={key}>{t('workflows.measure.number', {
+              label: t(`workflows.measure.${label}`), baseline: baseline[key], measured: measurement[key],
+            })}</li>
+          ))}
+          <li>{t('workflows.measure.tasks', { baseline: baseline.tasks, measured: measurement.tasks, min: measurement.min_tasks })}</li>
+        </ul>
+      )}
+      {measurement?.reasons && measurement.reasons.length > 0 && (
+        <p className="break-words text-fg-muted">{t('workflows.measure.reasonsLabel')}: {measurement.reasons.join('; ')}</p>
+      )}
+    </section>
+  )
+}
+
+/**
+ * A draft the ScrumMaster proposed (slice 6): who, the agent's reason labelled
+ * as its claim, and apart from it what the platform recorded. Only an Owner
+ * activates it; the buttons are the page's own.
+ */
+export function WorkflowProposal({ version }: { version: WorkflowVersion }) {
+  const { t } = useTranslation()
+  if (!version.proposed_by) return null
+  const evidence = version.proposal_evidence ?? {}
+  const numbers = Object.entries(evidence.retrospective ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')
+  return (
+    <section className="space-y-0.5 text-xs" aria-label={t('workflows.proposal.title', { who: version.proposed_by })}>
+      <p className="font-medium text-fg">
+        {t('workflows.proposal.title', { who: version.proposed_by })}
+        {evidence.sprint_id != null && <>{' · '}{t('workflows.proposal.sprint', { id: evidence.sprint_id })}</>}
+        {evidence.revises_version != null && <>{' · '}{t('workflows.proposal.revises', { version: evidence.revises_version })}</>}
+      </p>
+      <p className="text-fg-muted">{t('workflows.proposal.help')}</p>
+      {version.proposal_claim && (
+        <p className="break-words text-fg-muted">{t('workflows.proposal.claimLabel')}: {version.proposal_claim}</p>
+      )}
+      {numbers && <p className="break-words text-fg-muted">{t('workflows.proposal.numbers', { numbers })}</p>}
+    </section>
+  )
 }
 
 // The step types no definition may remove (`verify`) and the implicit terminal guard.

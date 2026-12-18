@@ -105,11 +105,16 @@ class Recorder:
                 funcs.remove(self._after)
         self._app = self._upstream = self._original_post = None
 
-    def _post(self, provider, model, url, headers, payload, timeout):
-        """``upstream.post_upstream``, noting the provider's raw answer (never *headers*)."""
+    def _post(self, provider, model, *args, **kwargs):
+        """``upstream.post_upstream``, noting the provider's raw answer (never the headers).
+
+        Every other argument (``url``, ``headers``, ``payload``, ``timeout``,
+        ``idle_timeout``, whatever comes next) is passed on unchanged, so the
+        recorder never constrains the signature it wraps.
+        """
         attempts = g.setdefault("recorded_upstream", []) if has_request_context() else None
         try:
-            status, body = self._original_post(provider, model, url, headers, payload, timeout)
+            status, body = self._original_post(provider, model, *args, **kwargs)
         except Exception as exc:
             if attempts is not None:
                 attempts.append({"provider": provider, "model": model,

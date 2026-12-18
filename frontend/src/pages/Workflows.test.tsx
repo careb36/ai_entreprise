@@ -84,6 +84,37 @@ describe('Workflows', () => {
     expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
   })
 
+  it('shows a reverted version with the numbers the platform measured, baseline beside pinned tasks', async () => {
+    const numbers = { tasks: 10, rework_per_task: 0.2, blocked_rate: 0, first_attempt_rate: 0.8 }
+    stubApi([version({
+      status: 'reverted', result: 'reverted', can_activate: true,
+      baseline: { ...numbers, sprint_ids: [1, 2] },
+      measurement: { ...numbers, blocked_rate: 0.4, sprints: 2, window: 2, min_tasks: 10, reasons: ['blocked share 0.0 → 0.4 (tolerance 0.1)'] },
+    })])
+    renderAs('Viewer')
+
+    const measured = await screen.findByRole('region', { name: "The board's numbers" })
+    expect(screen.getByText('Reverted')).toBeInTheDocument()
+    expect(within(measured).getByText('Reverted by the numbers')).toBeInTheDocument()
+    expect(within(measured).getByText('Blocked share: 0 → 0.4')).toBeInTheDocument()
+    expect(within(measured).getByText('10 baseline tasks, 10 pinned tasks (each side needs 10)')).toBeInTheDocument()
+    expect(within(measured).getByText(/blocked share 0.0 → 0.4/)).toBeInTheDocument()
+  })
+
+  it("shows a ScrumMaster's proposal with its claim apart from the platform's numbers", async () => {
+    stubApi([version({
+      proposed_by: 'agent:ScrumMaster', proposal_claim: 'QA sent back nothing this sprint.',
+      proposal_evidence: { sprint_id: 4, revises_version: 1, retrospective: { rework_cycles: 3 } },
+    })])
+    renderAs('Manager')
+
+    const proposal = await screen.findByRole('region', { name: 'Proposed by agent:ScrumMaster at a retrospective' })
+    expect(within(proposal).getByText(/Sprint 4/)).toBeInTheDocument()
+    expect(within(proposal).getByText("Why (the agent's claim): QA sent back nothing this sprint.")).toBeInTheDocument()
+    expect(within(proposal).getByText("The sprint's numbers (observed): rework_cycles 3")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
+  })
+
   it('lets a Manager validate but leaves activation to an Owner', async () => {
     const fetch = stubApi([version()], {
       'POST /v1/workflows/7/validate': () => response(200, {

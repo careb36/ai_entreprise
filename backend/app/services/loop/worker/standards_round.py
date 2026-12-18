@@ -98,7 +98,7 @@ def measure(company_id: int, sprint_id: int) -> list[dict[str, Any]]:
         return outcomes
 
 
-def _observed_numbers(retro_metrics: dict[str, Any]) -> dict[str, Any]:
+def observed_numbers(retro_metrics: dict[str, Any]) -> dict[str, Any]:
     """The retrospective's counts the platform computed; no text an agent wrote."""
     return {
         k: v
@@ -152,7 +152,7 @@ async def propose(
                         origin_evidence={
                             "sprint_id": sprint_id,
                             "base_version": current.version if current else None,
-                            "retrospective": _observed_numbers(retro_metrics),
+                            "retrospective": observed_numbers(retro_metrics),
                         },
                         origin_claim=block["why"],
                     )

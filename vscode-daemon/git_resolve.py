@@ -69,6 +69,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional
 
 import git_rerere
+import line_endings
 import project_lock
 from git_resolve_checks import (acceptance_differs, match_drops, missing_tests, outside_regions, valid_acceptance,
                                 valid_drops)
@@ -144,9 +145,7 @@ def _diff3(worktree: Path, path: str) -> Optional[str]:
 
 def newline_of(text: str) -> str:
     """``\r\n`` when most of *text*'s lines (marker lines left out) end so, else ``\n``."""
-    body = _MARKER_LINE.sub("", text)
-    crlf = body.count("\r\n")
-    return "\r\n" if crlf and crlf * 2 > body.count("\n") else "\n"
+    return line_endings.newline_of(_MARKER_LINE.sub("", text))  # The edit tool's rule too.
 
 
 def write_exact(path: Path, content: str) -> None:

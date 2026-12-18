@@ -278,11 +278,12 @@ def test_failed_fallbacks_return_the_original_error(cross_provider, client, upst
 
 
 def test_upstream_timeout_defaults_to_300_seconds(client, upstream, proxy):
-    upstream.set("deepseek", openai_ok())
+    upstream.set("gemini", gemini_ok())
 
-    _chat(client, "deepseek-v4-pro")
+    _chat(client, "gemini-3.8-flash")
 
-    # (connect, read): the read part is the budget; the deadline covers the whole body.
+    # (connect, read): not streamed, the read part is the budget (a streamed
+    # call's is the idle timeout, test_upstream_faults.py); the deadline covers the body.
     assert upstream.calls[0]["timeout"] == (10.0, 300.0)
     assert proxy.LLM_UPSTREAM_TIMEOUT_SECONDS == 300
 
@@ -378,7 +379,7 @@ def test_max_tokens_reaches_gemini_as_max_output_tokens(client, upstream):
 
 def test_gemini_answers_carry_a_finish_reason_like_the_others(client, upstream):
     """A caller tells an answer cut at the limit ("length") from a complete one."""
-    for gemini_reason, expected in [("MAX_TOKENS", "length"), ("STOP", "stop"), (None, "other")]:
+    for gemini_reason, expected in [("MAX_TOKENS", "length"), ("STOP", "stop"), (None, None)]:
         candidate = {"content": {"parts": [{"text": "hello"}]}}
         if gemini_reason:
             candidate["finishReason"] = gemini_reason
@@ -472,3 +473,107 @@ def test_a_failure_that_reported_no_tokens_charges_nothing(client, upstream, pro
     assert resp.status_code == 502
     assert "tokens" not in resp.get_json()
     assert charged == [0]
+
+
+# How the model stopped (issue #895). Design source: DeepSeek Harness
+# (MIT), ``llm-deepseek/src/translate.ts``: a refusal is named, not retried,
+# and its usage is reported first.
+
+
+@pytest.mark.parametrize("content", ["part of an answer", ""])
+def test_a_content_filter_stop_is_a_named_refusal_never_retried(cross_provider, client, upstream, proxy, monkeypatch, content):
+    charged = []
+    monkeypatch.setattr(proxy, "track_usage_in_db", lambda bu_id, tokens: charged.append(tokens))
+    upstream.set("deepseek", _openai_body({"role": "assistant", "content": content}, "content_filter"))
+    upstream.set("qwen", openai_ok("answer from qwen"))
+
+    resp = _chat(client, "deepseek-v4-pro")
+
+    assert resp.status_code == 502
+    body = resp.get_json()
+    # Not DeepSeek's other model, not another provider: one call.
+    assert upstream.providers_called() == ["deepseek"]
+    assert (body["provider"], body["status"], body["reason"]) == ("deepseek", 200, "content_refused")
+    assert body["message"].startswith("content_refused: finish_reason=content_filter")
+    # The billed tokens are reported and charged.
+    assert body["tokens"] == 7
+    assert charged == [7]
+
+
+def test_an_openai_refusal_message_is_a_named_refusal(client, upstream):
+    upstream.set("qwen", _openai_body({"role": "assistant", "content": None, "refusal": "I can't help with that."}))
+
+    body = _chat(client, "qwen3.7-plus").get_json()
+
+    assert body["reason"] == "content_refused"
+    assert body["message"].endswith("I can't help with that.")
+
+
+@pytest.mark.parametrize("finish", ["insufficient_system_resource", "aborted", "something_new"])
+def test_an_answer_stopped_for_another_reason_is_cut_not_a_success(cross_provider, client, upstream, finish):
+    upstream.set("deepseek", _openai_body({"role": "assistant", "content": "half an answ"}, finish))
+    upstream.set("qwen", openai_ok("answer from qwen"))
+
+    resp = _chat(client, "deepseek-v4-pro")
+
+    assert resp.status_code == 502
+    body = resp.get_json()
+    assert upstream.providers_called() == ["deepseek"]
+    assert (body["reason"], body["tokens"]) == ("answer_cut", 7)
+    assert body["message"].startswith(f"answer_cut: finish_reason={finish};")
+
+
+@pytest.mark.parametrize("finish", ["stop", "tool_calls", "length", None])
+def test_complete_and_length_stops_are_passed_on(client, upstream, finish):
+    """``length`` is named by the backend's gate (``services/loop/answers.py``)."""
+    upstream.set("deepseek", _openai_body({"role": "assistant", "content": "an answer"}, finish))
+
+    resp = _chat(client, "deepseek-v4-pro")
+
+    assert resp.status_code == 200
+    assert resp.get_json()["choices"][0]["finish_reason"] == finish
+
+
+def test_an_empty_answer_with_another_stop_is_still_retried_as_empty(cross_provider, client, upstream):
+    upstream.set("deepseek", _openai_body({"role": "assistant", "content": ""}, "insufficient_system_resource"))
+    upstream.set("qwen", openai_ok("answer from qwen"))
+
+    body = _chat(client, "deepseek-v4-pro").get_json()
+
+    assert body["fallback_from"]["reason"] == "empty_content"
+    assert body["choices"][0]["message"]["content"] == "answer from qwen"
+
+
+def _gemini(candidate: dict, **extra) -> FakeResponse:
+    return FakeResponse(200, {"candidates": [candidate], "usageMetadata": {"totalTokenCount": 9}, **extra})
+
+
+@pytest.mark.parametrize("parts", [[{"text": "partial"}], []])
+def test_a_gemini_safety_stop_is_a_named_refusal(cross_provider, client, upstream, parts):
+    upstream.set("gemini", _gemini({"content": {"parts": parts}, "finishReason": "SAFETY"}))
+    upstream.set("deepseek", openai_ok())
+
+    body = _chat(client, "gemini-3.8-flash").get_json()
+
+    assert upstream.providers_called() == ["gemini"]
+    assert (body["reason"], body["tokens"]) == ("content_refused", 9)
+    assert body["message"].startswith("content_refused: finish_reason=content_filter")
+
+
+def test_a_gemini_blocked_prompt_is_a_named_refusal(client, upstream):
+    upstream.set("gemini", FakeResponse(200, {"promptFeedback": {"blockReason": "SAFETY"}}))
+
+    body = _chat(client, "gemini-3.8-flash").get_json()
+
+    assert body["reason"] == "content_refused"
+    assert "blockReason=SAFETY" in body["message"]
+
+
+@pytest.mark.parametrize(("raw", "finish"), [("OTHER", "other"), ("MALFORMED_FUNCTION_CALL", "malformed_function_call")])
+def test_a_gemini_answer_stopped_for_another_reason_is_cut(client, upstream, raw, finish):
+    upstream.set("gemini", _gemini({"content": {"parts": [{"text": "partial"}]}, "finishReason": raw}))
+
+    body = _chat(client, "gemini-3.8-flash").get_json()
+
+    assert body["reason"] == "answer_cut"
+    assert body["message"].startswith(f"answer_cut: finish_reason={finish};")

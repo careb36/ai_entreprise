@@ -12,6 +12,13 @@ empty because the reasoning used the whole budget is retried once, on the
 same model, with thinking off, within what is left of the call's budget; the
 answer then says so in ``thinking_retry``.
 
+DeepSeek, Qwen and Nebius are asked for a streamed answer (``stream: true``
+with ``stream_options.include_usage``; each documents both for its
+OpenAI-compatible chat API) when the caller passes an *idle_timeout*, so a
+provider that stopped sending is told from a slow one (``upstream.py``); the
+stream is read back into the same answer (``sse.py``). Gemini keeps its
+non-streamed call: its stream has another shape (``streamGenerateContent``).
+
 Tool calls a model wrote as text are read back into ``tool_calls``
 (``inline_tool_calls.py``); when the request offered no tools, the call is
 asked once more with ``NO_TOOLS_NOTE`` and the answer says so in
@@ -22,6 +29,7 @@ import logging
 import time
 
 import inline_tool_calls
+import sse
 import thinking
 import upstream
 from gemini import call_gemini
@@ -31,18 +39,32 @@ logger = logging.getLogger("llm-proxy")
 
 # The least time worth a retry without thinking; less, and the first error stands.
 MIN_RETRY_SECONDS = 5.0
+# Providers whose chat API streams with ``stream_options.include_usage``.
+STREAMED_PROVIDERS = frozenset({"deepseek", "qwen", "nebius"})
+
+
+def streamed_payload(provider: str, payload: dict, idle_timeout: float | None) -> tuple[dict, float | None]:
+    """The request as sent, and the idle timeout to read it with (``None``: not streamed)."""
+    plain = {k: v for k, v in payload.items() if k not in ("stream", "stream_options")}
+    if not idle_timeout or provider not in STREAMED_PROVIDERS:
+        return plain, None
+    options = payload.get("stream_options") if isinstance(payload.get("stream_options"), dict) else {}
+    return {**plain, "stream": True, "stream_options": {**options, **sse.STREAM_OPTIONS}}, idle_timeout
 
 
 def call_openai_compatible(
-    provider: str, model: str, data: dict, timeout: float, *, api_key: str, base_url: str
+    provider: str, model: str, data: dict, timeout: float, *, api_key: str, base_url: str,
+    idle_timeout: float | None = None,
 ) -> tuple[dict, int]:
+    payload, idle = streamed_payload(provider, {**data, "model": model}, idle_timeout)
     status, result = upstream.post_upstream(
         provider,
         model,
         f"{base_url}/chat/completions",
         {"Authorization": f"Bearer {api_key}"},
-        {**data, "model": model},
+        payload,
         timeout,
+        idle_timeout=idle,
     )
     inline_tool_calls.normalize(provider, model, status, result, data)
     upstream.check_openai_answer(provider, model, status, result)
@@ -58,14 +80,20 @@ def call_provider(
     api_key: str,
     base_url: str,
     structured: bool = False,
+    idle_timeout: float | None = None,
 ) -> tuple[dict, int]:
-    """``(result, tokens)`` from *provider*, or an ``UpstreamError``."""
+    """``(result, tokens)`` from *provider*, or an ``UpstreamError``.
+
+    *idle_timeout* set: a provider in ``STREAMED_PROVIDERS`` is asked for a
+    streamed answer and read with that idle timeout."""
     if provider == "gemini":
         return call_gemini(model, data, timeout, post=upstream.post_upstream, base_url=base_url, api_key=api_key)
     deadline = time.monotonic() + timeout
     payload = thinking.prepare(provider, data)
     try:
-        return call_openai_compatible(provider, model, payload, timeout, api_key=api_key, base_url=base_url)
+        result, tokens = call_openai_compatible(provider, model, payload, timeout, api_key=api_key,
+                                                base_url=base_url, idle_timeout=idle_timeout)
+        return thinking.annotate(result, payload), tokens
     except upstream.UpstreamError as first:
         remaining = deadline - time.monotonic()
         retry = _retry_payload(provider, payload, first.reason, structured)
@@ -75,12 +103,13 @@ def call_provider(
         logger.warning("%s; retrying once on %s (%s)", first, model, label)
         try:
             result, tokens = call_openai_compatible(
-                provider, model, payload_again, remaining, api_key=api_key, base_url=base_url)
+                provider, model, payload_again, remaining, api_key=api_key, base_url=base_url,
+                idle_timeout=idle_timeout)
         except upstream.UpstreamError as second:
             second.tokens += first.tokens
             raise
         result[label] = {"reason": first.reason, "first_attempt_tokens": first.tokens}
-        return result, tokens + first.tokens
+        return thinking.annotate(result, payload_again), tokens + first.tokens
 
 
 def _retry_payload(provider: str, payload: dict, reason: str | None, structured: bool) -> tuple[dict, str] | None:

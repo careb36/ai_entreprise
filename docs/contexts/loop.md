@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_view`.
+- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_revert`, `workflow_view`.
 
 ## How it works
 
@@ -631,6 +631,49 @@ from; the pin names its binding. A bound column cannot be removed
 a binding's kind must fit the workflow's `applies_to`, and a bound name
 takes no part in `kind_taken`. `done` columns and the sprint's close are
 refused (`binding_point_later`) until slice 8.
+
+### Measuring versions, and the revert
+
+`workflow_measure.py`, `workflow_revert.py` (issue #829,
+[`WORKFLOWS.md`](../WORKFLOWS.md) §7.8, slice 6), run at each close by
+`worker/procedures_round._measure_workflows`, before the procedures. An
+activation fixes a work version's baseline (the last two completed sprints'
+tasks of its kind) and the version it replaced (`replaced_id`). The tasks
+pinned to it in the next two completed sprints are measured by the board's
+numbers (rework per task, blocked share, first-attempt share; never an
+agent's report) and judged by §3.6's tolerances, the rework and blocked ones
+read from `learning/procedures`; fewer than ten tasks on a side is
+`unmeasured`. Clearly worse, the platform reverts it
+(`workflow_definitions.revert`: the version becomes `reverted`, the retired
+version an Owner had activated and it replaced is active again, audited
+`workflow_reverted`) only when that version is intact, valid, runnable and
+fits the name's bindings; otherwise the version stays in force, `flagged`.
+The Owners get a `workflow_reverted` or `workflow_flagged` notice and the
+team a message. Tasks already pinned keep their version.
+
+### The ScrumMaster's proposed versions
+
+`workflow_proposals.py` (issue #829, [`WORKFLOWS.md`](../WORKFLOWS.md) §7.9,
+slice 6). The procedures round's one request to the ScrumMaster
+(`worker/procedures_round`) carries the work versions in force with their
+measured numbers, the ones reverted or rejected, and a fixed `WORKFLOW` …
+`WHY:` … `END` block; `worker/procedures_round._propose_workflows` reads the
+answer after the company standards round. A block is a claim: it is dropped,
+with a named reason audited `workflow_proposal_dropped` and told to the team,
+when it is not one JSON object, the row cannot hold it or its name is a
+built-in's, it is not a `work` workflow (`lifecycle_later`), the validator
+refuses it (`workflow_invalid`), the engine cannot run it
+(`engine_unsupported`), its steps are those of a version the company already
+has (`already_decided`, by `proposal_sha256`, the digest without name and
+version: a reverted or rejected version is never proposed again), or three
+proposals already wait (`too_many_open`). One block is read per
+retrospective. Otherwise it is a draft (`workflow_definitions.draft` with
+`proposal`): a revision of its name's latest version or a first version,
+with `proposed_by`, the agent's reason (`proposal_claim`) and the platform's
+numbers (`proposal_evidence`) in separate columns, audited
+`workflow_proposed`, and the Owners get a `workflow_proposed` notice.
+Nothing activates it at any autonomy level: an Owner does, through the
+existing route.
 
 ### Custom board columns, as views only
 

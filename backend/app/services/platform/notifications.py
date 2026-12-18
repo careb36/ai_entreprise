@@ -93,6 +93,16 @@ KINDS: dict[str, Kind] = {
     # ScrumMaster's proposal, the every-delivery migration) waits for an
     # Owner (issue #700, decisions 6 and 9): the Owners.
     "standards_proposed": Kind(False, "company_standard_set", ()),
+    # The numbers reverted a work workflow version to the one it replaced
+    # (issue #829, ``docs/WORKFLOWS.md`` §3.6): the Owners.
+    "workflow_reverted": Kind(False, "workflow_definition", ()),
+    # The numbers found a work workflow version worse, and nothing the
+    # platform may restore: it stays in force for an Owner to decide.
+    "workflow_flagged": Kind(False, "workflow_definition", ()),
+    # The ScrumMaster proposed a work workflow version at a retrospective;
+    # the draft waits for an Owner, the only one who activates it (issue
+    # #829, ``docs/WORKFLOWS.md`` §3.6): the Owners.
+    "workflow_proposed": Kind(False, "workflow_definition", ()),
     # The audit chain's anchors stopped covering it: an anchor no longer
     # matches, or rows stayed uncovered past the cadence (issue #830,
     # ``services/integrations/anchor_monitor.py``): the Owners.

@@ -1,7 +1,8 @@
 # Workflows per board column: a design
 
 > **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
-> built, 2026-12-16; slices 4 and 5 built, 2026-12-17 (issue #829).** The owner's decisions are in
+> built, 2026-12-16; slices 4 and 5 built, 2026-12-17; slice 6 built,
+> 2026-12-18 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
 > validator, the terminal guard as a function and a read-only projection
@@ -23,10 +24,15 @@
 > ([§7.6](#76-what-the-second-part-of-slice-5-built)); `notify` steps through
 > the webhook outbox, rework counted per source, and the history checker's
 > rule that a task with several reviews closes only after every one
-> approved ([§7.7](#77-what-the-third-part-of-slice-5-built)).
+> approved ([§7.7](#77-what-the-third-part-of-slice-5-built)); each work
+> version measured by the board's numbers over its pinned tasks, and
+> reverted by the platform to the version an Owner had activated before it
+> when clearly worse ([§7.8](#78-what-the-first-part-of-slice-6-built));
+> the ScrumMaster's proposed versions, drafts with their proposer that only
+> an Owner activates ([§7.9](#79-what-the-second-part-of-slice-6-built)).
 > With nothing bound or active the worker runs the built-in, which is
 > today's loop, byte for byte, and with no column the board is today's.
-> Remaining: slices 6 to 9.
+> Remaining: slices 7 to 9.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -221,7 +227,9 @@ by the board's numbers, never by a model:
 - **Proposals.** At a retrospective the ScrumMaster may propose a change in
   a fixed format. It becomes a draft in the inbox. Only an Owner activates
   it, at every autonomy level. A draft with the same sha256 as a reverted or
-  rejected version is dropped.
+  rejected version is dropped. The sha256 compared is the backend's digest
+  of the definition without its name and version (§7.9), since the backend
+  sets the version and a new name changes no step.
 
 The sprint workflow is measured on its integration outcomes. Its first
 version is the built-in default.
@@ -386,7 +394,9 @@ binds them and the worker is untouched.
   `graph_sha256`, who drafted, activated and ended it, and `supersedes_id`.
   `(company_id, name, version)` is unique, and a partial unique index keeps
   one active version of a name per company. The proposer and the
-  measurement of §3.6 come with slice 6; `reverted` with it.
+  measurement of §3.6 come with slice 6; `reverted` with it (the
+  measurement and `reverted` are built, §7.8; the proposer comes with the
+  proposals).
 - **The rules** (`services/loop/workflow_definitions.py`): the backend sets
   `version` and computes the sha256 over the definition as the validator
   keeps it (`run_tests` added back while delivery tests run), never reading
@@ -822,6 +832,140 @@ workflows), notify steps of sprint workflows (slice 8), notify steps side
 by side with reviews in parallel branches (slice 7), and a delivery record
 read back on the task page (the outbox row is the company webhook's, shown
 on its settings).
+
+### 7.8 What the first part of slice 6 built
+
+Issue #829. Each work version is measured by the board's numbers and
+reverted when clearly worse (§3.6). The ScrumMaster's proposals are the next
+pull request. Nothing changes how a task runs: a revert changes which
+version is active, which the engine already reads at each claim.
+
+- **The columns** (`models/workflow.py`, migration
+  `0078_workflow_measurement`): `workflow_definitions` gains `replaced_id`,
+  `baseline`, `measurement`, `result` and `measured_at`; `status` may be
+  `reverted`. Nullable only: a version activated before is never measured.
+- **The baseline** (`services/loop/workflow_measure.baseline_for`, at
+  `workflow_definitions.activate`). The last two completed sprints, fixed by
+  id, and their numbers over the tasks the version would have run (its
+  kind's, or every kind but QA's test-writing one), with the active
+  version the activation retired (`replaced_id`). Activating a version
+  again, by hand, measures it again.
+- **The measurement** (`workflow_measure.measure`). The tasks pinned to the
+  version (`task_workflow_runs`) in the first two completed sprints after
+  activation: rework requests per task, the blocked share (a task waiting
+  for a person to accept a high-risk delivery is not a failure, as for
+  procedures) and the first-attempt share (done with no rework request and
+  no person's send-back, as the routing record counts it). All read from
+  the task record the platform keeps; no agent's report is read. While the
+  window is open the numbers so far are stored, with no result.
+- **The verdict** (`workflow_measure.judge`, pure). §3.6's rule:
+  `reverted` when rework per task rises by more than 0.25, the blocked share
+  by more than 0.10 or the first-attempt share falls by more than 0.10
+  (limits compared at the numbers' own precision, so a share exactly at the
+  tolerance is within it); else `kept`. `unmeasured` when either side has
+  fewer than **10** tasks: at ten, one task moves a share by exactly the
+  tolerance and never past it. The rework and blocked tolerances and the
+  windows are read from `learning/procedures`, so a procedure and a version
+  are judged alike; the first-attempt tolerance lives in `workflow_measure`.
+- **The revert** (`services/loop/workflow_revert.py`, at each close, from
+  `worker/procedures_round` before the procedures). A clearly worse version
+  becomes `reverted` and the version it replaced is active again
+  (`workflow_definitions.revert`, conditional updates in one transaction,
+  audited `workflow_reverted` by `platform:workflows`), only when that
+  version is the retired one this activation retired, an Owner had
+  activated it, its digest holds, the validator and the engine accept it,
+  it fits the name's bindings and no other unbound version holds its kind.
+  A version that replaced the built-in is retired and the built-in applies
+  again, unless a binding names it. Otherwise it stays in force as
+  `flagged`, with the reason named. The restored version is `restored` and
+  not measured again. Tasks pinned to the reverted version keep it until
+  they settle (§9 decision 6). `kept`, `unmeasured` and `flagged` are
+  audited `workflow_measured`.
+- **Who is told.** The Owners get a `workflow_reverted` or
+  `workflow_flagged` personal notice, and the team a ScrumMaster message
+  with the numbers. Company → Workflows shows each version's baseline beside
+  its pinned tasks' numbers, the result and its reasons, and the `reverted`
+  status; an Owner may activate a reverted version again.
+
+Decisions made while building it: the baseline is the tasks the version
+would have run, not the whole board, since a version for one kind compared
+with every kind's numbers would be judged on another population (§8;
+ISO/IEC 25010 measurement validity). The minimum sample of ten tasks a side
+keeps one unlucky task from reverting an Owner's version, as the procedures'
+tolerances intend (Google SRE, alerting on sustained symptoms rather than a
+single event). A revert that cannot restore a version the backend vouches
+for flags instead of switching, and never falls back to something no Owner
+activated (OWASP ASVS 4.0.3 V1.4, fail closed; ISO/IEC 27001:2022 A.8.32,
+change management). An Owner may activate a reverted version again: the
+numbers decide by default, a recorded human decision may overrule them
+(NIST SP 800-53 CM-3).
+
+Not in this part: the ScrumMaster's proposals (a draft in a fixed format at
+the retrospective, the proposer recorded, a draft whose sha256 matches a
+reverted or rejected version dropped; only an Owner activates) and the
+retrospective request showing the versions' numbers (both built in §7.9), a
+line in the Manager brief, and the sprint workflow's measurement on its integration outcomes
+(slice 8). The open question of §10 stays open: a procedure measured in a
+sprint where a workflow version also changed is still measured as before.
+
+### 7.9 What the second part of slice 6 built
+
+Issue #829. The ScrumMaster's proposals (§3.6). Nothing changes how a task
+runs, and nothing the ScrumMaster writes is put in force by the platform.
+
+- **The columns** (`models/workflow.py`, migration
+  `0079_workflow_proposals`): `workflow_definitions` gains `proposed_by`,
+  `proposal_claim` (the agent's reason, a claim) and `proposal_evidence` (the
+  sprint, the version revised, the digest and the retrospective's numbers the
+  platform computed, an observation). A claim and an observation never share
+  a column. Nullable only: every earlier draft reads as a person's.
+- **The request** (`services/loop/workflow_proposals.request_section`). The
+  procedures round's one question to the ScrumMaster, after a sprint with
+  rework or blocked tasks (`worker/procedures_round`), adds the work versions
+  in force with their graphs and measured numbers (§7.8), or the built-in
+  when none is, the last versions reverted or rejected, how many proposals
+  wait, and the format: a `WORKFLOW` line, the definition as one JSON object,
+  `WHY:` and `END`.
+- **The checks** (`workflow_proposals.propose`, after the company standards
+  round). One block per retrospective. A block is dropped, with its reason
+  named, audited `workflow_proposal_dropped` and told to the team, when it is
+  not one JSON object (`not_json`), the row cannot hold it or its name is a
+  built-in's (slice 2's reasons), it is not a work workflow
+  (`lifecycle_later`, slice 8), the validator refuses it
+  (`workflow_invalid`), the engine cannot run it (`engine_unsupported`), its
+  steps are those of a version the company already has (`already_decided`:
+  reverted or rejected, or a draft that waits, the version in force, or a
+  retired version an Owner may activate again), or three proposals already
+  wait for an Owner (`too_many_open`). Unlike a person's draft, an agent's
+  draft that no Owner could activate is not stored.
+- **The draft** (`workflow_definitions.draft` with `proposal`). A revision of
+  its name's latest version, or a first version, created by and proposed by
+  `agent:ScrumMaster`, with the backend's version and sha256 as for any
+  draft; audited `workflow_proposed` under the agent's name. The Owners get a
+  `workflow_proposed` notice in their inbox, linking to Company → Workflows,
+  which shows the proposer, the reason labelled as the agent's claim and,
+  apart from it, the sprint and its numbers.
+- **Activation.** Unchanged: a signed-in Owner's, with every check of §7.2,
+  §7.3 and §7.5, at every autonomy level; `change_workflow` stays in
+  `ALWAYS_ESCALATE`, and the procedures' autonomy-level adoption does not
+  apply. An activated proposal is measured and may revert like any version.
+
+Decisions made while building it: the digest that drops a repeated proposal
+excludes the name and the version, since the backend sets the version and a
+rename changes no step (POSITIONING.md: deterministic comparison, computed by
+the backend; NIST SP 800-53 CM-3, a decided change is not reopened by a
+rename). An agent's draft must pass the validator and the engine before it is
+stored, so the Owner's inbox holds only versions an Owner could activate
+(OWASP ASVS 4.0.3 V1.4, fail closed on untrusted input; the agent's answer
+is untrusted input). Three open proposals per company and one per
+retrospective bound what the agent can put in front of the Owner (OWASP API
+Security Top 10 2023, API4, unrestricted resource consumption). Only a work
+workflow is proposable, the one lifecycle the engine runs and the numbers
+measure (ISO/IEC 25010 measurement validity).
+
+Not in this part: a line in the Manager brief, a Manager agent inbox item
+(the agent may not act on `change_workflow`, so the Owners' notice is the
+inbox), and proposals for after-done and sprint workflows (slice 8).
 
 ## 8. Risks, and what is not taken from Flow
 

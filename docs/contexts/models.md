@@ -36,12 +36,27 @@ rows.
   window's preset) or peak. A call without a time is charged the peak rate,
   so a report never under-states. `off_peak_turns` counts the ones charged
   half.
+- Prompt cache: a turn's cache hit/miss split is the provider's reported
+  figure (DeepSeek's `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens`,
+  OpenAI's `prompt_tokens_details.cached_tokens`), kept only when the two are
+  counts that add up to `prompt_tokens`; otherwise the split is dropped and
+  `cache_split_dropped` says why. Only the reported hits are charged the
+  cache-hit price; any other input token is charged the cache-miss price.
 - An empty answer is a named error, never a success; the reasoning is never
   returned as the answer.
+- How the model stopped is read (issue #895). `stop` and `tool_calls` are a
+  complete answer; `length` is passed on and named by the backend's gate. A
+  content filter or refusal is `content_refused`, and an answer with text that
+  stopped any other way (DeepSeek's `insufficient_system_resource`, `aborted`,
+  an undocumented value) is `answer_cut`. Neither is retried on the same or
+  another provider; both report the tokens billed. An empty answer that is not
+  a refusal stays `empty_content`, retriable. Gemini's safety stops are a
+  refusal.
 - The proxy sends a model only when the provider's live list has it; an
   unknown id is refused (`unknown_model`), never replaced.
 - Every call names its thinking mode; no call is left to the provider's
-  default.
+  default. A reasoning effort is sent only when configured, only with
+  thinking on, and only to DeepSeek; the turn records the one the proxy sent.
 - A company connection's key and headers are encrypted at rest and never
   serialized; it has no fallback to the deployment's providers.
 - Suggestions are never applied on their own. The routing record, the
@@ -84,14 +99,26 @@ there too.
   fallback on 429/5xx within the request's time budget.
 - `providers.py`, `upstream.py`, `gemini.py`: one chat completion per
   provider; `UpstreamError` names the failure (`upstream_timeout`,
-  `empty_content`, `empty_content_reasoning_exhausted`).
-- `thinking.py`: DeepSeek's `thinking` field, dropped for other providers;
-  `LLM_THINKING` overrides.
+  `upstream_stalled`, `stream_closed`, `empty_content`,
+  `empty_content_reasoning_exhausted`, `content_refused`, `answer_cut`).
+- `sse.py`: DeepSeek, Qwen and Nebius answer as a stream
+  (`LLM_UPSTREAM_STREAMING`, on by default) so a provider that stopped
+  sending is told from a slow one: no byte, not even a keep-alive comment, for
+  `LLM_STREAM_IDLE_TIMEOUT_SECONDS` (60 s) is `upstream_stalled`, retried on
+  the fallback model while the budget lasts. The stream is read back into the
+  same answer (content, `reasoning_content`, `tool_calls`, `finish_reason`,
+  `usage` with the cache-hit fields), and the stop and empty-answer checks run
+  on it. A stream that ends without `[DONE]` or a stop is `stream_closed`, not
+  retried. Gemini and a company's connection are not streamed. Design source:
+  DeepSeek Harness (MIT), `sse.ts` and its idle watchdog.
+- `thinking.py`: DeepSeek's `thinking` and `reasoning_effort` fields, dropped
+  for other providers; `LLM_THINKING` overrides.
 - `inline_tool_calls.py`: a tool call DeepSeek wrote as text in `content` is
   read back into `tool_calls`, or retried once when the request offered no
   tools.
 - `timeouts.py`, `gunicorn.conf.py`: one budget, `LLM_UPSTREAM_TIMEOUT_SECONDS`,
-  enforced as a deadline on the whole body.
+  enforced as a deadline on the whole body: at the deadline the socket is shut
+  down, so a read blocked on a silent provider returns on time.
 - `connections.py`: a company's own connection, honoured only with
   `LLM_PROXY_INTERNAL_TOKEN`.
 - `usage.py`: `reported` or `estimated`. `quota.py`: per-business-unit token
@@ -115,6 +142,19 @@ Architect, SecOps, the developer roles and Designer, with
 `LLM_THINKING_RESERVE_TOKENS` added to `max_tokens`; off otherwise. A
 structured call that ran out of budget reasoning is retried once with thinking
 off.
+
+Reasoning effort (issue #891): DeepSeek's chat completions take
+`reasoning_effort` (`low`, `high`, `max`; `high` by default). A thinking call
+carries one only when configured: `LLM_REASONING_EFFORT_BY_ROLE` for a role,
+else `LLM_REASONING_EFFORT` (`""` sends none, so requests stay as they were;
+`auto` the role defaults: `max` for PO and Architect, `high` for SecOps, `low`
+for the developer roles and Designer; or one level for every call). The
+reserve follows the effort: half for `low`, double for `max`. The proxy sends
+the field to DeepSeek only and only with thinking on, drops it on the
+structured retry, and reports the effort it sent in the answer
+(`reasoning_effort`); the turn's audit row keeps it in
+`details.reasoning_effort`, an observation, so its cost is read from the turn
+rows. The levels and their guidance follow DeepSeek Harness (MIT).
 
 ### Model routing
 
@@ -152,8 +192,12 @@ backend observed in the answer.
 ### What a run, a task and a sprint cost
 
 `run_cost.py` sums the turn rows into tokens and unrounded cents per run, task
-and sprint. `model_prices.py` reads prices from the catalogue, with
-`PUBLISHED_PRICES` for DeepSeek where models.dev lags. Routes:
+and sprint. `model_prices.py` reads prices from the catalogue (`cost_input`,
+`cost_output`, `cost_cache_read`), with `PUBLISHED_PRICES` for DeepSeek where
+models.dev lags (cache-miss and cache-hit input, output). Each answer carries
+`cache_hit_tokens`, `cache_miss_tokens`, `cache_reported_turns` and
+`cache_hit_ratio` (`null` when no turn reported the split), shown on the cost
+line (issue #890). Routes:
 `GET /v1/agent_runs/{id}/cost`, `/v1/tasks/{id}/cost`,
 `/v1/sprints/{id}/cost` (Viewer).
 

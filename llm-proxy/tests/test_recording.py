@@ -17,6 +17,7 @@ import pytest
 import recording
 import upstream as upstream_module
 from conftest import FakeResponse
+from fault_server import FaultServer, Step, completion
 
 SAMPLE = Path(__file__).resolve().parents[2] / "scripts" / "e2e" / "replay" / "deepseek_sample"
 KEY = "sk-" + "a" * 32
@@ -157,3 +158,28 @@ def test_the_sample_holds_the_cases_real_output_carries():
     assert lines["PO"][0]["upstream"][0]["body"]["choices"][0]["finish_reason"] == "length"
     assert "DSML" in lines["SecOps"][0]["upstream"][0]["body"]["choices"][0]["message"]["content"]
     assert lines["SecOps"][0]["response"]["body"]["inline_tool_calls"]
+
+
+def test_a_streamed_call_is_recorded_as_the_reassembled_answer(proxy, recorder, tmp_path, monkeypatch):
+    """With streaming on (issue #916) ``post_upstream`` takes ``idle_timeout``:
+    the recorder passes it on, and the line holds the answer read back from
+    the stream, over a real socket."""
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(proxy, "LLM_UPSTREAM_STREAMING", True)
+    monkeypatch.setattr(proxy, "LLM_STREAM_IDLE_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(proxy, "LLM_UPSTREAM_TIMEOUT_SECONDS", 10.0)
+    recorder()
+    step = Step("success", text="the answer", reasoning="first think", pieces=4)
+    with FaultServer([step]) as server:
+        monkeypatch.setattr(proxy, "DEEPSEEK_PROXY_URL", server.base_url)
+        resp = proxy.app.test_client().post(
+            "/v1/chat/completions", headers={"X-Agent-Role": "Developer"},
+            json={"model": "deepseek-v4-pro", "messages": [{"role": "user", "content": "go"}]})
+    assert resp.status_code == 200, resp.get_json()
+    assert server.received[0].body["stream"] is True
+    (line,) = _lines(tmp_path / "rec" / "Developer.jsonl")
+    assert line["upstream"][0]["status"] == 200
+    assert line["upstream"][0]["body"] == completion(step, "deepseek-v4-pro")
+    message = line["response"]["body"]["choices"][0]["message"]
+    assert (message["content"], message["reasoning_content"]) == ("the answer", "first think")

@@ -34,6 +34,10 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   `FABRIQUE_SANDBOX_REQUIRED` set, the daemon raises a request to that mode or
   refuses it, never the host.
 - Every command goes through the daemon's command policy (`command_policy.py`).
+- A language server (`lsp_server.py`) runs only when the person's
+  `FABRIQUE_LSP_SERVERS` names an allow-listed one; never from a request, a
+  project file or an agent. It runs on the host (or under bubblewrap with
+  `FABRIQUE_LSP_CONFINE=bwrap`, which `FABRIQUE_SANDBOX_REQUIRED` demands).
 - A delivery never touches the person's checkout when the Git workflow is on:
   it commits on `fabrique/task-<id>` in a worktree. A folder that is not a
   repository is delivered with a snapshot that can be undone.
@@ -54,6 +58,17 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   a local merge.
 - The daemon never opens VCS metadata, a file that may hold secrets or a
   symlink out of the project for the read tools, the map or the graph.
+- A file keeps its own line endings, byte order mark and mode (issue #902).
+  An edit (the edit tool's or a delivery's `edits`) is matched with `\n`
+  endings and no BOM and written back in the file's dominant style, the
+  majority rule `git_resolve` applies to a conflict region
+  (`line_endings.py`). Whole content is written as sent, since the Verifier's
+  `files_written` compares the bytes read back with the sha256 of what the
+  backend sent. A file is written in one step (`atomic_write.py`).
+- The daemon's state (the originals of edited files, snapshots, the delivery
+  journal, the map cache) is private to the person: `0700` folders,
+  tightened when they already exist, and `0600` files created exclusively,
+  never through a planted symlink (`atomic_write.py`).
 - What the daemon says about itself (version, abilities) is a claim, kept under
   `reported_by_daemon`. The backend's liveness comes from heartbeats it
   observed on its own clock. An unknown state is never shown as stopped.
@@ -147,7 +162,13 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   names), `daemon_status.py` and `abilities.py` (status, heartbeat, announced
   abilities), `host_folders.py` (folder picker and `workspace.inspect`).
 - Delivery: `delivery.py`, `file_edits.py` (SEARCH/REPLACE edits, syntax check
-  before writing), `file_diff.py`, `file_hash.py` (`workspace.hash`),
+  before writing), `line_endings.py` (a file's line endings and BOM kept
+  through an edit, ported from DeepSeek Harness's `file-operations`, MIT),
+  `atomic_write.py` (one writer for the person's files and the daemon's
+  state: a sibling opened with `O_EXCL`/`O_NOFOLLOW`, the mode carried,
+  renamed over the target, tried again up to 8 times on a transient Windows
+  `EACCES`/`EBUSY`/`EPERM`; private `0700`/`0600` state; ported from DeepSeek
+  Harness's `atomic-write`, MIT), `file_diff.py`, `file_hash.py` (`workspace.hash`),
   `delivery_snapshot.py` (snapshots and `workspace.undo`; a file already
   back to its bytes from before the delivery is `unchanged`, not a conflict,
   #774), `git_commit.py`
@@ -233,7 +254,16 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   delivery's `delete_folder` entry, taken last, removed only while empty and
   made again by an undo; PROTOCOL.md §5.1.6, issue #832), `repo_map.py`,
   `code_graph.py`, `code_lookup.py` (definition and references lookups on
-  `workspace.related`, PROTOCOL.md §5.7), `project_facts.py` and
+  `workspace.related`, PROTOCOL.md §5.7), `lsp_lookup.py`, `lsp_server.py`
+  and `lsp_wire.py` (the same lookups, and hover, from a language server the
+  person configured in `FABRIQUE_LSP_SERVERS`, off by default, announced as
+  the `lsp` feature: an allow-listed executable already installed, started
+  by the daemon without a shell, with a scrubbed environment, bounded in
+  number, time and message size, shut down when idle, read-only (no edit,
+  code action or command), optionally under bubblewrap; locations outside
+  the project dropped; PROTOCOL.md §5.16, issue #893, threat model
+  [`lsp-code-lookup-threat-model.md`](../design/lsp-code-lookup-threat-model.md);
+  ported from DeepSeek Harness's `packages/lsp`, MIT), `project_facts.py` and
   `manifest_deps.py` (the API surface, the configuration variables and the
   manifests' dependencies, read statically for the same subject's
   `api_surface`, `config_vars` and `dependencies` lookups, each announced

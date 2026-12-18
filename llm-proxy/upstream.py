@@ -7,23 +7,54 @@ timeout is not retried elsewhere: the request's time budget is already spent.
 
 Some failures carry a named ``reason`` the caller can act on, and the
 message starts with it: ``upstream_timeout`` (no complete answer within the
-budget, keep-alive lines included), ``empty_content`` (a 2xx answer with no
+budget, keep-alive lines included; not retried), ``upstream_stalled`` (a
+streamed call's provider sent nothing, not even a keep-alive, for the idle
+timeout; retried on the fallback model while the budget lasts),
+``stream_closed`` (a stream that ended without ``[DONE]`` or a stop; not
+retried, ``sse.py``), ``empty_content`` (a 2xx answer with no
 text and no tool call) and ``empty_content_reasoning_exhausted`` (the same,
 cut at ``finish_reason: length`` after the model's reasoning, DeepSeek's
 ``reasoning_content``, used the whole ``max_tokens``). Reasoning text is
 never passed off as the answer.
+
+How the model stopped is read too (:func:`check_stop`). ``stop`` and
+``tool_calls`` are a complete answer; ``length`` is passed on for the backend
+to name (``services/loop/answers.py``). A content filter or refusal is
+``content_refused`` and an answer stopped for any other reason, DeepSeek's
+``insufficient_system_resource`` and ``aborted`` or a value no provider
+documents, is ``answer_cut``. Neither is retried here or on another provider:
+the provider has billed the tokens, which the error reports, and a refusal is
+an answer about the prompt that another provider should not be asked to
+overrule. Design source: DeepSeek Harness (MIT),
+``packages/llm/llm-deepseek/src/translate.ts``: a refusal is
+``CONTENT_REFUSED``, not retried, its usage reported first.
 """
 
 import json
+import socket
+import threading
 import time
 
 import requests
+import sse
+import urllib3
 from timeouts import CONNECT_TIMEOUT_SECONDS
 from usage import openai_reported_count
 
 UPSTREAM_TIMEOUT = "upstream_timeout"
+UPSTREAM_STALLED = "upstream_stalled"
 EMPTY_CONTENT = "empty_content"
 EMPTY_CONTENT_REASONING_EXHAUSTED = "empty_content_reasoning_exhausted"
+CONTENT_REFUSED = "content_refused"
+ANSWER_CUT = "answer_cut"
+
+# How a complete answer stops (OpenAI's deprecated ``function_call`` included).
+COMPLETE_STOPS = frozenset({"stop", "tool_calls", "function_call"})
+# Cut at the request's ``max_tokens``: passed on, named by the backend's gate.
+LENGTH_STOP = "length"
+# The provider withheld the answer: OpenAI, DeepSeek and Nebius spell it
+# ``content_filter``; ``gemini.py`` maps Gemini's safety reasons to it.
+REFUSAL_STOPS = frozenset({"content_filter", "refusal"})
 
 
 class UpstreamError(Exception):
@@ -158,24 +189,103 @@ def _timed_out(provider: str, model: str, timeout: float) -> UpstreamError:
     )
 
 
+def _stalled(provider: str, model: str, idle: float) -> UpstreamError:
+    return UpstreamError(
+        provider,
+        model,
+        None,
+        f"{UPSTREAM_STALLED}: the provider sent nothing for {idle:g}s",
+        retriable=True,
+        reason=UPSTREAM_STALLED,
+    )
+
+
+def _socket_of(resp):
+    """The response's socket, or ``None`` (a test's fake, another transport)."""
+    try:
+        return resp.raw._fp.fp.raw._sock
+    except AttributeError:
+        return None
+
+
+class _Deadline:
+    """Shuts the response's socket down at the deadline.
+
+    A read blocked on a provider that sends nothing, or one byte at a time,
+    returns then: the socket's own read timeout restarts at every byte, so on
+    its own it lets a call run past its budget (issue #916: a body that
+    stalled after its first bytes ran to twice the budget, past gunicorn's
+    worker timeout). ``fired`` says the deadline, not the provider, ended it.
+    """
+
+    def __init__(self, resp, deadline: float):
+        self.fired = False
+        self._timer = None
+        sock = _socket_of(resp)
+        if sock is not None:
+            self._timer = threading.Timer(max(0.0, deadline - time.monotonic()), self._fire, (sock,))
+            self._timer.daemon = True
+            self._timer.start()
+
+    def _fire(self, sock) -> None:
+        self.fired = True
+        try:
+            socket.socket.shutdown(sock, socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def cancel(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+
+
+def _chunks(resp, deadline: float):
+    """The body chunk by chunk as it arrives (keep-alive lines included), until *deadline*."""
+    # ``None``: each chunk as it arrives, so the deadline is checked between them.
+    for chunk in resp.iter_content(chunk_size=None):
+        if chunk:
+            yield chunk
+        if time.monotonic() >= deadline:
+            raise _Overdue()
+
+
 def _read_within(resp, deadline: float) -> str:
     """The response body as text, read chunk by chunk until *deadline*."""
-    chunks: list[bytes] = []
-    try:
-        # ``None``: each chunk as it arrives (a keep-alive line included), so
-        # the deadline is checked between them.
-        for chunk in resp.iter_content(chunk_size=None):
-            if chunk:
-                chunks.append(chunk)
-            if time.monotonic() >= deadline:
-                raise _Overdue()
-    finally:
-        resp.close()
-    return b"".join(chunks).decode("utf-8", errors="replace")
+    return b"".join(_chunks(resp, deadline)).decode("utf-8", errors="replace")
+
+
+def _read_stream(resp, deadline: float) -> dict:
+    """An event-stream body read back into the answer (``sse.py``)."""
+    decoder, assembler = sse.EventDecoder(), sse.Assembler()
+    for chunk in _chunks(resp, deadline):
+        for data in decoder.feed(chunk):
+            assembler.add_data(data)
+            if assembler.done:
+                return assembler.answer()
+    return assembler.answer()
+
+
+def _is_event_stream(resp) -> bool:
+    headers = getattr(resp, "headers", None) or {}
+    return "text/event-stream" in str(headers.get("Content-Type") or "").lower()
+
+
+def _read_timeout(error: requests.RequestException) -> bool:
+    """Whether *error* is the socket's read timeout (before or during the body)."""
+    if isinstance(error, requests.ReadTimeout):
+        return True
+    return any(isinstance(arg, urllib3.exceptions.ReadTimeoutError) for arg in error.args)
 
 
 def post_upstream(
-    provider: str, model: str, url: str, headers: dict, payload: dict, timeout: float
+    provider: str,
+    model: str,
+    url: str,
+    headers: dict,
+    payload: dict,
+    timeout: float,
+    *,
+    idle_timeout: float | None = None,
 ) -> tuple[int, dict]:
     """POST to a provider; any non-2xx or unreadable body becomes an ``UpstreamError``.
 
@@ -183,31 +293,64 @@ def post_upstream(
     it arrives and the call stops at the deadline even while the provider
     keeps the connection alive with empty lines (DeepSeek does,
     https://api-docs.deepseek.com/quick_start/rate_limit), where a plain read
-    timeout would never fire.
+    timeout would never fire, and even while a read is blocked (:class:`_Deadline`).
+
+    *idle_timeout* is set for a streamed request (``stream: true``): the
+    socket's read timeout is then the longest wait for the next byte, and a
+    provider that sends nothing for that long, not even a keep-alive comment,
+    is ``upstream_stalled``, retriable while the budget lasts. The event
+    stream is read back into the non-streamed answer (``sse.py``). Unset, a
+    call waits for its body up to the deadline, as a provider that does not
+    stream sends nothing until the answer is complete.
     """
     deadline = time.monotonic() + timeout
+    read_timeout = min(idle_timeout, timeout) if idle_timeout else timeout
+    guard = None
     try:
         resp = requests.post(
             url,
             headers=headers,
             json=payload,
-            timeout=(min(CONNECT_TIMEOUT_SECONDS, timeout), timeout),
+            timeout=(min(CONNECT_TIMEOUT_SECONDS, timeout), read_timeout),
             stream=True,
         )
-        text = _read_within(resp, deadline)
+        guard = _Deadline(resp, deadline)
+        try:
+            if 200 <= resp.status_code < 300 and _is_event_stream(resp):
+                return resp.status_code, _read_stream(resp, deadline)
+            text = _read_within(resp, deadline)
+        finally:
+            resp.close()
+        if guard.fired:
+            raise _Overdue()
     except _Overdue:
         raise _timed_out(provider, model, timeout) from None
-    except requests.Timeout:
-        raise _timed_out(provider, model, timeout) from None
+    except sse.StreamError as exc:
+        if guard is not None and guard.fired:
+            raise _timed_out(provider, model, timeout) from None
+        raise _stream_failure(provider, model, resp.status_code, exc) from None
     except requests.RequestException as exc:
-        if time.monotonic() >= deadline:
+        if (guard is not None and guard.fired) or time.monotonic() >= deadline:
+            raise _timed_out(provider, model, timeout) from None
+        if idle_timeout and _read_timeout(exc):
+            raise _stalled(provider, model, read_timeout) from None
+        if isinstance(exc, requests.Timeout):
             raise _timed_out(provider, model, timeout) from None
         raise UpstreamError(provider, model, None, f"request failed: {exc}") from None
+    finally:
+        if guard is not None:
+            guard.cancel()
     if not 200 <= resp.status_code < 300:
         message = upstream_message(resp.status_code, text)
         # A provider without credit may still be answered by another one.
         retriable = True if credit_refusal(resp.status_code, message) else None
         raise UpstreamError(provider, model, resp.status_code, message, retriable=retriable)
+    if idle_timeout and sse.looks_like_stream(text):
+        # An event stream sent without its content type.
+        try:
+            return resp.status_code, sse.read_text(text)
+        except sse.StreamError as exc:
+            raise _stream_failure(provider, model, resp.status_code, exc) from None
     try:
         body = json.loads(text)
     except ValueError:
@@ -223,18 +366,70 @@ def post_upstream(
             retriable=False,
         )
     if body.get("error"):
-        message = upstream_message(resp.status_code, text)
-        retriable = credit_refusal(resp.status_code, message)
-        raise UpstreamError(
-            provider, model, resp.status_code, message, retriable=retriable
-        )
+        raise _in_band_error(provider, model, resp.status_code, body)
     return resp.status_code, body
+
+
+def _in_band_error(provider: str, model: str, status: int, body: dict) -> UpstreamError:
+    """A 2xx answer (or stream event) that carries an ``error``."""
+    message = upstream_message(status, json.dumps(body))
+    return UpstreamError(provider, model, status, message, retriable=credit_refusal(status, message))
+
+
+def _stream_failure(provider: str, model: str, status: int, exc: "sse.StreamError") -> UpstreamError:
+    if exc.error_body is not None:
+        return _in_band_error(provider, model, status, exc.error_body)
+    error = UpstreamError(provider, model, status, exc.message, retriable=exc.retriable, reason=exc.reason)
+    error.tokens = exc.tokens
+    return error
+
+
+def check_stop(
+    provider: str,
+    model: str,
+    status: int,
+    finish: str | None,
+    *,
+    answered: bool,
+    refusal: str | None,
+    tokens: int,
+) -> None:
+    """Refuse an answer the model did not finish, naming how it stopped.
+
+    A refusal (*finish* in ``REFUSAL_STOPS``, or the message's ``refusal``
+    text) is ``content_refused``, with or without text. An *answered* call
+    that stopped any way other than ``COMPLETE_STOPS`` or ``length`` is
+    ``answer_cut``. Both carry *tokens*, the provider's reported count, and
+    are not retriable. A missing *finish* on an answered call is let through:
+    no provider documents one, and there is nothing to name. An empty answer
+    that is not a refusal is left to the empty checks.
+    """
+    if finish in REFUSAL_STOPS or refusal:
+        detail = f"finish_reason={finish or 'none'}; the provider withheld the answer"
+        if refusal:
+            detail += f": {refusal[:300]}"
+        _raise_stop(provider, model, status, CONTENT_REFUSED, detail, tokens)
+    if answered and finish and finish not in COMPLETE_STOPS and finish != LENGTH_STOP:
+        detail = (
+            f"finish_reason={finish}; the model stopped before finishing, "
+            "so the answer is incomplete"
+        )
+        _raise_stop(provider, model, status, ANSWER_CUT, detail, tokens)
+
+
+def _raise_stop(provider, model, status, reason: str, detail: str, tokens: int) -> None:
+    error = UpstreamError(
+        provider, model, status, f"{reason}: {detail}", retriable=False, reason=reason
+    )
+    error.tokens = tokens
+    raise error
 
 
 def check_openai_answer(provider: str, model: str, status: int, result: dict) -> None:
     """Refuse an OpenAI-shaped 2xx body that carries no usable answer.
 
-    No choices is an error no other provider would fix. A tool call with no
+    No choices is an error no other provider would fix. How the model
+    stopped is checked first (:func:`check_stop`). A tool call with no
     text is a real answer. An answer with neither text nor a tool call is
     never a success, whatever the status: it is
     ``empty_content_reasoning_exhausted`` when it stopped at the length limit
@@ -253,7 +448,18 @@ def check_openai_answer(provider: str, model: str, status: int, result: dict) ->
     message = choice.get("message")
     message = message if isinstance(message, dict) else {}
     text = message.get("content")
-    if (isinstance(text, str) and text.strip()) or message.get("tool_calls"):
+    answered = bool((isinstance(text, str) and text.strip()) or message.get("tool_calls"))
+    refusal = message.get("refusal")
+    check_stop(
+        provider,
+        model,
+        status,
+        choice.get("finish_reason"),
+        answered=answered,
+        refusal=refusal.strip() if isinstance(refusal, str) else None,
+        tokens=openai_reported_count(result) or 0,
+    )
+    if answered:
         return
     finish = choice.get("finish_reason") or "none"
     reasoning = message.get("reasoning_content")

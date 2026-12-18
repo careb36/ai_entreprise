@@ -45,7 +45,7 @@ import daemon_status
 import delivery_journal
 from daemon_status import DAEMON_VERSION, host_info  # noqa: F401 - re-exported for callers of daemon.py
 from delivery import deliver as _deliver
-import file_diff
+import atomic_write, file_diff  # noqa: E401 - one line: this file may only shrink.
 import file_edits
 import file_hash
 import git_audit_tag, git_commit  # noqa: E401 - one line: this file may only shrink.
@@ -54,6 +54,7 @@ import git_resolve
 import git_base, git_sync, git_workspace  # noqa: E401 - one line: this file may only shrink.
 from git_workspace import git_info, remote_web_url  # noqa: F401 - re-exported for callers of daemon.py
 import host_folders
+import lsp_server
 from host_folders import WorkspaceError, browse, filesystem_roots, inspect_project, project_snapshot  # noqa: F401 - re-exported
 import nats_connect
 import nats_scope
@@ -157,8 +158,7 @@ def write_files(workspace_path: str, files: list) -> Dict[str, Any]:
             continue
         os.makedirs(target_path.parent, exist_ok=True)
         before = file_diff.read_previous(target_path)
-        with open(target_path, "w", encoding="utf-8", newline="") as f:
-            f.write(content)
+        atomic_write.replace(target_path, content.encode("utf-8"))  # Its mode kept; retried on Windows.
         on_disk = target_path.read_bytes()
         results.append({
             "path": requested,
@@ -436,6 +436,7 @@ async def main():
     heartbeat = asyncio.create_task(daemon_status.heartbeat_loop(nc))
 
     logger.info("Daemon ready on %s (%s), home %s, protocol %d.", host["hostname"], host["platform"], host["home"], daemon_status.PROTOCOL_VERSION)
+    lsp_server.report_at_start()  # Off unless FABRIQUE_LSP_SERVERS names one (§5.16).
     try:
         while True:
             await asyncio.sleep(3600)

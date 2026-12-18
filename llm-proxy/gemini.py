@@ -13,11 +13,35 @@ backend's tool loop (``services/mcp_tools.py``) reads every provider alike.
 import json
 from collections.abc import Callable
 
-from upstream import UpstreamError
+from upstream import CONTENT_REFUSED, UpstreamError, check_stop
 from usage import reported_count, with_usage
 
-# Gemini's finishReason, as the OpenAI-compatible providers spell it.
+# Gemini's finishReason, as the OpenAI-compatible providers spell it. The
+# reasons Google documents as a flag on the content
+# (https://ai.google.dev/api/generate-content#FinishReason) are a refusal,
+# ``content_filter``; any other one (``OTHER``, ``MALFORMED_FUNCTION_CALL``,
+# one added later) keeps its own name, lower-cased, and ``upstream.check_stop``
+# names the answer cut. A missing one stays missing.
 FINISH_REASONS = {"MAX_TOKENS": "length", "STOP": "stop"}
+REFUSAL_REASONS = frozenset({
+    "SAFETY", "RECITATION", "LANGUAGE", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII",
+    "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT", "IMAGE_RECITATION", "ESCALATION",
+    "PUP_LIMITED_DISABLED",
+})
+
+
+def finish_reason(raw) -> str | None:
+    """Gemini's ``finishReason`` in the OpenAI spelling, or ``None`` when it gave none."""
+    name = str(raw or "").strip().upper()
+    if not name:
+        return None
+    if name in REFUSAL_REASONS:
+        return "content_filter"
+    return FINISH_REASONS.get(name, name.lower())
+
+
+def _reported_tokens(res: dict) -> int:
+    return reported_count((res.get("usageMetadata") or {}).get("totalTokenCount")) or 0
 
 # Gemini (2.5 and later, with thinking) puts a ``thoughtSignature`` on the
 # part that carries a functionCall, and refuses a later request whose history
@@ -155,16 +179,26 @@ def call_gemini(
     status, res = post(
         "gemini", model, f"{base_url}/models/{model}:generateContent", {"x-goog-api-key": api_key}, payload, timeout
     )
+    blocked = (res.get("promptFeedback") or {}).get("blockReason")
+    if blocked:
+        # The prompt itself was refused: a refusal, never retried elsewhere.
+        refused = UpstreamError("gemini", model, status, f"{CONTENT_REFUSED}: promptFeedback.blockReason={blocked}",
+                                retriable=False, reason=CONTENT_REFUSED)
+        refused.tokens = _reported_tokens(res)
+        raise refused
+    candidates = res.get("candidates")
+    first = candidates[0] if isinstance(candidates, list) and candidates and isinstance(candidates[0], dict) else {}
+    finish = finish_reason(first.get("finishReason"))
     try:
-        candidate = res["candidates"][0]
-        parts = candidate["content"]["parts"]
+        parts = first["content"]["parts"]
         message = _message_from(parts)
-        if message["content"] is None and not message.get("tool_calls"):
-            raise KeyError("text")
     except (KeyError, IndexError, TypeError):
-        reason = (res.get("promptFeedback") or {}).get("blockReason") or "no candidates"
-        raise UpstreamError("gemini", model, status, f"response had no text ({reason})", retriable=False)
-    finish = FINISH_REASONS.get(str(candidate.get("finishReason") or "").upper(), "other")
+        message = {"role": "assistant", "content": None}
+    answered = message["content"] is not None or bool(message.get("tool_calls"))
+    check_stop("gemini", model, status, finish, answered=answered, refusal=None, tokens=_reported_tokens(res))
+    if not answered:
+        raise UpstreamError("gemini", model, status, f"response had no text ({finish or 'no candidates'})",
+                            retriable=False)
     if message.get("tool_calls"):
         finish = "tool_calls"
     result = {"choices": [{"message": message, "finish_reason": finish}], "model": model}

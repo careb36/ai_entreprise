@@ -94,17 +94,22 @@ def call(conn: dict, model: str, data: dict, post, timeout: float) -> tuple[dict
     # DeepSeek's ``thinking`` field goes only to DeepSeek's own API, explicit.
     host = (urlparse(conn["base_url"]).hostname or "").lower()
     flavour = "deepseek" if host == "deepseek.com" or host.endswith(".deepseek.com") else "connection"
+    payload = {**thinking.prepare(flavour, data), "model": model}
     try:
         status, result = post(
             conn["name"], model, f"{conn['base_url']}/chat/completions",
-            request_headers(conn), {**thinking.prepare(flavour, data), "model": model}, timeout,
+            request_headers(conn), payload, timeout,
         )
     except UpstreamError as exc:
+        # The reason and the billed tokens travel on: dropping them turned a
+        # named ``upstream_timeout`` into an anonymous failure (issue #916).
         clean = UpstreamError(
             exc.provider, exc.model, exc.status, redact(conn, str(exc.message)),
-            retriable=exc.retriable,
+            retriable=exc.retriable, reason=exc.reason,
         )
+        clean.tokens = exc.tokens
         raise clean from None
     # No choices, or an empty answer, is a named error here as on every route.
     check_openai_answer(conn["name"], model, status, result)
+    thinking.annotate(result, payload)
     return with_usage(result, openai_reported_count(result), data.get("messages", []), openai_text(result))

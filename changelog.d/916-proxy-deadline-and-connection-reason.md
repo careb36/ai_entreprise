@@ -1,0 +1,2 @@
+Fixed
+* **The LLM proxy's deadline holds while a read is blocked, and a company connection's failure keeps its name (issue #916).** `llm-proxy/upstream.py` shuts the provider's socket down at the call's deadline: the socket's read timeout restarts at every byte, so a body that stalled after its first bytes ran to twice the budget, past gunicorn's worker timeout. `llm-proxy/connections.py` keeps the `reason` and billed tokens of a failure it redacts; before, a connection's `upstream_timeout` reached the backend unnamed. Both found by the fault server.

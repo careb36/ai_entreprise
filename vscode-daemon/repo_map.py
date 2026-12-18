@@ -29,7 +29,7 @@ Cache: the map is kept under ``FABRIQUE_MAP_STATE`` (default
 ``~/.fabrique-daemon/maps``) per project folder, keyed by the set of the
 files' sha256 and the budget: the same files give the same map without
 parsing them again, and a changed file is parsed again alone (each file's
-parse is cached by its sha256).
+parse is cached by its sha256), a ``0600`` file in a ``0700`` folder.
 
 Secrets: a signature can carry a literal (``def connect(password="…")``,
 ``apiKey = "sk-…"``). A string literal bound to a name that says it is a
@@ -59,6 +59,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import atomic_write
 import workspace_read
 
 MAP_VERSION = 4  # 2: signatures redacted; 3: AST defaults, JS literals; 4: fail closed on literals
@@ -488,10 +489,7 @@ def _save_cache(path: Path, data: Dict[str, Any]) -> None:
         data["parses"] = dict(list(parses.items())[-PARSE_CACHE_LIMIT:])
     data["maps"] = dict(list((data.get("maps") or {}).items())[-8:])
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data), encoding="utf-8")
-        os.replace(tmp, path)
+        atomic_write.write_private(path, json.dumps(data).encode("utf-8"))  # 0600 in 0700.
     except OSError:
         pass  # The cache saves work; without it the map is computed again.
 

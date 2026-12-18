@@ -287,11 +287,16 @@ async def _claim(
 # A provider that did not answer in time, a proxy that dropped the call (a
 # restart), a rate limit or a 5xx: the next attempt may well answer. Each was
 # blocking the task for a person (sprint 3, tasks 12 and 15, issue #766).
+# So is an answer DeepSeek cut for lack of capacity (the proxy's
+# ``answer_cut``, https://api-docs.deepseek.com/api/create-chat-completion).
+# A refusal (``content_refused``) or an answer cut for any other reason is
+# not: it blocks the task with its named reason.
 TRANSIENT_LLM_MARKERS = (
     "upstream_timeout",
     "proxy_connection_lost",
     "llm-proxy unreachable",
     "empty_content",
+    "finish_reason=insufficient_system_resource",
     " 429 ",
     " 500 ",
     " 502 ",
