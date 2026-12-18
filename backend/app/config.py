@@ -1,9 +1,8 @@
 """
 Application settings for Fabrique Enterprise Backend.
 
-All values can be overridden by environment variables or a local ``.env`` file.
-pydantic-settings automatically reads env vars that match the field names
-(case-sensitive by default, see the inner ``Config`` class).
+Every value can be overridden by an environment variable of the field's name
+(case-sensitive, the inner ``Config`` class) or a local ``.env`` file.
 
 Usage::
 
@@ -50,17 +49,18 @@ class Settings(BaseSettings):
     OPENPROJECT_TOKEN_DEV: str | None = None
 
     # ---------------------------------------------------------------------------
-    # LLM Proxy — internal gateway that routes requests to DeepSeek (the
-    # default team) and to Gemini / Qwen / Nebius when their keys are set
+    # LLM Proxy — routes to DeepSeek (the default team), Gemini, Qwen, Nebius
     # ---------------------------------------------------------------------------
     LLM_PROXY_URL: str = "http://localhost:5100"
     # One chat request's budget at the proxy (llm-proxy/timeouts.py reads the
     # same variable); the backend waits it plus a margin (llm_proxy_client.py).
     LLM_UPSTREAM_TIMEOUT_SECONDS: float = 300.0
-    # Thinking: auto (each role's policy), on or off for every call; the tokens
-    # a thinking call's cap gets for its reasoning (services/models/thinking.py).
+    # Thinking (auto, on, off), its reserve, and the reasoning effort ("", auto,
+    # low, high, max; JSON per role) (services/models/thinking.py).
     LLM_THINKING: str = "auto"
     LLM_THINKING_RESERVE_TOKENS: int = 16384
+    LLM_REASONING_EFFORT: str = ""
+    LLM_REASONING_EFFORT_BY_ROLE: str = ""
     # How long the task worker waits for the workspace daemon to confirm file writes.
     WORKSPACE_WRITE_TIMEOUT_SECONDS: float = 30.0
     # Run the Alembic migrations to head at startup (a local database); the
