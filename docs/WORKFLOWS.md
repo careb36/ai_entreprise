@@ -1,8 +1,8 @@
 # Workflows per board column: a design
 
 > **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
-> built, 2026-12-16; slices 4 and 5 built, 2026-12-17; slice 6 built,
-> 2026-12-18 (issue #829).** The owner's decisions are in
+> built, 2026-12-16; slices 4 and 5 built, 2026-12-17; slices 6 and 7
+> built, 2026-12-18 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
 > validator, the terminal guard as a function and a read-only projection
@@ -29,10 +29,12 @@
 > reverted by the platform to the version an Owner had activated before it
 > when clearly worse ([§7.8](#78-what-the-first-part-of-slice-6-built));
 > the ScrumMaster's proposed versions, drafts with their proposer that only
-> an Owner activates ([§7.9](#79-what-the-second-part-of-slice-6-built)).
+> an Owner activates ([§7.9](#79-what-the-second-part-of-slice-6-built));
+> reviews side by side, each branch's verdict recorded with its step and
+> joined by the platform ([§7.10](#710-what-slice-7-built)).
 > With nothing bound or active the worker runs the built-in, which is
 > today's loop, byte for byte, and with no column the board is today's.
-> Remaining: slices 7 to 9.
+> Remaining: slices 8 and 9.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -149,7 +151,8 @@ Two steps with no path between them may run in parallel, if their type
 allows it. `review` and `notify` are read-only and may. `produce` and
 `run_tests` write to or run in the worktree and never run in parallel within
 a task. A join waits for every branch; any `NEEDS WORK:` or refutation sends
-the task back.
+the task back. Since slice 7 the engine runs reviews side by side: the
+reviews of one ready set, which every later step waits for (§7.10).
 
 ### 3.4 Retries with limits
 
@@ -685,7 +688,7 @@ unchanged.
 - **What the engine runs** (`contracts/workflow_plan`). A work definition
   may name more than one `review`, one after another, each by any catalogue
   role (`config.role`); `plan` returns them in order (`reviews`). Reviews
-  side by side stay refused (`engine_order`, slice 7), and a second step of
+  side by side stay refused (`engine_order`, slice 7, built in §7.10), and a second step of
   any other type stays refused (`engine_step_count`, which no slice plans).
   The `approve` step runs with any `when` (`guard` or `always`) and
   `approver` the validator allows; `plan` returns them (`approve`).
@@ -829,7 +832,7 @@ is exempt, as every rule of the checker leaves a person's decision to her.
 
 Not in slice 5: a notify step after the close (slice 8, with after-done
 workflows), notify steps of sprint workflows (slice 8), notify steps side
-by side with reviews in parallel branches (slice 7), and a delivery record
+by side with reviews in parallel branches (slice 7, §7.10), and a delivery record
 read back on the task page (the outbox row is the company webhook's, shown
 on its settings).
 
@@ -966,6 +969,90 @@ measure (ISO/IEC 25010 measurement validity).
 Not in this part: a line in the Manager brief, a Manager agent inbox item
 (the agent may not act on `change_workflow`, so the Owners' notice is the
 inbox), and proposals for after-done and sprint workflows (slice 8).
+
+### 7.10 What slice 7 built
+
+Issue #829. Reviews side by side: a fan-out over the current delivery, then
+a join the platform decides. With nothing bound or active, or a pinned
+definition whose reviews follow one another, the review stage records the
+golden event sequences of §7.3 unchanged.
+
+- **What the engine runs** (`contracts/workflow_plan`). The reviews of one
+  ready set are one `group` and run in parallel; each review in `reviews`
+  names its group. Every step that becomes ready after a group must wait
+  for each of its branches (`engine_join`, which no slice plans: a step
+  after half a fan-out is no join), and only reviews share a ready set
+  (`engine_order`, which no slice plans now). Two reviews by one role are
+  refused at save (`review_role_duplicate`, §7.6), side by side as in
+  sequence. A `notify` step may follow one branch, several or all
+  (`workflow_notify` reads each branch's approval as a step finished).
+- **The fan-out** (`worker/review_branches`, called by `worker/review`
+  when `review_steps.next_step` names `branches`). Every branch of the group
+  whose reviewer has not approved the current delivery is its own review
+  session: its reviewer, prompt and model call. The calls run concurrently,
+  at most `PARALLEL_REVIEWS` (3) at once; the review cycle reviews one task
+  at a time, so the bound holds for the worker. Nothing is written while
+  they run: every write follows, in the group's order, in the cycle's
+  session. An answer that is not a verdict is a failed review of that
+  branch (`review_failed`), counted against the task's review failures as
+  today.
+- **Each verdict recorded.** A branch's verdict is a `reviewed` event by its
+  reviewer naming its `workflow_step` and `workflow_group`, with no status
+  change, and its message to the assignee: the reviewer's claim, kept with
+  the step that asked for it.
+- **The join**, the platform's, from those records and never from an
+  agent's summary. Any `NEEDS WORK:` decides at once, whatever the other
+  branches say or whether they answered: today's send-back
+  (`qa_review._decide`, extracted from `_qa_review`), decided and committed
+  first, the other branches' verdicts recorded after it, so a task never
+  stays in review with a `NEEDS WORK:` it did not act on. The rework is
+  counted as in §7.7: under one shared budget each `NEEDS WORK:` of the
+  round is a rework request and counts; per source, the asking reviewer's
+  own budget, and a branch whose budget is spent decides, so a spent budget
+  always blocks. When every branch of the group approved the current
+  delivery (read back from the task's events, so a branch that approved in
+  an earlier cycle counts), the next group or review follows; at the last,
+  the last branch's approval meets the hold check and the terminal guard,
+  and its `reviewed` event names the join (`workflow_join`: the group and
+  each branch's recorded verdict). A failed branch leaves the join open,
+  and the next cycle runs only the branches still to answer.
+- **No role reviews its own work.** At save, two reviews by one role are
+  refused; at run time a reviewer that is the assignee, or two branches that
+  come to one role, block the task for a person before any branch runs
+  (`review_role`, §7.6).
+- **The history checker** (`history_check.py` with its workflow rules moved
+  to `history_check_workflows.py`, I6; a protected path that lands with the
+  owner's merge). `done_before_every_review` holds side by side as in
+  sequence: a branch's approval names its `workflow_step` and never dates a
+  close, and the join's close follows as many distinct reviewers' approvals
+  as the graph has reviews. A new rule, `done_over_needs_work`: under a
+  pinned graph of several reviews, no close to `done` other than by a person
+  after any review's `NEEDS WORK:` on the current delivery.
+- **Readers.** The task page's Workflow panel shows each branch's own
+  verdict and reviewer and, on each, the reviews it runs side by side with;
+  each review waits only for the reviews of the ready sets before its own.
+  Glassroom says when a branch approved and the join waits for the others
+  (`glassroom.events.review_branch_approved`).
+
+Decisions made while building it: the join reads the recorded verdicts, so
+a branch's answer counts once it is an event and the join survives a
+worker restart (POSITIONING.md: the platform's record, not an agent's
+claim; ISO/IEC 20000-1 change management for the restart). A send-back is
+decided before the other verdicts are written, so a crash between the two
+loses at most a reviewer's message, never the task's state (OWASP ASVS
+4.0.3 V1.4, fail closed). Every `NEEDS WORK:` is a rework request and spends
+a shared budget, as §3.6's rework per task counts requests; two branches
+asking in one round spend two (I7: the task settles sooner, never later).
+Concurrency is bounded per task and the cycle reviews one task at a time
+(OWASP API Security Top 10 2023, API4, unrestricted resource consumption;
+Google SRE, load shedding by a fixed bound). Only reviews run side by side,
+since every other step writes to or decides about the worktree (§3.3,
+Bernstein's conditions).
+
+Not in slice 7: a refutation by a parallel `verify` (one `verify` runs, and
+it precedes every review); cancelling the other branches' model calls once
+one says `NEEDS WORK:` (each call is one turn, already bounded); and a step
+other than a review or a notify side by side (no slice plans it).
 
 ## 8. Risks, and what is not taken from Flow
 

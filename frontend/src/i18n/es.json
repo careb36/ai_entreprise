@@ -1004,7 +1004,8 @@
       "workflow_closed_on_evidence": "✅ {{task}} se cerró con evidencia verificada: su flujo no tiene revisión → terminada",
       "workflow_awaiting_person": "🛡️ {{task}} está verificada, pero su flujo no tiene revisión; espera que una persona la acepte.",
       "workflow_refused": "❌ El flujo de {{task}} no se puede ejecutar ({{detail}}). Bloqueada hasta que una persona actúe.",
-      "review_step_approved": "✅ {{agent}} aprobó {{task}}: revisión {{step}} de {{count}}; sigue la próxima revisión."
+      "review_step_approved": "✅ {{agent}} aprobó {{task}}: revisión {{step}} de {{count}}; sigue la próxima revisión.",
+      "review_branch_approved": "🔀 {{agent}} aprobó {{task}}; {{count}} revisiones corren en paralelo y la plataforma une sus veredictos."
     },
     "previousSprintValue": "{{done}}/{{total}} completadas ({{rate}}%)",
     "daemonState": {
@@ -6107,6 +6108,7 @@
     "sha": "sha256 {{sha}}…",
     "resolvedDefault": "No hay ningún flujo configurado, así que esta tarea sigue el predefinido: el ciclo tal como funciona hoy.",
     "resolvedKind": "No hay ningún flujo configurado, así que esta tarea sigue el predefinido para las tareas {{kind}}: el ciclo tal como funciona hoy.",
+    "sideBySide": "Revisiones en paralelo con {{steps}}: cada veredicto es el de esta rama; la plataforma los une, y cualquier NEEDS WORK devuelve la entrega.",
     "noReview": "Ningún revisor lee este trabajo: se cierra con evidencia verificada y la guarda.",
     "attempt": "Intento",
     "notStarted": "sin empezar",
