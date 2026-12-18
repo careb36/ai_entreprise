@@ -221,11 +221,15 @@ class ModelFactory:
         # EngramProcessor's JSON extraction runs without it, a reasoning role
         # with it and room for the reasoning on top of its answer budget.
         mode = thinking.mode_for(role.value, structured=False)
+        effort = thinking.effort_for(role.value, mode)
+        extra_body: dict[str, Any] = {"thinking": {"type": mode}}
+        if effort:
+            extra_body["reasoning_effort"] = effort
         model = ChatOpenAI(
             model=cls.model_for_role(role),
             temperature=config.temperature,
-            max_tokens=thinking.max_tokens_for(mode, config.max_tokens),
-            extra_body={"thinking": {"type": mode}},
+            max_tokens=thinking.max_tokens_for(mode, config.max_tokens, effort),
+            extra_body=extra_body,
             # "proxy-managed" signals to the OpenAI SDK that auth is handled externally.
             api_key="proxy-managed",
             base_url=f"{proxy_url}/v1",

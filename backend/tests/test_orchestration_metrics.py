@@ -111,6 +111,29 @@ def test_record_agent_turn_marks_whether_tokens_were_reported(audit_session):
     assert (unknown.details["tokens"], unknown.cost_tokens) == ("unavailable", 0)
 
 
+def test_record_agent_turn_keeps_the_effort_the_proxy_sent(audit_session):
+    sent = record_agent_turn(
+        agent={"role": "Architect", "name": "arch"},
+        llm_result={"usage": {"total_tokens": 9}, "reasoning_effort": "max"},
+        company_id=1,
+        sprint_id=1,
+        backlog_item_id=3,
+        action="task.execute",
+        session=audit_session,
+    )
+    odd = record_agent_turn(
+        agent={"role": "Architect", "name": "arch"},
+        llm_result={"usage": {"total_tokens": 9}, "reasoning_effort": "ultra"},
+        company_id=1,
+        sprint_id=1,
+        backlog_item_id=4,
+        action="task.execute",
+        session=audit_session,
+    )
+    assert sent.details["reasoning_effort"] == "max"
+    assert "reasoning_effort" not in odd.details, "only a documented level is kept"
+
+
 def test_classify_review_result():
     assert classify_review_result("APPROVED: looks good") == "APPROVED"
     assert classify_review_result("  needs work: missing tests") == "NEEDS_WORK"
