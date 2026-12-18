@@ -1,6 +1,7 @@
 """The company standards round after a sprint closes, and the every-delivery
 migration (issue #700, part 3; ``docs/archive/design/COMPANY_STANDARDS.md``
-§7, §12 decisions 6, 8 and 9).
+§7, §12 decisions 6, 8 and 9). At the end, the same close's measurement of
+work workflow versions (issue #829, ``docs/WORKFLOWS.md`` §3.6, slice 6).
 
 Real git in ``tmp_path`` and the daemon's ``workspace.git.read_at`` behind a
 fake NATS, as in ``test_company_standards_import.py``. Negative first: the
@@ -17,10 +18,21 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from models import AgentMessage, PersonalNotification, Sprint
+from config import settings
+from models import (
+    AgentMessage,
+    AuditLog,
+    BacklogItem,
+    Company,
+    PersonalNotification,
+    Sprint,
+    TaskWorkflowRun,
+    WorkflowDefinition,
+)
 from services.contracts import company_standards as cs
-from services.loop import delivery_suites
-from services.loop.worker import standards_round
+from services.loop import delivery_suites, workflow_measure
+from services.loop import workflow_definitions as defs
+from services.loop.worker import procedures_round, standards_round
 from services.planning import company_standards_import as importer
 from services.planning import every_delivery_migration as migration
 from services.platform import company_standards_setting as setting
@@ -423,3 +435,142 @@ def test_the_same_proposal_is_not_drafted_again_in_a_later_sprint(
     draft = setting.find(sqlite_session, company.id, version)
     assert draft.origin_evidence["sprint_id"] == sprint.id  # Provenance kept.
     assert f"sprint {sprint.id}".encode() not in bytes(draft.raw)
+
+
+# -- Work workflow versions measured at the close (issue #829, slice 6) --------
+
+LEAN = {
+    "name": "acme.lean",
+    "lifecycle": "work",
+    "steps": [
+        {"key": "produce", "type": "produce", "after": []},
+        {"key": "verify", "type": "verify", "after": ["produce"]},
+    ],
+}
+GOOD = {"tasks": 10, "rework_per_task": 0.2, "blocked_rate": 0.0}
+GOOD = {**GOOD, "first_attempt_rate": 0.8}
+
+
+@pytest.mark.parametrize(
+    ("measured", "expected"),
+    [
+        (None, None),
+        ({**GOOD, "tasks": 9, "blocked_rate": 0.9}, "unmeasured"),
+        # One task of ten moves a share by the tolerance, never past it.
+        ({**GOOD, "blocked_rate": 0.1, "first_attempt_rate": 0.7}, "kept"),
+        ({**GOOD, "rework_per_task": 0.5}, "reverted"),
+        ({**GOOD, "blocked_rate": 0.2}, "reverted"),
+        ({**GOOD, "first_attempt_rate": 0.6}, "reverted"),
+    ],
+    ids=["window-open", "too-few", "within", "rework", "blocked", "first-attempt"],
+)
+def test_a_version_is_judged_by_the_design_s_rule(measured, expected):
+    assert workflow_measure.judge(GOOD, measured)[0] == expected
+
+
+def _sprint(session, company, tasks, blocked=0, pin=None):
+    """A completed sprint of *tasks*, *blocked* of them blocked, each pinned
+    to *pin*; then the close's measurement."""
+    sprint = Sprint(company_id=company.id, sprint_name="W", status="completed")
+    session.add(sprint)
+    session.commit()
+    for i in range(tasks):
+        status = "blocked" if i < blocked else "done"
+        item = BacklogItem(sprint_id=sprint.id, title=f"T{i}", status=status)
+        session.add(item)
+        session.commit()
+        if pin is not None:
+            keep = ("company_id", "name", "version", "graph", "graph_sha256")
+            fields = {k: getattr(pin, k) for k in keep}
+            session.add(
+                TaskWorkflowRun(task_id=item.id, definition_id=pin.id, **fields)
+            )
+    session.commit()
+    if pin is not None:
+        procedures_round._measure_workflows(company.id, sprint.id)
+        session.expire_all()
+
+
+@pytest.fixture
+def flows(sqlite_session, monkeypatch):
+    """Two good sprints, then v1 and v2 of a lean workflow, each activated
+    by an Owner; v2 replaced v1 and is the version measured."""
+    monkeypatch.setattr(settings, "DELIVERY_TESTS_ENABLED", True)
+    use_engine(monkeypatch, sqlite_session.get_bind())
+    company = Company(company_name="Flows")
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    owner, _ = _person(sqlite_session, company.id, "Owner")
+    for _ in range(2):
+        _sprint(sqlite_session, company, 5)
+    v1 = defs.draft(sqlite_session, company.id, LEAN, by=owner.email, user_id=None)
+    defs.activate(sqlite_session, v1, by=owner.email, user_id=owner.id)
+    v2 = defs.draft(
+        sqlite_session, company.id, LEAN, by=owner.email, user_id=None, revises=v1
+    )
+    defs.activate(sqlite_session, v2, by=owner.email, user_id=owner.id)
+    return company, owner, v1.id, v2
+
+
+def _audits(session, action):
+    return session.exec(select(AuditLog).where(AuditLog.action == action)).all()
+
+
+def test_a_clearly_worse_version_is_reverted_to_the_one_an_owner_activated(
+    sqlite_session, flows
+):
+    company, owner, v1, v2 = flows
+    assert v2.replaced_id == v1 and v2.baseline["tasks"] == 10
+    assert v2.baseline["first_attempt_rate"] == 1.0
+    for _ in range(2):
+        _sprint(sqlite_session, company, 5, blocked=2, pin=v2)
+    measured = sqlite_session.get(WorkflowDefinition, v2.id)
+    assert measured.status == "reverted" and measured.result == "reverted"
+    assert measured.measurement["tasks"] == 10
+    assert measured.measurement["blocked_rate"] == 0.4
+    restored = sqlite_session.get(WorkflowDefinition, v1)
+    assert restored.status == "active" and restored.result == "restored"
+    assert restored.activated_by == defs.PLATFORM
+    (audit,) = _audits(sqlite_session, "workflow_reverted")
+    assert audit.agent_id == defs.PLATFORM and audit.result["restored_version"] == 1
+    told = sqlite_session.exec(
+        select(PersonalNotification.user_id).where(
+            PersonalNotification.kind == "workflow_reverted"
+        )
+    ).all()
+    assert told == [owner.id]
+    texts = _texts(sqlite_session, company.id)
+    assert any("is reverted by the numbers" in t for t in texts)
+    # Decided once, and the version restored is not measured again.
+    _sprint(sqlite_session, company, 1, blocked=1, pin=v2)
+    assert len(_audits(sqlite_session, "workflow_reverted")) == 1
+
+
+def test_a_version_with_nothing_the_platform_may_restore_is_flagged_and_stays(
+    sqlite_session, flows
+):
+    company, _owner, v1, v2 = flows
+    # v1 altered at rest: the platform never restores what it cannot vouch for.
+    stored = sqlite_session.get(WorkflowDefinition, v1)
+    stored.graph = {**stored.graph, "limits": {"rework": 1}}
+    sqlite_session.add(stored)
+    sqlite_session.commit()
+    for _ in range(2):
+        _sprint(sqlite_session, company, 5, blocked=3, pin=v2)
+    row = sqlite_session.get(WorkflowDefinition, v2.id)
+    assert row.status == "active" and row.result == "flagged"
+    assert any("not reverted" in r for r in row.measurement["reasons"])
+    assert sqlite_session.get(WorkflowDefinition, v1).status == "retired"
+
+
+def test_a_running_window_records_numbers_and_a_small_sample_is_unmeasured(
+    sqlite_session, flows
+):
+    company, _owner, _v1, v2 = flows
+    _sprint(sqlite_session, company, 3, blocked=3, pin=v2)
+    row = sqlite_session.get(WorkflowDefinition, v2.id)
+    assert row.result is None and row.measurement["sprints"] == 1
+    _sprint(sqlite_session, company, 3, blocked=3, pin=v2)
+    row = sqlite_session.get(WorkflowDefinition, v2.id)
+    # Six pinned tasks, all blocked: too few to revert an Owner's version.
+    assert row.status == "active" and row.result == "unmeasured"

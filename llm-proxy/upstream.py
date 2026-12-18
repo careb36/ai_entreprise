@@ -12,6 +12,18 @@ text and no tool call) and ``empty_content_reasoning_exhausted`` (the same,
 cut at ``finish_reason: length`` after the model's reasoning, DeepSeek's
 ``reasoning_content``, used the whole ``max_tokens``). Reasoning text is
 never passed off as the answer.
+
+How the model stopped is read too (:func:`check_stop`). ``stop`` and
+``tool_calls`` are a complete answer; ``length`` is passed on for the backend
+to name (``services/loop/answers.py``). A content filter or refusal is
+``content_refused`` and an answer stopped for any other reason, DeepSeek's
+``insufficient_system_resource`` and ``aborted`` or a value no provider
+documents, is ``answer_cut``. Neither is retried here or on another provider:
+the provider has billed the tokens, which the error reports, and a refusal is
+an answer about the prompt that another provider should not be asked to
+overrule. Design source: DeepSeek Harness (MIT),
+``packages/llm/llm-deepseek/src/translate.ts``: a refusal is
+``CONTENT_REFUSED``, not retried, its usage reported first.
 """
 
 import json
@@ -24,6 +36,16 @@ from usage import openai_reported_count
 UPSTREAM_TIMEOUT = "upstream_timeout"
 EMPTY_CONTENT = "empty_content"
 EMPTY_CONTENT_REASONING_EXHAUSTED = "empty_content_reasoning_exhausted"
+CONTENT_REFUSED = "content_refused"
+ANSWER_CUT = "answer_cut"
+
+# How a complete answer stops (OpenAI's deprecated ``function_call`` included).
+COMPLETE_STOPS = frozenset({"stop", "tool_calls", "function_call"})
+# Cut at the request's ``max_tokens``: passed on, named by the backend's gate.
+LENGTH_STOP = "length"
+# The provider withheld the answer: OpenAI, DeepSeek and Nebius spell it
+# ``content_filter``; ``gemini.py`` maps Gemini's safety reasons to it.
+REFUSAL_STOPS = frozenset({"content_filter", "refusal"})
 
 
 class UpstreamError(Exception):
@@ -231,10 +253,52 @@ def post_upstream(
     return resp.status_code, body
 
 
+def check_stop(
+    provider: str,
+    model: str,
+    status: int,
+    finish: str | None,
+    *,
+    answered: bool,
+    refusal: str | None,
+    tokens: int,
+) -> None:
+    """Refuse an answer the model did not finish, naming how it stopped.
+
+    A refusal (*finish* in ``REFUSAL_STOPS``, or the message's ``refusal``
+    text) is ``content_refused``, with or without text. An *answered* call
+    that stopped any way other than ``COMPLETE_STOPS`` or ``length`` is
+    ``answer_cut``. Both carry *tokens*, the provider's reported count, and
+    are not retriable. A missing *finish* on an answered call is let through:
+    no provider documents one, and there is nothing to name. An empty answer
+    that is not a refusal is left to the empty checks.
+    """
+    if finish in REFUSAL_STOPS or refusal:
+        detail = f"finish_reason={finish or 'none'}; the provider withheld the answer"
+        if refusal:
+            detail += f": {refusal[:300]}"
+        _raise_stop(provider, model, status, CONTENT_REFUSED, detail, tokens)
+    if answered and finish and finish not in COMPLETE_STOPS and finish != LENGTH_STOP:
+        detail = (
+            f"finish_reason={finish}; the model stopped before finishing, "
+            "so the answer is incomplete"
+        )
+        _raise_stop(provider, model, status, ANSWER_CUT, detail, tokens)
+
+
+def _raise_stop(provider, model, status, reason: str, detail: str, tokens: int) -> None:
+    error = UpstreamError(
+        provider, model, status, f"{reason}: {detail}", retriable=False, reason=reason
+    )
+    error.tokens = tokens
+    raise error
+
+
 def check_openai_answer(provider: str, model: str, status: int, result: dict) -> None:
     """Refuse an OpenAI-shaped 2xx body that carries no usable answer.
 
-    No choices is an error no other provider would fix. A tool call with no
+    No choices is an error no other provider would fix. How the model
+    stopped is checked first (:func:`check_stop`). A tool call with no
     text is a real answer. An answer with neither text nor a tool call is
     never a success, whatever the status: it is
     ``empty_content_reasoning_exhausted`` when it stopped at the length limit
@@ -253,7 +317,18 @@ def check_openai_answer(provider: str, model: str, status: int, result: dict) ->
     message = choice.get("message")
     message = message if isinstance(message, dict) else {}
     text = message.get("content")
-    if (isinstance(text, str) and text.strip()) or message.get("tool_calls"):
+    answered = bool((isinstance(text, str) and text.strip()) or message.get("tool_calls"))
+    refusal = message.get("refusal")
+    check_stop(
+        provider,
+        model,
+        status,
+        choice.get("finish_reason"),
+        answered=answered,
+        refusal=refusal.strip() if isinstance(refusal, str) else None,
+        tokens=openai_reported_count(result) or 0,
+    )
+    if answered:
         return
     finish = choice.get("finish_reason") or "none"
     reasoning = message.get("reasoning_content")

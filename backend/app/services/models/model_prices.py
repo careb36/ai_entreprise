@@ -2,7 +2,10 @@
 
 ``price_for(model, provider)`` finds the catalogue entry a turn was served by
 and returns its ``cost_input`` / ``cost_output`` (US dollars per million
-input and output tokens), or no price with the reason. The rules, most
+input and output tokens), and ``cache_hit``, the input price of a prompt
+token served from the provider's context cache, when the catalogue
+(``cost_cache_read``) or the published page gives one; or no price with the
+reason. The rules, most
 specific first:
 
 1. the provider the proxy named (``deepseek``, ``gemini``, ``qwen``,
@@ -21,7 +24,8 @@ A free model is priced 0 only when the catalogue says 0; a model the
 catalogue does not price is never taken for free.
 
 The default team's two DeepSeek models are priced from DeepSeek's own pricing
-page instead (``PUBLISHED_PRICES``), which models.dev lags: the peak price.
+page instead (``PUBLISHED_PRICES``), which models.dev lags: the peak price,
+input on a cache miss and on a cache hit.
 ``deepseek-v4-flash`` is a retired name DeepSeek still accepts and serves with
 ``deepseek-flash``, so it is priced as that.
 
@@ -31,6 +35,11 @@ half for a call made off-peak, by the same published hours and holiday
 calendar as the run window's preset (``services/contracts/run_window.py``).
 A call without a time is charged the peak price, so a report never
 under-states.
+
+``cents`` charges the input at the cache-hit price only for the tokens the
+provider reported as hits, and only when the price has one; every other input
+token is charged the cache-miss price (``input``), as before, so a turn
+without the split is never under-stated.
 """
 
 from __future__ import annotations
@@ -50,12 +59,22 @@ PROXY_PROVIDERS: dict[str, str] = {
     "nebius": "nebius",
 }
 
-# DeepSeek's published prices per million tokens (USD), peak hours, input on a
-# cache miss; https://api-docs.deepseek.com/quick_start/pricing, read
-# 2026-11-19. Keyed by models.dev provider id and model id.
+# DeepSeek's published prices per million tokens (USD), peak hours: input on
+# a cache miss (``input``) and on a cache hit (``cache_hit``), output;
+# https://api-docs.deepseek.com/quick_start/pricing, read 2026-11-19 (miss,
+# output) and 2026-12-18 (hit, the others unchanged). Keyed by models.dev
+# provider id and model id.
 PUBLISHED_PRICES: dict[tuple[str, str], dict[str, float]] = {
-    ("deepseek", "deepseek-flash"): {"input": 0.30, "output": 1.20},
-    ("deepseek", "deepseek-v4-pro"): {"input": 1.32, "output": 3.96},
+    ("deepseek", "deepseek-flash"): {
+        "input": 0.30,
+        "cache_hit": 0.006,
+        "output": 1.20,
+    },
+    ("deepseek", "deepseek-v4-pro"): {
+        "input": 1.32,
+        "cache_hit": 0.044,
+        "output": 3.96,
+    },
 }
 # Retired names a provider still accepts and serves with another model.
 PRICE_ALIASES: dict[tuple[str, str], str] = {
@@ -80,7 +99,11 @@ def _price_of(entry: dict[str, Any] | None) -> dict[str, float] | None:
         return None
     if isinstance(cost_in, bool) or isinstance(cost_out, bool):
         return None
-    return {"input": float(cost_in), "output": float(cost_out)}
+    price = {"input": float(cost_in), "output": float(cost_out)}
+    hit = entry.get("cost_cache_read")
+    if isinstance(hit, int | float) and not isinstance(hit, bool) and hit >= 0:
+        price["cache_hit"] = float(hit)
+    return price
 
 
 def _listed_price(
@@ -100,7 +123,8 @@ def price_for(
     connection_provider: str | None = None,
     catalog: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
-    """``({"input", "output", "provider", "model"}, None)`` or ``(None, reason)``."""
+    """``({"input", "output", "provider", "model"[, "cache_hit"]}, None)`` or
+    ``(None, reason)``."""
     name = (model or "").strip()
     if not name:
         return None, NO_MODEL
@@ -119,25 +143,35 @@ def price_for(
     if named:
         # The provider that served it is known: another's price is not its.
         return None, PRICE_UNKNOWN
-    found: dict[tuple[float, float], str] = {}
+    found: dict[tuple[float, float, float | None], tuple[str, dict]] = {}
     for pid in sorted(providers):
         price, _ = _listed_price(providers, pid, name)
         if price is not None:
-            found.setdefault((price["input"], price["output"]), pid)
+            key = (price["input"], price["output"], price.get("cache_hit"))
+            found.setdefault(key, (pid, price))
     if len(found) == 1:
-        (cost_in, cost_out), pid = next(iter(found.items()))
-        return {
-            "input": cost_in,
-            "output": cost_out,
-            "provider": pid,
-            "model": name,
-        }, None
+        pid, price = next(iter(found.values()))
+        return {**price, "provider": pid, "model": name}, None
     return None, PRICE_AMBIGUOUS if found else PRICE_UNKNOWN
 
 
-def cents(input_tokens: int, output_tokens: int, price: dict[str, Any]) -> float:
-    """US cents for the tokens at *price* (dollars per million), unrounded."""
-    dollars = (input_tokens * price["input"] + output_tokens * price["output"]) / 1e6
+def cents(
+    input_tokens: int,
+    output_tokens: int,
+    price: dict[str, Any],
+    cache_hit_tokens: int = 0,
+) -> float:
+    """US cents for the tokens at *price* (dollars per million), unrounded.
+    *cache_hit_tokens* (part of *input_tokens*) are charged ``cache_hit`` when
+    the price has one; without it they are charged the full input price."""
+    hit_price = price.get("cache_hit")
+    if hit_price is None or not 0 < cache_hit_tokens <= input_tokens:
+        cache_hit_tokens, hit_price = 0, 0.0
+    dollars = (
+        (input_tokens - cache_hit_tokens) * price["input"]
+        + cache_hit_tokens * hit_price
+        + output_tokens * price["output"]
+    ) / 1e6
     return dollars * 100
 
 
@@ -171,8 +205,11 @@ def at_time(
     """*price* as charged for a call at *at*, and whether it was off-peak."""
     if not is_off_peak(str(price.get("provider") or ""), at, calendars):
         return price, False
-    return {
+    halved = {
         **price,
         "input": price["input"] * OFF_PEAK_FACTOR,
         "output": price["output"] * OFF_PEAK_FACTOR,
-    }, True
+    }
+    if price.get("cache_hit") is not None:
+        halved["cache_hit"] = price["cache_hit"] * OFF_PEAK_FACTOR
+    return halved, True
