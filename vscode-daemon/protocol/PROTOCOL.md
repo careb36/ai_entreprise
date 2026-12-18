@@ -1192,3 +1192,11 @@ prints after checking it.
   and `fixtures/v2/`, and widen the backend's `SUPPORTED_PROTOCOL` so it
   speaks both the current and the previous version for one release. A daemon
   that still serves the old version keeps it in `protocol_min`.
+- **An old value** a peer may still send (an older backend's request field,
+  an older daemon's reply field) is classified by its effect, as
+  [`CONTRIBUTING.md`](../../CONTRIBUTING.md) §6 sets out. "Readers ignore
+  what they do not know" is right only for a value with no effect or a lost
+  one: a field that restricts what the daemon may do fails closed when it is
+  missing or unknown (`forge_policy`, §5.3; the sandbox floor, §5.2), and an
+  old value whose meaning changes is a new version. A value that only older
+  peers send stays accepted (`sandbox.purpose: assistant`, §5.2).
