@@ -14,12 +14,16 @@ the model never leaves the project broken halfway through a task.
 - Only an existing text file inside the project, never VCS metadata (the
   daemon's resolver), never a file that may hold secrets
   (``workspace_read.is_sensitive``), at most ``EDIT_MAX_BYTES``.
+- Matched with the file's line endings made ``\n`` and its byte order mark
+  taken off, and written back in the file's own style, its mode kept
+  (``line_endings``, ``atomic_write``): a CRLF file stays CRLF.
 - Every applied edit is an observation: the sha256 before and after, read
   back from disk.
 
 Edits are a working copy for one task's tool loop (a ``session``): the first
 edit of a file keeps its original bytes under ``FABRIQUE_EDIT_STATE``, so
-later reads and test runs see the edited file. ``workspace.edit.finish``
+later reads and test runs see the edited file. That folder and what is in it
+are private to the person (``0700``, ``0600``). ``workspace.edit.finish``
 answers with each edited file's final text and puts the original back: the
 backend then delivers those files through ``workspace.generate`` like any
 other delivery, so the daemon's diff, the Git commit and the Verifier see the
@@ -38,7 +42,9 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+import atomic_write
 import file_edits
+import line_endings
 import project_lock
 import workspace_read
 from workspace_read import ReadError
@@ -102,16 +108,8 @@ def _load_manifest(folder: Path) -> Dict[str, Any]:
 
 
 def _write_atomically(target: Path, data: bytes) -> None:
-    handle, temporary = tempfile.mkstemp(prefix=".fabrique-edit-", dir=str(target.parent))
-    try:
-        with os.fdopen(handle, "wb") as out:
-            out.write(data)
-        shutil.copymode(str(target), temporary)
-        os.replace(temporary, target)
-    except BaseException:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
-        raise
+    """*data* in *target* in one step, its mode kept (``atomic_write``)."""
+    atomic_write.replace(target, data)
 
 
 def _int(value: Any, name: str) -> int:
@@ -169,8 +167,14 @@ def _saved_target(root: Path, relative: str, resolve) -> Optional[Path]:
 
 
 def _save_manifest(folder: Path, manifest: Dict[str, Any]) -> None:
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    atomic_write.private_dir(state_dir())  # Tightened when an older daemon left it open.
+    atomic_write.write_private(folder / "manifest.json", json.dumps(manifest).encode("utf-8"))
+
+
+def keep_original(folder: Path, name: str, data: bytes) -> None:
+    """A file's original bytes in the session's folder, ``0600`` in ``0700``."""
+    atomic_write.private_dir(state_dir())
+    atomic_write.write_private(folder / name, data)
 
 
 def _window(text: str, first: int, last: int) -> Tuple[str, int, int]:
@@ -235,16 +239,21 @@ def _edit_file(workspace_path: str, data: Dict[str, Any], resolve) -> Dict[str, 
     if len(before) > EDIT_MAX_BYTES or b"\0" in before[:8192]:
         raise ReadError(413, f"Only text files up to {EDIT_MAX_BYTES} bytes are edited: {path}")
     try:
-        text = before.decode("utf-8")
+        raw = before.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise ReadError(415, f"Not a UTF-8 text file: {path}") from exc
+    # Matched with ``\n`` endings and no BOM, written back in the file's style.
+    text, style = line_endings.split(raw)
+    data = {**data, **{k: line_endings.normalize(data[k]) for k in ("search", "replace", "new_text")
+                       if isinstance(data.get(k), str)}}
     if data.get("search") is not None:
         result, first, last = _search_replace(text, data)
     else:
         result, first, last = _replace_lines(text, data)
     if result == text:
         raise ReadError(400, "The edit changes nothing.")
-    if len(result.encode("utf-8")) > EDIT_MAX_BYTES:
+    written = style.write(result).encode("utf-8")
+    if len(written) > EDIT_MAX_BYTES:
         raise ReadError(413, f"The edited file would exceed {EDIT_MAX_BYTES} bytes.")
     checker, problem = check_syntax(relative, result)
     if problem:
@@ -252,18 +261,17 @@ def _edit_file(workspace_path: str, data: Dict[str, Any], resolve) -> Dict[str, 
             422, f"The edit was not applied, the file would not parse ({checker}): {problem}. The file is unchanged."
         )
     if relative not in files:
-        folder.mkdir(parents=True, exist_ok=True)
         original = f"{len(files)}.orig"
-        (folder / original).write_bytes(before)
+        keep_original(folder, original, before)
         # ``sha256_written``: the bytes this session last left in the file.
         files[relative] = {"original": original, "sha256": _sha256(before), "sha256_written": _sha256(before)}
         manifest["workspace_root"] = str(root)
         _save_manifest(folder, manifest)
-    _write_atomically(target, result.encode("utf-8"))
+    _write_atomically(target, written)
     after = target.read_bytes()
     files[relative]["sha256_written"] = _sha256(after)
     _save_manifest(folder, manifest)
-    window, low, high = _window(after.decode("utf-8", errors="replace"), first, last)
+    window, low, high = _window(line_endings.strip_bom(after.decode("utf-8", errors="replace")), first, last)
     return {
         "path": relative,
         "sha256_before": _sha256(before),

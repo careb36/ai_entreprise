@@ -13,7 +13,8 @@ Two ideas taken from other coding agents:
   not written, so the project is never left broken halfway through a task.
 
 The functions are pure (text in, text out) so ``write_files`` decides what
-reaches the disk.
+reaches the disk. A file's line endings and byte order mark are its own and
+are kept (``line_endings``).
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ import difflib
 import json
 from pathlib import Path
 from typing import Any
+
+import line_endings
 
 
 class EditError(ValueError):
@@ -96,8 +99,33 @@ def syntax_error(path: str, text: str) -> str | None:
     return None
 
 
+def _normalized(edits: Any) -> Any:
+    """*edits* with their texts' ``\r\n`` made ``\n``, as the file is matched."""
+    if not isinstance(edits, list):
+        return edits
+    return [
+        {**edit, **{k: line_endings.normalize(edit[k]) for k in ("search", "replace") if isinstance(edit.get(k), str)}}
+        if isinstance(edit, dict) else edit
+        for edit in edits
+    ]
+
+
+def _previous_text(target: Path) -> str | None:
+    """The UTF-8 text *target* holds now, or ``None`` (absent, binary or not UTF-8)."""
+    try:
+        data = target.read_bytes() if target.is_file() else None
+        return None if data is None or b"\0" in data[:8192] else data.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def resolve_content(target: Path, file_info: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
     """The text to write for *file_info*, or ``None`` with a refusal.
+
+    Edits match the file with its line endings made ``\n`` and its byte order
+    mark taken off, and the result is written in the file's own style; whole
+    content keeps the replaced file's style where it leaves it open
+    (``line_endings``). The syntax check reads the text without a BOM.
 
     Returns ``(text, extra)``: *extra* goes into the daemon's report for the
     file (``edits_applied``; or ``status`` and ``error`` when refused)."""
@@ -106,13 +134,16 @@ def resolve_content(target: Path, file_info: dict[str, Any]) -> tuple[str | None
         if not target.is_file():
             return None, {"status": "rejected_edit", "error": "edits need an existing file"}
         try:
-            text = apply_edits(target.read_text(encoding="utf-8"), file_info["edits"])
+            text, style = line_endings.split(target.read_bytes().decode("utf-8"))
+            text = apply_edits(text, _normalized(file_info["edits"]))
         except (EditError, UnicodeDecodeError) as exc:
             return None, {"status": "rejected_edit", "error": str(exc)}
         extra["edits_applied"] = len(file_info["edits"])
+        checked, text = text, style.write(text)
     else:
-        text = str(file_info.get("content", ""))
-    problem = syntax_error(str(file_info.get("path", "")), text)
+        text = line_endings.keep_style(_previous_text(target), str(file_info.get("content", "")))
+        checked = line_endings.strip_bom(text)
+    problem = syntax_error(str(file_info.get("path", "")), checked)
     if problem:
         return None, {"status": "rejected_syntax", "error": problem}
     return text, extra

@@ -45,7 +45,7 @@ import daemon_status
 import delivery_journal
 from daemon_status import DAEMON_VERSION, host_info  # noqa: F401 - re-exported for callers of daemon.py
 from delivery import deliver as _deliver
-import file_diff
+import atomic_write, file_diff  # noqa: E401 - one line: this file may only shrink.
 import file_edits
 import file_hash
 import git_audit_tag, git_commit  # noqa: E401 - one line: this file may only shrink.
@@ -157,8 +157,7 @@ def write_files(workspace_path: str, files: list) -> Dict[str, Any]:
             continue
         os.makedirs(target_path.parent, exist_ok=True)
         before = file_diff.read_previous(target_path)
-        with open(target_path, "w", encoding="utf-8", newline="") as f:
-            f.write(content)
+        atomic_write.replace(target_path, content.encode("utf-8"))  # Its mode kept; retried on Windows.
         on_disk = target_path.read_bytes()
         results.append({
             "path": requested,
