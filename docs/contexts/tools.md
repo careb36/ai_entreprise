@@ -8,7 +8,7 @@ code and the research tools. Read this before changing
 - **Folder:** `backend/app/services/tools/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [evidence](evidence.md), [workspace](workspace.md).
 - **Interface:** `board_tools`, `code_graph`, `code_level`, `developer_tools`, `edit_lint`, `mcp_tools`, `registry_lookup`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `workspace_edits`.
-- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `mcp_client`, `mcp_config`, `mcp_policy`, `mcp_tools`, `program_runs`, `registry_lookup`, `repo_map`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
+- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_policy`, `mcp_tools`, `program_runs`, `registry_lookup`, `repo_map`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
 - **HTTP adapters:** `mcp_client` (the MCP transports), `research_http` (`default_http`, raising `ResearchFetchError`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -275,7 +275,14 @@ call written as text; the tool budget had run out" if it happens again.
   found". Paths are checked like `workspace__git`'s and again by the daemon;
   at most 20 files and ten lines a file; redacted. Each call is an
   observation with `lookup`, the files named with their sha256, `more` and
-  `partial`. Beside them, `workspace__related` (#438): from a file or folder,
+  `partial`. With a `path`, when every daemon announces the `lsp` feature
+  (issue #893), `lsp_navigation.py` asks the language server the daemon's
+  machine configured first (`lookup.source: "lsp"`, PROTOCOL.md §5.16), at
+  the optional `line` or where `name` is defined in the file: locations with
+  a short snippet, and for a definition the hover; any other outcome falls
+  back to the graph, and the text names its source (and why the server was
+  not used). Context for the model, never evidence; the observation carries
+  `source` (`lsp` or `graph`), `server` and `dropped`. Beside them, `workspace__related` (#438): from a file or folder,
   what it uses, what uses it, or both, one or two hops, each file with the
   names that tie it and the daemon's sha256, test files marked
   (`code_graph.is_test_path`). It sends `workspace.related` with `seeds` (the

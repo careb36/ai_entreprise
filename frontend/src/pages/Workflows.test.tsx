@@ -84,6 +84,23 @@ describe('Workflows', () => {
     expect(screen.queryByRole('button', { name: 'Activate' })).not.toBeInTheDocument()
   })
 
+  it('shows a reverted version with the numbers the platform measured, baseline beside pinned tasks', async () => {
+    const numbers = { tasks: 10, rework_per_task: 0.2, blocked_rate: 0, first_attempt_rate: 0.8 }
+    stubApi([version({
+      status: 'reverted', result: 'reverted', can_activate: true,
+      baseline: { ...numbers, sprint_ids: [1, 2] },
+      measurement: { ...numbers, blocked_rate: 0.4, sprints: 2, window: 2, min_tasks: 10, reasons: ['blocked share 0.0 → 0.4 (tolerance 0.1)'] },
+    })])
+    renderAs('Viewer')
+
+    const measured = await screen.findByRole('region', { name: "The board's numbers" })
+    expect(screen.getByText('Reverted')).toBeInTheDocument()
+    expect(within(measured).getByText('Reverted by the numbers')).toBeInTheDocument()
+    expect(within(measured).getByText('Blocked share: 0 → 0.4')).toBeInTheDocument()
+    expect(within(measured).getByText('10 baseline tasks, 10 pinned tasks (each side needs 10)')).toBeInTheDocument()
+    expect(within(measured).getByText(/blocked share 0.0 → 0.4/)).toBeInTheDocument()
+  })
+
   it('lets a Manager validate but leaves activation to an Owner', async () => {
     const fetch = stubApi([version()], {
       'POST /v1/workflows/7/validate': () => response(200, {

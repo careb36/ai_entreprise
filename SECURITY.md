@@ -448,6 +448,25 @@ A Manager registers a company's MCP servers (`services/tools/mcp_policy.py`;
   connection. No setting allows a private host.
 - Secrets are encrypted and listed by name only.
 
+### 8.8 Language servers on the daemon
+
+The daemon may answer code navigation from a language server (issue #893,
+`vscode-daemon/lsp_server.py`; threat model
+`docs/design/lsp-code-lookup-threat-model.md`).
+
+- **Off by default; the person decides what runs** (`FABRIQUE_LSP_SERVERS`
+  on the daemon's machine only): one allow-listed executable per language
+  (`pyright-langserver`, `basedpyright-langserver`,
+  `typescript-language-server`), already installed, fixed arguments, no
+  shell, never inside the project; never from a request, a project file or
+  an agent. Servers that build or run project code are not allow-listed.
+- **Outside the test sandbox.** It runs on the host with a scrubbed
+  environment, or under bubblewrap (`FABRIQUE_LSP_CONFINE=bwrap`: file
+  system read-only, no network), which `FABRIQUE_SANDBOX_REQUIRED` demands.
+- **Read-only and bounded:** no edit, code action or command; answers
+  outside the project or in secret files dropped; process count, deadlines,
+  message size and idle time bounded. Its answer is context, never evidence.
+
 ## 9. Incident Response
 
 ### 9.1 Reporting

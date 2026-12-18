@@ -31,6 +31,12 @@ export interface CostSummary {
   input_tokens: number
   output_tokens: number
   estimated_tokens: number
+  /** Turns whose provider reported how much of the prompt was a cache hit (#890). */
+  cache_reported_turns?: number
+  cache_hit_tokens?: number
+  cache_miss_tokens?: number
+  /** Hits over hits plus misses on those turns, 0–1; `null` when none reported it. */
+  cache_hit_ratio?: number | null
   /** Unrounded US cents; `null` when not every reported turn could be priced. */
   cost_cents: number | null
   reason: CostReason | null

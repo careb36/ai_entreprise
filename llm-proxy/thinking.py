@@ -18,6 +18,15 @@ sends ``thinking: {"type": "enabled" | "disabled"}``
 - a structured call (``X-LLM-Purpose: structured``) whose thinking answer
   came back empty because the reasoning used the whole ``max_tokens``
   (``empty_content_reasoning_exhausted``) is retried once with thinking off.
+
+``reasoning_effort`` (issue #891): DeepSeek's chat completions take ``low``,
+``high`` or ``max`` (https://api-docs.deepseek.com/api/create-chat-completion,
+read 2026-12-18). A DeepSeek request keeps a valid one only while its
+thinking is on; an invalid one, one on a call whose thinking is off (the
+caller's, ``LLM_THINKING=off`` or the structured retry) and every other
+provider's is dropped. The proxy never adds one: a request without it is
+sent as it came. ``annotate`` copies the effort sent onto the answer, so the
+backend records what went upstream, not what it asked for.
 """
 
 import os
@@ -25,6 +34,8 @@ import os
 from upstream import EMPTY_CONTENT_REASONING_EXHAUSTED
 
 FIELD = "thinking"
+EFFORT_FIELD = "reasoning_effort"
+EFFORTS = ("low", "high", "max")
 ENABLED = "enabled"
 DISABLED = "disabled"
 STRUCTURED = "structured"
@@ -56,15 +67,28 @@ def prepare(provider: str, data: dict, env=None) -> dict:
     out = dict(data)
     if provider != "deepseek":
         out.pop(FIELD, None)
+        out.pop(EFFORT_FIELD, None)
         return out
     mode = override(env) or mode_of(out) or DISABLED
     out[FIELD] = {"type": mode}
+    if EFFORT_FIELD in out and (mode != ENABLED or out[EFFORT_FIELD] not in EFFORTS):
+        out.pop(EFFORT_FIELD)
     return out
 
 
 def without_thinking(payload: dict) -> dict:
     """*payload* with thinking off: the structured call's one retry."""
-    return {**payload, FIELD: {"type": DISABLED}}
+    out = {**payload, FIELD: {"type": DISABLED}}
+    out.pop(EFFORT_FIELD, None)
+    return out
+
+
+def annotate(result: dict, payload: dict) -> dict:
+    """*result* with the ``reasoning_effort`` *payload* sent upstream, when it sent one."""
+    effort = payload.get(EFFORT_FIELD)
+    if effort in EFFORTS and isinstance(result, dict):
+        result[EFFORT_FIELD] = effort
+    return result
 
 
 def retry_without(provider: str, payload: dict, reason: str | None, structured: bool) -> bool:

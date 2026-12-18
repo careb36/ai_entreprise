@@ -171,6 +171,40 @@ def test_task_context_resolves_an_empty_model(db, agent_model):
 # LLM failures are errors, with provider, status and message
 # ---------------------------------------------------------------------------
 
+# The proxy's named stops (llm-proxy ``upstream.check_stop``): a refusal and
+# an answer cut for another reason than ``length``.
+_REFUSED = (
+    "content_refused: finish_reason=content_filter; the provider withheld the answer"
+)
+_CUT_CAPACITY = (
+    "answer_cut: finish_reason=insufficient_system_resource; "
+    "the model stopped before finishing, so the answer is incomplete"
+)
+_CUT_ABORTED = (
+    "answer_cut: finish_reason=aborted; "
+    "the model stopped before finishing, so the answer is incomplete"
+)
+
+
+def _stopped(message: str) -> dict:
+    """The client's answer for a proxy 502 naming how the model stopped."""
+    reason = message.split(":", 1)[0]
+    return {
+        "error": "HTTP 502: {...}",
+        "ok": False,
+        "status_code": 502,
+        "detail": {
+            "error": "upstream_error",
+            "provider": "deepseek",
+            "model": "deepseek-v4-pro",
+            "status": 200,
+            "message": message,
+            "reason": reason,
+            "tokens": 7,
+        },
+    }
+
+
 _UPSTREAM_500 = {
     "error": "HTTP 502: {...}",
     "ok": False,
@@ -267,6 +301,19 @@ def _task_assign_handler(monkeypatch):
     return nats
 
 
+def test_only_a_capacity_cut_of_the_named_stops_is_retried():
+    """A refusal is never sent again; a cut is, only when DeepSeek ran out of capacity."""
+    assert not intake.is_transient_llm_failure(
+        f"LLM call failed: deepseek 200 {_REFUSED}"
+    )
+    assert not intake.is_transient_llm_failure(
+        f"LLM call failed: deepseek 200 {_CUT_ABORTED}"
+    )
+    assert intake.is_transient_llm_failure(
+        f"LLM call failed: deepseek 200 {_CUT_CAPACITY}"
+    )
+
+
 @pytest.mark.parametrize(
     ("response", "expected"),
     [
@@ -279,8 +326,11 @@ def _task_assign_handler(monkeypatch):
             },
             "LLM call failed: deepseek 200 empty response from deepseek-v4-pro",
         ),
+        (_stopped(_REFUSED), f"LLM call failed: deepseek 200 {_REFUSED}"),
+        (_stopped(_CUT_CAPACITY), f"LLM call failed: deepseek 200 {_CUT_CAPACITY}"),
+        (_stopped(_CUT_ABORTED), f"LLM call failed: deepseek 200 {_CUT_ABORTED}"),
     ],
-    ids=["upstream-500", "empty-content"],
+    ids=["upstream-500", "empty-content", "refused", "cut-capacity", "cut-aborted"],
 )
 def test_llm_failure_is_recorded_on_the_board(llm, db, monkeypatch, response, expected):
     llm.response = response
@@ -288,8 +338,9 @@ def test_llm_failure_is_recorded_on_the_board(llm, db, monkeypatch, response, ex
     nats = _task_assign_handler(monkeypatch)
 
     # A 500 is transient: queued again MAX_TRANSIENT_RETRIES times, each
-    # saying why, then blocked with the error (issue #766). An empty answer
-    # blocks at once.
+    # saying why, then blocked with the error (issue #766); so is an answer
+    # DeepSeek cut for lack of capacity. An empty answer, a refusal and an
+    # answer cut for another reason block at once, their reason named.
     transient = intake.is_transient_llm_failure(expected)
     attempts = intake.MAX_TRANSIENT_RETRIES + 1 if transient else 1
     for attempt in range(attempts):

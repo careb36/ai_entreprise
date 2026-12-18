@@ -31,6 +31,14 @@ describe('CostLine', () => {
     expect(screen.getByTestId('cost-line')).toHaveTextContent('1.0k in · 500 out tokens')
   })
 
+  it('shows the cache hit ratio only when the provider reported it', () => {
+    const { unmount } = render(<CostLine cost={base} />)
+    expect(screen.queryByTestId('cost-cache-hit')).toBeNull()
+    unmount()
+    render(<CostLine cost={{ ...base, reported_turns: 3, cache_reported_turns: 2, cache_hit_ratio: 0.6 }} />)
+    expect(screen.getByTestId('cost-cache-hit')).toHaveTextContent('60% of input from cache (2 of 3 turns)')
+  })
+
   it('says price unknown with the reason, never $0.00', () => {
     render(<CostLine cost={{ ...base, cost_cents: null, reason: 'price_ambiguous', unpriced_models: ['split'] }} />)
     const line = screen.getByTestId('cost-line')

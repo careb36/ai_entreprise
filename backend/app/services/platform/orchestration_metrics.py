@@ -505,6 +505,12 @@ def record_agent_turn(
     # The input/output split, the estimate apart and the provider: what
     # ``run_cost`` prices the turn from (``token_usage``).
     details.update(usage_fields(llm_result))
+    # The reasoning effort the proxy reports it sent upstream (issue #891).
+    effort = (
+        llm_result.get("reasoning_effort") if isinstance(llm_result, dict) else None
+    )
+    if effort in ("low", "high", "max"):
+        details["reasoning_effort"] = effort
     if tool_calls:
         details["tool_calls"] = tool_calls
     result_payload: dict[str, Any] = {"result_type": result_type} if result_type else {}
