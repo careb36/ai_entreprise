@@ -112,22 +112,16 @@ def test_a_delivered_edit_of_a_crlf_file_changes_only_its_lines(project, state):
     assert (report["additions"], report["deletions"]) == (1, 1)
 
 
-def test_whole_content_keeps_the_replaced_file_s_style_unless_it_chose_its_own(project, state):
-    crlf, bom, chose, new = (project / n for n in ("crlf.txt", "bom.json", "chose.txt", "new.txt"))
+def test_whole_content_is_written_as_sent_and_a_bom_passes_the_check(project, state):
+    crlf = project / "crlf.txt"
     crlf.write_bytes(b"x\r\ny\r\n")
-    bom.write_bytes(b'\xef\xbb\xbf{"a": 1}\n')
-    chose.write_bytes(b"x\r\n")
     reports = daemon.write_files(str(project), [
-        {"path": "crlf.txt", "content": "x\nz\n"},
-        {"path": "bom.json", "content": '{"a": 2}\n'},
-        {"path": "chose.txt", "content": "x\ny\r\n"},
-        {"path": "new.txt", "content": "n\n"},
+        {"path": "crlf.txt", "content": "x\nz\n"},  # The Verifier compares its sha256.
+        {"path": "bom.json", "content": '\ufeff{"a": 2}\n'},
     ])
-    assert [r["status"] for r in reports] == ["written"] * 4
-    assert crlf.read_bytes() == b"x\r\nz\r\n"
-    assert bom.read_bytes() == b'\xef\xbb\xbf{"a": 2}\n'
-    assert chose.read_bytes() == b"x\ny\r\n"  # It has a \r: as given.
-    assert new.read_bytes() == b"n\n"
+    assert [r["status"] for r in reports] == ["written"] * 2
+    assert crlf.read_bytes() == b"x\nz\n"
+    assert (project / "bom.json").read_bytes() == b'\xef\xbb\xbf{"a": 2}\n'
 
 
 @POSIX

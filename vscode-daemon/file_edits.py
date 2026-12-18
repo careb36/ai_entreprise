@@ -110,22 +110,14 @@ def _normalized(edits: Any) -> Any:
     ]
 
 
-def _previous_text(target: Path) -> str | None:
-    """The UTF-8 text *target* holds now, or ``None`` (absent, binary or not UTF-8)."""
-    try:
-        data = target.read_bytes() if target.is_file() else None
-        return None if data is None or b"\0" in data[:8192] else data.decode("utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
-
-
 def resolve_content(target: Path, file_info: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
     """The text to write for *file_info*, or ``None`` with a refusal.
 
     Edits match the file with its line endings made ``\n`` and its byte order
-    mark taken off, and the result is written in the file's own style; whole
-    content keeps the replaced file's style where it leaves it open
-    (``line_endings``). The syntax check reads the text without a BOM.
+    mark taken off, and the result is written in the file's own style
+    (``line_endings``). Whole content is written as sent: the backend checks
+    the bytes read back against the sha256 of what it sent. The syntax check
+    reads the text without a BOM.
 
     Returns ``(text, extra)``: *extra* goes into the daemon's report for the
     file (``edits_applied``; or ``status`` and ``error`` when refused)."""
@@ -141,7 +133,7 @@ def resolve_content(target: Path, file_info: dict[str, Any]) -> tuple[str | None
         extra["edits_applied"] = len(file_info["edits"])
         checked, text = text, style.write(text)
     else:
-        text = line_endings.keep_style(_previous_text(target), str(file_info.get("content", "")))
+        text = str(file_info.get("content", ""))
         checked = line_endings.strip_bom(text)
     problem = syntax_error(str(file_info.get("path", "")), checked)
     if problem:

@@ -15,6 +15,9 @@ delivery rewrote the whole file with ``\\n`` (its diff showed every line).
   that mixed both comes out in its dominant one.
 - A UTF-8 byte order mark is taken off before matching and checking (Python's
   ``compile`` and ``json.loads`` refuse ``U+FEFF``) and put back on write.
+- Whole content is written as it was sent: the backend checks the sha256 of
+  what it sent against the bytes the daemon read back (the Verifier's
+  ``files_written``), so the daemon never restyles it.
 """
 
 from __future__ import annotations
@@ -63,18 +66,3 @@ def split(raw: str) -> tuple[str, Style]:
 def strip_bom(text: str) -> str:
     return text[1:] if text.startswith(BOM) else text
 
-
-def keep_style(previous: str | None, content: str) -> str:
-    """A whole file's new *content* in the style of the text it replaces.
-
-    Only what *content* leaves open: content with a ``\\r`` already chose its
-    line endings and keeps them, content starting with a BOM keeps it; a new
-    file (``previous`` ``None``) is written as given."""
-    if previous is None:
-        return content
-    _, style = split(previous)
-    if "\r" not in content and style.newline == "\r\n":
-        content = restore(content, "\r\n")
-    if style.bom and not content.startswith(BOM):
-        content = BOM + content
-    return content

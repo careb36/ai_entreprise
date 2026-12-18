@@ -57,9 +57,10 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
 - A file keeps its own line endings, byte order mark and mode (issue #902).
   An edit (the edit tool's or a delivery's `edits`) is matched with `\n`
   endings and no BOM and written back in the file's dominant style, the
-  majority rule `git_resolve` applies to a conflict region; whole content
-  that has no `\r` takes the replaced file's CRLF, and its BOM
-  (`line_endings.py`). A file is written in one step (`atomic_write.py`).
+  majority rule `git_resolve` applies to a conflict region
+  (`line_endings.py`). Whole content is written as sent, since the Verifier's
+  `files_written` compares the bytes read back with the sha256 of what the
+  backend sent. A file is written in one step (`atomic_write.py`).
 - The daemon's state (the originals of edited files, snapshots, the delivery
   journal, the map cache) is private to the person: `0700` folders,
   tightened when they already exist, and `0600` files created exclusively,
