@@ -60,6 +60,36 @@ def test_a_narrower_test_command_must_be_the_same_runner_exactly(project):
     assert not developer_tools._runs_with("npx vitest-custom run", "npx vitest")
 
 
+def test_a_test_run_s_output_is_redacted_before_the_model_sees_it(project):
+    """Issue #900: a test that prints its environment shows no credential."""
+    daemon = _load_daemon()
+    printed = (
+        "NATS_PASSWORD=bus-value-1\n"
+        "export SERVICE_API_KEY=abcdef123\n"
+        "MIRROR=https://someone:hunter22@mirror.example/simple\n"
+        "TOKEN=$FROM_SHELL\n"
+        "tests/test_auth.py::test_req_1_2_password_is_hashed PASSED\n"
+        "1 passed\n"
+    )
+    suite = {"exit_code": 0, "stdout": printed, "stderr": ""}
+    requester = _Requester(daemon, {"python -m pytest -q": suite})
+    box = developer_tools.WorkspaceToolbox(
+        requester, str(project), test_command="python -m pytest -q"
+    )
+    _observation, text = box.call(_call("workspace__run_tests"), 1)
+    assert "bus-value-1" not in text and "abcdef123" not in text
+    assert "hunter22" not in text
+    assert text.count("[line redacted: it looks like a secret]") == 3
+    assert "TOKEN=$FROM_SHELL" in text
+    assert "test_req_1_2_password_is_hashed PASSED" in text
+    assert text.endswith("1 passed\n")
+    # A file read keeps the narrower rule: an env-style line is not output.
+    assert (
+        context_read.redact_secrets("a.sh", "NATS_PASSWORD=x123")
+        == "NATS_PASSWORD=x123"
+    )
+
+
 def test_a_command_not_run_is_named_with_the_one_that_ran_instead(project):
     """Sprint 6 (2026-11-23): a QA asked for a check script, was answered the
     suite's output, and reported a traceback nothing produced."""

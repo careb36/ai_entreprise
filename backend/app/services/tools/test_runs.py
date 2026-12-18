@@ -15,7 +15,10 @@ there and the model sees its output, never a test run that could only fail
 on a missing package.
 
 Everything here is a request to the daemon and its reply: what the model
-says about a run is a claim; the delivery's own run is the evidence.
+says about a run is a claim; the delivery's own run is the evidence. What
+the install and the run printed reaches the model with every secret-looking
+line redacted (``context_read.redact_secrets``), as a program run's does
+(``program_runs``): a test can print the environment it ran in (issue #900).
 """
 
 from __future__ import annotations
@@ -26,10 +29,17 @@ from typing import Any
 
 from config import settings
 
+from services.evidence.context_read import redact_secrets
 from services.workspace import sandbox
 from services.workspace.project_profile import Context
 
 ROOT = ""
+
+
+def _redacted(what: str, output: str) -> str:
+    """*output* with its secret-looking lines redacted, its last newline kept."""
+    shown = redact_secrets(what, output, output=True)
+    return shown + "\n" if output.endswith("\n") and not shown.endswith("\n") else shown
 
 
 def detect(
@@ -104,7 +114,9 @@ def install_first(
         },
         timeout + sandbox.REPLY_MARGIN_SECONDS,
     )
-    output = f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
+    output = _redacted(
+        "install", f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
+    )
     return {
         "folder": folder,
         "command": command,
@@ -150,7 +162,9 @@ def execute(box: Any, command: str, extra: dict[str, Any]) -> tuple[Any, str, bo
     if isinstance(reply.get("sandbox"), dict):
         extra["sandbox"] = reply["sandbox"]
     extra["timed_out"] = bool(reply.get("timed_out"))
-    output = f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
+    output = _redacted(
+        "test run", f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
+    )
     if reply.get("error") and exit_code is None and not reply.get("timed_out"):
         raise RuntimeError(str(reply["error"]))
     return exit_code, output, bool(reply.get("timed_out"))

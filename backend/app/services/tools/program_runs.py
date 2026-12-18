@@ -258,7 +258,7 @@ def _text(
     record: dict[str, Any], reply: dict[str, Any], metrics: list[dict[str, Any]]
 ) -> str:
     output = f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
-    shown = redact_secrets(TOOL, output)[-TAIL_CHARS:]
+    shown = redact_secrets(TOOL, output, output=True)[-TAIL_CHARS:]
     if reply.get("timed_out"):
         head = f"The program ran past its time limit ({record['limits']['seconds']} s) and was stopped."
     elif record.get("exit_code") is None:
