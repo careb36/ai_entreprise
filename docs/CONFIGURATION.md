@@ -210,6 +210,7 @@ Model choice, most specific first: an agent's own model, the company's model for
 | `AUTOPILOT_MAX_REWORK_CYCLES` | unset | Deprecated old name of `MAX_REWORKS`, read with a warning when that is unset. |
 | `AUTOPILOT_QA_REWORK_ENABLED` | `true` | QA's "needs rework" sends the task back on its own. |
 | `DISPATCH_REQUEUE_COOLDOWN_SECONDS` | `90` | Minimum delay before a To do item is dispatched again. |
+| `TASK_RECOVERY_LIMIT` | `3` | Times an in-progress task no live worker holds is returned to To do with no progress between; the next time it is blocked for a person (a task that crashes the backend). Below 1: no limit. |
 | `INTEGRATION_RETRY_SECONDS` | `60` | How often a sprint's integration the daemon could not take is retried. |
 | `INTEGRATION_MAX_CONCURRENT` | `2` | Integrations at once per process (at least 1). |
 | `RUN_WINDOW_RECHECK_SECONDS` | `300` | Longest sleep of the run-window worker (at least 60). The window itself is a company setting. |

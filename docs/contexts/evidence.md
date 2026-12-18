@@ -118,6 +118,9 @@ implementation task is judged on the same tests with no such excuse.
   daemon's output.
 - `app_check.py`: the `dependencies_installed`, `application_started` and
   `e2e_run` checks, from the daemon's install and application run.
+  `application_started` passes only on a 2xx or 3xx answer at the probe path;
+  a 4xx is `unverifiable` with the status in `probe_status`, a 5xx or no
+  answer refuted (issue #901).
 - `security_probe.py`: the running application's answers to the daemon's probe
   as OWASP WSTG items. A credentialed CORS answer to any origin, a stack trace,
   a served git HEAD or `.env` refutes; missing headers are findings; what

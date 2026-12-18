@@ -18,10 +18,11 @@ shared rows and fakes are in ``task_events_helpers``.
 from __future__ import annotations
 
 import secrets
+from datetime import datetime
 
 import pytest
 import task_events_helpers
-from models import BacklogItem
+from models import BacklogItem, TaskEvent
 from services.tasks import board, task_events, task_projection
 from sqlalchemy import text
 from sqlmodel import Session
@@ -246,3 +247,52 @@ def test_the_inbox_loads_the_events_once_for_every_task(
     tasks = response.json()["blocked_tasks"]
     assert len(tasks) == 3
     assert all(t["reason"].startswith("QA quality gate failed") for t in tasks)
+
+
+# --- the chain's encoding, pinned (issue #901) --------------------------------
+#
+# Known-answer vectors, computed once from the encoding of CHAIN_VERSION 1 and
+# committed: every stored chain was hashed this way. A change to the encoding
+# needs a new CHAIN_VERSION, its own vector here, and version 1 still
+# verifiable; never edit a vector to make it pass (docs/contexts/tasks.md).
+# After DeepSeek Harness's persistence-changes rule (MIT).
+KNOWN_ANSWER_EVENT = {
+    "company_id": 7,
+    "sprint_id": 11,
+    "task_id": 42,
+    "seq": 3,
+    "prev_hash": "unsigned:" + "ab" * 32,
+    "event_type": "delivered",
+    "actor": "Developer",
+    "run_id": 5,
+    "verification_id": None,
+    "task_status": "in_review",
+    "legacy": False,
+    # Non-ASCII text and a value only ``default=str`` encodes.
+    "payload": {
+        "text": "Añadido: login ✓",
+        "flags": {"retry": False},
+        "at": datetime(2026, 1, 2, 3, 4, 5),
+    },
+    "created_at": datetime(2026, 12, 1, 9, 30, 15, 123456),
+}
+KNOWN_ANSWER_KEY = "known-answer-key"
+KNOWN_ANSWERS = {
+    1: (
+        "unsigned:da9dada0e4071e9fb2ed88c712c4cf9f7827875899bb575b06a21d6b0a084d61",
+        "hmac-sha256:b3c065a03d6a6cb181aee003f1f91c645b9bb67567ba5dee6350e7d5a1021769",
+    ),
+}
+
+
+def test_the_chain_encoding_of_version_1_still_gives_its_known_answers():
+    event = TaskEvent(**KNOWN_ANSWER_EVENT)
+    unsigned, keyed = KNOWN_ANSWERS[1]
+    assert task_events.event_hash(event, None) == unsigned
+    assert task_events.event_hash(event, KNOWN_ANSWER_KEY) == keyed
+
+
+def test_the_current_chain_version_has_a_known_answer():
+    assert task_events.CHAIN_VERSION in KNOWN_ANSWERS, (
+        "a new CHAIN_VERSION needs its own known-answer vector"
+    )
