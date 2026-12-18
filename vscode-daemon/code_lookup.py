@@ -111,6 +111,10 @@ def lookup(workspace_path: str, data: Dict[str, Any]) -> Dict[str, Any]:
     asked = data.get("lookup")
     if isinstance(asked, dict) and asked.get("kind") in project_facts.KINDS:
         return project_facts.facts(workspace_path, data)  # §5.10.
+    if isinstance(asked, dict) and asked.get("source") == "lsp":
+        import lsp_lookup  # Imports code_graph, which imports this module.
+
+        return lsp_lookup.lookup(workspace_path, data)  # §5.16.
     root = workspace_read._root(workspace_path)
     kind, name, path, max_files = _request(asked, data)
     deadline = time.monotonic() + code_graph.DEADLINE_SECONDS
