@@ -191,12 +191,14 @@ async def run(
         session, nats_client, item, sprint
     )
     blocks, overflow = scope_review.pending(session, sprint.company_id, item.id, reply)
+    # The project's instruction files and today's date, as QA's prompt ends.
+    context = await review_prompt.project_context(nats_client, item, sprint)
     calls = []
     for reviewer in reviewers:
         prompt = review_prompt.build(
             session, item, sprint, reviewer, deliverable, failures, branch_view, blocks
         )
-        calls.append((reviewer, prompt))
+        calls.append((reviewer, prompt + context))
         await _announce(nats_client, sprint, item, reviewer, "started", step)
     answers = await _fan_out(sprint.company_id, sprint.id, item.id, calls)
     answered = []
