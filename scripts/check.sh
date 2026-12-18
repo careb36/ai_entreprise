@@ -13,8 +13,9 @@
 #     files of frontend/src and `npx tsc --noEmit`;
 #   - a change to .github/workflows/: actionlint, when it is installed;
 #   - always, being fast: the two dependency rules, the file-size ratchet,
-#     the changelog fragments (scripts/check_changelog.py) and the container
-#     hardening rules (scripts/check_containers.py).
+#     the changelog fragments (scripts/check_changelog.py), the container
+#     hardening rules (scripts/check_containers.py) and the silent-except
+#     ratchet (scripts/check_silent_excepts.py, with the ruff below).
 # full runs the whole backend suite in parallel, ruff on app and tests, the
 # LLM proxy's tests, the whole frontend (tsc, lint, test:run, build),
 # actionlint and the rule checks.
@@ -193,6 +194,7 @@ rule_checks() {
   run_step "configuration in one place" python3 -I scripts/check_config.py
   run_step "changelog fragments" python3 -I scripts/check_changelog.py
   run_step "container hardening" python3 -I scripts/check_containers.py
+  run_step "silent excepts" env CHECK_RUFF="$(ruff_cmd)" python3 -I scripts/check_silent_excepts.py
 }
 
 actionlint_step() {

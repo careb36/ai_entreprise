@@ -139,7 +139,9 @@ def test_a_read_is_answered_and_recorded_on_the_verdicts_turn(client, with_tools
 
     assert verdict.startswith("APPROVED:")
     first, second = client.sent
-    assert {t["function"]["name"] for t in first["tools"]} == READ_ONLY
+    assert {t["function"]["name"] for t in first["tools"]} == READ_ONLY | {
+        "results__read"
+    }
     assert first["structured"] and first["max_tokens"] == qa_review.REVIEW_MAX_TOKENS
     tool_reply = second["messages"][-1]
     assert tool_reply["role"] == "tool" and "return sum(xs)" in tool_reply["content"]

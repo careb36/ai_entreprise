@@ -983,6 +983,7 @@
       "deliverable_ready": "📦 {{agent}} produced a deliverable for: {{task}}. Running quality checks before QA review.",
       "review_handoff": "🧪 {{task}} moved to QA review.",
       "agent_complete": "✅ {{agent}} completed: {{task}}",
+      "node_error": "Error in {{node}}: {{error}}",
       "architect_consulting": "📐 {{agent}} is consulting the Architect on: {{task}}",
       "architect_consulted": "📐 Architect brief delivered for: {{task}}",
       "failed": "❌ Task failed: {{error}}",
@@ -2541,6 +2542,12 @@
         "APPROVED": "Approved",
         "COMMENTED": "Commented",
         "DISMISSED": "Dismissed"
+      },
+      "forge": {
+        "bot": "Bot",
+        "resolved": "Resolved on the forge",
+        "outdated": "Outdated: was line {{line}}",
+        "outdatedAt": "Outdated: was line {{line}} at {{commit}}"
       }
     },
     "panel": {

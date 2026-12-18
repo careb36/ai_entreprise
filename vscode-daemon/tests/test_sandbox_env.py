@@ -68,7 +68,11 @@ def docker(tmp_path, monkeypatch):
             want = args[args.index("--filter") + 1].split("=", 1)[1]
             k, _, val = want.partition("=")
             print("\\n".join(n for n, labels in load("volumes.json").items() if labels.get(k) == val)); sys.exit(0)
+        if args[:2] == ["container", "inspect"]:  # every run's container started
+            print("2026-12-18T10:00:00Z"); sys.exit(0)
         if args[0] == "run":
+            if "--cidfile" in args:  # the runtime created the container
+                open(args[args.index("--cidfile") + 1], "w").write("fakecontainerid")
             if "--entrypoint" in args:
                 sys.exit(0)
             src = next(a.split(":/workspace")[0] for a in args if a.endswith(":/workspace:rw"))

@@ -1,0 +1,63 @@
+{
+  "description": "The chain from the root down to the folder a task works in: the root's AGENTS.md, its CLAUDE.md left out as a duplicate, and the folder's own AGENTS.md, broad to specific, each with the sha256 of the bytes read.",
+  "subject": "workspace.instructions",
+  "workspace": {
+    "files": {
+      "AGENTS.md": "Run the tests with `make test`.\n",
+      "CLAUDE.md": "Run the tests with `make test`.\n",
+      "api/AGENTS.md": "Every endpoint has a test in api/tests.\n",
+      "api/app.py": "app = None\n"
+    }
+  },
+  "request": {
+    "workspace_root": "$WORKSPACE",
+    "paths": [
+      "api/app.py",
+      "../outside.py"
+    ],
+    "max_bytes": 4096
+  },
+  "reply": {
+    "files": [
+      {
+        "path": "AGENTS.md",
+        "folder": "",
+        "sha256": "1f35de44ea0ae35c400943e4ba156e20be3ba4f488b5f424b1ea96c04c462cc4",
+        "bytes": 32,
+        "text": "Run the tests with `make test`.\n",
+        "truncated": false
+      },
+      {
+        "path": "api/AGENTS.md",
+        "folder": "api",
+        "sha256": "7f59a3544578dbd0193a5a43acf3190b3c203148aa57b2d4b098235d1647ed34",
+        "bytes": 40,
+        "text": "Every endpoint has a test in api/tests.\n",
+        "truncated": false
+      }
+    ],
+    "skipped": [
+      {
+        "path": "CLAUDE.md",
+        "reason": "duplicate",
+        "duplicate_of": "AGENTS.md",
+        "sha256": "1f35de44ea0ae35c400943e4ba156e20be3ba4f488b5f424b1ea96c04c462cc4"
+      }
+    ],
+    "folders": [
+      "",
+      "api"
+    ],
+    "ignored": [
+      "../outside.py"
+    ],
+    "max_bytes": 4096,
+    "bytes": 72,
+    "names": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "AGENTS.local.md",
+      "CLAUDE.local.md"
+    ]
+  }
+}

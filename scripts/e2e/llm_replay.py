@@ -49,7 +49,7 @@ from pathlib import Path
 
 FORMAT = "fabrique-llm-recording/1"
 OVERRIDE_FILE = "replay.override.json"
-# The text of ``mcp_tools.unknown_tool_note`` (test_mcp_tools.py keeps the two in step).
+# The text of ``mcp_tools.unknown_tool_note`` (test_tool_history.py keeps the two in step).
 UNKNOWN_TOOL_REPLY = re.compile(
     r"^(?:Unknown tool (?:'.*'|\".*\")\.|The call named no tool\.)(?: Did you mean \S+\?)? Call a tool by its exact name: ",
     re.S,

@@ -1,0 +1,88 @@
+{
+ "data": {
+  "repository": {
+   "pullRequest": {
+    "reviewThreads": {
+     "pageInfo": {
+      "hasNextPage": false,
+      "endCursor": "Y3Vyc29yOjI="
+     },
+     "nodes": [
+      {
+       "isResolved": false,
+       "isOutdated": true,
+       "path": "b.py",
+       "diffSide": "LEFT",
+       "line": null,
+       "originalLine": 14,
+       "comments": {
+        "pageInfo": {
+         "hasNextPage": false
+        },
+        "nodes": [
+         {
+          "databaseId": 3,
+          "body": "This loop is quadratic.",
+          "url": "https://github.com/ana/app/pull/12#discussion_r3",
+          "createdAt": "2026-12-01T10:00:00Z",
+          "state": "SUBMITTED",
+          "author": {
+           "__typename": "User",
+           "login": "mia"
+          },
+          "originalCommit": {
+           "oid": "2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "isResolved": false,
+       "isOutdated": false,
+       "path": "b.py",
+       "diffSide": "RIGHT",
+       "line": 20,
+       "originalLine": 20,
+       "comments": {
+        "pageInfo": {
+         "hasNextPage": true
+        },
+        "nodes": [
+         {
+          "databaseId": 4,
+          "body": "Unused import `os`.",
+          "url": "https://github.com/ana/app/pull/12#discussion_r4",
+          "createdAt": "2026-12-01T10:00:00Z",
+          "state": "SUBMITTED",
+          "author": {
+           "__typename": "Bot",
+           "login": "lint-bot"
+          },
+          "originalCommit": {
+           "oid": "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         },
+         {
+          "databaseId": 6,
+          "body": "draft",
+          "url": "https://github.com/ana/app/pull/12#discussion_r6",
+          "createdAt": "2026-12-01T10:00:00Z",
+          "state": "PENDING",
+          "author": {
+           "__typename": "User",
+           "login": "ana"
+          },
+          "originalCommit": {
+           "oid": "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

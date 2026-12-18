@@ -1,0 +1,88 @@
+{
+ "data": {
+  "repository": {
+   "pullRequest": {
+    "reviewThreads": {
+     "pageInfo": {
+      "hasNextPage": true,
+      "endCursor": "Y3Vyc29yOjE="
+     },
+     "nodes": [
+      {
+       "isResolved": false,
+       "isOutdated": false,
+       "path": "a.py",
+       "diffSide": "RIGHT",
+       "line": 3,
+       "originalLine": 3,
+       "comments": {
+        "pageInfo": {
+         "hasNextPage": false
+        },
+        "nodes": [
+         {
+          "databaseId": 1,
+          "body": "Name this better.",
+          "url": "https://github.com/ana/app/pull/12#discussion_r1",
+          "createdAt": "2026-12-01T10:00:00Z",
+          "state": "SUBMITTED",
+          "author": {
+           "__typename": "User",
+           "login": "ana"
+          },
+          "originalCommit": {
+           "oid": "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         },
+         {
+          "databaseId": 5,
+          "body": "Agreed.",
+          "url": "https://github.com/ana/app/pull/12#discussion_r5",
+          "createdAt": "2026-12-01T10:00:00Z",
+          "state": "SUBMITTED",
+          "author": {
+           "__typename": "User",
+           "login": "leo"
+          },
+          "originalCommit": {
+           "oid": "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "isResolved": true,
+       "isOutdated": false,
+       "path": "a.py",
+       "diffSide": "RIGHT",
+       "line": 8,
+       "originalLine": 8,
+       "comments": {
+        "pageInfo": {
+         "hasNextPage": false
+        },
+        "nodes": [
+         {
+          "databaseId": 2,
+          "body": "Typo here.",
+          "url": "https://github.com/ana/app/pull/12#discussion_r2",
+          "createdAt": "2026-12-01T10:00:00Z",
+          "state": "SUBMITTED",
+          "author": {
+           "__typename": "User",
+           "login": "leo"
+          },
+          "originalCommit": {
+           "oid": "1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

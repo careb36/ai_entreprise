@@ -18,7 +18,7 @@ scripts/land.sh <branch> # merge with main, run `full` on the merge, fast-forwar
   actionlint for workflow changes, and always the rule checks
   (`check_architecture.py`, `check_frontend_architecture.py`,
   `check_file_sizes.py`, `check_config.py`, `check_changelog.py`,
-  `check_containers.py`).
+  `check_containers.py`, `check_silent_excepts.py`).
 - **`full`** runs the whole backend suite in parallel, ruff, the LLM proxy's
   tests, the whole frontend (`tsc`, lint, tests, build), actionlint and the rule
   checks.
@@ -52,6 +52,12 @@ cd backend && PYTHONPATH=.:app python3 -m pytest tests/test_x.py -n 0  # a few, 
   (`xdist_group("wall_clock")`).
 - **Lint** with the ruff version CI pins: `pip install "ruff==0.17.1"`, then
   `ruff check app tests && ruff format --check app tests`.
+- **Silent excepts.** `scripts/check_silent_excepts.py` counts, per file,
+  the `except …: pass` (S110) and blind `except Exception` (BLE001) sites
+  under `backend/app`, `backend/tests`, `vscode-daemon` and `llm-proxy`, a
+  `# noqa` included, and holds each file to
+  `scripts/silent_except_baseline.json`: a count may shrink, never grow, and
+  a new file starts at zero. `--update` lowers the entries (issue #901).
 - **New dependencies** go in `backend/pyproject.toml` with the refreshed
   `poetry.lock` in the same commit.
 
@@ -177,8 +183,11 @@ gap without a key (issue #892, after DeepSeek Harness's `llm-replay`, MIT):
   answer after a length cut (with the fallback model's attempt), and an
   inline tool call. `llm-proxy/tests/test_recording.py` feeds the proxy the
   recorded upstream answers again and checks it still makes the recorded
-  responses; `backend/tests/test_mcp_tools.py` runs the real client and tool
-  loop against the replay over HTTP.
+  responses; `backend/tests/test_tool_observability.py` runs the real client
+  and tool loop against the replay over HTTP. When the loop changes what it
+  sends (a tool offered from the first round, `results__read` for one), the
+  replay refuses the new shape: record the sample again rather than loosen
+  the match.
 
 Mock only the model, the network and the clock; assert on what the code
 under test did, never on what the model said it did. A recording is a test

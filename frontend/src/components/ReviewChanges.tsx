@@ -65,10 +65,10 @@ function FileDiffTable({ path, rows }: { path: string; rows: PatchRow[] }) {
   const { t } = useTranslation()
   const [showAll, setShowAll] = useState(false)
   const [commenting, setCommenting] = useState<string | null>(null)
-  const { canComment, byLine } = useFileComments(path)
+  const { canComment, byLine, outdated } = useFileComments(path)
   const shown = showAll ? rows : rows.slice(0, ROWS_SHOWN)
   const shownKeys = new Set(shown.map(row => rowTarget(row)).filter(target => target !== null).map(target => targetKey(target)))
-  const elsewhere = [...byLine.entries()].filter(([key]) => !shownKeys.has(key)).flatMap(([, comments]) => comments)
+  const elsewhere = [...byLine.entries()].filter(([key]) => !shownKeys.has(key)).flatMap(([, comments]) => comments).concat(outdated)
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse font-mono text-xs leading-5">

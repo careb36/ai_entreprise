@@ -32,6 +32,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from services.tools import result_spill
+
 # The workspace tools that change a file, so an earlier read of it is stale;
 # a folder's deletion makes every read under it stale.
 CHANGES = ("edit", "move", "delete", "rename")
@@ -54,7 +56,16 @@ def _hash(value: Any) -> str:
 
 
 def summary_line(observation: dict[str, Any]) -> str:
-    """One line for a call, from its observation alone."""
+    """One line for a call, from its observation alone; a result kept whole
+    by ``result_spill`` names the handle that reads it again."""
+    line = _line(observation)
+    handle = (observation.get("spill") or {}).get("handle")
+    if handle:
+        line += f"; {result_spill.READ_TOOL} handle={handle} reads the whole result"
+    return line
+
+
+def _line(observation: dict[str, Any]) -> str:
     tool = str(observation.get("tool") or "")
     server = str(observation.get("server") or "")
     args = observation.get("arguments") or {}

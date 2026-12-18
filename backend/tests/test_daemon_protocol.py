@@ -457,3 +457,18 @@ def test_the_announcement_never_carries_a_hash_or_a_run():
     text = json.dumps(abilities.announcement())
     for word in ("sha256", "digest", "exit_code", "stdout", "observed"):
         assert word not in text
+
+
+def test_the_image_copies_every_daemon_module():
+    """WHEN a module is added next to daemon.py THEN the image copies it: a
+    module left out of the Dockerfile's COPY list fails at import in the
+    container (``ModuleNotFoundError``), not in these tests."""
+    daemon_dir = REPO / "vscode-daemon"
+    copied = {
+        word
+        for line in (daemon_dir / "Dockerfile").read_text().splitlines()
+        if line.startswith("COPY ")
+        for word in line.split()[1:]
+    }
+    modules = {p.name for p in daemon_dir.glob("*.py")}
+    assert modules - copied == set(), "daemon modules the image does not copy"

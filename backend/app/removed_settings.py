@@ -8,11 +8,15 @@ if TYPE_CHECKING:
     from config import Settings
 
 # Settings that no longer do anything, kept declared so an old .env still loads.
+# Each one's value lost an effect, so startup names it (CONTRIBUTING.md §6, the
+# lost-effect tier). A setting whose value never had one, such as
+# OPENPROJECT_TOKEN_DEV, stays declared in config.py and is not named.
 REMOVED_SETTINGS: dict[str, str] = {
     name: "the console assistants were removed (issue #750); the team's Architect gives the second opinion"
     for name in (
         "CONSOLE_ASSISTANTS_ENABLED",
         "CONSOLE_ASSISTANT_TIMEOUT_SECONDS",
+        "CONSOLE_ASSISTANT_EXCERPT_CHARS",
         "CONSOLE_ASSISTANT_STRATEGY",
         "CONSOLE_ASSISTANT_ALLOWED_ROLES",
         "COPILOT_CLI_COMMAND_TEMPLATE",

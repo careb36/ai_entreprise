@@ -3,11 +3,6 @@ Application settings for Fabrique Enterprise Backend.
 
 Every value can be overridden by an environment variable of the field's name
 (case-sensitive, the inner ``Config`` class) or a local ``.env`` file.
-
-Usage::
-
-    from config import settings
-    db_url = settings.POSTGRES_HOST
 """
 
 from typing import Any
@@ -266,6 +261,8 @@ class Settings(BaseSettings):
     # (``services/repo_map.py``): at most this many characters of ranked
     # definitions beside the tree; 0 leaves them out.
     REPO_MAP_MAX_CHARS: int = 3000
+    # Project AGENTS.md/CLAUDE.md chain in prompts, UTF-8 bytes (project_instructions.py); 0: off.
+    PROJECT_INSTRUCTIONS_MAX_BYTES: int = 12288
     # The related code in the Developer's prompt (``services/tools/code_graph.py``):
     # the files around the task's seeds, the recent runs that wrote them and
     # (TASK_EDGES, ``code_graph_tasks.py``) the tasks around it; 0 leaves it out.
@@ -304,6 +301,11 @@ class Settings(BaseSettings):
     # latest view stays whole while all results fit MAX_CHARS (0: no bound).
     TOOL_HISTORY_KEEP_ROUNDS: int = 3
     TOOL_HISTORY_MAX_CHARS: int = 120000
+    # A result over its budget (``tools/result_spill.py``): the whole text kept for
+    # ``results__read``, at most this many characters in all (0: off); and the
+    # counts of one call repeated at which the loop reminds the model (empty: off).
+    TOOL_RESULT_SPILL_MAX_CHARS: int = 8000000
+    TOOL_REPEAT_THRESHOLDS: str = "3,5,8"
     # Named sections of the Developer's task prompt left out of every prompt,
     # comma-separated (``services/loop/worker/prompt_budget.py``, issue #443):
     # a with/without comparison for the bench. Empty: nothing is off.
@@ -351,11 +353,11 @@ class Settings(BaseSettings):
     # message names no reset time (services/producers/cli_cooldowns.py).
     CLAUDE_CLI_DEFAULT_COOLDOWN_MINUTES: int = 10
 
-    # Removed with the console assistants (issue #750): the team's Architect
-    # gives the second opinion. Never read; declared so a .env that still sets
-    # one does not stop the backend (the settings refuse unknown keys from that
-    # file), and named once at startup (``removed_settings.py``).
+    # Removed with the console assistants (issue #750). Never read; declared so
+    # a .env that sets one still loads (unknown keys from that file are refused),
+    # and named once at startup (removed_settings.py, CONTRIBUTING.md §6).
     CONSOLE_ASSISTANTS_ENABLED: str | None = None
+    CONSOLE_ASSISTANT_EXCERPT_CHARS: str | None = None
     CONSOLE_ASSISTANT_TIMEOUT_SECONDS: str | None = None
     CONSOLE_ASSISTANT_STRATEGY: str | None = None
     CONSOLE_ASSISTANT_ALLOWED_ROLES: str | None = None
@@ -534,12 +536,13 @@ class Settings(BaseSettings):
     SMTP_TIMEOUT_SECONDS: float = 20.0
 
     # ---------------------------------------------------------------------------
-    # Operational values that were read with os.getenv where they are used
-    # (issue #766, phase A of the configuration work): the same names and
-    # defaults, now in one place; the modules keep their floors.
+    # Operational values once read with os.getenv where used (issue #766,
+    # phase A): same names and defaults, in one place; modules keep floors.
     # ---------------------------------------------------------------------------
     # The task worker re-dispatches a To do item no sooner than this.
     DISPATCH_REQUEUE_COOLDOWN_SECONDS: int = 90
+    # Recoveries of an orphaned task with no progress between, then blocked (#901).
+    TASK_RECOVERY_LIMIT: int = 3
     # QA's "needs rework" sends the task back to the Developer on its own.
     AUTOPILOT_QA_REWORK_ENABLED: bool = True
     # A task's one rework budget, every cause together (issue #766); a company
@@ -547,17 +550,14 @@ class Settings(BaseSettings):
     # Unset: AUTOPILOT_MAX_REWORK_CYCLES (its old name, deprecated), else 3.
     MAX_REWORKS: int | None = None
     AUTOPILOT_MAX_REWORK_CYCLES: int | None = None
-    # A close's integration the daemon could not take is retried this often;
-    # this many run at once per process (at least 1).
+    # A close's integration the daemon could not take: retry period; per process at once (>=1).
     INTEGRATION_RETRY_SECONDS: float = 60.0
     INTEGRATION_MAX_CONCURRENT: int = 2
-    # The backend's retries when the LLM proxy cannot be reached.
     LLM_PROXY_MAX_RETRIES: int = 2
     LLM_PROXY_RETRY_BACKOFF_SEC: float = 1.0
     # How long a coding CLI missing from the sandbox is not offered again.
     ASSISTANT_UNAVAILABLE_COOLDOWN_MINUTES: int = 30
-    # The workspace snapshot in the Developer's prompt
-    # (services/workspace/workspace_snapshot.py); each has a floor there.
+    # The workspace snapshot (services/workspace/workspace_snapshot.py); floors there.
     WORKSPACE_SNAPSHOT_ENABLED: bool = True
     WORKSPACE_SNAPSHOT_CACHE_TTL: int = 60
     WORKSPACE_SNAPSHOT_MAX_FILES: int = 4000

@@ -493,3 +493,21 @@ def test_a_quorum_counts_a_head_verified_only_when_enough_authorities_vouch(
     assert report["segments"][0]["strength"] == "verified"
     assert report["segments"][1]["strength"] == "below_quorum"
     assert audit_checkpoints.create(sqlite_session, cid, anchor.id, "human:o")
+
+
+def test_the_statement_encoding_of_version_1_still_gives_its_known_answer():
+    """Pinned (issue #901): every anchor a customer or an authority signed
+    covers these bytes. A change needs a new STATEMENT_VERSION, its own vector
+    and version 1 still verifiable; never edit this vector to make it pass."""
+    body = audit_anchors.statement(
+        7, 3, "hmac-sha256:" + "ef" * 32, datetime(2026, 12, 1, 9, 30, 15, 999, UTC)
+    )
+    assert body == (
+        b'{"anchored_at":"2026-12-01T09:30:15Z","chain_hash":"hmac-sha256:'
+        + b"ef" * 32
+        + b'","company_id":7,"seq":3,"type":"la-fabrique.audit-anchor","v":1}'
+    )
+    assert hashlib.sha256(body).hexdigest() == (
+        "ba61c9e23dd85a24fef7b8b1821608a3a05d453c729199785144725f4a50a904"
+    )
+    assert audit_anchors.STATEMENT_VERSION == 1, "add the new version's vector"

@@ -983,6 +983,7 @@
       "deliverable_ready": "📦 {{agent}} produjo un entregable para: {{task}}. Se corren los controles de calidad antes de la revisión de QA.",
       "review_handoff": "🧪 {{task}} pasó a revisión de QA.",
       "agent_complete": "✅ {{agent}} terminó: {{task}}",
+      "node_error": "Error en {{node}}: {{error}}",
       "architect_consulting": "📐 {{agent}} está consultando al Architect sobre: {{task}}",
       "architect_consulted": "📐 El Architect entregó su informe para: {{task}}",
       "failed": "❌ La tarea falló: {{error}}",
@@ -2541,6 +2542,12 @@
         "APPROVED": "Aprobó",
         "COMMENTED": "Comentó",
         "DISMISSED": "Descartada"
+      },
+      "forge": {
+        "bot": "Bot",
+        "resolved": "Resuelto en la forja",
+        "outdated": "Desactualizado: era la línea {{line}}",
+        "outdatedAt": "Desactualizado: era la línea {{line}} en {{commit}}"
       }
     },
     "panel": {

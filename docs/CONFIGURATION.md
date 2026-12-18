@@ -212,6 +212,7 @@ Model choice, most specific first: an agent's own model, the company's model for
 | `AUTOPILOT_MAX_REWORK_CYCLES` | unset | Deprecated old name of `MAX_REWORKS`, read with a warning when that is unset. |
 | `AUTOPILOT_QA_REWORK_ENABLED` | `true` | QA's "needs rework" sends the task back on its own. |
 | `DISPATCH_REQUEUE_COOLDOWN_SECONDS` | `90` | Minimum delay before a To do item is dispatched again. |
+| `TASK_RECOVERY_LIMIT` | `3` | Times an in-progress task no live worker holds is returned to To do with no progress between; the next time it is blocked for a person (a task that crashes the backend). Below 1: no limit. |
 | `INTEGRATION_RETRY_SECONDS` | `60` | How often a sprint's integration the daemon could not take is retried. |
 | `INTEGRATION_MAX_CONCURRENT` | `2` | Integrations at once per process (at least 1). |
 | `RUN_WINDOW_RECHECK_SECONDS` | `300` | Longest sleep of the run-window worker (at least 60). The window itself is a company setting. |
@@ -293,11 +294,14 @@ Design: [`docs/design/rsi-loop.md`](design/rsi-loop.md). Both need the company t
 | `MCP_HTTP_ALLOWED_HOSTS` | `""` | Hosts an MCP server may reach over plain http. |
 | `TOOL_HISTORY_KEEP_ROUNDS` | `3` | Older tool results go to the model as one line each. `0` keeps all whole. |
 | `TOOL_HISTORY_MAX_CHARS` | `120000` | An old `workspace__read` still the latest view of its lines stays whole while all tool results in the history fit this many characters; past it the oldest reads become one line. `0`: no bound. |
+| `TOOL_RESULT_SPILL_MAX_CHARS` | `8000000` | A tool result over `MCP_RESULT_MAX_CHARS` is shown as head and tail with a handle; the whole text is kept in the backend's memory for the turn's tool loop, read back with `results__read`. At most this many characters kept in all, the oldest dropped first. `0`: off, results are cut head-only. |
+| `TOOL_REPEAT_THRESHOLDS` | `3,5,8` | The counts of the same tool call with the same arguments in a row, inside one turn's tool loop, at which a reminder is appended to that call's result (a short one at the first, a detailed one after). Advisory only. Empty: off. |
 | `EDIT_LINT_ENABLED` | `true` | Lint a file after `workspace__edit`, and offer `workspace__lint` in execution turns. |
 | `EDIT_LINT_TIMEOUT_SECONDS` | `60` | Timeout of that lint. |
 | `PROGRAM_RUNS_PER_TASK` | `5` | Runs of a declared program (`workspace__run_program`) one task attempt may make. See [`docs/design/project-programs-and-screenshots.md`](design/project-programs-and-screenshots.md). |
 | `PROGRAM_EVAL_RUNS_PER_TASK` | `3` | Runs of an `evaluation` program among them, with scores rounded to the declared precision (the owner's decision 3). Only the Owner, who sets the deployment, raises it. |
 | `REPO_MAP_MAX_CHARS` | `3000` | Repository map in prompts. `0` leaves it out. |
+| `PROJECT_INSTRUCTIONS_MAX_BYTES` | `12288` | "Project instructions" section of the Developer's, the Architect's and QA's prompts: the project's own `AGENTS.md` / `CLAUDE.md` (and `.local`) files from the root down to the folders the task names, read by the daemon (`workspace.instructions`, which caps it at 65536), in UTF-8 bytes. The most specific files are kept first; only the most specific one is cut. `0` leaves it out. |
 | `CODE_GRAPH_MAX_CHARS` | `2500` | "Related code" section: callers, tests to run, dependencies, recent runs, the tasks around this one, in that order, so the cap drops the end first. `0` leaves it out, recorded as `disabled` on the run's prompt measure. |
 | `CODE_GRAPH_STORE` | `postgres` | Where the code graph is kept: `postgres`, `neo4j` (only with `NEO4J_ENABLED`) or `off`. |
 | `CODE_GRAPH_TASK_EDGES` | `true` | "Related code" reads the stored record edges: it ends with the tasks that cover the same criteria, the tasks this one depends on and the tasks that wait for it, each with its latest run's verdict, and its recent runs come from the stored `touched` and verdict edges; with none stored, from the records, and the text says which. The tasks are last in the section, so the cap drops them first. `false` leaves the section as it was before the record edges were read. |
@@ -464,7 +468,12 @@ Read by the Electron main process (`frontend/electron/`).
 
 ## Removed, ignored if set
 
-Still declared so an old `.env` loads; the backend logs each one set at startup. Remove them: `CONSOLE_ASSISTANTS_ENABLED`, `CONSOLE_ASSISTANT_TIMEOUT_SECONDS`, `CONSOLE_ASSISTANT_STRATEGY`, `CONSOLE_ASSISTANT_ALLOWED_ROLES`, `COPILOT_CLI_COMMAND_TEMPLATE`, `CLAUDE_CLI_COMMAND_TEMPLATE`, `CLAUDE_CLI_ALLOWED_TOOLS`, `CLAUDE_CLI_APPEND_SYSTEM_PROMPT`, `CLAUDE_CLI_HIGH_VALUE_ROLES`, `OPENPROJECT_TOKEN_DEV`. The janitor warns about `RETENTION_GLASSROOM_DAYS`.
+Still declared so an old `.env` loads (the backend refuses an unknown key in that file). What a removed or narrowed variable's old value does is decided by its effect, as [`CONTRIBUTING.md`](../CONTRIBUTING.md) §6 sets out: a value that no longer does anything is accepted silently, one whose effect is lost is named at startup, and one that switched a check off or set a cap is refused.
+
+- Named at startup, the console assistants' (issue #750): `CONSOLE_ASSISTANTS_ENABLED`, `CONSOLE_ASSISTANT_TIMEOUT_SECONDS`, `CONSOLE_ASSISTANT_EXCERPT_CHARS`, `CONSOLE_ASSISTANT_STRATEGY`, `CONSOLE_ASSISTANT_ALLOWED_ROLES`, `COPILOT_CLI_COMMAND_TEMPLATE`, `CLAUDE_CLI_COMMAND_TEMPLATE`, `CLAUDE_CLI_ALLOWED_TOOLS`, `CLAUDE_CLI_APPEND_SYSTEM_PROMPT`, `CLAUDE_CLI_HIGH_VALUE_ROLES` (`backend/app/removed_settings.py`). Remove them.
+- Accepted silently, never read by any release: `OPENPROJECT_TOKEN_DEV`.
+- The janitor warns about `RETENTION_GLASSROOM_DAYS` when it is a positive number of days, not when it is `0`, unset or not a number.
+- No longer read by any component, no effect: `PROJECTS_ROOT_CONTAINER` (the daemon reads the projects, issue #111) and `FABRIQUE_VENDOR_SUPPORT_URL` (its export never worked; `ERROR_REPORT_URL` replaces it, issue #541).
 
 ## Legacy, unused
 

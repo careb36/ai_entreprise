@@ -7,12 +7,25 @@ on the observation."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
+from llm_proxy_client import LLMProxyClient
+from mcp.server.mcpserver import MCPServer
+from mcp_types import ToolAnnotations
 from services.loop import answers
 from services.loop.worker import execute as worker_execute
-from services.tools import developer_tools, mcp_tools, research_tools, workspace_edits
+from services.tools import (
+    developer_tools,
+    mcp_tools,
+    research_tools,
+    result_spill,
+    workspace_edits,
+)
 
 MARKUP = '<tool_calls><invoke name="workspace__read">src/a.py</invoke></tool_calls>'
 
@@ -256,3 +269,190 @@ def test_plain_http_to_a_listed_host_is_refused_for_its_scheme():
     )
     assert observation["refused"] == "host not allowed"
     assert "Refused: host not allowed" in text and "https only" in text
+
+
+# --- replayed transcripts (issue #892) ---------------------------------------
+# The e2e fake model serves the committed sample (scripts/e2e/replay/,
+# recorded through the real proxy from DeepSeek's documented answer shapes)
+# by role and call order; the real client and the real loop run against it.
+
+REPO = Path(__file__).resolve().parents[2]
+SAMPLE = REPO / "scripts" / "e2e" / "replay" / "deepseek_sample"
+
+
+@pytest.fixture()
+def tracker_box():
+    """The tools the sample was recorded with, on a real in-process MCP server."""
+    srv = MCPServer("tracker")
+
+    @srv.tool(annotations=ToolAnnotations(read_only_hint=True))
+    def search_issues(query: str, limit: int = 5) -> str:
+        """Search the tracker."""
+        return f"found {limit} issues for {query}"
+
+    @srv.tool()
+    def create_issue(title: str) -> str:
+        """Open an issue."""
+        return "opened"
+
+    @srv.tool()
+    def boom(x: str) -> str:
+        raise RuntimeError("nope")
+
+    box = mcp_tools.Toolbox([{"name": "tracker", "transport": "inproc", "server": srv}])
+    yield box
+    box.close()
+
+
+@pytest.fixture()
+def replayed(tmp_path):
+    """Start the fake model in replay mode; yields ``start(override=None)``."""
+    spec = importlib.util.spec_from_file_location(
+        "e2e_fake_llm_892", REPO / "scripts" / "e2e" / "fake_llm.py"
+    )
+    fake = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fake)
+    fake.VIOLATIONS_LOG = str(tmp_path / "violations.log")
+    servers = []
+
+    def start(override=None):
+        fake.REPLAY = fake.llm_replay.Replay.from_dir(SAMPLE, override)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), fake.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        client = LLMProxyClient(base_url=f"http://127.0.0.1:{server.server_port}")
+        client.max_retries = 0
+        return fake, client
+
+    yield start
+    for server in servers:
+        fake.REPLAY.release.set()
+        server.shutdown()
+        server.server_close()
+
+
+def _violations(fake) -> str:
+    path = Path(fake.VIOLATIONS_LOG)
+    return path.read_text() if path.exists() else ""
+
+
+def _sample_user(role: str) -> list[dict]:
+    line = (SAMPLE / f"{role}.jsonl").read_text().splitlines()[0]
+    return json.loads(line)["request"]["messages"]
+
+
+def test_a_replayed_round_sends_deepseek_s_reasoning_back(tracker_box, replayed):
+    fake, client = replayed()
+    result, observations = mcp_tools.chat_with_tools(
+        client, _sample_user("Developer"), "deepseek-flash", "Developer", tracker_box
+    )
+    assert result["choices"][0]["message"]["content"].startswith("Fix the first issue")
+    assert [o["tool"] for o in observations] == ["search_issues"]
+    first = fake.REPLAY.received[0][2]["messages"]
+    second = fake.REPLAY.received[1][2]["messages"]
+    assert len(first) == 1
+    sent = next(m for m in second if m["role"] == "assistant")
+    assert sent["reasoning_content"].startswith(
+        "The task asks for the open login issue"
+    )
+    assert fake.REPLAY.remaining().get("Developer") is None
+    assert _violations(fake) == ""
+
+
+def test_a_request_that_drops_the_reasoning_is_refused_not_answered(
+    tracker_box, replayed
+):
+    fake, client = replayed()
+    user = _sample_user("Developer")
+    tools = [*tracker_box.schemas(), result_spill.READ_SCHEMA]
+    first = client.chat(user, "deepseek-flash", "Developer", tools=tools)
+    assistant = dict(first["choices"][0]["message"])
+    assistant.pop("reasoning_content")
+    call = assistant["tool_calls"][0]["id"]
+    tool = {"role": "tool", "tool_call_id": call, "content": "found"}
+    answer = client.chat(
+        [*user, assistant, tool], "deepseek-flash", "Developer", tools=tools
+    )
+    assert answer["status_code"] == 500
+    assert answer["detail"]["error"] == "replay_mismatch"
+    assert "assistant+tool_calls" in _violations(fake)
+    answer = client.chat(_sample_user("Developer"), "deepseek-flash", "Nobody")
+    assert answer["status_code"] == 500 and answer["detail"]["error"] == "unknown_role"
+
+
+def test_replayed_tool_arguments_cut_at_the_length_limit_are_an_error_result(
+    tracker_box, replayed
+):
+    fake, client = replayed()
+    result, observations = mcp_tools.chat_with_tools(
+        client, _sample_user("Architect"), "deepseek-flash", "Architect", tracker_box
+    )
+    assert observations[0]["is_error"] is True
+    assert observations[0]["reason"].startswith("malformed arguments")
+    tool = next(
+        m for m in fake.REPLAY.received[1][2]["messages"] if m["role"] == "tool"
+    )
+    assert tool["content"].startswith("Error: malformed arguments")
+    assert result["choices"][0]["message"]["content"].startswith("Search for")
+    assert _violations(fake) == ""
+
+
+def test_a_replayed_empty_answer_after_a_length_cut_is_a_named_error(replayed):
+    _fake, client = replayed()
+    answer = client.chat(_sample_user("PO"), "deepseek-flash", "PO")
+    assert answer["ok"] is False and answer["status_code"] == 502
+    assert answer["detail"]["reason"] == "empty_content_reasoning_exhausted"
+
+
+def test_the_sidecar_injects_a_5xx_before_the_recorded_call_and_a_hang(
+    replayed, tmp_path
+):
+    ready = tmp_path / "hanging"
+    override = tmp_path / "replay.override.json"
+    override.write_text(
+        json.dumps(
+            {
+                "patches": [
+                    {
+                        "role": "Developer",
+                        "at": 0,
+                        "mode": "insert",
+                        "entry": {"kind": "http_error", "status": 503},
+                    },
+                    {
+                        "role": "PO",
+                        "at": 0,
+                        "entry": {
+                            "kind": "hang",
+                            "seconds": 30,
+                            "ready_file": str(ready),
+                        },
+                    },
+                ]
+            }
+        )
+    )
+    fake, client = replayed(override)
+    failed = client.chat(_sample_user("Developer"), "deepseek-flash", "Developer")
+    assert failed["status_code"] == 503
+    retried = client.chat(
+        _sample_user("Developer"),
+        "deepseek-flash",
+        "Developer",
+        tools=[
+            {"type": "function", "function": {"name": n}}
+            for n in (
+                "tracker__boom",
+                "tracker__create_issue",
+                "tracker__search_issues",
+                "results__read",
+            )
+        ],
+    )
+    assert retried["choices"][0]["message"]["tool_calls"]
+    client.timeout = 1
+    hung = client.chat(_sample_user("PO"), "deepseek-flash", "PO")
+    assert hung["reason"] == "proxy_read_timeout" and ready.exists()
+    assert fake.REPLAY.remaining() == {"Architect": 2, "Developer": 1, "SecOps": 1}
+    with pytest.raises(fake.llm_replay.ReplayError, match="replay_unconsumed"):
+        fake.REPLAY.assert_consumed()

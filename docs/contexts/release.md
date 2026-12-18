@@ -59,7 +59,14 @@ the daemon observed.
 - `local_merge.py`: merges a task's or the integration's branch into a local
   base branch, with no remote. A conflict changes nothing.
 - `review_sync.py`: brings a published request's comments back as
-  `ReviewComment`s, never duplicated.
+  `ReviewComment`s, never duplicated. What the forge said about each thread
+  (issue #920) is kept in its own fields, apart from a person's `resolved_at`:
+  `external_resolved` (resolved there: no review carries it as rework),
+  `external_outdated` with `external_anchor_commit` (carried at the line it
+  was written on, marked outdated, never moved onto today's code) and
+  `external_author_type` (`bot` or `user`: a bot's comment is kept, labelled
+  as the bot's). A daemon that does not send them leaves them empty, which
+  keeps the earlier behaviour.
 - `git_setup.py`: sets the Git workflow from what the daemon observed in the
   folder (`git.is_repo`), never from what the request says.
 

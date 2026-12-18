@@ -77,6 +77,15 @@ _SEARCH_REPLACE = (
 ) + SMALL_EDITS
 
 
+def developer_system_prompt(agent: dict[str, Any]) -> str:
+    """The agent's own system prompt, else one from its seniority, role and specialty."""
+    return agent.get("system_prompt") or (
+        f"You are a {agent.get('seniority', 'Senior')} {agent.get('role', 'Developer')} "
+        f"specializing in {agent.get('specialty', 'software engineering')}. "
+        "Produce clear, actionable, production-quality deliverables."
+    )
+
+
 def file_instructions(edit_format: str | None) -> str:
     """The output format section for *edit_format* (``services/models/edit_format``):
     ``auto`` (and anything else) is the format every task had before #689."""

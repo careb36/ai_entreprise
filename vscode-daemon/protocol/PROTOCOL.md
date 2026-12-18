@@ -87,7 +87,7 @@ connects), under `abilities` (`vscode-daemon/abilities.py`):
 | --- | --- |
 | `abilities_version` | The announcement's own shape (`abilities.ABILITIES_VERSION`, 1). Adding a subject or a feature keeps it; the backend reads versions up to `daemon_abilities.SUPPORTED_ABILITIES_VERSION` and treats a higher one as no announcement. |
 | `subjects` | Every request subject the daemon serves (kept equal to `daemon.subscriptions` by `test_daemon_protocol.py`). |
-| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15, §5.16). `lsp` on `workspace.related` (§5.16) is announced only while the daemon's machine configures a usable language server. |
+| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15, §5.16, §5.18). `lsp` on `workspace.related` (§5.16) is announced only while the daemon's machine configures a usable language server. |
 
 **A claim, never an observation.** The backend (`daemon_liveness`, with
 `daemon_abilities`) keeps the announcement per daemon under
@@ -106,6 +106,7 @@ choose whether to send a request and how to word a reply that lacks a field:
 | `workspace.git.resolve` (issue #781) | No resolution: the conflict waits for a person, as before. | Not asked: only a daemon that announces it resolves. |
 | `task_branch` on `workspace.git.resolve` (`services/loop/task_branch_resolution`, issue #781) | Not asked: an `update_from` conflict is left to the integration, as before. | Not asked either. |
 | `workspace.git.tag` (`services/release/audit_tag`, issue #830) | Not asked: the sprint's `git_tag` anchor is recorded `failed`, "the workspace daemon does not announce workspace.git.tag". | Asked; nobody answering is recorded the same way, as undelivered. |
+| `workspace.instructions` (`services/loop/worker/project_instructions.py`) | Not asked: the prompts go without the project's instruction files, as before. | Asked; nobody answering (an older daemon) or an error leaves the section out, as before. |
 | `lsp` on `workspace.related` (`services/tools/lsp_navigation`, issue #893) | Not asked: the navigation tools answer from the code graph. | Not asked either. |
 | `full_log` (`services/workspace/run_logs.observe`) | A reply without it is "does not announce full_log on <subject>". | "a daemon from before full logs". With `true`, it says the daemon announced it but sent none. |
 
@@ -213,6 +214,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.search` | request | `workspace_read.py` | `workspace_root`, `pattern`, `path`? | `pattern`, `matches`, `files_scanned`, `match_count`, `truncated`, … |
 | `workspace.find` | request | `workspace_read.py` | `workspace_root`, `pattern`, `path`? | `pattern`, `path`, `files`, `match_count`, `truncated` |
 | `workspace.map` | request | `repo_map.py` | `workspace_root`, `max_chars`? | `map`, `fingerprint`, `definitions`, `shown`, `partial`, `cached`, … |
+| `workspace.instructions` | request | `agent_instructions.py` | `workspace_root`, `paths`?, `max_bytes`? (§5.17) | `files` (`path`, `folder`, `sha256`, `bytes`, `text`, `truncated`), `skipped` (`path`, `reason`, `duplicate_of`?), `folders`, `ignored`, `max_bytes`, `bytes` |
 | `workspace.edit` | request | `workspace_edit.py`, `workspace_move.py`, `workspace_tree.py` | `workspace_root`, `session`, `op`? (`edit`, `move`, `delete`, §5.1.4; `rename`, `delete_folder`, §5.1.6), `path`, lines or `search` / `replace`, or `to_path` / `to_line`? | `path`, `sha256_before`, `sha256_after`, `bytes`, `lines`, `checked`, the window; a move `moved_lines`, `moved_sha256`, `source`, `target`; a delete `deleted`; a rename `moved_sha256`, `source`, `target`; a folder deletion `deleted`, `existed`, `folders`, `files` |
 | `workspace.edit.finish` | request | `workspace_edit.py` | `workspace_root`, `session` | `session`, `files`, `folders`? (§5.1.6) |
 | `workspace.signatures` | request | `signatures.py` | `workspace_root`, `wanted` (`path`, `names`) | `files` (per file `status`, `sha256`, per name `found` / `unknown` / `missing`) |
@@ -236,7 +238,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.self_host.git` | request | `self_host_git.py` | `view` (`branches`, `land_preview` with `branch`, `origin`, `push_preview`, `fix_commit` with `issue`; §5.11) | `ok`, `view` and its fields |
 | `workspace.self_host.land` | request | `self_host_git.py` | `branch`, `expected_head`, `land_owner`? (§5.11) | `ok`, `exit_code`, `outcome`, `landed`, `main_before`, `main_after`, `record`, `output_tail` |
 | `workspace.self_host.push` | request | `self_host_git.py` | `main`, `origin_main` (§5.11) | `ok`, `before`, `after`, `main`, `pushed`, `notes_ref`, `refspecs`, `remote_url` |
-| `workspace.git.reviews` | request | `platform_reviews.py` | `workspace_root`, `url`, `provider`, `forge_policy`? (§5.3) | `ok`, `url`, `comments`, `truncated` |
+| `workspace.git.reviews` | request | `platform_reviews.py` | `workspace_root`, `url`, `provider`, `forge_policy`? (§5.3) | `ok`, `url`, `comments` (with the thread's `resolved`, `outdated`, `anchor_commit`, `author_type`, §5.18), `truncated`, `thread_state` |
 | `workspace.git.read_at` | request | `git_read_at.py` | `workspace_root`, `base`?, `commit`?, `paths`?, `folders`?, `list`?, `worktree`? | `ok`, `commit`, `worktree`?, `base`, `files` (per path `status` and `content_b64`), `folders` (every file under each, sorted), `tree`?, `sandbox_required` (§5.5) |
 | `workspace.app.check` | request | `app_run.py`, `browser_probe.py`, `security_probe.py`, `run_logs.py` | `workspace_root`, `start_command`, `port`, `probe_path`?, `e2e_command`?, `sandbox`?, `browser_probe`?, `security_probe`?, `full_log`? | `listening`, probes, the e2e run, `browser_probe`?, `security_probe`?, `full_log`?, or `error` |
 | `workspace.git.integrate` | request | `sprint_integration.py`, `git_auto_resolve.py` | `workspace_root`, `branch`, `merge`, `depends_on`? (§5.13), `ancestry`? (§5.13), `baseline`? (§5.13), `forge_policy`? (§5.3) | `ok`, the integration branch and its merges, `conflict` (the first) and `conflicts`, `skipped`, `resolved`, `changed_files`, `ancestry` (§5.13), `base_commit` and `base_worktree` (§5.13), `forge_policy`, `remote_contacted` |
@@ -467,7 +469,13 @@ request goes through the command policy and then the sandbox's rules
 the reply carries `sandbox` with `forced_by_daemon: true`. When that mode
 cannot run (no Docker or Podman, no bubblewrap), the reply is
 `{"success": false, "error": "sandbox unavailable: <reason>"}` and nothing
-ran: never the host. Without a floor nothing changes: the host, and **no
+ran: never the host. In container mode a run that ended is "unavailable" only
+on the runtime's own evidence (issue #898): it wrote no container ID to the
+`--cidfile` in a folder of the daemon's, or `container inspect` says the
+container it created never started. Never on the exit code or the output,
+which are the command's to choose: a command that exits 125 (the runtime's own
+failure code, and `git bisect`'s skip code) replies with `exit_code: 125`, a
+failure like any other. Without a floor nothing changes: the host, and **no
 `sandbox` in the reply of a request that did not ask**, so a backend from
 before this change reads the same replies. The report appears whenever the
 command left the host, because then the evidence must say where it ran.
@@ -1051,6 +1059,84 @@ process's handshake, transient open, cancellation and shutdown in
 `workspace.related/a-language-server-lookup-without-a-server.json` and
 `backend/tests/test_workspace_navigation.py`.
 
+### 5.17 The project's instruction files (additive, subject `workspace.instructions`)
+
+`workspace.instructions` answers the instruction files a project keeps for
+coding agents, which the backend puts in the Developer's, the Architect's
+and QA's prompts as the project owner's guidance: context, never evidence,
+and below La Fabrique's own rules (`backend/app/services/loop/worker/
+project_instructions.py`). After DeepSeek Harness's
+`packages/context/agent-instructions` (MIT; the design, no code taken).
+
+- **The chain.** In each folder from `workspace_root` down to the folder of
+  each entry of `paths` (files or folders relative to the root, at most 50;
+  none: the root alone), `AGENTS.md`, `CLAUDE.md`, then the local overlays
+  `AGENTS.local.md` and `CLAUDE.local.md`, broad to specific (`folders`).
+  Nothing above the root is read, nor any file in the person's home.
+- **Duplicates.** In one folder, a file whose trimmed content matches an
+  earlier one is `skipped` with `reason: duplicate` and `duplicate_of`.
+- **The budget.** `max_bytes` (default 12 KiB, at most 64 KiB; `0` reads
+  nothing) bounds the UTF-8 text sent. The most specific files are kept
+  first; a broader file that does not fit is `skipped` with `reason:
+  budget`, and only the most specific is cut, at a character boundary,
+  with `truncated: true`. A file over 256 KiB is `too_large`, unread.
+- **Guards.** A folder a listing skips or that may hold secrets is not
+  entered; a file that resolves outside the project (`outside`), is not a
+  regular file (`not_a_file`) or may hold secrets (`sensitive`) is never
+  read. An absolute path or one with `..` is named in `ignored`.
+
+Each file carries the sha256 of the bytes the daemon read (the whole file,
+also when its text was cut). Announced as a subject (§2.1); an older daemon
+that does not answer leaves the prompts as they were.
+
+### 5.18 The forge's thread state on review comments (additive, issue #920, feature `thread_state`)
+
+`workspace.git.reviews` (`platform_reviews.py`) adds, to each comment of its
+reply, what the forge answered about the comment's thread, read with the
+person's own `gh` or `glab` login as before. A key the forge did not answer is
+left out, never guessed:
+
+| Field | GitHub | GitLab |
+| --- | --- | --- |
+| `resolved` | The review thread's `isResolved`. | The note's `resolved`, on a resolvable discussion only. |
+| `outdated` | The thread's `isOutdated`. | Not sent: the discussions API has no such flag. |
+| `anchor_commit` | With `outdated: true`: the `originalCommit` of the thread's first comment. | Not sent. |
+| `author_type` | `bot` when the account's kind is `Bot` (`author.__typename`, or REST `user.type` for reviews and general comments), else `user`. | Not sent: the note's author carries no account kind. |
+
+- **Read as threads.** On GitHub the line comments come from GraphQL
+  `reviewThreads` (`gh api graphql`, pages of 50 threads, 100 comments each;
+  a cursor that does not advance stops the read), since REST
+  `pulls/{n}/comments` carries no resolution. A pending comment is left out,
+  as a pending review is. More comments than a page holds sets `truncated`.
+- **Never re-anchored.** An outdated comment's `line` is the thread's
+  `originalLine`, the line of the code it was written on at `anchor_commit`;
+  the REST read used `line or original_line`, a line number of other code.
+- **Fallback.** When the GraphQL read fails (`gh api` refused or answered no
+  threads), the REST comments are read as before, without `resolved`,
+  `outdated` or `anchor_commit`, and the reply says `thread_state: false`;
+  otherwise `thread_state: true`. A daemon from before #920 sends neither.
+- **The backend** (`services/release/review_sync.py`) keeps each value in its
+  own field (`external_resolved`, `external_outdated`,
+  `external_anchor_commit`, `external_author_type`), apart from a person's
+  `resolved_at`: a thread resolved on the forge is not carried as rework, an
+  outdated one is carried at its original line and commit marked outdated, a
+  bot's comment is kept and labelled as the bot's. A value of the wrong type
+  is stored as unknown. Without the fields, today's behaviour.
+
+Announced as the `thread_state` feature of `workspace.git.reviews` (§2.1),
+though it adds no request field: the backend asks the same way and reads
+whatever the reply carries, so the announcement is informative only.
+
+The forge's state is what the forge answered, relayed by the person's CLI:
+the backend never accepts it from an agent. Covered by
+`vscode-daemon/tests/test_platform_reviews.py` (recorded `gh api graphql` and
+`glab api` answers in `vscode-daemon/tests/data/`) and
+`backend/tests/test_review_sync.py`, which validates a reply built from the
+recordings against the schema. After DeepSeek Harness's
+`packages/experimental/forge-github` (`threads.ts`, MIT): the design (threads
+with their state, the original anchor kept apart from the current one, the
+`Bot` account kind), no code taken.
+
 ## 6. Conformance fixtures
 
 `fixtures/v1/<subject>/<scenario>.json`, one recorded exchange per file, in
@@ -1085,7 +1171,7 @@ plain JSON:
 Fixtures cover `workspace.status`, `workspace.heartbeat`,
 `workspace.capabilities`, `workspace.generate`, `workspace.execute`,
 `workspace.list`, `workspace.read`, `workspace.search`, `workspace.find`,
-`workspace.map`, `workspace.related` (a language-server lookup without a server too, §5.16), `workspace.graph`, `workspace.signatures`,
+`workspace.map`, `workspace.instructions`, `workspace.related` (a language-server lookup without a server too, §5.16), `workspace.graph`, `workspace.signatures`,
 `workspace.hash`, `workspace.sandbox.reset`, `workspace.inspect` and
 `workspace.browse` (`workspace.execute` also with `full_log`, replayed
 against an in-memory object store, and read back and hashed by the backend's
@@ -1112,3 +1198,11 @@ prints after checking it.
   and `fixtures/v2/`, and widen the backend's `SUPPORTED_PROTOCOL` so it
   speaks both the current and the previous version for one release. A daemon
   that still serves the old version keeps it in `protocol_min`.
+- **An old value** a peer may still send (an older backend's request field,
+  an older daemon's reply field) is classified by its effect, as
+  [`CONTRIBUTING.md`](../../CONTRIBUTING.md) §6 sets out. "Readers ignore
+  what they do not know" is right only for a value with no effect or a lost
+  one: a field that restricts what the daemon may do fails closed when it is
+  missing or unknown (`forge_policy`, §5.3; the sandbox floor, §5.2), and an
+  old value whose meaning changes is a new version. A value that only older
+  peers send stays accepted (`sandbox.purpose: assistant`, §5.2).

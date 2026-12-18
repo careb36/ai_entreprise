@@ -17,7 +17,13 @@ from pathlib import Path
 import pytest
 import workspace_read  # the daemon's module, on sys.path via conftest
 from config import settings
-from services.tools import developer_tools, mcp_tools, tool_history
+from services.tools import (
+    developer_tools,
+    mcp_tools,
+    repeat_guard,
+    result_spill,
+    tool_history,
+)
 
 _DAEMON_PATH = Path(__file__).resolve().parents[2] / "vscode-daemon" / "daemon.py"
 
@@ -370,6 +376,147 @@ def test_a_read_made_stale_or_repeated_by_a_later_call_is_summarized():
     assert texts[3].endswith("(the file changed after this read)")
     assert texts[6] == "x" * 5000
     assert texts[4].startswith(tool_history.PREFIX + "edited a.py")
+
+
+# -- long results kept whole and repeated calls (issue #897) ----------------
+
+
+def test_retain_keeps_a_head_and_a_tail_within_the_budget():
+    text = "HEAD" + "m" * 1000 + "TAIL"
+    head, tail, omitted = result_spill.retain(text, 101)
+    assert head.startswith("HEAD") and tail.endswith("TAIL")
+    assert (len(head), len(tail)) == (51, 50)
+    assert omitted == len(text) - 101
+    assert result_spill.retain("short", 10) == ("short", "", 0)
+
+
+def test_fit_shows_head_tail_and_a_handle_and_keeps_the_whole_text():
+    text = "first line\n" + "x" * 5000 + "\nFAILED test_z - AssertionError"
+    observation = {}
+    with result_spill.run_scope():
+        shown = result_spill.fit(text, 600, observation)
+        spill = observation["spill"]
+        assert len(shown) <= 600 and observation["truncated"] is True
+        assert shown.startswith("first line") and "[...]" in shown
+        assert "FAILED test_z - AssertionError" in shown
+        assert spill["handle"] in shown and spill["chars"] == len(text)
+        read = {
+            "function": {
+                "name": "results__read",
+                "arguments": json.dumps(
+                    {"handle": spill["handle"], "offset": 11, "length": 100}
+                ),
+            }
+        }
+        obs, reply = result_spill.read_call(read, 2, 600)
+        assert reply.splitlines()[1] == "x" * 100 and not obs["is_error"]
+        assert obs["spill_read"]["sha256"] == spill["sha256"]
+        assert obs["read_only"] is True and "characters follow" in reply
+        whole, more = "", 0  # Paging through returns the exact text.
+        while more < len(text):
+            read["function"]["arguments"] = json.dumps(
+                {"handle": spill["handle"], "offset": more}
+            )
+            obs, reply = result_spill.read_call(read, 3, 600)
+            assert len(reply) <= 600
+            whole += (
+                reply.split("\n", 1)[1].split("\n[", 1)[0]
+                if obs["spill_read"]["end"] < len(text)
+                else reply.split("\n", 1)[1]
+            )
+            more = obs["spill_read"]["end"]
+        assert whole == text
+    # The loop is over: the text is gone, and another loop cannot read it.
+    with result_spill.run_scope():
+        obs, reply = result_spill.read_call(read, 1, 600)
+    assert obs["is_error"] and reply.startswith("Error: no kept result")
+    assert len(result_spill.STORE) == 0
+
+
+def test_without_a_loop_or_a_store_the_cut_is_head_only_as_before(monkeypatch):
+    observation = {}
+    assert result_spill.fit("y" * 900, 500, observation) == "y" * 500 + (
+        "\n[result cut here]"
+    )
+    assert observation == {"truncated": True}
+    monkeypatch.setattr(settings, "TOOL_RESULT_SPILL_MAX_CHARS", 100)
+    with result_spill.run_scope():
+        assert result_spill.fit("y" * 900, 500, observation).endswith(
+            "[result cut here]"
+        )
+    assert "spill" not in observation
+
+
+def test_the_store_drops_the_oldest_past_its_bound(monkeypatch):
+    monkeypatch.setattr(settings, "TOOL_RESULT_SPILL_MAX_CHARS", 3000)
+    with result_spill.run_scope():
+        first, second = {}, {}
+        result_spill.fit("a" * 2000, 500, first)
+        result_spill.fit("b" * 2000, 500, second)
+        assert len(result_spill.STORE) == 1
+        read = {
+            "function": {
+                "name": "results__read",
+                "arguments": {"handle": first["spill"]["handle"]},
+            }
+        }
+        assert result_spill.read_call(read, 1, 500)[0]["is_error"]
+
+
+def test_a_summarized_result_names_its_handle():
+    line = tool_history.summary_line(
+        {
+            "server": "tracker",
+            "tool": "x",
+            "result_chars": 9000,
+            "spill": {"handle": "r1-abc"},
+        }
+    )
+    assert "results__read handle=r1-abc" in line
+
+
+def _repeat(name, **arguments):
+    return {"function": {"name": name, "arguments": json.dumps(arguments)}}
+
+
+def test_canonical_arguments_ignore_key_order_at_every_depth():
+    a = repeat_guard.canonical({"b": 1, "a": {"y": [{"q": 1, "p": 2}], "x": 0}})
+    b = repeat_guard.canonical({"a": {"x": 0, "y": [{"p": 2, "q": 1}]}, "b": 1})
+    assert a == b == '{"a":{"x":0,"y":[{"p":2,"q":1}]},"b":1}'
+    assert repeat_guard.preview("z" * 600).endswith("… (+100 more chars)")
+
+
+def test_reminders_escalate_at_three_five_and_eight():
+    guard = repeat_guard.RepeatGuard((3, 5, 8))
+    texts = [
+        guard.observe(_repeat("workspace__search", pattern="foo", path="."), False, n)[
+            1
+        ]
+        for n in range(1, 10)
+    ]
+    assert [bool(t) for t in texts] == [0, 0, 1, 0, 1, 0, 0, 1, 0]
+    assert texts[2] == repeat_guard.GENTLE_REMINDER
+    assert "consecutive_calls: 5" in texts[4] and '"pattern":"foo"' in texts[4]
+    record = guard.record()
+    assert record["longest"]["count"] == 9
+    assert [r["level"] for r in record["reminders"]] == [
+        "gentle",
+        "detailed",
+        "detailed",
+    ]
+
+
+def test_other_arguments_and_successful_polls_end_the_run():
+    guard = repeat_guard.RepeatGuard((3,))
+    assert guard.observe(_repeat("t__a", x=1), False, 1)[0] == 1
+    assert guard.observe(_repeat("t__a", x=1), False, 1)[0] == 2
+    assert guard.observe(_repeat("t__a", x=2), False, 1)[0] == 1
+    guard.observe(_repeat("t__a", x=2), False, 2)
+    assert guard.observe(_repeat("jobs__wait", id=1), False, 2) == (0, "")
+    assert guard.observe(_repeat("t__a", x=2), False, 2)[0] == 1
+    assert repeat_guard.RepeatGuard(()).observe(_repeat("t__a"), False, 1) == (0, "")
+    assert repeat_guard.thresholds("5, 3, 1, x, 3") == (3, 5)
+    assert repeat_guard.RepeatGuard((3,)).record() is None
 
 
 # --- recorded transcripts (issue #892) ---------------------------------------

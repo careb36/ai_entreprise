@@ -32,6 +32,7 @@ start. Coding agents start from [`CLAUDE.md`](../CLAUDE.md).
 - [`../CONTRIBUTING.md`](../CONTRIBUTING.md): branches, commits, landing.
 - [`../CHANGELOG.md`](../CHANGELOG.md): what changed, release by release.
 - [`retrospectives/2026-11-self-hosting.md`](retrospectives/2026-11-self-hosting.md): La Fabrique run on itself (issue #329).
+- [`postmortems/`](postmortems/README.md): one record per failure that got through, with why every safety net missed it and the guardrails added; the template is in its README.
 - [`architecture/MIGRATION.md`](architecture/MIGRATION.md): the move to context folders (ADR 0016), step by step.
 - [`HACKATHON.md`](HACKATHON.md): the competition entry and its demo path.
 - [`../CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md): the rules for participating.

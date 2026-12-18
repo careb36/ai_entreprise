@@ -59,6 +59,16 @@ class ReviewComment(SQLModel, table=True):
     external_id: str | None = Field(default=None, index=True)
     external_url: str | None = None
     external_state: str | None = None
+    # What the forge answered about the comment's thread (issue #920), each
+    # empty when the daemon did not say: resolved there (never carried as
+    # rework), outdated (``line`` is then the line it was written on, at
+    # ``external_anchor_commit``, never a line of today's code), and whether
+    # the account that wrote it is a ``bot`` or a ``user``. The forge's own
+    # state, kept apart from ``resolved_at``, which a person sets here.
+    external_resolved: bool | None = None
+    external_outdated: bool | None = None
+    external_anchor_commit: str | None = None
+    external_author_type: str | None = None
 
 
 class RunPublication(SQLModel, table=True):

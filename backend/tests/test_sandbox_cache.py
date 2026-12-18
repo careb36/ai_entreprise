@@ -94,7 +94,11 @@ def docker(tmp_path, monkeypatch):
                 volumes = load("volumes.json"); volumes.pop(args[2], None); save("volumes.json", volumes); sys.exit(0)
             if args[0] == "kill":
                 sys.exit(0)
+            if args[:2] == ["container", "inspect"]:  # every run's container started
+                print("2026-12-18T10:00:00Z"); sys.exit(0)
             if args[0] == "run":
+                if "--cidfile" in args:  # the runtime created the container
+                    open(args[args.index("--cidfile") + 1], "w").write("fakecontainerid")
                 images = load("images.json")
                 if os.path.exists(os.path.join(state, "pull-on-run")):
                     # The run pulls the image: from now on the runtime has it.
