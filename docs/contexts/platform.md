@@ -320,7 +320,8 @@ break-glass team exclusion and `sso_domains.notify_lapsed`
 (`sso_domain_lapsed` to every Owner: a re-check's definite negative, or 14
 days without a definite positive answer, `lapsed_unconfirmed`). The loop's
 `workflow_revert` (issue #829, slice 6) sends `workflow_reverted` and
-`workflow_flagged` to the Owners.
+`workflow_flagged` to the Owners, and its `workflow_proposals` sends
+`workflow_proposed` when the ScrumMaster's proposed version waits for one.
 
 ### Audit anchors
 
