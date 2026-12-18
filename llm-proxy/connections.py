@@ -101,10 +101,13 @@ def call(conn: dict, model: str, data: dict, post, timeout: float) -> tuple[dict
             request_headers(conn), payload, timeout,
         )
     except UpstreamError as exc:
+        # The reason and the billed tokens travel on: dropping them turned a
+        # named ``upstream_timeout`` into an anonymous failure (issue #916).
         clean = UpstreamError(
             exc.provider, exc.model, exc.status, redact(conn, str(exc.message)),
-            retriable=exc.retriable,
+            retriable=exc.retriable, reason=exc.reason,
         )
+        clean.tokens = exc.tokens
         raise clean from None
     # No choices, or an empty answer, is a named error here as on every route.
     check_openai_answer(conn["name"], model, status, result)

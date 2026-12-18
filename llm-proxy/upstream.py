@@ -7,7 +7,11 @@ timeout is not retried elsewhere: the request's time budget is already spent.
 
 Some failures carry a named ``reason`` the caller can act on, and the
 message starts with it: ``upstream_timeout`` (no complete answer within the
-budget, keep-alive lines included), ``empty_content`` (a 2xx answer with no
+budget, keep-alive lines included; not retried), ``upstream_stalled`` (a
+streamed call's provider sent nothing, not even a keep-alive, for the idle
+timeout; retried on the fallback model while the budget lasts),
+``stream_closed`` (a stream that ended without ``[DONE]`` or a stop; not
+retried, ``sse.py``), ``empty_content`` (a 2xx answer with no
 text and no tool call) and ``empty_content_reasoning_exhausted`` (the same,
 cut at ``finish_reason: length`` after the model's reasoning, DeepSeek's
 ``reasoning_content``, used the whole ``max_tokens``). Reasoning text is
@@ -27,13 +31,18 @@ overrule. Design source: DeepSeek Harness (MIT),
 """
 
 import json
+import socket
+import threading
 import time
 
 import requests
+import sse
+import urllib3
 from timeouts import CONNECT_TIMEOUT_SECONDS
 from usage import openai_reported_count
 
 UPSTREAM_TIMEOUT = "upstream_timeout"
+UPSTREAM_STALLED = "upstream_stalled"
 EMPTY_CONTENT = "empty_content"
 EMPTY_CONTENT_REASONING_EXHAUSTED = "empty_content_reasoning_exhausted"
 CONTENT_REFUSED = "content_refused"
@@ -180,24 +189,103 @@ def _timed_out(provider: str, model: str, timeout: float) -> UpstreamError:
     )
 
 
+def _stalled(provider: str, model: str, idle: float) -> UpstreamError:
+    return UpstreamError(
+        provider,
+        model,
+        None,
+        f"{UPSTREAM_STALLED}: the provider sent nothing for {idle:g}s",
+        retriable=True,
+        reason=UPSTREAM_STALLED,
+    )
+
+
+def _socket_of(resp):
+    """The response's socket, or ``None`` (a test's fake, another transport)."""
+    try:
+        return resp.raw._fp.fp.raw._sock
+    except AttributeError:
+        return None
+
+
+class _Deadline:
+    """Shuts the response's socket down at the deadline.
+
+    A read blocked on a provider that sends nothing, or one byte at a time,
+    returns then: the socket's own read timeout restarts at every byte, so on
+    its own it lets a call run past its budget (issue #916: a body that
+    stalled after its first bytes ran to twice the budget, past gunicorn's
+    worker timeout). ``fired`` says the deadline, not the provider, ended it.
+    """
+
+    def __init__(self, resp, deadline: float):
+        self.fired = False
+        self._timer = None
+        sock = _socket_of(resp)
+        if sock is not None:
+            self._timer = threading.Timer(max(0.0, deadline - time.monotonic()), self._fire, (sock,))
+            self._timer.daemon = True
+            self._timer.start()
+
+    def _fire(self, sock) -> None:
+        self.fired = True
+        try:
+            socket.socket.shutdown(sock, socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def cancel(self) -> None:
+        if self._timer is not None:
+            self._timer.cancel()
+
+
+def _chunks(resp, deadline: float):
+    """The body chunk by chunk as it arrives (keep-alive lines included), until *deadline*."""
+    # ``None``: each chunk as it arrives, so the deadline is checked between them.
+    for chunk in resp.iter_content(chunk_size=None):
+        if chunk:
+            yield chunk
+        if time.monotonic() >= deadline:
+            raise _Overdue()
+
+
 def _read_within(resp, deadline: float) -> str:
     """The response body as text, read chunk by chunk until *deadline*."""
-    chunks: list[bytes] = []
-    try:
-        # ``None``: each chunk as it arrives (a keep-alive line included), so
-        # the deadline is checked between them.
-        for chunk in resp.iter_content(chunk_size=None):
-            if chunk:
-                chunks.append(chunk)
-            if time.monotonic() >= deadline:
-                raise _Overdue()
-    finally:
-        resp.close()
-    return b"".join(chunks).decode("utf-8", errors="replace")
+    return b"".join(_chunks(resp, deadline)).decode("utf-8", errors="replace")
+
+
+def _read_stream(resp, deadline: float) -> dict:
+    """An event-stream body read back into the answer (``sse.py``)."""
+    decoder, assembler = sse.EventDecoder(), sse.Assembler()
+    for chunk in _chunks(resp, deadline):
+        for data in decoder.feed(chunk):
+            assembler.add_data(data)
+            if assembler.done:
+                return assembler.answer()
+    return assembler.answer()
+
+
+def _is_event_stream(resp) -> bool:
+    headers = getattr(resp, "headers", None) or {}
+    return "text/event-stream" in str(headers.get("Content-Type") or "").lower()
+
+
+def _read_timeout(error: requests.RequestException) -> bool:
+    """Whether *error* is the socket's read timeout (before or during the body)."""
+    if isinstance(error, requests.ReadTimeout):
+        return True
+    return any(isinstance(arg, urllib3.exceptions.ReadTimeoutError) for arg in error.args)
 
 
 def post_upstream(
-    provider: str, model: str, url: str, headers: dict, payload: dict, timeout: float
+    provider: str,
+    model: str,
+    url: str,
+    headers: dict,
+    payload: dict,
+    timeout: float,
+    *,
+    idle_timeout: float | None = None,
 ) -> tuple[int, dict]:
     """POST to a provider; any non-2xx or unreadable body becomes an ``UpstreamError``.
 
@@ -205,31 +293,64 @@ def post_upstream(
     it arrives and the call stops at the deadline even while the provider
     keeps the connection alive with empty lines (DeepSeek does,
     https://api-docs.deepseek.com/quick_start/rate_limit), where a plain read
-    timeout would never fire.
+    timeout would never fire, and even while a read is blocked (:class:`_Deadline`).
+
+    *idle_timeout* is set for a streamed request (``stream: true``): the
+    socket's read timeout is then the longest wait for the next byte, and a
+    provider that sends nothing for that long, not even a keep-alive comment,
+    is ``upstream_stalled``, retriable while the budget lasts. The event
+    stream is read back into the non-streamed answer (``sse.py``). Unset, a
+    call waits for its body up to the deadline, as a provider that does not
+    stream sends nothing until the answer is complete.
     """
     deadline = time.monotonic() + timeout
+    read_timeout = min(idle_timeout, timeout) if idle_timeout else timeout
+    guard = None
     try:
         resp = requests.post(
             url,
             headers=headers,
             json=payload,
-            timeout=(min(CONNECT_TIMEOUT_SECONDS, timeout), timeout),
+            timeout=(min(CONNECT_TIMEOUT_SECONDS, timeout), read_timeout),
             stream=True,
         )
-        text = _read_within(resp, deadline)
+        guard = _Deadline(resp, deadline)
+        try:
+            if 200 <= resp.status_code < 300 and _is_event_stream(resp):
+                return resp.status_code, _read_stream(resp, deadline)
+            text = _read_within(resp, deadline)
+        finally:
+            resp.close()
+        if guard.fired:
+            raise _Overdue()
     except _Overdue:
         raise _timed_out(provider, model, timeout) from None
-    except requests.Timeout:
-        raise _timed_out(provider, model, timeout) from None
+    except sse.StreamError as exc:
+        if guard is not None and guard.fired:
+            raise _timed_out(provider, model, timeout) from None
+        raise _stream_failure(provider, model, resp.status_code, exc) from None
     except requests.RequestException as exc:
-        if time.monotonic() >= deadline:
+        if (guard is not None and guard.fired) or time.monotonic() >= deadline:
+            raise _timed_out(provider, model, timeout) from None
+        if idle_timeout and _read_timeout(exc):
+            raise _stalled(provider, model, read_timeout) from None
+        if isinstance(exc, requests.Timeout):
             raise _timed_out(provider, model, timeout) from None
         raise UpstreamError(provider, model, None, f"request failed: {exc}") from None
+    finally:
+        if guard is not None:
+            guard.cancel()
     if not 200 <= resp.status_code < 300:
         message = upstream_message(resp.status_code, text)
         # A provider without credit may still be answered by another one.
         retriable = True if credit_refusal(resp.status_code, message) else None
         raise UpstreamError(provider, model, resp.status_code, message, retriable=retriable)
+    if idle_timeout and sse.looks_like_stream(text):
+        # An event stream sent without its content type.
+        try:
+            return resp.status_code, sse.read_text(text)
+        except sse.StreamError as exc:
+            raise _stream_failure(provider, model, resp.status_code, exc) from None
     try:
         body = json.loads(text)
     except ValueError:
@@ -245,12 +366,22 @@ def post_upstream(
             retriable=False,
         )
     if body.get("error"):
-        message = upstream_message(resp.status_code, text)
-        retriable = credit_refusal(resp.status_code, message)
-        raise UpstreamError(
-            provider, model, resp.status_code, message, retriable=retriable
-        )
+        raise _in_band_error(provider, model, resp.status_code, body)
     return resp.status_code, body
+
+
+def _in_band_error(provider: str, model: str, status: int, body: dict) -> UpstreamError:
+    """A 2xx answer (or stream event) that carries an ``error``."""
+    message = upstream_message(status, json.dumps(body))
+    return UpstreamError(provider, model, status, message, retriable=credit_refusal(status, message))
+
+
+def _stream_failure(provider: str, model: str, status: int, exc: "sse.StreamError") -> UpstreamError:
+    if exc.error_body is not None:
+        return _in_band_error(provider, model, status, exc.error_body)
+    error = UpstreamError(provider, model, status, exc.message, retriable=exc.retriable, reason=exc.reason)
+    error.tokens = exc.tokens
+    return error
 
 
 def check_stop(

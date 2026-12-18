@@ -114,6 +114,16 @@ python -m pytest llm-proxy/tests -q                                  # the proxy
 cd backend && poetry run python -m pytest ../vscode-daemon/tests -q  # as CI runs it
 ```
 
+The proxy's own handling of transport faults is tested against a real HTTP
+server, `llm-proxy/tests/fault_server.py` (test-only, never shipped), scripted
+one behaviour per request: a reset before any byte or after part of the
+answer, a clean end without `[DONE]`, a stall before or during the answer, an
+empty answer, a 429 with `Retry-After`, a 5xx, and a slow trickle with
+keep-alive comments. `test_upstream_faults.py` points the proxy's DeepSeek URL
+at it and checks each named failure, fallback, charged token count and the
+deadline (issue #916). Design source: DeepSeek Harness (MIT), its scriptable
+LLM wire fault server.
+
 ## End to end
 
 `scripts/e2e/run.sh` starts the backend, the workspace daemon and a fake LLM
