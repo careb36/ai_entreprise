@@ -177,6 +177,26 @@ def test_a_daemon_without_a_bounded_scratch_is_unavailable(tmp_path, monkeypatch
     assert not run["ran"] and "bounded scratch" in run["reason"]
 
 
+def test_a_daemon_that_cannot_judge_a_launch_is_unavailable(tmp_path, monkeypatch):
+    # An older sandbox.py (no ContainerLaunch) reads a 125 by its code alone,
+    # which the graded code can choose (issue #927): refused.
+    folder = tmp_path / "old"
+    folder.mkdir()
+    for name in graders.DAEMON_FILES:
+        (folder / name).write_bytes((DAEMON / name).read_bytes())
+    old = (folder / "sandbox.py").read_text()
+    (folder / "sandbox.py").write_text(
+        old.replace("class ContainerLaunch:", "class _OldLaunch:")
+    )
+    monkeypatch.setenv(sandbox_grading.DAEMON_DIR_ENV, str(folder))
+    monkeypatch.delenv(sandbox_grading.DAEMON_SHA256_ENV, raising=False)
+    monkeypatch.setenv("FABRIQUE_SANDBOX_RUNTIME", sys.executable)  # any program
+    run = sandbox_grading.run_pytest(
+        ["python"], image=IMAGE, mounts={}, cwd="/", timeout=5
+    )
+    assert not run["ran"] and "ContainerLaunch" in run["reason"]
+
+
 # --- 6. a skip is not a failure ------------------------------------------------------
 
 MIXED = (

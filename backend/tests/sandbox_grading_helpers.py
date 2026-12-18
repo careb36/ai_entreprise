@@ -5,7 +5,10 @@
 runs the command on the host with only the variables passed with ``-e``, each
 read-only ``-v`` mount a symbolic link at its container path (under
 ``tmp_path``). ``FAKE_DOCKER_MODE`` picks a failure: ``no_image``, ``down``
-(exit 125), ``oom`` (exit 137), ``hang_kill`` (``docker kill`` never answers).
+(exit 125, no container created), ``unstarted`` (created, never started: exit
+125), ``oom`` (exit 137), ``hang_kill`` (``docker kill`` never answers). A run
+writes its ``--cidfile``; ``container inspect`` says whether it started and
+``rm`` is recorded in ``<log>.rm``.
 """
 
 from __future__ import annotations
@@ -36,6 +39,13 @@ if args[:2] == ["image", "inspect"]:
         sys.exit(1)
     print(json.dumps([{{"Id": "sha256:" + "a" * 64, "RepoDigests": []}}]))
     sys.exit(0)
+if args[:2] == ["container", "inspect"]:  # ContainerLaunch: did it start?
+    print("0001-01-01T00:00:00Z" if mode == "unstarted" else "2026-12-18T10:00:00Z")
+    sys.exit(0)
+if args[:1] == ["rm"]:
+    with open(os.environ["FAKE_DOCKER_LOG"] + ".rm", "a") as log:
+        log.write(args[-1] + "\n")
+    sys.exit(0)
 if args[:1] == ["kill"]:
     if mode == "hang_kill":  # a runtime that does not answer
         import time
@@ -46,11 +56,17 @@ with open(os.environ["FAKE_DOCKER_LOG"], "a") as log:
 if mode == "down":
     sys.stderr.write("Cannot connect to the Docker daemon\n")
     sys.exit(125)
+if "--cidfile" in args:  # the runtime created the container
+    with open(args[args.index("--cidfile") + 1], "w") as cid:
+        cid.write("fakecontainerid\n")
+if mode == "unstarted":
+    sys.stderr.write("docker: Error response from daemon: OCI runtime create failed\n")
+    sys.exit(125)
 if mode == "oom":
     sys.exit(137)
 with_value = {{"--name", "--network", "--cpus", "--memory", "--memory-swap",
     "--pids-limit", "--cap-drop", "--security-opt", "--tmpfs", "--user",
-    "--userns", "-v", "-w", "-e"}}
+    "--userns", "-v", "-w", "-e", "--cidfile"}}
 env, mounts, workdir, i = {{}}, {{}}, None, 1
 while i < len(args) and args[i].startswith("-"):
     flag = args[i]
