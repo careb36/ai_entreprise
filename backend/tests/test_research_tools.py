@@ -428,7 +428,7 @@ def test_the_po_consults_a_source_and_the_draft_keeps_it(
         def __init__(self):
             self.rounds = []
 
-        def chat(self, messages, model, role, bu_id=None, tools=None):
+        def chat(self, messages, model, role, bu_id=None, tools=None, tool_choice=None):
             self.rounds.append((list(messages), tools, bu_id))
             if len(self.rounds) == 1:
                 return _answer_with_calls(_tc("research__fetch", url=page))

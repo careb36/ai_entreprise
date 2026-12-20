@@ -176,6 +176,8 @@ def call_gemini(
     declarations = _tool_declarations(data.get("tools"))
     if declarations:
         payload["tools"] = [{"functionDeclarations": declarations}]
+        if data.get("tool_choice") == "none":  # Answer in text, tools kept (#938).
+            payload["toolConfig"] = {"functionCallingConfig": {"mode": "NONE"}}
     status, res = post(
         "gemini", model, f"{base_url}/models/{model}:generateContent", {"x-goog-api-key": api_key}, payload, timeout
     )

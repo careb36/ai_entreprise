@@ -8,7 +8,7 @@ code and the research tools. Read this before changing
 - **Folder:** `backend/app/services/tools/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [evidence](evidence.md), [workspace](workspace.md).
 - **Interface:** `board_tools`, `code_graph`, `code_level`, `developer_tools`, `edit_lint`, `mcp_tools`, `registry_lookup`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `workspace_edits`.
-- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_instructions`, `mcp_outcome`, `mcp_policy`, `mcp_sessions`, `mcp_tools`, `parallel_calls`, `program_runs`, `registry_lookup`, `repeat_guard`, `repo_map`, `research_charset`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `result_spill`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `tool_names`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
+- **Modules:** `board_tools`, `budget_end`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_instructions`, `mcp_outcome`, `mcp_policy`, `mcp_sessions`, `mcp_tools`, `parallel_calls`, `program_runs`, `registry_lookup`, `repeat_guard`, `repo_map`, `research_charset`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `result_spill`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `tool_names`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
 - **HTTP adapters:** `mcp_client` (the MCP transports), `research_http` (`default_http`, raising `ResearchFetchError`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -24,14 +24,19 @@ the research tools (S, allowed hosts only); a step without X or W never gets
 those tools, whatever the role. The run's `tools_offered` names the tools,
 those withheld and why, and the `step` and its `families`. The worker then
 runs `mcp_tools.chat_with_tools`: at most a bounded number of rounds, then one
-request without tools, so a task always ends in a deliverable. Tools are
+request that keeps the same tools with `tool_choice: "none"`, so a task always
+ends in a deliverable and the provider's cached prefix (tool schemas
+included) still matches (`budget_end`, issue #938, after DeepSeek Harness).
+Calls the model makes in that answer anyway are not run: they are dropped and
+named in `tool_loop.calls_after_budget`, and an answer with no text left is no
+deliverable. Tools are
 offered as `<server>__<tool>`; `workspace`, `research` and `board` are reserved
 server names. Each call is recorded on the Verifier's evidence as `tool_calls`.
 
 The loop counts its own rounds: the answer carries `tool_loop`, and the run's
 evidence `rounds_used` (rounds in which the model called tools), `rounds_max`
-and `rounds_exhausted` (the limit was reached and the last request went
-without tools). When the final answer is only a tool call typed out as text
+and `rounds_exhausted` (the limit was reached and the last request allowed no
+tool call). When the final answer is only a tool call typed out as text
 (`contracts.tool_calls.written_as_text`), `tool_loop.not_a_deliverable` says
 so, and the worker takes it like an empty answer (`loop/answers.llm_failure`):
 no delivery. The worker queues the task again once, with a fresh tool budget

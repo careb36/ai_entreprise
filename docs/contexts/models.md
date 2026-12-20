@@ -115,7 +115,9 @@ there too.
   for other providers; `LLM_THINKING` overrides.
 - `inline_tool_calls.py`: a tool call DeepSeek wrote as text in `content` is
   read back into `tool_calls`, or retried once when the request offered no
-  tools.
+  tools or sent `tool_choice: "none"`. `tool_choice` reaches every provider:
+  as is on the OpenAI-compatible ones, as `toolConfig` mode `NONE` on Gemini
+  (issue #938).
 - `timeouts.py`, `gunicorn.conf.py`: one budget, `LLM_UPSTREAM_TIMEOUT_SECONDS`,
   enforced as a deadline on the whole body: at the deadline the socket is shut
   down, so a read blocked on a silent provider returns on time.
