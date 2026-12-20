@@ -49,11 +49,12 @@ class FakeClient:
     def __init__(self, url):
         self.max_tokens, self.company_id, self.structured = None, None, False
 
-    def chat(self, messages, model, role, tools=None, **billing):
+    def chat(self, messages, model, role, tools=None, tool_choice=None, **billing):
         FakeClient.sent.append(
             {
                 "messages": [dict(m) for m in messages],
                 "tools": tools,
+                "tool_choice": tool_choice,
                 "structured": self.structured,
                 "max_tokens": self.max_tokens,
             }
@@ -184,7 +185,8 @@ def test_spent_rounds_ask_for_the_verdict_without_tools(
 
     assert _review(company_id=3, sprint_id=5, backlog_item_id=7).startswith("APPROVED:")
     last = client.sent[-1]
-    assert last["tools"] is None
+    # The tools stay (the cached prefix), none may be called (issue #938).
+    assert last["tools"] == client.sent[0]["tools"] and last["tool_choice"] == "none"
     assert last["messages"][-1]["content"] == qa_review_reads.EXHAUSTED_NOTE
 
 

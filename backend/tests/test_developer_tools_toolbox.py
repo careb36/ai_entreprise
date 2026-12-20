@@ -198,9 +198,10 @@ def test_the_combined_toolbox_dispatches_by_name_and_caps_the_rounds(
     _result, observations = mcp_tools.chat_with_tools(
         model, [{"role": "user", "content": "go"}], "m", "Developer", box
     )
-    # Two rounds of calls, then the request without tools.
+    # Two rounds of calls, then the request that allows no call (issue #938).
     assert [o["server"] for o in observations] == ["workspace", "tracker"] * 2
-    assert [r["tools"] is not None for r in model.requests] == [True, True, False]
+    assert [r["tools"] is not None for r in model.requests] == [True, True, True]
+    assert [r["tool_choice"] for r in model.requests] == [None, None, "none"]
     assert len(mcp.calls) == 2
     # A name that is not a built-in tool goes to the MCP side, whatever its prefix.
     box.call(_call("workspace__other", x=1), 3)
