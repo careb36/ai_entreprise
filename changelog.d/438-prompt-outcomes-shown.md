@@ -1,0 +1,2 @@
+Added
+* **The cost views say why a section was in the prompt or not (issue #438).** Under the section weights, `frontend/src/components/PromptWeight.tsx` lists, for each section that records an outcome (the related code and the project instructions), how many prompts carried it and, by named reason, how many went without it (no starting files, the daemon did not answer in time…), in English and Spanish. The answer's `outcomes` field is typed in `frontend/src/services/cost.ts`.

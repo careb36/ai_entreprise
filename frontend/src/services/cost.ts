@@ -59,12 +59,21 @@ export interface PromptSectionWeight {
   cut: number
 }
 
+/** Why a section that records it was in a prompt or not (#438): the prompts
+ * it was in, and per named reason the prompts that went without it. */
+export interface PromptSectionOutcome {
+  included: number
+  omitted: Record<string, number>
+}
+
 /** The backend's own measure of the prompts it sent (`services/models/prompt_weight.py`). */
 export interface PromptWeight {
   calls: number
   tokens: number
   system_tokens: number
   sections: PromptSectionWeight[]
+  /** Per section name; absent on answers from before the outcomes. */
+  outcomes?: Record<string, PromptSectionOutcome>
   estimate: string
 }
 

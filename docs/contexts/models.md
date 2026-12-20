@@ -206,7 +206,10 @@ line (issue #890). Routes:
 ### Who used what: the usage report
 
 `prompt_weight.py` adds up the prompt measures the worker recorded (never
-measures again). `usage_report.py` serves usage by period, person, team,
+measures again), with `outcomes`: per section that records why it was in a
+prompt or not (the related code and the project instructions, #438), the
+prompts that carried it and, per named reason, those that went without it.
+The cost views show them under the section weights (`PromptWeight.tsx`). `usage_report.py` serves usage by period, person, team,
 role, producer and model, every number read back from the records
 (`GET /v1/companies/{id}/usage`, Manager). `usage_csv.py` writes the CSV
 export, audited, with cells guarded against CSV injection. Design:

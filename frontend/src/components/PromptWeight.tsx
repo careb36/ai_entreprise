@@ -9,7 +9,48 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Layers } from 'lucide-react'
-import { formatTokens, useSprintCost, type PromptWeight } from '../services/cost'
+import { formatTokens, useSprintCost, type PromptSectionOutcome, type PromptWeight } from '../services/cost'
+
+/** Why each section that records it was in the prompts or not (#438): how
+ * many prompts carried it, and the named reasons the others went without. */
+function SectionOutcomes({ outcomes }: { outcomes: Record<string, PromptSectionOutcome> }) {
+  const { t } = useTranslation()
+  const names = Object.keys(outcomes).sort()
+  if (names.length === 0) return null
+  return (
+    <div className="space-y-0.5" data-testid="prompt-outcomes">
+      <p className="text-xs font-medium text-fg-muted">{t('promptWeight.outcomes.title')}</p>
+      <ul className="space-y-0.5">
+        {names.map(name => {
+          const outcome = outcomes[name]
+          const reasons = Object.entries(outcome.omitted).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          return (
+            <li key={name} className="text-xs text-fg-muted">
+              <span className="text-fg">{t(`promptWeight.section.${name}`, { defaultValue: name })}</span>
+              {': '}
+              {t('promptWeight.outcomes.included', { count: outcome.included })}
+              {reasons.length > 0 && (
+                <>
+                  {'; '}
+                  {t('promptWeight.outcomes.omitted')}{' '}
+                  {reasons.map(([reason, count], index) => (
+                    <span key={reason}>
+                      {index > 0 && ', '}
+                      {t('promptWeight.outcomes.reasonCount', {
+                        reason: t(`promptWeight.reason.${reason}`, { defaultValue: reason }),
+                        count,
+                      })}
+                    </span>
+                  ))}
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
 
 export function PromptWeightBreakdown({ weight }: { weight: PromptWeight }) {
   const { t } = useTranslation()
@@ -48,6 +89,7 @@ export function PromptWeightBreakdown({ weight }: { weight: PromptWeight }) {
           )
         })}
       </ul>
+      {weight.outcomes && <SectionOutcomes outcomes={weight.outcomes} />}
       <p className="text-xs text-fg-subtle">{t('promptWeight.estimateHint')}</p>
     </div>
   )
