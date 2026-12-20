@@ -4835,7 +4835,32 @@
       "memory": "Memory",
       "completed_tasks": "Completed tasks",
       "console_assistant_notes": "Console notes",
-      "wiki": "Wiki"
+      "wiki": "Wiki",
+      "project_instructions": "Project instructions"
+    },
+    "outcomes": {
+      "title": "Why sections were in the prompt or not",
+      "included_one": "in {{count}} prompt",
+      "included_other": "in {{count}} prompts",
+      "omitted": "left out:",
+      "reasonCount": "{{reason}} ×{{count}}"
+    },
+    "reason": {
+      "disabled": "turned off",
+      "role_without_workspace_tools": "role without workspace tools",
+      "no_daemon_connection": "no connection to the workspace daemon",
+      "seeds_unreadable": "starting files could not be read",
+      "no_seeds": "no starting files",
+      "no_project_folder": "no project folder",
+      "daemon_absent": "no workspace daemon answered",
+      "daemon_timeout": "the daemon did not answer in time",
+      "daemon_error": "the daemon could not walk the project",
+      "reply_not_understood": "the daemon's reply could not be read",
+      "seeds_not_in_project": "starting files not in the project",
+      "not_announced": "the daemon does not offer it",
+      "daemon_did_not_answer": "the daemon did not answer",
+      "no_instruction_files": "no instruction files",
+      "unknown": "no reason recorded"
     }
   },
   "invitations": {

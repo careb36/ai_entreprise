@@ -4835,7 +4835,32 @@
       "memory": "Memoria",
       "completed_tasks": "Tareas terminadas",
       "console_assistant_notes": "Notas de consola",
-      "wiki": "Wiki"
+      "wiki": "Wiki",
+      "project_instructions": "Instrucciones del proyecto"
+    },
+    "outcomes": {
+      "title": "Por qué las secciones entraron o no en el prompt",
+      "included_one": "en {{count}} prompt",
+      "included_other": "en {{count}} prompts",
+      "omitted": "afuera:",
+      "reasonCount": "{{reason}} ×{{count}}"
+    },
+    "reason": {
+      "disabled": "desactivada",
+      "role_without_workspace_tools": "rol sin herramientas del espacio de trabajo",
+      "no_daemon_connection": "sin conexión con el daemon del espacio de trabajo",
+      "seeds_unreadable": "no se pudieron leer los archivos de partida",
+      "no_seeds": "sin archivos de partida",
+      "no_project_folder": "sin carpeta del proyecto",
+      "daemon_absent": "ningún daemon del espacio de trabajo respondió",
+      "daemon_timeout": "el daemon no respondió a tiempo",
+      "daemon_error": "el daemon no pudo recorrer el proyecto",
+      "reply_not_understood": "no se pudo leer la respuesta del daemon",
+      "seeds_not_in_project": "archivos de partida fuera del proyecto",
+      "not_announced": "el daemon no la ofrece",
+      "daemon_did_not_answer": "el daemon no respondió",
+      "no_instruction_files": "sin archivos de instrucciones",
+      "unknown": "sin motivo registrado"
     }
   },
   "invitations": {

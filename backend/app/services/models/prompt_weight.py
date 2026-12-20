@@ -35,7 +35,11 @@ def _int(value: Any) -> int:
 
 def _count_outcomes(counts: dict[str, dict[str, Any]], measure: dict[str, Any]) -> None:
     """Add the measure's ``section_outcomes`` (#438) to *counts*: per section,
-    how many prompts it was ``included`` in and, per named reason, ``omitted``."""
+    how many prompts it was ``included`` in and, per named reason, ``omitted``.
+
+    Two shapes are recorded: the related code's ``{"status": "included"}``
+    and the project instructions' ``{"included": true}``; either one counts
+    as included, so the instructions are never counted as left out."""
     outcomes = measure.get("section_outcomes")
     if not isinstance(outcomes, dict):
         return
@@ -43,7 +47,7 @@ def _count_outcomes(counts: dict[str, dict[str, Any]], measure: dict[str, Any]) 
         if not isinstance(outcome, dict) or not isinstance(name, str):
             continue
         entry = counts.setdefault(name, {"included": 0, "omitted": {}})
-        if outcome.get("status") == "included":
+        if outcome.get("status") == "included" or outcome.get("included") is True:
             entry["included"] += 1
         else:
             reason = str(outcome.get("reason") or "unknown")

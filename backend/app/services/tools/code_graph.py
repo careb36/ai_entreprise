@@ -59,6 +59,9 @@ Sixth slice (``docs/design/code-graph-tasks.md``): the tasks that wait for
 this one join that part, and the recent runs come from the stored
 ``touched`` and verdict edges (``code_graph_runs``), with the scan of the
 latest runs when none is stored; the note says which.
+
+Seventh slice: ``name_seeds`` turns the names the task mentions into seeds
+through the stored graph (``code_graph_names``).
 """
 
 from __future__ import annotations
@@ -74,6 +77,7 @@ from services.contracts.verdicts import VERDICT_REFUTED
 from services.evidence.context_read import redact_secrets
 from services.tools import (
     code_graph_edges,
+    code_graph_names,
     code_graph_runs,
     code_graph_store,
     code_graph_tasks,
@@ -496,6 +500,18 @@ def half_written(company_id: int | None, root: str | None) -> bool:
     with _SYNCS_LOCK:
         state = _SYNCS.get((company_id, root))
         return bool(state and state["partial"])
+
+
+def name_seeds(
+    engine: Any, company_id: int, root: str | None, text: str, paths: list[str]
+) -> tuple[list[str], dict[str, Any]]:
+    """The files the task's *text* names by identifier or bare file name,
+    from the stored graph of the project folder *root* (``code_graph_names``,
+    seventh slice); none while a sync of it is part way through."""
+    if half_written(company_id, root):
+        return [], {"stored": False, "sync_running": True}
+    store = code_graph_store.store_for(engine)
+    return code_graph_names.seeds(store, company_id, root, text, paths)
 
 
 def persist_soon(
