@@ -1,6 +1,6 @@
 """The seeds of a task's related code, and the section they give (issue #438).
 
-A task starts from three kinds of files, kept apart by origin:
+A task starts from four kinds of files, kept apart by origin:
 
 - ``architecture``: the ``path`` of every module of the approved architecture
   that covers one of its requirements (a file or a folder;
@@ -15,6 +15,11 @@ A task starts from three kinds of files, kept apart by origin:
   document, a file still to be written, a typo) reaches nothing and is
   counted as unmatched. Aider's repository map ranks the files a message
   mentions the same way (third slice, ``docs/design/code-graph-context.md``).
+- ``task_names``: the files that define the identifiers the task's text
+  names, and the one stored file a bare file name it names can be
+  (``code_graph.name_seeds``, seventh slice), read from the project folder's
+  stored graph; a name with more than one candidate gives none.
+  ``CODE_GRAPH_TASK_NAMES`` turns it off.
 
 ``services/tools/code_graph.related_outcome`` asks the daemon for the files
 around them and renders the ``## Related code`` section; ``section`` returns
@@ -54,6 +59,7 @@ logger = setup_logger("fabrique-task-worker")
 SECTION_NAME = "related_code"
 PRIORITY = 3
 ARCHITECTURE, REWORK, TASK_TEXT = "architecture", "rework", "task_text"
+TASK_NAMES = "task_names"
 MAX_TEXT_SEEDS = 20
 _PATH = re.compile(r"[\w.\-]+(?:/[\w.\-]+)+|[\w\-]+\.[A-Za-z0-9]{1,8}\b")
 
@@ -150,21 +156,30 @@ def related_code(
         return "", code_graph.omitted(code_graph.NO_DAEMON)
     architecture: dict[str, Any] | None = None
     architecture_id: int | None = None
+    wording = ""
     try:
         with Session(engine) as session:
             origins = seeds_by_origin(session, company_id, item_id)
-            seeds = _flatten(origins, (ARCHITECTURE, REWORK, TASK_TEXT))
-            item_row = session.get(BacklogItem, item_id) if seeds else None
+            item_row = session.get(BacklogItem, item_id)
             if item_row is not None:
+                wording = f"{item_row.title or ''}\n{item_row.description or ''}"
                 architecture, architecture_id = architecture_for(session, item_row)
     except Exception as exc:  # noqa: BLE001 - The prompt goes without the section.
         logger.info("No seeds for the related code of item=%s: %s", item_id, exc)
         return "", code_graph.omitted(code_graph.SEEDS_UNREADABLE)
+    project = developer_tools.tool_root(company_id)
+    names: dict[str, Any] | None = None
+    if settings.CODE_GRAPH_TASK_NAMES and origins:
+        found, names = code_graph.name_seeds(
+            engine, company_id, project, wording, origins.get(TASK_TEXT) or []
+        )
+        origins[TASK_NAMES] = found[:MAX_TEXT_SEEDS]
+    seeds = _flatten(origins, (ARCHITECTURE, REWORK, TASK_TEXT, TASK_NAMES))
     counts = {origin: len(paths) for origin, paths in origins.items()}
     if not seeds:
-        return "", code_graph.omitted(code_graph.NO_SEEDS, seeds=0, origins=counts)
+        outcome = code_graph.omitted(code_graph.NO_SEEDS, seeds=0, origins=counts)
+        return "", {**outcome, **({"names": names} if names else {})}
     root = developer_tools.tool_root(company_id, item_id, engine=engine)
-    project = developer_tools.tool_root(company_id)
     # The project folder, never the task's worktree, and off the task's path.
     code_graph.persist_soon(
         developer_tools._request_from_thread,
@@ -174,7 +189,7 @@ def related_code(
         architecture=architecture,
         architecture_id=architecture_id,
     )
-    return code_graph.related_outcome(
+    text, outcome = code_graph.related_outcome(
         developer_tools._request_from_thread,
         root,
         seeds,
@@ -184,6 +199,7 @@ def related_code(
         task_id=item_id if isinstance(item_id, int) else None,
         edges_root=project,
     )
+    return text, {**outcome, **({"names": names} if names else {})}
 
 
 def related_code_section(
