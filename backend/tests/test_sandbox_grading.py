@@ -251,6 +251,41 @@ def test_a_runtime_that_cannot_start_the_container_is_unmeasured(
     assert "could not start the container" in result["reason"]
 
 
+def test_a_container_created_but_never_started_is_unmeasured(
+    fake_runtime, tmp_path, monkeypatch
+):
+    # The runtime's own evidence (ContainerLaunch): the cidfile names a
+    # container that never started. Not the command's 125.
+    monkeypatch.setenv("FAKE_DOCKER_MODE", "unstarted")
+    result = _run(_measure(tmp_path, monkeypatch))
+    assert result["result"] == "unmeasured" and result["exit_code"] is None
+    assert "never started" in result["reason"]
+
+
+@pytest.mark.parametrize("where", ["import", "test"])
+def test_the_candidates_own_exit_125_is_a_failure_not_unavailable(
+    fake_runtime, tmp_path, monkeypatch, where
+):
+    """Issue #927: 125 is ``docker run``'s code for "could not start", but the
+    code under test can exit with it too. The container ran (its cidfile, its
+    start time), so the 125 is the candidate's: a failure, never unmeasured."""
+    source = (
+        "import os\nos._exit(125)\n"
+        if where == "import"
+        else "import os\n\n\ndef value():\n    os._exit(125)\n"
+    )
+    result = _run(_measure(tmp_path, monkeypatch, source))
+    assert (result["result"], result["passed"]) == ("fail", False), result
+    assert result["exit_code"] == 125 and "graded command itself" in result["reason"]
+    assert spec_source.exit_status({"measure": result}) == 3  # failed, not 4
+    argv = fake_runtime()[-1]
+    # Kept until its start was judged, then removed by name.
+    assert "--rm" not in argv and "--cidfile" in argv
+    name = argv[argv.index("--name") + 1]
+    removed = (tmp_path / "docker.log.rm").read_text().split()
+    assert removed == [name]
+
+
 def test_an_image_not_on_the_machine_is_never_pulled(
     fake_runtime, tmp_path, monkeypatch
 ):
@@ -290,6 +325,7 @@ def test_a_missing_daemon_is_unmeasured(tmp_path, monkeypatch):
         ({"ran": True, "exit_code": 1, "report": FORGED_JUNIT}, "unmeasured"),
         ({"ran": True, "exit_code": 0, "report": None, "reason": "x"}, "unmeasured"),
         ({"ran": True, "exit_code": 5, "report": FORGED_JUNIT}, "unmeasured"),
+        ({"ran": True, "exit_code": 125, "report": None, "reason": "x"}, "fail"),
         ({"ran": True, "exit_code": 0, "report": "<testsuites/>"}, "unmeasured"),
         ({"ran": True, "exit_code": 0, "report": "<!DOCTYPE x><x/>"}, "unmeasured"),
         (
@@ -380,6 +416,22 @@ def test_a_project_cannot_forge_the_bench_grade_in_the_sandbox(fake_runtime, tmp
     assert set(graded["results"].values()) == {"fail"}
 
 
+def test_a_project_that_exits_125_fails_every_criterion(fake_runtime, tmp_path):
+    # Issue #927: not "the sandbox could not grade it".
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "wordcount.py").write_text("import os\nos._exit(125)\n")
+    graded = bench_grade.grade(
+        BENCH / "specs" / "01-cli-wordcount",
+        project,
+        "unused",
+        image_python=sys.executable,
+    )
+    assert graded["exit_code"] == 125 and "unmeasured" not in graded
+    assert set(graded["results"].values()) == {"fail"} and graded["passed"] == 0
+    assert "graded command itself" in graded["failed"]
+
+
 def test_a_bench_grade_the_sandbox_cannot_give_is_unmeasured(tmp_path, monkeypatch):
     monkeypatch.delenv(sandbox_grading.IMAGE_ENV, raising=False)
     spec_dir = BENCH / "specs" / "02-lib-roman"
@@ -444,6 +496,8 @@ REAL_ATTACKS = {
         {"unmeasured", "fail"},
     ),
     "sleep": ("import time\ntime.sleep(600)\n", {"unmeasured"}),
+    # The runtime's failure code from the candidate itself (issue #927).
+    "exit_125": ("import os\nos._exit(125)\n", {"fail"}),
 }
 
 
