@@ -237,9 +237,9 @@ def test_a_workflow_without_review_runs_and_says_so():
             None,
         ),
         (
-            lambda g: g["steps"][0]["config"].update(producer="console"),
+            lambda g: g["steps"][0]["config"].update(role="Developer"),
             "engine_config",
-            9,
+            5,
         ),
         (lambda g: g["steps"][1]["config"].update(criteria="run"), "engine_config", 5),
         # An approve step beside a review: only reviews run side by side.

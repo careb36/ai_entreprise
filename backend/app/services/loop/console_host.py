@@ -75,3 +75,30 @@ async def produce(
         architect_advice,
         host=HOST,
     )
+
+
+async def produce_required(
+    nats_client: Any,
+    item: dict[str, Any],
+    agent: dict[str, Any],
+    sprint: dict[str, Any],
+    requirements_context: str | None = None,
+    architect_advice: str | None = None,
+) -> str:
+    """``console_producer.produce`` for a task whose pinned workflow requires
+    the console producer (``producer: console``, slice 9): a deliverable, or
+    ``console_producer.ConsoleProducerUnavailable`` /
+    ``ConsoleProducerError``; never the model in its place."""
+    deliverable = await console_producer.produce(
+        nats_client,
+        item,
+        agent,
+        sprint,
+        requirements_context,
+        architect_advice,
+        host=HOST,
+        required=True,
+    )
+    if deliverable is None:  # Required: never handed on, whatever happens.
+        raise console_producer.ConsoleProducerError("the console producer ran nothing")
+    return deliverable

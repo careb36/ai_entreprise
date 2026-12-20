@@ -26,7 +26,7 @@ from services.loop import console_host, task_worker
 from services.loop.worker import deliver as worker_deliver
 from services.loop.worker import quality_gate
 from services.producers import cli_cooldowns, console_clis, console_producer
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vscode-daemon"))
 import console_producer_helpers
@@ -469,3 +469,126 @@ def test_the_providers_key_reaches_only_the_console_run(
     # The delivery tests, installs and application checks see sandbox_env alone.
     sqlite_session.refresh(company)
     assert sandbox.request_for(company)["env"] == ["CI"]
+
+
+# --- slice 9: a workflow's produce step that requires the console producer ----
+
+
+@pytest.mark.parametrize("why", ["no_cli", "host_sandbox", "no_git"])
+def test_a_required_console_producer_never_hands_the_task_to_the_model(
+    world, cli_path, sqlite_session, why
+):
+    fake_cli(cli_path, "claude", EDIT_CALC)  # Never runs.
+    company = sqlite_session.get(Company, world["company"].id)
+    if why == "no_cli":
+        company.console_producers = {}
+    elif why == "host_sandbox":
+        company.delivery_sandbox = "host"
+    else:
+        company.git_workflow = False
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    nats, agent = _DaemonOverNATS(), world["agent"]
+    with pytest.raises(console_producer.ConsoleProducerUnavailable) as held:
+        asyncio.run(
+            console_host.produce_required(nats, world["item"], agent, world["sprint"])
+        )
+    assert held.value.reason
+    assert nats.requests == []  # Nothing prepared, nothing run.
+    assert "console_skipped" not in agent and "console_run" not in agent
+    notes = [c["text"] for c in _board(world["engine"], world["item"]["id"])]
+    assert not any("The model produces" in n for n in notes)
+    assert nats.published[-1]["producer_decision"] == "unavailable"
+    assert _runs(world["engine"], world["item"]["id"]) == []
+
+
+def test_a_required_console_producer_stopped_for_quota_is_a_recorded_run(
+    world, cli_path
+):
+    fake_cli(cli_path, "claude", "echo 'Credit balance is too low' >&2\nexit 1\n")
+    agent = world["agent"]
+    with pytest.raises(console_producer.ConsoleProducerError) as failed:
+        asyncio.run(
+            console_host.produce_required(
+                _DaemonOverNATS(), world["item"], agent, world["sprint"]
+            )
+        )
+    assert not isinstance(failed.value, console_producer.ConsoleProducerUnavailable)
+    assert "console_skipped" not in agent
+    [(_, verification)] = _runs(world["engine"], world["item"]["id"])
+    assert verification.verdict != "verified"
+    assert verification.evidence["console_run"]["cooldown"] == "quota"
+    assert cli_cooldowns.cooldown_until(world["company"].id, "producer:claude")
+
+
+def test_a_pinned_workflow_that_requires_the_console_runs_it_or_waits_for_a_person(
+    world, cli_path, sqlite_session, monkeypatch
+):
+    from models import BacklogItem, TaskEvent, TaskWorkflowRun
+    from services.contracts import workflow_plan, workflows
+    from services.loop import workflow_definitions, workflow_engine
+    from services.loop.worker import execute, task_run, workflow_produce
+    from services.tasks import task_events
+
+    graph = workflows.builtin_for(
+        workflows.WORK, None, delivery_tests=settings.DELIVERY_TESTS_ENABLED
+    )
+    assert workflow_plan.plan(graph)["producer"] == "llm"  # Today's.
+    graph["name"] = "acme.cli"
+    graph["steps"][0]["config"]["producer"] = "console"
+    assert workflow_plan.plan(graph)["runs"]
+    assert workflow_plan.plan(graph)["producer"] == "console"
+    engine, item_id = world["engine"], world["item"]["id"]
+    # Nothing active: today's producer, and nothing is written.
+    assert workflow_produce.producer_of(engine, item_id) == "llm"
+    row = workflow_definitions.draft(
+        sqlite_session, world["company"].id, graph, by="owner", user_id=None
+    )
+    workflow_definitions.activate(sqlite_session, row, by="owner", user_id=None)
+    item = sqlite_session.get(BacklogItem, item_id)
+    task_events.record(sqlite_session, item, "claimed", "system", status="in_progress")
+    sqlite_session.commit()
+    assert workflow_engine.start_task(engine, item_id)
+    assert workflow_produce.producer_of(engine, item_id) == "console"
+
+    async def brief(*_args):
+        return ""
+
+    def model(*_args):
+        raise AssertionError("the model never produces a console-required task")
+
+    monkeypatch.setattr(execute, "_architect_brief", brief)
+    monkeypatch.setattr(execute, "_execute_task", model)
+    context = {"requirements": "", "memory": "", "completed": [], "lessons": ""}
+    item_d, sprint = world["item"], world["sprint"]
+    fake_cli(cli_path, "claude", EDIT_CALC)
+    agent = dict(world["agent"])
+    made = asyncio.run(
+        task_run._produce(_DaemonOverNATS(), item_d, agent, sprint, context)
+    )
+    assert "> I fixed add in calc.py" in made and agent["via"] == "console:claude"
+
+    # The CLI is no longer named for the role: the task waits for a person.
+    company = sqlite_session.get(Company, world["company"].id)
+    company.console_producers = {}
+    sqlite_session.add(company)
+    sqlite_session.commit()
+    nats = _DaemonOverNATS()
+    assert (
+        asyncio.run(task_run._produce(nats, item_d, dict(agent), sprint, context))
+        is None
+    )
+    assert nats.requests == []
+    sqlite_session.expire_all()
+    item = sqlite_session.get(BacklogItem, item_id)
+    assert item.status == "blocked"
+    blocked = sqlite_session.exec(
+        select(TaskEvent).where(TaskEvent.task_id == item_id).order_by(TaskEvent.id)
+    ).all()[-1]
+    assert blocked.payload["reason"] == "workflow console_unavailable"
+    assert blocked.payload["workflow"]["name"] == "acme.cli"
+    assert blocked.payload["needs_person"] and blocked.payload["explicit_block"]
+    pin = sqlite_session.exec(
+        select(TaskWorkflowRun).where(TaskWorkflowRun.task_id == item_id)
+    ).one()
+    assert pin.state == "running"  # The workflow itself still runs.

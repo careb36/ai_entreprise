@@ -190,6 +190,20 @@ describe('TaskWorkflow', () => {
     expect(screen.getByText(/Manager agent under accept_high_risk/)).toBeInTheDocument()
   })
 
+  it('says who produces: the model or a console producer, or a console producer required (slice 9)', async () => {
+    const body = projection({
+      steps: [
+        step('produce', 'produce', { config: { producer: 'llm' } }),
+        step('cli', 'produce', { config: { producer: 'console' } }),
+      ],
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, body)))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/Produced by the model, or by the console producer/)).toBeInTheDocument()
+    expect(screen.getByText(/Requires the console producer .* the model does not produce it/)).toBeInTheDocument()
+  })
+
   it('shows what each source spent when the workflow counts rework per source', async () => {
     const body = projection({
       limits: { rework: 2, rework_source: 'workflow', rework_counting: 'per_source', review_failures: 3, ceiling: 5 },

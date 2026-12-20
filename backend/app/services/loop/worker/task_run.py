@@ -10,7 +10,9 @@ claims it; ``_run_claimed_task`` then runs it, in these steps:
   second opinion is the Architect's brief, issue #750);
 - ``_announce_context``: the memory event;
 - ``_produce``: the Architect's brief, then the company's console producer
-  for the role, else the LLM, and the deliverable on Glassroom;
+  for the role, else the LLM, and the deliverable on Glassroom; a workflow
+  that requires the console producer never falls back to the LLM
+  (``workflow_produce``, slice 9);
 - ``_still_in_progress``: a completion for a task that was frozen or moved
   meanwhile is discarded (``_load_item_runtime_state``,
   ``_sync_manual_freeze_state``);
@@ -43,10 +45,12 @@ from services.loop.worker import (
     quality_gate,
     review,
     wiki_section,
+    workflow_produce,
 )
 from services.models import model_routing
 from services.planning import spec_planning, sprint_team
 from services.platform.glassroom import publish_glassroom
+from services.producers import console_producer
 from services.tasks import task_events, task_projection
 
 logger = setup_logger("fabrique-task-worker")
@@ -167,6 +171,8 @@ async def _run_claimed_task(
     context = await _gather_context(nats_client, item, agent, sprint)
     await _announce_context(nats_client, item, agent, sprint, context)
     deliverable = await _produce(nats_client, item, agent, sprint, context)
+    if deliverable is None:
+        return  # Blocked for a person by the task's workflow.
 
     if not await _still_in_progress(item["id"]):
         return
@@ -324,8 +330,15 @@ async def _produce(
     agent: dict[str, Any],
     sprint: dict[str, Any],
     context: dict[str, Any],
-) -> str:
-    """The Architect's brief, then the deliverable from the producer, sanitized."""
+) -> str | None:
+    """The Architect's brief, then the deliverable from the producer, sanitized;
+    ``None`` when the task's workflow blocked it for a person instead
+    (``workflow_produce``)."""
+    # The workflow's producer (slice 9): one that requires the console
+    # producer never falls back to the LLM; one it cannot run waits for a person.
+    producer = await asyncio.to_thread(workflow_produce.producer_of, engine, item["id"])
+    if producer == workflow_produce.REFUSED:
+        return None
     requirements_ctx = context["requirements"]
     architect_advice = await execute._architect_brief(nats_client, item, agent, sprint)
 
@@ -351,24 +364,35 @@ async def _produce(
         },
     )
 
+    if producer == workflow_produce.CONSOLE:
+        try:
+            deliverable = await console_host.produce_required(
+                nats_client, item, agent, sprint, requirements_ctx, architect_advice
+            )
+        except console_producer.ConsoleProducerUnavailable as why:
+            await asyncio.to_thread(
+                workflow_produce.hold, engine, item["id"], why.cli, why.reason
+            )
+            return None
     # The company's console producer for the role, else the LLM (in a thread).
-    deliverable = await console_host.produce(
-        nats_client, item, agent, sprint, requirements_ctx, architect_advice
-    ) or await asyncio.to_thread(
-        execute._execute_task,
-        item,
-        agent,
-        sprint["name"],
-        context["memory"],
-        context["completed"],
-        architect_advice or None,
-        sprint["company_id"],
-        sprint["id"],
-        context["lessons"] or None,
-        context["procedures"] or None,
-        requirements_ctx or None,
-        context.get("wiki") or "",
-    )
+    else:
+        deliverable = await console_host.produce(
+            nats_client, item, agent, sprint, requirements_ctx, architect_advice
+        ) or await asyncio.to_thread(
+            execute._execute_task,
+            item,
+            agent,
+            sprint["name"],
+            context["memory"],
+            context["completed"],
+            architect_advice or None,
+            sprint["company_id"],
+            sprint["id"],
+            context["lessons"] or None,
+            context["procedures"] or None,
+            requirements_ctx or None,
+            context.get("wiki") or "",
+        )
     deliverable = execute._sanitize_deliverable_text(deliverable)
 
     await publish_glassroom(

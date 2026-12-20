@@ -42,6 +42,10 @@ The run keeps the task worker's producer (``le-fabrique-task-worker``) with
 ``via: console:<cli>`` on its evidence: the review loop, the inbox, the
 history checker and every reader of the company's own runs keep working on
 it, and the Verifier's ``console_run`` check says who produced it.
+
+A workflow's ``produce`` step may require the console producer (``producer:
+console``, ``docs/WORKFLOWS.md`` §7.12): then nothing hands the task to the
+model, and a CLI that cannot run raises ``ConsoleProducerUnavailable``.
 """
 
 from __future__ import annotations
@@ -117,6 +121,19 @@ class ConsoleHost(Protocol):
 
 class ConsoleProducerError(RuntimeError):
     """A console producer that delivered nothing; its text goes on the board."""
+
+
+class ConsoleProducerUnavailable(ConsoleProducerError):
+    """A console producer a workflow requires could not run, and nothing ran:
+    no CLI named for the role, a cooldown, no Git workflow or project, or a
+    sandbox it may not run in (``docs/WORKFLOWS.md`` §7.12, slice 9). The
+    model does not produce in its place; the loop holds the task for a
+    person (``loop/worker/workflow_produce``)."""
+
+    def __init__(self, cli: str | None, reason: str):
+        super().__init__(reason)
+        self.cli = cli
+        self.reason = reason
 
 
 def _configured(
@@ -300,14 +317,22 @@ async def _skip(
 
 
 async def _sandbox_for(
-    host: ConsoleHost, nats_client, item, agent, sprint, cli: str, extra_env: list[str]
+    host: ConsoleHost,
+    nats_client,
+    item,
+    agent,
+    sprint,
+    cli: str,
+    extra_env: list[str],
+    required: bool = False,
 ) -> dict | None:
     """The company's sandbox for this task when a console producer may run in
     it (``container`` or ``bwrap``, network on), with the names in its
     ``console_env`` added, else ``None``: the model produces the task, and the
     board, the run's evidence and the Glassroom say why. The CLIs run with
     their permission prompts off (``console_clis.CLIS``), so the sandbox is
-    the only boundary: fail closed, never on the host."""
+    the only boundary: fail closed, never on the host. When a workflow
+    *required* the console producer, ``ConsoleProducerUnavailable``."""
     from services.workspace import sandbox
 
     try:
@@ -317,15 +342,40 @@ async def _sandbox_for(
         box, why = None, f"console producers need a known sandbox: {exc}"
     if why is None:
         return console_clis.run_sandbox(box, extra_env)
+    if required:
+        await _unavailable(nats_client, item, sprint, cli, why)
     await _skip(host, nats_client, item, agent, sprint, cli, why)
     return None
 
 
+async def _unavailable(
+    nats_client, item, sprint, cli: str | None, why: str
+) -> NoReturn:
+    """A required console producer that cannot run: said in the Glassroom,
+    then ``ConsoleProducerUnavailable``; nothing ran and the model does not
+    produce in its place."""
+    label = CLIS[cli]["label"] if cli else "A console producer"
+    message = (
+        f"{label} cannot run: {why}. The task's workflow requires a console "
+        "producer, so the model does not produce it; it waits for a person."
+    )
+    await _telemetry(
+        nats_client,
+        sprint,
+        item,
+        cli or "",
+        message=message,
+        producer_decision="unavailable",
+    )
+    raise ConsoleProducerUnavailable(cli, why)
+
+
 async def _where(
-    host: ConsoleHost, nats_client, item, sprint, cli: str
+    host: ConsoleHost, nats_client, item, sprint, cli: str, required: bool = False
 ) -> tuple | None:
     """The task's Git spec and project, or ``None`` (said in the Glassroom)
-    when the CLI cools down, the Git workflow is off or there is no project."""
+    when the CLI cools down, the Git workflow is off or there is no project;
+    ``ConsoleProducerUnavailable`` instead when a workflow *required* it."""
     from services.workspace import git_workflow
 
     label, company_id = CLIS[cli]["label"], sprint["company_id"]
@@ -347,6 +397,8 @@ async def _where(
     )
     if why is None:
         return spec, root
+    if required:
+        await _unavailable(nats_client, item, sprint, cli, why)
     message = f"{label} not used: {why}; the model produces this task."
     await _telemetry(
         nats_client, sprint, item, cli, message=message, producer_decision="skipped"
@@ -363,20 +415,39 @@ async def produce(
     architect_advice: str | None = None,
     *,
     host: ConsoleHost,
+    required: bool = False,
 ) -> str | None:
     """The deliverable a console producer made for *item*, or ``None`` when the
     model produces it (no CLI named for the role, the CLI cooling down, no Git
     workflow, no project, or a sandbox that is not ``container`` or ``bwrap``
     with network on, or a quota stop or a missing CLI just now). Raises
     ``ConsoleProducerError`` after recording a run that delivered nothing.
-    What the loop owns reaches it through *host* (``ConsoleHost``)."""
+    What the loop owns reaches it through *host* (``ConsoleHost``).
+
+    *required* (a workflow's ``produce`` step with ``producer: console``,
+    slice 9): never ``None``. Where the model would produce the task,
+    ``ConsoleProducerUnavailable`` when nothing ran, and a quota stop or a
+    missing CLI is recorded as a run that delivered nothing, its cooldown
+    started (``ConsoleProducerError``)."""
     company_id, role = sprint["company_id"], agent.get("role")
     cli, extra_env = await asyncio.to_thread(_configured, host, company_id, role)
-    where = await _where(host, nats_client, item, sprint, cli) if cli else None
+    if cli is None and required:
+        await _unavailable(
+            nats_client,
+            item,
+            sprint,
+            None,
+            f"the company names no console producer for the {role or 'task'} role",
+        )
+    where = (
+        await _where(host, nats_client, item, sprint, cli, required) if cli else None
+    )
     if where is None:
         return None
     git_spec, workspace_root = where
-    box = await _sandbox_for(host, nats_client, item, agent, sprint, cli, extra_env)
+    box = await _sandbox_for(
+        host, nats_client, item, agent, sprint, cli, extra_env, required
+    )
     if box is None:
         return None
     procedures = await asyncio.to_thread(
@@ -473,7 +544,7 @@ async def produce(
         run.update(
             kind=failure[0], outcome="failed", reason=failure[1], cooldown=cooldown
         )
-        if cooldown:
+        if cooldown and not required:
             # What the cooldown is for: the model produces this task too.
             why = (
                 "its provider stopped it for quota"

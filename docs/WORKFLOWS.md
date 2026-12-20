@@ -2,7 +2,7 @@
 
 > **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
 > built, 2026-12-16; slices 4 and 5 built, 2026-12-17; slices 6 and 7
-> built, 2026-12-18; slice 8 built, 2026-12-20 (issue #829).** The owner's decisions are in
+> built, 2026-12-18; slices 8 and 9 built, 2026-12-20 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
 > validator, the terminal guard as a function and a read-only projection
@@ -34,10 +34,12 @@
 > joined by the platform ([§7.10](#710-what-slice-7-built)); after-done and
 > sprint workflows an Owner binds to the `done` point and the sprint's close,
 > pinned on their own runs, each step's outcome recorded and never moving a
-> task ([§7.11](#711-what-slice-8-built)).
+> task ([§7.11](#711-what-slice-8-built)); a `produce` step that requires the
+> console producer, which the model never replaces
+> ([§7.12](#712-what-slice-9-built)).
 > With nothing bound or active the worker runs the built-in, which is
 > today's loop, byte for byte, and with no column the board is today's.
-> Remaining: slice 9, and what §7.11 leaves.
+> Remaining: what §7.11 and §7.12 leave.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -136,7 +138,7 @@ item is a claim or an observation. A workflow cannot change this.
 
 | Type | Actor | Produces | May decide |
 |---|---|---|---|
-| `produce` | a role; `producer: llm` or `console` | claims (answer, files, summary); observations recorded by the backend (tool calls, the daemon's write reply) | nothing; the text gate may send back |
+| `produce` | a role; `producer: llm` (today's) or `console` (required, §7.12) | claims (answer, files, summary); observations recorded by the backend (tool calls, the daemon's write reply) | nothing; the text gate may send back |
 | `run_tests` | the daemon | observations: install and test results, criteria, app check, sandbox report | nothing |
 | `verify` | the Verifier | the `Verification` (verdict, checks, `risk_tier`) | the delivery gate: send back or block |
 | `review` | a role (QA by default) | claim: `APPROVED:` or `NEEDS WORK:` | send back; never closes alone |
@@ -458,7 +460,7 @@ active it runs the built-in, and the loop is today's, byte for byte.
   has a `review`; and, by name with the slice that brings it, what this
   engine cannot run yet: a `notify` step and `limits` (slice 5), a second
   step of a type (5), a `config` value other than today's (5; a
-  `console` producer, 9), parallel steps (7), an after-done or
+  `console` producer, 9, built in §7.12), parallel steps (7), an after-done or
   sprint-close lifecycle (8). So a stored version runs today's loop with two
   choices: whether QA reviews (§9 decision 1), and whether the `approve`
   step is written out (the guard asks a person either way, I2).
@@ -1147,6 +1149,71 @@ and `task_step_runs` for work steps (with the delivery-identity
 prerequisite). A notify after the work workflow's `approve` step stays
 refused (`engine_notify_after_close`): bind an after-done workflow with a
 notify step instead.
+
+### 7.12 What slice 9 built
+
+Issue #829. The console producer as a `produce` step. With nothing bound or
+active, or a pinned definition whose `produce` step says `producer: llm`,
+the task is produced as today, byte for byte, and the golden event
+sequences of §7.3 hold unchanged.
+
+- **What the engine runs** (`contracts/workflow_plan`). A work definition's
+  `produce` step may say `producer: console`; `plan` no longer refuses it
+  and answers the step's `producer`. `llm`, the built-ins' and every earlier
+  version's value, keeps today's meaning: the task worker's producer, which
+  is the console producer the company named for the role in Settings →
+  Console producers when one can run, and the model otherwise. `console`
+  requires the console producer. The CLI is still the one the company names
+  for the role, with its sandbox, `console_env` and cooldowns
+  ([producers](contexts/producers.md)); a workflow names no CLI.
+- **The run** (`worker/workflow_produce`, read by `worker/task_run._produce`
+  before the Architect's brief, so a refused pin costs no model call). The
+  pin is checked before use (`workflow_engine.running`); one that no longer
+  checks out blocks the task for a person, as at every other stage. Under
+  `console`, `console_host.produce_required` calls the producer with
+  `required=True`, which never hands the task to the model: where the model
+  would take it today and nothing ran (no CLI named for the role, a
+  cooldown, no Git workflow or project, a sandbox other than `container` or
+  `bwrap` with network on), it raises `ConsoleProducerUnavailable`, says so
+  in the Glassroom (`producer_decision: unavailable`), and the task is
+  blocked for a person (`blocked` with `needs_person` and `explicit_block`,
+  payload reason `workflow console_unavailable`, audited
+  `workflow_producer_unavailable`). The pin stays in force: the workflow
+  can run once the CLI can, and a person moves the task back to To do. A
+  quota stop or a missing CLI after the run started is recorded as a run
+  that delivered nothing, with its cooldown, and blocks the task as any
+  failed console run does today.
+- **The evidence.** Unchanged and the point of the slice: whoever produces,
+  `verify` follows (I1). The CLI's output is a claim kept in the
+  deliverable's text; the files the daemon read back, with their sha256, are
+  the observation, verified by the Verifier's `console_run` check, the
+  tests, the standards, the risk tier and the reviews (I5). The run keeps
+  the task worker's producer with `via: console:<cli>`, so every reader of
+  the run, the history checker and the measurement read it as before.
+- **Readers.** The task page's Workflow panel says, on the `produce` step,
+  whether the model or a console producer produces it, or that a console
+  producer is required and the model never takes its place.
+
+Decisions made while building it: `producer: llm` keeps today's meaning
+rather than forbidding a console producer, since every built-in and every
+stored version already says `llm` and an Owner-activated version must run
+as it ran when activated (ISO/IEC 20000-1 change management; §7.3's parity).
+A required console producer that cannot run blocks for a person rather than
+falling back to the model or waiting on a schedule: the Owner chose the
+producer, and running another is the configuration change CM-3 reserves to
+her (NIST SP 800-53 CM-3; OWASP ASVS 4.0.3 V1.4, fail closed); a cooldown
+gives no time the platform could wait out without re-claiming the task on
+every dispatch. The block keeps the pin, since the definition is sound and
+only the producer is missing. Which CLI runs stays the company's setting,
+which a Manager edits, so the workflow pins the requirement, not the
+binary; the run's evidence names the CLI that ran (`via`).
+
+Open for the Owner: whether `producer: llm` should, in a version that says
+so, forbid a company's console producer (model only), and whether a
+`produce` step may name its CLI (`cli`), pinning the binary with the
+version. Neither is built: both change what a stored version runs, so
+both wait for the Owner (§9). Also not here: ingested producers'
+workflows (§9 decision 8, §10).
 
 ## 8. Risks, and what is not taken from Flow
 
