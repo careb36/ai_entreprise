@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `resolution_accept`, `resolution_edit`, `review_sync`, `self_change`, `suite_baseline`, `suite_report`.
+- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `resolution_accept`, `resolution_edit`, `review_sync`, `self_change`, `suite_baseline`, `suite_report`, `workflow_runs`.
 
 ## How it works
 
@@ -191,6 +191,17 @@ the daemon observed.
   beside a sprint's `status`, read from its latest integration.
 - `integration_events.py`: each task's part in the integration as a task
   event; the task's status does not change.
+- `workflow_runs.py` (issue #829 slice 8, [`WORKFLOWS.md`](../WORKFLOWS.md)
+  §7.11): the steps of an after-done or sprint workflow the loop pinned, in
+  the plan's order, under a lease (a conditional update), each recorded on
+  its run with the platform's outcome: `integrate` (the close's integration,
+  finished once settled), `publish` (the integration's draft request through
+  `auto_publish`, or after done the task's latest verified run through
+  `git_publish`, under the forge policy, never a commit already published)
+  and `notify` (queued by the webhook's watcher). A daemon that does not
+  answer leaves a step pending for the next sweep (`worker`, every 30 s). A
+  step's outcome never moves a task. With nothing bound to the sprint's
+  close, `integration_jobs` calls `auto_publish` as before.
 
 `conflict`, `tests_failed`, `checks_failed`, `incomplete`, `pending` and
 `error` wait for a person in the inbox.

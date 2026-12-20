@@ -110,8 +110,8 @@ def test_qa_test_writing_variant_only_asks_its_criteria_to_run():
 def test_an_after_done_point_runs_nothing_and_the_sprint_close_integrates():
     assert workflows.builtin_for(workflows.AFTER_DONE) is None
     sprint = workflows.builtin_for(workflows.SPRINT_CLOSE)
-    assert [s["type"] for s in sprint["steps"]] == ["integrate"]
-    assert validate(sprint)["valid"]
+    assert [s["type"] for s in sprint["steps"]] == ["integrate", "publish"]
+    assert validate(sprint)["valid"] and workflow_plan.plan(sprint)["runs"]
 
 
 def test_a_built_in_is_a_fresh_copy_each_time():

@@ -7,9 +7,13 @@ kind (``docs/WORKFLOWS.md`` §3.5, §4 and §7.5, slice 5; issue #829).
   a new version moves every binding of the name to it, for tasks started
   after the activation (§3.5). ``slot`` is the binding point the backend
   computes, unique per company: one binding per point, a NULL column or
-  kind included. Only ``todo`` columns are bound here: a ``done`` column and
-  the sprint's close take after-done and sprint workflows, which slice 8
-  runs (I11: no other status takes a binding).
+  kind included. Since slice 8 the ``done`` point takes an after-done
+  workflow, for a kind or any, and the sprint's close (``sprint_close``) a
+  sprint workflow, for no column and no kind (``resolve_point``). A task
+  closing ``done`` lands in the status's own column, so a ``done`` binding
+  names that column: a custom ``done`` column is a view a Manager moves
+  cards into, and a move between columns of one status runs nothing (I11).
+  An after-done or sprint workflow runs only where a binding names it.
 - **Who** (§9 decision 2, I4): a binding is an activation, so only a
   signed-in human Owner binds or unbinds; the router refuses an API token
   and every other role, and ``change_workflow`` stays in
@@ -52,8 +56,14 @@ from services.contracts import workflow_validation, workflows
 from services.platform.agent_service import AgentService
 
 TODO = "todo"
-# Binding points another slice brings: after-done and sprint workflows (8).
-LATER_POINTS = ("done", "sprint_close")
+DONE = "done"
+SPRINT_CLOSE = "sprint_close"
+# Each binding point and the lifecycle of the workflow it takes (slice 8).
+LIFECYCLE_OF = {
+    TODO: workflows.WORK,
+    DONE: workflows.AFTER_DONE,
+    SPRINT_CLOSE: workflows.SPRINT_CLOSE,
+}
 OWN, ANY = "own", "*"
 ACTIVE = "active"
 TOKEN = "api-token:"
@@ -174,6 +184,28 @@ def resolve(
     return None
 
 
+def resolve_point(
+    session: Session, company_id: int, point: str, kind: str | None = None
+) -> tuple[WorkflowBinding, Definition] | None:
+    """The binding in force at the ``done`` point for a task of *kind*, or at
+    the sprint's close, with its active version; None: nothing runs there."""
+    slots = [slot_of(point, None, kind)] if kind and point == DONE else []
+    if kind != workflows.ACCEPTANCE_TESTS_KIND or point != DONE:
+        slots.append(slot_of(point, None, None))
+    for slot in slots:
+        binding = session.exec(
+            select(WorkflowBinding).where(
+                WorkflowBinding.company_id == company_id, WorkflowBinding.slot == slot
+            )
+        ).first()
+        if binding is None:
+            continue
+        row = active_of(session, company_id, binding.workflow_name)
+        if row is not None and row.lifecycle == LIFECYCLE_OF[point]:
+            return binding, row
+    return None
+
+
 def _audit(session: Session, binding: WorkflowBinding, by: str, action: str):
     AgentService().audit_interaction(
         session=session,
@@ -194,28 +226,37 @@ def _audit(session: Session, binding: WorkflowBinding, by: str, action: str):
     )
 
 
-def _column(session: Session, company_id: int, column_id: int | None) -> None:
+def _column(
+    session: Session, company_id: int, column_id: int | None, point: str
+) -> None:
     if column_id is None:
         return
+    if point == SPRINT_CLOSE:
+        raise BindingRefused(
+            422, "column_invalid", "the sprint's close is bound with no column"
+        )
     column = session.get(BoardColumn, column_id)
     if column is None or column.company_id != company_id:
         raise BindingRefused(404, "column_not_found", "Column not found")
-    if column.status in LATER_POINTS:
+    if point == DONE:
         raise BindingRefused(
             409,
-            "binding_point_later",
-            f"a {column.status} column takes an after-done workflow, run from slice 8",
+            "column_not_landing",
+            "a task closing done lands in the done status's own column; a custom "
+            "done column is a view a Manager moves cards into, and a move between "
+            "columns of one status runs nothing (I11): bind the done point with "
+            "no column",
         )
     if column.status != TODO:
         raise BindingRefused(
             409,
             "column_not_todo",
-            "only todo and done columns take a workflow; a column of "
+            "a column binding names a todo column; a column of "
             f"{column.status} is a view over its status (I11)",
         )
 
 
-def _workflow(session: Session, company_id: int, name: str) -> Definition:
+def _workflow(session: Session, company_id: int, name: str, point: str) -> Definition:
     """The version a binding of *name* is checked against: the active one,
     else the latest draft (a binding may precede the first activation)."""
     rows = session.exec(
@@ -230,12 +271,12 @@ def _workflow(session: Session, company_id: int, name: str) -> Definition:
         raise BindingRefused(
             404, "workflow_not_found", f"{name} has no active or draft version"
         )
-    if row.lifecycle != workflows.WORK:
+    if row.lifecycle != LIFECYCLE_OF[point]:
         raise BindingRefused(
             409,
             "lifecycle_mismatch",
-            "a todo column takes a work workflow; after-done and sprint "
-            "workflows are bound from slice 8",
+            f"the {point} point takes a {LIFECYCLE_OF[point]} workflow; "
+            f"{name} is a {row.lifecycle} workflow",
         )
     return row
 
@@ -251,17 +292,20 @@ def bind(
     by: str,
     user_id: int | None,
 ) -> WorkflowBinding:
-    """Bind *workflow_name* to a ``todo`` column, for *kind* or any kind."""
-    if point in LATER_POINTS:
+    """Bind *workflow_name* to a ``todo`` column or the ``done`` point, for
+    *kind* or any kind, or to the sprint's close."""
+    if point not in LIFECYCLE_OF:
         raise BindingRefused(
-            409, "binding_point_later", f"the {point} point is bound from slice 8"
+            422, "point_invalid", "a binding point is todo, done or sprint_close"
         )
-    if point != TODO:
-        raise BindingRefused(422, "point_invalid", "a binding point is todo")
     if kind is not None and not workflow_validation.KIND.match(kind):
         raise BindingRefused(422, "kind_invalid", "a task kind or null")
-    _column(session, company_id, column_id)
-    row = _workflow(session, company_id, workflow_name)
+    if kind is not None and point == SPRINT_CLOSE:
+        raise BindingRefused(
+            422, "kind_invalid", "the sprint's close is bound for no task kind"
+        )
+    _column(session, company_id, column_id, point)
+    row = _workflow(session, company_id, workflow_name, point)
     if not kind_fits(kind, _kind_of(row)):
         raise BindingRefused(
             409,

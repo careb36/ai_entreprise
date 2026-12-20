@@ -219,7 +219,7 @@ def test_a_workflow_without_review_runs_and_says_so():
                 {"key": "ping", "type": "notify", "after": ["accept"]}
             ),
             "engine_notify_after_close",
-            8,
+            None,
         ),
         (
             lambda g: (

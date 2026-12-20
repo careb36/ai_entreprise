@@ -33,6 +33,16 @@ issue #829).
   point the backend computes (column and kind), unique per company: one
   binding per point, NULLs included.
 
+- ``ReleaseWorkflowRun`` — an after-done or sprint-close workflow's run
+  (slice 8, ``services/loop/workflow_release.py`` pins it and
+  ``services/release/workflow_runs.py`` runs it): the pinned version as for a
+  task's, what started it (``trigger``, unique: the task's ``done`` event or
+  the sprint's integration job) and each step's state and outcome
+  (``steps``). Kept apart from ``TaskWorkflowRun``, which the history checker
+  and the measurement read as the version a task worked under. Its outcomes
+  are the platform's records (the integration, the publication, the
+  delivery); a failure here never moves a task out of ``done``.
+
 Since slice 6 (§3.6, ``services/loop/workflow_measure.py``) a work version
 records, at its activation, the version it replaced (``replaced_id``) and the
 numbers to beat (``baseline``); the platform measures it over the tasks
@@ -183,3 +193,40 @@ class WorkflowBinding(SQLModel, table=True):
     created_by: str
     created_by_user_id: int | None = Field(default=None, foreign_key="users.id")
     created_at: datetime = Field(default_factory=_utcnow)
+
+
+class ReleaseWorkflowRun(SQLModel, table=True):
+    __tablename__ = "release_workflow_runs"
+    __table_args__ = (UniqueConstraint("trigger"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    company_id: int = Field(foreign_key="companies.id", index=True)
+    # ``contracts/workflows``: "after_done" | "sprint_close"
+    lifecycle: str
+    sprint_id: int = Field(foreign_key="sprints.id", index=True)
+    # The task an after-done run is for; None for a sprint's.
+    task_id: int | None = Field(default=None, foreign_key="backlog_items.id")
+    definition_id: int = Field(foreign_key="workflow_definitions.id")
+    name: str
+    version: int
+    graph: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    graph_sha256: str
+    binding_id: int | None = Field(default=None, foreign_key="workflow_bindings.id")
+    # What started it, computed by the backend: ``after_done:<task>:<event>``
+    # or ``sprint_close:<sprint>:<integration>``. Unique, so two replicas
+    # never start one run twice.
+    trigger: str
+    # The task's ``done`` event, or the sprint's integration job.
+    trigger_event_id: int | None = None
+    integration_id: int | None = None
+    # "running" | "done" | "refused"
+    state: str = "running"
+    reason: str | None = None
+    # One entry per step, in the plan's order: key, type, state ("pending",
+    # "done"), outcome and what the platform recorded. Scheduling state, not
+    # evidence: the records it names are.
+    steps: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    # A replica advancing the run holds it until then (a conditional update).
+    leased_until: datetime | None = None
+    started_at: datetime = Field(default_factory=_utcnow)
+    ended_at: datetime | None = None

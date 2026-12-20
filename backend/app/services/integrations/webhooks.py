@@ -13,7 +13,9 @@ change is committed first, and the delivery is its own row.
 A pinned workflow's ``notify`` step (``docs/WORKFLOWS.md`` §3.2, issue #829)
 reaches the outside world here: the task worker records a ``notified`` task
 event and this watcher turns it into a ``workflow_notify`` delivery, so the
-loop never imports this context. It never blocks or settles the task: the
+loop never imports this context. An after-done or sprint workflow's notify
+step (slice 8) is recorded on its run (``ReleaseWorkflowRun.steps``) and
+delivered the same way. It never blocks or settles the task: the
 event is committed with or without a webhook, and a failed post is the
 outbox's to retry.
 
@@ -47,6 +49,7 @@ from models import (
     BacklogItem,
     CompanyWebhook,
     OutboxEvent,
+    ReleaseWorkflowRun,
     Sprint,
     TaskEvent,
     Verification,
@@ -274,6 +277,11 @@ def _events_in(session: OrmSession) -> list[tuple[int, str, dict[str, Any]]]:
             and obj.event_type == NOTIFIED_EVENT
         ):
             found.append((obj.company_id, WORKFLOW_NOTIFY, _notify_data(obj)))
+        elif isinstance(obj, ReleaseWorkflowRun):
+            found += [
+                (obj.company_id, WORKFLOW_NOTIFY, data)
+                for data in _release_notices(obj)
+            ]
         elif (
             isinstance(obj, Verification)
             and obj in session.new
@@ -304,6 +312,41 @@ def _notify_data(event: TaskEvent) -> dict[str, Any]:
             k: workflow.get(k) for k in ("name", "version", "graph_sha256", "run_id")
         },
     }
+
+
+def _release_notices(run: ReleaseWorkflowRun) -> list[dict[str, Any]]:
+    """The notify steps of an after-done or sprint run that this flush marks
+    finished (issue #829 slice 8): each names the run's pin, the step and
+    the outcomes of the steps it follows, as the platform recorded them."""
+    history = inspect(run).attrs["steps"].history
+    if not history.added:
+        return []
+    before = {
+        s.get("key")
+        for old in history.deleted or ()
+        for s in old or []
+        if s.get("state") == "done"
+    }
+    return [
+        {
+            "lifecycle": run.lifecycle,
+            "sprint_id": run.sprint_id,
+            "task_id": run.task_id,
+            "step": step.get("key"),
+            "after": list(step.get("after") or []),
+            "follows": (step.get("outcome") or {}).get("follows") or {},
+            "workflow": {
+                "name": run.name,
+                "version": run.version,
+                "graph_sha256": run.graph_sha256,
+                "run_id": run.id,
+            },
+        }
+        for step in history.added[0] or []
+        if step.get("type") == "notify"
+        and step.get("state") == "done"
+        and step.get("key") not in before
+    ]
 
 
 def _before_flush(session: OrmSession, _context: Any, _instances: Any) -> None:

@@ -13,6 +13,12 @@ a restart cut short. Each attempt holds ``integration.sprint_lock`` (across
 replicas, a Postgres advisory lock) and reads the row again once it holds
 it, so two replicas never integrate the same sprint, and an attempt another
 finished meanwhile is not repeated.
+
+Since issue #829 slice 8 the job written at the close pins the sprint
+workflow bound to the sprint's close (``sprint_control.pin_sprint_workflow``),
+and after the attempt its steps run (``workflow_runs.after_integration``);
+with nothing bound, the draft request opens as before
+(``auto_publish.after_integration``).
 """
 
 from __future__ import annotations
@@ -26,8 +32,9 @@ from models import Company, Sprint
 from models.integration import SprintIntegration
 from sqlmodel import Session, select
 
+from services.loop import sprint_control
 from services.platform import hooks
-from services.release import auto_publish, conflict_resolution, integration
+from services.release import conflict_resolution, integration, workflow_runs
 from services.release.integration import (
     IntegrationRefused,
     _audit,
@@ -80,7 +87,27 @@ def _open_job(
         details={"attempts": int(starting), "left_out": context["left_out"]},
     )
     _audit(session, job, "sprint_integration_queued")
-    return job
+    return _pin_workflow(session, job)
+
+
+def _pin_workflow(session: Session, job: SprintIntegration) -> SprintIntegration | None:
+    """Pin the sprint workflow bound to the sprint's close on the job (issue
+    #829 slice 8); with none bound, today's integration. A pinned version
+    that cannot run is never half-run: the job ends ``error`` for a person,
+    who integrates by hand."""
+    run = sprint_control.pin_sprint_workflow(session, job.sprint_id, job.id)
+    if run is None or run.state != "refused":
+        return job
+    session.refresh(job)
+    job.status = "error"
+    job.details = {
+        **(job.details or {}),
+        "reason": f"The sprint workflow {run.name} v{run.version} cannot run "
+        f"({run.reason}); integrate by hand",
+        "workflow_run_id": run.id,
+    }
+    _audit(session, job, "sprint_integration_error")
+    return None
 
 
 def _hold(engine: Any, job_id: int, status: str, reason: str) -> None:
@@ -138,9 +165,10 @@ async def _after_close(nats_client: Any, engine: Any, sprint_id: int) -> bool:
             logger.warning("Integration of sprint %s failed: %s", sprint_id, exc)
             _hold(engine, job.id, "error", f"{type(exc).__name__}: {exc}"[:300])
             return True
-    # Outside the sprint's lock: a passed integration opens its draft request.
+    # Outside the sprint's lock: a passed integration opens its draft request,
+    # or the pinned sprint workflow's steps run (``workflow_runs``).
     try:
-        await auto_publish.after_integration(nats_client, engine, sprint_id)
+        await workflow_runs.after_integration(nats_client, engine, sprint_id, job.id)
     except Exception as exc:  # noqa: BLE001 - Publishing never holds an integration back.
         logger.warning("Draft request of sprint %s failed: %s", sprint_id, exc)
     return True

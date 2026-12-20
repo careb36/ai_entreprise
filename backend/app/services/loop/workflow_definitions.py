@@ -38,8 +38,10 @@ part of a definition, and never chooses between two. Since slice 5 a name a
 binding names applies only where it is bound (``workflow_bindings``): it
 takes no part in ``kind_taken``, a version that no longer fits a binding's
 kind is a 409 ``binding_kind_mismatch``, and a bound version cannot be
-deactivated (``workflow_bound``) until it is unbound. After-done and sprint-close
-versions are recorded, not run (slice 8).
+deactivated (``workflow_bound``) until it is unbound. Since slice 8 an
+after-done or sprint-close version runs where a binding of the ``done``
+point or the sprint's close names it (``workflow_release``), and its
+activation is a 409 too while the engine cannot run it.
 
 Since slice 6 (§3.6) an activation records the version it retired
 (``replaced_id``) and the numbers to beat (``workflow_measure.baseline_for``),
@@ -294,10 +296,9 @@ def check(row: WorkflowDefinition) -> dict[str, Any]:
 
 
 def _engine_reading(row: WorkflowDefinition, reading: dict[str, Any]) -> dict:
-    """Whether the worker runs the version as written (slice 3): only a work
-    version is run; what it cannot run yet blocks its activation."""
-    if row.lifecycle != workflows.WORK:
-        return {"runs": False, "applies": False, "refusals": []}
+    """Whether the engine runs the version as written (slice 3; after-done
+    and sprint-close versions since slice 8): what it cannot run blocks its
+    activation."""
     if not reading["valid"]:
         return {"runs": False, "applies": True, "refusals": []}
     plan = workflow_plan.plan(row.graph or {})
