@@ -460,7 +460,7 @@ def test_only_a_signed_in_owner_binds_and_unbinds(sqlite_session, test_client):
     assert [(b["workflow_name"], b["in_force"]) for b in listed["bindings"]] == [
         ("acme.lean", True)
     ]
-    assert listed["later_points"] == ["done", "sprint_close"]
+    assert listed["points"] == ["todo", "done", "sprint_close"]
     url = f"/v1/workflow_bindings/{made.json()['id']}"
     assert test_client.delete(url, headers=h["Manager"]).status_code == 403
     assert test_client.delete(url, headers=h["Owner"]).status_code == 200
@@ -485,8 +485,12 @@ def test_a_binding_names_only_a_todo_column_and_a_fitting_kind(
         return answer.status_code, answer.json()["detail"]["reason"]
 
     assert reason(board_column_id=columns["in_review"]) == (409, "column_not_todo")
-    assert reason(board_column_id=columns["done"]) == (409, "binding_point_later")
-    assert reason(point="sprint_close") == (409, "binding_point_later")
+    assert reason(board_column_id=columns["done"]) == (409, "column_not_todo")
+    assert reason(board_column_id=columns["done"], point="done") == (
+        409,
+        "column_not_landing",
+    )
+    assert reason(point="sprint_close") == (409, "lifecycle_mismatch")
     assert reason(workflow_name="acme.none") == (404, "workflow_not_found")
     # QA's test-writing kind takes only a workflow for that kind.
     assert reason(kind="acceptance_tests") == (409, "binding_kind_mismatch")

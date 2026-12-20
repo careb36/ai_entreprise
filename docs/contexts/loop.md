@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/project_instructions`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_announce`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_branches`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/today`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_revert`, `workflow_view`.
+- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/project_instructions`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_announce`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_branches`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/today`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_release`, `workflow_revert`, `workflow_view`.
 
 ## How it works
 
@@ -671,8 +671,29 @@ it took the card out of (`left_board_column_id`, written by
 from; the pin names its binding. A bound column cannot be removed
 (`column_bound`), a bound workflow cannot be deactivated (`workflow_bound`),
 a binding's kind must fit the workflow's `applies_to`, and a bound name
-takes no part in `kind_taken`. `done` columns and the sprint's close are
-refused (`binding_point_later`) until slice 8.
+takes no part in `kind_taken`. Since slice 8 the `done` point (the Done
+status's own column, where a closing task lands; a custom `done` column is
+`column_not_landing`) takes an after-done workflow and the sprint's close a
+sprint workflow (`resolve_point`), each only of its lifecycle
+(`lifecycle_mismatch`).
+
+### After-done and sprint workflows
+
+`workflow_release.py` (issue #829, [`WORKFLOWS.md`](../WORKFLOWS.md) §7.11,
+slice 8). Only a binding puts one in force. It pins a
+`ReleaseWorkflowRun` (`models/workflow.py`, apart from `task_workflow_runs`):
+an after-done run for each task that closed `done` after the binding and the
+version's activation (`pin_due_after_done`, the `done` event as the unique
+`trigger`), a sprint run on the integration job written at the close
+(`pin_sprint`). `checked` recomputes the pin's sha256 against the pin and the
+stored version and asks the plan again before every step; a mismatch ends
+the run `refused`, audited `workflow_refused`, never half-run, and never
+moves a task. The release context runs the steps (`release/workflow_runs`)
+and reaches this module through `sprint_control` (`pin_sprint_workflow`,
+`pin_due_after_done`, `checked_release_run`). `sprint_view` answers
+`GET /v1/sprints/{id}/workflow` and `task_after_done` the task page's
+after-done section. Nothing bound: nothing is written, and the close runs
+today's integration and draft request.
 
 ### Measuring versions, and the revert
 

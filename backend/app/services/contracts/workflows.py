@@ -432,7 +432,12 @@ _SPRINT_CLOSE: dict[str, Any] = {
     "name": SPRINT_CLOSE_NAME,
     "version": 1,
     "lifecycle": SPRINT_CLOSE,
-    "steps": [{"key": "integrate", "type": "integrate", "after": [], "config": {}}],
+    "steps": [
+        {"key": "integrate", "type": "integrate", "after": [], "config": {}},
+        # Today's draft request once the integration passed its suite, under
+        # the company's forge policy (``release/auto_publish``).
+        {"key": "publish", "type": "publish", "after": ["integrate"], "config": {}},
+    ],
 }
 
 
@@ -441,8 +446,10 @@ def builtin_for(
 ) -> dict[str, Any] | None:
     """The built-in definition for *lifecycle* and a task's *kind*: QA's
     test-writing variant for ``acceptance_tests``, else the default; an
-    after-done point runs nothing (``None``); the sprint's close integrates,
-    as today. A new copy each time, safe to change."""
+    after-done point runs nothing (``None``); the sprint's close integrates
+    and, once the integration passed its suite and the forge policy allows
+    it, publishes it as a draft request, as today. A new copy each time,
+    safe to change."""
     if lifecycle == WORK:
         if kind == ACCEPTANCE_TESTS_KIND:
             return _work(ACCEPTANCE_TESTS_NAME, kind, "run", delivery_tests)

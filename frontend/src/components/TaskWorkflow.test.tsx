@@ -101,6 +101,35 @@ describe('TaskWorkflow', () => {
     expect(screen.getByText(/the deployment's limit/)).toBeInTheDocument()
   })
 
+  it('shows the after-done workflow bound to Done and each step\'s recorded outcome (slice 8)', async () => {
+    const after_done: Projection['after_done'] = {
+      applies: { binding_id: 2, kind: null, definition_id: 6, name: 'acme.after', version: 2, graph_sha256: 'f'.repeat(64) },
+      runs: [{
+        id: 9, lifecycle: 'after_done', name: 'acme.after', version: 2, graph_sha256: 'f'.repeat(64), intact: true,
+        state: 'done', reason: null, started_at: null, ended_at: null,
+        steps: [
+          { key: 'publish', type: 'publish', after: [], state: 'done', outcome: { outcome: 'not_published', reason: 'forge_disabled' } },
+          { key: 'ping', type: 'notify', after: ['publish'], state: 'done', outcome: { outcome: 'notified' } },
+        ],
+      }],
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, projection({ after_done }))))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    const section = await screen.findByRole('region', { name: 'After done' })
+    expect(section).toHaveTextContent('Runs acme.after, version 2, bound by an Owner.')
+    expect(section).toHaveTextContent('recorded: not_published')
+    expect(section).toHaveTextContent('forge_disabled')
+    expect(section).toHaveTextContent('recorded: notified')
+  })
+
+  it('says nothing runs after done when no workflow is bound there', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, projection({ after_done: { applies: null, runs: [] } }))))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/closing this task runs nothing more/)).toBeInTheDocument()
+  })
+
   it('keeps claims apart from observations in what a step produces', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(200, projection())))
     renderPanel()

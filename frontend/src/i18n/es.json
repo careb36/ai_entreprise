@@ -6224,6 +6224,24 @@
       "rules": "Acepta una persona, o el agente Manager con {{rules}}, solo donde la política de la empresa también la nombra.",
       "always": "Cada entrega espera a que alguien la acepte.",
       "guard": "Pide que alguien acepte cuando la guarda lo pide."
+    },
+    "release": {
+      "applies": "Ejecuta {{name}}, versión {{version}}, vinculado por un Owner.",
+      "runs": "Ejecuciones",
+      "broken": "Resumen roto",
+      "state": {
+        "running": "En curso",
+        "done": "Terminada",
+        "refused": "Rechazada"
+      },
+      "refused": "Rechazada: {{reason}}. No se ejecutó nada a medias.",
+      "outcome": "registrado: {{outcome}}",
+      "pending": "pendiente",
+      "request": "Abrir la solicitud",
+      "sprintTitle": "Flujo del sprint",
+      "sprintBuiltin": "No hay nada vinculado al cierre del sprint: ejecuta el integrado, la integración de hoy y, cuando pasa su suite y la política de forja lo permite, su solicitud en borrador.",
+      "afterDone": "Después de terminada",
+      "afterDoneNone": "No hay un flujo posterior vinculado: cerrar esta tarea no ejecuta nada más."
     }
   },
   "workflows": {
@@ -6233,7 +6251,7 @@
     "loading": "Cargando los flujos…",
     "loadingVersion": "Cargando la versión…",
     "loadError": "No se pudieron cargar los flujos: {{message}}",
-    "notBound": "Una tarea ejecuta el flujo vinculado a la columna Por hacer desde la que se tomó, para su tipo o para cualquiera; sin vínculo, un flujo de trabajo activo no vinculado sustituye al predefinido del tipo de tarea al que se aplica. Cada uno se aplica a las tareas que empiezan después; las versiones para después de terminar y para el cierre del sprint se registran, pero todavía no se ejecutan.",
+    "notBound": "Una tarea ejecuta el flujo vinculado a la columna Por hacer de la que se tomó, para su tipo o cualquiera; sin vínculo, un flujo de trabajo activo sin vincular reemplaza al integrado del tipo de tarea al que se aplica. Los flujos posteriores y de sprint solo se ejecutan donde un vínculo del punto Terminada o del cierre del sprint los nombra. Cada uno se aplica a lo que empieza después.",
     "companyVersions": "Versiones de la empresa",
     "countLabel_one": "{{count}} versión",
     "countLabel_other": "{{count}} versiones",
@@ -6286,17 +6304,19 @@
       "revision_mismatch": "Una revisión conserva el nombre y el ciclo de vida de la versión que revisa.",
       "not_an_object": "Una definición es un objeto JSON.",
       "too_large": "La definición es demasiado grande.",
-      "engine_unsupported": "El ejecutor de tareas todavía no puede ejecutar esta versión tal como está escrita, así que no se puede activar.",
+      "engine_unsupported": "El motor no puede ejecutar esta versión tal como está escrita, así que no se puede activar.",
       "kind_taken": "Otro flujo activo se aplica al mismo tipo de tarea. Desactiva o vincula uno de ellos primero.",
       "workflow_bound": "Este flujo está vinculado a una columna. Desvincúlalo antes de desactivarlo.",
       "binding_kind_mismatch": "El tipo de tarea del flujo no corresponde al tipo de este vínculo.",
       "binding_taken": "Esta columna y este tipo de tarea ya tienen un vínculo. Desvincúlalo primero.",
-      "binding_point_later": "Las columnas de terminadas y el cierre del sprint reciben flujos en una entrega posterior.",
-      "column_not_todo": "Solo las columnas Por hacer reciben un flujo de tarea; las demás son vistas sobre su estado.",
+      "column_not_todo": "Un vínculo de columna nombra una columna Por hacer; las demás columnas son vistas sobre su estado.",
       "column_not_found": "Esa columna no existe.",
       "workflow_not_found": "Ese flujo no tiene ninguna versión activa ni borrador.",
-      "lifecycle_mismatch": "Una columna Por hacer recibe un flujo de trabajo de tarea.",
-      "kind_invalid": "Un tipo de tarea va en minúsculas: letras, dígitos o guiones bajos."
+      "lifecycle_mismatch": "Este punto de vínculo recibe otro ciclo de vida: una columna Por hacer, un flujo de trabajo; Terminada, uno posterior; el cierre del sprint, uno de sprint.",
+      "kind_invalid": "Un tipo de tarea va en minúsculas: letras, dígitos o guiones bajos.",
+      "column_not_landing": "Una tarea que se cierra como terminada queda en la columna propia de Terminada: vincula el punto Terminada sin columna.",
+      "column_invalid": "El cierre del sprint se vincula sin columna.",
+      "point_invalid": "El punto de vínculo debe ser una columna Por hacer, Terminada o el cierre del sprint."
     },
     "editor": {
       "newTitle": "Nuevo flujo",
@@ -6314,7 +6334,7 @@
       "title": "Vínculos",
       "countLabel_one": "{{count}} vínculo",
       "countLabel_other": "{{count}} vínculos",
-      "help": "Una tarea ejecuta el flujo vinculado a la columna Por hacer desde la que se tomó: primero un vínculo para su tipo, luego uno para cualquier tipo, luego un flujo activo no vinculado para su tipo y, si no hay, el predefinido. Un vínculo se aplica a las tareas que empiezan después; una columna vinculada no se puede quitar y un flujo vinculado no se puede desactivar hasta desvincularlo.",
+      "help": "Una tarea ejecuta el flujo vinculado a la columna Por hacer de la que se tomó: primero un vínculo para su tipo, luego uno para cualquier tipo, luego un flujo activo sin vincular para su tipo y, por último, el integrado. Una tarea que se cierra como terminada ejecuta el flujo posterior vinculado al punto Terminada, y un sprint que se cierra, el vinculado a su cierre; allí solo un vínculo pone un flujo en vigor. Un vínculo se aplica a lo que empieza después; una columna vinculada no se puede eliminar y un flujo vinculado no se puede desactivar hasta desvincularlo.",
       "none": "Todavía no hay vínculos.",
       "ownColumn": "Por hacer (su propia columna)",
       "anyKind": "para cualquier tipo salvo las pruebas de aceptación",
@@ -6326,7 +6346,13 @@
       "kindPlaceholder": "cualquiera",
       "bind": "Vincular",
       "unbind": "Desvincular",
-      "ownerBinds": "Solo un Owner vincula o desvincula un flujo."
+      "ownerBinds": "Solo un Owner vincula o desvincula un flujo.",
+      "point": {
+        "todo": "Columna Por hacer",
+        "done": "Terminada (al cerrarse una tarea)",
+        "sprint_close": "Cierre del sprint"
+      },
+      "pointLabel": "Punto de vínculo"
     },
     "measure": {
       "title": "Los números del tablero",

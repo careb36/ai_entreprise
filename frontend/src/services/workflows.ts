@@ -116,6 +116,54 @@ export interface TaskWorkflow {
   has_review: boolean
   steps: WorkflowStep[]
   guard: WorkflowGuard
+  /** Slice 8: the after-done workflow a close of this task runs (null: none is bound), and its runs. */
+  after_done?: { applies: ReleaseApplies | null; runs: ReleaseRun[] }
+}
+
+/** The after-done or sprint workflow a binding puts in force (docs/WORKFLOWS.md §3.5, slice 8). */
+export interface ReleaseApplies {
+  binding_id: number
+  kind: string | null
+  definition_id: number
+  name: string
+  version: number
+  graph_sha256: string
+}
+
+/** One step of an after-done or sprint run: its outcome is the platform's record, never a verdict on the task. */
+export interface ReleaseRunStep {
+  key: string
+  type: string
+  after: string[]
+  state: 'pending' | 'done'
+  outcome?: { outcome?: string; reason?: string | null; url?: string | null; integration_id?: number } & Record<string, unknown>
+  finished_at?: string
+}
+
+/** A run of an after-done or sprint workflow, pinned when it started (slice 8). */
+export interface ReleaseRun {
+  id: number
+  lifecycle: 'after_done' | 'sprint_close'
+  name: string
+  version: number
+  graph_sha256: string
+  /** The pinned graph still hashes to its sha256. */
+  intact: boolean
+  state: 'running' | 'done' | 'refused'
+  reason: string | null
+  steps: ReleaseRunStep[]
+  started_at: string | null
+  ended_at: string | null
+}
+
+/** `GET /v1/sprints/{id}/workflow`: the sprint workflow that applies at the close, and the sprint's runs. */
+export interface SprintWorkflow {
+  sprint_id: number
+  source: 'builtin' | 'stored'
+  applies: ReleaseApplies | null
+  definition: WorkflowGraph
+  definition_sha256: string
+  runs: ReleaseRun[]
 }
 
 /** One stored version of a company's workflow (docs/WORKFLOWS.md §5, slice 2). */
@@ -255,10 +303,17 @@ export interface WorkflowBinding {
 }
 
 export interface NewBinding {
+  /** `todo` (a work workflow), `done` (an after-done one) or `sprint_close` (a sprint one); slice 8. */
+  point?: BindingPoint
   workflow_name: string
   board_column_id: number | null
   kind: string | null
 }
+
+export type BindingPoint = 'todo' | 'done' | 'sprint_close'
+
+/** The lifecycle of the workflow each binding point takes. */
+export const POINT_LIFECYCLE: Record<BindingPoint, string> = { todo: 'work', done: 'after_done', sprint_close: 'sprint_close' }
 
 /** A refusal's body (`detail`): the reason, its words, and the validator's refusals on a 409. */
 export interface WorkflowRefusal {
@@ -276,6 +331,7 @@ export function workflowRefusal(error: unknown): WorkflowRefusal | null {
 
 export const workflowApi = {
   task: (taskId: number) => api.get<TaskWorkflow>(`/v1/tasks/${taskId}/workflow`),
+  sprint: (sprintId: number) => api.get<SprintWorkflow>(`/v1/sprints/${sprintId}/workflow`),
   company: (companyId: number) => api.get<CompanyWorkflows>(`/v1/companies/${companyId}/workflows`),
   version: (id: number) => api.get<WorkflowVersion>(`/v1/workflows/${id}`),
   draft: (companyId: number, definition: unknown) =>
@@ -346,6 +402,15 @@ export function useTaskWorkflow(taskId: number, enabled: boolean) {
   return useQuery({
     queryKey: ['task-workflow', taskId],
     queryFn: () => workflowApi.task(taskId),
+    enabled,
+  })
+}
+
+/** The sprint's workflow and its runs, read when opened. */
+export function useSprintWorkflow(sprintId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['sprint-workflow', sprintId],
+    queryFn: () => workflowApi.sprint(sprintId),
     enabled,
   })
 }

@@ -19,7 +19,7 @@ from services.integrations.outbox_service import process_outbox
 from services.loop import routines, run_window_gate
 from services.loop.task_worker import process_backlog_tasks
 from services.producers.agent_worker import process_agent_tasks
-from services.release import integration_jobs
+from services.release import integration_jobs, workflow_runs
 from services.workspace import daemon_liveness
 
 # Retained task references for graceful cancellation on shutdown.
@@ -108,6 +108,8 @@ async def _start_workers(app, client: NATSClient) -> None:
         "task_worker": process_backlog_tasks(client),
         # Sprint integrations the daemon could not take at close (issue #314).
         "integration_retry": integration_jobs.retry_loop(client, _engine()),
+        # After-done and sprint workflows' steps (issue #829 slice 8).
+        "workflow_runs": workflow_runs.worker(client, _engine()),
         # The audit chain's head anchored outside on the Owner's cadence (issue #542).
         "audit_anchor_cadence": anchor_cadence_loop(_engine()),
         # Work held for the company's run window, released at its boundary (issue #736).

@@ -22,7 +22,8 @@ answers whether the task worker can run it as written, and how:
   and nothing waits for it (§3.4), so a step whose ``after`` names one is
   refused, and so is one that follows the ``approve`` step, which finishes
   only when the task closes: notifying then is the after-done workflow's
-  (slice 8), and the webhook's ``task_done`` already says it.
+  (slice 8, ``workflow_release_plan``), and the webhook's ``task_done``
+  already says it.
 - ``reviews``: the ``review`` steps in order, each with its ``key``, the
   ``role`` it names and its ``group`` (slice 5: one or more, each by another
   role; the run time rule that no role reviews its own work is
@@ -46,8 +47,9 @@ step is written out (the guard asks a person either way, I2). Slice 5 adds
 its budgets, reviews by any catalogue role in sequence, and an ``approve``
 step that asks for acceptance every time or narrows who may accept, its
 ``notify`` steps and a rework budget per source; slice 7, reviews side by
-side. Every other field must say what today's loop does; the rest comes
-with slices 8 and 9.
+side. Every other field must say what today's loop does; the console
+producer comes with slice 9. Since slice 8 an after-done or sprint-close
+definition is planned by ``workflow_release_plan``.
 
 Pure: no I/O. Taken from Aixle Flow (Apache 2.0), read as data only:
 ready-set scheduling with an unsatisfiable graph treated as a failure, and
@@ -59,6 +61,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from services.contracts import workflow_release_plan
 from services.contracts.workflows import (
     ACCEPTANCE_TESTS_KIND,
     APPROVE_RULES,
@@ -95,8 +98,7 @@ _LATER: dict[str, int | None] = {
     "count": None,
     "order": None,
     "join": None,
-    "lifecycle": 8,
-    "after_done": 8,
+    "after_done": None,
     "console": 9,
 }
 
@@ -142,13 +144,12 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
     """Whether the engine runs *definition* as written: ``runs``, the
     ``order`` of its steps, ``has_review`` and the ``refusals``."""
     refusals: list[dict] = []
+    if definition.get("lifecycle") in workflow_release_plan.RELEASE_LIFECYCLES:
+        # After-done and sprint-close workflows (slice 8).
+        return workflow_release_plan.plan(definition)
     if definition.get("lifecycle") != WORK:
         refusals.append(
-            _refusal(
-                "engine_lifecycle",
-                "after-done and sprint-close workflows are recorded, not run yet",
-                "lifecycle",
-            )
+            _refusal("engine_lifecycle", "not a lifecycle the engine runs", "type")
         )
         return _result(refusals, [], False)
     kind = (definition.get("applies_to") or {}).get("kind")
@@ -295,8 +296,9 @@ def _notify_steps(steps: list[dict[str, Any]]) -> tuple[list[dict], list[dict]]:
                     _refusal(
                         "engine_notify_after_close",
                         "a notify step after the approve step would run when the "
-                        "task closes: that is the after-done workflow's, and the "
-                        "webhook's task_done event already says it",
+                        "task closes: bind an after-done workflow with a notify "
+                        "step to the done column, or rely on the webhook's "
+                        "task_done event",
                         "after_done",
                         step["key"],
                     )

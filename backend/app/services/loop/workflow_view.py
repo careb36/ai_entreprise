@@ -42,7 +42,7 @@ from models.agent_run import Verification
 from sqlmodel import Session, select
 
 from services.contracts import workflow_plan, workflow_validation, workflows
-from services.loop import workflow_bindings, workflow_engine
+from services.loop import workflow_bindings, workflow_engine, workflow_release
 from services.loop.worker import qa_review, record, review, review_hold, review_steps
 from services.platform import company_limits_setting
 from services.tasks import task_events, task_projection
@@ -455,6 +455,10 @@ async def task_workflow(
         "has_review": has_review,
         "steps": steps,
         "guard": guard,
+        # What a close runs after done, and its runs (slice 8).
+        "after_done": workflow_release.task_after_done(
+            session, item, sprint.company_id
+        ),
     }
 
 

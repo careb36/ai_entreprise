@@ -239,3 +239,34 @@ def workflow_approvers(session: Any, task_id: int | None) -> str | list[str] | N
     from services.loop import workflow_engine
 
     return workflow_engine.approvers(session, task_id)
+
+
+# --- after-done and sprint workflows (issue #829 slice 8) ---------------------
+# The release context runs their steps; what applies, the pin and the check
+# before each step are the loop's (``workflow_release``), reached here.
+
+
+def pin_sprint_workflow(session: Any, sprint_id: int, integration_id: int) -> Any:
+    """The sprint workflow's run for the integration job written at the close,
+    or ``None`` when no binding names the sprint's close (today's built-in).
+    A run that cannot start comes back ``refused``, recorded and audited."""
+    from services.loop import workflow_release
+
+    return workflow_release.pin_sprint(session, sprint_id, integration_id)
+
+
+def pin_due_after_done(session: Any) -> list[int]:
+    """Pin the after-done runs of tasks closed ``done`` under a binding of the
+    ``done`` point; the new runs' ids (committed)."""
+    from services.loop import workflow_release
+
+    return workflow_release.pin_due_after_done(session)
+
+
+def checked_release_run(session: Any, run: Any) -> dict[str, Any] | None:
+    """The plan of an after-done or sprint run, its digest checked again;
+    ``None`` when it cannot run (then ended ``refused`` and audited; the
+    caller commits)."""
+    from services.loop import workflow_release
+
+    return workflow_release.checked(session, run)

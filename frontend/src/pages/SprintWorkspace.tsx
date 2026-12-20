@@ -29,6 +29,7 @@ import RunWindowBadge from '../components/RunWindowBadge'
 import { SprintTeamChips } from '../components/SprintTeam'
 import { SprintRelations } from '../components/SprintRelations'
 import { SprintIntegration } from '../components/SprintIntegration'
+import { SprintWorkflowPanel } from '../components/ReleaseRuns'
 import { SprintProgress } from '../components/SprintProgress'
 import { parseRouteId } from '../lib/routeId'
 import { PageHeader, SprintStatusBadge } from '../components/ui'
@@ -257,6 +258,7 @@ export const SprintWorkspace: React.FC = () => {
             <SprintIntegration sprintId={sprintId} companyId={board.sprint.company_id}
               canReview={canManage && board.sprint.company_id === companyId}
               canConfigure={role === 'Owner' && board.sprint.company_id === companyId} />
+            <SprintWorkflowPanel sprintId={sprintId} />
             <SprintRelations sprintId={sprintId} />
           </div>
         )}
