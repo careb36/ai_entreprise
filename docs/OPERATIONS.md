@@ -359,6 +359,12 @@ until allowed (SECURITY.md §8.7):
 To withdraw one, remove its path and restart. Plain http needs
 `MCP_HTTP_ALLOWED_HOSTS`; private addresses are always refused.
 
+Every MCP call raises a delivery's risk tier to at least `medium` unless the
+Manager lists the tool as read-only in the server's definition
+(`"readOnlyTools": ["search"]`; audited as `mcp_read_only_tools_set`). A
+tool's own `readOnlyHint` does not count (issue #934). Listed tools also run
+side by side with other reads.
+
 ## Read `/health` and `/metrics`
 
 | Endpoint | Meaning |

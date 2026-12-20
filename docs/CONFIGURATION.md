@@ -290,6 +290,9 @@ Design: [`docs/design/rsi-loop.md`](design/rsi-loop.md). Both need the company t
 | `MCP_TOOL_TIMEOUT_SECONDS` | `60` | One MCP call. |
 | `MCP_CONNECT_TIMEOUT_SECONDS` | `20` | One MCP connection. |
 | `MCP_RESULT_MAX_CHARS` | `4000` | How much of a tool result the model sees. Ceiling 100000. |
+| `MCP_RECONNECT_BUDGET` | `2` | A task's tool loop keeps one connection per MCP server; this many new connections per server after the first (each stdio start audited), then its calls are refused without sending. `0`: no reconnect. |
+| `MCP_INSTRUCTIONS_MAX_CHARS` | `4000` | An MCP server's `instructions`, published to the model as the server's claim after La Fabrique's rules; a longer text is withheld whole. `0`: none published. |
+| `TOOL_CALLS_MAX_PARALLEL` | `4` | How many concurrency-safe tool calls of one round (built-in reads, research, record tools, MCP tools on the company's `readOnlyTools`) run side by side; results keep the model's order. `1`: one at a time. |
 | `MCP_STDIO_ALLOWED_COMMANDS` | `""` | Absolute paths a company's stdio MCP server may spawn. Empty disables stdio servers. |
 | `MCP_HTTP_ALLOWED_HOSTS` | `""` | Hosts an MCP server may reach over plain http. |
 | `TOOL_HISTORY_KEEP_ROUNDS` | `3` | At a compaction, tool results older than this many rounds go to the model as one line each. `0` keeps all whole. |

@@ -8,7 +8,7 @@ code and the research tools. Read this before changing
 - **Folder:** `backend/app/services/tools/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [evidence](evidence.md), [workspace](workspace.md).
 - **Interface:** `board_tools`, `code_graph`, `code_level`, `developer_tools`, `edit_lint`, `mcp_tools`, `registry_lookup`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `workspace_edits`.
-- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_policy`, `mcp_tools`, `program_runs`, `registry_lookup`, `repeat_guard`, `repo_map`, `research_charset`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `result_spill`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
+- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_instructions`, `mcp_outcome`, `mcp_policy`, `mcp_sessions`, `mcp_tools`, `parallel_calls`, `program_runs`, `registry_lookup`, `repeat_guard`, `repo_map`, `research_charset`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `result_spill`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `tool_names`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
 - **HTTP adapters:** `mcp_client` (the MCP transports), `research_http` (`default_http`, raising `ResearchFetchError`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -52,9 +52,17 @@ call written as text; the tool budget had run out" if it happens again.
   pauses the sprint (`loop/daemon_gate.py`).
 - The repository map, the related code and the stored code graph are context,
   never evidence.
-- A tool without a read-only annotation raises the delivery's risk tier to at
-  least `medium`; so does a modified file never read while the tools were in
-  use.
+- A tool call La Fabrique does not know to be read-only raises the
+  delivery's risk tier to at least `medium` (`evidence/risk.py`), and so does
+  a call whose outcome is unknown; a server's `readOnlyHint` is its claim
+  (`server_annotations`) and never counts. Only the built-in reads and the
+  tools a Manager lists in the server's `readOnlyTools` (audited) count as
+  read-only. So does a modified file never read while the tools were in use.
+- An MCP call's `outcome` is the backend's: `completed` (the server
+  answered), `not_run` (nothing was sent) or `unknown` (sent, no answer: a
+  timeout or a connection that closed in flight). An unknown outcome is
+  never resent, and the model is told it may have taken effect and to check
+  before calling again.
 - MCP servers are the operator's to allow (`mcp_policy.py`, SECURITY.md §8.7).
   Stdio only for a command whose absolute path is on
   `MCP_STDIO_ALLOWED_COMMANDS` (empty by default, so off), spawned without a
@@ -129,6 +137,33 @@ call written as text; the tool budget had run out" if it happens again.
 - `mcp_policy.py`: what may be saved and started (`normalize_server`).
 - `mcp_client.py`: the transports on the official `mcp` package, with the
   pinned HTTP transport.
+- `mcp_sessions.py` (issue #934): one connection per server for a toolbox's
+  tool loop, opened at discovery and closed when `chat_with_tools` ends
+  (stdio servers end; a server keeps its state between calls). A server gets
+  `MCP_RECONNECT_BUDGET` new connections after its first, each audited like
+  the first; then its calls are refused unsent (`not_run`). A request goes
+  out again only when it provably did not run: the connection was already
+  closed before sending, or the server answered "session terminated" (once).
+- `mcp_outcome.py`: `completed`, `not_run` or `unknown` from what was raised,
+  and what the model is told. Ported from DeepSeek Harness's MCP diagnostics
+  (`MCP_TIMEOUT`, `MCP_CONNECTION_CLOSED`, `MCP_SERVER_UNAVAILABLE`; MIT).
+- `parallel_calls.py`: a round's consecutive concurrency-safe calls run in a
+  pool of `TOOL_CALLS_MAX_PARALLEL` threads, every other call alone as a
+  barrier; results go back in the model's order. Safe is the platform's
+  knowledge only: `workspace__list`, `read`, `search`, `find_file`,
+  `research__*`, `board__*`, `results__read`, and MCP tools on the company's
+  `readOnlyTools`; never a `readOnlyHint` alone. After DeepSeek Harness's
+  parallel tool-call execution (MIT).
+- `mcp_instructions.py`: the `instructions` a server returns when it
+  initialises go to the model at the end of the system prompt, after La
+  Fabrique's rules, one block per server attributed by name and framed as
+  the server's claim that never widens what the model may do; secrets
+  masked; a text over `MCP_INSTRUCTIONS_MAX_CHARS` is withheld whole. The
+  answer's `tool_loop.mcp_instructions` records each server's characters
+  and sha256, or why it was withheld. After DeepSeek Harness's MCP
+  instructions section (MIT).
+- `tool_names.py`: `resolve_tool_name`, `call_name`, `unknown_tool_note`
+  (re-exported by `mcp_tools`).
 
 ### The research tools
 

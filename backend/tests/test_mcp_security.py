@@ -1,12 +1,10 @@
 """Who may start an MCP server, and where an HTTP one may connect (WSTG review).
 
-stdio servers are off unless the operator names the command, by its absolute
-path, in ``MCP_STDIO_ALLOWED_COMMANDS``; a server's tools are listed only by
-a Manager, since listing starts it; a stored row the allowlist no longer
-covers is never started; an HTTP server's URL must be public https, checked
-when saved and again, pinned, when connecting; a failure answers no
-exception text. The refusals come first, then what is allowed.
-"""
+stdio servers are off unless the operator names the command (absolute path) in
+``MCP_STDIO_ALLOWED_COMMANDS``; only a Manager lists tools, since it starts the
+server; a row the allowlist no longer covers never starts; an HTTP URL must be
+public https, checked when saved and, pinned, when connecting; a failure
+answers no exception text. The refusals first, then what is allowed."""
 
 from __future__ import annotations
 
@@ -23,6 +21,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 import auth_tokens
+import mcp_fakes
 from config import settings
 from egress_fakes import PUBLIC, FakeResolver
 from mcp.server.mcpserver import MCPServer
@@ -69,15 +68,9 @@ def allow(monkeypatch):
 
 @pytest.fixture()
 def started(monkeypatch):
-    """Every ``list_tools`` the code asks for: nothing may run unless listed here."""
-    calls: list[dict] = []
-
-    async def fake_list(spec):
-        calls.append(spec)
-        return [{"name": "search", "description": "", "input_schema": {}}]
-
-    monkeypatch.setattr(mcp_client, "list_tools", fake_list)
-    return calls
+    """Every start the code asks for (a listing, a toolbox's held connection):
+    nothing may run unless listed here."""
+    return mcp_fakes.record_starts(monkeypatch)
 
 
 def _member(session, company, role):
@@ -302,7 +295,7 @@ def test_a_stored_stdio_row_the_allowlist_does_not_cover_never_starts(
 
 
 def test_a_row_saved_while_allowed_is_refused_once_the_operator_removes_it(
-    sqlite_session, company, started, allow
+    sqlite_session, company, allow
 ):
     allow(ALLOWED)
     rows = mcp_config.upsert_servers(
