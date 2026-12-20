@@ -46,6 +46,34 @@ describe('PromptWeightBreakdown', () => {
     expect(screen.getByText('No prompt measure recorded for these runs.')).toBeInTheDocument()
   })
 
+  it('says why the sections that record it were in the prompts or not', () => {
+    render(
+      <PromptWeightBreakdown
+        weight={{
+          ...weight,
+          outcomes: {
+            related_code: { included: 1, omitted: { no_seeds: 2, daemon_timeout: 1 } },
+            project_instructions: { included: 3, omitted: {} },
+            new_section: { included: 0, omitted: { new_reason: 1 } },
+          },
+        }}
+      />,
+    )
+    const block = screen.getByTestId('prompt-outcomes')
+    expect(block).toHaveTextContent('Why sections were in the prompt or not')
+    expect(block).toHaveTextContent(
+      'Related code: in 1 prompt; left out: no starting files ×2, the daemon did not answer in time ×1',
+    )
+    expect(block).toHaveTextContent('Project instructions: in 3 prompts')
+    expect(block).not.toHaveTextContent('Project instructions: in 3 prompts; left out')
+    expect(block).toHaveTextContent('new_section: in 0 prompts; left out: new_reason ×1')
+  })
+
+  it('shows no outcomes when the answer has none', () => {
+    render(<PromptWeightBreakdown weight={{ ...weight, outcomes: {} }} />)
+    expect(screen.queryByTestId('prompt-outcomes')).not.toBeInTheDocument()
+  })
+
   it('shows an unknown section by its name', () => {
     render(<PromptWeightBreakdown weight={{ ...weight, sections: [{ ...weight.sections[0], name: 'new_section' }] }} />)
     expect(screen.getByText('new_section')).toBeInTheDocument()

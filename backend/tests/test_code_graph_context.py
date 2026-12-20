@@ -347,6 +347,31 @@ def test_the_cost_views_count_why_the_section_was_left_out():
     assert prompt_weight.summarize([])["outcomes"] == {}
 
 
+def test_the_cost_views_count_the_project_instructions_included():
+    """The project instructions record ``{"included": true}``, not a status:
+    a prompt that carried them is counted in, never left out as "unknown"."""
+    weight = prompt_weight.summarize(
+        [
+            {
+                "tokens": 1,
+                "sections": [],
+                "section_outcomes": {"project_instructions": outcome},
+            }
+            for outcome in (
+                {"included": True, "files": []},
+                {"included": False, "reason": "no_instruction_files"},
+                {"included": False},
+            )
+        ]
+    )
+    assert weight["outcomes"] == {
+        "project_instructions": {
+            "included": 1,
+            "omitted": {"no_instruction_files": 1, "unknown": 1},
+        }
+    }
+
+
 # --- the recent runs from the stored edges (sixth slice) -----------------------
 
 

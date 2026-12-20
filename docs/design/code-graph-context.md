@@ -156,9 +156,12 @@ them.
   without task-text seeds (the outcome's `origins` tells the runs apart), and
   the outcomes counted on the scorecard; then decide whether the section
   replaces part of the generic map.
-- **Show the outcome** in the cost views' prompt weight once the frontend
-  redesign of those pages has landed (#793; `PromptWeight.tsx` is being
-  rewritten there).
+- **Show the outcome** in the cost views' prompt weight. Built after the
+  frontend redesign (#793) landed: under the section weights, each section
+  that records an outcome says how many prompts carried it and why the others
+  went without it, by named reason. The project instructions' outcome
+  (`{"included": true}`, not a `status`) is counted as included, where before
+  it was counted as left out for an unknown reason.
 - **Names as seeds**: identifiers the task mentions, resolved to their
   defining files through `lookup`, and a bare file name matched to the one
   project file that has it (Aider does both).
