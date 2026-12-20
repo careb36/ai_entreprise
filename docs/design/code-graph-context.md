@@ -163,8 +163,8 @@ them.
   (`{"included": true}`, not a `status`) is counted as included, where before
   it was counted as left out for an unknown reason.
 - **Names as seeds**: identifiers the task mentions, resolved to their
-  defining files through `lookup`, and a bare file name matched to the one
-  project file that has it (Aider does both).
+  defining files, and a bare file name matched to the one project file that
+  has it (Aider does both). Built in the seventh slice, below.
 - **Neo4j**: the store's Neo4j path exercised against a real instance (today
   only through a fake driver), and the walk read from the stored graph for
   the turns that work on the project folder rather than a task's worktree.
@@ -174,3 +174,40 @@ them.
 - **More edges**: `touched`, `refuted` and the tasks' `depends_on` stored as
   edges. Built in the fourth slice:
   [`code-graph-edges.md`](code-graph-edges.md).
+
+## Seventh slice: names as seeds, and the outcome shown
+
+- **Names as seeds** (`services/tools/code_graph_names.py`, origin
+  `task_names`). A task often names the code by an identifier
+  (`connect_database`, `PromptWeight`, `` `Store.get_item()` ``) or a bare
+  file name (`store.py`), which the daemon's path match never reached. The
+  identifiers are the last name in each quoted span that is not a path, and
+  the snake_case and CamelCase words outside quotes, at most 20. Each is
+  resolved through the stored graph of the project folder (`definers`): a
+  name exactly one file defines gives that file; a bare file name exactly
+  one stored file has gives that file. A name with more candidates gives
+  none and is counted as `ambiguous`; one with none as `unknown`. The
+  outcome keeps the counts under `names`.
+- **Why one file, not a ranking.** Aider's repository map raises the weight
+  of mentioned identifiers and of the files that define them, and keeps
+  every definer. A seed here is where the walk starts, and a walk from every
+  file that defines `run` would fill the section with files the task does
+  not mean; so only an unambiguous name becomes a seed.
+- **No daemon call.** Resolution reads the store only. With the store `off`,
+  nothing stored yet, or a sync part way through (`half_written`), no name
+  gives a seed; the other seeds hold. The daemon's `lookup` (LSP) would
+  resolve more precisely, but it is a round trip per name on the task's
+  path, which the second slice moved off it.
+- **Claims and observations.** The names are the task text's claim; the
+  definitions are the daemon's parse, as stored. Neither becomes evidence:
+  they only choose where the section starts.
+- **Switch.** `CODE_GRAPH_TASK_NAMES` (on) turns it off, so the bench can
+  compare (`outcome.origins.task_names` tells the runs apart).
+- **The outcome shown.** The cost views' prompt weight lists, per section
+  that records an outcome, the prompts that carried it and the named reasons
+  the others went without it (see "Later slices" above).
+
+Studied: Aider's repository map (mentioned identifiers and file names
+personalise the ranking; Apache-2.0, idea only), SWE-agent's and OpenHands'
+localisation from the issue text (the identifiers a report names are the
+first files read). No code was taken.

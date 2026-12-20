@@ -262,11 +262,11 @@ class Settings(BaseSettings):
     REPO_MAP_MAX_CHARS: int = 3000
     # Project AGENTS.md/CLAUDE.md chain in prompts, UTF-8 bytes (project_instructions.py); 0: off.
     PROJECT_INSTRUCTIONS_MAX_BYTES: int = 12288
-    # The related code in the Developer's prompt (``services/tools/code_graph.py``):
-    # the files around the task's seeds, the recent runs that wrote them and
-    # (TASK_EDGES, ``code_graph_tasks.py``) the tasks around it; 0 leaves it out.
+    # Related code (``services/tools/code_graph.py``), 0 leaves it out; TASK_EDGES:
+    # the tasks around it; TASK_NAMES: seeds from the names the task mentions.
     CODE_GRAPH_MAX_CHARS: int = 2500
     CODE_GRAPH_TASK_EDGES: bool = True
+    CODE_GRAPH_TASK_NAMES: bool = True
     # Where the code graph the daemon reports is kept (``code_graph_store.py``):
     # "postgres", "neo4j" (only while NEO4J_ENABLED; else Postgres) or "off"
     # (nothing stored; the section is computed on demand, as before).
