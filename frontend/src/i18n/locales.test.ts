@@ -29,8 +29,8 @@ const OFF_VOICE = word([
   'descartá|desmarcá|detené|devolvé|elegí|encendé|escribí|esperá|guardá|hacé|iniciá|leé|mandá|marcá|mirá|pedí|poné|probá|publicá|reanudá|recargá',
   'revisá|seleccioná|soltá|terminá|usá|validá|volvé|pedile|escribila|dejalo|mandala',
   'usted|ustedes',
-  // empresa, ejecución, retrabajo, computadora, aquí.
-  'compañías?|corridas?|rework|ordenador(?:es)?|acá',
+  // empresa, ejecución, retrabajo, computadora, aquí, costo.
+  'compañías?|corridas?|rework|ordenador(?:es)?|acá|costes?',
 ].join('|'))
 
 describe('translation resources', () => {

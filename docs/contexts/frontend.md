@@ -23,7 +23,7 @@ Three checks hold it:
 - `src/i18n/locales.test.ts` and `src/i18n/coverage.test.ts`: both files have
   the same keys, and every `t('…')` key exists in both.
   `locales.test.ts` also holds the Spanish to one voice: "tú", never "vos" or
-  "usted", and one word per idea (empresa, ejecución, retrabajo, computadora).
+  "usted", and one word per idea (empresa, ejecución, retrabajo, computadora, costo).
   "La fábrica" is only the platform itself, never a person's company.
 
 On a first visit the interface takes the first of the browser's languages it

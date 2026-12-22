@@ -267,7 +267,7 @@ describe('Dashboard Spanish localization', () => {
 
     const group = screen.getByRole('group', { name: 'Traer de vuelta tareas bloqueadas' })
     // What earlier second attempts did, beside the ScrumMaster's advice.
-    expect(within(group).getByText('Hasta ahora se completaron 2 de 3 segundos intentos; con la consigna del ScrumMaster, 2 de 2.')).toBeInTheDocument()
+    expect(within(group).getByText('Hasta ahora se completaron 2 de 3 segundos intentos; con la consigna del Scrum Master, 2 de 2.')).toBeInTheDocument()
     const box = within(group).getByRole('checkbox', { name: 'Create testing strategy · Sprint 0' })
     expect(within(group).queryByRole('checkbox', { name: /Frozen one/ })).not.toBeInTheDocument()
     expect(box).not.toBeChecked()
