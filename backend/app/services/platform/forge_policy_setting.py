@@ -113,12 +113,13 @@ def set_policy(
     user_id: int | None,
     token_id: int | None,
     at_creation: bool = False,
+    commit: bool = True,
 ) -> dict[str, Any]:
     """Set the company's policy (an Owner's call, checked by the router); audited.
 
     *at_creation*: the Owner's choice on the New company form (issue #745),
     audited even when it is the default, ``none``, so the record holds the
-    decision and not only a change.
+    decision and not only a change. *commit* False leaves the commit to the caller.
     """
     company = session.get(Company, company_id)
     if company is None:
@@ -145,6 +146,8 @@ def set_policy(
             result={"from": before, "to": value},
             decision_signature=None,
             cost_tokens=0,
+            commit=False,
         )
-        session.commit()
+        if commit:
+            session.commit()
     return state(session, company_id)

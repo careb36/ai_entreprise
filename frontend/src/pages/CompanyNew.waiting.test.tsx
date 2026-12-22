@@ -70,6 +70,33 @@ describe('a company that takes long to create (issue #965)', () => {
     expect(me).toHaveBeenCalledOnce()
   })
 
+  it('sends the same key until the company is created, and a new one once the form changes', async () => {
+    vi.spyOn(api, 'me').mockResolvedValue({ user_id: 1, email: 'a@example.com', full_name: 'A', memberships: [] })
+    const init = vi.spyOn(api, 'initCompany').mockRejectedValue(new ApiError(0, 'no answer'))
+    submit()
+    await pass(10)
+    expect(alerts()).toMatch(/Send it again without changing anything/)
+
+    init.mockRejectedValue(new ApiError(409, 'conflict', 'x', { code: 'idempotency_in_progress' }))
+    fireEvent.click(button())
+    await pass(10)
+    expect(alerts()).toMatch(/^Your first attempt is still running/m)
+    expect(alert).not.toHaveBeenCalled()
+
+    const back = () => fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+    for (let step = 4; step > 1; step--) back()
+    fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'Other' } })
+    for (let step = 1; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    fireEvent.click(button())
+    await pass(10)
+
+    const keys = init.mock.calls.map(call => call[1])
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).toBeTruthy()
+    expect(keys[2]).not.toBe(keys[0])
+  })
+
   it("shows the server's reason when it refused", async () => {
     vi.spyOn(api, 'initCompany').mockRejectedValue(new ApiError(422, 'generic', 'forge_policy is not allowed here'))
     submit()

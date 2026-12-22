@@ -338,7 +338,8 @@ def test_janitor_drops_retired_queue_before_cleanup(monkeypatch, sqlite_session)
     janitor.run_janitor_tasks()
     janitor.run_janitor_tasks()
     # Retention (janitor/retention.py) runs with its defaults: the outbox and
-    # the personal notifications (never unbounded, issue #683).
+    # the personal notifications (never unbounded, issue #683). The results
+    # stored for an Idempotency-Key have no setting (issue #998).
     expected = [
         call("DROP TABLE IF EXISTS task_queue"),
         call("SET TIME ZONE 'UTC'"),
@@ -348,6 +349,7 @@ def test_janitor_drops_retired_queue_before_cleanup(monkeypatch, sqlite_session)
         ),
         call("DELETE FROM personal_notifications WHERE created_at < %s", (ANY,)),
         call(ANY, ()),  # and those of a person who left the company
+        call("DELETE FROM idempotency_keys WHERE created_at < %s", (ANY,)),
         call("REINDEX INDEX CONCURRENTLY vector_memory_idx"),
     ]
     assert connection.autocommit is True

@@ -20,7 +20,8 @@ so every replica computes the same key without a registry.
 caller's transaction ends (``pg_advisory_xact_lock``), for a write that must
 not interleave with another one on the same key (the group mapping of one
 person at sign-in, ``sso-groups``). Elsewhere it is a no-op: SQLite
-serialises writers itself.
+serialises writers itself. ``held_by_transaction`` lasts as long and never
+waits.
 """
 
 from __future__ import annotations
@@ -69,6 +70,8 @@ SOD_EMERGENCY = "sod-emergency"
 SCIM_GROUP = "scim-group"
 # The first account of an empty instance (issue #952).
 REGISTRATION = "registration"
+# One request under an ``Idempotency-Key`` (``idempotency.py``).
+IDEMPOTENCY_KEY = "idempotency-key"
 
 _local_lock = threading.Lock()
 _local_held: set[int] = set()
@@ -190,6 +193,30 @@ def in_transaction(session: Any, name: str, ident: int | str = 0) -> None:
         session.execute(
             text("SELECT pg_advisory_xact_lock(:k)"), {"k": lock_key(name, ident)}
         )
+
+
+@contextmanager
+def held_by_transaction(
+    session: Any, name: str, ident: int | str = 0
+) -> Iterator[bool]:
+    """Try to take the lock *name*/*ident* in *session*'s transaction; yield
+    whether this caller holds it. Never waits.
+
+    On Postgres it takes no connection of its own and is released when the
+    transaction commits or rolls back, not when the block ends; elsewhere it is
+    the process-local table, released with the block.
+    """
+    key = lock_key(name, ident)
+    bind = session.get_bind()
+    if not is_postgres(bind.engine if hasattr(bind, "engine") else bind):
+        with _local(key) as acquired:
+            yield acquired
+        return
+    yield bool(
+        session.execute(
+            text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": key}
+        ).scalar()
+    )
 
 
 def run_exclusive(

@@ -185,6 +185,37 @@ def test_owner_bootstrap_rolls_back_with_company(
     )
 
 
+def test_a_stored_result_needs_the_role_the_creation_needs(
+    test_client, sqlite_session, identity
+):
+    """The role is checked before the ``Idempotency-Key`` is looked at."""
+    _member(sqlite_session, identity, "Manager")
+    body = {
+        "company_id": identity[1].id,
+        "sprint_name": "Keyed",
+        "start_date": "2026-01-01",
+        "scope_size": "S",
+        "backlog_items": [],
+    }
+    headers = {**identity[2], "Idempotency-Key": secrets.token_hex(8)}
+
+    def start():
+        return test_client.post("/v1/start_sprint", json=body, headers=headers)
+
+    first = start()
+    assert first.status_code == 200 and start().json() == first.json()
+    membership = sqlite_session.exec(
+        select(CompanyMember).where(
+            CompanyMember.company_id == identity[1].id,
+            CompanyMember.user_id == identity[0].id,
+        )
+    ).one()
+    membership.human_role = "Viewer"
+    sqlite_session.add(membership)
+    sqlite_session.commit()
+    assert start().status_code == 403
+
+
 def test_signed_webhook_stays_public(test_client, sqlite_session, identity):
     company_id = identity[1].id
     repo = f"auth-public-{company_id}"

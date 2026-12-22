@@ -18,11 +18,13 @@ from models import (
     BacklogItem,
     Company,
     CompanyMember,
+    IdempotencyKey,
     ProjectDiscovery,
     Sprint,
 )
 from services.loop import foundation_setup
 from services.planning.stack_detection import has_code_files
+from services.platform import idempotency
 from sqlmodel import func, select
 
 PATH = "/srv/app"
@@ -34,6 +36,7 @@ AGENTS = [{"role": "PO", "name": "Pat"}, {"role": "QA", "name": "Quinn"}]
 # order-sensitive tests that run after this module. SQLite hands deleted ids
 # out again, so the cleanup keeps this module state-neutral.
 _CLEANED = (
+    IdempotencyKey,
     BacklogItem,
     Sprint,
     ProjectDiscovery,
@@ -311,3 +314,37 @@ def test_the_decision_table(state, observed, requested, planned, reason):
     assert outcome["reason"] == reason
     assert outcome["observed_repository_with_code"] is observed
     assert outcome["detail"]
+
+
+def test_a_repeated_key_returns_the_first_company(test_client, sqlite_session):
+    """One transaction: the company, its audited policy and the key's result."""
+    before = sqlite_session.exec(select(func.count(Company.id))).one()
+    answers = [
+        test_client.post(
+            "/v1/init_company",
+            json={"company_name": "Once", "agents": AGENTS, "forge_policy": "none"},
+            headers={"Idempotency-Key": '"company-once"'},
+        )
+        for _ in range(2)
+    ]
+    assert [a.status_code for a in answers] == [200, 200], answers[1].text
+    assert answers[0].json() == answers[1].json()
+    assert "forge_policy" in answers[1].json()
+    assert sqlite_session.exec(select(func.count(Company.id))).one() == before + 1
+
+
+def test_a_company_whose_result_cannot_be_stored_is_not_created(
+    test_client, sqlite_session, monkeypatch
+):
+    def fail(*args, **kwargs):
+        raise RuntimeError("no room")
+
+    before = sqlite_session.exec(select(func.count(Company.id))).one()
+    monkeypatch.setattr(idempotency.Attempt, "keep", fail)
+    answer = test_client.post(
+        "/v1/init_company",
+        json={"company_name": "Never", "agents": AGENTS, "forge_policy": "none"},
+        headers={"Idempotency-Key": "company-never"},
+    )
+    assert answer.status_code == 500
+    assert sqlite_session.exec(select(func.count(Company.id))).one() == before

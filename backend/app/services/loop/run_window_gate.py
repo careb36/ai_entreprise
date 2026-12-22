@@ -413,6 +413,7 @@ def set_urgent(
             result={"from": before, "to": urgent},
             decision_signature=None,
             cost_tokens=0,
+            commit=False,
         )
         if urgent and sprint.run_window_wait_until is not None:
             released = release_sprint(session, sprint, "urgent", now)

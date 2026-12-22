@@ -43,6 +43,7 @@ from .documentation import DocumentationLogo, DocumentationPack
 from .event import TaskEvent
 from .finding import Finding
 from .github import GitHubRepoBinding
+from .idempotency import IdempotencyKey
 from .intake import IntakeItem
 from .integration import SprintIntegration
 from .integration_review import IntegrationReview, IntegrationReviewComment
@@ -134,6 +135,7 @@ __all__ = [
     "EmergencyChange",
     "Finding",
     "GitHubRepoBinding",
+    "IdempotencyKey",
     "IntakeItem",
     "IntegrationReview",
     "IntegrationReviewComment",

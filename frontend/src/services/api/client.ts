@@ -1,3 +1,4 @@
+import { IDEMPOTENCY_HEADER } from './idempotency'
 import { limitedText, reasonIn, sessionUncheckedText, statusText, unansweredText } from './errorText'
 import { DEFAULT_WAIT_SECONDS, pausedSeconds, readRateLimit } from './rateLimit'
 
@@ -32,6 +33,11 @@ export function errorDetail(error: unknown): string {
 /** A request that got no answer (a time-out, a lost connection): a write may still have been done. */
 export function isUnanswered(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status === 0
+}
+
+/** A repeat came while the first request with its key still runs: nothing failed, it is too soon to ask. */
+export function isStillRunning(error: unknown): error is ApiError {
+  return error instanceof ApiError && (error.data as { code?: unknown } | undefined)?.code === 'idempotency_in_progress'
 }
 
 export function isClientError(error: unknown): error is ApiError {
@@ -224,6 +230,7 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
   const { params, _attempt = 0, _refreshed = false, _csrfReloaded = false, auth = true, timeoutMs = TIMEOUT_MS, ...rest } = options
   const write = UNSAFE.has((rest.method ?? 'GET').toUpperCase())
   const { once = write, retryServerErrors = !once, ...fetchOptions } = rest
+  const kind = !write ? 'read' : new Headers(rest.headers).has(IDEMPOTENCY_HEADER) ? 'repeatable' : 'write'
 
   let url = `${API_BASE}${endpoint}`
   if (params) {
@@ -276,13 +283,13 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
     if (err instanceof ApiError) throw err
     if ((err as Error).name === 'AbortError') {
       if (!once && _attempt < MAX_RETRIES) return fetchApi<T>(endpoint, { ...options, _attempt: _attempt + 1 })
-      throw new ApiError(0, unansweredText('timeout', write))
+      throw new ApiError(0, unansweredText('timeout', kind))
     }
     if (!once && _attempt < MAX_RETRIES) {
       await delay(600 * (_attempt + 1))
       return fetchApi<T>(endpoint, { ...options, _attempt: _attempt + 1 })
     }
-    throw new ApiError(0, unansweredText('network', write))
+    throw new ApiError(0, unansweredText('network', kind))
   }
 }
 

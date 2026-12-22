@@ -49,6 +49,7 @@ from services.planning import (
     sprint_team,
 )
 from services.platform import sod
+from services.platform.idempotency import Attempt
 from services.release import integration_state
 from services.tasks import (
     dependencies,
@@ -67,6 +68,7 @@ from services.tasks.board import (
 from sqlalchemy import case, func
 from sqlmodel import Session, select
 
+from routers import idempotent
 from routers.sprint_control import require_preconditions
 from routers.sprint_planning import _refused, _specification
 from routers.sprint_planning import router as planning_router
@@ -90,16 +92,18 @@ async def start_sprint(
     req: SprintStartRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+    idempotency_key: idempotent.IdempotencyKeyHeader = None,
 ):
-    """
-    Create a sprint and its initial backlog items in a single transaction.
-
-    For each backlog item an ``OutboxEvent`` is inserted so the background
-    worker can publish a ``task.assign`` NATS message once the DB transaction
-    commits.  This guarantees at-least-once delivery without a distributed
-    transaction between Postgres and NATS.
-    """
+    """Create a sprint, its backlog items and their outbox events in one
+    transaction; with an ``Idempotency-Key``, once (``routers/idempotent.py``)."""
     require_company_role(session, user, req.company_id, "Manager")
+    with idempotent.once(session, user, "start_sprint", idempotency_key, req) as once:
+        return once.replay or _create_sprint(req, session, user, once)
+
+
+def _create_sprint(
+    req: SprintStartRequest, session: Session, user: User | None, once: Attempt
+) -> dict:
     require_preconditions(session, req.company_id)
     scope_size = req.scope_size.upper()
     if scope_size not in SCOPE_LIMITS:
@@ -284,14 +288,16 @@ async def start_sprint(
         )
     )
 
-    session.commit()
-    return {
+    result = {
         "sprint_id": sprint.id,
         "backlog_item_ids": item_ids,
         "sprint_url": f"/v1/sprints/{sprint.id}/board",
         "urgent": sprint.urgent,
         "run_window": run_window_gate.view(session, sprint),
     }
+    once.keep(result, req.company_id)
+    session.commit()
+    return result
 
 
 @router.get("/sprints")

@@ -109,6 +109,7 @@ def record(
     by: str,
     user_id: int | None,
     token_id: int | None,
+    commit: bool = True,
 ) -> None:
     """The daemon's observation on the company's audit record (``base_sync_observed``)."""
     AgentService().audit_interaction(
@@ -128,6 +129,7 @@ def record(
         result=observed,
         decision_signature=None,
         cost_tokens=0,
+        commit=commit,
     )
 
 

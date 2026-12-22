@@ -90,7 +90,6 @@ also owns the pieces outside `services/` listed under Infrastructure.
 - `backend/janitor/main.py`: the daily maintenance container (retention,
   pgvector reindex); `heartbeat.py` records each cycle for the container's
   healthcheck. `scripts/backup.sh` backs up and restores Postgres.
-- `idempotency.py`: one claim per NATS event, so a redelivery is skipped.
 - `readiness.py`: `/health/ready`, 503 while Postgres does not answer or the
   schema is behind the code, on a thread and a connection of its own with a
   bound on every wait. NATS and the LLM proxy never make the backend unready,
@@ -110,6 +109,33 @@ is the worker's lease, and only unheld `in_progress` tasks are recovered. A
 task recovered `TASK_RECOVERY_LIMIT` times (default 3) with no progress
 between is blocked for manual triage instead, so a task that stops its
 backend is not redispatched forever (issue #901). A sprint closes once.
+
+### A repeated creation (`Idempotency-Key`)
+
+`idempotency.py` (issue #998): `POST /v1/init_company` and
+`POST /v1/start_sprint` accept an `Idempotency-Key` header
+(`routers/idempotent.py`), and the same request sent again with it gets the
+first result. Without the header nothing changes. It follows the IETF draft
+`draft-ietf-httpapi-idempotency-key-header-09` and Stripe's idempotent requests.
+
+- **Scope:** one caller (an account, or one API token) and one endpoint. The
+  caller's role is checked before the key is looked at. With authentication
+  off, every caller is the same one.
+- **One transaction:** the key's row in `idempotency_keys` is committed with
+  the work, with the result and the sha256 of the request. A failure stores
+  nothing, so its key can be sent again. A route that takes the header must
+  commit once, after `Attempt.keep`: a helper that commits earlier breaks this.
+- **The guarantee** is the unique constraint on caller, endpoint and key: a
+  second transaction cannot store the key and rolls back with its work.
+  `locks.held_by_transaction` only refuses a repeat early, while the first runs.
+- **Answers** (`{"code", "message"}`): 400 `idempotency_key_invalid` (1 to 255
+  printable characters, quoted or not), 409 `idempotency_in_progress`, 422
+  `idempotency_key_reused` (the same key with other content).
+- **Retention:** at least 24 hours; the janitor deletes older rows once a day,
+  and a company's rows go with the company. A key sent after that is new.
+
+`test_replicas.py` races both routes on Postgres (the e2e workflow), with the
+lock and without it.
 
 ### Memory architecture
 

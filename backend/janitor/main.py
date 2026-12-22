@@ -9,7 +9,8 @@ maintenance tasks every 24 hours (a failed cycle runs again in five minutes):
    above 0, superseded run versions (``RETENTION_AGENT_RUNS_DAYS``), KPI
    turn rows outside the audit hash chain (``RETENTION_KPI_TURNS_DAYS``), and
    personal notifications past ``RETENTION_NOTIFICATIONS_DAYS`` (90, never
-   unbounded) or of a person who left the company. A row of a company's
+   unbounded) or of a person who left the company, and results stored for
+   an ``Idempotency-Key`` more than a day ago. A row of a company's
    audit chain and a task event are never deleted: both are links of hash
    chains.
 
