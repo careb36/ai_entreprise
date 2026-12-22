@@ -36,9 +36,9 @@ claim holds.
 
 ## The 5-minute demo (no API keys)
 
-The whole point of the product is that the three verdicts exist and are
-distinguishable — so the demo seeds one run per verdict and shows the screen
-that tells them apart. No model or collector key is needed.
+The whole point of the product is that the verdicts exist and are
+distinguishable, so the demo seeds runs and shows the screen that tells them
+apart. No model or collector key is needed.
 
 1. Start the stack and register a user (see the [README quick start](../README.md#quick-start)).
 2. Seed the evidence layer:
@@ -47,13 +47,15 @@ that tells them apart. No model or collector key is needed.
    python3 scripts/seed_demo_evidence.py --company-id 1
    ```
 
-3. Open `/evidence`. Three runs, one per verdict: **verified**, **refuted**,
-   **unverifiable**. Open each to see the claim on one side and the independent
-   observations on the other.
+3. Open `/evidence`. Three runs: one **refuted** and two **unverifiable**. Open
+   each to see the claim on one side and the checks on the other, marked with
+   who supplied the evidence. None is **verified**: the seed is a caller, and
+   only what the platform observed verifies a run (issue #957). A delivery of
+   the factory's own sprint, with files written and tests run, shows that one.
 
 The seed is idempotent: each run carries a fixed `external_ref`, and a run that
 already has a verification is left alone. The image in the
-[README](../README.md#what-it-is) is this exact demo.
+[README](../README.md#what-it-is) shows the page with all three verdicts.
 
 ## Evidence that it works
 

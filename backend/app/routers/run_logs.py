@@ -36,6 +36,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from models import User
 from models.agent_run import AgentRun, Verification
+from services.evidence.evidence_origin import holds_reports
 from services.workspace import run_log_reader
 from sqlmodel import Session, select
 
@@ -50,16 +51,16 @@ def _verifications(
     ).first()
     if run is None:
         raise HTTPException(status_code=404, detail="Agent run not found")
-    return list(
-        session.exec(
-            select(Verification)
-            .where(
-                Verification.agent_run_id == run_id,
-                Verification.company_id == company_id,
-            )
-            .order_by(Verification.observed_at, Verification.id)
-        ).all()
-    )
+    rows = session.exec(
+        select(Verification)
+        .where(
+            Verification.agent_run_id == run_id,
+            Verification.company_id == company_id,
+        )
+        .order_by(Verification.observed_at, Verification.id)
+    ).all()
+    # Only the platform records a full log; evidence a caller supplied names none.
+    return [row for row in rows if holds_reports(run, row)]
 
 
 def _refusal(exc: Exception, entry: dict) -> HTTPException:

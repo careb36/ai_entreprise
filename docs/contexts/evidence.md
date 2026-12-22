@@ -7,8 +7,8 @@ module's docstring has the detail.
 
 - **Folder:** `backend/app/services/evidence/`
 - **May import:** [contracts](contracts.md), [platform](platform.md). Nothing else: it reads the daemon's reply as data and never calls the daemon, the loop, the tools or a producer.
-- **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `fitness`, `manifests`, `out_of_scope`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `touched`, `verification`, `wstg_tests`.
-- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_links`, `doc_snippets`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verification`, `wstg_tests`.
+- **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `evidence_origin`, `fitness`, `manifests`, `out_of_scope`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `touched`, `verification`, `wstg_tests`.
+- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
 
 ## How it works
 
@@ -34,6 +34,11 @@ observations recorded at delivery.
 - A declared path may add to a classification or a match, never remove one.
 - A check that could not run is `unverifiable`, never `pass`. A missing
   required check is added as `unverifiable` with the reason.
+- `verified` needs at least one check that rests on an observation the platform
+  made. A check that had nothing to check, or that read only what the producer
+  sent, does not count. A refutation still wins.
+- Evidence a caller supplies is that caller's claim. It can refute a run or
+  leave it `unverifiable`, never verify it, and it is stored apart.
 - The evidence imports only contracts and platform (`scripts/check_architecture.py`).
 
 ## Components
@@ -41,6 +46,34 @@ observations recorded at delivery.
 ### The Verifier and the gate
 
 - `verification.py`: the Verifier's checks and verdict.
+- `verdict_basis.py` (issue #957): what each check rests on, and the verdict.
+  Checks are classified by name. `OBSERVATIONS` (`files_written` with a write
+  or deletion the daemon reported, `tests_run`, `required_commands`,
+  `claimed_tests_evidenced` with a CI conclusion, `console_run`, the install,
+  application, e2e, probe, criteria, documentation build, changelog, metric
+  and SecOps checks) count towards `verified`. `CONTEXT` (tool calls, reads,
+  registry names, documentation links, tests removed, scope, the sandbox) are
+  records or comparisons and do not. Any other name, a new check included,
+  reads what the producer sent and does not count until it is classified. A
+  check that counts carries `basis: "observation"`. When an observation is all
+  that is missing, `observed_by_platform` is added as `unverifiable` with a
+  `cause`: `nothing_observed` or `supplied_evidence`. The verdict changes for
+  a run with no file written and no command run: a text-only answer of the
+  factory (QA still reviews it; a workflow with no review and the Manager
+  agent leave it to a person) and any run of another producer.
+- `evidence_origin.py` (issue #957): who observed the evidence, computed by
+  the backend and kept on the verification (`evidence_origin`) and its audit
+  entry: `platform`, or the caller of `POST /v1/agent_runs/{id}/verify` (`user`
+  or `api_token` with its id, `anonymous` with authentication off). A caller's
+  evidence is stored under `evidence["supplied"]`, so no reader of a daemon
+  report finds it, and its checks carry `basis: "supplied"` and say who
+  supplied them. The route refuses the factory's own runs, and ingestion
+  refuses the factory's producer names. A row from before the column has no
+  origin: it is shown as unknown, and only the factory's own runs' evidence
+  still reads as the daemon's (`holds_reports`).
+- `diff_paths.py`: the paths the artifact's diff names, added to the declared
+  ones for the required checks, the protected paths and the risk tier. Not
+  read when the platform has the daemon's report of the writes.
 - `required_checks.py`: what a delivery must show, decided before reading what
   it showed. A code change requires a test observation and (policy `v2`) a
   run of each lint and type check `static_expected` lists, and a platform

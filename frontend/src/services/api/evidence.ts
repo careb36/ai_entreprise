@@ -71,13 +71,24 @@ export interface VerificationCheck {
   observation: string
   /** The `tools_used` check's calls. */
   calls?: ToolCallRecord[]
+  /** What the outcome rests on: the platform's observation, or evidence a caller supplied. Absent: neither (issue #957). */
+  basis?: 'observation' | 'supplied'
+  /** Why, by name, for the checks that have one (`observed_by_platform`, `tests_run`). */
+  cause?: string
 }
+
+/** Who observed a verification's evidence, computed by the backend: the platform, or the caller of the verify route. */
+export type EvidenceOrigin =
+  | { kind: 'platform' }
+  | { kind: 'user' | 'api_token' | 'anonymous'; id: number | null; supplied: boolean }
 
 export interface AgentRunVerification {
   id: number
   verdict: Exclude<AgentRunStatus, 'ingested'>
   checks: VerificationCheck[] | null
   evidence: Record<string, unknown> | null
+  /** Null on a verification from before the origin was recorded: unknown. */
+  evidence_origin?: EvidenceOrigin | null
   observed_at: string
   audit_log_id: number | null
 }

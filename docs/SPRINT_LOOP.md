@@ -243,6 +243,9 @@ the LangGraph graph is only an optional kickoff conversation.
    `external_ref: task-<id>`) and verified deterministically (`files_written`,
    `tests_run`, …). Claims (declared files, the agent's summary) and observations
    (daemon reports) are kept apart; the board and Glassroom show the verdict.
+   `verified` needs at least one check that rests on such an observation
+   (`services/evidence/verdict_basis.py`): an answer with no file and no command
+   run is `unverifiable`, and QA reviews it as before.
    A delivery that writes a changelog fragment (`changelog.d/<issue>-<slug>.md`)
    is also held to its diff (`changelog_matches_diff`,
    `services/evidence/changelog_diff.py`): the loop records the daemon's diff of

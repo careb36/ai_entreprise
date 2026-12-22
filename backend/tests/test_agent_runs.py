@@ -9,6 +9,8 @@ import pytest
 from models.agent_run import AgentRun
 from models.audit import AuditLog
 from models.company import Company
+from schemas import AgentRunCreate
+from services.evidence.agent_run_service import ingest_agent_run
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
@@ -354,11 +356,11 @@ def test_list_can_leave_out_the_companys_own_runs(
         ("task-1", "le-fabrique-task-worker"),
         ("graph:abc", "le-fabrique-graph"),
     ):
-        _ingest(
-            test_client,
-            monkeypatch,
-            tmp_path,
-            _payload(company_id, external_ref=ref, producer=producer),
+        # The loop's own path: the route takes no in-house producer name.
+        monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path))
+        ingest_agent_run(
+            sqlite_session,
+            AgentRunCreate(**_payload(company_id, external_ref=ref, producer=producer)),
         )
 
     every = test_client.get("/v1/agent_runs", params={"company_id": company_id})

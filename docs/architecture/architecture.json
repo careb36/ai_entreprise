@@ -164,7 +164,7 @@
       "name": "Verification",
       "kind": "function",
       "module": "evidence",
-      "contract": "verification.verify_agent_run(session, run, evidence: dict | None) -> Verification\nverification.aggregate_verdict(checks) -> verified | refuted | unverifiable\ndelivery_gate.gate(engine, company_id, item_id) -> (reason, author) | None\nrisk.classify(paths, declared_risk=None) -> dict\nagent_run_service.ingest_agent_run(session, AgentRunCreate) -> AgentRun",
+      "contract": "verification.verify_agent_run(session, run, evidence: dict | None, origin=PLATFORM) -> Verification\nevidence_origin.of_caller(user, evidence) -> dict  (who supplied the evidence)\ndelivery_gate.gate(engine, company_id, item_id) -> (reason, author) | None\nrisk.classify(paths, declared_risk=None) -> dict\nagent_run_service.ingest_agent_run(session, AgentRunCreate) -> AgentRun",
       "consumers": ["tools", "planning", "producers", "loop", "release", "integrations", "management"]
     },
     {
