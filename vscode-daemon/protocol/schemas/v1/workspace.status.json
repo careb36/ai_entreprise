@@ -94,6 +94,70 @@
         },
         "abilities": {
           "$ref": "#/$defs/abilities"
+        },
+        "project_roots": {
+          "type": "object",
+          "description": "The folders this machine's operator lets the daemon work in (operator_limits.py, §5.19).",
+          "properties": {
+            "configured": {
+              "type": "boolean"
+            },
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "configured",
+            "roots",
+            "problems"
+          ]
+        },
+        "host_mode": {
+          "type": "object",
+          "description": "Whether a command may run with no isolation here, and the mode a host request is raised to.",
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "required": {
+              "enum": [
+                "container",
+                "bwrap",
+                null
+              ]
+            }
+          },
+          "required": [
+            "allowed",
+            "required"
+          ]
+        },
+        "sandbox_variables": {
+          "type": "object",
+          "description": "The names of the variables a company may pass into the sandbox here; never a value.",
+          "properties": {
+            "allowed": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "allowed"
+          ]
         }
       },
       "required": [

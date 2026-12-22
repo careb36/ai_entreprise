@@ -353,7 +353,7 @@ Design: [`docs/design/rsi-loop.md`](design/rsi-loop.md). Both need the company t
 
 Agent-written code runs on the daemon's machine. What each check records: [evidence](contexts/evidence.md) and [workspace](contexts/workspace.md).
 
-**Sandbox floor.** `DELIVERY_SANDBOX` defaults to `container`. A company may choose `host` only with an Owner's acknowledgement. Set `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine to refuse the host for every request, whatever the backend asks. A company's `command` standards activate only under `container` or `bwrap`.
+**Sandbox floor.** `DELIVERY_SANDBOX` defaults to `container`. A company may choose `host` only with an Owner's acknowledgement. The daemon runs it only with `FABRIQUE_SANDBOX_REQUIRED=host` on its machine; `container` there puts every command in a container, whatever the backend asks. A company's `command` standards activate only under `container` or `bwrap`.
 
 | Variable | Default | What it does |
 |---|---|---|
@@ -403,7 +403,9 @@ Read by `vscode-daemon/` on the computer that holds the projects. Protocol: [`vs
 |---|---|---|
 | `WORKSPACE_ROOT` | `~/factory-workspaces` | Folder for a request that names no workspace root. |
 | `FABRIQUE_HEARTBEAT_SECONDS` | `20` | Heartbeat interval. Range 1–25. |
-| `FABRIQUE_SANDBOX_REQUIRED` | `""` | `container`: refuse the host sandbox for every request. |
+| `FABRIQUE_PROJECT_ROOTS` | the home folder | The folders the daemon works in, absolute and separated as in `PATH` (`:` on macOS and Linux, `;` on Windows). Every project folder a request names must be under one once symlinks are resolved, or the request is refused with the folders allowed. Under any of them, hidden folders and La Fabrique's own checkout (or a folder that contains it) are refused unless listed by name. Unset: your home folder, not the folder itself, without `AppData` (Windows) or `Library` (macOS), plus `WORKSPACE_ROOT` and `FABRIQUE_SELF_HOST_ROOT` when set. |
+| `FABRIQUE_SANDBOX_REQUIRED` | unset | The least isolation a command runs with. Unset: a request for the `host` sandbox is refused. `host`: it runs, with no isolation. `container` or `bwrap`: it runs in that mode instead, or not at all. |
+| `FABRIQUE_SANDBOX_ENV_ALLOW` | unset | Comma-separated names of the variables the daemon may pass from its environment to the sandbox when a company lists them (its sandbox variables, and a console producer's key). Unset: none. The daemon's own (`NATS_*`, `FABRIQUE_*`, `WORKSPACE_ROOT`, `FORGE_POLICY_MAX`, `CONSOLE_ASSISTANT_COMMANDS`, `SSH_AUTH_SOCK`) are never passed. A name left out is listed in the run's sandbox report. |
 | `FABRIQUE_SANDBOX_RUNTIME` | unset | Container runtime. Unset: first of `docker`, `podman` on the `PATH`. |
 | `FABRIQUE_STACK_BUILD_SECONDS` | `1800` | One stack image build (at least 60). |
 | `FABRIQUE_SANDBOX_CACHE` | `on` | `off` refuses the package cache. |
@@ -420,7 +422,7 @@ Read by `vscode-daemon/` on the computer that holds the projects. Protocol: [`vs
 | `FABRIQUE_ARTIFACTS_RETENTION_DAYS` | `14` | Run folders older than this are removed when the next program run starts (the owner's decision 8). |
 | `FABRIQUE_COMMAND_DENY` | unset | Comma-separated command patterns the daemon always refuses; a request cannot relax it. |
 | `FABRIQUE_LSP_SERVERS` | unset (off) | Language servers for code navigation (PROTOCOL.md §5.16, issue #893), a JSON object by language: `{"python": "pyright-langserver", "typescript": {"command": "typescript-language-server", "tsserver_path": "/usr/lib/node_modules/typescript/lib"}}`. A command is one executable, absolute or on the `PATH`, already installed (the daemon installs nothing) and allow-listed: `pyright-langserver` or `basedpyright-langserver` for `python`, `typescript-language-server` for `typescript`; it runs with `--stdio` only, never from inside the project. `typescript-language-server` needs `tsserver_path`, a TypeScript outside the project, so the project's own `node_modules` never runs. A server that cannot be used is left out and the `lsp` feature is not announced for it. |
-| `FABRIQUE_LSP_CONFINE` | `none` | `bwrap` (Linux) runs each language server under bubblewrap: the whole file system read-only, no network, its own process namespace. Required when `FABRIQUE_SANDBOX_REQUIRED` is set; without it no language server runs then. With `none` the daemon warns at start that its servers run on the host. |
+| `FABRIQUE_LSP_CONFINE` | `none` | `bwrap` (Linux) runs each language server under bubblewrap: the whole file system read-only, no network, its own process namespace. Required when `FABRIQUE_SANDBOX_REQUIRED` is `container` or `bwrap`; without it no language server runs then. With `none` the daemon warns at start that its servers run on the host. |
 | `FABRIQUE_LSP_MAX_SERVERS` | `4` | Language-server processes at once (1–16); the least recently used idle one is stopped to make room. |
 | `FABRIQUE_LSP_START_SECONDS` | `30` | Deadline of a server's `initialize` (1–120). |
 | `FABRIQUE_LSP_REQUEST_SECONDS` | `10` | Deadline of one request (1–60); past it the request is cancelled and the server stopped. |

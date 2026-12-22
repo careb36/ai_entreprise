@@ -30,7 +30,9 @@ delivery, Verifier and QA as the task worker's own output.
 - It works only in the task's worktree with the Git workflow on, never in the
   person's checkout.
 - The provider's key goes in `Company.console_env`, which only the console run
-  sees, never in `sandbox_env`, which every delivery test also sees.
+  sees, never in `sandbox_env`, which every delivery test also sees. The
+  daemon passes it only when its operator lists the name in
+  `FABRIQUE_SANDBOX_ENV_ALLOW`.
 - The CLI's output is a claim, quoted in the deliverable and never put on the
   evidence. The files the daemon read back, each with its sha256, are the
   observation.

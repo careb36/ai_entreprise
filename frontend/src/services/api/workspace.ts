@@ -24,6 +24,12 @@ export interface WorkspaceStatus {
   reason?: string | null
   host: WorkspaceHost | null
   jetstream?: boolean
+  /** What the daemon's operator allows on that computer (issue #953); null or absent from an older daemon. */
+  project_roots?: { configured: boolean; roots: string[]; problems: string[] } | null
+  /** `required`: the mode a host request is raised to. */
+  host_mode?: { allowed: boolean; required: 'container' | 'bwrap' | null } | null
+  /** The names of the variables the sandbox may receive. */
+  sandbox_variables?: { allowed: string[] } | null
 }
 
 export interface WorkspaceLocation {

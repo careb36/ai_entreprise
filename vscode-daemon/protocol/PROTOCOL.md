@@ -159,7 +159,7 @@ Developer's tools hand the message to the model as the tool's error.
 | `status` | Meaning | Raised by |
 | --- | --- | --- |
 | 400 | The request is malformed: a required field is missing or of the wrong type, a path is not inside the project or not absolute, a pattern does not compile, an edit changes nothing, too many seeds, paths or names. | Every subject that refuses (§5). |
-| 403 | A file that may hold secrets is never shown or edited; a folder the daemon may not read. | `workspace.read`, `workspace.edit`, `workspace.browse` |
+| 403 | A file that may hold secrets is never shown or edited; a folder the daemon may not read; a folder outside the operator's project roots (§5.19). | `workspace.read`, `workspace.edit`, `workspace.browse`; every subject that names a folder |
 | 404 | The project folder is not on this machine, or no such file or folder. | The read tools, `workspace.edit`, `workspace.browse` |
 | 408 | A search ran past its time limit and was stopped. | `workspace.search` |
 | 409 | A conflict with the repository's state: a git operation refused (publish, merge, base status, integration), a snapshot already undone or files changed since the delivery, an edit session of another project, a file deleted that still has content, a rename onto a path that exists, a folder deleted that still holds what the session did not create (§5.1.6), `gh` / `glab` missing or failing. | `workspace.git.*`, `workspace.undo`, `workspace.edit` |
@@ -200,7 +200,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 
 | Subject | Kind | Module | Request | Reply |
 | --- | --- | --- | --- | --- |
-| `workspace.status` | request | `daemon_status.py`, `abilities.py` | `{}` | `host`, `version`, `protocol_version`, `protocol_min`, `daemon_id`, `heartbeat_seconds`, `jetstream`, `sandbox_cache`, `sandbox_environment` (§5.1.2), `abilities` (§2.1) |
+| `workspace.status` | request | `daemon_status.py`, `abilities.py` | `{}` | `host`, `version`, `protocol_version`, `protocol_min`, `daemon_id`, `heartbeat_seconds`, `jetstream`, `sandbox_cache`, `sandbox_environment` (§5.1.2), `abilities` (§2.1), `project_roots`, `host_mode`, `sandbox_variables` (§5.19) |
 | `workspace.heartbeat` | published | `daemon_status.py` | — | §3 |
 | `workspace.capabilities` | request | `daemon.py` | `commands`? | `assistants` |
 | `workspace.generate` | request | `daemon.py`, `delivery.py` | `workspace_root`, `files` (`path` with `content` or `edits`), `git`?, `sprint_id`? | `ok`, `workspace_root`, `files` (per file `status`, `sha256` read back, the diff), `snapshot` or `git`, `project_files` |
@@ -475,7 +475,8 @@ on the runtime's own evidence (issue #898): it wrote no container ID to the
 container it created never started. Never on the exit code or the output,
 which are the command's to choose: a command that exits 125 (the runtime's own
 failure code, and `git bisect`'s skip code) replies with `exit_code: 125`, a
-failure like any other. Without a floor nothing changes: the host, and **no
+failure like any other. Without a floor the host runs it only where the operator allows
+it (§5.19), with **no
 `sandbox` in the reply of a request that did not ask**, so a backend from
 before this change reads the same replies. The report appears whenever the
 command left the host, because then the evidence must say where it ran.
@@ -1140,6 +1141,26 @@ recordings against the schema. After DeepSeek Harness's
 `packages/experimental/forge-github` (`threads.ts`, MIT): the design (threads
 with their state, the original anchor kept apart from the current one, the
 `Bot` account kind), no code taken.
+
+### 5.19 What the daemon's operator allows (additive, issue #953)
+
+Three settings of the daemon's machine, checked before any handler
+(`operator_limits.py`; `daemon.subscriptions` wraps every subject) and for a
+queued delivery:
+
+| Setting | Held on | A refusal |
+| --- | --- | --- |
+| `FABRIQUE_PROJECT_ROOTS` | every `workspace_root` (the daemon's default folder when the request names none), and the `path` of `workspace.browse` and `workspace.inspect` | `{"error": {"status": 403, "message"}}`; for a subject that reports failures in its own reply (§4), `error` there: `workspace.generate` (`ok: false`, no files), `workspace.execute`, `workspace.app.check`, `workspace.console.*`, `workspace.git.prepare` |
+| `FABRIQUE_SANDBOX_REQUIRED` | `workspace.execute` and `workspace.app.check` in host mode (named, or no `sandbox`): refused unless it is `host`, raised with `container` or `bwrap` (§5.2) | `error: "sandbox unavailable: host mode is off on this daemon…"`; nothing ran |
+| `FABRIQUE_SANDBOX_ENV_ALLOW` | the names in `sandbox.env` | The command runs without them; the reply's `sandbox.env_refused` lists them. A request's own `env_refused` is dropped |
+
+`workspace.browse` lists only folders that may be opened, opens at the home
+folder or the first root, and its `roots` are the operator's.
+`workspace.status` announces the limits, names and folders only:
+`project_roots` (`configured`, `roots`, `problems`), `host_mode` (`allowed`,
+`required`) and `sandbox_variables` (`allowed`). A daemon that sends none is
+from before this section. Additive for the wire: protocol version 1. Covered
+by `vscode-daemon/tests/test_operator_limits.py`.
 
 ## 6. Conformance fixtures
 

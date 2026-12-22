@@ -152,6 +152,10 @@ def replay(doc: dict[str, Any], root: Path) -> Any:
         state = root.parent / "daemon-state"
         patch.setenv("FABRIQUE_MAP_STATE", str(state / "maps"))
         patch.setenv("FABRIQUE_DAEMON_STATE", str(state))
+        # What this machine's operator allows (``operator_limits.py``): the
+        # fixtures' folder and, unless the fixture says otherwise, host mode.
+        patch.setenv("FABRIQUE_PROJECT_ROOTS", str(root))
+        patch.setenv("FABRIQUE_SANDBOX_REQUIRED", "host")
         for name, value in (doc.get("daemon_env") or {}).items():
             assert name in DAEMON_ENV, f"not a daemon setting a fixture sets: {name}"
             patch.setenv(name, value)

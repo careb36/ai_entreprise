@@ -3,8 +3,8 @@ The daemon's identity, its protocol version and its heartbeat.
 
 - ``workspace.status`` answers which machine this is, the daemon's version, the
   protocol it speaks (``protocol_version``, and ``protocol_min``, the oldest it
-  still serves), its ``daemon_id``, whether it consumes the queued deliveries
-  and its dependency cache.
+  still serves), its ``daemon_id``, whether it consumes the queued deliveries,
+  its dependency cache and what its operator allows (``operator_limits.py``).
 - ``workspace.heartbeat`` is published every ``FABRIQUE_HEARTBEAT_SECONDS``
   (default 20, at most 25): the ``daemon_id``, a ``sequence`` that starts at 1
   when this process starts and grows by one per beat, also for a beat that could
@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 import abilities
+import operator_limits
 import sandbox_cache
 
 logger = logging.getLogger("fabrique-daemon")
@@ -80,6 +81,8 @@ def status_body(jetstream: bool) -> Dict[str, Any]:
         "sandbox_cache": sandbox_cache.status(),
         "sandbox_environment": sandbox_cache.env_status(),
         "abilities": abilities.announcement(),
+        # What this machine's operator allows (PROTOCOL.md §5.19).
+        **operator_limits.status(),
     }
 
 

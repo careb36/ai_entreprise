@@ -366,6 +366,10 @@ services:
       NATS_TLS_CERT: ${NATS_DAEMON_TLS_CERT:+/etc/fabrique-nats/certs/${NATS_DAEMON_TLS_CERT}}
       NATS_TLS_KEY: ${NATS_DAEMON_TLS_KEY:+/etc/fabrique-nats/certs/${NATS_DAEMON_TLS_KEY}}
       WORKSPACE_ROOT: ${CONTAINER_WORKSPACE_ROOT:-/workspace}
+      # What this daemon may do (docs/CONFIGURATION.md, Workspace daemon).
+      FABRIQUE_PROJECT_ROOTS: ${FABRIQUE_PROJECT_ROOTS:-${PROJECTS_ROOT:-${HOME:-/tmp}}}
+      FABRIQUE_SANDBOX_REQUIRED: ${FABRIQUE_SANDBOX_REQUIRED:-}
+      FABRIQUE_SANDBOX_ENV_ALLOW: ${FABRIQUE_SANDBOX_ENV_ALLOW:-}
     working_dir: /app
     command: sh -lc "pip install --no-cache-dir -r /app/requirements.txt && python /app/daemon.py"
     volumes:

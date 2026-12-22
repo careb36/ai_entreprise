@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Box, Globe, RotateCcw, TriangleAlert } from 'lucide-react'
-import { useCurrentRole } from '../hooks/useQueries'
+import { useCurrentRole, useWorkspaceStatus } from '../hooks/useQueries'
 import { errorDetail } from '../services/api'
 import {
   ENV_NAME, HOST_NAME, SANDBOX_MODES, useResearch, useResetCache, useSandbox, useSetResearch, useSetSandbox,
@@ -72,6 +72,11 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
   const [confirmReset, setConfirmReset] = useState(false)
   const names = splitList(envText)
   const invalid = names.filter(name => !ENV_NAME.test(name))
+  // What the daemon's operator allows on their computer; unknown from an older daemon.
+  const daemon = useWorkspaceStatus().data
+  const hostMode = daemon?.host_mode
+  const allowedNames = daemon?.sandbox_variables?.allowed
+  const notPassed = allowedNames ? setting.env.filter(name => !allowedNames.includes(name)) : []
 
   return (
     <Panel title={<span className="flex items-center gap-1.5"><Box size={13} aria-hidden="true" className="text-fg-muted" />{t('execution.sandbox.title')}</span>}>
@@ -84,6 +89,16 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
           <p role="note" className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert size={13} aria-hidden="true" className="mt-px flex-shrink-0" />{t('execution.sandbox.hostWarning')}
           </p>
+        )}
+        {hostMode?.allowed === false && (
+          <p role="note" className="text-xs text-fg-muted">
+            {hostMode.required
+              ? t('execution.sandbox.hostRaised', { mode: t(`execution.sandbox.modes.${hostMode.required}`) })
+              : t('execution.sandbox.hostUnavailable')}
+          </p>
+        )}
+        {notPassed.length > 0 && (
+          <p role="note" className="text-xs text-warning">{t('execution.sandbox.envNotPassed', { names: notPassed.join(', ') })}</p>
         )}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
           {LIMITS.map(key => (
@@ -101,7 +116,11 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
                 <label htmlFor={ids.mode} className="input-label">{t('execution.sandbox.mode')}</label>
                 <select id={ids.mode} value={mode} onChange={event => setMode(event.target.value as SandboxMode | '')} className="select w-full">
                   <option value="">{t('execution.sandbox.default', { mode: t(`execution.sandbox.modes.${setting.default_mode}`) })}</option>
-                  {SANDBOX_MODES.map(value => <option key={value} value={value}>{t(`execution.sandbox.modes.${value}`)}</option>)}
+                  {SANDBOX_MODES.map(value => (
+                    <option key={value} value={value} disabled={value === 'host' && hostMode?.allowed === false && setting.mode !== 'host'}>
+                      {t(`execution.sandbox.modes.${value}`)}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
