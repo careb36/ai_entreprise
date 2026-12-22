@@ -12,7 +12,9 @@ Verifier's body stays under its line limit and neither guard is forgotten
 when the other changes.
 
 ``test_harness`` (what the delivery changed of how its own tests run) joins
-them for the same reason: it holds, and never refutes.
+them for the same reason: it holds, and never refutes. So does the hold of
+``criteria_tests`` on acceptance tests that already pass before anyone
+implemented their criteria.
 
 It imports only those guards and ``out_of_scope``, and nothing that calls
 the daemon, the loop, the tools or a producer. ``out_of_scope`` reads the task's
@@ -30,7 +32,13 @@ from models.agent_run import AgentRun
 from models.specification import Specification
 from sqlmodel import Session
 
-from services.evidence import file_shrink, out_of_scope, test_harness, tests_removed
+from services.evidence import (
+    criteria_tests,
+    file_shrink,
+    out_of_scope,
+    test_harness,
+    tests_removed,
+)
 
 
 def checks_and_holds(
@@ -78,6 +86,11 @@ def checks_and_holds(
         holds.append((reason, tests_removed.HOLD_AREA))
     if reason := test_harness.hold_reason(harness):
         holds.append((reason, test_harness.HOLD_AREA))
+    # Acceptance tests that all pass before their implementation: the check is
+    # the Verifier's own (``check_criteria``), only its hold is added here.
+    early = criteria_tests.check_criteria(evidence or {})
+    if reason := criteria_tests.hold_reason(early):
+        holds.append((reason, criteria_tests.HOLD_AREA))
     if reason := file_shrink.hold_reason(shrunk_files):
         holds.append((reason, file_shrink.HOLD_AREA))
     if reason := out_of_scope.hold_reason(unasked):

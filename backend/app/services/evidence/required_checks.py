@@ -39,6 +39,11 @@ exited 0 is ``unverifiable`` when no test passed and the delivery changes
 code, and is no observation of the tests when its count is not known
 (``test_counts``).
 
+Policy ``v5`` (issue #981) requires no other check: an acceptance test that
+passes before anyone implemented its criterion refutes the task that wrote it
+(once) in a project with no code, and may hold it for a person in one with code
+(``criteria_tests``).
+
 Pure: no database, no I/O. ``policy`` returns what was required, so the
 verification row says which rule produced its verdict.
 """
@@ -50,7 +55,7 @@ from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
 
-POLICY_VERSION = "v4"
+POLICY_VERSION = "v5"
 TESTS_RUN = "tests_run"
 STATIC_CHECKS = "static_checks"
 AUTOFIX_COMMITTED = "autofix_committed"

@@ -377,6 +377,26 @@ def branch_lineage(session: Session, item: BacklogItem) -> set[int]:
     return seen
 
 
+def _told_of(session: Session, item: BacklogItem) -> dict[str, list[str]]:
+    """``told``: the criteria whose tests an earlier attempt of this
+    test-writing task was sent back for, as they passed with no code."""
+    if not is_acceptance_task(item):
+        return {}
+    told: set[str] = set()
+    for checks in session.exec(
+        select(Verification.checks)
+        .join(AgentRun, Verification.agent_run_id == AgentRun.id)  # type: ignore[arg-type]
+        .where(
+            AgentRun.external_ref == f"task-{item.id}",
+            AgentRun.producer == _TASK_WORKER,
+        )
+    ).all():
+        for check in checks or []:
+            if check.get("name") == CHECK_CRITERIA:
+                told.update(check.get("passed_first") or [])
+    return {"told": sorted(told)} if told else {}
+
+
 def evidence_for(
     engine: Engine, item_id: int, git: dict[str, Any] | None = None
 ) -> dict[str, Any] | None:
@@ -387,7 +407,8 @@ def evidence_for(
     criteria that have a test task), ``all`` (every criterion of the
     specification), ``excused`` (criteria whose acceptance tests may fail:
     their implementation is not done yet, and never this task's own unless it
-    is the test task) and ``test_files`` (the files the test tasks wrote).
+    is the test task) and ``test_files`` (the files the test tasks wrote); for
+    a test-writing task sent back before, ``told`` (``_told_of``).
 
     With *git*, the daemon's answer for a delivery on the task's own branch
     (``evidence["git"]``, the Git workflow), the acceptance tests are the
@@ -452,6 +473,7 @@ def evidence_for(
                 "test_files": files,
                 "test_hashes": hashes,
                 **({"other_test_hashes": others} if lineage is not None else {}),
+                **_told_of(session, item),
             }
     except Exception as exc:  # noqa: BLE001 - Without it the delivery is judged as before.
         logger.debug("Acceptance evidence failed for item=%s: %s", item_id, exc)

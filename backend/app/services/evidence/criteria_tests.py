@@ -21,6 +21,7 @@ ACCEPTANCE_KIND = "acceptance_tests"
 CHECK_CRITERIA = "criteria_tests"
 CHECK_UNTOUCHED = "acceptance_tests_untouched"
 RESULT_PASS, RESULT_FAIL, RESULT_MISSING = "pass", "fail", "missing"
+HOLD_AREA = "acceptance tests"
 
 # Per-test lines of the runners the daemon may run: the test's name and
 # whether it passed. Playwright's list reporter (``✓  1 [project] ›
@@ -377,6 +378,92 @@ def _combined(unit: str | None, browser: str | None) -> str:
     return RESULT_MISSING
 
 
+# Source files, by extension: configuration and data do not implement a criterion.
+_SOURCE = re.compile(
+    r"\.(?:py|[cm]?[jt]sx?|vue|svelte|go|rs|java|kts?|cs|fs|php|rb|c|cc|cpp|h|hpp"
+    r"|swift|scala|ex|exs|dart|lua|r|jl|sh|sql|html?)$",
+    re.IGNORECASE,
+)
+_NOT_SOURCE = re.compile(
+    r"(?:^|/)(?:tests?|__tests__|spec|e2e)/|(?:^|/)(?:conftest|setup|noxfile)\.py$"
+    r"|\.config\.[cm]?[jt]s$"
+)
+
+
+def _has_source(evidence: dict[str, Any]) -> bool | None:
+    """Whether the project holds code beside its tests, by the daemon's
+    listing after the delivery; ``None`` when the listing is missing or cut."""
+    listing = evidence.get("project_files")
+    if not isinstance(listing, dict) or not isinstance(listing.get("files"), list):
+        return None
+    files = listing["files"]
+    if any(
+        _SOURCE.search(f) and not _NOT_SOURCE.search(f) and not is_test_file(f)
+        for f in files
+        if isinstance(f, str)
+    ):
+        return True
+    return None if listing.get("truncated") else False
+
+
+def _passed_first(evidence: dict[str, Any], own: dict[str, str]) -> dict[str, Any]:
+    """What to add to the check of a test-writing task whose tests already
+    pass for criteria nobody has implemented (``acceptance["excused"]``).
+
+    An acceptance test shows something only if it fails while the behaviour is
+    absent (test-driven development's red step; Rattle's skill asks the same
+    of a contract: break the body and see the build refuse it). With no
+    source file in the project there is nothing to pass, so the check is
+    refuted and QA writes the test again, once: a criterion that still passes
+    after QA was told (``acceptance["told"]``) may be one an absent program
+    meets, and a person decides. With code already there the
+    behaviour may exist: when every test of the task passes, a person decides
+    (``held``); when only some do, they are named and nothing waits."""
+    excused = set((evidence.get("acceptance") or {}).get("excused") or [])
+    early = [c for c, r in own.items() if r == RESULT_PASS and c in excused]
+    if not early:
+        return {}
+    names = ", ".join(early)
+    told = set((evidence.get("acceptance") or {}).get("told") or [])
+    no_code = _has_source(evidence) is False
+    if no_code and not told.issuperset(early):
+        return {
+            "outcome": "refuted",
+            "passed_first": early,
+            "observation": (
+                f"the test passes for {names} although the project has no code yet: "
+                "it does not check the criterion. Import the code under test inside "
+                "the test, call it, and assert the criterion's `then`"
+            ),
+        }
+    if no_code:
+        return {
+            "passed_first": early,
+            "held": True,
+            "observation": (
+                f"the test still passes for {names} with no code in the project, "
+                "after it was written again: a person decides whether it checks them"
+            ),
+        }
+    held = len(early) == len(own)
+    return {
+        "passed_first": early,
+        "held": held,
+        "observation": (
+            f"the test already passes for {names}, not implemented by any task yet: "
+            "either the project did this before or the test does not check it"
+            + ("; a person decides" if held else "")
+        ),
+    }
+
+
+def hold_reason(result: dict[str, Any] | None) -> str | None:
+    """The reason the ``risk_tier`` check rises to ``high``, or ``None``."""
+    if not result or not result.get("held"):
+        return None
+    return str(result["observation"])
+
+
 def check_criteria(evidence: dict[str, Any]) -> dict[str, Any] | None:
     """The ``criteria_tests`` check: per covered criterion with a test task,
     what the observed run said. ``None`` when the task has none."""
@@ -417,6 +504,7 @@ def check_criteria(evidence: dict[str, Any]) -> dict[str, Any] | None:
             "outcome": "pass",
             "observation": f"a test ran for every criterion: {words}",
             "results": own,
+            **_passed_first(evidence, own),
         }
     if any(r == RESULT_FAIL for r in own.values()):
         return {

@@ -1,0 +1,3 @@
+Changed
+
+* **An acceptance test has to fail before its criterion is implemented (issue #981).** The plan already puts QA's test-writing tasks first and tells QA that the tests fail until the implementation exists, but nobody checked it. `criteria_tests` now reads it from the daemon's test run: a test that passes in a project with no code refutes the task once, and QA is told why (a person decides if it still passes); in a project with code, a person decides when every test of the task already passes, and the check only names them when some do (`backend/app/services/evidence/criteria_tests.py`, verdict policy `v5`). The idea is from the skill of anthropics/rattle (Apache-2.0), "break the body on purpose and check that the build refuses it"; no code is copied.

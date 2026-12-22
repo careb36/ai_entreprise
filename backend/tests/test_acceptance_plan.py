@@ -9,9 +9,10 @@ observed test run. The shared rows are in ``acceptance_helpers``.
 import textwrap
 
 import history_check
+import pytest
 from acceptance_helpers import SPEC
-from models.agent_run import Verification
-from services.evidence import acceptance, criteria_tests
+from models.agent_run import AgentRun, Verification
+from services.evidence import acceptance, criteria_tests, file_loss
 
 # --- reading the runner's output ---------------------------------------------
 
@@ -164,6 +165,71 @@ def test_a_qa_task_writing_tests_the_test_tasks_write_is_left_out():
         [{"title": "QA only", "assignee": "QA", "covers": ["REQ-1.1"]}], SPEC, 10
     )
     assert "QA only" in [t["title"] for t in alone]
+
+
+# --- a test that passes before its implementation -----------------------------
+
+
+def _test_task(
+    results, files=("README.md",), excused=("REQ-1.1", "REQ-1.2"), **listing
+):
+    return {
+        "acceptance": {
+            "kind": "acceptance_tests",
+            "tested": list(results),
+            "excused": list(excused),
+        },
+        "test_run": {"criteria": results},
+        "project_files": {"files": [*files, "tests/test_req_1.py"], **listing},
+    }
+
+
+BOTH = {"REQ-1.1": "pass", "REQ-1.2": "pass"}
+ONE = {"REQ-1.1": "pass", "REQ-1.2": "fail"}
+
+
+@pytest.mark.parametrize("results", [BOTH, ONE])
+def test_a_test_that_passes_with_no_code_in_the_project_is_sent_back(results):
+    files = ("README.md", "pyproject.toml", "tests/conftest.py", "vite.config.ts")
+    check = criteria_tests.check_criteria(_test_task(results, files))
+    assert check["outcome"] == "refuted"
+    assert check["passed_first"] == [c for c, r in results.items() if r == "pass"]
+    assert "the project has no code yet" in check["observation"]
+    assert criteria_tests.hold_reason(check) is None
+
+
+def test_a_test_that_still_passes_after_qa_was_told_waits_for_a_person():
+    evidence = _test_task(ONE)
+    evidence["acceptance"]["told"] = ["REQ-1.1"]
+    check = criteria_tests.check_criteria(evidence)
+    assert (check["outcome"], check["held"]) == ("pass", True)
+    assert "after it was written again" in check["observation"]
+    # Another criterion nobody was told about is sent back first.
+    evidence["test_run"]["criteria"] = BOTH
+    assert criteria_tests.check_criteria(evidence)["outcome"] == "refuted"
+
+
+def test_in_a_project_with_code_a_person_decides_only_when_every_test_passes():
+    evidence = _test_task(BOTH, ("shop/cart.py",))
+    check = criteria_tests.check_criteria(evidence)
+    assert (check["outcome"], check["held"]) == ("pass", True)
+    _checks, holds = file_loss.checks_and_holds(None, AgentRun(), evidence)
+    assert holds == [(check["observation"], "acceptance tests")]
+
+    some = criteria_tests.check_criteria(_test_task(ONE, ("shop/cart.py",)))
+    assert (some["outcome"], some["held"]) == ("pass", False)
+    assert some["passed_first"] == ["REQ-1.1"]
+
+
+def test_what_the_rule_leaves_alone():
+    # Failing first, as expected; and a criterion already implemented.
+    failing = dict.fromkeys(BOTH, "fail")
+    assert "passed_first" not in criteria_tests.check_criteria(_test_task(failing))
+    done = criteria_tests.check_criteria(_test_task(BOTH, excused=()))
+    assert done["outcome"] == "pass" and "held" not in done
+    # A cut or missing listing never says that the project has no code.
+    cut = criteria_tests.check_criteria(_test_task(BOTH, truncated=True))
+    assert (cut["outcome"], cut["held"]) == ("pass", True)
 
 
 # --- the independent check ---------------------------------------------------

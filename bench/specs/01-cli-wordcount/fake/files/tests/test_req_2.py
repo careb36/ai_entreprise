@@ -18,3 +18,4 @@ def test_req_2_2_missing_file(tmp_path):
     result = _wordcount(str(tmp_path / "none.txt"))
     assert result.returncode == 1
     assert result.stdout == ""
+    assert "none.txt" in result.stderr
