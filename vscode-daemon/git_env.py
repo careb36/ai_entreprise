@@ -37,6 +37,8 @@ import subprocess
 from pathlib import Path
 from typing import Mapping, Sequence
 
+import git_boundary
+
 # The git verbs that can contact a remote.
 REMOTE_VERBS = frozenset({"fetch", "push", "pull", "ls-remote", "clone"})
 BATCH_MODE = "-o BatchMode=yes"
@@ -54,18 +56,23 @@ _INTERACTION_SIGNS = (
 )
 
 
+def _without_repository(environ: Mapping[str, str]) -> dict:
+    """*environ* without what would name another repository than the one asked for."""
+    return {k: v for k, v in environ.items() if k not in git_boundary.REPOSITORY_ENV}
+
+
 def _core_ssh_command(cwd: Path) -> str:
     try:
         found = subprocess.run(  # noqa: S603 - fixed argv, no shell.
-            ["git", "config", "--get", "core.sshCommand"],
+            git_boundary.argv(["config", "--get", "core.sshCommand"], cwd),
             cwd=str(cwd),
-            env={**os.environ, "LC_ALL": "C"},
+            env={**_without_repository(os.environ), "LC_ALL": "C"},
             capture_output=True,
             text=True,
             timeout=10,
             check=False,
         )
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError, git_boundary.GitError):
         return ""
     return found.stdout.strip() if found.returncode == 0 else ""
 
@@ -104,7 +111,7 @@ def ssh_command(environ: Mapping[str, str], cwd: Path) -> str:
 def env_for(args: Sequence[str], cwd: Path, environ: Mapping[str, str] = os.environ) -> dict:
     """The environment for ``git <args>`` in *cwd*: nothing may prompt."""
     env = {
-        **environ,
+        **_without_repository(environ),
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_ASKPASS": "",
         "GCM_INTERACTIVE": "never",

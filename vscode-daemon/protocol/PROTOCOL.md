@@ -491,6 +491,10 @@ or sprint worktree) adds `workdir_under_git_dir: true` to that report: tools
 such as Vite refuse files there (`server.fs.deny`, issue #782). A container
 or bwrap run mounts the folder at `/workspace` and never carries it. Additive:
 protocol version 1.
+A container or bwrap run, and a container application check, whose folder's
+`.git` had to be put right afterwards (`git_boundary.py`, issue #958) adds
+`git_restored` to that report: a list of sentences, for a person to read.
+Additive: protocol version 1.
 `sandbox.purpose` takes `test`, `install`, `check`, `program` (§5.12) or `assistant` (a console
 assistant's consultation, sent by backends before issue #750 with the
 company's sandbox, its network setting and the names in `sandbox_env` and
