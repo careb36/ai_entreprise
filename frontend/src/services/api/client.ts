@@ -1,4 +1,5 @@
-import { reasonIn, sessionUncheckedText, statusText, unansweredText } from './errorText'
+import { limitedText, reasonIn, sessionUncheckedText, statusText, unansweredText } from './errorText'
+import { DEFAULT_WAIT_SECONDS, pausedSeconds, readRateLimit } from './rateLimit'
 
 // The packaged desktop app serves the page and forwards /v1 from one local
 // origin (frontend/electron/local-server.ts), so its build calls the API on
@@ -12,6 +13,8 @@ const MAX_RETRIES = 2
 export class ApiError extends Error {
   /** The server's own `detail` message, when the error body carried one. */
   public detail?: string
+  /** On a 429, how many seconds to wait before asking again. */
+  public retryAfter?: number
 
   constructor(public status: number, message: string, detail?: string, public data?: unknown) {
     super(message)
@@ -33,6 +36,15 @@ export function isUnanswered(error: unknown): error is ApiError {
 
 export function isClientError(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status >= 400 && error.status < 500
+}
+
+/**
+ * A polled query's next interval: *ms*, none after a 4xx, which asking again
+ * does not fix, and after a 429 once the wait the server asked for is over.
+ */
+export function pollEvery(error: unknown, ms: number): number | false {
+  if (!isClientError(error)) return ms
+  return error.status === 429 ? Math.max(ms, (error.retryAfter ?? DEFAULT_WAIT_SECONDS) * 1000) : false
 }
 
 // ── Core fetch ───────────────────────────────────────────────────────────────
@@ -126,11 +138,13 @@ async function reloadCsrf(response: Response): Promise<'reloaded' | 'none' | 'un
   return csrfMemory !== null ? 'reloaded' : 'none'
 }
 
-/** `expired` only when the server said so; `unavailable` when it could not say. */
-type RefreshOutcome = 'refreshed' | 'raced' | 'expired' | 'unavailable'
+/** `expired` only when the server said so; `unavailable` when it could not say; `limited` when it asked to wait. */
+type RefreshOutcome = 'refreshed' | 'raced' | 'limited' | 'expired' | 'unavailable'
+// How long the last `limited` refresh asked to wait, in seconds.
+let refreshWait = DEFAULT_WAIT_SECONDS
 let refreshing: Promise<RefreshOutcome> | null = null
 
-/** One refresh at a time per tab; a 409 means another tab just did it. */
+/** One refresh at a time per tab; a 409 means another tab just did it, a 429 that it is too soon to ask. */
 function refreshSession(): Promise<RefreshOutcome> {
   refreshing ??= (async (): Promise<RefreshOutcome> => {
     try {
@@ -145,6 +159,10 @@ function refreshSession(): Promise<RefreshOutcome> {
       if (csrf === 'unknown') return 'unavailable'
       if (csrf === 'reloaded') response = await send()
       if (response.ok) return 'refreshed'
+      if (response.status === 429) {
+        refreshWait = readRateLimit(response, (await readDetail(response))[1])
+        return 'limited'
+      }
       if (response.status === 409) return 'raced'
       // Over: a 401, or a CSRF 403 that a fresh value did not solve.
       const csrfRefused = response.status === 403 && response.headers?.get(CSRF_HEADER) === 'required'
@@ -169,6 +187,7 @@ async function recoverFrom401(endpoint: string, epoch: number | null, retried: b
   if (sessionHooks?.current() !== epoch) return false // a newer session: not ours to end
   if (!retried) {
     const outcome = await refreshSession()
+    if (outcome === 'limited') throw limited(refreshWait) // the session is still good
     if (outcome === 'unavailable') throw new ApiError(503, sessionUncheckedText())
     if (outcome !== 'expired') return true
   }
@@ -176,7 +195,32 @@ async function recoverFrom401(endpoint: string, epoch: number | null, retried: b
   return false
 }
 
+/** The 429 of a request refused, or not sent, because it is too soon to ask. */
+function limited(seconds: number, data?: unknown): ApiError {
+  const error = new ApiError(429, limitedText(seconds), undefined, data)
+  error.retryAfter = seconds
+  return error
+}
+
+/** The `ApiError` of a refused response; a rate limit's wait is noted, and nothing resends the request. */
+async function refused(response: Response): Promise<ApiError> {
+  const [detail, data] = await readDetail(response)
+  if (response.status !== 429) return new ApiError(response.status, statusText(response.status), detail, data)
+  const seconds = readRateLimit(response, data)
+  if ((data as { code?: unknown } | undefined)?.code === 'rate_limited') return limited(seconds, data)
+  const error = new ApiError(429, statusText(429), detail, data) // another refusal, with its own reason
+  error.retryAfter = seconds
+  return error
+}
+
+/** While the caller's budget is spent, refuse here instead of asking (signing in and out is always sent). */
+function refuseWhilePaused(endpoint: string) {
+  const seconds = endpoint.startsWith('/v1/auth/') ? 0 : pausedSeconds()
+  if (seconds > 0) throw limited(seconds)
+}
+
 export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
+  refuseWhilePaused(endpoint)
   const { params, _attempt = 0, _refreshed = false, _csrfReloaded = false, auth = true, timeoutMs = TIMEOUT_MS, ...rest } = options
   const write = UNSAFE.has((rest.method ?? 'GET').toUpperCase())
   const { once = write, retryServerErrors = !once, ...fetchOptions } = rest
@@ -221,7 +265,7 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
         await delay(600 * (_attempt + 1))
         return fetchApi<T>(endpoint, { ...options, _attempt: _attempt + 1 })
       }
-      throw new ApiError(response.status, statusText(response.status), ...(await readDetail(response)))
+      throw await refused(response)
     }
 
     if (response.status === 204) return undefined as unknown as T
@@ -244,6 +288,7 @@ export async function fetchApi<T>(endpoint: string, options: FetchOptions = {}):
 
 /** A GET with the session's cookies, refreshed once on a 401. */
 async function getWithSession(endpoint: string): Promise<Response> {
+  refuseWhilePaused(endpoint)
   const epoch = sessionHooks?.current() ?? null
   const send = () => fetch(`${API_BASE}${endpoint}`, { credentials: 'include' })
   const response = await send()
@@ -255,7 +300,7 @@ async function getWithSession(endpoint: string): Promise<Response> {
 export async function fetchBlob(endpoint: string): Promise<{ blob: Blob; filename: string | null }> {
   const response = await getWithSession(endpoint)
   if (!response.ok) {
-    throw new ApiError(response.status, statusText(response.status), ...(await readDetail(response)))
+    throw await refused(response)
   }
   const disposition = response.headers.get('Content-Disposition') ?? ''
   const match = /filename="?([^";]+)"?/.exec(disposition)
@@ -270,7 +315,7 @@ export async function fetchBlob(endpoint: string): Promise<{ blob: Blob; filenam
 export async function fetchWithHeaders(endpoint: string): Promise<{ blob: Blob; headers: Headers }> {
   const response = await getWithSession(endpoint)
   if (!response.ok) {
-    throw new ApiError(response.status, statusText(response.status), ...(await readDetail(response)))
+    throw await refused(response)
   }
   return { blob: await response.blob(), headers: response.headers }
 }
@@ -282,7 +327,7 @@ export async function fetchWithHeaders(endpoint: string): Promise<{ blob: Blob; 
 export async function fetchText(endpoint: string): Promise<string> {
   const response = await getWithSession(endpoint)
   if (!response.ok) {
-    throw new ApiError(response.status, statusText(response.status), ...(await readDetail(response)))
+    throw await refused(response)
   }
   return response.text()
 }

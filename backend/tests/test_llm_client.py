@@ -260,10 +260,9 @@ def test_the_agents_model_sends_the_internal_token(monkeypatch):
     assert model.default_headers["X-Internal-Token"] == SHARED
 
 
-def test_the_support_chat_sends_the_internal_token(monkeypatch, async_sent):
-    from routers.support import support_chat
-    from schemas import SupportChatRequest
-
+def test_the_support_chat_sends_the_internal_token(
+    test_client, monkeypatch, async_sent
+):
     monkeypatch.setattr(settings, "LLM_PROXY_INTERNAL_TOKEN", SHARED)
-    asyncio.run(support_chat(SupportChatRequest(messages=HELLO)))
+    test_client.post("/v1/support/chat", json={"messages": HELLO})
     assert [h["X-Internal-Token"] for h in async_sent] == [SHARED]

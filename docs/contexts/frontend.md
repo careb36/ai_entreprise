@@ -81,6 +81,11 @@ in `backend/tests/test_check_frontend_architecture.py`).
   answer's `detail`, a 422's fields as one line, else a translated sentence for
   the status (`services/api/errorText.ts`). Never `error.message` alone, and
   never a claim the client cannot know.
+- **A 429 is waited out.** When the caller's request budget is spent
+  (`scope: "api"`), `services/api/rateLimit.ts` answers every request in the
+  page until `Retry-After` has passed, except signing in and out, and one toast
+  says how long. A polled query sets `refetchInterval` with `pollEvery`, which
+  stops after any other 4xx.
 - **Observed and claimed never mix.** What the platform observed and what an
   agent or producer reported are separate groups with their own heading:
   observed solid under a shield, claimed dashed under a speech mark. A claim is

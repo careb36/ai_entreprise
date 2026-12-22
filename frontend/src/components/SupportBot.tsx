@@ -19,6 +19,24 @@ const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const
 // A field's label in the bug form: small, never below gray-400 on the dark panel.
 const LABEL = 'mb-1 block text-xs font-medium text-fg-muted'
 
+// What one chat request may carry (backend/app/routers/support.py): this many
+// characters a turn and in the whole conversation, the new turn included.
+const CHAT_TURN_CHARS = 4_000
+const CHAT_TOTAL_CHARS = 16_000
+
+/** The last ten turns before *text*, newest first to fit, and *text*. */
+function conversation(messages: Message[], text: string) {
+  let room = CHAT_TOTAL_CHARS - text.length
+  const earlier: { role: 'assistant' | 'user'; content: string }[] = []
+  for (const message of messages.slice(-10).reverse()) {
+    const content = message.text.slice(0, CHAT_TURN_CHARS)
+    room -= content.length
+    if (room < 0) break
+    earlier.unshift({ role: message.role === 'bot' ? 'assistant' : 'user', content })
+  }
+  return [...earlier, { role: 'user' as const, content: text }]
+}
+
 // The reporter's email from an earlier report; blocked storage only forgets it.
 function storedEmail(): string {
   try { return localStorage.getItem(STORAGE_KEY_EMAIL) || '' } catch { return '' }
@@ -56,6 +74,7 @@ export const SupportBot: React.FC = () => {
 
   // Tickets. A signed-in user sees the tickets reported with their account
   // email (support admins see any); the API answers 403 for another email.
+  const signedIn = useAuthStore(state => Boolean(state.expiresAt && state.expiresAt > Date.now()))
   const accountEmail = useAuthStore(state => state.user?.email)
   const [email, setEmail] = useState(
     () => accountEmail || storedEmail() || ''
@@ -69,10 +88,11 @@ export const SupportBot: React.FC = () => {
   const [loadingTickets, setLoadingTickets] = useState(false)
   const [selectedTicket, setSelectedTicket] = useState<any>(null)
 
-  // Reset greeting on language change
+  // Reset greeting on language change. The assistant answers signed-in people
+  // only; the report form is for anyone.
   useEffect(() => {
-    setMessages([{ id: 0, role: 'bot', text: t('support.greeting') }])
-  }, [t])
+    setMessages([{ id: 0, role: 'bot', text: t(signedIn ? 'support.greeting' : 'support.chatSignIn') }])
+  }, [t, signedIn])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() })
@@ -91,16 +111,12 @@ export const SupportBot: React.FC = () => {
     setIsSending(true)
     try {
       // The backend reads the whole conversation, oldest first, as `messages`.
-      const res = await api.supportChat([
-        ...messages.slice(-10).map(m => ({
-          role: m.role === 'bot' ? 'assistant' as const : 'user' as const,
-          content: m.text,
-        })),
-        { role: 'user', content: text },
-      ])
+      const res = await api.supportChat(conversation(messages, text))
       addMsg('bot', res?.reply || t('support.noResponse'))
-    } catch {
-      addMsg('bot', t('support.chatUnavailable'))
+    } catch (error) {
+      addMsg('bot', error instanceof ApiError && error.status === 429
+        ? t('support.chatLimited', { count: error.retryAfter ?? 60 })
+        : t('support.chatUnavailable'))
     } finally {
       setIsSending(false)
     }
@@ -285,9 +301,9 @@ export const SupportBot: React.FC = () => {
               <div className="flex items-end gap-2">
                 <textarea ref={textareaRef} value={input} aria-label={t('support.inputLabel')}
                   onChange={handleInputChange} onKeyDown={handleKeyDown}
-                  placeholder={t('support.inputPlaceholder')} rows={2}
+                  placeholder={t('support.inputPlaceholder')} rows={2} maxLength={CHAT_TURN_CHARS} disabled={!signedIn}
                   className="input flex-1 resize-none text-sm" />
-                <button type="button" aria-label={t('support.send')} onClick={handleSend} disabled={isSending || !input.trim()}
+                <button type="button" aria-label={t('support.send')} onClick={handleSend} disabled={!signedIn || isSending || !input.trim()}
                   className="btn-primary self-end px-2.5">
                   <Send size={16} aria-hidden="true" />
                 </button>
@@ -305,14 +321,14 @@ export const SupportBot: React.FC = () => {
                 <label className="block">
                   <span className={LABEL}>{t('support.form.title')} *</span>
                   <input value={title} onChange={e => setTitle(e.target.value)}
-                    placeholder={t('support.form.titlePlaceholder')}
+                    placeholder={t('support.form.titlePlaceholder')} maxLength={300}
                     className="input text-sm" />
                 </label>
 
                 <label className="block">
                   <span className={LABEL}>{t('support.description')} *</span>
                   <textarea value={description} onChange={e => setDescription(e.target.value)}
-                    placeholder={t('support.form.descPlaceholder')} rows={3}
+                    placeholder={t('support.form.descPlaceholder')} rows={3} maxLength={20_000}
                     className="input resize-none text-sm" />
                 </label>
 
@@ -330,7 +346,7 @@ export const SupportBot: React.FC = () => {
                 <label className="block">
                   <span className={LABEL}>{t('support.emailToTrack')}</span>
                   <input type="email" value={reporterEmail} onChange={e => setReporterEmail(e.target.value)}
-                    placeholder={t('support.emailPlaceholder', { defaultValue: 'you@company.com' })}
+                    placeholder={t('support.emailPlaceholder', { defaultValue: 'you@company.com' })} maxLength={320}
                     className="input text-sm" />
                   <span className="text-meta mt-1 block">{t('support.emailHint')}</span>
                 </label>

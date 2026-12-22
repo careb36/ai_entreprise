@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, isClientError, type NotificationState } from '../services/api'
+import { api, pollEvery, type NotificationState } from '../services/api'
 
 const root = ['notifications'] as const
 const countKey = [...root, 'count'] as const
@@ -11,7 +11,7 @@ export function useNotificationCount(enabled: boolean) {
     queryKey: countKey,
     queryFn: () => api.getNotificationCount(),
     enabled,
-    refetchInterval: query => isClientError(query.state.error) ? false : 30_000,
+    refetchInterval: query => pollEvery(query.state.error, 30_000),
     retry: false,
   })
 }

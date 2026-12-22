@@ -96,10 +96,16 @@ and `docs/archive/design/SSO.md`.
   La Fabrique's membership. Allowed domains are verified by DNS TXT.
   A connection's directory credential (Graph or Google, issue #716) can
   only read groups; it is encrypted and refused without `FERNET_SECRET_KEY`.
+- **Request budget:** every caller (person, API token, else address) has one
+  budget over the whole API, `RATE_LIMIT_DEFAULT`; sign-in, registration,
+  SSO, SCIM, the chat endpoints and the support routes add their own
+  (`backend/app/rate_limit.py`, issue #954; OWASP API4:2023).
 
 **Known gaps.** No DNSSEC validation. A Bearer access token from
 `"token_delivery": "bearer"` cannot be revoked by logout (it lives 15
-minutes), nor by a password change. Login limits are per process.
+minutes), nor by a password change. Every rate limit is counted per process
+unless `RATE_LIMIT_STORAGE_URI` names a shared store; the per-account backoff
+always is.
 A password account's email is not verified (no confirmation mail is sent), so
 name an address in `SUPPORT_ADMIN_EMAILS` or `SSO_BREAK_GLASS_EMAILS` only
 once its account exists. A password change does not revoke API tokens: they
@@ -139,7 +145,7 @@ a security decision.
 - registration, login, refresh, logout and the CSRF echo
 - the SSO start and exchange
 - `/v1/capabilities`, `/v1/models` and the model catalogue, `/v1/standards`
-- support bug reporting and chat
+- support bug reporting, limited per caller and bounded in size
 - the retired `/v1/approve_task` (answers 410)
 - refused without their signature, ticket or state: the GitHub webhook, the
   Slack and Teams endpoints, the SSO callback and the Glassroom stream

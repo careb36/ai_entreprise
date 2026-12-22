@@ -18,6 +18,11 @@ export function unansweredText(cause: 'timeout' | 'network', write: boolean): st
   return write ? i18n.t('apiErrors.networkWrite') : i18n.t('apiErrors.network')
 }
 
+/** A request refused, or not sent, because the caller has asked too often. */
+export function limitedText(seconds: number): string {
+  return i18n.t('apiErrors.limited', { count: seconds })
+}
+
 export function sessionUncheckedText(): string {
   return i18n.t('apiErrors.sessionUnchecked')
 }

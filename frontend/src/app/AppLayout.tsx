@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { setOnUnauthorized } from '../services/api'
+import { setOnRateLimited, setOnUnauthorized } from '../services/api'
 import { useAuthStore } from '../store/useAuthStore'
+import { useToastStore } from '../store/toastStore'
 import { STORAGE_KEY_SIDEBAR } from '../lib/constants'
 import { Sidebar } from '../components/shell/Sidebar'
 import { PublicTopbar, Topbar } from '../components/shell/Topbar'
@@ -50,6 +51,14 @@ export function AppLayout() {
     })
     return () => setOnUnauthorized(null)
   }, [navigate])
+
+  // The caller's request budget is spent: said once, for as long as it lasts.
+  useEffect(() => {
+    setOnRateLimited(count => useToastStore.getState().push({
+      variant: 'warning', message: t('errors.rateLimited', { count }), duration: count * 1000,
+    }))
+    return () => setOnRateLimited(null)
+  }, [t])
 
   // Desktop app: the native "Factory" menu asks the renderer to navigate.
   useEffect(() => {

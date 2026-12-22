@@ -130,12 +130,19 @@ Each company's connection is stored by its Owner, not in the environment. Design
 
 ### Rate limits
 
-slowapi limits, per client address unless noted, stored in `RATE_LIMIT_STORAGE_URI`.
+Every request spends its caller's budget, `RATE_LIMIT_DEFAULT`, whatever the
+route (`backend/app/rate_limit.py`, issue #954); some routes add a limit of
+their own (slowapi), per client address unless noted. The caller is the
+signed-in person, else an API token the platform has accepted, else the client
+address, so people behind one proxy each have a budget. The `/health` routes and
+`/metrics` are never counted. Several rates are joined by a comma.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `RATE_LIMIT_DEFAULT` | `100/minute` | Every route without a limit of its own. |
-| `RATE_LIMIT_STORAGE_URI` | `memory://` | Where counters are kept. |
+| `RATE_LIMIT_DEFAULT` | `1200/minute` | One budget per caller over the whole API. Empty: none. A malformed value stops startup. A page of the frontend sends 4 to 12 requests when it opens and at most about 90 a minute while it stays open. |
+| `RATE_LIMIT_STORAGE_URI` | `memory://` | Where every counter is kept. In memory each process counts alone and starts again at zero: with N replicas a caller may reach N times each limit. A shared store (`redis://host:6379`) gives one count, but its client is not in the image: add `redis` to it first, or startup stops. While the store fails, requests are not counted against `RATE_LIMIT_DEFAULT` and the log says so. |
+| `SUPPORT_CHAT_RATE_LIMIT` | `10/minute,200/day` | `POST /v1/support/chat`, per caller: it spends the deployment's model budget. |
+| `SUPPORT_REPORT_RATE_LIMIT` | `10/minute,200/day` | `POST /v1/support/report_bug`, per caller. |
 | `LOGIN_RATE_LIMIT` | `10/minute` | `POST /v1/auth/login`. |
 | `REGISTER_RATE_LIMIT` | `5/minute` | `POST /v1/auth/register`. |
 | `REFRESH_RATE_LIMIT` | `30/minute` | `POST /v1/auth/refresh`. |
@@ -143,7 +150,7 @@ slowapi limits, per client address unless noted, stored in `RATE_LIMIT_STORAGE_U
 | `SCIM_RATE_LIMIT` | `300/minute` | Every `/v1/scim/v2/…` route (an identity provider's SCIM client; issue #717). |
 | `CHAT_RATE_LIMIT` | `120/minute` | Public Slack and Teams endpoints. |
 | `GIT_CHECK_RATE_LIMIT` | `10/minute` | `POST /v1/workspace/git_check`, per account. |
-| `TRUSTED_PROXY_IPS` | `""` | Reverse proxies whose `X-Forwarded-For` is believed (addresses or CIDR). Empty trusts none, so behind a proxy every limit keys on the proxy. A malformed entry stops startup. See [`docs/OPERATIONS.md`](OPERATIONS.md), Behind a reverse proxy. |
+| `TRUSTED_PROXY_IPS` | `""` | Reverse proxies whose `X-Forwarded-For` is believed (addresses or CIDR). Empty trusts none, so behind a proxy every limit per address keys on the proxy. A malformed entry stops startup. See [`docs/OPERATIONS.md`](OPERATIONS.md), Behind a reverse proxy. |
 
 ## HTTP surface and integrations
 

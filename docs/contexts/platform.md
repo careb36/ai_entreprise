@@ -63,6 +63,10 @@ also owns the pieces outside `services/` listed under Infrastructure.
 ### Infrastructure
 
 - `backend/app/main.py`: the FastAPI app, its lifespan, middleware and routers.
+- `backend/app/rate_limit.py`: one request budget per caller over the whole
+  API (`RATE_LIMIT_DEFAULT`, issue #954), a plain ASGI middleware inside CORS
+  that passes streams on untouched. `caller_key` names the caller; a route
+  that limits itself per caller passes it to `security.limiter`.
 - `backend/app/migrations.py`, `backend/alembic/`: Alembic owns the schema.
   Startup refuses a database behind head unless `DB_AUTO_UPGRADE=true`. How
   to write a migration: `CONTRIBUTING.md` §5. `migration_lock.py` runs one

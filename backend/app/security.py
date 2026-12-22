@@ -18,11 +18,13 @@ from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-# Rate limiter configuration
+# The limits a route sets for itself (``@limiter.limit``), and the storage they
+# share with the budget over the whole API (``rate_limit.RateLimitMiddleware``).
 limiter = Limiter(
     key_func=get_remote_address,
-    default_limits=[settings.RATE_LIMIT_DEFAULT],
     storage_uri=settings.RATE_LIMIT_STORAGE_URI,
+    # Every backend's failure as limits.errors.StorageError.
+    storage_options={"wrap_exceptions": True},
 )
 
 
@@ -187,14 +189,17 @@ class TrustedProxyMiddleware:
 
 
 def _rate_limited(request: Request, exc: RateLimitExceeded):
-    """slowapi's 429; a refused password sign-in is also counted in
+    """The 429 of a route's own limit, with ``Retry-After``; a refused password
+    sign-in is also counted in
     ``fabrique_login_failures_total{reason="rate_limited"}`` (issue #836)."""
+    from rate_limit import refusal
     from services.platform import login_signals
-    from slowapi import _rate_limit_exceeded_handler
 
     if request.url.path == login_signals.LOGIN_PATH:
         login_signals.record_failure("rate_limited")
-    return _rate_limit_exceeded_handler(request, exc)
+    # slowapi leaves the spent limit and its identifiers on the request.
+    item, ids = request.state.view_rate_limit
+    return refusal(limiter, item, ids, "route")
 
 
 def setup_security(app):
@@ -233,10 +238,4 @@ def cors_allows_credentials(origins: list[str]) -> bool:
             "browser on another origin cannot sign in. List the frontend's origins."
         )
         return False
-    return True
-
-
-def check_rate_limit(request: Request):
-    """Check if request is within rate limit. Returns True if allowed."""
-    # This is a placeholder for custom rate limit logic if needed
     return True

@@ -26,7 +26,7 @@ describe('sprint board errors', () => {
     vi.useRealTimers()
   })
 
-  it.each([400, 401, 403, 404, 422, 429])('does not retry or poll HTTP %s', async status => {
+  it.each([400, 401, 403, 404, 422])('does not retry or poll HTTP %s', async status => {
     vi.useFakeTimers()
     const fetchBoard = vi.spyOn(api, 'getSprintBoard').mockRejectedValue(new ApiError(status, 'failed'))
     const { result } = renderHook(() => useSprintBoard(999), { wrapper })
@@ -34,6 +34,17 @@ describe('sprint board errors', () => {
     expect(result.current.isError).toBe(true)
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
     expect(fetchBoard).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks again after a 429 only once its wait is over', async () => {
+    vi.useFakeTimers()
+    const limited = Object.assign(new ApiError(429, 'wait'), { retryAfter: 40 })
+    const fetchBoard = vi.spyOn(api, 'getSprintBoard').mockRejectedValue(limited)
+    renderHook(() => useSprintBoard(999), { wrapper })
+    await act(async () => { await vi.advanceTimersByTimeAsync(39_000) })
+    expect(fetchBoard).toHaveBeenCalledTimes(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000) })
+    expect(fetchBoard).toHaveBeenCalledTimes(2)
   })
 
   it.each([403, 404])('clears a persisted inaccessible selection on HTTP %s only once across multiple observers', async status => {
