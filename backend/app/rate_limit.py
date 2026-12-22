@@ -25,6 +25,7 @@ access token's signature is checked here, an API token is known after
 
 import hashlib
 import math
+import threading
 import time
 from collections import OrderedDict
 from functools import lru_cache
@@ -47,6 +48,7 @@ API_SCOPE = "api"
 KNOWN_TOKENS_MAX = 10_000
 
 _known_tokens: OrderedDict[str, None] = OrderedDict()
+_known_tokens_lock = threading.Lock()
 _storage_warned_at = -math.inf
 
 
@@ -80,10 +82,11 @@ def remember_api_token(raw: str) -> None:
     """*raw* was just accepted as an API token: from now on this process
     counts its requests on the token, not on the address."""
     digest = _digest(raw)
-    _known_tokens[digest] = None
-    _known_tokens.move_to_end(digest)
-    while len(_known_tokens) > KNOWN_TOKENS_MAX:
-        _known_tokens.popitem(last=False)
+    with _known_tokens_lock:  # requests are authenticated on several threads
+        _known_tokens[digest] = None
+        _known_tokens.move_to_end(digest)
+        while len(_known_tokens) > KNOWN_TOKENS_MAX:
+            _known_tokens.popitem(last=False)
 
 
 def _person(raw: str) -> str | None:

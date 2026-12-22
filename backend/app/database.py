@@ -11,9 +11,12 @@ Connection parameters are read from environment variables with safe defaults
 for local development.
 """
 
-from collections.abc import Generator
+from collections.abc import AsyncIterator
+from typing import Any
 
+import anyio
 import neo4j
+import request_database
 from config import settings
 from logging_config import logger
 from sqlmodel import Session, create_engine
@@ -36,11 +39,18 @@ CONNECT_TIMEOUT_SECONDS = 10
 DEAD_PEER_SECONDS = 60
 
 
-# Connection pool sized for moderate multi-tenant load:
-# - pool_size=5  : permanent connections kept alive.
-# - max_overflow=10: temporary connections allowed beyond the pool.
+# The connection pool, with what a request may take of it (``request_database``):
+# - POOL_SIZE: permanent connections kept alive.
+# - POOL_OVERFLOW: temporary ones beyond it. Together, a connection for each
+#   request that may hold a session, and ten for second connections and workers.
+# - POOL_WAIT_SECONDS: how long a checkout waits, in a thread, for a free one.
 # - pool_pre_ping=True: validates connections before use to catch stale sockets.
-def _connect_args(url: str) -> dict[str, str | int]:
+POOL_SIZE = 5
+POOL_OVERFLOW = request_database.SLOTS + 10 - POOL_SIZE
+POOL_WAIT_SECONDS = 10
+
+
+def connect_args(url: str) -> dict[str, Any]:
     """Pin a Postgres session to UTC and bound the wait for a vanished server.
 
     The models write aware UTC datetimes into ``timestamp`` columns and the
@@ -53,7 +63,8 @@ def _connect_args(url: str) -> dict[str, str | int]:
     libpq waits for ever by default (``connect_timeout``, the TCP timeouts):
     a server whose host is gone is given up after ``CONNECT_TIMEOUT_SECONDS``
     or about ``DEAD_PEER_SECONDS``. A server that is up and slow is not cut:
-    the caller that must not wait sets its own ``statement_timeout``.
+    the caller that must not wait sets its own ``statement_timeout``, and a
+    request's calls are bounded by ``request_database``.
     """
     if not url.startswith("postgresql"):
         return {}
@@ -64,6 +75,8 @@ def _connect_args(url: str) -> dict[str, str | int]:
         "keepalives_idle": DEAD_PEER_SECONDS // 2,
         "keepalives_interval": DEAD_PEER_SECONDS // 6,
         "keepalives_count": 3,
+        "connection_factory": request_database.BoundedConnection,
+        "cursor_factory": request_database.BoundedCursor,
     }
 
 
@@ -71,10 +84,12 @@ _DATABASE_URL = _build_database_url()
 engine = create_engine(
     _DATABASE_URL,
     pool_pre_ping=True,
-    pool_size=5,
-    max_overflow=10,
-    connect_args=_connect_args(_DATABASE_URL),
+    pool_size=POOL_SIZE,
+    max_overflow=POOL_OVERFLOW,
+    pool_timeout=POOL_WAIT_SECONDS,
+    connect_args=connect_args(_DATABASE_URL),
 )
+request_database.bound_statements(engine)
 
 
 def prepare_database() -> bool:
@@ -116,15 +131,26 @@ def _check_vector_memory() -> bool:
     return bool(has_vector_memory)
 
 
-def get_session() -> Generator[Session, None, None]:
+async def get_session() -> AsyncIterator[Session]:
     """
     FastAPI dependency that yields a SQLModel Session.
 
-    The session is automatically closed when the request completes,
-    even if an exception is raised (context-manager behaviour of ``Session``).
+    It waits for one of the process's database slots on the event loop
+    (``request_database.slot``) and opens nothing there: the session connects at
+    its first query, on the handler's thread. The session is closed when the
+    request completes, even if an exception is raised. Closing rolls back what
+    is open, which is a call to Postgres, so it runs on a thread, one of its
+    own: it never waits for the requests that hold the pool's.
     """
-    with Session(engine) as session:
-        yield session
+    async with request_database.slot():
+        session = Session(engine)
+        try:
+            yield session
+        finally:
+            with anyio.CancelScope(shield=True):
+                await anyio.to_thread.run_sync(
+                    session.close, limiter=anyio.CapacityLimiter(1)
+                )
 
 
 # ---------------------------------------------------------------------------
