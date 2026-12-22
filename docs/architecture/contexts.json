@@ -108,6 +108,7 @@
         "delivery_gate",
         "doc_build",
         "doc_snippets",
+        "evidence_origin",
         "fitness",
         "manifests",
         "out_of_scope",

@@ -9,7 +9,7 @@ from services.contracts.tool_calls import summarize as summarize_tool_calls
 from services.contracts.verdicts import (
     VERDICT_REFUTED,
     VERDICT_UNVERIFIABLE,
-    VERDICT_VERIFIED,
+    VERDICT_VERIFIED,  # noqa: F401 - re-exported
 )
 from services.evidence import (
     app_check,
@@ -19,8 +19,10 @@ from services.evidence import (
     company_standards_verdict,
     context_read,
     criteria_tests,
+    diff_paths,
     doc_build,
     doc_links,
+    evidence_origin,
     file_loss,
     grounding,
     metric_matches,
@@ -35,10 +37,12 @@ from services.evidence import (
     test_collection,
     test_counts,
     unwritten_code,
+    verdict_basis,
     wstg_tests,
 )
 from services.evidence.claimed_paths import claim_strings, extract_claimed_paths
 from services.evidence.console_run import check_console_run
+from services.evidence.verdict_basis import aggregate_verdict  # noqa: F401 - re-exported
 from services.platform import protected_paths_setting
 from services.platform.agent_service import AgentService
 from services.platform.orchestration_metrics import ACTION_AGENT_RUN_VERIFIED
@@ -341,17 +345,21 @@ def declared_paths(run: AgentRun, evidence: dict | None) -> list[str]:
 
 
 def check_risk_tier(
-    run: AgentRun, evidence: dict | None, protected: tuple[str, ...] | None = None
+    run: AgentRun,
+    evidence: dict | None,
+    protected: tuple[str, ...] | None = None,
+    diffed: list[str] | None = None,
 ) -> dict:
     """
     How much the delivery needs a person (``services/risk.py``).
 
     A classification, not a verdict: its outcome is always ``pass`` and the
     tier travels in ``tier`` and ``reasons``. The paths are the ones the
-    daemon reports written plus the ones the producer declared, which can
-    only raise the tier. *protected* is the protected list in force when the
-    company hosts the factory: a match is ``high``, area ``grader``, and the
-    files the daemon saw a console producer change are classified too.
+    daemon reports written plus the ones the producer declared or its diff
+    names (*diffed*, ``diff_paths``), which can only raise the tier.
+    *protected* is the protected list in force when the company hosts the
+    factory: a match is ``high``, area ``grader``, and the files the daemon
+    saw a console producer change are classified too.
     """
     claims = run.claims or {}
     writes = (evidence or {}).get("workspace_writes") or []
@@ -365,7 +373,7 @@ def check_risk_tier(
         written += protected_check.observed_paths(evidence) or []
         declared = declared_paths(run, evidence)
     result = risk.classify(
-        [*written, *declared, *extract_claimed_paths(claims)],
+        [*written, *declared, *(diffed or []), *extract_claimed_paths(claims)],
         claims.get("risk"),
         protected=protected,
     )
@@ -403,34 +411,18 @@ def check_tools_used(evidence: dict) -> dict:
     }
 
 
-def aggregate_verdict(checks: list[dict]) -> str:
-    outcomes = {check["outcome"] for check in checks}
-    if VERDICT_REFUTED in outcomes:
-        return VERDICT_REFUTED
-    if VERDICT_UNVERIFIABLE in outcomes:
-        return VERDICT_UNVERIFIABLE
-    return VERDICT_VERIFIED
-
-
 def _declared_files(artifact: str | None) -> list[dict]:
     return parse_file_manifest(artifact or "")
 
 
-def _changed_paths(
-    run: AgentRun, evidence: dict | None, delivered: list[dict]
-) -> list[str]:
-    """Every path the delivery changes: declared, delivered or reported written."""
-    paths = [p for p in (run.claims or {}).get("files") or [] if isinstance(p, str)]
-    paths += [f.get("path") for f in delivered if isinstance(f, dict)]
-    writes = (evidence or {}).get("workspace_writes")
-    if isinstance(writes, list):
-        paths += [w.get("path") for w in writes if isinstance(w, dict)]
-    return [p for p in paths if isinstance(p, str) and p]
-
-
 def verify_agent_run(
-    session: Session, run: AgentRun, evidence: dict | None
+    session: Session,
+    run: AgentRun,
+    evidence: dict | None,
+    origin: dict = evidence_origin.PLATFORM,
 ) -> Verification:
+    """Check *run* against *evidence* and record the verdict. *origin* says who
+    observed the evidence: only the platform's can make a run ``verified``."""
     checks = [
         check_artifact_nonempty(run),
         check_claimed_files_present(run, evidence),
@@ -443,6 +435,7 @@ def verify_agent_run(
     # per-file results must not get a verified run out of the omission.
     claimed_files = (run.claims or {}).get("files") or []
     delivered = _declared_files(run.artifact_text) + context_read.edited_texts(evidence)
+    diffed = diff_paths.from_artifact(run, evidence, origin)
     if claimed_files or (evidence and "workspace_writes" in evidence):
         checks.append(check_files_written(run, evidence))
     if evidence and "test_run" in evidence:
@@ -537,7 +530,7 @@ def verify_agent_run(
         try:
             protected = protected_check.patterns_in_force()
             guard = protected_check.check(
-                evidence, declared_paths(run, evidence), protected
+                evidence, declared_paths(run, evidence) + diffed, protected
             )
         except protected_check.ProtectedListUnavailable as exc:
             guard = protected_check.unavailable(str(exc))
@@ -546,7 +539,7 @@ def verify_agent_run(
     # daemon's diffs (``tests_removed``, ``file_shrink``): a person decides.
     loss_checks, loss_holds = file_loss.checks_and_holds(session, run, evidence)
     checks.extend(loss_checks)
-    tier_check = check_risk_tier(run, evidence, protected)
+    tier_check = check_risk_tier(run, evidence, protected, diffed)
     if guard is not None and guard["outcome"] == VERDICT_UNVERIFIABLE:
         tier_check = risk.held_for_a_person(tier_check, protected_check.UNAVAILABLE)
     for reason, area in loss_holds + standard_holds:
@@ -560,17 +553,19 @@ def verify_agent_run(
     checks.append(tier_check)
     # What the delivery had to show, whatever ran (``required_checks``): a
     # required check that did not run is unverifiable, never a silent pass.
-    changed = _changed_paths(run, evidence, delivered)
+    changed = diff_paths.changed_paths(run, evidence, delivered, diffed)
     checks.extend(required_checks.missing(changed, evidence, checks))
-    verdict = aggregate_verdict(checks)
-    recorded = dict(evidence) if evidence else {}
-    recorded["verdict_policy"] = required_checks.policy(changed, evidence)
+    # What each check rests on, and the verdict: verified needs an observation.
+    verdict = verdict_basis.settle(checks, evidence, origin)
     verification = Verification(
         company_id=run.company_id,
         agent_run_id=run.id,
         verdict=verdict,
         checks=checks,
-        evidence=recorded,
+        evidence=evidence_origin.stored(
+            evidence, origin, required_checks.policy(changed, evidence)
+        ),
+        evidence_origin=dict(origin),
     )
     session.add(verification)
     session.flush()
@@ -585,6 +580,7 @@ def verify_agent_run(
             "company_id": str(run.company_id),
             "agent_run_id": run.id,
             "version": run.version,
+            "evidence_origin": dict(origin),
         },
         result={"verdict": verdict, "checks": checks},
         decision_signature=None,

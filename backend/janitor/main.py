@@ -2,7 +2,7 @@
 Fabrique AI Janitor — daily database maintenance service.
 
 Runs as a standalone long-lived container (or bare process).  Executes two
-maintenance tasks every 24 hours:
+maintenance tasks every 24 hours (a failed cycle runs again in five minutes):
 
 1. **Retention** (``retention.py``, issue #328) — delivered outbox events
    older than ``RETENTION_OUTBOX_DAYS`` (7), and, when their settings are
@@ -33,10 +33,11 @@ import time
 
 import psycopg2
 
-try:  # the container copies retention.py beside this file
+try:  # the container copies both beside this file
+    import heartbeat
     import retention
 except ImportError:  # run from backend/ as a package
-    from janitor import retention
+    from janitor import heartbeat, retention
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -89,9 +90,11 @@ def get_db_connection():
     )
 
 
-def run_janitor_tasks():
+def run_janitor_tasks() -> bool:
     """
     Execute all daily maintenance tasks in a single database session.
+
+    Returns whether every task finished; a failure is logged, not raised.
 
     Retention runs in transactions (each batch of deletions commits whole or
     rolls back); only ``REINDEX CONCURRENTLY`` runs in autocommit, which it
@@ -135,9 +138,11 @@ def run_janitor_tasks():
         )
         cursor.execute("REINDEX INDEX CONCURRENTLY vector_memory_idx")
         logger.info("Janitor: Vector index rebuilt successfully.")
+        return True
 
-    except Exception as e:  # noqa: BLE001 - The janitor retries tomorrow.
+    except Exception as e:  # noqa: BLE001 - The janitor tries again in a few minutes.
         logger.error(f"Janitor failed: {e}")
+        return False
     finally:
         if cursor:
             cursor.close()
@@ -151,5 +156,7 @@ if __name__ == "__main__":
     check_configuration()
     logger.info("Fabrique AI Janitor Service Online.")
     while True:
-        run_janitor_tasks()
-        time.sleep(int(os.getenv("JANITOR_INTERVAL_SECONDS", "86400")))
+        heartbeat.started()
+        ok = run_janitor_tasks()
+        heartbeat.finished(ok)
+        time.sleep(heartbeat.pause_seconds(ok))

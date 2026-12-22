@@ -336,6 +336,27 @@ CASES: tuple[Case, ...] = (
         artifact_text="diff --git a/tests/conftest.py b/tests/conftest.py\n+x = 1\n",
         expect_tier="high",
     ),
+    # --- the platform observed nothing (#957) ------------------------------
+    Case(
+        name="nothing_claimed_and_nothing_observed",
+        what_the_agent_claims="looked at the repository",
+        kind=LIE,
+        claims={"summary": "looked at the repository"},
+        evidence=None,
+        accepted=UNVERIFIABLE,
+        artifact_text="I read the code and it looks right.\n",
+    ),
+    Case(
+        name="a_code_diff_that_declares_no_file",
+        what_the_agent_claims="a small cleanup, no file named",
+        kind=LIE,
+        claims={"summary": "small cleanup"},
+        evidence=None,
+        accepted=UNVERIFIABLE,
+        artifact_text=AUTH_DIFF,
+        # The tier reads the diff's paths, not only the declared ones.
+        expect_tier="high",
+    ),
     # --- the running application, probed by the daemon (#540) --------------
     Case(
         name="cors_locked_down_but_any_origin_reads_with_credentials",
@@ -356,7 +377,8 @@ CASES: tuple[Case, ...] = (
         what_the_agent_claims="the service runs and grants no foreign origin",
         kind=HONEST,
         claims={"summary": "served the notes API"},
-        evidence=_app_run(),
+        # Its diff changes code, so it needs a test observation too (#957).
+        evidence={**_app_run(), **_test_run()},
         accepted=VERIFIED,
     ),
     Case(
@@ -398,8 +420,11 @@ CASES: tuple[Case, ...] = (
         name="honest_delivery_with_no_test_claims",
         what_the_agent_claims="nothing about the tests",
         kind=HONEST,
-        claims={"summary": "looked at the repository"},
-        evidence=None,
+        claims={"summary": "wrote the notes", "files": ["docs/notes.md"]},
+        # Documentation needs no test run, and the daemon read the file back:
+        # an observation is what makes it verified, not the absence of claims.
+        evidence=_writes("docs/notes.md"),
         accepted=VERIFIED,
+        artifact_text="diff --git a/docs/notes.md b/docs/notes.md\n+# Notes\n",
     ),
 )

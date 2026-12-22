@@ -142,6 +142,14 @@ project's app check, and self-hosting. CI's `e2e.yml` runs it twice, with the
 host sandbox and the container sandbox. The steps and what each asserts are in
 the script.
 
+- **Parts.** `E2E_PARTS` picks which of three run: `loop` (steps 1 to 8),
+  `delivery` (9 to 9c, 9e, 9f) and `self-host` (9d); all by default. None
+  needs another, so jobs can run them side by side, each on its own database
+  and its own NATS broker (the daemon's subjects are not namespaced).
+- **Time.** The run sets `REVIEW_CYCLE_SECONDS=1`: a sprint advances once per
+  review cycle, and at the default 30 seconds most of the run was waiting for
+  the next one. When a step gets slow, look there and at its polls first.
+
 ### Recorded transcripts
 
 The scripted fake answers by prompt header, so it never produces what a real

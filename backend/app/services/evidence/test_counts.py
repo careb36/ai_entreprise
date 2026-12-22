@@ -340,6 +340,13 @@ def none_passed(run: dict[str, Any] | None) -> bool:
     return counts is not None and counts.get(_PASSED) == 0
 
 
+def shows_tests(run: dict[str, Any] | None) -> bool:
+    """Whether a run is an observation of tests: at least one passed, or it
+    ended otherwise than with an exit 0, which some test or error decided."""
+    counts, code = of(run), (run or {}).get("exit_code")
+    return bool(code) or bool(counts and counts.get(_PASSED))
+
+
 def record(evidence: dict[str, Any], output: str) -> None:
     """Keep the counts of the whole *output* on ``test_run``. The platform's
     own ``ci`` conclusion for a run that passed no test becomes ``neutral``:
@@ -433,4 +440,5 @@ __all__ = [
     "of",
     "read",
     "record",
+    "shows_tests",
 ]

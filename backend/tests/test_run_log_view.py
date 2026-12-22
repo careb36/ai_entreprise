@@ -75,7 +75,11 @@ def _run_with_log(session, client, monkeypatch, tmp_path, name):
     lost = {"observed": False, "reason": "full logs are turned off"}
     evidence = {"test_run": {"full_log": full}, "app_run": {"full_log": lost}}
     row = Verification(
-        company_id=company_id, agent_run_id=run["id"], verdict="x", evidence=evidence
+        company_id=company_id,
+        agent_run_id=run["id"],
+        verdict="x",
+        evidence=evidence,
+        evidence_origin={"kind": "platform"},
     )
     session.add(row)
     session.commit()

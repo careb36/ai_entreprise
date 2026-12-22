@@ -14,4 +14,4 @@ Fourteen contexts form a directed acyclic graph recorded in docs/architecture/co
 
 ## Consequences
 
-Twenty edges break the rule today and are allowlisted: evidence to workspace (5), evidence to loop (3), producers to loop (3), evidence to tools (3), workspace to evidence (2), workspace to tasks, loop to release, evidence to producers and tools to loop (1 each). Removing them breaks the 26-module cycle into the four intra-context ones. A new feature has to say which context it lives in before it is written.
+Twenty edges broke the rule when it was adopted and were allowlisted, until the migration (ADR-5) removed the last one: evidence to workspace (5), evidence to loop (3), producers to loop (3), evidence to tools (3), workspace to evidence (2), workspace to tasks, loop to release, evidence to producers and tools to loop (1 each). Removing them broke the 26-module cycle into the four intra-context ones. A new feature has to say which context it lives in before it is written.

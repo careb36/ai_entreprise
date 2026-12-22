@@ -37,7 +37,7 @@ import { usageEndpoints } from './api/usage'
 import { wikiEndpoints } from './api/wiki'
 import { workspaceEndpoints } from './api/workspace'
 
-export { API_BASE, ApiError, errorDetail, fetchApi, fetchText, isClientError, setCsrfToken, setOnUnauthorized, setSessionHooks } from './api/client'
+export { API_BASE, ApiError, errorDetail, fetchApi, fetchText, isClientError, isUnanswered, setCsrfToken, setOnUnauthorized, setSessionHooks } from './api/client'
 export type { SessionHooks } from './api/client'
 export * from './api/agents'
 export * from './api/agentRevisions'
