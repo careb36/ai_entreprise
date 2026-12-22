@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { LucideIcon } from 'lucide-react'
 import {
-  Activity, Box, Boxes, Clock, Cpu, FolderCog, Gauge, GitBranch, GitPullRequest, Globe, KeySquare, Megaphone,
+  Activity, Box, Boxes, Clock, Cpu, Folder, FolderCog, Gauge, GitBranch, GitPullRequest, Globe, KeySquare, Megaphone,
   MessageSquare, Plug, Route, Server, Settings2, ShieldAlert, ShieldCheck, Sparkles, SquareTerminal, SunMoon,
   TriangleAlert, Waypoints,
 } from 'lucide-react'
@@ -60,6 +60,7 @@ export function useSettingsSections(): SettingsGroup[] {
   return [
     { id: 'company', label: t('settings.group.company'), items: [
       section('general', t('settings.sections.general.label'), Settings2),
+      section('folder', t('settings.sections.folder.label'), Folder),
       section('project', nav('project', 'Project settings'), FolderCog),
     ] },
     { id: 'agents', label: t('settings.group.agents'), items: [

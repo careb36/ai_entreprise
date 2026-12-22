@@ -89,7 +89,7 @@ describe('company creation profile refresh', () => {
         const i18n = await renderSpanishWizard('en')
         fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
         fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'Factory' } })
-        for (let step = 1; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+        for (let step = 1; step < 3; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
         expect(screen.getByDisplayValue('Product Management & Backlog')).toBeInTheDocument()
         expect(screen.getByDisplayValue('Automated Testing')).toBeInTheDocument()
 
@@ -138,7 +138,7 @@ describe('company creation profile refresh', () => {
         fireEvent.change(screen.getByLabelText('Project folder'), { target: { value: '/projects/demo' } })
         fireEvent.click(screen.getByRole('button', { name: 'Scan' }))
         await screen.findByText(/Stack detected/)
-        for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+        for (let step = 0; step < 3; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
         await act(async () => { await i18n.changeLanguage('es') })
         expect(screen.getByDisplayValue('Product Management & Backlog')).toBeInTheDocument()
         expect(screen.getByDisplayValue('Automated Testing')).toBeInTheDocument()
@@ -152,10 +152,10 @@ describe('company creation profile refresh', () => {
         ])
       })
 
-      it('localizes all six steps, validation, generated team defaults, options, and review', async () => {
+      it('localizes all five steps, validation, generated team defaults, options, and review', async () => {
         await renderSpanishWizard()
         expect(screen.getByRole('heading', { name: 'Nueva Fábrica' })).toBeInTheDocument()
-        for (const step of ['Proyecto', 'Empresa', 'Autonomía', 'Permisos', 'Equipo', 'Revisión']) {
+        for (const step of ['Proyecto', 'Empresa', 'Autonomía', 'Equipo', 'Revisión']) {
           expect(screen.getByText(step)).toBeInTheDocument()
         }
         expect(screen.getByLabelText('Carpeta del proyecto')).toHaveAttribute('placeholder', '~/code/mi-app')
@@ -167,18 +167,12 @@ describe('company creation profile refresh', () => {
         expect(screen.getByText('El nombre debe tener al menos 2 caracteres.')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Siguiente →' })).toBeDisabled()
         fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'Mi Fábrica' } })
-        expect(screen.getByPlaceholderText('Una breve descripción de lo que construye esta fábrica…')).toBeInTheDocument()
         expect(screen.getByRole('option', { name: 'Mediano — hasta 8 tareas, una funcionalidad completa' })).toHaveValue('M')
-        expect(screen.getByRole('option', { name: 'Nueva York' })).toHaveValue('America/New_York')
         nextSpanishStep()
         expect(screen.getByText('Nivel 2 — Gestor de excepciones')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: /Nivel 1 — Copiloto/ }))
-        expect(screen.getByText('Supervisión humana completa')).toBeInTheDocument()
-        nextSpanishStep()
-        expect(screen.getByText('Git / Control de versiones')).toBeInTheDocument()
-        expect(screen.getAllByRole('option', { name: 'Solo lectura' })[0]).toHaveValue('read_only')
-        expect(screen.getByText('Requerir aprobación humana antes de cualquier despliegue')).toBeInTheDocument()
-        expect(screen.getByText(/En el nivel de autonomía 1/)).toBeInTheDocument()
+        expect(screen.getByText('Una persona acepta cada tarea')).toBeInTheDocument()
+        expect(screen.getByText(/las de alto riesgo esperan a una persona en todos los niveles/)).toBeInTheDocument()
         nextSpanishStep()
         expect(screen.getByRole('heading', { name: 'Crea tu equipo de IA' })).toBeInTheDocument()
         expect(screen.getByDisplayValue('Gestión de producto y trabajo pendiente')).toBeInTheDocument()
@@ -198,6 +192,8 @@ describe('company creation profile refresh', () => {
         expect(screen.getByText('5.5 M de tokens/mes')).toBeInTheDocument()
         expect(screen.getAllByRole('button', { name: 'Editar' })).toHaveLength(4)
         expect(screen.getByRole('button', { name: 'Inicializar Fábrica' })).toBeInTheDocument()
+        // No folder was given: the review says what that means.
+        expect(screen.getByText(/Sin carpeta de proyecto.*no arrancan/)).toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/companyNew\./)
       })
 
@@ -246,7 +242,7 @@ describe('company creation profile refresh', () => {
         expect(screen.getByText('1 archivo analizado')).toBeInTheDocument()
         expect(screen.getByText('Complejidad alta')).toBeInTheDocument()
         expect(screen.getByText(teamSource === 'ai' ? /Equipo sugerido por IA/ : 'Sugerencia basada en reglas')).toBeInTheDocument()
-        for (let step = 0; step < 4; step++) nextSpanishStep()
+        for (let step = 0; step < 3; step++) nextSpanishStep()
         expect(screen.getByText('Equipo sugerido según las tecnologías detectadas. Personalízalo según tus necesidades.')).toBeInTheDocument()
         expect(screen.getByRole('option', { name: 'legacy-model-id (sin resolver)' })).toHaveValue('legacy-model-id')
         fireEvent.click(screen.getByRole('button', { name: /Instrucciones del sistema/ }))
@@ -260,7 +256,7 @@ describe('company creation profile refresh', () => {
         await renderSpanishWizard()
         nextSpanishStep()
         fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'Mi Fábrica' } })
-        for (let step = 1; step < 4; step++) nextSpanishStep()
+        for (let step = 1; step < 3; step++) nextSpanishStep()
         expect(screen.getAllByRole('group', { name: '🔵 Estratégico' })).toHaveLength(4)
         expect(screen.getAllByRole('option', { name: 'model-id (gemini)' })[0]).toHaveValue('model-id')
         fireEvent.change(screen.getAllByRole('combobox')[2], { target: { value: 'model-id' } })
@@ -277,13 +273,16 @@ describe('company creation profile refresh', () => {
         await renderSpanishWizard()
         nextSpanishStep()
         fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'Mi Fábrica' } })
-        for (let step = 1; step < 5; step++) nextSpanishStep()
+        for (let step = 1; step < 4; step++) nextSpanishStep()
         fireEvent.click(screen.getByRole('button', { name: 'Inicializar Fábrica' }))
         await waitFor(() => expect(alert).toHaveBeenCalledWith(`Error al inicializar la fábrica: ${expected}`))
+        // Nothing the backend does not enforce is asked for or sent (issue #966).
+        for (const field of ['permissions', 'governance', 'description', 'timezone']) {
+          expect(init.mock.calls[0][0]).not.toHaveProperty(field)
+        }
         if (message) expect(await screen.findByText(`Error al inicializar la fábrica: ${message}`)).toBeInTheDocument()
         expect(init.mock.calls[0][0]).toEqual(expect.objectContaining({
-          company_name: 'Mi Fábrica', default_scope_size: 'M', timezone: 'UTC',
-          permissions: expect.objectContaining({ git_access: 'read_only', cloud_access: 'none' }),
+          company_name: 'Mi Fábrica', default_scope_size: 'M',
           agents: expect.arrayContaining([expect.objectContaining({ role: 'Dev', seniority: 'Mid' })]),
         }))
       })
@@ -323,7 +322,7 @@ describe('company creation profile refresh', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'New Factory' } })
-    for (let step = 1; step < 5; step++) {
+    for (let step = 1; step < 4; step++) {
       fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     }
     fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))
@@ -379,7 +378,7 @@ describe('company creation profile refresh', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'Existing Repo' } })
-    for (let step = 1; step < 5; step++) {
+    for (let step = 1; step < 4; step++) {
       fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     }
     fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))

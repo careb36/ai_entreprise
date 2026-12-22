@@ -240,6 +240,8 @@ observations, never agent claims.
 | `GET` | `/v1/workspace/inspect` | Trees, files |
 | `GET` | `/v1/workspace/browse` | Browse a path |
 | `POST` | `/v1/workspace/git_check` | The folder's remote, branches and checkout, read locally; with `contact_remote`, how far its base is behind (issue #745, `routers/company_sync.py`) |
+| `GET` | `/v1/companies/{id}/project_folder` | The recorded folder, the work that holds it and, with `check=true`, what the daemon sees there (issue #966, `routers/project_folder.py`) |
+| `PUT` | `/v1/companies/{id}/project_folder` | Change it once the daemon has seen it (Manager; audited); 409 `work_running`, or `open_work` until `leave_open_work` is sent |
 | `POST` | `/v1/companies/{id}/git/sync_base` | Fast-forward the company's local base to its remote, held to the forge policy (Manager; recorded `base_sync_observed`) |
 
 ### Inbox and messages — `routers/inbox.py`, `routers/messages.py`
@@ -266,7 +268,7 @@ observations, never agent claims.
 ```bash
 curl -X POST http://localhost:8000/v1/init_company \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"company_name": "Acme", "autonomy_level": 2}'
+  -d '{"company_name": "Acme", "autonomy_level": 2, "project_path": "/home/you/acme"}'
 ```
 
 ### 2. Start a sprint

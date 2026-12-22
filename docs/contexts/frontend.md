@@ -200,6 +200,10 @@ in `backend/tests/test_check_frontend_architecture.py`).
   with `PlannerFallback` (a plan made without the model) and `AlreadyDoneNote`
   (what the PO says is already done, labelled as its claim, beside the files
   the platform saw it read, a claimed path it did not read flagged "not read").
+- **A start that is refused:** `components/StartRefusal.tsx` reads the 409 of
+  `services/loop/preconditions.py` and links each missing thing to the page
+  that settles it (`/settings/folder`, `/settings/sandbox`); the planner, the
+  sprint's banner and its controls use it (issue #966).
 - **The live view:** `components/GlassRoom.tsx` and `components/glassroom/`,
   over SSE (`services/api/stream.ts`). From 1024px the Live tab fills `<main>`
   and stops there: the feed and the side columns scroll inside it, and
@@ -491,18 +495,19 @@ component is named.
 | `/sprints`, `/sprints/:id/:tab?` | `Sprints`, `SprintWorkspace` (its tabs; the Overview through `Dashboard`) |
 | `/sprints/:sprintId/tasks/:taskId`, `/task/:taskId` | `TaskDetails` (run secrets, event log, edit task) |
 | `/dashboard`, `/analytics`, `/workspace/…`, `/sprint-ops/:id` | redirect to the active sprint's tab |
-| `/companies/new`, `/companies/select` | `CompanyNew` (the wizard, or start from an exported file), `CompanySelect` |
+| `/companies/new`, `/companies/select` | `CompanyNew` (the wizard: project, company, autonomy, team, review; or start from an exported file), `CompanySelect` |
 | `/invitations`, `/account`, `/notifications` | `Invitations`, `Account`, `MyNotifications` |
 | `/company/members`, `/company/teams`, `/company/duties` | `CompanyMembers`, `CompanyTeams`, `CompanyDuties` |
 | `/company/sso` | `CompanySso` |
 | `/company/usage`, `/company/quotas` | `Usage`, `components/QuotaPanel` |
 | `/settings` | redirects to `/settings/general` |
 | `/settings/general`, `/settings/danger` | `settings/CompanySettingsPages` (the company's name; deleting it) |
+| `/settings/folder` | `settings/ProjectFolderSettings` (where the agents write: view, check, change; Manager) |
 | `/settings/project` | `ProjectSettings` (team selection, the stack profile, the Owner's company export) |
 | `/settings/providers`, `/settings/models`, `/settings/routing`, `/settings/producers`, `/settings/autonomy` | `settings/ModelSettingsPages` (provider connections, models per role, the routing policy with the calibration report, console producers, the Manager policy) |
 | `/settings/model-catalog`, `/settings/self-improvement` | `ModelCatalog`, `SelfImprovement` |
 | `/settings/git`, `/settings/forge`, `/settings/run-window`, `/settings/limits`, `/settings/capabilities` | `settings/DeliverySettingsPages` |
-| `/settings/sandbox`, `/settings/research` | `ExecutionSettings` (`SandboxSettings`, `ResearchSettings`) |
+| `/settings/sandbox`, `/settings/research` | `ExecutionSettings` (`SandboxSettings` with `components/AcknowledgementPanel`, where an Owner accepts, renews or withdraws a weaker guarantee; `ResearchSettings`) |
 | `/settings/security-tests` | `SecurityTests` |
 | `/settings/notifications`, `/settings/chat`, `/settings/github`, `/settings/mcp`, `/settings/api-tokens` | `Notifications` (the webhook), `ChatApprovals`, `GitHubIntegration`, `McpServers`, `ApiTokens` |
 | `/settings/appearance` | `settings/AppearanceSettings` (the person's theme: System, Light or Dark) |

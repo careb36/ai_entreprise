@@ -20,7 +20,7 @@ function submit() {
   const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
   next()
   fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'Acme' } })
-  for (let step = 1; step < 5; step++) next()
+  for (let step = 1; step < 4; step++) next()
   fireEvent.click(button())
 }
 

@@ -21,8 +21,8 @@ import {
   useDiscoverTeam,
   useInitCompany,
 } from '../hooks/useQueries'
-import { DEFAULT_PERMISSIONS, STEPS } from './companyNew/constants'
-import type { ModelInfo, Permissions } from './companyNew/types'
+import { STEPS } from './companyNew/constants'
+import type { ModelInfo } from './companyNew/types'
 import { StepIndicator } from './companyNew/StepIndicator'
 import { useProjectFolder } from './companyNew/useProjectFolder'
 import { useSlow } from './companyNew/useSlow'
@@ -30,7 +30,6 @@ import { useTeamDrafts } from './companyNew/useTeamDrafts'
 import { ProjectStep } from './companyNew/ProjectStep'
 import { CompanyStep } from './companyNew/CompanyStep'
 import { AutonomyStep } from './companyNew/AutonomyStep'
-import { PermissionsStep } from './companyNew/PermissionsStep'
 import { TeamStep } from './companyNew/TeamStep'
 import { ReviewStep } from './companyNew/ReviewStep'
 import { ImportCompany } from './companyNew/ImportCompany'
@@ -65,9 +64,7 @@ function CompanyWizard() {
 
   // Step 1 — Company
   const [companyName, setCompanyName] = useState('')
-  const [companyDesc, setCompanyDesc] = useState('')
   const [scopeSize, setScopeSize] = useState<'S' | 'M' | 'L'>('M')
-  const [timezone, setTimezone] = useState('UTC')
 
   // Step 2 — Autonomy
   const [autonomyLevel, setAutonomyLevel] = useState(2)
@@ -77,10 +74,7 @@ function CompanyWizard() {
   const [remoteChoice, setRemoteChoice] = useFolderRemoteChoice(inspected?.path ?? projectPath.trim())
   const { data: capabilities } = useCapabilities()
 
-  // Step 3 — Permissions
-  const [permissions, setPermissions] = useState<Permissions>(DEFAULT_PERMISSIONS)
-
-  // Step 4 — Team
+  // Step 3 — Team
   const { agents, setAgents, addAgent, removeAgent, updateAgent } = useTeamDrafts(t)
 
   // Available LLM models — fetched dynamically from the proxy via backend
@@ -138,23 +132,13 @@ function CompanyWizard() {
     })
   }
 
-  // ── Permission helpers ────────────────────────────────────────────────────
-
-  const updatePerm = (key: string, val: string) =>
-    setPermissions(prev => ({ ...prev, [key]: val }))
-
   const handleSubmit = async () => {
-    const { require_approval_deploy, require_approval_db_write, ...credPerms } = permissions
     const payload = {
       company_name: companyName.trim(),
-      description: companyDesc,
       default_scope_size: scopeSize,
       autonomy_level: autonomyLevel,
-      start_now: startNow && autonomyLevel > 1,
-      timezone,
+      start_now: startNow && autonomyLevel > 1 && projectPath.trim() !== '',
       agents,
-      permissions: credPerms,
-      governance: { require_approval_deploy, require_approval_db_write },
       project_path: projectPath.trim() || undefined,
       detected_stack: discoveryResult || undefined,
       ...gitChoiceFor(inspected, gitChoice),
@@ -207,7 +191,7 @@ function CompanyWizard() {
   const canProceed = () => {
     if (step === 0) return !discoverTeamMutation.isPending
     if (step === 1) return companyName.trim().length >= 2
-    if (step === 4) return agents.length >= 1
+    if (step === 3) return agents.length >= 1
     return true
   }
 
@@ -219,25 +203,18 @@ function CompanyWizard() {
         handleDiscover={handleDiscover} mutationError={mutationError} />
     ),
     () => (
-      <CompanyStep companyName={companyName} setCompanyName={setCompanyName} companyDesc={companyDesc}
-        setCompanyDesc={setCompanyDesc} scopeSize={scopeSize} setScopeSize={setScopeSize}
-        timezone={timezone} setTimezone={setTimezone} />
+      <CompanyStep companyName={companyName} setCompanyName={setCompanyName} scopeSize={scopeSize} setScopeSize={setScopeSize} />
     ),
     () => <AutonomyStep autonomyLevel={autonomyLevel} setAutonomyLevel={setAutonomyLevel} />,
-    () => (
-      <PermissionsStep autonomyLevel={autonomyLevel} permissions={permissions} updatePerm={updatePerm}
-        setPermissions={setPermissions} />
-    ),
     () => (
       <TeamStep discoveryResult={discoveryResult} agents={agents} addAgent={addAgent} updateAgent={updateAgent}
         removeAgent={removeAgent} availableModels={availableModels} />
     ),
     () => (
-      <ReviewStep companyName={companyName} companyDesc={companyDesc} scopeSize={scopeSize} timezone={timezone}
-        autonomyLevel={autonomyLevel} startNow={startNow} setStartNow={setStartNow} inspected={inspected}
+      <ReviewStep folder={folder} companyName={companyName} scopeSize={scopeSize}
+        autonomyLevel={autonomyLevel} startNow={startNow} setStartNow={setStartNow}
         gitChoice={gitChoice} setGitChoice={setGitChoice} remoteChoice={remoteChoice} setRemoteChoice={setRemoteChoice}
-        permissions={permissions} agents={agents}
-        availableModels={availableModels} mutationError={mutationError} loading={loading}
+        agents={agents} availableModels={availableModels} mutationError={mutationError} loading={loading}
         slow={slow} outcomeUnknown={outcomeUnknown}
         handleSubmit={handleSubmit} setStep={setStep} />
     ),

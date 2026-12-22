@@ -50,6 +50,7 @@ EMAIL_SUBJECTS = {
     "review_requested": "A delivery waits for a person to accept it",
     "integration_waiting": "A sprint's integration waits for a person",
     "audit_anchors_uncovered": "Security notice: the audit chain's anchors no longer cover it",
+    "acknowledgement_expiring": "An acknowledgement your sprints need ends soon",
     "password_changed": "Security notice: your password was changed",
 }
 # What the person does when the notice is not theirs; no detail of the change.

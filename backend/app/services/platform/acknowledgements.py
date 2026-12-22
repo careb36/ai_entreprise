@@ -35,6 +35,8 @@ KINDS = (TESTS_OFF, HOST_SANDBOX)
 DEFAULT_DAYS = 30
 MAX_DAYS = 90
 MIN_REASON = 10
+# How long before its end the Owners are told; a short one, in its last third.
+WARN_BEFORE = timedelta(days=7)
 RECORDED = "acknowledgement_recorded"
 WITHDRAWN = "acknowledgement_withdrawn"
 
@@ -93,6 +95,32 @@ def active(
     return found
 
 
+def last_to_end(
+    session: Session, company_id: int, kind: str, now: datetime | None = None
+) -> CompanyAcknowledgement | None:
+    """The one in force that ends last: until then *kind* is acknowledged. A
+    renewal leaves the earlier one in force too."""
+    now = now or _now()
+    rows = [
+        row
+        for row in session.exec(
+            select(CompanyAcknowledgement).where(
+                CompanyAcknowledgement.company_id == company_id,
+                CompanyAcknowledgement.kind == kind,
+            )
+        ).all()
+        if _in_force(row, now)
+    ]
+    return max(rows, key=lambda row: (row.expires_at, row.id or 0), default=None)
+
+
+def expires_soon(row: CompanyAcknowledgement, now: datetime | None = None) -> bool:
+    """In force, and within ``WARN_BEFORE`` of its end (or its last third)."""
+    now = now or _now()
+    lead = min(WARN_BEFORE, (row.expires_at - row.recorded_at) / 3)
+    return _in_force(row, now) and row.expires_at - now <= lead
+
+
 def missing(
     session: Session,
     company_id: int,
@@ -118,6 +146,7 @@ def payload(row: CompanyAcknowledgement, now: datetime | None = None) -> dict[st
         "withdrawn_by": row.withdrawn_by,
         "withdrawn_at": row.withdrawn_at.isoformat() if row.withdrawn_at else None,
         "in_force": _in_force(row, now),
+        "expires_soon": expires_soon(row, now),
     }
 
 

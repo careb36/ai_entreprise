@@ -1925,6 +1925,9 @@
       "test_workspace_host.py": [
         "release"
       ],
+      "test_project_folder.py": [
+        "release"
+      ],
       "test_workspace_isolation.py": [
         "workspace"
       ],

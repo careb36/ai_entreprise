@@ -56,6 +56,15 @@ export function AutonomyStep({ autonomyLevel, setAutonomyLevel }: {
         )
       })}
     </div>
+
+    <section aria-labelledby="autonomy-controls" className="rounded-lg border border-surface-700 bg-surface-950/30 p-3">
+      <h3 id="autonomy-controls" className="text-sm font-semibold text-fg">{t('companyNew.controls.title')}</h3>
+      <ul className="mt-1.5 list-inside list-disc space-y-1 text-xs text-fg">
+        <li>{t('companyNew.controls.risk')}</li>
+        <li>{t('companyNew.controls.forge')}</li>
+      </ul>
+      <p className="mt-1.5 text-xs text-fg-muted">{t('companyNew.controls.later')}</p>
+    </section>
   </div>
   )
 }

@@ -398,7 +398,7 @@ Agent-written code runs on the daemon's machine. What each check records: [evide
 | `DAEMON_HEARTBEAT_STALE_SECONDS` | `60` | No heartbeat this long: the daemon is `stale`. |
 | `DAEMON_HEARTBEAT_OFFLINE_SECONDS` | `90` | No heartbeat this long: `offline`. |
 | `FORGE_POLICY_MAX` | `publish` | Highest forge policy any company may have: `none`, `fetch` or `publish`. Unknown reads as `none`. Also read by the daemon; an air-gapped install sets `none` on both. |
-| `AGENT_WORKSPACE_ROOT` | unset | Where a company without a discovered project folder writes. Compose: `${CONTAINER_WORKSPACE_ROOT:-/workspace}`. |
+| `AGENT_WORKSPACE_ROOT` | unset | The checkout an owner action finds when `SELF_HOST_REPOSITORY_DIR` is empty. A company without a project folder no longer writes there: its sprints do not start (issue #966). Compose: `${CONTAINER_WORKSPACE_ROOT:-/workspace}`. |
 
 A company overrides the stack profile, sandbox and allowed variables through its own settings (`/v1/companies/{id}/stack_profile`, `/sandbox`).
 

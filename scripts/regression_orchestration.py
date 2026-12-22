@@ -23,6 +23,7 @@ import json
 import os
 import sys
 import textwrap
+import tempfile
 import time
 import traceback
 import uuid
@@ -166,6 +167,8 @@ def check_company_lifecycle(s: Suite) -> tuple[int | None, int | None]:
         nonlocal company_id
         r = s.post("/v1/init_company", {
             "company_name": unique,
+            # A company without a folder starts no sprint; an empty one is enough.
+            "project_path": tempfile.mkdtemp(prefix="fabrique-regression-"),
             "admin_email":  f"{unique}@test.invalid",
             "admin_password": "Regression!2026",
         })

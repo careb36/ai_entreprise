@@ -249,7 +249,6 @@
     "agentSpecialty": "Especialidad (ej: React, Cloud, Python)",
     "addAgent": "Contratar Otro Agente",
     "removeAgent": "Eliminar",
-    "infraPerms": "Permisos de Infraestructura",
     "gitAccess": "Acceso a Git",
     "gitOptions": {
       "readonly": "Solo Lectura (Clonar/Revisar)",
@@ -268,7 +267,6 @@
       "write": "Escritura (INSERT/UPDATE)",
       "admin": "Admin (DROP/TRUNCATE)"
     },
-    "permissions": "Permisos",
     "permAllowDeploy": "Permitir despliegues",
     "permAllowDrop": "Permitir eliminación de bases de datos",
     "permRequireApproval": "Requerir aprobación humana para tareas críticas",
@@ -279,12 +277,11 @@
     "minAgentError": "Se requiere al menos un agente",
     "detectionError": "La detección automática falló. Por favor configura los agentes manualmente.",
     "newFactory": "Nueva Fábrica",
-    "wizardDescription": "Configura tu fábrica de software con IA en 6 pasos.",
+    "wizardDescription": "Configura tu fábrica de software con IA en 5 pasos.",
     "steps": {
       "Project": "Proyecto",
       "Company": "Empresa",
       "Autonomy": "Autonomía",
-      "Permissions": "Permisos",
       "Team": "Equipo",
       "Review": "Revisión"
     },
@@ -327,14 +324,11 @@
       "Low": "baja"
     },
     "noProject": "Aún no se ha analizado ningún proyecto.",
-    "manualTeamHint": "También puedes configurar el equipo manualmente en el paso 5.",
+    "manualTeamHint": "También puedes configurar el equipo manualmente en el paso 4.",
     "companyDetails": "Detalles de la empresa",
     "companyDescription": "Información básica sobre tu fábrica de software con IA.",
     "factoryName": "Nombre de la empresa / fábrica",
     "nameTooShort": "El nombre debe tener al menos 2 caracteres.",
-    "description": "Descripción",
-    "optional": "(opcional)",
-    "descriptionPlaceholder": "Una breve descripción de lo que construye esta fábrica…",
     "scopes": {
       "S": "Pequeño — hasta 4 tareas, un solo objetivo",
       "M": "Mediano — hasta 8 tareas, una funcionalidad completa",
@@ -345,85 +339,31 @@
       "M": "Valor recomendado — equilibra el alcance y el enfoque de la IA",
       "L": "Alcance amplio — el sistema puede sugerir dividirlo antes de la ejecución"
     },
-    "timezone": "Zona horaria",
-    "timezones": {
-      "UTC": "UTC",
-      "America/New_York": "Nueva York",
-      "America/Chicago": "Chicago",
-      "America/Denver": "Denver",
-      "America/Los_Angeles": "Los Ángeles",
-      "America/Sao_Paulo": "São Paulo",
-      "America/Argentina/Buenos_Aires": "Buenos Aires",
-      "Europe/London": "Londres",
-      "Europe/Paris": "París",
-      "Europe/Berlin": "Berlín",
-      "Asia/Tokyo": "Tokio",
-      "Asia/Singapore": "Singapur",
-      "Australia/Sydney": "Sídney"
-    },
-    "autonomyDescription": "¿Qué autoridad tiene la IA para actuar sin aprobación humana?",
+    "autonomyDescription": "¿Cuánto pueden hacer los agentes antes de que decida una persona? Puedes cambiarlo después en la página de cualquier sprint.",
     "selected": "Seleccionado",
     "autonomy": {
       "1": {
         "label": "Nivel 1 — Copiloto",
-        "description": "Cada acción de la IA requiere aprobación humana explícita. Seguro para entornos regulados.",
-        "feature1": "Supervisión humana completa",
-        "feature2": "Aprobar o rechazar manualmente cada tarea",
-        "feature3": "Registro de auditoría de todas las acciones"
+        "description": "Cada tarea que QA aprueba espera que una persona la acepte, y los sprints nunca arrancan solos.",
+        "feature1": "Una persona acepta cada tarea",
+        "feature2": "Una persona inicia cada sprint",
+        "feature3": "Cada aceptación queda registrada"
       },
       "2": {
         "label": "Nivel 2 — Gestor de excepciones",
-        "description": "La IA ejecuta tareas rutinarias de forma autónoma. Marca las acciones riesgosas para revisión humana.",
-        "feature1": "Aprobación automática de tareas de bajo riesgo",
-        "feature2": "Revisión humana de despliegues y escrituras en bases de datos",
-        "feature3": "Umbrales de riesgo configurables"
+        "description": "El trabajo de rutina se cierra con la aprobación de QA. Las entregas de alto riesgo esperan a una persona.",
+        "feature1": "Las tareas de bajo riesgo se cierran con la aprobación de QA",
+        "feature2": "Las entregas de alto riesgo esperan a una persona",
+        "feature3": "Una persona inicia cada sprint"
       },
       "3": {
         "label": "Nivel 3 — Completamente autónomo",
-        "description": "La IA opera sin intervención. Recomendado solo tras pruebas exhaustivas.",
-        "feature1": "Sin intervención humana",
-        "feature2": "Autorrecuperación y reversión automática",
-        "feature3": "Decisiones basadas en acuerdos de nivel de servicio"
+        "description": "Además abre el sprint siguiente y adopta procedimientos por su cuenta. Las entregas de alto riesgo siguen esperando a una persona.",
+        "feature1": "Abre el sprint siguiente cuando uno cierra",
+        "feature2": "Adopta los procedimientos propuestos",
+        "feature3": "Las entregas de alto riesgo esperan a una persona"
       }
     },
-    "permissionsDescription": "Define a qué pueden acceder los agentes de IA. Las opciones disponibles dependen del nivel de autonomía.",
-    "permissionLevels": {
-      "none": "Ninguno",
-      "read_only": "Solo lectura",
-      "write": "Escritura",
-      "admin": "Administrador"
-    },
-    "resources": {
-      "git": {
-        "label": "Git / Control de versiones",
-        "short": "Git",
-        "description": "Clonar repositorios, subir ramas, crear solicitudes de cambios, fusionar y etiquetar versiones"
-      },
-      "cloud": {
-        "label": "Infraestructura en la nube",
-        "short": "Nube",
-        "description": "Listar, desplegar, escalar o destruir recursos en la nube (AWS / GCP / Azure)"
-      },
-      "db": {
-        "label": "Base de datos",
-        "short": "BD",
-        "description": "Consultas SELECT, INSERT/UPDATE u operaciones DROP/TRUNCATE"
-      },
-      "ci": {
-        "label": "Flujo de CI/CD",
-        "short": "CI/CD",
-        "description": "Iniciar compilaciones, leer registros y cancelar o reintentar ejecuciones"
-      },
-      "secrets": {
-        "label": "Secretos y credenciales",
-        "short": "Secretos",
-        "description": "Leer claves de API, rotar secretos y gestionar entradas del almacén seguro"
-      }
-    },
-    "governance": "Controles de gobernanza",
-    "approvalDeploy": "Requerir aprobación humana antes de cualquier despliegue",
-    "approvalDbWrite": "Requerir aprobación humana para escrituras en la base de datos",
-    "manualApprovalHint": "En el nivel de autonomía 1, todas las acciones de la IA ya requieren aprobación manual. Los controles de gobernanza se aplican a todo el sistema.",
     "teamTitle": "Crea tu equipo de IA",
     "teamDescription": "Configura los agentes de IA que trabajarán en tu fábrica.",
     "suggestedTeamDescription": "Equipo sugerido según las tecnologías detectadas. Personalízalo según tus necesidades.",
@@ -538,6 +478,15 @@
     },
     "stepsLabel": "Pasos del asistente",
     "stepDone": "(hecho)",
+    "controls": {
+      "title": "Qué más decide lo que espera a una persona",
+      "risk": "Nivel de riesgo: la plataforma evalúa cada entrega por los archivos que toca, y las de alto riesgo esperan a una persona en todos los niveles.",
+      "forge": "Política de forja: si el git de la empresa puede leer de su remoto o publicar en él. Si la carpeta es un repositorio, la eliges en el paso de revisión.",
+      "later": "La política de forja, el entorno aislado y los límites están en Configuración una vez creada la empresa."
+    },
+    "folderNone": "Sin carpeta de proyecto. Puedes crear la empresa, pero sus sprints no arrancan hasta que un Manager indique la carpeta en Configuración > Carpeta del proyecto.",
+    "folderUnchecked": "Nadie comprobó esta carpeta: {{reason}}",
+    "folderUncheckedPlain": "Todavía nadie comprobó esta carpeta. Vuelve atrás y compruébala antes de crear la empresa.",
     "notAllowed": "En esta instancia, una empresa la crea un propietario de otra empresa o la primera cuenta. Para trabajar aquí, pide una invitación a una empresa que ya exista."
   },
   "sprintBoard": {
@@ -2489,7 +2438,7 @@
       },
       "acknowledgement": {
         "title": "Pausado: falta la confirmación de un Owner",
-        "action": "Un Owner confirma la configuración de la empresa y reanuda el sprint."
+        "action": "Un Owner acepta la garantía más débil en Configuración > Entorno aislado. Después, reanuda el sprint."
       },
       "daemon": {
         "title": "Pausado: el daemon del workspace no responde",
@@ -2499,11 +2448,16 @@
         "title": "Pausado: el comando de tests no encontró tests",
         "action": "Corregí el comando de tests de la empresa (perfil de stack) o dónde están los tests, devolvé a trabajo las tareas retenidas y reanudá el sprint."
       },
+      "project_folder": {
+        "title": "Pausado: la empresa no tiene carpeta de proyecto",
+        "action": "Un Manager indica la carpeta donde escriben los agentes. Después, reanuda el sprint."
+      },
       "other": {
         "title": "Este sprint está pausado",
         "action": "Leé el motivo registrado abajo y reanudá el sprint."
       }
-    }
+    },
+    "startNowNoFolder": "El Sprint 0 espera: la empresa todavía no tiene carpeta de proyecto."
   },
   "execution": {
     "title": "Ejecución",
@@ -5440,6 +5394,7 @@
       "workflow_proposed": "El ScrumMaster propuso una versión de flujo de trabajo; el borrador espera a un Owner",
       "audit_anchors_uncovered": "Los anclajes de la cadena de auditoría ya no la cubren",
       "password_changed": "Se cambió tu contraseña",
+      "acknowledgement_expiring": "Una aceptación que tus sprints necesitan termina pronto",
       "other": "Una notificación"
     },
     "security": "Aviso de seguridad",
@@ -6036,6 +5991,10 @@
       "appearance": {
         "label": "Apariencia",
         "description": "Cómo se ve La Fabrique para ti en este navegador. Cada miembro conserva su propia elección."
+      },
+      "folder": {
+        "label": "Carpeta del proyecto",
+        "description": "La carpeta de la computadora del daemon donde los agentes leen y escriben."
       }
     }
   },
@@ -6488,5 +6447,73 @@
     "remove": "Quitar {{column}}; sus tarjetas vuelven a la columna de su estado",
     "add": "Añadir columna",
     "full": "Una empresa tiene como máximo {{count}} columnas personalizadas."
+  },
+  "startRefusal": {
+    "title": "El sprint no arrancó.",
+    "project_folder": {
+      "why": "La empresa no tiene carpeta de proyecto, así que sus agentes no tienen dónde escribir.",
+      "link": "Indicar la carpeta del proyecto"
+    },
+    "acknowledgement": {
+      "why": "Un Owner tiene que aceptar que el código de los agentes se ejecute sin aislamiento, o que las entregas no se prueben.",
+      "link": "Revisarlo en Entorno aislado"
+    }
+  },
+  "folderSettings": {
+    "loading": "Cargando la carpeta del proyecto",
+    "current": "Carpeta actual",
+    "checkAgain": "Comprobar de nuevo",
+    "none": "Esta compañía no tiene carpeta de proyecto. Sus sprints no arrancan hasta que indiques una.",
+    "refused": "El daemon del espacio de trabajo rechazó esta carpeta: {{reason}}",
+    "unchecked": "No se pudo comprobar la carpeta: {{reason}}",
+    "set": "Indicar la carpeta",
+    "change": "Cambiar la carpeta",
+    "effects": "Los archivos, las ramas y los worktrees quedan en la carpeta anterior. La rama base se borra, y el flujo de Git queda activo solo si la carpeta nueva es un repositorio.",
+    "running": "Hay trabajo en marcha en la carpeta actual. Pausa estos sprints y espera a que terminen sus tareas en curso:",
+    "openWork": "Estos sprints tienen trabajo sin terminar en la carpeta actual. Sus ramas y worktrees quedan ahí:",
+    "leave": "Cambiar la carpeta y dejar ese trabajo atrás",
+    "save": "Guardar carpeta",
+    "checkFirst": "Elige una carpeta y espera su comprobación.",
+    "saved": "Carpeta guardada",
+    "same": "Esa ya era la carpeta"
+  },
+  "acknowledgement": {
+    "loading": "Cargando lo que aceptó un Owner",
+    "host_sandbox": {
+      "title": "Aceptar la ejecución en el host",
+      "accepts": "El código que escriben los agentes se ejecuta directamente en la computadora del daemon, con el acceso de ese usuario a sus archivos y su red. Nada lo aísla."
+    },
+    "tests_off": {
+      "title": "Aceptar entregas sin pruebas",
+      "accepts": "Este despliegue no ejecuta las pruebas de las entregas, así que ninguna entrega de código se puede verificar."
+    },
+    "inForce": "Aceptado hasta el {{date}}",
+    "endsSoon": "Termina pronto: {{date}}",
+    "recordedBy": "Lo aceptó {{name}} el {{date}}.",
+    "reasonGiven": "Motivo: {{reason}}",
+    "renewBefore": "Renuévalo antes de esa fecha. Sin él, la próxima tarea pausa su sprint.",
+    "notNeeded": "La configuración actual no lo necesita.",
+    "missing": "Los sprints no arrancan hasta que un Owner lo acepte.",
+    "willBeNeeded": "Si guardas este modo, los sprints no arrancan hasta que un Owner lo acepte.",
+    "ownerOnly": "Solo un Owner puede aceptarlo, renovarlo o retirarlo.",
+    "reason": "Motivo",
+    "reasonHint": "Queda en el registro de auditoría.",
+    "reasonShort_one": "Escribe al menos {{count}} carácter.",
+    "reasonShort_other": "Escribe al menos {{count}} caracteres.",
+    "duration": "Duración",
+    "days_one": "{{count}} día",
+    "days_other": "{{count}} días",
+    "endsOn": "Termina el {{date}}.",
+    "record": "Aceptar",
+    "renew": "Renovar",
+    "withdraw": "Retirar",
+    "withdrawConfirm": "Los sprints en marcha se pausan en su próxima tarea.",
+    "withdrawYes": "Sí, retirar",
+    "recorded": "Registrado",
+    "withdrawn": "Retirado",
+    "history_one": "{{count}} aceptación anterior",
+    "history_other": "{{count}} aceptaciones anteriores",
+    "withdrawnBy": "Lo retiró {{name}} el {{date}}.",
+    "endedOn": "Terminó el {{date}}."
   }
 }

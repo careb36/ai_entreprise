@@ -81,11 +81,12 @@ def _managed_sprint(session: Session, sprint_id: int, user: User | None) -> Spri
 
 
 def require_preconditions(session: Session, company_id: int) -> None:
-    """409 before anything changes when the company lacks an acknowledgement
-    its configuration needs (tests off, host sandbox; issue #766)."""
-    missing = preconditions.unmet(session, company_id)
-    if missing:
-        raise HTTPException(status_code=409, detail=preconditions.refusal(missing))
+    """409 before anything changes when the company has no project folder
+    (issue #966) or lacks an acknowledgement its configuration needs (tests
+    off, host sandbox; issue #766)."""
+    refusal = preconditions.blocker(session, company_id)
+    if refusal:
+        raise HTTPException(status_code=409, detail=refusal)
 
 
 @router.post("/sprints/{sprint_id}/start")

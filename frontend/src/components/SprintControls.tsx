@@ -15,21 +15,25 @@ import { useCurrentRole, useDispatchSprint, usePauseSprint, useResumeSprint } fr
 import { useToast } from '../store/toastStore'
 import { errorDetail } from '../services/api'
 import { type SprintState, useAutonomy, useGitWorkflow, useSetAutonomy, useSetGitWorkflow, useStartSprint, useStopSprint } from '../services/workControl'
+import { StartNeedLink, StartRefusal, startNeeds, type StartNeed } from './StartRefusal'
 import { Button, Checkbox, Field, Select } from './ui'
 
 const AUTONOMY_LEVELS = [1, 2, 3] as const
 
+interface Failed { retry: () => void; message: string; needs: StartNeed[] }
+
 function useFailure() {
-  const [failed, setFailed] = React.useState<{ retry: () => void; message: string } | null>(null)
+  const [failed, setFailed] = React.useState<Failed | null>(null)
   const track = (retry: () => void) => ({
-    onError: (error: unknown) => setFailed({ retry, message: errorDetail(error) }),
+    onError: (error: unknown) => setFailed({ retry, message: errorDetail(error), needs: startNeeds(error) }),
   })
   return { failed, clear: () => setFailed(null), track }
 }
 
-function Failure({ failed }: { failed: { retry: () => void; message: string } | null }) {
+function Failure({ failed }: { failed: Failed | null }) {
   const { t } = useTranslation()
   if (!failed) return null
+  if (failed.needs.length > 0) return <div className="mt-2"><StartRefusal needs={failed.needs} /></div>
   return (
     <div role="alert" className="flex items-center gap-2 text-xs text-danger">
       <span>{t('workspace.sprintActionFailed', { message: failed.message, defaultValue: 'Could not complete the action: {{message}}' })}</span>
@@ -68,6 +72,7 @@ export function SprintStatusBanner({ sprint }: { sprint: SprintState }) {
               ? t('workControl.plannedHint', { defaultValue: 'The agents start working when you start it.' })
               : t(`workControl.pauseKind.${kind}.action`)}
           </p>
+          {!planned && (kind === 'project_folder' || kind === 'acknowledgement') && <StartNeedLink need={kind} className="mt-1 text-sm" />}
           {!planned && sprint.pause_reason && (
             <p className="mt-1 text-xs text-fg-muted">
               {t('workControl.pauseRecorded', { reason: sprint.pause_reason })}
@@ -180,18 +185,18 @@ export function SprintControls({ sprint }: { sprint: SprintState }) {
 }
 
 /** The wizard's choice: start Sprint 0 when the company is created, or not. */
-export function StartChoice({ checked, humanLed, onChange }: { checked: boolean; humanLed: boolean; onChange: (value: boolean) => void }) {
+export function StartChoice({ checked, humanLed, noFolder = false, onChange }: { checked: boolean; humanLed: boolean; noFolder?: boolean; onChange: (value: boolean) => void }) {
   const { t } = useTranslation()
   return (
     <label className="mt-3 flex items-start gap-2 text-base text-fg">
-      <input type="checkbox" checked={checked && !humanLed} disabled={humanLed}
+      <input type="checkbox" checked={checked && !humanLed && !noFolder} disabled={humanLed || noFolder}
         onChange={event => onChange(event.target.checked)} className="mt-0.5" />
       <span>
         {t('workControl.startNow', { defaultValue: 'Start Sprint 0 as soon as the company is created' })}
         <span className="block text-xs text-fg-subtle">
           {humanLed
             ? t('workControl.startNowHumanLed', { defaultValue: 'At level 1 you always start it yourself.' })
-            : t('workControl.startNowHint', { defaultValue: 'Leave it unchecked to review the plan first and start it from the sprint page.' })}
+            : noFolder ? t('workControl.startNowNoFolder') : t('workControl.startNowHint', { defaultValue: 'Leave it unchecked to review the plan first and start it from the sprint page.' })}
         </span>
       </span>
     </label>
