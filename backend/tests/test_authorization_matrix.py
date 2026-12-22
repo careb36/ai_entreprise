@@ -11,6 +11,8 @@ operation of ``app.openapi()``, its ``access``:
 - ``authenticated``: any signed-in caller, the data limited to their own
   companies or tickets;
 - ``support_admin``: a help-desk administrator (``SUPPORT_ADMIN_EMAILS``);
+- ``operator``: an Owner of the company who is also an operator of the
+  deployment (``OPERATOR_EMAILS``);
 - ``Viewer``, ``Manager``, ``Owner``: the minimum role in the company the
   request names (by path, query, body or the resource it points at).
 
@@ -44,7 +46,7 @@ from app.main import app
 DECLARATION = (
     Path(__file__).resolve().parents[2] / "docs" / "architecture" / "authorization.json"
 )
-ACCESS = {"public", "signed", "authenticated", "support_admin", *ROLES}
+ACCESS = {"public", "signed", "authenticated", "support_admin", "operator", *ROLES}
 DISCOVER = os.environ.get("AUTHZ_DISCOVER")
 _OPENAPI = app.openapi()
 _DECLARED = json.loads(DECLARATION.read_text())["routes"]
@@ -112,6 +114,7 @@ def world(sqlite_session, monkeypatch, tmp_path):
         "Authorization": "Bearer "
         + auth_tokens.create_access_token(user_id=user.id, email=admin)
     }
+    monkeypatch.setattr(settings, "OPERATOR_EMAILS", "")
     return built
 
 
@@ -132,7 +135,7 @@ CALLERS = ("anonymous", "Viewer", "Manager", "Owner", "outsider", "support_admin
 
 
 @pytest.mark.parametrize("key", sorted(OPERATIONS))
-def test_the_declared_access_holds(key, test_client, world):
+def test_the_declared_access_holds(key, test_client, world, monkeypatch):
     method, path, operation = OPERATIONS[key]
     declared = _DECLARED.get(key, {"access": "undeclared"})
     access = declared["access"]
@@ -169,6 +172,17 @@ def test_the_declared_access_holds(key, test_client, world):
     if access == "support_admin":
         assert status("Owner") == 403
         assert passes(status("support_admin"))
+        return
+    if access == "operator":
+        for caller in ("outsider", *ROLES):
+            code = status(caller)
+            assert code in {403, 404}, f"{caller}, no operator, got {code}"
+        claims = auth_tokens.decode_access_token(
+            world.headers["Owner"]["Authorization"].removeprefix("Bearer ")
+        )
+        monkeypatch.setattr(settings, "OPERATOR_EMAILS", claims["email"])
+        code = status("Owner")
+        assert passes(code), f"the operator refused with {code}"
         return
     minimum = ROLES.index(access)
     other = status("outsider")

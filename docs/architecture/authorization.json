@@ -5,6 +5,7 @@
     "signed": "Anyone holding a valid signature, ticket, state or code; refused without one.",
     "authenticated": "Any signed-in caller; the data is limited to their own companies or tickets.",
     "support_admin": "A help-desk administrator listed in SUPPORT_ADMIN_EMAILS.",
+    "operator": "Owner of the company the request names, and an operator of the deployment listed in OPERATOR_EMAILS.",
     "Viewer": "At least Viewer in the company the request names.",
     "Manager": "At least Manager in the company the request names.",
     "Owner": "Owner of the company the request names."
@@ -551,7 +552,8 @@
       "access": "Owner"
     },
     "GET /v1/owner_actions/{name}/options": {
-      "access": "Owner"
+      "access": "operator",
+      "why": "Acts on the deployment's own repository, not on the company's (docs/design/owner-actions.md)."
     },
     "GET /v1/owner_actions/{name}/runs/{run_id}": {
       "access": "Owner"
@@ -1135,13 +1137,16 @@
       "why": "The caller's own notifications only; another person's is a 404, and an API token is refused."
     },
     "POST /v1/owner_actions/{name}/preview": {
-      "access": "Owner"
+      "access": "operator",
+      "why": "Acts on the deployment's own repository, not on the company's (docs/design/owner-actions.md)."
     },
     "POST /v1/owner_actions/{name}/runs": {
-      "access": "Owner"
+      "access": "operator",
+      "why": "Acts on the deployment's own repository, not on the company's (docs/design/owner-actions.md)."
     },
     "POST /v1/owner_actions/{name}/runs/{run_id}/cancel": {
-      "access": "Owner"
+      "access": "operator",
+      "why": "Acts on the deployment's own repository, not on the company's (docs/design/owner-actions.md)."
     },
     "POST /v1/plan_self_improvement_sprint": {
       "access": "Manager"

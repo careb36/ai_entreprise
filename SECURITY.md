@@ -43,7 +43,7 @@ Trust boundaries:
 9. **Backend ↔ Slack and Teams:** forged or replayed interactions (`docs/archive/design/CHAT_APPROVALS.md`).
 10. **Local software ↔ the desktop app's local server:** DNS rebinding, cross-origin calls (`docs/archive/design/SESSIONS.md`).
 11. **Backend ↔ timestamping authority and customer anchors:** an insider re-signing the audit chain (`docs/archive/design/AUDIT_ANCHORS.md`). The signed git tag at sprint close crosses boundary 7: the daemon signs only a canonical anchor statement with the key the customer named for it, never moves or pushes a tag, and the backend recomputes the tag's id and checks its signature with a key the Owner registered; a coverage monitor alerts the Owners when the anchors stop covering the chain (issue #830). Several timestamping authorities with an Owner-set quorum of distinct authorities, and chain checkpoints that let archived rows leave the table only from an anchor a key the factory does not hold verified, checked again on every read (issue #872).
-12. **An owner action's job ↔ the API, in-process:** a background job acts as the Owner who started it without a token, through an `InProcessPrincipal` in the ASGI scope that a request cannot forge and that holds only while the run is live; only catalogue code with typed parameters runs, a signed-in Owner starts it after a confirmation, and start, cancel and finish are audited (`docs/design/owner-actions.md`, B15). The actions on La Fabrique's own repository widen boundaries 7 and B6: `land_branch` runs `scripts/land.sh` on the daemon's computer for a branch the daemon lists (an argument list, never a shell, never `--push`), and sets `LAND_OWNER=1` for that one process only after the Owner's step-up in the same request (`backend/app/step_up.py`: password with the sign-in backoff, or an SSO sign-in under five minutes); `push_main` fast-forwards the public `main` with the daemon machine's own git credentials, never forced and never with a `+` refspec, after a preview that lists every commit it makes public; `close_issue` posts exactly the confirmed text with the backend's `GITHUB_TOKEN` and refuses when the fix is not on `origin` unless the Owner overrides it, which is audited. No credential crosses the backend or the bus for the push.
+12. **An owner action's job ↔ the API, in-process:** a background job acts as the Owner who started it without a token, through an `InProcessPrincipal` in the ASGI scope that a request cannot forge and that holds only while the run is live; only catalogue code with typed parameters runs, a signed-in Owner starts it after a confirmation, and start, cancel and finish are audited (`docs/design/owner-actions.md`, B15). The actions on La Fabrique's own repository also need an operator of the deployment (`OPERATOR_EMAILS`; empty, nobody runs them) and widen boundaries 7 and B6: `land_branch` runs `scripts/land.sh` on the daemon's computer for a branch the daemon lists (an argument list, never a shell, never `--push`), and sets `LAND_OWNER=1` for that one process only after the Owner's step-up in the same request (`backend/app/step_up.py`: password with the sign-in backoff, or an SSO sign-in under five minutes); `push_main` fast-forwards the public `main` with the daemon machine's own git credentials, never forced and never with a `+` refspec, after the same step-up and a preview that lists every commit it makes public; `close_issue`, after the same step-up, posts exactly the confirmed text with the backend's `GITHUB_TOKEN` and refuses when the fix is not on `origin` unless the Owner overrides it, which is audited. No credential crosses the backend or the bus for the push.
 
 Frameworks: OWASP Top 10 for LLM Applications, OWASP ASVS 4.0, NIST SSDF.
 The generated threat model is `docs/threat_model.md`.
@@ -111,6 +111,12 @@ are not tied to the password.
 - **Roles per company:** Owner > Manager > Viewer, checked by
   `require_company_role`. Team roles can raise a member's role, never to
   Owner and never across companies (`services/platform/teams.py`).
+- **Operators of the deployment** (`OPERATOR_EMAILS`,
+  `auth_policy.require_operator`): what acts on the deployment's own
+  repository (`docs/design/owner-actions.md`) needs a listed account besides
+  the Owner role. Empty, the default: unavailable. Where the account's email
+  domain is verified by DNS for an enabled SSO connection, it must be linked
+  to that provider.
 - **Every route declares who may call it** in
   `docs/architecture/authorization.json`.
   `backend/tests/test_authorization_matrix.py` fails on an undeclared route
@@ -144,6 +150,10 @@ a security decision.
 
 - With `REGISTRATION_MODE=open`, any signed-in person creates companies and
   reads folder names on the daemon's computer.
+- An operator is recognised by the account's email, and registration does not
+  verify emails. Whoever runs the deployment registers every account of
+  `OPERATOR_EMAILS` before others can reach the backend, lists no address
+  without an account, and prefers an address whose domain signs in with SSO.
 - A run does not carry its caller's identity. The route that starts the work
   checks the role; the sandbox and command policy (§8.3) bound the agents.
 - Service-to-service identity is not mTLS (target).
@@ -300,6 +310,14 @@ Guidance).
   and the ports of its services. The pre-QA sandbox Job sets the same
   context in `k8s/sandbox/sandbox-job.yaml` and in
   `services/workspace/sandbox_manager.py`.
+- **Compose** (issue #951, CIS Docker Benchmark 5.13). Every published port
+  binds to loopback unless `BIND_ADDRESS`, `APP_BIND_ADDRESS` (frontend and
+  backend only) or `NATS_BIND` says otherwise, and no credential has a
+  default: an unset one stops compose or the container that needs it.
+- **LLM proxy.** With `LLM_PROXY_INTERNAL_TOKEN` set, every route but
+  `/health` asks for it (`llm-proxy/internal_token.py`, constant-time
+  comparison) before the quota or a provider is touched. Unset, the proxy
+  warns at start; set it on every deployment.
 - **Still open.** The namespace's `pod-security.kubernetes.io/enforce:
   restricted` label and an admission policy that blocks unknown registries
   are the operator's (§6.2); there are no manifests yet for the proxy,
@@ -619,7 +637,8 @@ infrastructure meets this list. The `sdl-review` skill walks it.
 Before the stack serves anyone but the person running it (variables in
 `docs/CONFIGURATION.md`):
 
-- [ ] **Bind.** `NATS_BIND` stays `127.0.0.1` unless the daemon runs elsewhere; frontend and API behind TLS.
+- [ ] **Bind.** `BIND_ADDRESS` stays `127.0.0.1`; `APP_BIND_ADDRESS` is set only for a TLS proxy elsewhere; `NATS_BIND` stays `127.0.0.1` unless the daemon runs elsewhere; frontend and API behind TLS.
+- [ ] **LLM proxy.** `LLM_PROXY_INTERNAL_TOKEN` set; the proxy's startup log has no warning about it.
 - [ ] **Bus credentials.** `NATS_BACKEND_PASSWORD` and `NATS_DAEMON_PASSWORD` set (or `.creds` files); `python3 scripts/nats_config.py --check` passes; `/health` shows `nats.authenticated: true` (§8.6).
 - [ ] **Bus TLS.** When NATS leaves the machine: certificates in `nats/certs`, `NATS_TLS=true` and `NATS_TLS_CA` on backend and daemon; `/health` shows `nats.tls: true`.
 - [ ] **Auth.** `AUTH_REQUIRED` on; `JWT_SECRET_KEY` set (at least 32 bytes for HS256); external callers use API tokens with the narrowest role and an expiry.

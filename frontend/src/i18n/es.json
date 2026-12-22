@@ -5591,6 +5591,9 @@
       "cancelled": "Cancelada"
     },
     "unavailable": {
+      "operator_not_configured": "No disponible: este despliegue no tiene operador. Quien lo administra define OPERATOR_EMAILS en el backend.",
+      "not_operator": "No disponible: actúa sobre el repositorio del propio despliegue, así que solo la ejecuta su operador (OPERATOR_EMAILS).",
+      "operator_sso_required": "No disponible: el dominio de tu email inicia sesión con SSO. Vincula esta cuenta con el proveedor desde la página de tu cuenta y vuelve aquí.",
       "harness_not_found": "No disponible: el backend no encuentra scripts/self_host (configura SELF_HOST_REPOSITORY_DIR).",
       "daemon_lacks_checkout": "No disponible: el daemon del workspace no anuncia workspace.self_host.checkout; actualízalo y reinícialo.",
       "unknown": "No disponible.",
@@ -5720,7 +5723,7 @@
       "more": "…y más que no se muestran.",
       "diffstat": "Archivos cambiados",
       "protected": "Rutas protegidas que toca (LAND_OWNER=1 solo para esta ejecución)",
-      "stepUp": "Tu contraseña, para confirmar este aterrizaje protegido",
+      "stepUp": "Tu contraseña, para confirmar esta acción",
       "stepUpHint": "¿Entras con SSO? Déjala vacía, vuelve a iniciar sesión y confirma antes de cinco minutos.",
       "publicWarning": "Este repositorio es PÚBLICO: estos commits quedan visibles para todo el mundo.",
       "issue": "Issue",
