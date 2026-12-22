@@ -1,6 +1,7 @@
 """The catalogue of owner actions and their runs (``docs/design/owner-actions.md``).
 
-An owner action is a step only the company's Owner takes, written as code:
+An owner action is a step only the company's Owner takes (and, when it acts
+on the deployment, only its operator: ``Action.operator``), written as code:
 a name, typed parameters checked by a schema (never a free command, path or
 argument), what it does, what it costs and what it records. Nothing outside
 ``CATALOGUE`` can run. This module holds the catalogue, the confirmation
@@ -92,7 +93,10 @@ class Action:
     """A catalogue entry. With ``facts`` (async ``(ctx, params) -> (params, facts)``),
     the preview observes before it shows: effect, cost and ``blockers`` then take
     ``(params, facts)`` and the digest covers the facts. ``step_up(facts)`` says a
-    start needs a fresh re-authentication (``step_up.py``)."""
+    start needs a fresh re-authentication (``step_up.py``). ``operator`` (the
+    default, so a new entry is reviewed before it is opened) says the action acts
+    on the deployment or its repository: only an operator runs it
+    (``auth_policy.require_operator``), besides being the company's Owner."""
 
     name: str
     issue: int
@@ -106,6 +110,7 @@ class Action:
     step_up: Any = None
     no_active_sprint: bool = False
     local_facts: Any = None
+    operator: bool = True
 
 
 CATALOGUE: dict[str, Action] = {
@@ -161,6 +166,7 @@ CATALOGUE: dict[str, Action] = {
         conflicts=(git.LAND,),
         facts=git.push_facts,
         blockers=git.push_blockers,
+        step_up=lambda facts: True,
     ),
     git.CLOSE: Action(
         name=git.CLOSE,
@@ -179,6 +185,7 @@ CATALOGUE: dict[str, Action] = {
         ),
         facts=git.close_facts,
         blockers=git.close_blockers,
+        step_up=lambda facts: True,
     ),
 }
 

@@ -51,6 +51,14 @@ READ_TIMEOUT_MARGIN_SECONDS = 15.0
 # one whose reasoning used the whole budget with thinking off.
 PURPOSE_HEADER = "X-LLM-Purpose"
 
+
+def internal_token_headers() -> dict[str, str]:
+    """The secret shared with the proxy, which asks for it on every route but
+    ``/health`` (``llm-proxy/internal_token.py``); empty when none is set."""
+    token = (settings.LLM_PROXY_INTERNAL_TOKEN or "").strip()
+    return {"X-Internal-Token": token} if token else {}
+
+
 # The named reasons an answer carries in ``reason`` when the proxy gave none.
 PROXY_READ_TIMEOUT = "proxy_read_timeout"
 PROXY_CONNECTION_LOST = "proxy_connection_lost"
@@ -159,6 +167,7 @@ class LLMProxyClient:
         headers = {
             "Content-Type": "application/json",
             "X-Agent-Role": role,
+            **internal_token_headers(),
         }
         if bu_id:
             headers["X-Business-Unit-ID"] = str(bu_id)
@@ -373,7 +382,11 @@ class LLMProxyClient:
         Returns an empty dict on error so callers can fall back gracefully.
         """
         try:
-            response = requests.get(f"{self.base_url}/v1/models", timeout=60)
+            response = requests.get(
+                f"{self.base_url}/v1/models",
+                headers=internal_token_headers(),
+                timeout=60,
+            )
             response.raise_for_status()
             return response.json()
         except requests.RequestException as e:

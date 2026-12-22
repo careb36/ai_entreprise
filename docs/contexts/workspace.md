@@ -44,6 +44,16 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   every live tree when the daemon gets SIGTERM, SIGINT or SIGHUP or exits
   (issue #900). Host mode is still not isolation: the command reads what the
   daemon's user can read.
+- Host git never takes its git dir or configuration from a file sandboxed code
+  can write (`git_boundary.py`, issue #958, `SECURITY.md` §8.3). Every git
+  command is built by `git_boundary.argv` (or `run_on` for a repository the
+  caller names); a test refuses any other module that builds one. A new
+  sandboxed run of a folder goes inside `git_boundary.during`, and its mounts
+  come from `sandbox.container_command` or `bwrap_command`, which keep the
+  folder's `.git` read-only: a project's command that commits in the project's
+  own repository fails in the sandbox, one that reads it works. Hooks run
+  only on a push and on a merge in the person's checkout, and not when they
+  live in the working tree (`core.hooksPath=.husky`).
 - A git run the daemon killed at its timeout may leave `index.lock`;
   `git_lock.py` removes it only when it was not there before the run, was
   written during it and no other git process runs on the machine, and the
@@ -248,7 +258,8 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   base64-encoded, never parsed or hashed by the daemon).
 - Application check: `app_run.py` (`workspace.app.check`), `security_probe.py`,
   `browser_probe.py`, `playwright_pin.py`, the browser image in `images/browser/`.
-- Git: `git_workspace.py` (worktrees, `run_git`), `git_lock.py` (the
+- Git: `git_boundary.py` (which repository and configuration host git uses,
+  and what a sandbox may not write), `git_workspace.py` (worktrees, `run_git`), `git_lock.py` (the
   `index.lock` a timed-out run left), `git_base.py` (where a branch
   starts), `git_env.py` (never a prompt), `git_local.py`, `git_sync.py`
   (fast-forward the person's base), `git_read_at.py` (files at the base's

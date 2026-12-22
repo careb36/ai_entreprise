@@ -13,6 +13,8 @@ Nebius with:
 - **Provider status**: what each provider answered, observed at startup, on
   ``GET /v1/providers?refresh=1`` and on every request (``provider_status.py``,
   ``provider_keys.py``), served by ``/v1/providers`` and ``/health``.
+- **Internal token**: every route but ``/health`` asks for the secret shared
+  with the backend when it is set (``internal_token.py``).
 
 This module is the entry point gunicorn starts (``app:app``). It holds the
 configuration, the live catalogues and their refresh, and the HTTP routes; the
@@ -29,6 +31,7 @@ import time
 import catalogue
 import connections
 import embedding
+import internal_token
 import provider_keys
 import provider_status
 import providers
@@ -254,6 +257,8 @@ threading.Thread(target=lambda: (time.sleep(3600), _refresh_qwen_models()), daem
 threading.Thread(target=lambda: (time.sleep(3600), _refresh_nebius_models()), daemon=True).start()
 
 # --- Governance Middleware ---
+# First, so a caller without the shared token reaches nothing else.
+app.before_request(internal_token.require)
 app.before_request(enforce_business_unit_quota)
 app.after_request(add_quota_warning_header)
 # Off unless LLM_RECORD_DIR is set: transcripts for tests, never evidence (recording.py).
@@ -389,4 +394,5 @@ def embeddings():
 
 
 if __name__ == "__main__":
+    internal_token.warn_if_unset(logger.warning)
     app.run(host="0.0.0.0", port=int(os.getenv("PROXY_PORT", 5100)))

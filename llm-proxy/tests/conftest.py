@@ -29,6 +29,7 @@ os.environ.pop("OTEL_EXPORTER_OTLP_ENDPOINT", None)
 os.environ.pop("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", None)
 os.environ.pop("LLM_UPSTREAM_TIMEOUT_SECONDS", None)
 os.environ.pop("LLM_THINKING", None)
+os.environ.pop("LLM_PROXY_INTERNAL_TOKEN", None)
 
 
 def _load_proxy():

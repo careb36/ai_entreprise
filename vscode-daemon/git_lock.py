@@ -15,8 +15,8 @@ error says so:
   one that is might hold it. When that cannot be told (no ``pgrep``), nothing
   is removed.
 
-The git dir is found from the files (``.git`` a folder, or a ``gitdir:``
-pointer), never by running git again.
+The git dir is found from the files (git's record of a La Fabrique worktree,
+``.git`` a folder, or a ``gitdir:`` pointer), never by running git again.
 """
 
 from __future__ import annotations
@@ -28,13 +28,19 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
+import git_boundary
+
 LOCK_NAME = "index.lock"
 # A file system's mtime may be coarser than the clock the run was timed by.
 MTIME_SLACK_SECONDS = 2.0
 
 
 def git_dir(cwd: Path) -> Optional[Path]:
-    """The git dir of the repository or worktree *cwd* lies in, from its ``.git``."""
+    """The git dir of the repository or worktree *cwd* lies in, from its ``.git``
+    (from git's own record for a worktree La Fabrique made)."""
+    recorded = git_boundary.recorded_git_dir(cwd)
+    if recorded is not None:
+        return recorded
     for folder in (cwd, *cwd.parents):
         dot = folder / ".git"
         if dot.is_dir():
