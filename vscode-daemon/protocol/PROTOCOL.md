@@ -484,7 +484,9 @@ on the runtime's own evidence (issue #898): it wrote no container ID to the
 container it created never started. Never on the exit code or the output,
 which are the command's to choose: a command that exits 125 (the runtime's own
 failure code, and `git bisect`'s skip code) replies with `exit_code: 125`, a
-failure like any other. Without a floor the host runs it only where the operator allows
+failure like any other. A run the daemon's own exit cut short replies with
+"the daemon is stopping" as its `error` (after the same prefix, except on the
+host) and no `exit_code` (issue #927). Without a floor the host runs it only where the operator allows
 it (§5.19), with **no
 `sandbox` in the reply of a request that did not ask**, so a backend from
 before this change reads the same replies. The report appears whenever the

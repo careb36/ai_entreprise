@@ -13,6 +13,7 @@ import textwrap
 import time
 from pathlib import Path
 
+import exit_cleanup
 import host_process
 import pytest
 import shell_exec
@@ -57,11 +58,11 @@ def _gone(pid: int, within: float = 5.0) -> bool:
 @pytest.fixture(autouse=True)
 def _tracking():
     """Each test starts with nothing tracked and the daemon not stopping."""
-    host_process._live.clear()
-    host_process._closing = False
+    exit_cleanup._live.clear()
+    exit_cleanup._closing = False
     yield
     host_process.kill_all()
-    host_process._closing = False
+    exit_cleanup._closing = False
 
 
 # --- the environment ---------------------------------------------------------
@@ -145,7 +146,7 @@ def test_a_timeout_kills_the_whole_tree(tmp_path):
     assert result["timeout_seconds"] == 1 and "exit_code" not in result
     assert result["stdout"].strip() == "before"
     assert _gone(int(pid_file.read_text()))
-    assert host_process._live == {}
+    assert exit_cleanup._live == {}
 
 
 @posix_only

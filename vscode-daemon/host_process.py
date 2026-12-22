@@ -19,9 +19,10 @@ machine with no isolation, so three things are held here (issue #900):
   process exits, not when its pipes close, so ``server &`` no longer holds
   the reply until the timeout; at the timeout, and once the shell has exited,
   the whole tree is killed, so nothing it started outlives it.
-- **The daemon's own exit.** Every live run is tracked; SIGTERM, SIGINT and
-  SIGHUP (SIGBREAK on Windows) and ``atexit`` kill each tracked tree before
-  the daemon goes, and no run starts after that. A recorded PID is never
+- **The daemon's own exit.** Every live run is tracked (``exit_cleanup``, with
+  the sandbox's runs and containers); SIGTERM, SIGINT and SIGHUP (SIGBREAK on
+  Windows) and ``atexit`` end each before the daemon goes, no run starts after
+  that, and a run cut short raises ``Stopping`` instead of a result. A recorded PID is never
   killed at the next start: a reused PID would be someone else's process.
 
 Ported in part from DeepSeek Harness (MIT, Copyright (c) 2026 DeepSeek):
@@ -45,9 +46,11 @@ import time
 from collections.abc import Mapping
 from typing import Any, Optional
 
+import exit_cleanup
 import run_logs
 import sandbox
 import win_job
+from exit_cleanup import forget, kill, kill_all  # noqa: F401 - the registry, under its first names.
 
 logger = logging.getLogger("fabrique-daemon.host")
 
@@ -68,10 +71,6 @@ _URL_CREDENTIALS = re.compile(r"://[^/\s@:]+:[^/\s@]+@")
 _GIT_CONFIG = re.compile(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_\d+|VALUE_\d+)")
 # How long the pipes may drain after the process exited and its tree was killed.
 DRAIN_SECONDS = 2.0
-
-_live: dict[int, tuple[subprocess.Popen, Optional[int]]] = {}
-_lock = threading.RLock()  # Re-entrant: a signal handler may run while the main thread holds it.
-_closing = False
 
 
 def daemon_own(name: str) -> bool:
@@ -106,64 +105,42 @@ def start(argv: list[str], cwd: Optional[str], env: Optional[dict[str, str]], **
     """``(process, job)``: *argv* in a tree of its own, tracked until ``forget``.
 
     *pipes* are ``stdout`` / ``stderr`` as ``subprocess.Popen`` takes them.
-    Raises ``OSError`` once the daemon is stopping."""
-    with _lock:
-        if _closing:
-            raise OSError("the daemon is stopping")
-        process = subprocess.Popen(  # noqa: S603 - the caller's argv; a shell only when the caller built one.
-            argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-            start_new_session=not IS_WINDOWS, creationflags=win_job.creationflags(), **pipes,
-        )
-        # Windows: contained in a kill-on-close job before it may start anything.
-        job = win_job.contain(process)
-        _live[process.pid] = (process, job)
-    return process, job
+    Raises ``exit_cleanup.Stopping`` once the daemon is stopping."""
+    # Windows: contained in a kill-on-close job before it may start anything.
+    process = exit_cleanup.popen(
+        argv, contained=True, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+        start_new_session=not IS_WINDOWS, creationflags=win_job.creationflags(), **pipes,
+    )
+    return process, exit_cleanup.job(process)
 
 
-def kill(process: subprocess.Popen, job: Optional[int]) -> None:
-    """Kill *process*'s whole tree: its job on Windows, else its process group."""
-    if not win_job.terminate(job):
-        sandbox.kill_tree(process)
-
-
-def forget(process: subprocess.Popen) -> Optional[tuple[subprocess.Popen, Optional[int]]]:
-    """Stop tracking *process*; its entry, or ``None`` when ``kill_all`` already took it
-    (a job's handle is closed once, never twice)."""
-    with _lock:
-        return _live.pop(process.pid, None)
-
-
-def kill_all() -> int:
-    """Kill every live tree this daemon started, and start no other; how many."""
-    global _closing
-    with _lock:
-        _closing = True
-        live = list(_live.values())
-        _live.clear()
-    for process, job in live:
-        try:
-            kill(process, job)
-        except Exception:  # One tree that cannot be killed must not spare the others.
-            logger.warning("Could not kill process tree %s", process.pid, exc_info=True)
-    return len(live)
-
-
-def _on_signal(signum: int, _frame: Any) -> None:
+def killed_by(signum: int) -> None:
+    """End what the daemon started because of signal *signum*, and say so."""
     killed = kill_all()
     if killed:
-        logger.warning("Signal %s: killed %d process tree(s) the daemon started.", signum, killed)
+        logger.warning("Signal %s: ended %d process tree(s) and container(s) the daemon started.", signum, killed)
+
+
+def on_signal(signum: int, _frame: Any) -> None:
+    """End everything and leave at once (``daemon_stop`` answers first, when the bus is up)."""
+    killed_by(signum)
     if signum == signal.SIGINT:
         raise KeyboardInterrupt
     raise SystemExit(128 + signum)
 
 
-def install_exit_handlers() -> None:
-    """Kill the daemon's live trees when it is told to stop or exits (main thread only)."""
-    atexit.register(kill_all)
+def on_signals(handler: Any) -> None:
+    """Install *handler* for every signal that stops the daemon (main thread only)."""
     for name in ("SIGTERM", "SIGINT", "SIGHUP", "SIGBREAK"):
         number = getattr(signal, name, None)
         if number is not None:
-            signal.signal(number, _on_signal)
+            signal.signal(number, handler)
+
+
+def install_exit_handlers() -> None:
+    """End what the daemon started when it is told to stop or exits (main thread only)."""
+    atexit.register(kill_all)
+    on_signals(on_signal)
 
 
 class _Drain:
@@ -232,9 +209,12 @@ def run(
         timed_out = not _exited(process, timeout)
     finally:
         # The leader is not reaped yet: its PID, and so its group's, cannot be reused.
-        if forget(process) is not None:
+        tracked = forget(process) is not None
+        if tracked:
             kill(process, job)
         process.wait()
+    if not tracked:  # The daemon's exit ended it: that is no result of the command's.
+        raise exit_cleanup.Stopping()
     result = {
         "exit_code": None if timed_out else process.returncode,
         "stdout": out.text(),

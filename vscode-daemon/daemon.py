@@ -41,7 +41,7 @@ from typing import Any, Dict, Optional
 
 import app_run
 import git_read_at, self_host_checkout, self_host_git  # noqa: E401 - one line: this file may only shrink.
-import daemon_status
+import daemon_status, daemon_stop  # noqa: E401 - one line: this file may only shrink.
 import delivery_journal
 from daemon_status import DAEMON_VERSION, host_info  # noqa: F401 - re-exported for callers of daemon.py
 from delivery import deliver as _deliver
@@ -357,8 +357,9 @@ async def process_queued_delivery(nc, js, msg) -> None:
         await _publish_glassroom_status(nc, job["sprint_id"], f"{_delivery_summary(response)} (queued delivery)")
 
 
-async def consume_queued_deliveries(nc, js, ready=None) -> None:
-    """Wait for the backend's streams, then write each queued delivery (``ready`` is set once consuming)."""
+async def consume_queued_deliveries(nc, js, ready=None, delivering=None) -> None:
+    """Wait for the backend's streams, then write each queued delivery (``ready`` is set once consuming), holding the lock *delivering* so a stop waits for its report."""
+    delivering = delivering or asyncio.Lock()
     from nats.js import api
 
     config = api.ConsumerConfig(
@@ -379,17 +380,21 @@ async def consume_queued_deliveries(nc, js, ready=None) -> None:
     if ready is not None:
         ready["jetstream"] = True
     logger.info("Consuming queued deliveries from %s", nats_scope.DELIVERY_STREAM)
-    while True:
-        try:
-            msgs = await psub.fetch(1, timeout=5)
-        except (NATSTimeoutError, asyncio.TimeoutError):
-            continue
-        except Exception as e:  # noqa: BLE001 - Keep consuming across reconnects.
-            logger.warning("Fetching queued deliveries failed (%s); retrying", e)
-            await asyncio.sleep(2)
-            continue
-        for msg in msgs:
-            await process_queued_delivery(nc, js, msg)
+    try:
+        while True:
+            try:
+                msgs = await psub.fetch(1, timeout=5)
+            except (NATSTimeoutError, asyncio.TimeoutError):
+                continue
+            except Exception as e:  # noqa: BLE001 - Keep consuming across reconnects.
+                logger.warning("Fetching queued deliveries failed (%s); retrying", e)
+                await asyncio.sleep(2)
+                continue
+            for msg in msgs:
+                async with delivering:
+                    await process_queued_delivery(nc, js, msg)
+    finally:
+        await daemon_stop.leave(psub)
 
 
 # ---------------------------------------------------------------------------
@@ -425,14 +430,15 @@ def subscriptions(nc, jetstream=lambda: False):
     return [(subject, operator_limits.guarded(nc, subject, callback)) for subject, callback in served]
 
 
-async def main():
+async def main() -> int:
     logger.info("Connecting to NATS at %s...", nats_connect.safe_url(NATS_URL))
     nc = await connect_with_retry()
+    stop = daemon_stop.Stop()  # From here a signal ends in ``stop.finish``: replies first, then the exit.
     host = host_info()
 
     # The streams are the backend's: the consumer waits until they exist.
     state = {"jetstream": False}
-    consumer = asyncio.create_task(consume_queued_deliveries(nc, nc.jetstream(), state))
+    consumer = asyncio.create_task(consume_queued_deliveries(nc, nc.jetstream(), state, stop.delivering))
     for subject, callback in subscriptions(nc, lambda: state["jetstream"]):
         await nc.subscribe(subject, queue=QUEUE_GROUP, cb=callback)
     heartbeat = asyncio.create_task(daemon_status.heartbeat_loop(nc))
@@ -441,18 +447,15 @@ async def main():
     operator_limits.report_at_start()
     lsp_server.report_at_start()  # Off unless FABRIQUE_LSP_SERVERS names one (§5.16).
     try:
-        while True:
-            await asyncio.sleep(3600)
+        return await stop.wait()
     finally:
-        consumer.cancel()
-        heartbeat.cancel()
-        await nc.drain()
+        await stop.finish(nc, consumer, heartbeat)
 
 
 if __name__ == "__main__":
-    # SIGTERM, SIGINT, SIGHUP and exit kill the process trees host runs left (``host_process``).
+    # SIGTERM, SIGINT, SIGHUP and exit end every process tree and container the daemon started (``exit_cleanup``).
     host_process.install_exit_handlers()
     try:
-        asyncio.run(main())
+        raise SystemExit(asyncio.run(main()))
     except KeyboardInterrupt:
         pass
