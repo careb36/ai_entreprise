@@ -8,7 +8,8 @@ handler that uses the database is a ``def``, and what it must await (NATS, the
 daemon) goes back to the loop with ``on_loop``: the handler keeps its thread and
 its session, and only one of the two runs at a time.
 
-``backend/tests/test_routes_off_loop.py`` holds the rule.
+``backend/tests/test_process_state.py`` (the code) and ``backend/tests/
+_preconditions.py`` (every request the suite makes) hold the rule.
 """
 
 import asyncio
