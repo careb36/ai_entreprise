@@ -587,8 +587,9 @@ def test_postgres_two_workers_claim_and_close_once(pg):
 
 
 @needs_postgres
-def test_postgres_one_idempotency_key_creates_once(pg, monkeypatch):
+def test_postgres_what_is_sent_at_once_is_created_once(pg, monkeypatch):
     idempotency_race.check(pg, _race, monkeypatch)
+    idempotency_race.check_versions(pg, _race)
 
 
 @needs_postgres

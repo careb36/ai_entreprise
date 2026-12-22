@@ -43,7 +43,7 @@ from sqlalchemy.orm import object_session
 from sqlmodel import Session, func, select
 
 from services.contracts import company_standards as schema
-from services.platform import sod
+from services.platform import locks, sod
 from services.platform import sso_group_approvals as owners
 from services.platform.agent_service import AgentService
 
@@ -172,6 +172,8 @@ def create_draft(
     platform recorded, *origin_claim* an agent's own words, kept apart."""
     if origin not in ORIGINS:
         raise ValueError(f"unknown origin {origin!r}")
+    # Until the commit: two drafts at once do not share a number.
+    locks.in_transaction(session, locks.STANDARDS_VERSION, company_id)
     last = session.exec(
         select(func.max(CompanyStandardSet.version)).where(
             CompanyStandardSet.company_id == company_id

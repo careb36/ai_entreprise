@@ -348,7 +348,9 @@ def _revision(
         raise IntakeRefused(
             422, "Accepting as a specification revision needs the specification"
         )
-    spec = session.get(Specification, specification_id)
+    # Locked until the commit, as when a person revises it: two requests
+    # accepted at once land in one revision.
+    spec = session.get(Specification, specification_id, with_for_update=True)
     if spec is None or spec.company_id != item.company_id:
         raise IntakeRefused(404, f"Specification {specification_id} not found")
     if spec.status == "superseded":

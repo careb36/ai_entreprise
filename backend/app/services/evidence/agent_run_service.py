@@ -8,6 +8,7 @@ from schemas import AgentRunCreate
 from sqlmodel import Session, select
 
 from services.evidence import evidence_origin
+from services.platform import locks
 from services.platform.agent_service import AgentService
 
 MAX_ARTIFACT_SIZE_BYTES = 2 * 1024 * 1024
@@ -56,6 +57,11 @@ def ingest_agent_run(
         raise ArtifactTooLargeError("artifact exceeds the 2 MiB limit")
 
     artifact_digest = hashlib.sha256(payload.artifact.encode("utf-8")).hexdigest()
+    # Until the commit: the same work sent twice at once is one run, and two
+    # deliveries of one reference take a number each.
+    locks.in_transaction(
+        session, locks.RUN_VERSION, f"{payload.company_id}:{payload.external_ref}"
+    )
     recorded = select(AgentRun).where(
         AgentRun.company_id == payload.company_id,
         AgentRun.external_ref == payload.external_ref,

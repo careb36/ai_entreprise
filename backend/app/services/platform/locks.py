@@ -72,6 +72,10 @@ SCIM_GROUP = "scim-group"
 REGISTRATION = "registration"
 # The next support ticket's number, held until the ticket is committed.
 TICKET_NUMBER = "ticket-number"
+# The next version of a company's standards, and of one reference's runs: each
+# is read and stored under its lock.
+STANDARDS_VERSION = "standards-version"
+RUN_VERSION = "run-version"
 # One request under an ``Idempotency-Key`` (``idempotency.py``).
 IDEMPOTENCY_KEY = "idempotency-key"
 
