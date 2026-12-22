@@ -38,6 +38,7 @@ from services.loop import foundation_setup
 from services.loop.company_service import CompanyService
 from services.planning.discovery_service import DiscoveryService
 from services.platform import forge_policy_setting, memory_graph, registration
+from services.platform.idempotency import Attempt, IdempotencyRefused
 from services.release import git_setup, project_folder
 from services.workspace import sandbox
 from services.workspace.workspace_daemon import (
@@ -50,7 +51,7 @@ from services.workspace.workspace_daemon import (
 )
 from sqlmodel import Session
 
-from routers import company_sync
+from routers import company_sync, idempotent
 from routers.enterprise_agents import (  # noqa: F401 - re-exported
     _ROLE_RESPONSIBILITIES,
     _agent_company,
@@ -84,9 +85,21 @@ async def init_company(
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+    idempotency_key: idempotent.IdempotencyKeyHeader = None,
 ):
-    """Bootstrap a new company (CompanyService); its Git workflow and its foundation sprint follow the folder, as the daemon observed it (``services/release/git_setup.py``, ``services/loop/foundation_setup.py``)."""
+    """Bootstrap a new company (CompanyService); its Git workflow and its foundation sprint follow the folder, as the daemon observed it (``services/release/git_setup.py``, ``services/loop/foundation_setup.py``). With an ``Idempotency-Key``, once (``routers/idempotent.py``)."""
     require_company_creation(session, user)
+    with idempotent.once(session, user, "init_company", idempotency_key, req) as once:
+        return once.replay or await _create_company(req, request, session, user, once)
+
+
+async def _create_company(
+    req: CompanyInitRequest,
+    request: Request,
+    session: Session,
+    user: User | None,
+    once: Attempt,
+) -> dict:
     base = git_setup.clean_base(req.git_base_branch)
     nats = getattr(request.app.state, "nats_client", None)
     # The Owner's forge policy, checked against the ceiling before anything
@@ -124,6 +137,7 @@ async def init_company(
             git_base_branch=base,
             doc_language=req.doc_language,
             plan_foundation=foundation["planned"],
+            commit=False,
         )
         # The decision and its reason, with the daemon's observation beside
         # it (services/loop/foundation_setup.py).
@@ -132,6 +146,14 @@ async def init_company(
             result["skipped"] = [{"field": "permissions", "reason": NO_PERMISSIONS}]
         if stack is not req.detected_stack:
             result["detected_stack"] = stack  # read again after the sync
+        # The Owner's choice and what the daemon observed, on the new company's
+        # record, and the key's stored result: one transaction with the company.
+        result = company_sync.after_creation(session, user, result, req, synced)
+        once.keep(result, result["company_id"])
+        service.finish_company(result["company_id"], req.company_name)
+        return result
+    except IdempotencyRefused:
+        raise  # Another request stored this key first: 409, nothing created.
     except Exception as exc:  # noqa: BLE001 - Translate service failures to a sanitized API error.
         logger.error(f"Company initialization failed: {exc}")
         if synced is not None:
@@ -140,8 +162,6 @@ async def init_company(
         raise HTTPException(
             status_code=500, detail="Internal server error during initialization"
         )
-    # The Owner's choice and what the daemon observed, on the new company's record.
-    return company_sync.after_creation(session, user, result, req, synced)
 
 
 @router.post("/approve_task", tags=["Enterprise"])

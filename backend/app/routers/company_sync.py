@@ -129,17 +129,24 @@ def after_creation(
     req: CompanyInitRequest,
     synced: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """The Owner's policy and the sync's observation on the new company's record; the response."""
+    """The Owner's policy and the sync's observation on the new company's record; the response. The caller commits."""
     company_id = result.get("company_id")
     if company_id is None:
         return result
     actor = _actor(session, user)
     if req.forge_policy is not None:
         result["forge_policy"] = forge_policy_setting.set_policy(
-            session, company_id, req.forge_policy, at_creation=True, **actor
+            session,
+            company_id,
+            req.forge_policy,
+            at_creation=True,
+            commit=False,
+            **actor,
         )
     if synced is not None:
-        base_sync.record(session, company_id, synced, at="creation", **actor)
+        base_sync.record(
+            session, company_id, synced, at="creation", commit=False, **actor
+        )
         result["base_sync"] = synced
     return result
 

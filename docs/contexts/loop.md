@@ -87,7 +87,10 @@ The integration's review is in [release](release.md#a-persons-review-of-the-inte
 company, its agents and credentials, and plans "Sprint 0 — Foundations" unless
 it is declined, or the daemon observed the folder to be a repository with
 source code. The decision rests on the daemon's observation, never on a claim
-in the request; an unobserved folder gets the sprint.
+in the request; an unobserved folder gets the sprint. The company, the Owner's
+forge policy and the folder's sync record are one transaction, so a repeat
+under one `Idempotency-Key` creates nothing
+([platform](platform.md#a-repeated-creation-idempotency-key)).
 
 ### An agent's configuration and its revisions
 

@@ -398,7 +398,7 @@ def no_scrum_master_proxy(monkeypatch):
 
 # SCIM (#717), directory sync (#716), board columns (#829 slice 4), and the
 # workflow tables a sprint's close and a task page read (#829 slice 8).
-_PREFIXES = ("scim_", "sso_directory_sync", "board_columns", "workflow_", "release_")
+_PREFIXES = ("scim_", "sso_directory", "board_columns", "workflow_", "release_", "idem")
 SQLModel.metadata.create_all(
     _engine,
     tables=[

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
-import { api, ApiError, errorDetail, isUnanswered, setOnUnauthorized } from './api'
+import { api, ApiError, errorDetail, isStillRunning, isUnanswered, setOnUnauthorized } from './api'
+import { newIntention } from './api/idempotency'
 import { DEFAULT_LIMITS, setTimeLimits, timeLimitMs, type LongRequest } from './api/timeLimits'
 import { integrationReviewsApi } from './integrationReviews'
 import { specificationsApi } from './specifications'
@@ -93,6 +94,53 @@ describe('what is sent again (issue #965)', () => {
     const read = await failure(api.get('/v1/x'), 300_000)
     expect(errorDetail(read)).toBe('The server did not answer in time. Try again.')
     expect(isUnanswered(new ApiError(500, 'x'))).toBe(false)
+  })
+})
+
+describe('a creation sent again by the person', () => {
+  const keyOf = (call: number) => new Headers(vi.mocked(fetch).mock.calls[call][1]?.headers).get('Idempotency-Key')
+
+  it('keeps one key while the content is the same, and changes it with the content or once it is done', () => {
+    const intention = newIntention()
+    const first = intention.keyFor({ a: 1 })
+    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(intention.keyFor({ a: 1 })).toBe(first)
+    const changed = intention.keyFor({ a: 2 })
+    expect(changed).not.toBe(first)
+    intention.done()
+    expect(intention.keyFor({ a: 2 })).not.toBe(changed)
+  })
+
+  it('has a key on a page without crypto.randomUUID', () => {
+    vi.stubGlobal('crypto', { getRandomValues: (bytes: Uint8Array) => bytes.fill(255) })
+    expect(newIntention().keyFor(1)).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff')
+  })
+
+  it('sends the key quoted, and none on another write', async () => {
+    vi.mocked(fetch).mockResolvedValue(response(200, {}))
+    await api.initCompany(COMPANY, 'k-1')
+    await api.startSprint(SPRINT, 'k-2')
+    await api.startSprint(SPRINT)
+    expect([0, 1, 2].map(keyOf)).toEqual(['"k-1"', '"k-2"', null])
+  })
+
+  it('says to send it again as it is, only when it carries a key', async () => {
+    vi.mocked(fetch).mockImplementation(silent)
+    const lost = await failure(api.startSprint(SPRINT, 'k'), 200_000)
+    expect(errorDetail(lost)).toMatch(/Send it again without changing anything/)
+    expect(isUnanswered(lost)).toBe(true)
+    expect(errorDetail(await failure(api.startSprint(SPRINT), 200_000))).toMatch(/check before you repeat it/)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('knows a first attempt that still runs from another conflict', async () => {
+    await i18n.changeLanguage('es')
+    vi.mocked(fetch).mockResolvedValue(response(409, { detail: { code: 'idempotency_in_progress', message: 'still running' } }))
+    const running = await failure(api.startSprint(SPRINT, 'k'))
+    expect(isStillRunning(running)).toBe(true)
+    expect(errorDetail(running)).toMatch(/^Tu primer intento sigue en marcha/)
+    vi.mocked(fetch).mockResolvedValue(response(409, { detail: 'A sprint is running' }))
+    expect(isStillRunning(await failure(api.startSprint(SPRINT, 'k')))).toBe(false)
   })
 })
 

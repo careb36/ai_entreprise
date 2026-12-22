@@ -59,6 +59,7 @@ class CompanyService:
         git_base_branch: str | None = None,
         doc_language: str | None = None,
         plan_foundation: bool = True,
+        commit: bool = True,
     ) -> dict[str, Any]:
         """
         Bootstrap a new company tenant with its AI agents.
@@ -80,6 +81,9 @@ class CompanyService:
 
         This involves multiple tables and a non-critical Neo4j seed operation.
         Returns a summary of the created entities.
+
+        *commit* False leaves the transaction open: the caller adds what goes
+        with the company, then calls ``finish_company``.
         """
         # 1. Create the Company
         company = Company(
@@ -197,10 +201,9 @@ class CompanyService:
                     )
                 )
 
-        self.session.commit()
-
-        # 5. Seed Neo4j (Non-critical)
-        self._seed_neo4j(company.id, company_name)
+        self.session.flush()
+        if commit:
+            self.finish_company(company.id, company_name)
 
         if sprint is None:
             return {
@@ -218,6 +221,11 @@ class CompanyService:
             "message": f"Company initialized with {len(tasks)} foundation tasks",
             **({"start_refused": start_refused} if start_refused else {}),
         }
+
+    def finish_company(self, company_id: int, company_name: str) -> None:
+        """Commit the company, then seed Neo4j (non-critical)."""
+        self.session.commit()
+        self._seed_neo4j(company_id, company_name)
 
     def _seed_neo4j(self, company_id: int, company_name: str):
         """Seed a root Company node in Neo4j (Temporal Knowledge Graph)."""

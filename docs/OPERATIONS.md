@@ -855,6 +855,9 @@ The janitor applies these daily. `0` keeps everything.
 | `RETENTION_KPI_TURNS_DAYS` | 0 | KPI rows outside a hash chain |
 | `RETENTION_NOTIFICATIONS_DAYS` | 90 | notifications |
 
+Results stored for an `Idempotency-Key` are deleted after one day; there is no
+setting for it.
+
 There is no audit or task-event retention: each row is a link of a hash
 chain.
 

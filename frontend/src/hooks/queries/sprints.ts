@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppStore } from '../../store/useAppStore'
 import { QUERY_KEYS } from '../../services/queryKeys'
 import {
@@ -8,15 +8,19 @@ import {
   pollEvery,
   type BacklogItem,
 } from '../../services/api'
+import { newIntention } from '../../services/api/idempotency'
 
 // Sprints and their backlog: planning, starting, the board, dispatch, pause and resume, and their analytics.
 // Re-exported by hooks/useQueries.ts, which callers import.
 
+/** Sending the same sprint again after a lost answer returns the one started, not a second one. */
 export function useStartSprint() {
   const queryClient = useQueryClient()
+  const [intention] = useState(newIntention)
   return useMutation({
-    mutationFn: api.startSprint,
+    mutationFn: (data: Parameters<typeof api.startSprint>[0]) => api.startSprint(data, intention.keyFor(data)),
     onSuccess: () => {
+      intention.done()
       queryClient.invalidateQueries({ queryKey: ['sprint'] })
       queryClient.invalidateQueries({ queryKey: ['sprints'] })
     },

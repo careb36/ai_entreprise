@@ -57,7 +57,7 @@ function FolderSummary({ folder }: { folder: ProjectFolder }) {
 export function ReviewStep({
   folder, companyName, scopeSize, autonomyLevel, startNow, setStartNow, gitChoice,
   setGitChoice, remoteChoice, setRemoteChoice, agents, availableModels, mutationError, loading,
-  slow, outcomeUnknown,
+  slow, unsettled,
   handleSubmit, setStep,
 }: {
   folder: ProjectFolder
@@ -77,7 +77,8 @@ export function ReviewStep({
   /** It has run for a while: say the work goes on. */
   slow: boolean
   /** The creation got no answer: it may have been done. */
-  outcomeUnknown: boolean
+  /** The creation got no answer, or its first attempt still runs. */
+  unsettled: 'unknown' | 'running' | null
   handleSubmit: () => void
   setStep: (step: number) => void
 }) {
@@ -150,12 +151,12 @@ export function ReviewStep({
         </Summary>
       </div>
 
-      {mutationError && !outcomeUnknown && (
+      {mutationError && !unsettled && (
         <div role="alert" className="alert-error text-base">{t('companyNew.initializationError', { message: mutationError })}</div>
       )}
-      {outcomeUnknown && (
+      {unsettled && (
         <div role="alert" className="alert-error flex-col items-start text-base">
-          <span>{t('companyNew.outcomeUnknown')}</span>
+          <span>{unsettled === 'running' ? t('apiErrors.stillRunning') : t('companyNew.outcomeUnknown')}</span>
           {/* The list is the profile's: read again, so a company created meanwhile is in it. */}
           <Link to="/companies/select" onClick={() => { useAuthStore.getState().loadMe().catch(() => {}) }} className="mt-1 underline">{t('companyNew.checkCompanies')}</Link>
         </div>

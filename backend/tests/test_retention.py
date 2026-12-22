@@ -29,6 +29,7 @@ from models import (
     AuditLog,
     Company,
     CompanyMember,
+    IdempotencyKey,
     OutboxEvent,
     Sprint,
     TaskEvent,
@@ -528,3 +529,24 @@ def test_a_failed_cycle_is_tried_again_soon(monkeypatch):
     assert heartbeat.pause_seconds(False) == heartbeat.RETRY_SECONDS
     monkeypatch.setenv("JANITOR_INTERVAL_SECONDS", "10")
     assert heartbeat.pause_seconds(False) == 10
+
+
+def test_a_stored_result_goes_a_day_after_its_creation(db):
+    session, company_id, path = db
+    ages = {"young": timedelta(hours=23), "old": timedelta(hours=25)}
+    for name, age in ages.items():
+        session.add(
+            IdempotencyKey(
+                caller=1,
+                endpoint="start_sprint",
+                key_hash=name,
+                request_hash="r",
+                company_id=company_id,
+                result={},
+                created_at=(NOW - age).replace(tzinfo=None),
+            )
+        )
+    session.commit()
+    assert _apply(path)["idempotency_keys"] == 1
+    session.expire_all()
+    assert session.exec(select(IdempotencyKey.key_hash)).all() == ["young"]

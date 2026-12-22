@@ -1,4 +1,5 @@
 import { fetchApi, type Http } from './client'
+import { idempotencyHeaders } from './idempotency'
 import type { RunWindowHold } from './runWindow'
 import { timeLimitMs } from './timeLimits'
 
@@ -249,9 +250,10 @@ export const sprintEndpoints = (api: Http) => ({
   updateBacklogItem: (itemId: number, data: { status?: string; priority?: string; assignee?: string; comment?: string }) =>
     api.patch<BacklogItem>(`/v1/backlog/${itemId}`, data),
 
-  startSprint: (data: { company_id: number; sprint_name: string; start_date: string; scope_size: string; goal?: string; objective?: string; plan_id?: string; backlog_items: any[]; carry_over_ids?: number[]; specification_id?: number; team?: string[]; suggested_team?: string[] }) =>
+  /** With *key*, sending the same request again returns the sprint it started (`./idempotency.ts`). */
+  startSprint: (data: { company_id: number; sprint_name: string; start_date: string; scope_size: string; goal?: string; objective?: string; plan_id?: string; backlog_items: any[]; carry_over_ids?: number[]; specification_id?: number; team?: string[]; suggested_team?: string[] }, key?: string) =>
     fetchApi<{ sprint_id: number; backlog_item_ids?: number[]; sprint_url?: string }>('/v1/start_sprint', {
-      method: 'POST', body: JSON.stringify(data), timeoutMs: timeLimitMs('start_sprint'),
+      method: 'POST', body: JSON.stringify(data), headers: idempotencyHeaders(key), timeoutMs: timeLimitMs('start_sprint'),
     }),
 
   planSprint: (data: { company_id: number; prompt?: string; scope_size: 'S' | 'M' | 'L'; specification_id?: number; team?: string[] }) =>

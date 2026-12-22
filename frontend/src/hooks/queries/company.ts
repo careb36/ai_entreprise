@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { QUERY_KEYS } from '../../services/queryKeys'
 import {
@@ -5,6 +6,7 @@ import {
   type MessageFilters,
   type InitCompanyRequest,
 } from '../../services/api'
+import { newIntention } from '../../services/api/idempotency'
 
 // The company: its inbox, procedures, the conversation between roles, setup, members, the GitHub binding and lineage.
 // Re-exported by hooks/useQueries.ts, which callers import.
@@ -69,9 +71,12 @@ export function useDiscoverTeam() {
   })
 }
 
+/** Sending the same company again after a lost answer returns the one created, not a second one. */
 export function useInitCompany() {
+  const [intention] = useState(newIntention)
   return useMutation({
-    mutationFn: (data: InitCompanyRequest) => api.initCompany(data),
+    mutationFn: (data: InitCompanyRequest) => api.initCompany(data, intention.keyFor(data)),
+    onSuccess: intention.done,
   })
 }
 

@@ -12,10 +12,13 @@ export function statusText(status: number): string {
 /**
  * A request that got no answer. For a write the outcome is unknown: the
  * server may have done it, so the sentence says to look before repeating it.
+ * A write sent with an `Idempotency-Key` is `repeatable`: the server answers a
+ * repeat with the first result, so the sentence says to send it again as it is.
  */
-export function unansweredText(cause: 'timeout' | 'network', write: boolean): string {
-  if (cause === 'timeout') return write ? i18n.t('apiErrors.timeoutWrite') : i18n.t('apiErrors.timeout')
-  return write ? i18n.t('apiErrors.networkWrite') : i18n.t('apiErrors.network')
+export function unansweredText(cause: 'timeout' | 'network', kind: 'read' | 'write' | 'repeatable'): string {
+  if (kind === 'read') return cause === 'timeout' ? i18n.t('apiErrors.timeout') : i18n.t('apiErrors.network')
+  if (kind === 'repeatable') return cause === 'timeout' ? i18n.t('apiErrors.timeoutRepeatable') : i18n.t('apiErrors.networkRepeatable')
+  return cause === 'timeout' ? i18n.t('apiErrors.timeoutWrite') : i18n.t('apiErrors.networkWrite')
 }
 
 /** A request refused, or not sent, because the caller has asked too often. */
@@ -51,6 +54,7 @@ export function reasonIn(detail: unknown): string | undefined {
   if (typeof detail === 'string') return detail && !NO_REASON.has(detail.toLowerCase()) ? detail : undefined
   if (Array.isArray(detail)) return validationText(detail)
   // Some endpoints answer with {message, ...} (e.g. GitHub rate limits).
-  const message = (detail as { message?: unknown } | null | undefined)?.message
+  const { message, code } = (detail ?? {}) as { message?: unknown; code?: unknown }
+  if (code === 'idempotency_in_progress') return i18n.t('apiErrors.stillRunning')
   return typeof message === 'string' && message ? message : undefined
 }

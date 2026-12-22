@@ -3,7 +3,7 @@
 Every operational event in La Fabrique must carry the same correlation fields
 so that GlassRoom, logs, and audit can be joined end-to-end:
 
-- ``event_id``       — unique per emission, used for idempotency.
+- ``event_id``       — unique per emission.
 - ``interaction_id`` — workflow-level correlation across agent turns.
 - ``sprint_id``      — sprint scope when the event applies to one.
 - ``task_id``        — backlog item when the event applies to a single card.
