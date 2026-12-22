@@ -22,6 +22,14 @@ export const WEB_PAGE_HEADERS: Readonly<Record<string, string>> = {
   'Cross-Origin-Opener-Policy': 'same-origin',
 }
 
+// Where the dev server forwards the API's paths when the page calls them on its
+// own origin (VITE_API_SAME_ORIGIN=true): compose names the backend's container.
+// `xfwd` keeps the caller's address for the backend's rate limits
+// (TRUSTED_PROXY_IPS). FRONTEND_ALLOWED_HOSTS: the names, besides localhost,
+// the page may be opened under, e.g. behind an https proxy (issue #951).
+const apiProxy = () => ({ target: process.env.API_PROXY_TARGET || 'http://localhost:8000', changeOrigin: true, xfwd: true })
+const allowedHosts = () => (process.env.FRONTEND_ALLOWED_HOSTS ?? '').split(',').map(host => host.trim()).filter(Boolean)
+
 export default defineConfig(({ mode }) => ({
   // Tailwind CSS 4 through its Vite plugin; its configuration is in
   // src/styles/index.css (`@theme`), not in a JavaScript file (issue #843).
@@ -58,12 +66,8 @@ export default defineConfig(({ mode }) => ({
     port: 5173,
     strictPort: true,
     headers: { ...WEB_PAGE_HEADERS },
-    proxy: {
-      '/v1': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-      },
-    },
+    allowedHosts: allowedHosts(),
+    proxy: { '/v1': apiProxy(), '/health': apiProxy() },
     watch: {
       usePolling: true,
       interval: 1000,

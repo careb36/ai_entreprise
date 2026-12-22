@@ -88,7 +88,7 @@ export interface OwnerActionPreview {
   facts?: Record<string, unknown>
   /** Why it cannot start now (not covered by the digest). */
   blockers?: string[]
-  /** A start needs a fresh re-authentication (a protected land). */
+  /** A start needs a fresh re-authentication (a protected land, a push, a close). */
   step_up?: boolean
   /** The digest a start must echo: what the dialog showed is what runs. */
   confirmation: string
@@ -102,7 +102,14 @@ export interface OwnerActionOptions {
   issues?: { number: number; title: string; url: string | null }[]
 }
 
-// The Owner's only: a Manager or an API token gets 403.
+/** Why an action on the deployment is not this person's to run (the backend's `operator_refusal`). */
+const OPERATOR_REASONS = new Set(['operator_not_configured', 'not_operator', 'operator_sso_required'])
+
+/** Whether *action* waits only on who the person is: they can neither run nor cancel it. */
+export const refusesOperator = (action: Pick<OwnerAction, 'reason'>) => OPERATOR_REASONS.has(action.reason ?? '')
+
+// The Owner's only: a Manager or an API token gets 403, and so does an Owner
+// who is no operator of the deployment for an action on its repository.
 export const ownerActionEndpoints = (http: Http) => ({
   getOwnerActions: (companyId: number) =>
     http.get<{ actions: OwnerAction[] }>('/v1/owner_actions', { company_id: companyId }),

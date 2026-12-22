@@ -57,8 +57,8 @@ your projects.
 
 ```bash
 cp .env.example .env
-# Fill in POSTGRES_PASSWORD, NEO4J_PASSWORD and NEO4J_AUTH, JWT_SECRET_KEY,
-# FERNET_SECRET_KEY, AUDIT_SIGNING_KEY and DEEPSEEK_API_KEY.
+# Fill in POSTGRES_PASSWORD, NEO4J_PASSWORD, JWT_SECRET_KEY, FERNET_SECRET_KEY,
+# AUDIT_SIGNING_KEY, LLM_PROXY_INTERNAL_TOKEN and DEEPSEEK_API_KEY.
 
 docker compose up -d          # backend :8000, frontend :5173, LLM proxy :5100
 ./scripts/start-daemon.sh     # on the computer that holds your projects
@@ -74,10 +74,18 @@ Then:
 
 1. Check the stack: `curl -s localhost:8000/health` (`/health/deep` for each
    dependency). The API docs are at `http://localhost:8000/docs`.
-2. Check the model keys: `curl -s localhost:5100/v1/providers`.
+2. Check the model keys, with the token the proxy shares with the backend:
+
+   ```bash
+   TOKEN=$(grep '^LLM_PROXY_INTERNAL_TOKEN=' .env | cut -d= -f2-)
+   curl -s -H "X-Internal-Token: $TOKEN" localhost:5100/v1/providers
+   ```
 3. Open `http://localhost:5173`, register and create a **New company**. Pick a
    project folder on the daemon's computer, such as `/home/you/src/app`.
 4. Write a specification or plan a sprint, and follow it on the board.
+
+Every port is published on this computer only. To open the app from another
+device, see [Use the app from another device](docs/OPERATIONS.md#use-the-app-from-another-device).
 
 Neo4j is optional and on by default. To run without it:
 `NEO4J_ENABLED=false docker compose up -d --scale neo4j=0`.
