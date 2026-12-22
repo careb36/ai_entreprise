@@ -125,6 +125,8 @@ or missed, a reminder. `brief_mail.py` mails it to Owners and Managers.
   `land_branch`, `push_main`, `close_issue`), parameter validation, the confirmation digest,
   one run at a time (`locks.in_transaction`), and the run's record: start,
   cancel request and finish audited `owner_action_<step>` as `human:<id>`.
+  An entry is the deployment operator's (`Action.operator`, the default;
+  `auth_policy.require_operator`, `OPERATOR_EMAILS`) besides the Owner's.
 - `owner_action_runner.py`: the job. The checkout goes through the daemon
   (`workspace.self_host.checkout`, a folder name only); the harness's other
   steps (`scripts/self_host`) run in a worker thread with `in_process_api.py`,
@@ -173,8 +175,8 @@ or missed, a reminder. `brief_mail.py` mails it to Owners and Managers.
   record is stored as it wrote it (`verification_record`, a claim), apart
   from what the daemon observed (`main_before`, `main_after`, `exit_code`).
 - Routes: `routers/owner_actions.py` (and `GET …/{name}/options`: the
-  daemon's branches or the open issues to pick from); the inbox lists the catalogue for an
-  Owner (`owner_actions`) and marks a blocked task that names an action.
+  daemon's branches or the open issues to pick from); the inbox lists the actions the
+  Owner may run (`owner_actions`) and marks a blocked task that names an action.
 
 ### The segregation-of-duties report
 

@@ -57,6 +57,9 @@ async def probe_nats(nats_client: Any) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001  # defensive: SDK shape can change
         return _down(f"introspection_error: {exc}")
     if not is_connected:
+        # ``closed`` ends the connection for good; anything else reconnects.
+        if getattr(nats_client, "state", None) == "closed":
+            return _down("closed: restart the backend")
         return _down("disconnected")
     return _ok(
         servers=getattr(nc, "connected_url", None) and str(nc.connected_url) or "?",
@@ -204,7 +207,9 @@ async def aggregate(
 
     ``nats_state`` is the backend's NATS connection lifecycle state
     (``"connecting"`` while the startup connector is still retrying,
-    ``"connected"`` once workers have started); it is reported as the
+    ``"connected"`` once workers have started, ``"disconnected"`` while a
+    lost connection is retried, ``"closed"`` when the server ended it for
+    good); it is reported as the
     top-level ``nats`` field when given. ``backend_capabilities``
     (``capabilities.from_state``), when given, is reported with the LLM
     proxy's as the top-level ``capabilities`` section (issue #751); it never

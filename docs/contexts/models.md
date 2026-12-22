@@ -126,9 +126,13 @@ there too.
 - `timeouts.py`, `gunicorn.conf.py`: one budget, `LLM_UPSTREAM_TIMEOUT_SECONDS`,
   enforced as a deadline on the whole body: at the deadline the socket is shut
   down, so a read blocked on a silent provider returns on time.
-- `connections.py`: a company's own connection, honoured only with
-  `LLM_PROXY_INTERNAL_TOKEN` and with the backend's decision on its address;
-  `pinned.py` connects to that address, and no redirect is followed.
+- `internal_token.py`: with `LLM_PROXY_INTERNAL_TOKEN` set, every route but
+  `/health` answers 403 `internal_token_required` without it (issue #951).
+  Every backend call sends it (`llm_proxy_client.internal_token_headers`): the
+  client, the LangChain models of `model_factory` and the support chat.
+- `connections.py`: a company's own connection, refused while
+  `LLM_PROXY_INTERNAL_TOKEN` is unset or without the backend's decision on its
+  address; `pinned.py` connects to that address, and no redirect is followed.
 - `usage.py`: `reported` or `estimated`. `quota.py`: per-business-unit token
   quotas (429 at the limit, `X-Quota-Warning` from 80 %).
 - `provider_keys.py`, `provider_status.py`: whether each key works, observed

@@ -4,7 +4,8 @@
 Only a signed-in Owner previews or starts them. The preview observes the
 repository through the daemon and GitHub (both faked here: no land.sh, no
 push, no GitHub call), and its digest covers what it observed, so a branch
-that moved or another comment is a 409. A protected land needs the step-up,
+that moved or another comment is a 409. A protected land, a push and a close
+need the step-up,
 a land waits for active sprints and self-hosting runs, a push that is not a
 fast-forward is refused, and an issue whose fix is not on origin is closed
 only with the explicit override. No job runs here
@@ -17,6 +18,7 @@ import secrets
 import audit_signing
 import auth_tokens
 import pytest
+from config import settings
 from models import AuditLog, Company, CompanyMember, OwnerActionRun, Sprint, User
 from passwords import hash_password
 from services.management import owner_actions, owner_git_runner
@@ -39,6 +41,7 @@ def _audit(monkeypatch, tmp_path):
     key = secrets.token_hex(16)
     monkeypatch.setattr(audit_signing, "_configured_key", lambda: key)
     login_throttle.reset()
+    monkeypatch.setattr(settings, "OPERATOR_EMAILS", "")
 
 
 @pytest.fixture
@@ -162,7 +165,7 @@ def _company(session):
 
 
 def _owner(session, company_id):
-    """An Owner who signed in with a password (so the step-up asks for it)."""
+    """An Owner and operator with a password (so the step-up asks for it)."""
     user = User(
         email=f"owner-{secrets.token_hex(4)}@example.com",
         full_name="O",
@@ -174,6 +177,7 @@ def _owner(session, company_id):
         CompanyMember(company_id=company_id, user_id=user.id, human_role="Owner")
     )
     session.commit()
+    settings.OPERATOR_EMAILS += f",{user.email}"  # the fixture restores it
     token = auth_tokens.create_access_token(user_id=user.id, email=user.email)
     return {"Authorization": f"Bearer {token}"}, user
 
@@ -463,7 +467,10 @@ def test_a_push_shows_the_commits_that_become_public(
         shown["facts"]["commits"] == world["push"]["commits"]
         and shown["blockers"] == []
     )
-    assert _start(test_client, "push_main", company.id, owner, shown).status_code == 202
+    started = _start(
+        test_client, "push_main", company.id, owner, shown, password=PASSWORD
+    )
+    assert started.status_code == 202, started.text
     assert world["launched"][0]["facts"]["main"] == MAIN
 
 
@@ -495,7 +502,9 @@ def test_close_is_refused_when_the_fix_is_not_on_origin_unless_overridden(
     assert overridden["blockers"] == [] and "override" in [
         e["key"] for e in overridden["effect"]
     ]
-    started = _start(test_client, "close_issue", company.id, owner, overridden)
+    started = _start(
+        test_client, "close_issue", company.id, owner, overridden, password=PASSWORD
+    )
     assert started.status_code == 202, started.text
     row = sqlite_session.exec(
         select(AuditLog).where(
@@ -536,6 +545,40 @@ def test_the_comment_confirmed_is_the_comment_the_run_gets(
         owner,
         {**suggested["params"], "comment": edited},
     )
-    started = _start(test_client, "close_issue", company.id, owner, shown)
+    started = _start(
+        test_client, "close_issue", company.id, owner, shown, password=PASSWORD
+    )
     assert started.status_code == 202, started.text
     assert world["launched"][-1]["params"]["comment"] == edited
+
+
+@pytest.mark.parametrize(
+    "name,params", [("push_main", {}), ("close_issue", {"issue_number": 9})]
+)
+def test_a_push_and_a_close_need_the_step_up(
+    sqlite_session,
+    test_client,
+    enforcement,  # noqa: F811
+    world,
+    name,
+    params,
+):
+    company = _company(sqlite_session)
+    owner, _ = _owner(sqlite_session, company.id)
+    shown = _preview(test_client, name, company.id, owner, params)
+    assert shown["step_up"] is True
+    for password, code in ((None, "step_up_required"), ("nope", "step_up_failed")):
+        refused = _start(test_client, name, company.id, owner, shown, password=password)
+        assert refused.status_code == 403
+        assert refused.json()["detail"]["code"] == code
+    assert world["launched"] == []
+    assert sqlite_session.exec(select(OwnerActionRun)).all() == []
+    started = _start(test_client, name, company.id, owner, shown, password=PASSWORD)
+    assert started.status_code == 202, started.text
+    row = sqlite_session.exec(
+        select(AuditLog).where(
+            AuditLog.interaction_id == f"owner_action:{started.json()['id']}"
+        )
+    ).one()
+    assert row.result["step_up"] == "password"
+    assert PASSWORD not in str(row.details) and PASSWORD not in str(row.result)

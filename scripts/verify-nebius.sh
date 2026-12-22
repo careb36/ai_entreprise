@@ -8,6 +8,7 @@
 #
 # Uso:  NEBIUS_API_KEY=... ./scripts/verify-nebius.sh
 #       PROXY_URL=http://localhost:5100 ./scripts/verify-nebius.sh   # reusa uno vivo
+#       (con LLM_PROXY_INTERNAL_TOKEN en el entorno si el proxy lo tiene)
 #
 # Sale con 0 solo si las tres capas responden.
 set -uo pipefail
@@ -16,6 +17,9 @@ set -uo pipefail
 BASE="${NEBIUS_PROXY_URL:-https://api.tokenfactory.nebius.com/v1}"
 MODEL="${NEMOTRON_MODEL:-nvidia/nemotron-3-super-120b-a12b}"
 PROXY_URL="${PROXY_URL:-http://localhost:5100}"
+# El proxy pide este token en cada ruta cuando está configurado.
+AUTH=()
+[ -z "${LLM_PROXY_INTERNAL_TOKEN:-}" ] || AUTH=(-H "X-Internal-Token: $LLM_PROXY_INTERNAL_TOKEN")
 fail=0
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
@@ -31,7 +35,7 @@ else
 fi
 
 say "2. Catálogo del proxy ($PROXY_URL/v1/models)"
-if models=$(curl -sf -m 30 "$PROXY_URL/v1/models"); then
+if models=$(curl -sf -m 30 ${AUTH[@]+"${AUTH[@]}"} "$PROXY_URL/v1/models"); then
   printf '%s' "$models" | python3 -c '
 import json, sys
 m = [x for x in json.load(sys.stdin).get("models", []) if x.get("provider") == "nebius"]
@@ -46,7 +50,7 @@ fi
 
 say "3. Completion real vía proxy ($MODEL)"
 resp=$(curl -s -m 120 -X POST "$PROXY_URL/v1/chat/completions" \
-  -H "Content-Type: application/json" \
+  -H "Content-Type: application/json" ${AUTH[@]+"${AUTH[@]}"} \
   -d "{\"model\":\"$MODEL\",\"role\":\"architect\",\"max_tokens\":700,\"messages\":[{\"role\":\"user\",\"content\":\"Answer in one short sentence: what does evidence-based verification mean?\"}]}")
 printf '%s' "$resp" | python3 -c '
 import json,sys

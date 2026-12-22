@@ -8,11 +8,10 @@ OpenAI-compatible endpoint with that key instead of its own, and the company's
 token budget still applies (``X-Business-Unit-ID``).
 
 The header is honoured only with ``X-Internal-Token`` equal to
-``LLM_PROXY_INTERNAL_TOKEN``, a secret the backend and the proxy share: the
-proxy's port can be reached from outside the backend, and without that check
-anyone reaching it could make it call any URL with any key. With no token
-configured, connections are refused. The key never reaches a log line or a
-response.
+``LLM_PROXY_INTERNAL_TOKEN``, a secret the backend and the proxy share
+(``internal_token.py``, which asks for it on every route). With no token
+configured, connections are refused, though the other calls are served. The
+key never reaches a log line or a response.
 
 ``destination`` is the backend's decision on where that endpoint may be
 (``services/models/provider_destination.py``, issue #955): the one public
@@ -24,27 +23,21 @@ redirect is never followed.
 from __future__ import annotations
 
 import base64
-import hmac
 import ipaddress
 import json
-import os
 from urllib.parse import urlparse
 
+import internal_token
 import pinned
 import thinking
 from upstream import UpstreamError, check_openai_answer
 from usage import openai_reported_count, openai_text, with_usage
 
 CONNECTION_HEADER = "X-Provider-Connection"
-TOKEN_HEADER = "X-Internal-Token"
 
 
 class ConnectionRefused(Exception):
     """A connection header the proxy will not use; the message says why."""
-
-
-def configured_token() -> str:
-    return os.getenv("LLM_PROXY_INTERNAL_TOKEN", "").strip()
 
 
 def _address(conn: dict) -> str | None:
@@ -65,10 +58,9 @@ def from_headers(headers) -> dict | None:
     raw = headers.get(CONNECTION_HEADER)
     if not raw:
         return None
-    token = configured_token()
-    if not token:
+    if not internal_token.configured():
         raise ConnectionRefused("company connections are disabled: LLM_PROXY_INTERNAL_TOKEN is not set")
-    if not hmac.compare_digest(str(headers.get(TOKEN_HEADER) or ""), token):
+    if not internal_token.matches(headers):
         raise ConnectionRefused("the internal token is missing or wrong")
     try:
         conn = json.loads(base64.b64decode(raw, validate=True).decode("utf-8"))
