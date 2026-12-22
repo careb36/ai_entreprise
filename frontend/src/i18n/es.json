@@ -1663,7 +1663,9 @@
       "bitbucket": "Bitbucket",
       "other": "Git",
       "none": "No es un repositorio git"
-    }
+    },
+    "roots": "Este daemon trabaja en carpetas dentro de: {{roots}}. Quien lo ejecuta las cambia con FABRIQUE_PROJECT_ROOTS.",
+    "noRoots": "Este daemon no tiene ninguna carpeta de proyecto permitida. Quien lo ejecuta las define con FABRIQUE_PROJECT_ROOTS."
   },
   "folderPicker": {
     "title": "Elige la carpeta del proyecto",
@@ -2463,7 +2465,10 @@
       "envHint": "Un nombre por línea. Los valores vienen de la computadora que ejecuta el código, nunca de aquí.",
       "envInvalid": "No son nombres de variables: {{names}}",
       "envList": "Variables que ve: {{names}}.",
-      "envNone": "No ve variables de la computadora."
+      "envNone": "No ve variables de la computadora.",
+      "hostUnavailable": "El modo host no está disponible en este daemon: un comando que lo pide se rechaza. Quien ejecuta el daemon lo permite con FABRIQUE_SANDBOX_REQUIRED=host.",
+      "hostRaised": "Este daemon ejecuta en {{mode}} todo comando de host: así lo exige quien lo ejecuta.",
+      "envNotPassed": "Este daemon no pasa estas variables: {{names}}. Quien lo ejecuta las permite por nombre con FABRIQUE_SANDBOX_ENV_ALLOW."
     },
     "cache": {
       "hint": "La caché de dependencias en la computadora del daemon conserva los paquetes instalados entre ejecuciones. Reiniciarla elimina el volumen de caché y levanta una cuarentena; la próxima ejecución vuelve a instalar.",

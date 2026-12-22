@@ -361,7 +361,8 @@ whether it runs and the sandbox decides where.
 
 - `host`: no isolation. `DELIVERY_SANDBOX` defaults to `container`
   (`backend/app/config.py`); a company chooses `host` only with an Owner's
-  acknowledgement. A host command still gets an environment without the
+  acknowledgement, and the daemon runs it only with
+  `FABRIQUE_SANDBOX_REQUIRED=host` on its machine. A host command still gets an environment without the
   daemon's bus credentials, its own settings or anything credential-shaped
   (`FABRIQUE_HOST_ENV_ALLOW` names exceptions), and a process tree of its own
   that is killed at the timeout, when the shell exits and when the daemon
@@ -376,6 +377,19 @@ The daemon reports the mode it applied and never falls back to the host.
 `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine forces every
 request into that mode or refuses it (`backend/tests/test_sandbox_floor.py`).
 Cache volumes: `docs/archive/design/EXECUTION_ENVIRONMENT.md`.
+
+**The operator of the daemon's machine sets its limits**
+(`vscode-daemon/operator_limits.py`, issue #953; NIST SP 800-53 AC-6, CM-7),
+held for every subject before its handler, whatever the backend sends:
+
+- **Folders:** a project is under `FABRIQUE_PROJECT_ROOTS` after symlinks are
+  resolved (default: the home folder), never in a hidden folder or La
+  Fabrique's own checkout unless listed by name.
+- **Host mode** is off unless allowed; a request that names no sandbox reads
+  as `host`.
+- **Variables:** the sandbox receives only names in
+  `FABRIQUE_SANDBOX_ENV_ALLOW` (default: none), never the daemon's own; the
+  others are reported on the run.
 
 **A declared program** (`workspace__run_program`, `sandbox.purpose: program`,
 `vscode-daemon/program_run.py`, PROTOCOL.md §5.12): the agents run only the
@@ -400,9 +414,8 @@ refuses what it cannot read. `FABRIQUE_COMMAND_DENY` adds a local deny list a
 request cannot relax. Test commands come from repository markers, never from
 a model.
 
-**What remains open:** the daemon reads a request that names no sandbox as
-`host` unless `FABRIQUE_SANDBOX_REQUIRED` raises it; the backend sends no
-per-company command policy; there is no egress allowlist (the container's
+**What remains open:** the backend sends no per-company command policy; there
+is no egress allowlist (the container's
 network is off unless `DELIVERY_SANDBOX_NETWORK`). Until these close, treat
 `workspace.execute` as privileged and set the sandbox as in §10.8.
 
@@ -588,6 +601,7 @@ Before the stack serves anyone but the person running it (variables in
 - [ ] **Secrets at rest.** `FERNET_SECRET_KEY` set; `AUDIT_SIGNING_KEY` set.
 - [ ] **MCP servers.** `MCP_STDIO_ALLOWED_COMMANDS` empty, or only fixed server binaries in a directory the backend cannot write, never an interpreter, package runner or shell; `MCP_HTTP_ALLOWED_HOSTS` empty unless a server cannot speak https (§8.7).
 - [ ] **Sandbox.** With `DELIVERY_TESTS_ENABLED`, `DELIVERY_SANDBOX=container` (or each company's mode) and `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine.
+- [ ] **Daemon's folders.** `FABRIQUE_PROJECT_ROOTS` lists only the folders that hold projects; `FABRIQUE_SANDBOX_ENV_ALLOW` only the variables a project needs.
 
 ## 11. Secure Coding Rules for All Agents
 

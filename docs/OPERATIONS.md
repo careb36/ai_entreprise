@@ -17,6 +17,7 @@ is in [`CONFIGURATION.md`](CONFIGURATION.md).
    `./scripts/start-daemon.sh` (`.ps1` on Windows). On a server instead
    (`docker compose --profile docker-daemon up`), also set
    `DELIVERY_SANDBOX=container` and `FABRIQUE_SANDBOX_REQUIRED=container`.
+   Projects outside your home folder need `FABRIQUE_PROJECT_ROOTS`.
    Keep `NATS_BIND=127.0.0.1` unless the daemon is on another machine
    ([Securing the bus](#securing-the-bus)).
 4. Check `GET /health` and the model keys (below). Register the first user
@@ -110,6 +111,15 @@ identities at one provider. Nothing changed.
    takes no lock.
 5. Check `GET /health/deep`, a running sprint, and the startup log for
    `is set but no longer does anything` (remove those settings).
+6. Once, when the workspace daemon is from before issue #953, set on its
+   computer what it needs before starting it (its startup log and the New
+   company and Sandbox pages say what applies):
+   - projects outside your home folder, in a hidden folder or in La
+     Fabrique's own checkout: `FABRIQUE_PROJECT_ROOTS` with every folder;
+   - a company or `DELIVERY_SANDBOX` in `host` mode:
+     `FABRIQUE_SANDBOX_REQUIRED=host`, or move them to `container`;
+   - companies that list sandbox variables, or a console producer's key:
+     `FABRIQUE_SANDBOX_ENV_ALLOW` with those names.
 
 Roll back: stop everything, `scripts/backup.sh restore <file> --yes`, check
 out the previous release, build and start.

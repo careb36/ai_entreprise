@@ -87,6 +87,11 @@ async def workspace_status(
         "sandbox_cache": status.get("sandbox_cache"),
         # Its environment volume (#315): allowed, and the projects quarantined.
         "sandbox_environment": status.get("sandbox_environment"),
+        # What the daemon's operator allows (PROTOCOL.md §5.19): the folders it
+        # works in, host mode, the variables it passes; null from an older one.
+        "project_roots": status.get("project_roots"),
+        "host_mode": status.get("host_mode"),
+        "sandbox_variables": status.get("sandbox_variables"),
         "jetstream": bool(getattr(request.app.state, "jetstream", False)),
         "protocol": protocol,
         "heartbeat": heartbeat,

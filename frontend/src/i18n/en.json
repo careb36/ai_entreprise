@@ -1663,7 +1663,9 @@
       "bitbucket": "Bitbucket",
       "other": "Git",
       "none": "Not a git repository"
-    }
+    },
+    "roots": "This daemon works in folders under: {{roots}}. Whoever runs it changes them with FABRIQUE_PROJECT_ROOTS.",
+    "noRoots": "This daemon has no project folder allowed. Whoever runs it sets them with FABRIQUE_PROJECT_ROOTS."
   },
   "folderPicker": {
     "title": "Choose a project folder",
@@ -2463,7 +2465,10 @@
       "envHint": "One name per line. Values come from the computer that runs the code, never from here.",
       "envInvalid": "Not variable names: {{names}}",
       "envList": "Variables it sees: {{names}}.",
-      "envNone": "It sees no variables from the computer."
+      "envNone": "It sees no variables from the computer.",
+      "hostUnavailable": "Host mode is not available on this daemon: a command that asks for it is refused. Whoever runs the daemon allows it with FABRIQUE_SANDBOX_REQUIRED=host.",
+      "hostRaised": "This daemon runs every host command in {{mode}} instead: whoever runs it requires so.",
+      "envNotPassed": "This daemon does not pass these variables: {{names}}. Whoever runs it allows them by name with FABRIQUE_SANDBOX_ENV_ALLOW."
     },
     "cache": {
       "hint": "The dependency cache on the daemon's computer keeps installed packages between runs. Resetting it removes the cache volume and lifts a quarantine; the next run installs again.",

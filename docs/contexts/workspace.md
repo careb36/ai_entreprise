@@ -31,8 +31,15 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   hash from the agent or the client is never accepted.
 - Agent code runs in the sandbox mode the company asked for (`host`,
   `container`, `bwrap`), and the daemon reports what it applied. With
-  `FABRIQUE_SANDBOX_REQUIRED` set, the daemon raises a request to that mode or
-  refuses it, never the host.
+  `FABRIQUE_SANDBOX_REQUIRED` set to `container` or `bwrap`, the daemon raises
+  a request to that mode or refuses it, never the host.
+- The operator of the daemon's computer decides what may be asked of it
+  (`operator_limits.py`, issue #953, PROTOCOL.md §5.19). `daemon.subscriptions`
+  puts every subject behind one check: the folder named is under
+  `FABRIQUE_PROJECT_ROOTS` once links are resolved, host mode runs only with
+  `FABRIQUE_SANDBOX_REQUIRED=host`, and the sandbox gets only the variables in
+  `FABRIQUE_SANDBOX_ENV_ALLOW`. A new subject that names a folder in another
+  field than `workspace_root` must be added to that check.
 - Every command goes through the daemon's command policy (`command_policy.py`).
 - A host-mode command (`sandbox.mode: host`, and the application check on
   the host) runs through `host_process.py`: an environment without the
@@ -177,7 +184,8 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
 
 - Core: `daemon.py` (the subject handlers), `nats_connect.py` (credentials,
   TLS, waits for the backend's streams), `nats_scope.py` (namespaced stream
-  names), `daemon_status.py` and `abilities.py` (status, heartbeat, announced
+  names), `operator_limits.py` (what the operator allows, checked before every
+  handler), `daemon_status.py` and `abilities.py` (status, heartbeat, announced
   abilities), `host_folders.py` (folder picker and `workspace.inspect`).
 - Delivery: `delivery.py`, `file_edits.py` (SEARCH/REPLACE edits, syntax check
   before writing), `line_endings.py` (a file's line endings and BOM kept

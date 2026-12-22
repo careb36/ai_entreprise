@@ -14,7 +14,7 @@ Con `DELIVERY_TESTS_ENABLED`, el daemon de workspace ejecuta pruebas escritas po
 | `container` | Acceso a archivos fuera del worktree, salida a la red (apagada por defecto), variables de entorno no listadas, agotamiento de CPU, memoria y procesos, escalada de privilegios dentro del contenedor (sin capabilities, `no-new-privileges`) | Una vulnerabilidad del kernel o del runtime de contenedores, el contenido del propio worktree (el código puede modificarlo), una imagen comprometida, la red cuando la compañía la abre |
 | `bwrap` | Acceso de escritura fuera del worktree, la red (namespace propio, salvo que se abra), variables de entorno no listadas | Lectura de los directorios del sistema montados en solo lectura, agotamiento de CPU o memoria (sin límites), una vulnerabilidad del kernel |
 
-Un modo que no puede correr en la máquina del daemon hace fallar la corrida, nunca la pasa al host. Quien corre el daemon puede exigir aislamiento para todo con `FABRIQUE_SANDBOX_REQUIRED`. El Verificador registra el modo como la comprobación `sandbox`, y una corrida en el host queda marcada como hallazgo.
+Un modo que no puede correr en la máquina del daemon hace fallar la corrida, nunca la pasa al host. Quien corre el daemon decide qué se le puede pedir: las carpetas de proyecto (`FABRIQUE_PROJECT_ROOTS`), el modo `host` (apagado salvo `FABRIQUE_SANDBOX_REQUIRED=host`; `container` o `bwrap` exigen ese aislamiento para todo) y las variables que recibe el sandbox (`FABRIQUE_SANDBOX_ENV_ALLOW`). El Verificador registra el modo como la comprobación `sandbox`, y una corrida en el host queda marcada como hallazgo.
 
 ## El bus de mensajes (NATS)
 

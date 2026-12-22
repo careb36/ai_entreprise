@@ -312,6 +312,12 @@ class _FakeDaemonNC:
         self.published.append((subject, json.loads(data)))
 
 
+@pytest.fixture(autouse=True)
+def project_roots(tmp_path, monkeypatch):
+    """The daemon's operator lets it work in the test's folder (issue #953)."""
+    monkeypatch.setenv("FABRIQUE_PROJECT_ROOTS", str(tmp_path))
+
+
 def _daemon_writes(daemon, job: dict) -> tuple[dict, list]:
     """Run the daemon's queued-delivery handler on *job*; return its report."""
     js, nc = _FakeDaemonJS(), _FakeDaemonNC()

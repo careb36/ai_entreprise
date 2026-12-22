@@ -14,6 +14,12 @@
 # "daemon"), $env:NATS_USER and $env:NATS_PASSWORD, -Creds <file> (or
 # $env:NATS_CREDS_FILE), or $env:NATS_NKEY_SEED; for TLS, $env:NATS_TLS = 'true'
 # with $env:NATS_TLS_CA naming the CA that signed the broker's certificate.
+#
+# What the daemon may do here is your decision (docs/CONFIGURATION.md, Workspace daemon):
+#   $env:FABRIQUE_PROJECT_ROOTS = 'D:\projects;C:\work'   the folders it works in
+#                                    (default: your user folder, hidden folders left out)
+#   $env:FABRIQUE_SANDBOX_REQUIRED = 'host'   let commands run without isolation (default: refused)
+#   $env:FABRIQUE_SANDBOX_ENV_ALLOW = 'NAME,OTHER'   variables it may pass to the sandbox (default: none)
 param(
     [string]$Creds = ''
 )

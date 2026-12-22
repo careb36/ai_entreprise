@@ -24,9 +24,11 @@ Modes:
   ``/tmp``, the same environment rule. No CPU or memory limit (bubblewrap
   has none); the report says so.
 
-The person running the daemon can refuse the host for everything the
-backend sends: ``FABRIQUE_SANDBOX_REQUIRED=container`` (or ``bwrap``) makes a
-``host`` request run in that mode instead, and says so in the report.
+The person running the daemon decides about the host with
+``FABRIQUE_SANDBOX_REQUIRED``: ``container`` (or ``bwrap``) makes a ``host``
+request run in that mode instead, and says so in the report; ``host`` lets it
+run; unset, the daemon refuses it before it reaches this module
+(``operator_limits.py``), which also narrows the variables a request lists.
 
 In container mode the report also says which image ran (``image_identity``,
 ``sandbox_image.py``: its content ID and registry digest, observed by the
@@ -137,6 +139,8 @@ def normalize(request: Any) -> dict[str, Any]:
         "memory_mb": int(_number(raw.get("memory_mb"), DEFAULT_MEMORY_MB, 64, 262144)),
         "pids_limit": int(_number(raw.get("pids_limit"), DEFAULT_PIDS, 16, 65536)),
         "env": env_names,
+        # What the operator's list left out (``operator_limits.limit_env``).
+        "env_refused": raw.get("env_refused") or [],
         "purpose": purpose if purpose in PURPOSES else "test",
         "cache": raw.get("cache") is True,
         "environment": raw.get("environment") is True,
@@ -312,6 +316,7 @@ def report(box: dict[str, Any], runtime: str | None = None) -> dict[str, Any]:
         "isolated": True,
         "network": "on" if box["network"] else "off",
         "env": box["env"],
+        **({"env_refused": box["env_refused"]} if box.get("env_refused") else {}),
         "workdir": CONTAINER_WORKDIR,
     })
     if box["mode"] == "container":

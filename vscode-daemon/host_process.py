@@ -74,20 +74,20 @@ _lock = threading.RLock()  # Re-entrant: a signal handler may run while the main
 _closing = False
 
 
-def _daemon_own(name: str) -> bool:
+def daemon_own(name: str) -> bool:
     return name.startswith(DAEMON_PREFIXES) or name in DAEMON_NAMES
 
 
 def allowed_names(environ: Mapping[str, str] = os.environ) -> frozenset[str]:
     """The names ``FABRIQUE_HOST_ENV_ALLOW`` lists, upper-cased, the daemon's own left out."""
     names = {n.strip().upper() for n in (environ.get(ALLOW_ENV) or "").split(",")}
-    return frozenset(n for n in names if n and not _daemon_own(n))
+    return frozenset(n for n in names if n and not daemon_own(n))
 
 
 def withheld(name: str, value: str, allowed: frozenset[str]) -> bool:
     """Whether *name* stays out of a host child's environment."""
     upper = name.upper()
-    if _daemon_own(upper):
+    if daemon_own(upper):
         return True
     if _GIT_CONFIG.fullmatch(upper):
         return "GIT_CONFIG_COUNT" not in allowed

@@ -16,7 +16,7 @@ const sandbox = {
 }
 const research = { company_id: 4, enabled: true, roles: ['Architect'], hosts: ['docs.example.com'], default_hosts: ['pypi.org'] }
 
-function routed() {
+function routed(daemon?: unknown) {
   return vi.fn(async (url: string, init?: RequestInit) => {
     const { pathname } = new URL(url)
     if (pathname === '/v1/companies/4/sandbox' && init?.method === 'PUT') {
@@ -27,6 +27,7 @@ function routed() {
     if (pathname === '/v1/companies/4/sandbox/cache/reset') return response(200, { volume_reset: {}, quarantine_cleared: true })
     if (pathname === '/v1/companies/4/research' && init?.method === 'PUT') return response(200, { ...research, hosts: JSON.parse(String(init.body)).hosts })
     if (pathname === '/v1/companies/4/research') return response(200, research)
+    if (pathname === '/v1/workspace/status') return daemon ? response(200, daemon) : response(404)
     return response(404)
   })
 }
@@ -48,6 +49,16 @@ describe('ExecutionSettings', () => {
     vi.unstubAllGlobals()
     useAuthStore.getState().logout()
     queryClient.clear()
+  })
+
+  it('says what the daemon operator does not allow', async () => {
+    vi.stubGlobal('fetch', routed({
+      connected: true, host: null, host_mode: { allowed: false, required: null }, sandbox_variables: { allowed: ['OTHER'] },
+    }))
+    renderAs('Manager')
+    expect(await screen.findByText(/Host mode is not available on this daemon/)).toBeInTheDocument()
+    expect(screen.getByText(/does not pass these variables: CI/)).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'the host, no isolation' })).toBeDisabled()
   })
 
   it('shows a viewer the settings in force, warns about the host, and offers no change', async () => {
