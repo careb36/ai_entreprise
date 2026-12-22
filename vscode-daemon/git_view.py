@@ -40,6 +40,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 import git_base
+import git_boundary
 import git_env
 import git_read_at
 from git_workspace import GIT_TIMEOUT_SECONDS, GitError, valid_branch
@@ -62,7 +63,7 @@ def _git(args: List[str], cwd: Path, check: bool = True) -> Tuple[int, str]:
     env = git_env.env_for(args, cwd)
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv, no shell.
-            ["git", *args], cwd=str(cwd), env=env, capture_output=True,
+            git_boundary.argv(args, cwd), cwd=str(cwd), env=env, capture_output=True,
             timeout=GIT_TIMEOUT_SECONDS, check=False,
         )
     except FileNotFoundError as e:

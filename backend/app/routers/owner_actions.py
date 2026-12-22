@@ -13,16 +13,20 @@ a reused company that would refuse the harness's approvals is a blocker.
 ``land_branch``, ``push_main`` and ``close_issue`` observe before they show
 (the daemon's view of the repository, GitHub's open issues): the preview's
 digest covers those facts, and the start reads them again, so a branch or a
-``main`` that moved, or another comment, is a 409. A protected land needs the
-Owner's step-up in the start request (``step_up.py``); a land is refused
-while a sprint is active.
+``main`` that moved, or another comment, is a 409. A protected land, a push
+and a close need the person's step-up in the start request (``step_up.py``);
+a land is refused while a sprint is active.
 
 Every route needs a signed-in person who is Owner of the company the request
 names: a Manager gets 403, and so does an API token whatever its role (as the
 Owner-only settings), and so does an owner action's own in-process call (an
-action never starts another). Without ``AUTH_REQUIRED`` there is still no
-anonymous run. Start, cancel and finish are audited in the company's chain
-(``services/management/owner_actions.py``).
+action never starts another). An action on the deployment or its repository
+(``Action.operator``, today all four) also needs an operator of the deployment
+(``OPERATOR_EMAILS``, ``auth_policy.require_operator``) to preview, start,
+cancel or read its options: 403 with a ``code`` otherwise. The catalogue and a
+run of the company stay readable by its Owner. Without ``AUTH_REQUIRED`` there
+is still no anonymous run. Start, cancel and finish are audited in the
+company's chain (``services/management/owner_actions.py``).
 """
 
 from __future__ import annotations
@@ -30,7 +34,12 @@ from __future__ import annotations
 from typing import Any
 
 import step_up
-from auth_policy import current_user_if_required, require_company_role
+from auth_policy import (
+    current_user_if_required,
+    operator_refusal,
+    require_company_role,
+    require_operator,
+)
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from models import OwnerActionRun, User
@@ -54,7 +63,7 @@ class PreviewRequest(RequestModel):
 
 class StartRequest(PreviewRequest):
     confirmation: str = ""
-    # A protected land's step-up (``step_up.py``): never stored, logged or audited.
+    # The step-up of an action that asks for one (``step_up.py``): never stored, logged or audited.
     step_up_password: str | None = Field(default=None, max_length=1024)
 
 
@@ -81,6 +90,15 @@ def require_human_owner(session: Session, user: User | None, company_id: int) ->
         )
     require_company_role(session, user, company_id, "Owner")
     return user
+
+
+def _require_runner(session: Session, user: User | None, company_id: int, name: str):
+    """The person who may run action *name* for *company_id* (the module's rule)."""
+    owner = require_human_owner(session, user, company_id)
+    spec = catalogue.CATALOGUE.get(name)
+    if spec is None or spec.operator:
+        require_operator(session, owner)
+    return owner
 
 
 def _refused(exc: catalogue.RunRefused) -> HTTPException:
@@ -132,14 +150,20 @@ def list_owner_actions(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """The catalogue: each action's parameters, records, availability and last runs."""
-    require_human_owner(session, user, company_id)
+    owner = require_human_owner(session, user, company_id)
+    refusal = operator_refusal(session, owner)
     actions = []
     for spec in catalogue.CATALOGUE.values():
         busy = catalogue.running(session, (spec.name,))
+        availability = (
+            {"available": False, "reason": refusal}
+            if spec.operator and refusal
+            else _availability(spec.name)
+        )
         actions.append(
             {
                 **catalogue.describe(spec),
-                **_availability(spec.name),
+                **availability,
                 "running_run_id": busy.id if busy is not None else None,
                 "last_runs": [
                     catalogue.serialize(r)
@@ -159,7 +183,7 @@ async def preview_owner_action(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """What a run would do and cost, what it observed, and the digest its start must echo."""
-    owner = require_human_owner(session, user, payload.company_id)
+    owner = _require_runner(session, user, payload.company_id, name)
     try:
         spec = catalogue.action(name)
         params = catalogue.validate(spec, payload.params)
@@ -233,7 +257,7 @@ async def start_owner_action(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Start a run (Owner; audited ``owner_action_started``)."""
-    owner = require_human_owner(session, user, payload.company_id)
+    owner = _require_runner(session, user, payload.company_id, name)
     try:
         spec = catalogue.action(name)
         if spec.facts is not None:
@@ -312,7 +336,7 @@ def cancel_owner_action_run(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Ask a run to stop (Owner; audited ``owner_action_cancel_requested``)."""
-    owner = require_human_owner(session, user, payload.company_id)
+    owner = _require_runner(session, user, payload.company_id, name)
     run = _run_of(session, name, run_id, payload.company_id)
     try:
         run = catalogue.request_cancel(session, run, int(owner.id or 0))
@@ -330,7 +354,7 @@ async def owner_action_options(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """What the Owner picks from: the daemon's local branches, or the open issues."""
-    require_human_owner(session, user, company_id)
+    _require_runner(session, user, company_id, name)
     try:
         catalogue.action(name)
         return await git.options(_context(request), name)

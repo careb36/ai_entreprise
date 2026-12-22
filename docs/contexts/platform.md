@@ -70,7 +70,12 @@ also owns the pieces outside `services/` listed under Infrastructure.
 - `backend/app/nats_client.py`: JetStream work-queue streams
   (`task.assign`, `workspace.deliver`, `workspace.delivered`) with durable
   pull consumers; core NATS with a warning when JetStream is missing.
-  Credentials and TLS come from `app/nats_auth.py`.
+  Credentials and TLS come from `app/nats_auth.py`. `app/nats_connection.py`
+  keeps the connection's state for `/health`, logs each change and has the
+  library reconnect for as long as the backend lives.
+- `backend/app/lifecycle.py`: starts the background workers and keeps them
+  running: one that ends is logged and started again after 5 s, doubling to
+  5 minutes.
 - `backend/janitor/main.py`: the daily maintenance container (retention,
   pgvector reindex); `heartbeat.py` records each cycle for the container's
   healthcheck. `scripts/backup.sh` backs up and restores Postgres.
@@ -131,12 +136,18 @@ backend is not redispatched forever (issue #901). A sprint closes once.
   OWASP ASVS 4.0.3 V2.2.3). No Owner resets another member's password.
   [Design](../design/change-password.md).
 - **Step-up** (`backend/app/step_up.py`): a fresh re-authentication in the
-  request that starts a dangerous owner action (a protected `land_branch`):
+  request that starts a dangerous owner action (a protected `land_branch`,
+  `push_main`, `close_issue`):
   the password, checked with bcrypt and the same per-account backoff as the
   sign-in, or for an SSO-only account a session whose SSO sign-in is under
   five minutes old. The password is never stored or audited; the start's
   audit row names the proof (`password`, `sso_recent`).
   [Design](../design/owner-actions.md), threat L1.
+- **Operators of the deployment** (`auth_policy.operator_refusal`,
+  `require_operator`): the accounts of `OPERATOR_EMAILS`, for the owner
+  actions on the deployment's own repository. Empty: nobody. Where the email's
+  domain is verified by DNS for an enabled SSO connection, the account must
+  hold an identity of that provider for the same address.
 - **Email addresses** are compared by one rule, `contracts/emails`.
   Registration answers alike for a new and a taken address.
 - **Invitations** (`invitations.py`): an invite adds nobody and answers the

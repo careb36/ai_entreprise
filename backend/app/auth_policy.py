@@ -4,7 +4,8 @@ from auth_deps import bearer, get_current_user, has_credentials
 from config import settings
 from database import get_session
 from fastapi import Depends, HTTPException, Request
-from models import CompanyMember, User
+from models import CompanyMember, SsoConnection, SsoDomain, SsoIdentity, User
+from services.contracts.emails import normalize_email
 from services.platform import teams
 from services.platform.teams import ROLE_RANK
 from sqlmodel import Session, select
@@ -76,6 +77,11 @@ def viewer_company_ids(session: Session, user: User) -> list[int]:
     )
 
 
+def _listed(emails: str) -> set[str]:
+    """The accounts a comma-separated setting names."""
+    return {normalize_email(e) for e in emails.split(",") if e.strip()}
+
+
 def is_support_admin(user: User | None) -> bool:
     """Whether *user* is listed in ``SUPPORT_ADMIN_EMAILS``.
 
@@ -84,15 +90,65 @@ def is_support_admin(user: User | None) -> bool:
     """
     if user is None:
         return not settings.AUTH_REQUIRED
-    admins = {
-        email.strip().lower()
-        for email in settings.SUPPORT_ADMIN_EMAILS.split(",")
-        if email.strip()
-    }
-    return (user.email or "").lower() in admins
+    return normalize_email(user.email or "") in _listed(settings.SUPPORT_ADMIN_EMAILS)
 
 
 def require_support_admin(user: User | None) -> None:
     require_authenticated(user)
     if not is_support_admin(user):
         raise HTTPException(status_code=403, detail="Requires support admin")
+
+
+OPERATOR_REFUSALS = {
+    "operator_not_configured": "No operator is configured: set OPERATOR_EMAILS.",
+    "not_operator": "Requires an operator of this deployment (OPERATOR_EMAILS).",
+    "operator_sso_required": (
+        "The operator's email domain signs in with SSO: link this account to the provider."
+    ),
+}
+
+
+def operator_refusal(session: Session, user: User | None) -> str | None:
+    """Why *user* is not an operator of the deployment, or ``None`` when they are.
+
+    An operator is an account listed in ``OPERATOR_EMAILS``; an empty list means
+    nobody is, also without ``AUTH_REQUIRED``. Registration does not verify an
+    email, so where a provider can vouch for the address (its domain is
+    verified by DNS for a company whose SSO connection is enabled) the account
+    must hold an identity that provider gave for that same address.
+    """
+    operators = _listed(settings.OPERATOR_EMAILS)
+    if not operators:
+        return "operator_not_configured"
+    email = normalize_email(user.email or "") if user is not None else ""
+    if email not in operators:
+        return "not_operator"
+    issuers = session.exec(
+        select(SsoConnection.issuer)
+        .join(SsoDomain, SsoDomain.company_id == SsoConnection.company_id)
+        .where(
+            SsoConnection.enabled == True,
+            SsoDomain.domain == email.rsplit("@", 1)[-1],
+            SsoDomain.status == "verified",
+        )
+    ).all()
+    if not issuers:
+        return None
+    vouched = session.exec(
+        select(SsoIdentity.email).where(
+            SsoIdentity.user_id == user.id, SsoIdentity.issuer.in_(issuers)
+        )
+    ).all()
+    if email in {normalize_email(e or "") for e in vouched}:
+        return None
+    return "operator_sso_required"
+
+
+def require_operator(session: Session, user: User | None) -> None:
+    """403 with a named ``code`` unless *user* is an operator of the deployment."""
+    refusal = operator_refusal(session, user)
+    if refusal is not None:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": refusal, "message": OPERATOR_REFUSALS[refusal]},
+        )

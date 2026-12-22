@@ -27,6 +27,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "check.sh"
@@ -297,6 +298,98 @@ def test_limits_and_host_namespaces_are_checked():
     pod["volumes"] = [{"name": "docker", "hostPath": {"path": "/var/run/docker.sock"}}]
     findings = check.workload_findings("x.yaml", doc)
     assert len(findings) == 3, findings
+
+
+# --- the compose file (scripts/check_containers.py, issue #951) ------------------
+
+COMPOSE = yaml.safe_load((REPO / "docker-compose.yml").read_text())
+LOOPBACK = "${BIND_ADDRESS:-127.0.0.1}"
+APP = "${APP_BIND_ADDRESS:-${BIND_ADDRESS:-127.0.0.1}}"
+
+
+def _service(**spec) -> list[str]:
+    return check.compose_findings("compose", {"services": {"x": spec}})
+
+
+def test_the_compose_file_publishes_on_loopback_and_has_no_default_credential():
+    assert check.compose_findings("docker-compose.yml", COMPOSE) == []
+
+
+def test_each_port_follows_the_variable_that_opens_it():
+    hosts = {
+        name: {str(p).rsplit(":", 2)[0] for p in spec.get("ports", [])}
+        for name, spec in COMPOSE["services"].items()
+        if spec.get("ports")
+    }
+    # Opening the app to another device opens these two and nothing else.
+    assert {n for n, h in hosts.items() if h == {APP}} == {"backend", "frontend"}
+    assert hosts.pop("nats") == {"${NATS_BIND:-127.0.0.1}"}
+    rest = {n: h for n, h in hosts.items() if n not in {"backend", "frontend"}}
+    assert set(rest) == {"jaeger", "postgres", "neo4j", "llm-proxy"}
+    assert all(h == {LOOPBACK} for h in rest.values()), rest
+
+
+@pytest.mark.parametrize(
+    "port",
+    [
+        "5432:5432",
+        "5432",
+        5432,
+        "0.0.0.0:5432:5432",
+        "${BIND_ADDRESS}:5432:5432",
+        "${BIND_ADDRESS:-0.0.0.0}:5432:5432",
+        "[::]:5432:5432",
+        {"target": 5432, "published": "5432"},
+    ],
+)
+def test_a_port_open_by_default_is_named(port):
+    findings = _service(ports=[port])
+    assert len(findings) == 1 and "not published on loopback" in findings[0]
+
+
+@pytest.mark.parametrize(
+    "port",
+    [
+        f"{LOOPBACK}:5432:5432",
+        f"{APP}:8000:8000",
+        "127.0.0.1::5100",
+        "[::1]:5432:5432/tcp",
+        {"target": 5432, "published": "5432", "host_ip": LOOPBACK},
+    ],
+)
+def test_a_port_on_loopback_passes(port):
+    assert _service(ports=[port]) == []
+
+
+def test_host_networking_is_named():
+    assert "network_mode host" in _service(network_mode="host")[0]
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "ok"),
+    [
+        ("NEO4J_AUTH", "${NEO4J_AUTH:-neo4j/something}", False),
+        ("POSTGRES_PASSWORD", "${POSTGRES_PASSWORD:-something}", False),
+        ("POSTGRES_PASSWORD", "${POSTGRES_PASSWORD:?set it in .env}", True),
+        ("SMTP_PASSWORD", "${SMTP_PASSWORD:-}", True),
+        ("LLM_THINKING_RESERVE_TOKENS", "${LLM_THINKING_RESERVE_TOKENS:-16384}", True),
+    ],
+)
+def test_a_default_credential_is_named(variable, value, ok):
+    findings = _service(environment={variable: value})
+    assert (findings == []) is ok, findings
+    assert _service(environment=[f"{variable}={value}"]) == findings
+
+
+def test_an_unset_neo4j_password_is_refused_by_the_image_not_by_compose():
+    """Compose reads every variable even with ``--scale neo4j=0``, so a ``:?``
+    there would stop a stack that runs without the graph."""
+    value = COMPOSE["services"]["neo4j"]["environment"]["NEO4J_AUTH"]
+    assert ":?" not in value
+    # The image takes `<user>/<password>` or `none`; it exits on anything else.
+    fallback = check.unset(value)
+    assert fallback == "NEO4J_PASSWORD is not set in .env" and "/" not in fallback
+    assert ":?" in COMPOSE["services"]["postgres"]["environment"]["POSTGRES_PASSWORD"]
 
 
 # --- what runs comes back and says how it is (issue #962) -----------------------

@@ -23,12 +23,13 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import os
 import re
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import git_boundary
+import git_env
 import git_view
 from git_workspace import _SHA, GIT_TIMEOUT_SECONDS, TASK_BRANCH_PREFIX, GitError, _out, run_git, valid_branch
 
@@ -40,10 +41,10 @@ _HEADER = re.compile(r"^diff --git a/(.*?) b/(.*)$")
 
 def _git_bytes(args: List[str], cwd: Path, data: bytes = b"") -> bytes:
     """``git <args>`` in *cwd*, bytes in and out: a file's bytes are hashed as they are."""
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+    env = git_env.env_for(args, cwd)
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv, no shell.
-            ["git", *args], cwd=str(cwd), env=env, input=data, capture_output=True,
+            git_boundary.argv(args, cwd), cwd=str(cwd), env=env, input=data, capture_output=True,
             timeout=GIT_TIMEOUT_SECONDS, check=False,
         )
     except FileNotFoundError as e:

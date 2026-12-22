@@ -22,6 +22,12 @@ Each workload in ``deployment/k8s/`` meets the Pod Security Standards'
 
 and the folder holds a default-deny NetworkPolicy for ingress and egress.
 
+And ``docker-compose.yml``, read with no variable set (issue #951):
+
+- every published port names its host address, loopback by default (CIS Docker
+  Benchmark 5.13), and no service uses the host's network;
+- no credential has a default: unset, it is empty or stops with a message.
+
 What runs for as long as the stack does also comes back and says how it is
 (issue #962):
 
@@ -38,6 +44,7 @@ Run from anywhere: paths are resolved from the repository root.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import sys
 from pathlib import Path
@@ -53,6 +60,7 @@ DOCKERFILES = (
     "vscode-daemon/Dockerfile",
 )
 K8S_DIR = "deployment/k8s"
+COMPOSE = "docker-compose.yml"
 POD_KINDS = {
     "Pod",
     "Deployment",
@@ -62,7 +70,6 @@ POD_KINDS = {
     "Job",
     "CronJob",
 }
-COMPOSE = "docker-compose.yml"
 # Compose services that run once and end: no restart policy or healthcheck.
 ONE_SHOT: frozenset[str] = frozenset()
 RESTARTS = {"unless-stopped", "always"}
@@ -209,6 +216,62 @@ def manifests_findings(docs: list[tuple[str, dict]]) -> list[str]:
     return findings
 
 
+# One `${NAME}`, `${NAME:-default}`, `${NAME:+other}` or `${NAME:?message}` with
+# nothing nested in it, so the innermost is replaced first.
+_VARIABLE = re.compile(r"\$\{(\w+)(?:(:?[-+?])([^${}]*))?\}")
+_CREDENTIAL = re.compile(r"(PASSWORD|_AUTH|SECRET|_TOKEN|_KEY)$")
+# The text NEO4J_AUTH falls back to, which the image refuses.
+_REFUSED = "is not set in .env"
+
+
+def unset(value: object) -> str:
+    """*value* as compose reads it when no variable is set."""
+    text, before = str(value), None
+    while text != before:
+        before = text
+        text = _VARIABLE.sub(
+            lambda m: m[3] if (m[2] or "").endswith("-") else "", text
+        )
+    return text
+
+
+def _is_loopback(host: str) -> bool:
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
+def _port_host(port: object) -> str:
+    """The host address of a published port, "" when it names none."""
+    if isinstance(port, dict):
+        return unset(port.get("host_ip", ""))
+    parts = unset(port).rsplit(":", 2)
+    return parts[0] if len(parts) == 3 else ""
+
+
+def compose_findings(name: str, doc: dict) -> list[str]:
+    """What the compose file *name* (parsed, *doc*) breaks of its rules."""
+    findings = []
+    for service, spec in (doc.get("services") or {}).items():
+        where = f"{name} {service}"
+        if spec.get("network_mode") == "host":
+            findings.append(f"{where}: network_mode host publishes every port")
+        for port in spec.get("ports") or []:
+            if not _is_loopback(_port_host(port)):
+                findings.append(
+                    f"{where}: port {port!r} is not published on loopback by default"
+                )
+        env = spec.get("environment") or {}
+        if isinstance(env, list):
+            env = dict(str(e).partition("=")[::2] for e in env)
+        for variable, value in env.items():
+            default = unset("" if value is None else value)
+            if _CREDENTIAL.search(variable) and default and _REFUSED not in default:
+                findings.append(f"{where}: {variable} has a default credential")
+    return findings
+
+
 def service_findings(name: str, spec: dict, one_shot: bool = False) -> list[str]:
     """What the compose service *name* lacks to come back and be observed."""
     findings = []
@@ -253,13 +316,14 @@ def main() -> int:
     findings += manifests_findings(docs)
     for where, doc in docs:
         findings += probe_findings(where, doc)
-    services = yaml.safe_load((ROOT / COMPOSE).read_text())["services"]
-    for name, spec in services.items():
+    compose = yaml.safe_load((ROOT / COMPOSE).read_text())
+    findings += compose_findings(COMPOSE, compose)
+    for name, spec in compose["services"].items():
         findings += service_findings(name, spec, name in ONE_SHOT)
     for line in findings:
         print(line)
     print(
-        f"{len(DOCKERFILES)} Dockerfiles and {len(docs)} manifests: {len(findings)} findings"
+        f"{len(DOCKERFILES)} Dockerfiles and {len(docs)} manifests and {COMPOSE}: {len(findings)} findings"
     )
     return 1 if findings else 0
 

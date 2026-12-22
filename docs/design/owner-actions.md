@@ -32,6 +32,19 @@ recorded as observations the platform made.
    Owner. A Manager gets 403. An API token gets 403 whatever its role, as for
    the Owner-only settings (`docs/contexts/platform.md`): a stolen token must
    not start one. Without `AUTH_REQUIRED` there is still no anonymous run.
+
+   **And the operator** (issue #950). An action that acts on the deployment
+   or its own repository (`Action.operator`, on unless a reviewed entry turns
+   it off; today all four) also needs an operator of the deployment to
+   preview, start, cancel or read its options: an account listed in
+   `OPERATOR_EMAILS` (`auth_policy.require_operator`). A company's Owner role
+   covers that company, not the deployment. Refusals are a 403 whose `code`
+   the page shows in the person's language: `operator_not_configured` (the
+   list is empty, the default), `not_operator`, and `operator_sso_required`:
+   where the email's domain is verified by DNS for a company whose SSO
+   connection is enabled, the account must hold an identity that provider
+   gave for the same address. The Owner still sees the catalogue and the
+   runs of her own company.
 3. **Confirmed.** `POST …/preview` returns the effect, the cost and a
    `confirmation` digest (sha256 over the action, its validated parameters and
    the effect text shown). `POST …/runs` must echo that digest; any other
@@ -219,7 +232,8 @@ names for a close. Nothing is typed.
   files and the test map the daemon read from `main:docs/architecture/contexts.json`
   (land.sh's inputs). `needs_owner` is true when a path matches, or when the
   test map could not be read (land.sh then refuses without `LAND_OWNER=1`).
-- **Step-up** (`backend/app/step_up.py`). When `needs_owner`, the start
+- **Step-up** (`backend/app/step_up.py`), also asked by every `push_main`
+  and `close_issue` start (issue #950). When `needs_owner`, the start
   request carries `step_up_password`: checked with bcrypt and the sign-in's
   per-account backoff (`login_throttle`: locked is 429 before the check, a
   failure counts). An SSO-only account (no password) passes when the
@@ -328,14 +342,14 @@ names for a close. Nothing is typed.
 | Route | Who | What |
 |---|---|---|
 | `GET /v1/owner_actions?company_id=` | Owner | The catalogue (each action's parameters, cost, effect, records, whether it is available and why not) and its last runs. |
-| `POST /v1/owner_actions/{name}/preview` | Owner | The confirmation: effect, cost, `confirmation` digest. Writes nothing. |
-| `POST /v1/owner_actions/{name}/runs` | Owner | Starts a run (body validated, digest echoed); 409 while one runs. |
+| `POST /v1/owner_actions/{name}/preview` | Owner and operator | The confirmation: effect, cost, `confirmation` digest. Writes nothing. |
+| `POST /v1/owner_actions/{name}/runs` | Owner and operator | Starts a run (body validated, digest echoed); 409 while one runs. |
 | `GET /v1/owner_actions/{name}/runs/{id}?company_id=` | Owner | A run: status, times, parameters, observations. |
-| `POST /v1/owner_actions/{name}/runs/{id}/cancel` | Owner | Asks it to stop. |
-| `GET /v1/owner_actions/{name}/options?company_id=` | Owner | What the Owner picks from: the daemon's branches (`land_branch`), the open issues (`close_issue`). |
+| `POST /v1/owner_actions/{name}/runs/{id}/cancel` | Owner and operator | Asks it to stop. |
+| `GET /v1/owner_actions/{name}/options?company_id=` | Owner and operator | What the Owner picks from: the daemon's branches (`land_branch`), the open issues (`close_issue`). |
 
-`GET /v1/inbox` lists the catalogue's actions under `owner_actions` for an
-Owner (not counted in `total`: a thing she can do, not a decision waiting),
+`GET /v1/inbox` lists the catalogue's actions under `owner_actions` for the
+Owner who may run them (not counted in `total`: a thing she can do, not a decision waiting),
 and the page links each to the dialog.
 
 ## Threat model
@@ -378,6 +392,7 @@ model budget; the daemon's machine (CPU, disk); the Owner's identity
 | ID | Boundary | STRIDE | Threat | L | I | Sev | Mitigation |
 |---|---|---|---|---|---|---|---|
 | O1 | B1 | E | A Manager, a Viewer or an API token starts an action | M | H | High | New: Owner check on every route, API tokens refused, signed-in human only, also without `AUTH_REQUIRED`; tests `test_owner_actions_router.py` (403 for Manager and for an Owner's token). Declared in `authorization.json`. |
+| O1b | B1 | E | An Owner of a company starts an action that belongs to whoever runs the deployment | M | H | High | New (issue #950): `require_operator` on preview, start, cancel and options; an entry is the operator's unless reviewed; empty `OPERATOR_EMAILS` means nobody. Declared as `operator` in `authorization.json`. Tests: `test_owner_actions_router.py` (every action and route, with an empty and another list), `test_authorization_matrix.py`. |
 | O2 | B1 | T | The dialog shows one thing and another runs (parameters swapped after the preview, a CSRF) | L | H | Medium | New: the start must echo the preview's digest over action, parameters and effect text; cookie requests need the CSRF header (existing, `session_cookies`). Test: changed parameters are a 409. |
 | O3 | B15 | S | An external request forges the in-process principal | L | H | High | New: the principal is a Python object in the ASGI scope, which an HTTP server builds from the socket; headers cannot create it. `auth_deps` accepts only an `InProcessPrincipal` instance. Test: a request with look-alike headers is 401. |
 | O4 | B15 | E | The job keeps acting as the Owner after cancel, or after she lost the Owner role | M | M | Medium | New: the principal is live only while the run is running and not cancelled; each call re-checks; every route re-checks her current role (existing). Test: a call after cancel is refused. |
@@ -392,6 +407,7 @@ model budget; the daemon's machine (CPU, disk); the Owner's identity
 | L1 | B3 | E | `land_branch` lands a protected path with `LAND_OWNER=1` on a stolen session | L | H | High | Built: step-up in the start request (password with the login backoff, or an SSO sign-in under five minutes) before the job sends `land_owner`; the daemon drops its own `LAND_*` and sets `LAND_OWNER=1` for that process only. Tests: `test_owner_git_actions_router.py` (no password and a wrong one are 403, no run recorded; the right one starts with `land_owner`), `test_owner_git_runner.py` (sent only for a protected land with the step-up), `vscode-daemon/tests/test_self_host_git.py` (the environment). |
 | L2 | B3 | E | A branch name injects into land.sh | L | H | High | Built: picked from the daemon's list, pattern-checked by the backend, re-checked against the list by both sides and by `check-ref-format`; one argv element, never a shell. Tests: a branch not listed, `../x`, `-x`, `a b` are refused on both sides. |
 | L3 | B3 | D | A land while a sprint writes to the repository | M | M | Medium | Built: refused while any sprint is active, or a self-hosting run or a push runs (409). Test: `test_a_land_is_refused_while_a_sprint_is_active_or_a_self_hosting_run_runs`. |
+| P0 | B6 | E | `push_main` or `close_issue` starts on a session its person is not at | L | H | High | Built (issue #950): the same step-up as L1 in the start request. Test: `test_a_push_and_a_close_need_the_step_up`. |
 | P1 | B6 | T | `push_main` rewrites public history | L | H | High | Built: never `--force` or a `+` refspec; the backend blocks and the daemon refuses unless `origin/main` is an ancestor of `main` after a fetch. Tests: the route's 409 (no push requested) and the daemon's refusal before `git push` against a bare repository whose `main` moved. |
 | P2 | B6 | I | Credentials cross the backend | L | H | High | Built: the daemon's own git credentials; the request carries two shas, the reply the remote URL without credentials (`git_env.py`, no prompt). |
 | P3 | B6 | I | Unreviewed commits become public by mistake | M | M | Medium | Built: the preview lists every commit of `origin/main..main` under a PUBLIC alert; the daemon pushes the previewed sha, so a later commit is never pushed with it. Test: the dialog shows the warning and the commits. |
@@ -461,6 +477,9 @@ previewed again, the override.
   more in 6 calls after the stop.
 - A run started from the app acts with the Owner's full rights in the
   companies she owns, as her CLI token did; it can only run catalogue code.
+- Registration does not verify an email. Where no SSO provider vouches for the
+  operator's domain, the operator registers the listed account before others
+  can reach the backend (`SECURITY.md` §3.2).
 - A secret committed to the repository is copied into the snapshot.
 - The daemon's copy cannot be interrupted mid-way; cancel takes effect after.
   The same holds for a land once land.sh runs.
@@ -500,6 +519,9 @@ previewed again, the override.
 - Second slice: `land_branch`, `push_main`, `close_issue`, the options route,
   the step-up, the daemon subjects `workspace.self_host.git`, `.land` and
   `.push`, the GitHub adapter's issue calls, and their dialogs.
+
+- The operator of the deployment (`OPERATOR_EMAILS`) and the step-up of
+  `push_main` and `close_issue` (issue #950).
 
 ## Sources
 

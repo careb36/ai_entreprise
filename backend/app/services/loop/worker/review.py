@@ -21,6 +21,9 @@ replica's tasks go back to ``todo`` first (``replicas.recover_stale``), then
   board), which then closes (``close._finalize_sprint_if_ready``); last, the
   ``todo`` tasks are dispatched (the intake's ``_dispatch_todo_items``,
   imported when used, since ``intake`` imports this module).
+
+Each task and each stage is guarded (``cycle_guard``): one that fails is
+logged and the round goes on; a task that keeps failing waits for a person.
 """
 
 import asyncio
@@ -44,6 +47,7 @@ from services.loop import (
 )
 from services.loop.worker import (
     close,
+    cycle_guard,
     qa_review,
     record,
     review_branches,
@@ -76,7 +80,8 @@ async def _review_cycle(nats_client: NATSClient) -> None:
     """One replica at a time runs the review cycle; the others skip the round (issue #328)."""
     with locks.held(engine, locks.REVIEW_CYCLE) as mine:
         if mine:  # a dead replica's tasks first, so the dispatch below queues them
-            await replicas.recover_stale(engine, nats_client)
+            with cycle_guard.stage("recovery of a dead replica's tasks"):
+                await replicas.recover_stale(engine, nats_client)
             await _review_cycle_body(nats_client)
 
 
@@ -88,21 +93,27 @@ async def _review_cycle_body(nats_client: NATSClient) -> None:
     """
     # Items blocked by QA in this same cycle must not be auto-retried below.
     quality_gate_blocked_ids: set[int] = set()
+    closing_candidates: list[int] = []
 
     with Session(engine) as session:
-        await _review_delivered(session, nats_client, quality_gate_blocked_ids)
-        await _retry_blocked(session, nats_client, quality_gate_blocked_ids)
-        closing_candidates = _closing_candidates(session)
+        with cycle_guard.stage("review of delivered tasks", session):
+            await _review_delivered(session, nats_client, quality_gate_blocked_ids)
+        with cycle_guard.stage("retry of blocked tasks", session):
+            await _retry_blocked(session, nats_client, quality_gate_blocked_ids)
+        with cycle_guard.stage("look for settled sprints", session):
+            closing_candidates = _closing_candidates(session)
 
     # A sprint whose last open task settled closes now, with its
     # retrospective: blocked for a person in this cycle, or moved to Done or
     # Discarded by a person on the board, which does not close it itself
     # (issue #766). The worker's approvals also close theirs on the spot.
     for sprint_id in closing_candidates:
-        await close._finalize_sprint_if_ready(nats_client, sprint_id)
+        with cycle_guard.stage(f"close of sprint={sprint_id}"):
+            await close._finalize_sprint_if_ready(nats_client, sprint_id)
 
     # Re-dispatch any items that just went back to todo
-    await _intake()._dispatch_todo_items(nats_client)
+    with cycle_guard.stage("dispatch of todo tasks"):
+        await _intake()._dispatch_todo_items(nats_client)
 
 
 async def _review_delivered(
@@ -116,17 +127,19 @@ async def _review_delivered(
     # Every decision below reads the task's events (one query for all).
     histories = task_projection.histories_for(session, list(in_review))
 
-    for item in in_review:
-        sprint = session.get(Sprint, item.sprint_id)
-        if not sprint or sprint_control.is_halted(sprint.status):
-            continue
-        # QA's review is a model turn: outside the run window it waits (#736).
-        if run_window_gate.gate_task(session, item, sprint):
-            session.commit()
-            continue
-        await _review_task(
-            session, nats_client, item, sprint, histories, quality_gate_blocked_ids
-        )
+    # The ids first: a rollback expires the rows, and reading one asks again.
+    for item_id, item in [(i.id, i) for i in in_review]:
+        async with cycle_guard.task_step(session, nats_client, "review", item_id):
+            sprint = session.get(Sprint, item.sprint_id)
+            if not sprint or sprint_control.is_halted(sprint.status):
+                continue
+            # QA's review is a model turn: outside the run window it waits (#736).
+            if run_window_gate.gate_task(session, item, sprint):
+                session.commit()
+                continue
+            await _review_task(
+                session, nats_client, item, sprint, histories, quality_gate_blocked_ids
+            )
 
 
 async def _review_task(
@@ -427,29 +440,31 @@ async def _retry_blocked(
     ).all()
     histories = task_projection.histories_for(session, list(blocked))
 
-    for item in blocked:
-        item_sprint = session.get(Sprint, item.sprint_id)
-        if item_sprint is not None and sprint_control.is_halted(item_sprint.status):
-            continue
-        # The list and the histories were read before this loop: a person who
-        # sent the task back meanwhile left it in todo, and acting on the old
-        # read moved it to review and spent a rework (issue #766).
-        session.refresh(item)
-        if item.status != "blocked":
-            continue
-        histories.pop(item.id, None)
-        if item.id in quality_gate_blocked_ids:
-            continue
+    for item_id, item in [(i.id, i) for i in blocked]:
+        async with cycle_guard.task_step(session, nats_client, "retry", item_id):
+            item_sprint = session.get(Sprint, item.sprint_id)
+            if item_sprint is not None and sprint_control.is_halted(item_sprint.status):
+                continue
+            # The list and the histories were read before this loop: a person who
+            # sent the task back meanwhile left it in todo, and acting on the old
+            # read moved it to review and spent a rework (issue #766).
+            session.refresh(item)
+            if item.status != "blocked":
+                continue
+            histories.pop(item_id, None)
+            if item_id in quality_gate_blocked_ids:
+                continue
 
-        next_step = task_projection.record_of(session, item, histories).next_step()
-        if next_step is None or next_step == "frozen":
-            continue
+            next_step = task_projection.record_of(session, item, histories).next_step()
+            if next_step is None or next_step == "frozen":
+                continue
 
-        if next_step == "review":
-            await _recover_to_review(session, nats_client, item)
-            continue
-
-        await _requeue_blocked(session, nats_client, item)
+            if next_step == "review":
+                await _recover_to_review(session, nats_client, item)
+            else:
+                await _requeue_blocked(session, nats_client, item)
+            # Each on its own: a later task's rollback must not undo it.
+            session.commit()
 
     session.commit()
 
@@ -541,10 +556,10 @@ def _closing_candidates(session: Session) -> list[int]:
     """
     # Only a sprint with nothing left to move is worth the retrospective.
     active_ids = session.exec(select(Sprint.id).where(Sprint.status == "active")).all()
-    closing_candidates = [
-        sprint_id
-        for sprint_id in active_ids
-        if dependencies.sprint_settled(session, sprint_id)
-    ]
+    closing_candidates = []
+    for sprint_id in active_ids:
+        with cycle_guard.stage(f"look at sprint={sprint_id}", session):
+            if dependencies.sprint_settled(session, sprint_id):
+                closing_candidates.append(sprint_id)
     session.commit()
     return closing_candidates
