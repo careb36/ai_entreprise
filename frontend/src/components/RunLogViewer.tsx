@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Download, FileText, FileX, Loader2, ShieldAlert, ShieldCheck, ShieldQuestion, type LucideIcon } from 'lucide-react'
-import { CountPill, EmptyState, Panel, StatusBadge, type StatusTone } from './ui'
+import { ChevronLeft, ChevronRight, Download, FileX, Loader2, ShieldAlert, ShieldCheck, ShieldQuestion, type LucideIcon } from 'lucide-react'
+import { CountPill, EmptyPanel, Panel, StatusBadge, type StatusTone } from './ui'
 import { refusalOf, useRunLog, useRunLogs, type LogIntegrity, type RecordedLog } from '../services/runLogs'
 import { readInPieces, RunLogPieces } from './RunLogPieces'
 
@@ -127,12 +127,15 @@ export function RunLogViewer({ companyId, runId }: { companyId: number; runId: n
   const [open, setOpen] = useState<string | null>(null)
   const [whole, setWhole] = useState<string | null>(null)
   const logs = logsQuery.data?.logs ?? []
+  if (logsQuery.data && logs.length === 0) {
+    return <EmptyPanel title={t('runLogs.title')} note={t('runLogs.empty')}><p className="text-sm text-fg-muted">{t('runLogs.emptyHint')}</p></EmptyPanel>
+  }
 
   return (
     <Panel title={t('runLogs.title')} count={<CountPill count={logs.length} label={t('runLogs.count', { count: logs.length })} />}>
       {logsQuery.isLoading ? <div className="skeleton m-3 h-12 rounded" /> :
         logsQuery.isError ? <p role="alert" className="p-3 text-xs text-danger">{t('runLogs.loadError')}</p> :
-          logs.length === 0 ? <EmptyState icon={FileText} title={t('runLogs.empty')} description={t('runLogs.emptyHint')} /> : (
+          (
             <ul className="data-list">
               {logs.map(log => (
                 <li key={log.id} className="data-row">

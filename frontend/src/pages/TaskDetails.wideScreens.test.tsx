@@ -82,6 +82,11 @@ describe('REQ-2.1: the task page puts its secondary panels beside the main colum
     expect(screen.queryByRole('main')).not.toBeInTheDocument()
     // The workflow sits under the evidence it reads (docs/WORKFLOWS.md, slice 1).
     expect(aside).not.toContainElement(within(main).getByTestId('main-workflow'))
+    // The request comes before the result, and the result before the rest.
+    const request = within(main).getByRole('region', { name: 'Request' })
+    expect(request).toHaveTextContent('Deliverable: crypto.py')
+    expect(request.compareDocumentPosition(evidence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(evidence.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // One conversation: the board's comments join it instead of a Timeline that repeated it.
     expect(within(main).queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
 

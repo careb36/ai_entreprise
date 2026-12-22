@@ -265,6 +265,7 @@ describe('Evidence detail', () => {
     i18n.addResourceBundle('es', 'translation', es)
     await i18n.changeLanguage('es')
     setup()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('evidence.signatureStatus') }))
     expect(screen.getByText('Ejecución registrada')).toBeInTheDocument()
     expect(screen.queryByText('Agent run ingested')).not.toBeInTheDocument()
     expect(screen.getByText('agent_run_ingested').tagName).toBe('CODE')
@@ -274,6 +275,7 @@ describe('Evidence detail', () => {
 
   it('renders unsigned and legacy audit rows without the valid style', () => {
     setup()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('evidence.signatureStatus') }))
     const unsigned = screen.getByTestId('signature-row-unsigned')
     const legacy = screen.getByTestId('signature-row-legacy')
     expect(unsigned).toHaveTextContent(i18n.t('evidence.signature.unsigned'))
@@ -306,6 +308,7 @@ describe('Evidence detail', () => {
       error: null,
     } as never)
     setup()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('evidence.signatureStatus') }))
     expect(screen.getByTestId('legacy-company')).toHaveTextContent(i18n.t('evidence.legacyCompany'))
     expect(screen.getByTestId('legacy-company').className).not.toContain('emerald')
     expect(screen.getByTestId('signature-row-valid')).toBeInTheDocument()
@@ -324,9 +327,11 @@ describe('Evidence detail', () => {
       },
     } as never)
     setup()
-    const link = screen.getByRole('link', { name: 'Encrypt credentials' })
-    expect(link).toHaveAttribute('href', '/sprints/7/tasks/2')
-    expect(link.closest('p')).toHaveTextContent('Task: Encrypt credentials')
+    expect(screen.getByRole('heading', { level: 1, name: 'Encrypt credentials' })).toBeInTheDocument()
+    expect(screen.getByText('task-2').tagName).toBe('CODE')
+    expect(screen.getByRole('link', { name: 'Open the task' })).toHaveAttribute('href', '/sprints/7/tasks/2')
+    // The in-house worker is not named; another producer is (below).
+    expect(screen.queryByText('le-fabrique-task-worker')).not.toBeInTheDocument()
   })
 
   it('offers to verify another producer\'s run, never the factory\'s own', () => {
@@ -336,6 +341,24 @@ describe('Evidence detail', () => {
     mockedUseAgentRun.mockReturnValue({ data: { ...RUN, producer: 'le-fabrique-graph' }, isLoading: false, isError: false } as never)
     setup()
     expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument()
+  })
+
+  it("closes the review form and drops the repeated history on the factory's own run, verified once", () => {
+    mockedUseAgentRun.mockReturnValue({ data: { ...RUN, producer: 'le-fabrique-task-worker' }, isLoading: false, isError: false } as never)
+    setup()
+    expect(screen.queryByRole('list', { name: 'Verification history' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(i18n.t('evidence.decision'))).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Human review/ }))
+    expect(screen.getByLabelText(i18n.t('evidence.decision'))).toHaveValue('')
+  })
+
+  it('opens the audit rows by itself when a signature is invalid', () => {
+    mockedUseAuditVerification.mockReturnValue({
+      data: { interaction_id: 'x', summary: { valid: 0, invalid: 1, unsigned: 0, legacy: 0 }, rows: [{ id: 10, action: 'old', status: 'invalid', mode: 'hmac-sha256' }] },
+      isLoading: false, isError: false, error: null,
+    } as never)
+    setup()
+    expect(screen.getByTestId('signature-row-invalid')).toBeInTheDocument()
   })
 
   it('does not put evidence a caller supplied under "Observed"', () => {
@@ -358,7 +381,10 @@ describe('Evidence detail', () => {
       data: { ...base.data, subject: { sprint_id: 7, backlog_item_id: 2, title: 'Encrypt credentials' } },
     } as never)
     setup()
-    expect(screen.queryByRole('link', { name: 'Encrypt credentials' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open the task' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Encrypt credentials')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'issue-27-run' })).toBeInTheDocument()
+    expect(screen.getByText('github')).toBeInTheDocument()
     expect(document.querySelector('a[href^="/sprints/"]')).toBeNull()
   })
 

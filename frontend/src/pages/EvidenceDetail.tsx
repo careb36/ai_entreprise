@@ -11,7 +11,7 @@ import { RunLogViewer } from '../components/RunLogViewer'
 import { Card, EmptyState, PageHeader } from '../components/ui'
 import { useRunChanges } from '../services/reviewChanges'
 import { parseRouteId } from '../lib/routeId'
-import { isInHouseRun, taskOfRun } from '../lib/taskEvidence'
+import { isInHouseRun, TASK_WORKER_PRODUCER, taskOfRun } from '../lib/taskEvidence'
 import { ClaimList } from './evidenceDetail/ClaimList'
 import { CheckList, VerdictSummary } from './evidenceDetail/Checks'
 import { EvidenceOriginNote, isSupplied } from './evidenceDetail/EvidenceOrigin'
@@ -74,18 +74,14 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
           { label: t('nav.evidence', { defaultValue: 'Evidence' }), to: '/evidence' },
           { label: t('evidence.runCrumb', { id: runId, defaultValue: 'Run #{{id}}' }) },
         ]}
-        title={t('evidence.detailTitle')}
-        subtitle={<>
-          <span className="block break-all font-mono text-xs text-fg-muted">{run.external_ref} · {run.producer}</span>
-          {task && (
-            <span className="mt-1 block">
-              {t('evidence.taskLabel', { defaultValue: 'Task' })}:{' '}
-              <Link to={task.to} className="break-words font-medium text-accent hover:underline">
-                {task.title ?? t('evidence.taskFallback', { id: task.itemId, defaultValue: 'Task #{{id}}' })}
-              </Link>
-            </span>
-          )}
-        </>}
+        title={task?.title ?? run.external_ref}
+        subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span>{t('evidence.detailTitle')}</span>
+          {task?.title && <code className="break-all font-mono text-xs">{run.external_ref}</code>}
+          <span className="tabular-nums">{t('evidence.version', { version: run.version })}</span>
+          {run.producer !== TASK_WORKER_PRODUCER && <span className="chip">{run.producer}</span>}
+          {task && <Link to={task.to} className="font-medium text-accent underline">{t('evidence.openTask')}</Link>}
+        </span>}
       />
 
       {/* The verdict first and large, with what it rests on; the run's cost is further down. */}
@@ -111,10 +107,21 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
       ) : <>
         {/* What the producer claimed and what the platform observed never share a surface: the claim is dashed
             under a speech mark, the observation solid under a shield, as on the board's cards. Each column
-            keeps its own height, so a short claim leaves no empty dashed box beside a long list of checks. */}
+            keeps its own height. The observation comes first: on a phone it is the one read first. */}
         <section aria-labelledby="claim-observation-title" className="space-y-2">
           <h2 id="claim-observation-title" className="text-md font-semibold text-fg">{t('evidence.claimVsObservation')}</h2>
-          <div className="grid items-start gap-3 lg:grid-cols-2">
+          <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <Card headingLevel={3} padding="none" className="min-w-0"
+              title={supplied
+                ? <span className="inline-flex items-center gap-1.5"><UserRound size={14} aria-hidden="true" className="text-warning" />{t('evidence.checkedSupplied')}</span>
+                : <span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden="true" className="text-success" />{t('evidence.observed')}</span>}
+              actions={latestVerification && <EvidenceOriginNote verification={latestVerification} />}
+              description={t(supplied ? 'evidence.suppliedHint' : 'evidence.observedHint')}>
+              {verificationsQuery.isLoading ? (
+                <div className="p-4"><div className={`${SKELETON} h-20 rounded-md`} /></div>
+              ) : latestChecks.length ? <CheckList checks={latestChecks} />
+                : <p className="p-4 text-sm text-fg-muted">{t('evidence.noObservations')}</p>}
+            </Card>
             <Card variant="claim" headingLevel={3} padding="none" className="min-w-0"
               title={<span className="inline-flex items-center gap-1.5"><MessageSquareQuote size={14} aria-hidden="true" className="text-fg-muted" />{t('evidence.claimed')}</span>}
               description={t('evidence.claimedHint')}>
@@ -123,23 +130,15 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
                   : <p className="text-sm text-fg-muted">{t('evidence.noClaims')}</p>}
               </div>
             </Card>
-            <Card headingLevel={3} padding="none" className="min-w-0"
-              title={supplied
-                ? <span className="inline-flex items-center gap-1.5"><UserRound size={14} aria-hidden="true" className="text-warning" />{t('evidence.checkedSupplied')}</span>
-                : <span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden="true" className="text-success" />{t('evidence.observed')}</span>}
-              description={t(supplied ? 'evidence.suppliedHint' : 'evidence.observedHint')}>
-              {latestVerification && <p className="px-4 pt-3"><EvidenceOriginNote verification={latestVerification} /></p>}
-              {verificationsQuery.isLoading ? (
-                <div className="p-4"><div className={`${SKELETON} h-20 rounded-md`} /></div>
-              ) : latestChecks.length ? <CheckList checks={latestChecks} />
-                : <p className="p-4 text-sm text-fg-muted">{t('evidence.noObservations')}</p>}
-            </Card>
           </div>
         </section>
 
-        <VerificationHistory verifications={verifications} isError={verificationsQuery.isError}
-          onVerify={isInHouseRun(run) ? undefined : () => verifyMutation.mutate()} verifying={verifyMutation.isPending} verifyFailed={verifyMutation.isError} />
         <HumanReview companyId={companyId} run={run} draft={reviewDraft} />
+        {/* One verification with nothing to do about it says only what the verdict above says. */}
+        {(verifications.length !== 1 || verificationsQuery.isError || !isInHouseRun(run)) && (
+          <VerificationHistory verifications={verifications} isError={verificationsQuery.isError}
+            onVerify={isInHouseRun(run) ? undefined : () => verifyMutation.mutate()} verifying={verifyMutation.isPending} verifyFailed={verifyMutation.isError} />
+        )}
         <ApprovalHistory companyId={companyId} runId={runId} />
         <RunLogViewer companyId={companyId} runId={runId} />
         <RunCostCard companyId={companyId} runId={runId} />

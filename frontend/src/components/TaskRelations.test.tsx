@@ -74,7 +74,7 @@ describe('TaskRelations', () => {
     const carried = item('Login page')
     expect(carried).toHaveTextContent('Relates to')
     expect(carried).toHaveTextContent('Confirmed')
-    expect(carried).toHaveTextContent('Proposed by the System · confirmed by the carry_over rule')
+    expect(carried).toHaveTextContent('Proposed by the System · confirmed by the carry-over to another sprint rule')
 
     expect(item('Store')).toHaveTextContent('Waits for it before it starts')
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
@@ -107,9 +107,11 @@ describe('TaskRelations', () => {
     vi.stubGlobal('fetch', fetch)
     renderRelations('Manager')
 
-    await screen.findByText('No related tasks.')
+    // With no relation yet the panel is one line, which opens the form.
+    const line = await screen.findByRole('button', { name: 'Related tasks' })
+    expect(screen.getByText('None yet')).toBeInTheDocument()
     expect(screen.queryByRole('form', { name: 'Relate to another task' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Relate to another task' }))
+    fireEvent.click(line)
     const form = screen.getByRole('form', { name: 'Relate to another task' })
     const submit = within(form).getByRole('button', { name: 'Add relation' })
     expect(submit).toBeDisabled()

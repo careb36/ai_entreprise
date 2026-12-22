@@ -75,6 +75,8 @@ export interface VerificationCheck {
   basis?: 'observation' | 'supplied'
   /** Why, by name, for the checks that have one (`observed_by_platform`, `tests_run`). */
   cause?: string
+  /** A record that never refutes and still found something (`sandbox`: the code ran unisolated). */
+  finding?: boolean
 }
 
 /** Who observed a verification's evidence, computed by the backend: the platform, or the caller of the verify route. */
