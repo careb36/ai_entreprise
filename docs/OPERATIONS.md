@@ -424,8 +424,8 @@ side by side with other reads.
 
 | Endpoint | Meaning |
 |---|---|
-| `GET /health` | Liveness. `nats.state`: `connecting` or `connected`, with `jetstream`, `authenticated`, `tls`. |
-| `GET /health/deep` | `down`: Postgres or LLM proxy unreachable. `degraded`: NATS, or Neo4j while enabled. Each component has a `reason`. |
+| `GET /health` | Liveness. `nats.state`: `connecting`, `connected`, `disconnected` (lost, reconnecting until the broker answers) or `closed` (the server ended it for good: restart the backend), with `jetstream`, `authenticated`, `tls`. |
+| `GET /health/deep` | `down`: Postgres or LLM proxy unreachable. `degraded`: NATS, or Neo4j while enabled. Each component has a `reason`; `nats` at the top repeats `nats.state`. |
 | `capabilities` in `/health/deep` | Each `on`, `off` or `degraded` with a reason. Off by configuration is not a fault. |
 | `GET /metrics` | Prometheus text, per replica: scrape all and add up. |
 
@@ -555,6 +555,14 @@ Deliveries wait in JetStream; nothing to replay. Other fields
    `/health` says `connected` and the log says
    `Task Worker consuming task.assign`.
 4. `in_progress` tasks of a crashed replica return to `todo` within 30 s.
+5. A task blocked with "The platform failed 3 times in a row on this task's
+   review" (or retry, or dispatch): the review cycle raised on it, not the
+   delivery. The backend's log has the traceback (`grep 'Review cycle:'`).
+   Fix the cause, then send the task back to work.
+
+**A background worker keeps restarting.** The log says `Background worker
+'<name>' ended unexpectedly`, with the error, at most every five minutes. The
+rest of the backend goes on; fix the error it names.
 
 **A provider is out of credit.** The sprint pauses, naming the provider. Add
 credit or change the role's model, re-check with
@@ -577,6 +585,40 @@ systemctl --user restart 'actions-runner-lafabrique*'
 ```
 
 Never prune the named volumes `la-fabrique_*`.
+
+### Outbox messages that failed
+
+An outbox row that could not be delivered six times is `failed` and is never
+tried again on its own. An outage of NATS does not count as a try. To see
+them:
+
+```sql
+SELECT id, event_type, payload->>'subject' AS subject, aggregate_id,
+       retry_count, created_at
+FROM outbox_events WHERE status = 'failed' ORDER BY created_at;
+```
+
+`POST /v1/admin/outbox-events/{id}/replay` (a support admin) sends one again.
+Decide by its subject, and never replay them all:
+
+- `task.assign`: nothing to do. The review cycle queues every task that is
+  still `todo` and can start. A replayed one is harmless: only a `todo` task
+  is claimed, and only once.
+- `workspace.generate`: the opening conversation of a sprint. **Do not replay
+  an old one**: with `AGENT_GRAPH_ENABLED=true` it starts that conversation
+  now, with the backlog of then, and spends model turns. The sprint's tasks
+  never waited for it.
+- `company.owner_notice`: a live event only. The Owners' notification was
+  written with the change itself.
+- Any other `event_type` (a webhook, a chat message, an email): fix the
+  receiver, then replay the ones still worth telling.
+
+**Upgrading from a release where every `nats_publish` row failed (issue
+#959).** Until then no such row could be sent, so expect one `failed` row per
+task assignment and per sprint started. They are kept as they are, on purpose:
+the upgrade sends none of them. Rows created in the last minutes before it
+are still `pending` and do go out. The failed ones may stay; retention only
+deletes delivered rows.
 
 ### From an error id to the log line
 

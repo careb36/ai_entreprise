@@ -47,8 +47,8 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _broker(tmp_path: Path, extra: list[str] | None = None):
-    port = _free_port()
+def _broker(tmp_path: Path, extra: list[str] | None = None, port: int = 0):
+    port = port or _free_port()
     env = {
         **os.environ,
         "NATS_BACKEND_PASSWORD": "backend-pw",
@@ -268,6 +268,59 @@ def test_live_tls_with_a_pinned_ca(tmp_path, monkeypatch, certs):
                 max_reconnect_attempts=0,
                 connect_timeout=2,
             )
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        process.kill()
+        process.wait()
+
+
+@live
+def test_live_a_restarted_broker_hands_the_consumer_its_messages(tmp_path, monkeypatch):
+    """The durable consumer goes on after the broker comes back: what was
+    stored before the loss and what is published after both arrive, once."""
+    from nats_client import NATSClient
+
+    process, port = _broker(tmp_path)
+    monkeypatch.setenv("NATS_USER", "backend")
+    monkeypatch.setenv("NATS_PASSWORD", "backend-pw")
+    seen = []
+
+    async def wait_for(condition):
+        for _ in range(200):
+            if condition():
+                return
+            await asyncio.sleep(0.1)
+        raise AssertionError("timed out")
+
+    async def scenario():
+        nonlocal process
+        client = NATSClient(f"nats://127.0.0.1:{port}")
+        await client.connect()
+        assert await client.enable_jetstream()
+
+        async def on_task(msg, data):
+            seen.append((data["n"], (msg.headers or {}).get("X-Correlation-Id")))
+
+        await client.consume("task.assign", "task-worker", on_task)
+        await client.publish(
+            "task.assign", {"n": 1}, msg_id="a", headers={"X-Correlation-Id": "c-1"}
+        )
+        await wait_for(lambda: len(seen) == 1)
+
+        process.kill()
+        process.wait()
+        await wait_for(lambda: client.state == "disconnected")
+        process, _ = _broker(tmp_path, port=port)
+        await wait_for(lambda: client.connected)
+
+        for _ in range(2):  # the same id is stored once
+            await client.publish("task.assign", {"n": 2}, msg_id="b")
+        await wait_for(lambda: len(seen) == 2)
+        await asyncio.sleep(0.5)
+        assert seen == [(1, "c-1"), (2, None)]
+        await client.close()
 
     try:
         asyncio.run(scenario())
