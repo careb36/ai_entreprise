@@ -139,7 +139,7 @@ the OpenAPI tags do not follow the module boundaries.
 | `POST` | `/v1/agent_runs` | Ingest what an agent says it did (Manager); the factory's own producer names are refused (422) |
 | `GET` | `/v1/agent_runs` | List |
 | `GET` | `/v1/agent_runs/{run_id}` | One run |
-| `POST` | `/v1/agent_runs/{run_id}/verify` | **Check another producer's run** (Manager); the evidence sent is the caller's claim; 409 for the factory's own runs |
+| `POST` | `/v1/agent_runs/{run_id}/verify` | **Check another producer's run** (Manager); the evidence sent is the caller's claim; with none, a GitHub pull request's run is checked against the CI the platform reads; 409 for the factory's own runs |
 | `GET` | `/v1/agent_runs/{run_id}/verifications` | Every verdict for the run |
 | `POST` | `/v1/agent_runs/{run_id}/approve` | A person decides (Manager) |
 | `GET` | `/v1/agent_runs/{run_id}/approvals` | The decisions |
@@ -214,7 +214,7 @@ Only the chunks of the object store that the range touches are read. A store who
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/v1/integrations/github/webhook` | HMAC-signed; public |
+| `POST` | `/v1/integrations/github/webhook` | HMAC-signed; public. `pull_request` records a run; `check_suite` (completed) and `status` have the platform read the commit's checks and verify its runs (202 `verified_runs`, or 204) |
 | `POST` | `/v1/integrations/github/bindings` | Link a repo to a company, with its own webhook secret; another company may link the same one |
 | `POST` | `/v1/integrations/github/backfill` | Pull historical runs. 502 `github_not_readable` or `github_token_refused` when GitHub does not let the repository be read |
 
@@ -309,7 +309,11 @@ Watch it on `GET /v1/glassroom/stream?sprint_id=...&ticket=...`.
 The factory's own runs are verified by the platform, from what the workspace
 daemon and the backend observed. This route checks a run of another producer.
 Any evidence in the body is the caller's claim: it can refute the run or leave
-it `unverifiable`, and never makes it `verified`.
+it `unverifiable`, and never makes it `verified`. Send no evidence for the run
+of a GitHub pull request (`external_ref` `github:<owner>/<repo>#<n>`) and the
+platform reads the checks of its head commit itself, through the company's
+binding and forge policy: that reading can verify the run
+([producers](contexts/producers.md#the-ci-of-an-ingested-pull-request)).
 
 ```bash
 curl -X POST http://localhost:8000/v1/agent_runs/7/verify \

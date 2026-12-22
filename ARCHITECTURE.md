@@ -48,7 +48,7 @@ Eight containers start by default, plus the daemon, which is behind the
 | `nats` | 4222 | JetStream broker for the asynchronous task path | `nats:latest -js` |
 | `postgres` | 5432 | SQLModel tables plus pgvector for RAG | `pgvector/pgvector:pg15` |
 | `neo4j` | 7474 | Engram nodes: decision lineage | `neo4j:5.25-enterprise` |
-| `jaeger` | 16686 | Trace explorer (OTLP/HTTP on 4318) | `jaegertracing/all-in-one` |
+| `jaeger` | 16686 | Trace explorer (OTLP/HTTP on 4318) | `jaegertracing/jaeger` v2, `jaeger/config.yaml` |
 | `janitor` | — | Daily cleanup and reindex, own image | `backend/janitor/` |
 
 The daemon normally runs on the host, because it has to reach the project folder

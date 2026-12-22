@@ -696,6 +696,9 @@
       "test_check_script.py": [
         "repo"
       ],
+      "test_ci_conclusions.py": [
+        "management"
+      ],
       "test_ci_paths.py": [
         "repo"
       ],

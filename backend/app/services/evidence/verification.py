@@ -15,6 +15,7 @@ from services.contracts.verdicts import (
 from services.evidence import (
     app_check,
     changelog_diff,
+    ci_conclusion,
     claimed_paths,
     command_runs,
     company_standards_verdict,
@@ -227,7 +228,10 @@ def check_files_written(run: AgentRun, evidence: dict | None) -> dict:
     claimed = [p for p in (run.claims or {}).get("files") or [] if isinstance(p, str)]
     outcome, observation = evaluate_workspace_writes(claimed, evidence)
     if not claimed:
-        return verdict_gaps.nothing("files_written", observation)
+        gone = claimed_paths.deletions_done(evidence)
+        if not gone:
+            return verdict_gaps.nothing("files_written", observation)
+        observation = f"{len(gone)} deleted as asked: {', '.join(gone)}"
     return {"name": "files_written", "outcome": outcome, "observation": observation}
 
 
@@ -429,6 +433,9 @@ def verify_agent_run(
     diffed = diff_paths.from_artifact(run, evidence, origin)
     if claimed_files or (evidence and "workspace_writes" in evidence):
         checks.append(check_files_written(run, evidence))
+    # What an outside CI concluded, when the platform itself read it.
+    if ci_check := ci_conclusion.check(evidence, origin, diffed):
+        checks.append(ci_check)
     if evidence and "test_run" in evidence:
         checks.append(check_tests_run(evidence))
         # Where the tests ran, as the daemon reported it (contracts/sandbox_report.py);

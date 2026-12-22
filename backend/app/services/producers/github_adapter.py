@@ -2,7 +2,10 @@ import hashlib
 import hmac
 import os
 import re
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from functools import wraps
+from typing import Any, TypeVar
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -140,17 +143,47 @@ def _next_link(response: httpx.Response) -> str | None:
     return None
 
 
+_Read = TypeVar("_Read", bound=Callable[..., Any])
+
+
+def _named_errors(read: _Read) -> _Read:
+    """*read* raising ``GitHubRateLimited`` or ``GitHubApiError``, never a
+    transport exception or a parsing one."""
+
+    @wraps(read)
+    def reading(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return read(*args, **kwargs)
+        except httpx.HTTPError as exc:
+            raise GitHubApiError(
+                f"GitHub could not be read: {type(exc).__name__}"
+            ) from exc
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise GitHubApiError(
+                "GitHub returned a response that is not understood"
+            ) from exc
+
+    return reading  # type: ignore[return-value]
+
+
+def _raise_when_rate_limited(response: httpx.Response) -> None:
+    """GitHub's primary limit (no request left) or a secondary one (429, or a
+    ``Retry-After``), which it also answers with 403."""
+    if response.status_code not in (403, 429):
+        return
+    if response.headers.get("X-RateLimit-Remaining") == "0":
+        raise GitHubRateLimited(response.headers.get("X-RateLimit-Reset"))
+    if response.status_code == 429 or "Retry-After" in response.headers:
+        raise GitHubRateLimited()
+
+
 def _get(
     url: str, *, token: str | None, accept: str, params: dict | None = None
 ) -> httpx.Response:
     response = httpx.get(
         url, headers=_headers(token, accept), params=params, timeout=30.0
     )
-    if (
-        response.status_code in (403, 429)
-        and response.headers.get("X-RateLimit-Remaining") == "0"
-    ):
-        raise GitHubRateLimited(response.headers.get("X-RateLimit-Reset"))
+    _raise_when_rate_limited(response)
     if response.status_code in (401, 403, 404):
         raise GitHubNotReadable(
             f"GitHub answered {response.status_code} to GET {urlsplit(url).path}",
@@ -160,12 +193,11 @@ def _get(
     return response
 
 
-def _paged_json(url: str, *, token: str | None, params: dict | None = None):
-    results = []
+def _pages(url: str, *, token: str | None, params: dict | None = None) -> Iterator[Any]:
+    """The body of each page, following ``Link: rel="next"`` on the same origin."""
     visited = set()
-    next_url = url
+    next_url: str | None = url
     origin = urlsplit(url)[:2]
-    first_page = True
     while next_url and next_url not in visited:
         if urlsplit(next_url)[:2] != origin:
             raise ValueError("GitHub pagination link changed API origin")
@@ -174,14 +206,18 @@ def _paged_json(url: str, *, token: str | None, params: dict | None = None):
             next_url,
             token=token,
             accept="application/vnd.github+json",
-            params=params if first_page else None,
+            params=params if len(visited) == 1 else None,
         )
-        first_page = False
-        data = response.json()
+        yield response.json()
+        next_url = _next_link(response)
+
+
+def _paged_json(url: str, *, token: str | None, params: dict | None = None):
+    results = []
+    for data in _pages(url, token=token, params=params):
         if not isinstance(data, list):
             raise ValueError("GitHub API returned an unexpected paginated response")  # noqa: TRY004 - Preserve the adapter's response-value error contract.
         results.extend(data)
-        next_url = _next_link(response)
     return results
 
 
@@ -252,6 +288,7 @@ def fetch_pr_commits(
     return _paged_json(url, token=token, params={"per_page": 100})
 
 
+@_named_errors
 def fetch_pr_diff(
     owner: str,
     repo: str,
@@ -265,6 +302,141 @@ def fetch_pr_diff(
         f"{quote(repo, safe='')}/pulls/{number}"
     )
     return _get(url, token=token, accept="application/vnd.github.v3.diff").text
+
+
+# -- The checks of a commit, for the CI reading (``ci_observation``) ----------------
+
+# GitHub serves 100 entries a page; a commit with more pages than this is not
+# read in part, it is not read.
+MAX_CHECK_PAGES = 10
+_ACTIONS_APP = "github-actions"
+_NAME_CHARS = 120
+
+
+def _repo_url(base_url: str, owner: str, repo: str, path: str) -> str:
+    return (
+        f"{base_url.rstrip('/')}/repos/{quote(owner, safe='')}/"
+        f"{quote(repo, safe='')}/{path}"
+    )
+
+
+@_named_errors
+def fetch_pull_request(
+    owner: str,
+    repo: str,
+    number: int,
+    *,
+    token: str | None = None,
+    base_url: str = GITHUB_API_URL,
+) -> dict:
+    """The pull request as GitHub has it now."""
+    pr = _get(
+        _repo_url(base_url, owner, repo, f"pulls/{int(number)}"),
+        token=token,
+        accept="application/vnd.github+json",
+    ).json()
+    if not isinstance(pr, dict):
+        raise GitHubApiError("GitHub returned an unexpected pull request")
+    return pr
+
+
+def _listed(
+    url: str, key: str, *, token: str | None, page_is_ours: Callable[[dict], bool]
+) -> list[dict]:
+    """Every item under *key* over all the pages; an error when any is missing."""
+    items: list[dict] = []
+    for number, page in enumerate(_pages(url, token=token, params={"per_page": 100})):
+        if number >= MAX_CHECK_PAGES:
+            raise GitHubApiError("the commit has more checks than are read")
+        if not page_is_ours(page):
+            raise GitHubApiError("GitHub answered about another commit or repository")
+        items.extend(page[key])
+        total = page["total_count"]
+    if len(items) < total:
+        raise GitHubApiError("GitHub listed fewer checks than it counted")
+    return items
+
+
+def _entry(kind: str, name: Any, app: dict | None, item: dict) -> dict[str, Any]:
+    printable = "".join(c if c.isprintable() else " " for c in str(name or ""))
+    return {
+        "kind": kind,
+        "name": printable[:_NAME_CHARS],
+        "app": (app or {}).get("slug"),
+        "status": item.get("status"),
+        "conclusion": item.get("conclusion"),
+    }
+
+
+def _suite_says_more(suite: dict) -> bool:
+    """Whether a check suite holds something its check runs do not show: work
+    not finished, or an end with no run (a workflow waiting for approval). An
+    app that was offered the commit and never started one is not work."""
+    if suite.get("status") != "completed":
+        started = bool(suite.get("latest_check_runs_count"))
+        return started or (suite.get("app") or {}).get("slug") == _ACTIONS_APP
+    return suite.get("conclusion") not in ("success", "neutral", "skipped")
+
+
+@_named_errors
+def fetch_commit_checks(
+    owner: str,
+    repo: str,
+    sha: str,
+    *,
+    token: str | None = None,
+    base_url: str = GITHUB_API_URL,
+) -> list[dict[str, Any]]:
+    """What GitHub holds of *sha* in ``owner/repo``: each check run (the latest
+    of a name in its suite), each suite that says more than its runs, and the
+    latest commit status of each context, as ``{kind, name, app, status,
+    conclusion}``. An entry of another commit or repository is an error, never
+    left out in silence.
+
+    REST: "List check runs for a Git reference", "List check suites for a Git
+    reference" and "Get the combined status for a specific reference". A pull
+    request from a fork has its checks here, in the repository it was opened
+    against; the fork's own are another repository's.
+    """
+    full_name = f"{owner}/{repo}".casefold()
+
+    def ours(body: dict) -> bool:
+        repository = (body.get("repository") or {}).get("full_name")
+        return repository is None or repository.casefold() == full_name
+
+    def listed(path: str, key: str) -> list[dict]:
+        items = _listed(
+            _repo_url(base_url, owner, repo, f"commits/{quote(sha, safe='')}/{path}"),
+            key,
+            token=token,
+            page_is_ours=ours,
+        )
+        if any(item["head_sha"] != sha or not ours(item) for item in items):
+            raise GitHubApiError("GitHub answered about another commit or repository")
+        return items
+
+    entries = [
+        _entry("check_run", run.get("name"), run.get("app"), run)
+        for run in listed("check-runs", "check_runs")
+    ]
+    for suite in listed("check-suites", "check_suites"):
+        if _suite_says_more(suite):
+            app = suite.get("app") or {}
+            entries.append(_entry("check_suite", app.get("name"), app, suite))
+    statuses = _listed(
+        _repo_url(base_url, owner, repo, f"commits/{quote(sha, safe='')}/status"),
+        "statuses",
+        token=token,
+        page_is_ours=lambda body: body["sha"] == sha and ours(body),
+    )
+    for status in statuses:
+        state = status["state"]
+        ended = {
+            "status": "pending" if state == "pending" else "completed",
+            "conclusion": None if state == "pending" else state,
+        }
+        entries.append(_entry("status", status.get("context"), None, ended))
+    return entries
 
 
 # -- Issues, for the owner action close_issue (docs/design/owner-actions.md) ---------
@@ -309,11 +481,7 @@ def _send(method: str, url: str, *, token: str | None, body: dict) -> dict:
         raise GitHubApiError(
             f"GitHub could not be reached: {type(exc).__name__}"
         ) from exc
-    if (
-        response.status_code in (403, 429)
-        and response.headers.get("X-RateLimit-Remaining") == "0"
-    ):
-        raise GitHubRateLimited(response.headers.get("X-RateLimit-Reset"))
+    _raise_when_rate_limited(response)
     if response.status_code >= 400:
         raise GitHubApiError(
             f"GitHub answered {response.status_code} to {method} {urlsplit(url).path}",

@@ -1200,7 +1200,7 @@
       "anonymous": "an unauthenticated caller"
     },
     "notObserved": {
-      "nothing_observed": "The platform observed nothing of this run: no file written, no test or command run, no CI conclusion. What it holds is the producer's own account.",
+      "nothing_observed": "The platform observed nothing of this run: no claimed file written, no test or command run, no CI conclusion. What it holds is the producer's own account.",
       "supplied_evidence": "A caller supplied the evidence and the platform did not observe it: it can refute this run, not verify it."
     },
     "claimedHint": "What the producer reported about its own run: a claim, not a check.",
@@ -1879,7 +1879,7 @@
     "stepUrl": "Payload URL:",
     "stepType": "Content type: application/json",
     "stepSecret": "Secret (shown only now):",
-    "stepEvents": "Events: \"Pull requests\".",
+    "stepEvents": "Events: \"Pull requests\", \"Check suites\" and \"Statuses\". The last two say that the checks finished: the platform then reads them from GitHub, if the forge policy lets it.",
     "publicUrlHint": "GitHub must be able to reach this URL. Set PUBLIC_API_URL in the backend to the public address (or a tunnel) and it will be used here.",
     "backfillTitle": "Import past pull requests",
     "noToken": "The backend has no GITHUB_TOKEN: only public repositories can be imported, with a low rate limit.",
@@ -6188,6 +6188,7 @@
       "artifact_nonempty": "Delivery is not empty",
       "claimed_files_present": "Claimed files exist",
       "claimed_tests_evidenced": "Claimed tests have evidence",
+      "ci_conclusion": "CI conclusion read by the platform",
       "observed_by_platform": "Observed by the platform",
       "files_written": "Files written as claimed",
       "risk_tier": "Risk tier",

@@ -96,7 +96,8 @@ _SECRET_FILES = {
     "id_ed25519",
 }
 _SECRET_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".keystore", ".jks")
-_CI_PREFIXES = (".github/workflows/", ".circleci/")
+CI_AREA = "CI pipeline"
+_CI_PREFIXES = (".github/workflows/", ".github/actions/", ".circleci/")
 _CI_FILES = {".gitlab-ci.yml", "jenkinsfile", "azure-pipelines.yml"}
 
 _SHELL_SUFFIXES = (".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd")
@@ -145,7 +146,7 @@ def _classify_path(path: str) -> tuple[str, str] | None:
     if name.endswith(_SECRET_SUFFIXES):
         return RISK_HIGH, "secrets"
     if normalized.startswith(_CI_PREFIXES) or name in _CI_FILES:
-        return RISK_HIGH, "CI pipeline"
+        return RISK_HIGH, CI_AREA
     prose = name.endswith(_PROSE_SUFFIXES) and not name.startswith("requirements")
     for area, marks in _HIGH_WORDS.items():
         if words & marks and not prose:
@@ -164,6 +165,11 @@ def _classify_path(path: str) -> tuple[str, str] | None:
     ):
         return RISK_MEDIUM, "containers and infrastructure"
     return None
+
+
+def ci_paths(paths: Iterable[str]) -> list[str]:
+    """The *paths* that define a CI pipeline."""
+    return [path for path in paths if _classify_path(path) == (RISK_HIGH, CI_AREA)]
 
 
 def classify(

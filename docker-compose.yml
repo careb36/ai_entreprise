@@ -18,22 +18,25 @@ x-long-lived: &long-lived
 services:
   jaeger:
     <<: *long-lived
-    # The last v1 release, what `latest` named. Dependabot moves tag and digest.
-    image: jaegertracing/all-in-one:1.76.0@sha256:ab6f1a1f0fb49ea08bcd19f6b84f6081d0d44b364b6de148e1798eb5816bacac
+    # v2 (v1 ended on 2025-12-31). Dependabot moves tag and digest. Traces
+    # live in memory, the latest 10,000: jaeger/config.yaml.
+    image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
     container_name: factory-jaeger
-    environment:
-      COLLECTOR_OTLP_ENABLED: "true"
-      # Traces live in memory, unbounded by default: keep the latest ones
-      # (the image's --memory.max-traces).
-      SPAN_STORAGE_TYPE: memory
-      MEMORY_MAX_TRACES: "10000"
+    command: ["--config", "/etc/jaeger/config.yaml"]
+    # It writes nothing to disk and the image runs as UID 10001.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./jaeger/config.yaml:/etc/jaeger/config.yaml:ro
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:16686:16686"   # Jaeger UI
       - "${BIND_ADDRESS:-127.0.0.1}:4318:4318"     # OTLP/HTTP receiver
     networks:
       - factory-network
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:16686"]
+      # 200 once the receiver, the storage and the UI are up; 503 before that.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13133/status"]
       interval: 10s
       timeout: 5s
       retries: 5

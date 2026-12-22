@@ -7,7 +7,7 @@ producer's output is a claim handed to the evidence. Read this before changing
 - **Folder:** `backend/app/services/producers/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md).
 - **Interface:** `console_producer`.
-- **Modules:** `agent_worker`, `cli_cooldowns`, `console_clis`, `console_producer`, `github_adapter`, `github_token`, `graph`, `graph_agents`, `graph_nodes`, `openproject_client`, `openproject_tools`.
+- **Modules:** `agent_worker`, `ci_observation`, `cli_cooldowns`, `console_clis`, `console_producer`, `github_adapter`, `github_token`, `graph`, `graph_agents`, `graph_nodes`, `openproject_client`, `openproject_tools`.
 - **HTTP adapters:** `github_adapter` (the GitHub API), `openproject_client` (`post_work_package`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -79,6 +79,35 @@ delivery, Verifier and QA as the task worker's own output.
 ### The GitHub adapter
 
 `github_adapter.py`: ingests a pull request as a run. For the owner action `close_issue` it also lists a repository's open issues, posts a comment exactly as given and closes an issue (`list_open_issues`, `comment_on_issue`, `close_issue`, with `GITHUB_TOKEN`), raising `GitHubApiError` or `GitHubRateLimited`, never a transport exception; `repository_of` reads `owner/repo` from a github.com remote URL. The adapter sends a token only when its caller passes one. For a repository a company bound that is `github_token.token_for`, which gives the deployment's `GITHUB_TOKEN` for the company and repository the operator listed and nothing for any other (issue #955). A binding belongs to one company and reserves nothing: two companies may bind the same repository, and a delivery goes to the one whose secret signed it. The router wires it into management's owner actions; it is still the one GitHub adapter in `http_adapters`.
+
+### The CI of an ingested pull request
+
+`ci_observation.py` (issue #1004): the backend reads what GitHub's checks
+concluded about the head commit of a pull request's run and verifies the run
+from it (`evidence["ci"]`, origin `platform`;
+[evidence](evidence.md), `ci_conclusion.py`).
+
+- **When.** On `POST /v1/agent_runs/{id}/verify` with no evidence, and when the
+  repository's webhook reports `check_suite` (completed) or `status` (not
+  pending) for a commit a run is recorded at. The webhook's body only gives the
+  commit; its checks are read from GitHub. A reading that has not concluded, or
+  that says what the latest verification already holds, adds no record there.
+- **How.** Through the company's own binding, when its forge policy in force is
+  `fetch` or `publish`, with the token the operator listed for the pair or none.
+  First GitHub must say that the pull request, in the bound repository, is at
+  the run's commit with the run's diff (its digest is computed here). Then
+  `github_adapter.fetch_commit_checks` reads the check runs, check suites and
+  the combined commit status, every page or none.
+- **What counts.** A failed or timed out check is `failure`. A check not
+  finished, or ended in any way but success, neutral or skipped, leaves no
+  conclusion. `success` needs one successful check run by an app other than the
+  pull request's author; a skipped or neutral check and a commit status can
+  hold a run back, never pass it. An older failure of the same commit in
+  another suite still counts.
+- **Permissions.** A public repository needs no token. For a private one the
+  deployment's token must read pull requests, checks and commit statuses
+  ([configuration](../CONFIGURATION.md)); without that the run stays
+  `unverifiable` with the reason.
 
 ## See also
 
