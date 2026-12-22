@@ -7,7 +7,7 @@
  * while the lint finds no drift from the records. Viewers read.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, api, fetchApi } from './api'
+import { ApiError, api, errorDetail, fetchApi } from './api'
 
 /** The person sections of a pack (issue #530, phase 2). */
 export * from './personSections'
@@ -122,7 +122,7 @@ async function approve(id: number): Promise<DocumentationPack> {
   } catch (error) {
     if (error instanceof ApiError && error.data && typeof error.data === 'object') {
       const structured = error.data as { message?: string; findings?: LintFinding[] }
-      throw new PackConflict(error.status, structured.message ?? error.message, Array.isArray(structured.findings) ? structured.findings : [])
+      throw new PackConflict(error.status, structured.message ?? errorDetail(error), Array.isArray(structured.findings) ? structured.findings : [])
     }
     throw error
   }

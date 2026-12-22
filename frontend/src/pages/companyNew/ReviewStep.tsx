@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Bot, Factory, Globe, Pencil, RefreshCw } from 'lucide-react'
 import type { WorkspaceInspection } from '../../services/api'
 import type { GitWorkflowChoice } from '../../services/workControl'
+import { useAuthStore } from '../../store/useAuthStore'
 import { StartChoice } from '../../components/SprintControls'
 import { GitSetupChoice, gitChoiceFor } from '../../components/GitWorkflowPanel'
 import { RemoteSyncChoice, type RemoteChoice } from '../../components/RemoteSyncChoice'
@@ -33,6 +35,7 @@ function Summary({ title, onEdit, editLabel, children }: { title: ReactNode; onE
 export function ReviewStep({
   companyName, companyDesc, scopeSize, timezone, autonomyLevel, startNow, setStartNow, inspected, gitChoice,
   setGitChoice, remoteChoice, setRemoteChoice, permissions, agents, availableModels, mutationError, loading,
+  slow, outcomeUnknown,
   handleSubmit, setStep,
 }: {
   companyName: string
@@ -52,6 +55,10 @@ export function ReviewStep({
   availableModels: ModelInfo[]
   mutationError: string | null
   loading: boolean
+  /** It has run for a while: say the work goes on. */
+  slow: boolean
+  /** The creation got no answer: it may have been done. */
+  outcomeUnknown: boolean
   handleSubmit: () => void
   setStep: (step: number) => void
 }) {
@@ -137,7 +144,18 @@ export function ReviewStep({
         </Summary>
       </div>
 
-      {mutationError && <div className="alert-error text-base">{t('companyNew.initializationError', { message: mutationError })}</div>}
+      {mutationError && !outcomeUnknown && (
+        <div role="alert" className="alert-error text-base">{t('companyNew.initializationError', { message: mutationError })}</div>
+      )}
+      {outcomeUnknown && (
+        <div role="alert" className="alert-error flex-col items-start text-base">
+          <span>{t('companyNew.outcomeUnknown')}</span>
+          {/* The list is the profile's: read again, so a company created meanwhile is in it. */}
+          <Link to="/companies/select" onClick={() => { useAuthStore.getState().loadMe().catch(() => {}) }} className="mt-1 underline">{t('companyNew.checkCompanies')}</Link>
+        </div>
+      )}
+      {/* There, and empty, from the start of the request, so a screen reader hears it fill. */}
+      {loading && <p role="status" className="text-xs text-fg-muted">{slow ? t('companyNew.stillWorking') : null}</p>}
 
       <button type="button" onClick={handleSubmit}
         disabled={loading}

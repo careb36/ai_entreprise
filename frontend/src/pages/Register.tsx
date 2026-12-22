@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { api, ApiError } from '../services/api'
+import { api, ApiError, errorDetail } from '../services/api'
 import { useAuthStore } from '../store/useAuthStore'
 import { safeReturnPath } from '../lib/returnPath'
 import { CircleAlert, Loader2 } from 'lucide-react'
@@ -45,9 +45,7 @@ export default function Register() {
       const code = err instanceof ApiError ? (err.data as { code?: string } | undefined)?.code : undefined
       setError(code && REFUSALS[code] ? t(REFUSALS[code]) : err instanceof ApiError && err.status === 429
         ? t('auth.tooManyAttempts', { defaultValue: 'Too many attempts. Please wait a minute and try again.' })
-        : err instanceof Error ? err.message : t('auth.registerError', {
-          defaultValue: 'Unable to register. Please try again.',
-        }))
+        : errorDetail(err))
     } finally {
       setSubmitting(false)
     }

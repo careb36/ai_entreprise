@@ -1,10 +1,12 @@
 // The "New company" wizard. Its steps, cards and state hooks live in ./companyNew/.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import {
+  errorDetail,
+  isUnanswered,
   type DiscoverTeamAgent,
   type DiscoverTeamResponse,
   type InitCompanyResponse,
@@ -23,6 +25,7 @@ import { DEFAULT_PERMISSIONS, STEPS } from './companyNew/constants'
 import type { ModelInfo, Permissions } from './companyNew/types'
 import { StepIndicator } from './companyNew/StepIndicator'
 import { useProjectFolder } from './companyNew/useProjectFolder'
+import { useSlow } from './companyNew/useSlow'
 import { useTeamDrafts } from './companyNew/useTeamDrafts'
 import { ProjectStep } from './companyNew/ProjectStep'
 import { CompanyStep } from './companyNew/CompanyStep'
@@ -89,15 +92,11 @@ function CompanyWizard() {
 
   // Global
   const loading = initCompanyMutation.isPending
-  useEffect(() => {
-    if (!loading) return
-    const timer = setTimeout(() => {
-      console.warn('Init company timeout - resetting')
-      initCompanyMutation.reset()
-    }, 30000)
-    return () => clearTimeout(timer)
-  }, [loading])
-  const mutationError = (discoverTeamMutation.error as any)?.message || (initCompanyMutation.error as any)?.message || null
+  const slow = useSlow(loading)
+  const failure = discoverTeamMutation.error ?? initCompanyMutation.error
+  const mutationError = failure ? errorDetail(failure) : null
+  // No answer came back: the company may exist, so the list is where to look before trying again.
+  const outcomeUnknown = isUnanswered(initCompanyMutation.error)
 
   // ── Discover ──────────────────────────────────────────────────────────────
 
@@ -195,9 +194,10 @@ function CompanyWizard() {
         }, 1000)
         useAuthStore.getState().loadMe().catch(() => {})
       },
-      onError: (error: any) => {
+      onError: (error: unknown) => {
         console.error('Init company failed:', error)
-        alert(t('companyNew.initializationError', { message: error?.message || t('companyNew.unknownError') }))
+        if (isUnanswered(error)) return // said beside the button, with where to look
+        alert(t('companyNew.initializationError', { message: errorDetail(error) || t('companyNew.unknownError') }))
       }
     })
   }
@@ -238,6 +238,7 @@ function CompanyWizard() {
         gitChoice={gitChoice} setGitChoice={setGitChoice} remoteChoice={remoteChoice} setRemoteChoice={setRemoteChoice}
         permissions={permissions} agents={agents}
         availableModels={availableModels} mutationError={mutationError} loading={loading}
+        slow={slow} outcomeUnknown={outcomeUnknown}
         handleSubmit={handleSubmit} setStep={setStep} />
     ),
   ]

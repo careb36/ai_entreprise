@@ -1,4 +1,5 @@
 import { fetchApi, type Http } from './client'
+import { setTimeLimits, type LongRequest } from './timeLimits'
 
 export interface Capabilities {
   agent_graph: boolean
@@ -18,6 +19,8 @@ export interface Capabilities {
   registration_open?: boolean
   /** The fewest characters a password may have (PASSWORD_MIN_LENGTH). */
   password_min_length?: number
+  /** Seconds to wait for each long request, from the server's settings (./timeLimits.ts). */
+  request_limits?: Partial<Record<LongRequest, number>>
 }
 
 export type ComponentStatus = { status: 'up' | 'down' | 'disabled'; reason?: string; detail?: string }
@@ -45,5 +48,9 @@ export const systemEndpoints = (api: Http) => ({
   health: () => api.get<{ status: string; timestamp: string }>('/health'),
   // Probes each backing service; slow when one is down, so only on demand.
   deepHealth: () => fetchApi<DeepHealth>('/health/deep', { method: 'GET', auth: false, retryServerErrors: false }),
-  capabilities: () => fetchApi<Capabilities>('/v1/capabilities', { method: 'GET', auth: false }),
+  capabilities: async () => {
+    const capabilities = await fetchApi<Capabilities>('/v1/capabilities', { method: 'GET', auth: false })
+    setTimeLimits(capabilities.request_limits)
+    return capabilities
+  },
 })

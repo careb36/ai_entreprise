@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ApiError, ssoStartUrl } from '../services/api'
+import { ApiError, errorDetail, ssoStartUrl } from '../services/api'
 import { useAuthStore } from '../store/useAuthStore'
 import { safeReturnPath } from '../lib/returnPath'
 import { CircleAlert, CircleCheck, KeyRound, Loader2 } from 'lucide-react'
@@ -48,9 +48,7 @@ export default function Login() {
           defaultValue: 'Too many attempts. Please wait a minute and try again.',
         }))
       } else {
-        setError(err instanceof Error ? err.message : t('auth.loginError', {
-          defaultValue: 'Unable to log in. Please try again.',
-        }))
+        setError(errorDetail(err))
       }
     } finally {
       setSubmitting(false)

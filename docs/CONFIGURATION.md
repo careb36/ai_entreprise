@@ -164,7 +164,7 @@ slowapi limits, per client address unless noted, stored in `RATE_LIMIT_STORAGE_U
 | Variable | Default | What it does |
 |---|---|---|
 | `LLM_PROXY_URL` | `http://localhost:5100` | Where every model call goes. Compose: `http://llm-proxy:5100`. |
-| `LLM_UPSTREAM_TIMEOUT_SECONDS` | `300` | Budget of one chat request at the proxy, fallbacks included. The backend waits this plus 15 s. Backend and proxy. |
+| `LLM_UPSTREAM_TIMEOUT_SECONDS` | `300` | Budget of one chat request at the proxy, fallbacks included. The backend waits this plus 15 s, and the browser's limits for long requests follow it (`request_limits` in `GET /v1/capabilities`). Backend and proxy. |
 | `LLM_THINKING` | `auto` | DeepSeek's thinking mode: `auto`, `on` or `off`. Policy in [models](contexts/models.md). Backend and proxy. |
 | `LLM_THINKING_RESERVE_TOKENS` | `16384` | Added to a thinking call's `max_tokens` for the reasoning: half with `reasoning_effort: low`, double with `max`. |
 | `LLM_REASONING_EFFORT` | `""` | DeepSeek's `reasoning_effort` on a thinking call: `""` sends none (DeepSeek's default, `high`); `auto` the role defaults (`max` PO and Architect, `high` SecOps, `low` the developer roles and Designer); `low`, `high` or `max` for every thinking call. Policy in [models](contexts/models.md). |

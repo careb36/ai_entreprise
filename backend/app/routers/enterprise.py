@@ -67,6 +67,7 @@ from routers.enterprise_analytics import (  # noqa: F401 - re-exported
     get_project_health,
     quota_usage_history,
 )
+from routers.request_limits import request_limits
 
 router = APIRouter(prefix="/v1", tags=["Enterprise"])
 
@@ -181,7 +182,7 @@ async def reset_quota(
 async def get_capabilities(
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
-) -> dict[str, bool | int | str | None]:
+) -> dict[str, bool | int | str | dict[str, int] | None]:
     """
     Report which optional backend features are available.
 
@@ -208,6 +209,8 @@ async def get_capabilities(
         "registration_mode": registration.mode(),
         "registration_open": registration.open_to_anyone(session),
         "password_min_length": int(settings.PASSWORD_MIN_LENGTH),
+        # How long the browser waits for each long request, in seconds.
+        "request_limits": request_limits(),
     }
 
 

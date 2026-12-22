@@ -50,6 +50,6 @@ describe('workspace API', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => { throw new Error('not json') } }))
     const error = await api.inspectWorkspace('/nope').catch(err => err)
     expect(error).toMatchObject({ status: 404, detail: undefined })
-    expect(errorDetail(error)).toBe('Resource not found.')
+    expect(errorDetail(error)).toBe('This was not found.')
   })
 })

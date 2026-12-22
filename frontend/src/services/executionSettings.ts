@@ -41,9 +41,9 @@ export const executionApi = {
   sandbox: (companyId: number) => api.get<SandboxSetting>(`${company(companyId)}/sandbox`),
   setSandbox: (companyId: number, mode: SandboxMode | null, env: string[]) =>
     api.put<SandboxSetting>(`${company(companyId)}/sandbox`, { mode, env }),
-  /** Asks the daemon; not idempotent in effect, never resent. */
+  /** Asks the daemon; not idempotent in effect, never resent, waited on past the backend's 150 s. */
   resetCache: (companyId: number) =>
-    fetchApi<Record<string, unknown>>(`${company(companyId)}/sandbox/cache/reset`, { method: 'POST', body: '{}', once: true, timeoutMs: 90_000 }),
+    fetchApi<Record<string, unknown>>(`${company(companyId)}/sandbox/cache/reset`, { method: 'POST', body: '{}', timeoutMs: 180_000 }),
   research: (companyId: number) => api.get<ResearchSetting>(`${company(companyId)}/research`),
   setResearch: (companyId: number, hosts: string[]) => api.put<ResearchSetting>(`${company(companyId)}/research`, { hosts }),
 }
