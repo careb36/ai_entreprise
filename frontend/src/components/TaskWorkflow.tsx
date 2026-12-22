@@ -196,6 +196,9 @@ function StepRow({ step, beside }: { step: WorkflowStep, beside: string[] }) {
         <p className="text-fg-muted">{t('workflow.sideBySide', { steps: beside.join(', ') })}</p>
       )}
       {step.type === 'approve' && <ApproveRule config={step.config} />}
+      {step.type === 'produce' && (
+        <p className="text-fg-muted">{t(step.config.producer === 'console' ? 'workflow.producer.console' : 'workflow.producer.llm')}</p>
+      )}
       {step.detail && <p className="line-clamp-3 whitespace-pre-wrap break-words text-fg">{step.detail}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {step.run_ids.map(id => (

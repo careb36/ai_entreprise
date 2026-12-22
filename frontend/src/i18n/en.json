@@ -6219,6 +6219,10 @@
     "resolvedActive": "This task has not started: it will run the company's active version, pinned when it starts.",
     "resolvedBound": "This task has not started: it will run the workflow bound to {{column}}, pinned when it starts.",
     "pinBroken": "The pinned version no longer checks out ({{reason}}), so the task waits for a person and no step runs on it.",
+    "producer": {
+      "llm": "Produced by the model, or by the console producer the company names for the role.",
+      "console": "Requires the console producer the company names for the role; when it cannot run, the task waits for a person and the model does not produce it."
+    },
     "approver": {
       "personOnly": "Only a person accepts: the Manager agent never does.",
       "rules": "A person accepts, or the Manager agent under {{rules}}, only where the company's policy names it too.",

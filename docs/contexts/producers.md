@@ -40,6 +40,14 @@ delivery, Verifier and QA as the task worker's own output.
   daemon's alarm (`daemon_refused`) wins over every other outcome.
 - A deletion, a truncated listing or a text past the reply's bound refutes the
   run rather than deliver a tree the CLI never produced.
+- A work workflow's `produce` step may require the console producer
+  (`producer: console`, [WORKFLOWS.md](../WORKFLOWS.md) §7.12, slice 9). Then
+  `produce(..., required=True)` never returns `None`: where the model would
+  take the task (no CLI named for the role, a cooldown, no Git workflow or
+  project, a sandbox it may not run in) it raises
+  `ConsoleProducerUnavailable` with the reason and nothing runs; a quota stop
+  or a missing CLI is recorded as a run that delivered nothing, its cooldown
+  started. The loop holds the task for a person; the model never produces it.
 
 ## Components
 

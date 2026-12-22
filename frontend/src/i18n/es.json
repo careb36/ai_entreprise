@@ -6219,6 +6219,10 @@
     "resolvedActive": "Esta tarea no ha empezado: ejecutará la versión activa de la empresa, que se fijará cuando empiece.",
     "resolvedBound": "Esta tarea no ha empezado: ejecutará el flujo vinculado a {{column}}, que se fijará cuando empiece.",
     "pinBroken": "La versión fijada ya no se puede comprobar ({{reason}}), así que la tarea espera a una persona y no se ejecuta ningún paso.",
+    "producer": {
+      "llm": "Lo produce el modelo, o el productor de consola que la empresa nombra para el rol.",
+      "console": "Requiere el productor de consola que la empresa nombra para el rol; si no puede ejecutarse, la tarea espera a una persona y el modelo no la produce."
+    },
     "approver": {
       "personOnly": "Solo una persona acepta: el agente Manager nunca lo hace.",
       "rules": "Acepta una persona, o el agente Manager con {{rules}}, solo donde la política de la empresa también la nombra.",

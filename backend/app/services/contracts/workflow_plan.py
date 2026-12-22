@@ -35,6 +35,12 @@ answers whether the task worker can run it as written, and how:
 - ``approve``: the ``approve`` step's ``when`` and ``approver`` (slice 5):
   ``person_only`` or a subset of the Manager policy's accept rules, which
   only ever narrows the policy (I9); ``None`` without one.
+- ``producer``: who the ``produce`` step names (slice 9). ``llm``, today's:
+  the task worker's model call, or the console producer the company named
+  for the role in Settings → Console producers, with the model producing
+  when that one cannot run, as today. ``console``: the console producer is
+  required; when none can run, the task waits for a person rather than the
+  model producing it (``worker/workflow_produce``).
 - ``refusals``: what this slice's engine cannot run yet, each by name, with
   the slice that brings it (§7). The engine never runs part of a definition
   and never falls back to the built-in for a definition an Owner activated:
@@ -47,8 +53,8 @@ step is written out (the guard asks a person either way, I2). Slice 5 adds
 its budgets, reviews by any catalogue role in sequence, and an ``approve``
 step that asks for acceptance every time or narrows who may accept, its
 ``notify`` steps and a rework budget per source; slice 7, reviews side by
-side. Every other field must say what today's loop does; the console
-producer comes with slice 9. Since slice 8 an after-done or sprint-close
+side; slice 9, a ``produce`` step that requires the console producer.
+Every other field must say what today's loop does. Since slice 8 an after-done or sprint-close
 definition is planned by ``workflow_release_plan``.
 
 Pure: no I/O. Taken from Aixle Flow (Apache 2.0), read as data only:
@@ -87,7 +93,14 @@ _TODAY: dict[str, dict[str, Any]] = {
     "approve": {"when": "guard", "approver": sorted(APPROVE_RULES)},
 }
 # Config the engine runs whatever the value the validator allows (slice 5).
-_RUNS_ANY = {("review", "role"), ("approve", "when"), ("approve", "approver")}
+_RUNS_ANY = {
+    ("review", "role"),
+    ("approve", "when"),
+    ("approve", "approver"),
+    # Slice 9: ``llm`` (today's) or ``console`` (the console producer, required).
+    ("produce", "producer"),
+}
+LLM, CONSOLE = "llm", "console"
 # A type that may appear more than once, one step after another.
 _REPEATABLE = ("review",)
 # The slice of §7 that brings what this one refuses; ``None``: no slice plans
@@ -99,7 +112,6 @@ _LATER: dict[str, int | None] = {
     "order": None,
     "join": None,
     "after_done": None,
-    "console": 9,
 }
 
 
@@ -127,13 +139,12 @@ def _config(step: Mapping[str, Any], kind: str | None) -> list[dict]:
             value = sorted(map(str, value))
         if value == today.get(name) or (step["type"], name) in _RUNS_ANY:
             continue
-        later = "console" if (name, value) == ("producer", "console") else "config"
         out.append(
             _refusal(
                 "engine_config",
                 f"{step['type']} with {name}={value!r} is not run yet; "
                 f"today's loop runs {name}={today.get(name)!r}",
-                later,
+                "config",
                 step["key"],
             )
         )
@@ -248,7 +259,10 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
         ),
         None,
     )
-    return _result(refusals, order, bool(reviews), reviews, approve, notify)
+    produce = next((s for s in steps if s["type"] == "produce"), None)
+    producer = (produce or {}).get("config", {}).get("producer", LLM)
+    result = _result(refusals, order, bool(reviews), reviews, approve, notify)
+    return {**result, "producer": CONSOLE if producer == CONSOLE else LLM}
 
 
 def _reviews_in(keys: list[str], by_key: Mapping[str, Mapping[str, Any]]) -> bool:
@@ -350,4 +364,5 @@ def _result(
         "reviews": reviews or [],
         "approve": approve,
         "notify": notify or [],
+        "producer": LLM,
     }
