@@ -125,12 +125,18 @@ backend is not redispatched forever (issue #901). A sprint closes once.
   OWASP ASVS 4.0.3 V2.2.3). No Owner resets another member's password.
   [Design](../design/change-password.md).
 - **Step-up** (`backend/app/step_up.py`): a fresh re-authentication in the
-  request that starts a dangerous owner action (a protected `land_branch`):
+  request that starts a dangerous owner action (a protected `land_branch`,
+  `push_main`, `close_issue`):
   the password, checked with bcrypt and the same per-account backoff as the
   sign-in, or for an SSO-only account a session whose SSO sign-in is under
   five minutes old. The password is never stored or audited; the start's
   audit row names the proof (`password`, `sso_recent`).
   [Design](../design/owner-actions.md), threat L1.
+- **Operators of the deployment** (`auth_policy.operator_refusal`,
+  `require_operator`): the accounts of `OPERATOR_EMAILS`, for the owner
+  actions on the deployment's own repository. Empty: nobody. Where the email's
+  domain is verified by DNS for an enabled SSO connection, the account must
+  hold an identity of that provider for the same address.
 - **Email addresses** are compared by one rule, `contracts/emails`.
   Registration answers alike for a new and a taken address.
 - **Invitations** (`invitations.py`): an invite adds nobody and answers the

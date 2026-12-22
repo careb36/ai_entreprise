@@ -24,8 +24,9 @@ function Commits({ commits, truncated }: { commits: OwnerActionCommit[]; truncat
  * platform observed (commits, protected paths, the fixing commit) and what the
  * run does. Confirming echoes the preview's digest, which covers those
  * observations and, for `close_issue`, the exact comment: an edited comment
- * is previewed again before it can be confirmed. A protected land asks for
- * the password (the step-up); a push says the repository is public.
+ * is previewed again before it can be confirmed. A protected land, a push and
+ * a close ask for the password (the step-up); a push says the repository is
+ * public.
  */
 export function RepoConfirmDialog({ preview, pending, previewing, error, onConfirm, onRepreview, onClose }: {
   preview: OwnerActionPreview
