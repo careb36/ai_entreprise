@@ -1,4 +1,4 @@
-"""Which work a backend process does (ADR 0019, issue #1001).
+"""Which work a backend process does (docs/design/worker-process-role.md, issue #1001).
 
 ``BACKEND_ROLES`` names the roles, separated by commas:
 

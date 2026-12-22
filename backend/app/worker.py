@@ -1,5 +1,5 @@
 """
-The background workers without the API (ADR 0019, issue #1001).
+The background workers without the API (docs/design/worker-process-role.md, issue #1001).
 
 Started from the backend's image beside an API process that runs with
 ``BACKEND_ROLES=api``::

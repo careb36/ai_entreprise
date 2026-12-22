@@ -1,8 +1,8 @@
-# ADR 0019: The background workers have their own event loop, and may have their own process
+# Decision: the background workers have their own event loop, and may have their own process
 
 ## Status
 
-Accepted (2026-12-22), issue #1001. Written by hand; ADRs 0012 to 0018 are renderings of the architecture record, this one is not.
+Accepted (2026-12-22), issue #1001. In the format of an ADR, but not in `docs/adr/`: that folder holds only the decisions of the architecture record (`docs/architecture/architecture.json`), which the self-hosting runs render and compare.
 
 ## Context
 

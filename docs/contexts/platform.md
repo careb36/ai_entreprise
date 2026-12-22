@@ -82,7 +82,7 @@ also owns the pieces outside `services/` listed under Infrastructure.
   5 minutes.
 - `backend/app/worker_runtime.py`: the thread and event loop the workers run
   on, apart from the API's, with their own NATS connection
-  ([ADR 0019](../adr/0019-worker-process-role.md)). A query that hangs there
+  ([decision](../design/worker-process-role.md)). A query that hangs there
   leaves the API answering; `/health` then says `workers: stalled`.
 - `backend/app/process_roles.py`, `backend/app/worker.py`: what a process does
   (`BACKEND_ROLES`) and the entry point of the workers alone. A new background

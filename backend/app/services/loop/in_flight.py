@@ -11,7 +11,7 @@ The table is this process's memory, as ``daemon_liveness`` is: another
 process's run of a task is seen through a lock instead (``live_state``): the
 task's, which every process holds while it works on a task, or the review's,
 which ``reviewing`` holds. With the workers in a process of their own
-(ADR 0019) the API sees every run that way.
+(docs/design/worker-process-role.md) the API sees every run that way.
 """
 
 from __future__ import annotations

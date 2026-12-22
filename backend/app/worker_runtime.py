@@ -1,4 +1,4 @@
-"""The background workers' own thread and event loop (ADR 0019, issue #1001).
+"""The background workers' own thread and event loop (docs/design/worker-process-role.md, issue #1001).
 
 The workers read and write the database between awaits, with synchronous
 sessions. On the API's event loop one query that waited (a locked table, a

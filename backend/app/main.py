@@ -297,7 +297,7 @@ async def health_check(request: Request):
         "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         "nats": bus,
         "jetstream": bus["jetstream"],
-        "roles": sorted(request.app.state.roles),
+        "roles": sorted(getattr(request.app.state, "roles", process_roles.ALL)),
         "workers": worker_runtime.health_of(request.app.state),
         "verification": verification,
     }
