@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import OwnerActions from './OwnerActions'
+import i18n from '../i18n'
 import { queryClient } from '../lib/queryClient'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
@@ -33,7 +34,7 @@ const pushPreview = {
   effect: [{ key: 'public', values: {} }, { key: 'push', values: { count: 1, main: MAIN.slice(0, 12), remote: 'origin' } }],
   cost: { models: [], token_budget: 0, max_seconds: 420 },
   facts: { main: MAIN, commits: [{ sha: MAIN, subject: 'Land feat/x into main' }], commits_truncated: false },
-  blockers: [], step_up: false, confirmation: 'push-digest',
+  blockers: [], step_up: true, confirmation: 'push-digest',
 }
 const closePreview = (comment: string, digest: string, onOrigin = true, override = false) => ({
   action: 'close_issue', params: { issue_number: 9, fix_commit: FIX, comment, override_not_on_origin: override },
@@ -41,7 +42,7 @@ const closePreview = (comment: string, digest: string, onOrigin = true, override
   cost: { models: [], token_budget: 0, max_seconds: 60 },
   facts: { repository: 'acme/fab', issue: { number: 9, title: 'Broken', url: 'https://github.com/acme/fab/issues/9' },
     fix_commit: FIX, fix_subject: 'Fix it (#9)', fix_on_origin: onOrigin },
-  blockers: onOrigin || override ? [] : ['fix_not_on_origin'], step_up: false, confirmation: digest,
+  blockers: onOrigin || override ? [] : ['fix_not_on_origin'], step_up: true, confirmation: digest,
 })
 
 type Handler = (url: string, body: Record<string, unknown> | null) => Response | undefined
@@ -95,7 +96,7 @@ describe('Owner actions on the repository', () => {
     expect(within(dialog).getByText('docs/POSITIONING.md (docs/POSITIONING.md)')).toBeInTheDocument()
     expect(within(dialog).getByText(/LAND_OWNER=1 is set for this run only/)).toBeInTheDocument()
     expect(within(dialog).getByText(/Nothing is pushed/)).toBeInTheDocument()
-    fireEvent.change(within(dialog).getByLabelText('Your password, to confirm this protected land'), { target: { value: 'secret-pass' } })
+    fireEvent.change(within(dialog).getByLabelText('Your password, to confirm this action'), { target: { value: 'secret-pass' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(starts(fetch)).toHaveLength(1))
     expect(starts(fetch)[0]).toEqual({ company_id: 4, params: { branch: 'feat/x' }, confirmation: 'land-digest', step_up_password: 'secret-pass' })
@@ -111,6 +112,7 @@ describe('Owner actions on the repository', () => {
     let dialog = await screen.findByRole('dialog', { name: 'Run Push main to GitHub?' })
     expect(within(dialog).getByRole('alert')).toHaveTextContent('This repository is PUBLIC')
     expect(within(dialog).getByText(`${MAIN.slice(0, 12)} Land feat/x into main`)).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Your password, to confirm this action')).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
 
     blocked = true
@@ -140,10 +142,11 @@ describe('Owner actions on the repository', () => {
     expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeDisabled()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Preview this text' }))
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Confirm' })).toBeEnabled())
+    fireEvent.change(within(dialog).getByLabelText('Your password, to confirm this action'), { target: { value: 'typed-once' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(starts(fetch)).toHaveLength(1))
     expect(starts(fetch)[0]).toEqual({
-      company_id: 4, confirmation: 'digest-2',
+      company_id: 4, confirmation: 'digest-2', step_up_password: 'typed-once',
       params: { issue_number: 9, fix_commit: FIX, comment: edited, override_not_on_origin: false },
     })
   })
@@ -169,5 +172,30 @@ describe('Owner actions on the repository', () => {
     await waitFor(() => expect(starts(fetch)).toHaveLength(1))
     expect(starts(fetch)[0].params.override_not_on_origin).toBe(true)
     expect(starts(fetch)[0].confirmation).toBe('digest-o')
+  })
+
+  it.each([
+    ['en', 'operator_not_configured', /this deployment has no operator/],
+    ['en', 'not_operator', /only its operator runs it/],
+    ['en', 'operator_sso_required', /Link this account to the provider/],
+    ['es', 'operator_not_configured', /este despliegue no tiene operador/],
+    ['es', 'not_operator', /solo la ejecuta su operador/],
+    ['es', 'operator_sso_required', /Vincula esta cuenta con el proveedor/],
+  ])('says in %s why an Owner cannot run it (%s), and offers neither a start nor a cancel', async (language, reason, text) => {
+    await i18n.changeLanguage(language)
+    try {
+      const run = { id: 5, status: 'running', observations: {}, params: {}, cancel_requested_at: null, reason: null, started_at: null, finished_at: null }
+      const refused = { ...action('push_main'), available: false, reason, running_run_id: 5, last_runs: [run] }
+      const fetch = stub(url => (url.includes('/runs/5') ? response(200, run) : response(200, { actions: [refused] })))
+      renderOwner()
+      expect(await screen.findByText(text)).toBeInTheDocument()
+      const section = screen.getByRole('status').closest('section') as HTMLElement
+      const buttons = within(section).getAllByRole('button')
+      expect(buttons.filter(b => (b as HTMLButtonElement).type === 'submit').every(b => (b as HTMLButtonElement).disabled)).toBe(true)
+      expect(within(section).queryByRole('button', { name: i18n.t('ownerActions.run.cancel') })).toBeNull()
+      expect(starts(fetch)).toHaveLength(0)
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 })

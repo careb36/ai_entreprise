@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GitBranch } from 'lucide-react'
 import { useOwnerActionMutations, useOwnerActionOptions, useOwnerActionRun } from '../../hooks/useOwnerActions'
-import { errorDetail, type OwnerAction, type OwnerActionPreview } from '../../services/api'
+import { errorDetail, refusesOperator, type OwnerAction, type OwnerActionPreview } from '../../services/api'
 import { RepoConfirmDialog } from './RepoConfirmDialog'
 import { RunPanel } from './RunPanel'
 
@@ -83,7 +83,7 @@ export function RepoActionCard({ companyId, action }: { companyId: number; actio
         </button>
       </form>
       {run && (
-        <RunPanel run={run} canCancel cancelling={mutations.cancel.isPending}
+        <RunPanel run={run} canCancel={!refusesOperator(action)} cancelling={mutations.cancel.isPending}
           onCancel={() => mutations.cancel.mutate({ name: action.name, runId: run.id })} />
       )}
       {preview && (

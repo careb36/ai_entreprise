@@ -101,6 +101,7 @@ Read by `nats/start.sh`, the backend (`app/nats_auth.py`) and the daemon (`vscod
 | `LOGIN_BACKOFF_MAX_SECONDS` | `900` | Longest lock; each further failure doubles it up to this. |
 | `INVITATION_TTL_HOURS` | `168` | How long an invitation to a company stays valid. |
 | `SUPPORT_ADMIN_EMAILS` | `""` | Comma-separated accounts that triage every support ticket and download support logs. |
+| `OPERATOR_EMAILS` | `""` | Comma-separated accounts that operate this deployment: the only ones who may run the owner actions on its own repository (`land_branch`, `push_main`, `close_issue`, `self_host_container_run`), in a company they own. Empty: those actions are unavailable and the page says so. Where the email's domain is verified by DNS for an enabled SSO connection, the account must also be linked to that provider. Register the account before others can reach the backend ([`SECURITY.md`](../SECURITY.md) §3.2). |
 
 Design: [`docs/archive/design/SESSIONS.md`](archive/design/SESSIONS.md).
 

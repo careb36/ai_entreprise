@@ -1,8 +1,9 @@
 """A fresh re-authentication before a dangerous owner action (``docs/design/owner-actions.md``, L1).
 
-A protected ``land_branch`` sets ``LAND_OWNER=1`` on the daemon's computer.
-A stolen session must not be enough for that, so the request that starts it
-proves the person again, in the same request:
+A protected ``land_branch`` sets ``LAND_OWNER=1`` on the daemon's computer,
+``push_main`` makes commits public and ``close_issue`` writes on GitHub. A
+stolen session must not be enough for any of them, so the request that starts
+one proves the person again, in the same request:
 
 - an account with a password: the password, checked with bcrypt and the
   per-account backoff of the sign-in (``login_throttle``: a lock answers 429
@@ -41,7 +42,7 @@ def verify(session: Session, request: Request, user: User, password: str | None)
         if not password:
             raise _refused(
                 "step_up_required",
-                "This land touches protected paths: enter your password again to confirm it.",
+                "Enter your password again to confirm this action.",
             )
         wait = login_throttle.retry_after(user.email)
         if wait:
@@ -69,5 +70,5 @@ def verify(session: Session, request: Request, user: User, password: str | None)
             return "sso_recent"
     raise _refused(
         "step_up_sso_stale",
-        "This land touches protected paths: sign in with SSO again, then confirm within five minutes.",
+        "Sign in with SSO again, then confirm this action within five minutes.",
     )
