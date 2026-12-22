@@ -28,7 +28,6 @@ import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, rectIntersection,
   useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { BacklogItem, errorDetail } from '../services/api'
 import type { BoardMoveResult } from '../services/boardMoves'
 import { usePlaceCard } from '../services/boardColumns'
@@ -50,6 +49,7 @@ import { BoardToolbar } from './board/BoardToolbar'
 import { ColumnsEditor } from './board/ColumnsEditor'
 import { CardPreview } from './board/TaskCard'
 import { useEdgeFades } from './board/useEdgeFades'
+import { boardKeyboardCoordinates, keyboardLane } from './board/keyboardDrag'
 import { useBoardDndAccessibility } from './board/dndAccessibility'
 
 function BoardSkeleton() {
@@ -114,18 +114,8 @@ export default function KanbanBoard({ sprintId, extension }: { sprintId: string 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     // Space or Enter on a card's handle picks it up, the arrows move it, Space drops it.
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates }),
   )
-
-  // pointerWithin gives priority to whatever the pointer is directly over (including
-  // empty columns). Falls back to rectIntersection then closestCenter for overlapping cases.
-  const collisionDetection: CollisionDetection = useCallback((args) => {
-    const pointer = pointerWithin(args)
-    if (pointer.length > 0) return pointer
-    const rect = rectIntersection(args)
-    if (rect.length > 0) return rect
-    return closestCenter(args)
-  }, [])
 
   // "/" anywhere on the page but a field puts the cursor in the board's search.
   useEffect(() => {
@@ -144,6 +134,18 @@ export default function KanbanBoard({ sprintId, extension }: { sprintId: string 
   const columns = useMemo(() => board?.columns ?? {}, [board])
   // The lanes the board shows: today's six, or each status's own and its custom columns.
   const { lanes, items: laneItems } = useMemo(() => boardLanes(board ?? { columns: {} }), [board])
+  // pointerWithin gives priority to whatever the pointer is directly over (including
+  // empty columns). Falls back to rectIntersection then closestCenter for overlapping cases.
+  const collisionDetection: CollisionDetection = useCallback((args) => {
+    const lane = keyboardLane(args, findLaneKeyByItemId(laneItems, Number(args.active.id)))
+    if (lane !== null) return [{ id: lane }]
+    const pointer = pointerWithin(args)
+    if (pointer.length > 0) return pointer
+    const rect = rectIntersection(args)
+    if (rect.length > 0) return rect
+    return closestCenter(args)
+  }, [laneItems])
+
   const custom = (board?.board_columns ?? []).length > 0
   const laneNames = useMemo(() => (custom
     ? Object.fromEntries(lanes.map(lane => [lane.key, lane.label ?? t(lane.titleKey)]))

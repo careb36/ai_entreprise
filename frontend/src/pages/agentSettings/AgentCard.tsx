@@ -80,10 +80,13 @@ export function AgentCard({
         {!readOnly && (
           <div className="flex flex-shrink-0 items-center gap-1">
             <Button variant="ghost" size="sm" icon={Copy} onClick={() => onDuplicate(agent)} title={t('agentsConfig.duplicateTooltip')}>
-              {t('agentsConfig.duplicate')}
+              <span className="sr-only sm:not-sr-only">{t('agentsConfig.duplicate')}</span>
             </Button>
             <Button variant={confirmingDelete ? 'danger' : 'ghost'} size="sm" icon={Trash2} onClick={() => onDelete(agent.id)} loading={deleting}>
-              {confirmingDelete ? t('agentsConfig.deleteConfirm') : t('agentsConfig.delete')}
+              {/* On a phone the icon alone, until the press that asks to confirm. */}
+              <span className={confirmingDelete ? '' : 'sr-only sm:not-sr-only'}>
+                {confirmingDelete ? t('agentsConfig.deleteConfirm') : t('agentsConfig.delete')}
+              </span>
             </Button>
           </div>
         )}

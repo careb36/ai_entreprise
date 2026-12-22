@@ -16,7 +16,7 @@ export function ActivityRow({
     )
   }
   return (
-    <div className={`flex items-center gap-3 text-xs text-fg-muted flex-wrap ${className}`}>
+    <div className={`flex flex-wrap items-center gap-x-1.5 text-xs text-fg-muted ${className}`}>
       <span className="tabular-nums text-fg">
         {t('agentsConfig.workedOn', { count: activity.total_tasks })}
       </span>
