@@ -11,15 +11,19 @@ Connection parameters are read from environment variables with safe defaults
 for local development.
 """
 
-from collections.abc import AsyncIterator
-from typing import Any
+from collections.abc import AsyncIterator, Callable
+from typing import Any, Concatenate, ParamSpec, TypeVar
 
 import anyio
 import neo4j
 import request_database
 from config import settings
 from logging_config import logger
+from sqlalchemy.engine import URL, Engine
 from sqlmodel import Session, create_engine
+
+P = ParamSpec("P")
+T = TypeVar("T")
 
 # ---------------------------------------------------------------------------
 # PostgreSQL — SQLModel / SQLAlchemy engine
@@ -81,15 +85,35 @@ def connect_args(url: str) -> dict[str, Any]:
 
 
 _DATABASE_URL = _build_database_url()
-engine = create_engine(
-    _DATABASE_URL,
-    pool_pre_ping=True,
-    pool_size=POOL_SIZE,
-    max_overflow=POOL_OVERFLOW,
-    pool_timeout=POOL_WAIT_SECONDS,
-    connect_args=connect_args(_DATABASE_URL),
-)
-request_database.bound_statements(engine)
+
+
+def bounded_engine(url: str | URL, **pool: Any) -> Engine:
+    """An engine whose waits end: the connections' (``connect_args``) and, in a
+    request, each call's (``request_database``)."""
+    name = url if isinstance(url, str) else url.drivername
+    made = create_engine(
+        url,
+        pool_pre_ping=True,
+        pool_timeout=POOL_WAIT_SECONDS,
+        connect_args=connect_args(name),
+        **pool,
+    )
+    request_database.bound_statements(made)
+    return made
+
+
+engine = bounded_engine(_DATABASE_URL, pool_size=POOL_SIZE, max_overflow=POOL_OVERFLOW)
+
+
+def in_session(
+    engine: Engine,
+    call: Callable[Concatenate[Session, P], T],
+    *args: P.args,
+    **kwargs: P.kwargs,
+) -> T:
+    """``call(session, ...)`` with a session of its own, for ``asyncio.to_thread``."""
+    with Session(engine) as session:
+        return call(session, *args, **kwargs)
 
 
 def prepare_database() -> bool:

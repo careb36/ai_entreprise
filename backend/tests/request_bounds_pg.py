@@ -10,7 +10,6 @@ import pytest
 import request_database
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
-from sqlmodel import create_engine
 
 
 def _ends(engine, statement) -> float:
@@ -21,10 +20,7 @@ def _ends(engine, statement) -> float:
 
 
 def check(url: str, monkeypatch) -> None:
-    engine = create_engine(
-        url, pool_pre_ping=True, connect_args=database.connect_args(url)
-    )
-    request_database.bound_statements(engine)
+    engine = database.bounded_engine(url)
     monkeypatch.setattr(request_database, "STATEMENT_TIMEOUT_SECONDS", 1)
     # Outside a request, as in a worker, nothing is cut.
     with engine.connect() as connection:

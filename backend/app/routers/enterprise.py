@@ -360,7 +360,6 @@ def discover_team(
             )
 
     try:
-        # In a thread pool, so the event loop stays free during the scan + LLM call.
         if project is not None:
             discovery, detected_stack, suggested_team = _scan_snapshot()
             project_path = project["path"]

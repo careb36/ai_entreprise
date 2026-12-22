@@ -196,7 +196,7 @@ def compile_pack(
     snapshot = collect.snapshot(session, company)
     prose = None
     if req is None or req.prose:
-        # Read with the request's session; only the proxy call runs in a thread.
+        # What it is asked is read first: the call to the proxy uses no session.
         prose = packs.write_prose(packs.prose_request(session, company, snapshot))
     pack = packs.compile_pack(session, company, snapshot, _actor(user), prose)
     session.flush()

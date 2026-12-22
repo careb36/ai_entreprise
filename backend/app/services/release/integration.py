@@ -27,12 +27,11 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 import database
-import request_database
 from config import settings
 from models import BacklogItem, Company, Sprint
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.integration import WAITS_FOR_A_PERSON, SprintIntegration
-from sqlmodel import Session, create_engine, select
+from sqlmodel import Session, select
 
 from services.loop import delivery_checks
 from services.planning.spec_planning import acceptance_summaries
@@ -156,14 +155,11 @@ def _lock_engine(engine: Any) -> Any:
         return engine
     key = engine.url.render_as_string(hide_password=False)
     if key not in _LOCK_ENGINES:
-        _LOCK_ENGINES[key] = create_engine(
+        _LOCK_ENGINES[key] = database.bounded_engine(
             engine.url,
             pool_size=MAX_CONCURRENT,
             max_overflow=MAX_CONCURRENT,  # the API's loop beside the workers'
-            pool_pre_ping=True,
-            connect_args=database.connect_args(engine.url.drivername),
         )
-        request_database.bound_statements(_LOCK_ENGINES[key])
     return _LOCK_ENGINES[key]
 
 
@@ -529,34 +525,28 @@ async def attempt(
     job: SprintIntegration | None = None,
 ) -> SprintIntegration:
     """One integration, for a caller that holds ``sprint_lock``."""
-
-    def asked() -> tuple[dict[str, Any], dict[str, Any]]:
-        with Session(engine) as session:
-            return integration_spec(session, sprint_id)
-
     # In threads: a sprint is also integrated on the API's loop (issue #1001).
-    spec, context = await asyncio.to_thread(asked)
+    spec, context = await asyncio.to_thread(
+        database.in_session, engine, integration_spec, sprint_id
+    )
     reply = await workspace_daemon.daemon_request(
         nats_client, "workspace.git.integrate", spec, INTEGRATE_TIMEOUT_SECONDS
     )
     test_run = None
     if reply.get("ok") and reply.get("commit"):
         test_run = await _run_suite(nats_client, engine, context, reply)
-
-    def recorded() -> SprintIntegration:
-        with Session(engine) as session:
-            return record(
-                session,
-                spec,
-                context,
-                reply,
-                test_run,
-                trigger=trigger,
-                requested_by=requested_by,
-                job=job,
-            )
-
-    return await asyncio.to_thread(recorded)
+    return await asyncio.to_thread(
+        database.in_session,
+        engine,
+        record,
+        spec,
+        context,
+        reply,
+        test_run,
+        trigger=trigger,
+        requested_by=requested_by,
+        job=job,
+    )
 
 
 # --- what people read --------------------------------------------------------

@@ -34,7 +34,6 @@ from auth_tokens import AuthTokenError, decode_stream_ticket
 from config import settings
 from database import engine, get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from logging_config import logger
 from models import AuditLog, BacklogItem, BusinessUnit, Sprint, User
@@ -570,21 +569,16 @@ async def glassroom_stream(
     """
     Server-Sent Events (SSE) stream for real-time Glassroom monitoring.
 
-    On connect, replays past agent activity from backlog item comments so the
-    user sees the full conversation history.  Then switches to live streaming
-    via NATS.  A keepalive ping is sent every 15 seconds.
+    On connect, replays past agent activity from backlog item comments, then
+    streams live from NATS.  A keepalive ping is sent every 15 seconds.
 
-    If NATS is unavailable, a red system error event is emitted immediately so
-    the user sees a clear explanation instead of silent inactivity.
+    If NATS is unavailable, a system error event says so immediately.
 
-    A browser EventSource cannot send an Authorization header: with
-    authentication required, the stream takes a short-lived ``ticket`` for
-    this sprint from ``POST /v1/sprints/{id}/stream_ticket`` instead.
+    A browser EventSource sends no Authorization header: with authentication
+    required, it takes a ``ticket`` from ``POST /v1/sprints/{id}/stream_ticket``.
     """
     if settings.AUTH_REQUIRED:
-        # A slot and a thread for the queries, given back before the stream starts.
-        async with request_database.slot():
-            await run_in_threadpool(_check_stream_ticket, sprint_id, ticket)
+        await request_database.in_slot(_check_stream_ticket, sprint_id, ticket)
     queue: asyncio.Queue[str] = asyncio.Queue()
     register_sse_connection(sprint_id, queue)
 

@@ -53,6 +53,7 @@ from services.management.support_agent import (
 )
 from services.models.model_factory import default_model_for_role
 from services.planning import intake_queue
+from services.platform import locks
 from sqlmodel import Session, func, select, text
 
 router = APIRouter(prefix="/v1/support", tags=["Support"])
@@ -105,6 +106,7 @@ def _next_ticket_num(session: Session) -> str:
     Uses ``MAX(id)`` on the ``bug_reports`` table so that ticket numbers are
     monotonically increasing even if rows are deleted.
     """
+    locks.in_transaction(session, locks.TICKET_NUMBER)
     result = session.exec(
         text("SELECT COALESCE(MAX(id), 0) + 1 FROM bug_reports")
     ).scalar()

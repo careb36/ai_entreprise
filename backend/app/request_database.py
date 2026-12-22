@@ -32,10 +32,10 @@ import os
 import socket
 import threading
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
-from typing import Any
+from typing import Any, ParamSpec, TypeVar
 from weakref import WeakKeyDictionary
 
 from fastapi import FastAPI, HTTPException, Request
@@ -47,7 +47,11 @@ from sqlalchemy import event
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
+from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+P = ParamSpec("P")
+T = TypeVar("T")
 
 SLOTS = 15
 SLOT_WAIT_SECONDS = 10.0
@@ -108,6 +112,13 @@ async def slot() -> AsyncIterator[None]:
         yield
     finally:
         slots.release()
+
+
+async def in_slot(call: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
+    """*call*, which opens its own session, on a thread and in a slot: for a
+    route that must stay on the loop (the live stream)."""
+    async with slot():
+        return await run_in_threadpool(call, *args, **kwargs)
 
 
 # --- the server's bound ------------------------------------------------------

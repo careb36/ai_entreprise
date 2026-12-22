@@ -194,8 +194,8 @@ def github_webhook(
 
     event = request.headers.get("X-GitHub-Event")
     if event in ("check_suite", "status"):
-        verified = await run_in_threadpool(
-            ci_observation.checks_finished, session, binding, _finished(event, body)
+        verified = ci_observation.checks_finished(
+            session, binding, _finished(event, body)
         )
         return {"verified_runs": verified} if verified else Response(status_code=204)
     if event != "pull_request":

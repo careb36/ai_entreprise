@@ -63,6 +63,16 @@ also owns the pieces outside `services/` listed under Infrastructure.
 ### Infrastructure
 
 - `backend/app/main.py`: the FastAPI app, its lifespan, middleware and routers.
+- `backend/app/off_loop.py`: a route or dependency that uses the database is a
+  `def`, so FastAPI runs it on a thread; what it awaits goes to the event loop
+  with `on_loop`. An `async def` with a session fails `test_process_state.py`,
+  and a query a request runs on the loop fails the test that made it
+  ([decision](../design/worker-process-role.md)).
+- `backend/app/request_database.py`: at most 15 requests hold a session at
+  once; the next waits on the loop, 10 s, then 503 `database_busy`. In a
+  request a statement ends after 30 s and a silent server is cut after 35 s:
+  503 `database_unavailable`. A signed body is read by a dependency declared
+  before the session, so a slow sender holds no slot.
 - `backend/app/rate_limit.py`: one request budget per caller over the whole
   API (`RATE_LIMIT_DEFAULT`, issue #954), a plain ASGI middleware inside CORS
   that passes streams on untouched. `caller_key` names the caller; a route

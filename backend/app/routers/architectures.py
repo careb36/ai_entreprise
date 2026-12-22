@@ -378,8 +378,8 @@ def draft_architecture(
             session, base, spec, arch_author.ARCHITECT_ROLE, numbered=False
         )
     base_modules = list(existing.modules or []) if existing is not None else []
-    # What the Architect is asked is read here, with the request's session;
-    # only the call to the proxy runs in a thread (a session is not shared).
+    # What the Architect is asked is read first: the call to the proxy uses no
+    # session.
     request = arch_author.prepare(session, spec, existing)
     request["prompt"] += on_loop(
         repo_map.fetch_section,

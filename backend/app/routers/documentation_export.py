@@ -51,8 +51,8 @@ from routers.documentation import _load
 
 router = APIRouter(tags=["Core"])
 
-# One render at a time per event loop: a burst of downloads waits here, on the
-# loop, instead of taking every worker thread while a PDF holds its lock.
+# One render at a time per event loop, of the many a burst of downloads asks for;
+# the requests that wait are bounded by the database slots (``request_database``).
 _RENDERS: dict[asyncio.AbstractEventLoop, asyncio.Semaphore] = {}
 
 

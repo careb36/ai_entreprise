@@ -97,7 +97,7 @@ def put_servers(
     require_company_role(session, user, req.company_id, "Manager")
     try:
         # Normalizing resolves each URL's host (``socket.getaddrinfo``), which
-        # blocks: off the event loop.
+        # blocks this handler's thread, not the event loop.
         definitions = mcp_config.parse_mcp_servers(req.mcpServers)
     except mcp_config.McpConfigError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

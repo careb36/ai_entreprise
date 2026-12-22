@@ -231,8 +231,7 @@ def draft_specification(
         .where(ProjectDiscovery.company_id == req.company_id)
         .order_by(text("created_at DESC"))
     ).first()
-    # What the PO is asked is read here, with the request's session; only the
-    # call to the proxy runs in a thread (a session is not shared).
+    # What the PO is asked is read first: the call to the proxy uses no session.
     request = spec_author.prepare(
         session,
         req.company_id,

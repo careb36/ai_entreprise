@@ -285,6 +285,10 @@ def compile_pack(
 ) -> DocumentationPack:
     """A new draft pack from *snapshot*; older drafts become superseded. The caller commits."""
     documents, diagrams = build_documents(snapshot, prose)
+    # Until the commit: two packs compiled at once do not share a number.
+    session.exec(
+        select(Company).where(Company.id == company.id).with_for_update()
+    ).first()
     for old in session.exec(
         select(DocumentationPack).where(
             DocumentationPack.company_id == company.id,

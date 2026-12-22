@@ -147,8 +147,7 @@ def plan_sprint(
     team = _refused(sprint_team.check_team, req.team, hired)
     if req.specification_id is not None:
         spec = _specification(session, req.company_id, req.specification_id)
-        # What the PO is asked is read here, with the request's session; only
-        # the call to the proxy runs in a thread (a session is not shared).
+        # What the PO is asked is read first: the call to the proxy uses no session.
         request = spec_planning.prepare_plan(
             session,
             spec,
@@ -174,8 +173,8 @@ def plan_sprint(
     if not req.prompt.strip():
         raise HTTPException(status_code=422, detail="Prompt is required")
 
-    # In a thread: the PO may read the project through the daemon, which is
-    # reached on this event loop (``planning_reads``).
+    # This handler is on a thread, as the planner needs: the PO may read the
+    # project through the daemon, reached on the event loop (``planning_reads``).
     listing = on_loop(_listing, request, discovery)
     plan = plan_execution_sprint(
         company_name=company.company_name,
