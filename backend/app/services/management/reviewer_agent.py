@@ -38,6 +38,7 @@ from models.agent_run import (
 )
 from sqlmodel import Session, or_, select
 
+from services.contracts import verdict_gaps
 from services.models import company_models
 from services.models.model_factory import default_model_for_role
 from services.platform import locks
@@ -189,7 +190,7 @@ def build_prompt(
         for check in verification.checks or []:
             if isinstance(check, dict):
                 lines.append(
-                    f"- {check.get('name')}: {check.get('outcome')} — "
+                    f"- {check.get('name')}: {verdict_gaps.outcome_word(check)} — "
                     f"{str(check.get('observation') or '')[:FIELD_LIMIT]}"
                 )
     artifact = (run.artifact_text or "").strip()

@@ -98,6 +98,8 @@ PURPOSES = ("test", "install", "check", "assistant", "program")
 PROGRAM = "program"
 # Files of the host mounted read-only over the worktree's: ``(host path, path in the sandbox)``.
 Overlay = Sequence[tuple[str, str]]
+# The daemon's registry of what to end at its exit (``exit_cleanup``); none while grading.
+tracker: Any = None
 
 
 class SandboxUnavailable(RuntimeError):
@@ -403,7 +405,7 @@ def run_bounded(
 
     With *keep_full* each stream is also kept whole up to the full log's cap,
     under ``run_logs.KEY`` (``stdout``, ``stderr``), for the caller to upload."""
-    process = subprocess.Popen(
+    process = (tracker.popen if tracker else subprocess.Popen)(
         argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, env=env,
         start_new_session=own_group and os.name != "nt",
     )
@@ -423,6 +425,8 @@ def run_bounded(
         if own_group and not timed_out:
             # The shell is gone; what it left running in its group goes too.
             kill_tree(process)
+    if tracker:
+        tracker.finished(process)  # Raises when the daemon's exit cut the run short.
     stdout, stderr = out.text(), err.text()
     result = {
         "exit_code": None if timed_out else process.returncode,
@@ -449,6 +453,8 @@ class ContainerLaunch:
 
     def __init__(self, runtime: str, name: str) -> None:
         self.runtime, self.name = runtime, name
+        if tracker:
+            tracker.container(runtime, name)
         self.folder = tempfile.mkdtemp(prefix="fabrique-cid-")
         self.path = os.path.join(self.folder, "cid")
 
@@ -484,7 +490,8 @@ class ContainerLaunch:
         return None
 
     def close(self) -> None:
-        self._runtime("rm", "-f", self.name)
+        if not tracker or tracker.release(self.name):
+            self._runtime("rm", "-f", self.name)
         shutil.rmtree(self.folder, ignore_errors=True)
 
 

@@ -3,6 +3,7 @@ import re
 from models.agent_run import AgentRun, Verification
 from sqlmodel import Session
 
+from services.contracts import verdict_gaps
 from services.contracts.manifest import parse_file_manifest
 from services.contracts.sandbox_report import check_sandbox
 from services.contracts.tool_calls import summarize as summarize_tool_calls
@@ -66,11 +67,7 @@ def check_artifact_nonempty(run: AgentRun) -> dict:
                 "outcome": VERDICT_REFUTED,
                 "observation": "claims present but artifact is empty (0 bytes)",
             }
-        return {
-            "name": "artifact_nonempty",
-            "outcome": "pass",
-            "observation": "no claims and no artifact",
-        }
+        return verdict_gaps.nothing("artifact_nonempty", "no claims and no artifact")
     return {
         "name": "artifact_nonempty",
         "outcome": "pass",
@@ -84,11 +81,7 @@ def check_claimed_files_present(run: AgentRun, evidence: dict | None = None) -> 
     edited = context_read.files_edited((evidence or {}).get("tool_calls"))
     paths = [p for p in extract_claimed_paths(run.claims) if p not in edited]
     if not paths:
-        return {
-            "name": "claimed_files_present",
-            "outcome": "pass",
-            "observation": "no file paths claimed",
-        }
+        return verdict_gaps.nothing("claimed_files_present", "no file paths claimed")
 
     artifact = run.artifact_text or ""
     missing = [path for path in paths if path not in artifact]
@@ -118,11 +111,9 @@ def extract_test_claims(claims: dict | None) -> list[str]:
 def check_claimed_tests_evidenced(run: AgentRun, evidence: dict | None) -> dict:
     test_claims = extract_test_claims(run.claims)
     if not test_claims:
-        return {
-            "name": "claimed_tests_evidenced",
-            "outcome": "pass",
-            "observation": "no test or build claims made",
-        }
+        return verdict_gaps.nothing(
+            "claimed_tests_evidenced", "no test or build claims made"
+        )
 
     if not isinstance(evidence, dict) or "ci" not in evidence:
         return {
@@ -233,10 +224,10 @@ def evaluate_workspace_writes(
 
 
 def check_files_written(run: AgentRun, evidence: dict | None) -> dict:
-    claimed = (run.claims or {}).get("files") or []
-    outcome, observation = evaluate_workspace_writes(
-        [path for path in claimed if isinstance(path, str)], evidence
-    )
+    claimed = [p for p in (run.claims or {}).get("files") or [] if isinstance(p, str)]
+    outcome, observation = evaluate_workspace_writes(claimed, evidence)
+    if not claimed:
+        return verdict_gaps.nothing("files_written", observation)
     return {"name": "files_written", "outcome": outcome, "observation": observation}
 
 

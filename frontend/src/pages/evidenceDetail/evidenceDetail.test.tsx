@@ -99,6 +99,49 @@ describe('the evidence page, made readable (issue #793, phase 6)', () => {
     expect(summary).toHaveTextContent('Passed, with something to read: Where the code ran')
   })
 
+  it('words what the verdict did not check from the server codes, once, in both languages', async () => {
+    i18n.addResourceBundle('es', 'translation', es)
+    const checks = [
+      { name: 'files_written', outcome: 'pass' as const, observation: '2 file(s) written' },
+      { name: 'claimed_tests_evidenced', outcome: 'pass' as const, observation: 'no claims', nothing_to_check: true },
+      { name: 'sandbox', outcome: 'pass' as const, observation: 'on the host', finding: true },
+    ]
+    const gaps = [
+      { code: 'ran_unisolated', checks: ['sandbox'] },
+      { code: 'criteria_unmeasured', checks: ['criteria_tests'], items: ['REQ-1.2'] },
+      { code: 'nothing_to_check_for', checks: ['claimed_tests_evidenced'] },
+      { code: 'from_a_newer_server', checks: [] },
+    ]
+    const { rerender } = render(<VerdictSummary verdict="verified" checks={checks} gaps={gaps} restsOn={['files_written']} />)
+    const list = screen.getByRole('list', { name: 'What this verdict did not check' })
+    expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+      'The code ran outside a sandbox.',
+      'Acceptance criteria with no test result: REQ-1.2.',
+      'There was nothing to check for: Claimed tests have evidence.',
+      'Something this page has no words for yet (from_a_newer_server).',
+    ])
+    const summary = screen.getByRole('region', { name: 'Verdict' })
+    expect(summary).toHaveTextContent('Rests on what the platform observed: Files written as claimed')
+    expect(summary).toHaveTextContent('2 passed · 1 with nothing to check')
+    // The list already says it.
+    expect(summary).not.toHaveTextContent('something to read')
+    await i18n.changeLanguage('es')
+    rerender(<VerdictSummary verdict="verified" checks={[...checks]} gaps={gaps} restsOn={['files_written']} />)
+    expect(screen.getByRole('list', { name: es.evidence.notChecked })).toHaveTextContent(es.evidence.gap.ran_unisolated)
+  })
+
+  it('folds the checks that had nothing to check apart from the passed ones, and an older record with the passes', () => {
+    render(<CheckList checks={[
+      { name: 'artifact_nonempty', outcome: 'pass', observation: '42 bytes', nothing_to_check: false },
+      { name: 'files_written', outcome: 'pass', observation: 'an older record' },
+      { name: 'claimed_files_present', outcome: 'pass', observation: 'no file paths claimed', nothing_to_check: true },
+    ]} />)
+    expect(screen.getByRole('button', { name: '2 checks passed' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '1 check had nothing to check' }))
+    expect(screen.getByRole('listitem')).toHaveTextContent('Nothing to check')
+    expect(screen.queryByTestId('check-outcome-pass')).not.toBeInTheDocument()
+  })
+
   it('puts the verdict first with the checks it rests on, counted', () => {
     render(<VerdictSummary verdict="refuted" observedAt="2026-12-01T03:29:00Z" checks={[
       { name: 'a', outcome: 'pass', observation: '' },

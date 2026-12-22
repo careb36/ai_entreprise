@@ -618,6 +618,19 @@ Without these the result is `unmeasured`.
 
 ## Documentation export (DOCX and PDF)
 
+### Stopping the workspace daemon
+
+On SIGTERM, SIGINT (Ctrl-C) or SIGHUP the daemon kills the commands it runs and
+removes their containers, tells whoever asked that it is stopping (no exit
+code: the run reads as unverified), reports the queued delivery it was
+writing, and leaves the bus. This takes well under a second when nothing else
+is in flight; a file or git request in progress is let finish, and its reply
+is waited for up to 30 s. Deliveries still in the queue wait for the next
+daemon. A second signal does not wait for the replies. If the log says
+`The runtime did not remove container <name>`, remove it with `docker rm -f
+<name>`. SIGKILL cannot be handled: after one, look for leftovers with
+`docker ps --filter name=fabrique-`.
+
 PDF needs `libpango-1.0-0`, `libpangoft2-1.0-0` and `fonts-dejavu-core`
 (about +100 MB in the image, estimated). Outside the image the PDF route
 answers 503 until you install them and restart.

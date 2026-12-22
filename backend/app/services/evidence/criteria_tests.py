@@ -466,7 +466,16 @@ def hold_reason(result: dict[str, Any] | None) -> str | None:
 
 def check_criteria(evidence: dict[str, Any]) -> dict[str, Any] | None:
     """The ``criteria_tests`` check: per covered criterion with a test task,
-    what the observed run said. ``None`` when the task has none."""
+    what the observed run said, with the covered criteria that have no test
+    task as ``untested``. ``None`` when none has one."""
+    check = _judge_criteria(evidence)
+    acceptance = evidence.get("acceptance") or {}
+    tested = acceptance.get("tested") or []
+    untested = [c for c in acceptance.get("covers") or [] if c not in tested]
+    return {**check, "untested": untested} if check and untested else check
+
+
+def _judge_criteria(evidence: dict[str, Any]) -> dict[str, Any] | None:
     acceptance = evidence.get("acceptance") or {}
     tested = acceptance.get("tested") or []
     if not tested:

@@ -44,6 +44,11 @@ passes before anyone implemented its criterion refutes the task that wrote it
 (once) in a project with no code, and may hold it for a person in one with code
 (``criteria_tests``).
 
+Policy ``v6`` (issue #997) requires no other check and changes no outcome:
+each check that can pass with nothing to compare records whether it did
+(``nothing_to_check``, ``contracts/verdict_gaps``). A row of an earlier policy
+does not say.
+
 Pure: no database, no I/O. ``policy`` returns what was required, so the
 verification row says which rule produced its verdict.
 """
@@ -55,7 +60,7 @@ from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
 
-POLICY_VERSION = "v5"
+POLICY_VERSION = "v6"
 TESTS_RUN = "tests_run"
 STATIC_CHECKS = "static_checks"
 AUTOFIX_COMMITTED = "autofix_committed"

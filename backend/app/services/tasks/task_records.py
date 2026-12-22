@@ -26,6 +26,7 @@ from models import AgentRun, BacklogItem, Sprint, Verification
 from models.agent_run import TASK_WORKER_PRODUCER
 from sqlmodel import Session, select
 
+from services.contracts import verdict_gaps
 from services.contracts.task_dependencies import depends_on_of
 from services.tasks import task_events
 
@@ -210,7 +211,7 @@ def run_record(run: Any, verification: Any, attempts: list[int]) -> dict[str, An
                 observations.append(
                     {
                         "check": check.get("name"),
-                        "outcome": check.get("outcome"),
+                        "outcome": verdict_gaps.outcome_word(check),
                         "observation": _cut(str(check.get("observation") or "")),
                     }
                 )

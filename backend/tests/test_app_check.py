@@ -1188,14 +1188,14 @@ def test_the_reply_wait_covers_the_container_launch_and_teardown(monkeypatch):
 def test_a_launch_that_times_out_still_removes_the_container(
     tmp_path, fake_docker, monkeypatch
 ):
-    real_run = app_run.subprocess.run
+    real_call = app_run.exit_cleanup.call
 
-    def slow_run(argv, *a, **kw):
+    def slow_call(argv, timeout, **kw):
         if argv[1:2] == ["run"]:
-            raise app_run.subprocess.TimeoutExpired(argv, kw.get("timeout"))
-        return real_run(argv, *a, **kw)
+            raise app_run.subprocess.TimeoutExpired(argv, timeout)
+        return real_call(argv, timeout, **kw)
 
-    monkeypatch.setattr(app_run.subprocess, "run", slow_run)
+    monkeypatch.setattr(app_run.exit_cleanup, "call", slow_call)
     reply = app_run.check_application(
         {
             "workspace_root": str(tmp_path),

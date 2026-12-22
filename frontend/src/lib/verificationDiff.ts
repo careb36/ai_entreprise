@@ -11,6 +11,15 @@ export interface CheckLike {
   name: string
   outcome: string
   observation?: string
+  nothing_to_check?: boolean
+}
+
+/** A pass that had nothing to compare, as the server recorded it: shown and counted apart from the passes. */
+export const NOTHING_TO_CHECK = 'nothing'
+
+/** The outcome a person reads: the Verifier's, with an empty pass told apart. */
+export function shownOutcome(check: CheckLike): string {
+  return check.outcome === 'pass' && check.nothing_to_check === true ? NOTHING_TO_CHECK : check.outcome
 }
 
 export type CheckChange =
@@ -18,8 +27,8 @@ export type CheckChange =
   | { kind: 'added'; name: string; to: string; observation?: string }
   | { kind: 'removed'; name: string; from: string }
 
-/** The outcomes a person reads first: what failed, then what could not be checked, then what passed. */
-export const OUTCOME_ORDER = ['refuted', 'unverifiable', 'pass'] as const
+/** The outcomes a person reads first: what failed, then what could not be checked, then what passed, then what had nothing to check. */
+export const OUTCOME_ORDER = ['refuted', 'unverifiable', 'pass', NOTHING_TO_CHECK] as const
 
 function rank(outcome: string): number {
   const index = (OUTCOME_ORDER as readonly string[]).indexOf(outcome)
@@ -36,7 +45,10 @@ export function checksBySeverity<T extends CheckLike>(checks: readonly T[]): T[]
 /** How many checks had each outcome, in the order a person reads them. */
 export function outcomeCounts(checks: readonly CheckLike[]): { outcome: string; count: number }[] {
   const counts = new Map<string, number>()
-  for (const check of checks) counts.set(check.outcome, (counts.get(check.outcome) ?? 0) + 1)
+  for (const check of checks) {
+    const outcome = shownOutcome(check)
+    counts.set(outcome, (counts.get(outcome) ?? 0) + 1)
+  }
   return [...counts.entries()]
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
     .map(([outcome, count]) => ({ outcome, count }))
@@ -63,16 +75,16 @@ export function diffChecks(before: readonly CheckLike[], after: readonly CheckLi
   for (const { key, check } of keyed(after)) {
     const previous = old.get(key)
     if (!previous) {
-      changes.push({ kind: 'added', name: check.name, to: check.outcome, observation: check.observation })
+      changes.push({ kind: 'added', name: check.name, to: shownOutcome(check), observation: check.observation })
       continue
     }
     matched.add(key)
     if (previous.outcome !== check.outcome) {
-      changes.push({ kind: 'changed', name: check.name, from: previous.outcome, to: check.outcome, observation: check.observation })
+      changes.push({ kind: 'changed', name: check.name, from: shownOutcome(previous), to: shownOutcome(check), observation: check.observation })
     }
   }
   for (const [key, check] of old) {
-    if (!matched.has(key)) changes.push({ kind: 'removed', name: check.name, from: check.outcome })
+    if (!matched.has(key)) changes.push({ kind: 'removed', name: check.name, from: shownOutcome(check) })
   }
   return changes
 }

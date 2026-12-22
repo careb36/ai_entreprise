@@ -1133,7 +1133,8 @@
     "checkOutcome": {
       "pass": "Correcto",
       "refuted": "Refutado",
-      "unverifiable": "No verificable"
+      "unverifiable": "No verificable",
+      "nothing": "Nada que comprobar"
     },
     "verificationHistory": "Historial de verificaciones",
     "verify": "Verificar",
@@ -1221,7 +1222,9 @@
       "unverifiable_one": "{{count}} no verificable",
       "unverifiable_other": "{{count}} no verificables",
       "pass_one": "{{count}} aprobado",
-      "pass_other": "{{count}} aprobados"
+      "pass_other": "{{count}} aprobados",
+      "nothing_one": "{{count}} sin nada que comprobar",
+      "nothing_other": "{{count}} sin nada que comprobar"
     },
     "history": {
       "became": "pasó a",
@@ -1246,9 +1249,31 @@
     "group": {
       "noted": "Aprobados, con algo que leer",
       "passed_one": "{{count}} chequeo aprobado",
-      "passed_other": "{{count}} chequeos aprobados"
+      "passed_other": "{{count}} chequeos aprobados",
+      "empty_one": "{{count}} chequeo no tenía nada que comprobar",
+      "empty_other": "{{count}} chequeos no tenían nada que comprobar"
     },
-    "humanReviewInHouse": "El ciclo de revisión decide las ejecuciones propias de la empresa. Registra aquí tu decisión si quieres agregar una."
+    "humanReviewInHouse": "El ciclo de revisión decide las ejecuciones propias de la empresa. Registra aquí tu decisión si quieres agregar una.",
+    "restsOn": "Se apoya en lo que la plataforma observó: {{checks}}",
+    "notChecked": "Lo que este veredicto no comprobó",
+    "gapUnknown": "Algo que esta página todavía no sabe nombrar ({{code}}).",
+    "gap": {
+      "verifier_error": "El Verificador se detuvo con un error y los chequeos no terminaron.",
+      "nothing_observed": "La plataforma no observó nada de esta ejecución.",
+      "supplied_evidence": "La evidencia la envió quien pidió la verificación; la plataforma no la observó.",
+      "no_tests_run": "No hay registro de que se hayan ejecutado pruebas.",
+      "no_test_passed": "El comando de pruebas se ejecutó, pero ninguna prueba pasó.",
+      "tests_uncounted": "No está registrado cuántas pruebas pasaron.",
+      "criteria_unmeasured": "Criterios de aceptación sin resultado de prueba: {{items}}.",
+      "ran_unisolated": "El código se ejecutó fuera de un sandbox.",
+      "isolation_unknown": "El registro no dice si el código se ejecutó en un sandbox.",
+      "unverifiable_checks": "No se pudo comprobar: {{checks}}.",
+      "nothing_claimed": "El productor no declaró archivos ni resultados de pruebas: no había nada declarado que comparar.",
+      "nothing_to_check_for": "No había nada que comprobar en: {{checks}}.",
+      "faults_not_planted": "No se midió si las pruebas detectan código roto.",
+      "emptiness_not_recorded": "Este registro no dice si estos chequeos tenían algo que comprobar: {{checks}}.",
+      "no_checks_recorded": "Este veredicto no registra chequeos."
+    }
   },
   "analytics": {
     "title": "Analíticas",

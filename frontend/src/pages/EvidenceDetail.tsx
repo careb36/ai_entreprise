@@ -85,7 +85,8 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
       />
 
       {/* The verdict first and large, with what it rests on; the run's cost is further down. */}
-      <VerdictSummary verdict={verdict} checks={latestChecks} observedAt={latestVerification?.observed_at} />
+      <VerdictSummary verdict={verdict} checks={latestChecks}
+        restsOn={latestVerification?.rests_on} gaps={latestVerification?.not_checked} observedAt={latestVerification?.observed_at} />
 
       <div role="tablist" aria-label={t('review.tabs.label')} className="flex gap-1 border-b border-border">
         {RUN_TABS.map(name => (

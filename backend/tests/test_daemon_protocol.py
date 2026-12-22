@@ -378,6 +378,8 @@ def test_main_starts_the_heartbeat_and_cancels_it(monkeypatch):
     beats: list[str] = []
 
     class _Conn:
+        is_connected, is_closed = True, True
+
         def jetstream(self):
             return object()
 
@@ -399,16 +401,16 @@ def test_main_starts_the_heartbeat_and_cancels_it(monkeypatch):
     class _Stop(Exception):
         pass
 
-    real_sleep = asyncio.sleep
-
-    async def _sleep(seconds):
-        await real_sleep(0)  # the heartbeat task runs its first beat
-        if seconds == 3600:  # main's idle loop: stop here
-            raise _Stop
+    async def _wait(_stop):  # main's idle wait: stop here
+        while not beats:  # the heartbeat task runs its first beat
+            await asyncio.sleep(0)
+        raise _Stop
 
     monkeypatch.setattr(daemon, "connect_with_retry", _connect)
     monkeypatch.setattr(daemon, "consume_queued_deliveries", _consume)
-    monkeypatch.setattr(daemon.asyncio, "sleep", _sleep)
+    monkeypatch.setattr(daemon.daemon_stop.Stop, "wait", _wait)
+    monkeypatch.setattr(daemon.host_process, "on_signals", lambda handler: None)
+    monkeypatch.setattr(daemon.host_process, "kill_all", lambda: 0)
     with pytest.raises(_Stop):
         asyncio.run(daemon.main())
     assert set(subscribed) == {s for s, _ in daemon.subscriptions(_NC())}

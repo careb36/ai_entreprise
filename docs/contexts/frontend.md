@@ -233,14 +233,18 @@ in `backend/tests/test_check_frontend_architecture.py`).
 - **A run's evidence:** `pages/EvidenceDetail.tsx` and `pages/evidenceDetail/`.
   Named by its task's title (`taskOfRun`), or by its reference when no task is
   recorded. The verdict first and large, with why: the checks that refuted it,
-  those that could not be checked and the passes with something to read, by
-  name. Then the observation (solid, `CheckList`) beside the claim (dashed,
+  what a verified one rests on, and what it did not check, the server's
+  `not_checked` codes worded under `evidence.gap` (issue #997; a code with no
+  words is shown as its code). A pass with something to read is named only when
+  that list does not already name it. Then the observation (solid, `CheckList`) beside the claim (dashed,
   `ClaimList`: text, paths as code, rows, never raw JSON; each field named
   under `machineNames.claimKey`). `CheckList` opens whatever is not a pass,
   refuted first, then the passes that carry a finding, a hold or a part not
   checked or measured (`lib/checkGroups.ts` reads the check's recorded fields,
   never its sentence, and changes no outcome), and folds the plain passes
-  behind their count; each check is named under `machineNames.check` with its
+  behind their count, with the checks that had nothing to check
+  (`nothing_to_check`) folded and counted apart; an older record without the
+  field stays with the passes and the list says that it does not tell; each check is named under `machineNames.check` with its
   raw name as code. A check that starts recording something a person should
   read adds its field there (issue #987). The human review has no preselected
   decision and the approver's name started from the session (still a typed
