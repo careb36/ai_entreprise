@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft, ClipboardCheck, ClipboardList, Clock, Hourglass, MessageSquare, RefreshCw, RotateCcw, SearchX, ShieldCheck, User,
+  ArrowLeft, ClipboardCheck, ClipboardList, Hourglass, MessageSquare, RefreshCw, RotateCcw, SearchX, ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
 import { Verdict } from '../components/Verdict'
@@ -11,6 +11,7 @@ import { useAppStore } from '../store/useAppStore'
 import { useAgentRuns, useCapabilities, useCurrentRole, useSprintBoard } from '../hooks/useQueries'
 import { SkeletonBlock, SkeletonLine } from '../components/Skeleton'
 import { ApiError, type BacklogItem } from '../services/api'
+import { EDITABLE_STATUSES } from '../services/boardMoves'
 import { parseRouteId } from '../lib/routeId'
 import { carryOverLineage } from '../lib/carryOver'
 import { TaskCostCard } from '../components/CostSummary'
@@ -21,7 +22,7 @@ import { TaskComments } from '../components/TaskComments'
 import { TaskEditForm } from '../components/TaskEditForm'
 import { TaskWorkflow } from '../components/TaskWorkflow'
 import { TASK_WORKER_PRODUCER, taskExternalRef } from '../lib/taskEvidence'
-import { Badge, Button, ButtonLink, EmptyState, PageHeader, Panel, StatusLabel } from '../components/ui'
+import { Badge, Button, ButtonLink, EmptyPanel, EmptyState, PageHeader, Panel, StatusLabel } from '../components/ui'
 import { UnblockActions, UnblockPanel, useTaskUnblock } from '../components/TaskUnblock'
 import type { Crumb } from '../components/Breadcrumbs'
 import { lineagePath } from './Lineage'
@@ -62,6 +63,10 @@ function TaskEvidence({ companyId, taskId }: { companyId: number; taskId: number
     ? files.filter((file): file is string => typeof file === 'string')
     : []
 
+  if (data && !run) {
+    return <EmptyPanel icon={ClipboardCheck} title={t('taskDetails.evidence.title')} note={t('taskDetails.evidence.empty')} />
+  }
+
   return (
     <Panel
       title={<span className="flex items-center gap-1.5"><ClipboardCheck size={13} aria-hidden="true" className="text-fg-muted" />{t('taskDetails.evidence.title', { defaultValue: 'Evidence' })}</span>}
@@ -82,9 +87,7 @@ function TaskEvidence({ companyId, taskId }: { companyId: number; taskId: number
             </p>
             <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => refetch()}>{t('common.retry')}</Button>
           </div>
-        ) : !run ? (
-          <p className="text-xs text-fg-muted">{t('taskDetails.evidence.empty', { defaultValue: 'No evidence recorded yet.' })}</p>
-        ) : (
+        ) : run && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <GroupLabel icon={ShieldCheck}>{t('taskDetails.evidence.observed')}</GroupLabel>
@@ -248,6 +251,30 @@ export default function TaskDetails() {
                 },
                 { label: task.title },
               ]} />
+            {/* Carry-over lineage: another attempt at an earlier task, or the attempt this one got.
+                The links sit in a sentence, so they are underlined (WCAG 1.4.1). */}
+            {(lineage.from || lineage.to) && (
+              <nav aria-label={t('taskDetails.lineageLabel', { defaultValue: 'Earlier and later attempts' })} className="space-y-1 text-sm text-fg">
+                {lineage.from && (
+                  <p>
+                    <RotateCcw size={11} className="mr-1 inline text-fg-muted" aria-hidden="true" />
+                    {t('taskDetails.carriedFrom', { sprint: lineage.from.sprintName, defaultValue: 'Another attempt at a task blocked in {{sprint}}:' })}{' '}
+                    <Link to={`/task/${lineage.from.taskId}`} className="rounded-sm text-accent underline">
+                      {t('taskDetails.taskNumber', { id: lineage.from.taskId, defaultValue: 'task #{{id}}' })}
+                    </Link>
+                  </p>
+                )}
+                {lineage.to && (
+                  <p>
+                    <RotateCcw size={11} className="mr-1 inline text-fg-muted" aria-hidden="true" />
+                    {t('taskDetails.carriedTo', { sprint: lineage.to.sprintName, defaultValue: 'Given another attempt in {{sprint}}:' })}{' '}
+                    <Link to={`/sprints/${lineage.to.sprintId}/tasks/${lineage.to.taskId}`} className="rounded-sm text-accent underline">
+                      {t('taskDetails.taskNumber', { id: lineage.to.taskId, defaultValue: 'task #{{id}}' })}
+                    </Link>
+                  </p>
+                )}
+              </nav>
+            )}
             {covers.length > 0 && specificationId !== null && (
               <p aria-label={t('specifications.taskCovers')} className="flex flex-wrap items-center gap-1.5 text-xs text-fg-muted">
                 <ClipboardList size={12} aria-hidden="true" />
@@ -268,57 +295,24 @@ export default function TaskDetails() {
             )}
           </div>
 
-          {/* Carry-over lineage: another attempt at an earlier task, or the attempt this one got */}
-          {(lineage.from || lineage.to) && (
-            <nav aria-label={t('taskDetails.lineageLabel', { defaultValue: 'Earlier and later attempts' })} className="panel space-y-1 px-3 py-2.5 text-xs text-fg">
-              {lineage.from && (
-                <p>
-                  <RotateCcw size={11} className="mr-1 inline text-fg-muted" aria-hidden="true" />
-                  {t('taskDetails.carriedFrom', { sprint: lineage.from.sprintName, defaultValue: 'Another attempt at a task blocked in {{sprint}}:' })}{' '}
-                  <Link to={`/task/${lineage.from.taskId}`} className="rounded-sm text-accent hover:underline">
-                    {t('taskDetails.taskNumber', { id: lineage.from.taskId, defaultValue: 'task #{{id}}' })}
-                  </Link>
-                </p>
-              )}
-              {lineage.to && (
-                <p>
-                  <RotateCcw size={11} className="mr-1 inline text-fg-muted" aria-hidden="true" />
-                  {t('taskDetails.carriedTo', { sprint: lineage.to.sprintName, defaultValue: 'Given another attempt in {{sprint}}:' })}{' '}
-                  <Link to={`/sprints/${lineage.to.sprintId}/tasks/${lineage.to.taskId}`} className="rounded-sm text-accent hover:underline">
-                    {t('taskDetails.taskNumber', { id: lineage.to.taskId, defaultValue: 'task #{{id}}' })}
-                  </Link>
-                </p>
-              )}
-            </nav>
-          )}
-
-          {/* Description and meta */}
-          <Panel>
-            {task.description && (
-              <div className="border-b border-surface-700 px-3 py-3">
-                <p className="mb-1.5 text-xs font-semibold text-fg-muted">{t('generate.story')}</p>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-fg">{task.description}</p>
-              </div>
-            )}
-            {canManage && resolvedSprintId !== null && (
-              <div className="border-b border-surface-700 px-3 py-3">
+          {/* What was asked, right under what is needed; then the result. */}
+          <Panel title={t('taskDetails.request')}>
+            <div className="space-y-2.5 px-3 py-3">
+              {task.description && <p className="whitespace-pre-wrap text-sm leading-relaxed text-fg">{task.description}</p>}
+              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                <div className="flex gap-1">
+                  <dt className="text-fg-muted">{t('kanban.assignee')}:</dt>
+                  <dd className="text-fg">{task.assignee || t('common.na')}</dd>
+                </div>
+                <div className="flex gap-1">
+                  <dt className="text-fg-muted">{t('support.updated')}:</dt>
+                  <dd className="tabular-nums text-fg">{formatDate(task.updated_at, i18n.language)}</dd>
+                </div>
+              </dl>
+              {canManage && EDITABLE_STATUSES.includes(task.status) && (
                 <TaskEditForm key={`${task.id}:${task.title}:${task.description ?? ''}`} task={task} sprintId={resolvedSprintId} />
-              </div>
-            )}
-            <dl className="grid grid-cols-2 divide-x divide-surface-700">
-              <div className="px-3 py-2.5">
-                <dt className="mb-0.5 flex items-center gap-1 text-xs font-semibold text-fg-muted">
-                  <User size={12} aria-hidden="true" /> {t('kanban.assignee')}
-                </dt>
-                <dd className="text-sm text-fg">{task.assignee || t('common.na')}</dd>
-              </div>
-              <div className="px-3 py-2.5">
-                <dt className="mb-0.5 flex items-center gap-1 text-xs font-semibold text-fg-muted">
-                  <Clock size={12} aria-hidden="true" /> {t('support.updated')}
-                </dt>
-                <dd className="text-sm tabular-nums text-fg">{formatDate(task.updated_at, i18n.language)}</dd>
-              </div>
-            </dl>
+              )}
+            </div>
           </Panel>
 
           {companyId !== null && <TaskEvidence companyId={companyId} taskId={task.id} />}

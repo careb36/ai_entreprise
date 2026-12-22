@@ -163,7 +163,7 @@ in `backend/tests/test_check_frontend_architecture.py`).
   right-aligned, the empty state inside), `Field` with `Input`, `Select`,
   `Textarea` and `Checkbox` (label, hint and error wired by id), `Disclosure`
   (a form or a block of settings closed until wanted), `EmptyState` (its call
-  to action inside), `PageHeader` (title, status line, actions), `DateInput`
+  to action inside), `EmptyPanel` (a panel with nothing in it, as one line), `PageHeader` (title, status line, actions), `DateInput`
   (a date written the reader's way, `dd/mm/aaaa` in Spanish, whatever the
   browser's language; the value stays ISO), `MachineName` (a check name, an
   audit action or an environment variable in words, the raw name beside it as
@@ -198,8 +198,11 @@ in `backend/tests/test_check_frontend_architecture.py`).
 - **A task's page:** `pages/TaskDetails.tsx`. A blocked task carries its one
   action in the header (`components/TaskUnblock.tsx`): Send back to work, with
   the reason the agent reads, or Accept for a high-risk delivery QA approved;
-  under the header, why it waits, from the backend's reading of its record
-  (`observed.hold`). The notes written are the Review inbox's
+  under the header, what the person can do and why it waits, from the
+  backend's reading of its record (`observed.hold`: the kind is translated,
+  the recorded reason keeps the language it was written in). Then the request,
+  the result (Evidence) and the rest; an empty panel is one line
+  (`EmptyPanel`), which opens the form that would fill it (issue #987). The notes written are the Review inbox's
   (`lib/sendBack.ts`), so the backend reads both alike. A frozen task offers
   no action: the operator releases it. Under the evidence, the Workflow panel
   (`components/TaskWorkflow.tsx`, `services/workflows.ts`; issue #829,
@@ -209,14 +212,28 @@ in `backend/tests/test_check_frontend_architecture.py`).
   terminal guard's reasons, every one the backend's; what a step produces
   keeps claims dashed apart from observations.
 - **A run's evidence:** `pages/EvidenceDetail.tsx` and `pages/evidenceDetail/`.
-  The verdict first and large, with the checks it rests on counted; then the
-  claim (dashed, `ClaimList`: text, paths as code, rows, never raw JSON; each
-  field named under `machineNames.claimKey`) beside the observation (solid,
-  `CheckList`: refuted first, each check named under `machineNames.check`
-  with its raw name as code); the verification history read as a diff
-  against the previous verification (`lib/verificationDiff.ts`); the human
-  review with no preselected decision and the approver's name started from
-  the session (still a typed claim); the cost and the audit signatures last.
+  Named by its task's title (`taskOfRun`), or by its reference when no task is
+  recorded. The verdict first and large, with why: the checks that refuted it,
+  those that could not be checked and the passes with something to read, by
+  name. Then the observation (solid, `CheckList`) beside the claim (dashed,
+  `ClaimList`: text, paths as code, rows, never raw JSON; each field named
+  under `machineNames.claimKey`). `CheckList` opens whatever is not a pass,
+  refuted first, then the passes that carry a finding, a hold or a part not
+  checked or measured (`lib/checkGroups.ts` reads the check's recorded fields,
+  never its sentence, and changes no outcome), and folds the plain passes
+  behind their count; each check is named under `machineNames.check` with its
+  raw name as code. A check that starts recording something a person should
+  read adds its field there (issue #987). The human review has no preselected
+  decision and the approver's name started from the session (still a typed
+  claim); it is closed until wanted on the company's own runs, which the
+  review loop decides. The verification history reads as a diff against the
+  previous verification (`lib/verificationDiff.ts`) and is left out when the
+  company's own run has only one, which the verdict already says. The cost and
+  the audit signatures come last, the rows closed unless one is invalid.
+- **The evidence list:** `pages/Evidence.tsx`. A run by its task's title, the
+  reference as small code, the version from the second on, the producer only
+  when it is not the in-house worker. A title inside a producer's claims is
+  never used as the run's name.
 - **The sprint planner:** `components/QuickLaunch.tsx` (the plan preview),
   with `PlannerFallback` (a plan made without the model) and `AlreadyDoneNote`
   (what the PO says is already done, labelled as its claim, beside the files

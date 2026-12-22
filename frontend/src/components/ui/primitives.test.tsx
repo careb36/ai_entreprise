@@ -3,9 +3,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  Badge, Button, ButtonLink, Card, Checkbox, Disclosure, EmptyState, Field, Input, PageHeader, Select, StatusLabel, Table, Textarea,
-  humanize,
+  Badge, Button, ButtonLink, Card, Checkbox, Disclosure, EmptyPanel, EmptyState, Field, Input, PageHeader, Select, StatusLabel, Table, Textarea,
+  humanize, PRIORITY_LOOK,
 } from '.'
+import en from '../../i18n/en.json'
+import es from '../../i18n/es.json'
 
 // The base components of the redesign (issue #793). Plain strings stand for
 // what a page passes from t().
@@ -45,7 +47,29 @@ describe('Button', () => {
   })
 })
 
+describe('EmptyPanel', () => {
+  it('is one line that opens its form, or only says it is empty', () => {
+    const { rerender } = render(<EmptyPanel title="Secrets" note="None yet"><form aria-label="Add" /></EmptyPanel>)
+    expect(screen.getByRole('region', { name: 'Secrets' })).toHaveTextContent('None yet')
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Secrets' }))
+    expect(screen.getByRole('form', { name: 'Add' })).toBeInTheDocument()
+    rerender(<EmptyPanel title="Logs" note="None yet" />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Logs' })).toBeInTheDocument()
+  })
+})
+
 describe('Badge and StatusLabel', () => {
+  it('has a translated word for every priority, in both languages', () => {
+    for (const locale of [en, es]) {
+      expect(Object.keys(locale.kanbanBoard.priority).sort()).toEqual(Object.keys(PRIORITY_LOOK).sort())
+    }
+    expect(es.kanbanBoard.priority.high).toBe('Alta')
+    render(<StatusLabel vocabulary="priority" value="high" />)
+    expect(screen.getByText(en.kanbanBoard.priority.high)).toBeInTheDocument()
+  })
+
   it('shows a word in a tone, subtle or bold', () => {
     const { rerender } = render(<Badge tone="success">Verified</Badge>)
     expect(screen.getByText('Verified').parentElement?.className).toContain('bg-success-subtle')

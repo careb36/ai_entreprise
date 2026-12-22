@@ -610,7 +610,8 @@
       "reported": "Declarado"
     },
     "commentCount_one": "{{count}} entrada",
-    "commentCount_other": "{{count}} entradas"
+    "commentCount_other": "{{count}} entradas",
+    "request": "Pedido"
   },
   "controlPanel": {
     "title": "Panel de Control",
@@ -1100,7 +1101,7 @@
   "evidence": {
     "title": "Evidencia",
     "subtitle": "Revisa lo que afirmaron los agentes, lo que se comprobó y lo que encontraron las comprobaciones.",
-    "selectCompany": "Selecciona o crea una compañía para ver su evidencia.",
+    "selectCompany": "Selecciona o crea una empresa para ver su evidencia.",
     "loading": "Cargando evidencia",
     "error": "No se pudo cargar la evidencia.",
     "invalidId": "ID de ejecución no válido: {{id}}.",
@@ -1115,8 +1116,8 @@
     "clearFilters": "Quitar filtros",
     "verdictLabel": "Veredicto",
     "allVerdicts": "Todos los veredictos",
-    "ingestedAfter": "Incorporado después de",
-    "ingestedBefore": "Incorporado antes de",
+    "ingestedAfter": "Desde",
+    "ingestedBefore": "Hasta",
     "ingestedAt": "Incorporado",
     "latestApproval": "Última decisión",
     "runsTitle": "Ejecuciones de agentes",
@@ -1182,10 +1183,8 @@
     "latestVerificationAuditId": "Fila de auditoría de la última verificación",
     "notRecorded": "No registrado",
     "runCrumb": "Ejecución #{{id}}",
-    "taskLabel": "Tarea",
-    "taskFallback": "Tarea #{{id}}",
     "suggestionTitle": "La sugerencia del Reviewer agent",
-    "suggestionNote": "Una afirmación leída del run y de su verificación, nunca una decisión: la revisión de abajo es tuya.",
+    "suggestionNote": "Una afirmación leída de la ejecución y de su verificación, nunca una decisión: la revisión de abajo es tuya.",
     "suggestionUnusable": "El Reviewer agent no pudo sugerir una decisión; queda para las personas.",
     "summary": {
       "aria": "Evidencia por veredicto",
@@ -1209,8 +1208,8 @@
     },
     "claimedHint": "Lo que el productor informó sobre su propia ejecución: una afirmación, no una comprobación.",
     "observedHint": "Lo que el Verificador observó por sí mismo, a partir de lo que entregó la ejecución.",
-    "chooseDecision": "Elegí una decisión…",
-    "decisionRequired": "Elegí si aprobás o rechazás esta corrida.",
+    "chooseDecision": "Elige una decisión…",
+    "decisionRequired": "Elige si apruebas o rechazas esta ejecución.",
     "claimEmpty": "Nada declarado",
     "claimEmptyList": "Una lista vacía",
     "claimPaths_one": "{{count}} ruta declarada",
@@ -1239,7 +1238,21 @@
       "changedSince_other": "{{count}} cambios desde #{{n}}"
     },
     "approverFromSession": "Completado con tu sesión. El nombre se registra tal como está escrito.",
-    "feedbackRequiredLabel": "Comentario (obligatorio para rechazar)"
+    "feedbackRequiredLabel": "Comentario (obligatorio para rechazar)",
+    "version": "Versión {{version}}",
+    "openTask": "Abrir la tarea",
+    "inHouse": "Agentes de esta empresa",
+    "why": {
+      "refuted": "Refutado: {{checks}}",
+      "unverifiable": "No se pudo comprobar: {{checks}}",
+      "noted": "Aprobado, con algo que leer: {{checks}}"
+    },
+    "group": {
+      "noted": "Aprobados, con algo que leer",
+      "passed_one": "{{count}} chequeo aprobado",
+      "passed_other": "{{count}} chequeos aprobados"
+    },
+    "humanReviewInHouse": "El ciclo de revisión decide las ejecuciones propias de la empresa. Registra aquí tu decisión si quieres agregar una."
   },
   "analytics": {
     "title": "Analíticas",
@@ -1644,7 +1657,8 @@
     "copyFailed": "No se pudo copiar. Selecciona el texto y cópialo a mano.",
     "learnMore": "Más información",
     "dismiss": "Cerrar",
-    "optional": "(opcional)"
+    "optional": "(opcional)",
+    "noneYet": "Nada aún"
   },
   "sprint": {
     "views": "Vistas del sprint",
@@ -3968,7 +3982,6 @@
     "claimsNote": "Vínculos con otras tareas, de este sprint o de otros. Una relación propuesta es una afirmación hasta que un Manager la confirma; solo un «bloqueada por» confirmado dentro de un mismo sprint retiene la tarea.",
     "loading": "Cargando las tareas relacionadas…",
     "error": "No se pudieron cargar las tareas relacionadas.",
-    "empty": "No hay tareas relacionadas.",
     "listLabel": "Relaciones con otras tareas",
     "names": {
       "blocked_by": "Bloqueada por",
@@ -3996,7 +4009,11 @@
     "otherLabel": "Tarea n.º",
     "otherPlaceholder": "42",
     "confirmNow": "Confirmar ahora",
-    "add": "Añadir relación"
+    "add": "Añadir relación",
+    "rules": {
+      "carry_over": "de traspaso a otro sprint",
+      "similar_title": "de título similar"
+    }
   },
   "taskEvents": {
     "title": "Registro de eventos",
@@ -4031,7 +4048,6 @@
     "note": "Valores que la ejecución de esta tarea puede leer como variables de entorno. El backend los guarda cifrados; un valor no se vuelve a mostrar.",
     "loading": "Cargando los secretos de ejecución",
     "loadError": "No se pudieron cargar los secretos de ejecución: {{message}}",
-    "empty": "Esta tarea no tiene secretos de ejecución.",
     "listLabel": "Secretos de ejecución de esta tarea",
     "valueHidden": "valor oculto",
     "delete": "Eliminar",
@@ -5496,8 +5512,8 @@
     "placeholder": "Una nota para el equipo, o por qué se descarta la tarea",
     "add": "Agregar comentario",
     "discard": "Descartar tarea",
-    "discardNeedsReason": "Escribí el motivo primero",
-    "discardHelp": "Para descartar hace falta el motivo de arriba. Una tarea descartada no se ejecuta ni pasa a otro sprint; reabrila para que vuelva a empezar.",
+    "discardNeedsReason": "Escribe el motivo primero",
+    "discardHelp": "Para descartar hace falta el motivo de arriba. Una tarea descartada no se ejecuta ni pasa a otro sprint; reábrela para que vuelva a empezar.",
     "discardedNote": "Descartada por una persona: no se ejecuta ni pasa a otro sprint. El motivo está en los comentarios.",
     "reopen": "Reabrir (mover a Por hacer)",
     "openFormDiscardable": "Agregar un comentario o descartar la tarea"
@@ -6166,7 +6182,7 @@
       "dependencies_installed": "Las dependencias se instalan",
       "metric_matches": "La métrica informada coincide",
       "metric_threshold": "La métrica alcanza su umbral",
-      "company_standards": "Estándares de la compañía",
+      "company_standards": "Estándares de la empresa",
       "grounded": "Los paquetes existen en su registro",
       "verifier_error": "Error del verificador",
       "wstg_tests": "Pruebas de seguridad web",
@@ -6205,7 +6221,14 @@
     "waitsForPerson": "Bloqueada hasta que una persona actúe",
     "riskHold": "Aprobada por QA, pero de alto riesgo: una persona la acepta o la devuelve",
     "frozen": "Congelada por un operador: solo el operador la libera",
-    "formLabel": "Devolver al trabajo"
+    "formLabel": "Devolver al trabajo",
+    "nextStep": "Mándala de vuelta al trabajo con un motivo, edita el pedido o descártala.",
+    "recordedReason": "Motivo registrado:",
+    "kinds": {
+      "dependency": "Bloqueada hasta que terminen las tareas de las que depende",
+      "retry_pending": "Bloqueada por un fallo: el worker lo reintenta por su cuenta",
+      "review_pending": "Bloqueada con una entrega que el worker vuelve a revisar"
+    }
   },
   "appearance": {
     "theme": "Tema",

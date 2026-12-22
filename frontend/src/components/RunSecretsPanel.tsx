@@ -4,7 +4,7 @@ import { KeyRound, Plus, Trash2 } from 'lucide-react'
 import { useCurrentRole } from '../hooks/useQueries'
 import { errorDetail } from '../services/api'
 import { RUN_SECRET_NAME, useAddRunSecret, useDeleteRunSecret, useRunSecrets, type RunSecret } from '../services/runSecrets'
-import { CountPill, Disclosure, FormActions, LoadError, LoadingRows, Panel, SavedNote, Spinner } from './ui'
+import { CountPill, Disclosure, EmptyPanel, FormActions, LoadError, LoadingRows, Panel, SavedNote, Spinner } from './ui'
 
 /**
  * A task's run secrets (issue #357): the names every member sees, and for a
@@ -19,6 +19,13 @@ export function RunSecretsPanel({ companyId, taskId }: { companyId: number; task
   const canManage = role === 'Owner' || role === 'Manager'
   const secrets = useRunSecrets(taskId)
   const rows = secrets.data?.secrets ?? []
+  if (secrets.data && rows.length === 0) {
+    return (
+      <EmptyPanel icon={KeyRound} title={t('runSecrets.title')} note={t('common.noneYet')}>
+        {canManage && <div className="space-y-3"><p className="text-meta">{t('runSecrets.note')}</p><AddSecretForm companyId={companyId} taskId={taskId} /></div>}
+      </EmptyPanel>
+    )
+  }
 
   return (
     <Panel
@@ -29,8 +36,6 @@ export function RunSecretsPanel({ companyId, taskId }: { companyId: number; task
         <div className="p-3"><LoadingRows rows={1} label={t('runSecrets.loading')} /></div>
       ) : secrets.isError ? (
         <div className="p-3"><LoadError onRetry={() => secrets.refetch()}>{t('runSecrets.loadError', { message: errorDetail(secrets.error) })}</LoadError></div>
-      ) : rows.length === 0 ? (
-        <p className="px-3 py-3 text-xs text-fg-muted">{t('runSecrets.empty')}</p>
       ) : (
         <ul className="data-list" aria-label={t('runSecrets.listLabel')}>
           {rows.map(secret => <SecretRow key={secret.id} secret={secret} companyId={companyId} canManage={canManage} />)}

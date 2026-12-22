@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import i18n from 'i18next'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -146,5 +146,25 @@ describe('Evidence list', () => {
     const links = screen.getAllByRole('link', { name: /run-verified/ })
     expect(links.length).toBeGreaterThan(0)
     expect(links[0]).toHaveAttribute('href', '/evidence/1')
+  })
+
+  it('names a run by its task, the reference as code, and the producer only when it is not the in-house worker', () => {
+    const [base] = runs
+    mockRuns({ data: { agent_runs: [
+      { ...base, id: 20, external_ref: 'task-20', version: 2, producer: 'le-fabrique-task-worker', subject: { sprint_id: 9, backlog_item_id: 20, title: 'Add retry helper' } },
+      { ...base, id: 5, external_ref: 'pr-101', producer: 'github', claims: { title: 'A claimed title' } },
+      { ...base, id: 6, external_ref: 'task-6', producer: 'le-fabrique-task-worker', subject: null },
+    ] } })
+    render(<MemoryRouter><Evidence /></MemoryRouter>)
+    const [task, pull, untitled] = screen.getAllByRole('listitem')
+    expect(task).toHaveTextContent('Add retry helper')
+    expect(task).toHaveTextContent('Version 2')
+    expect(within(task).getByText('task-20').tagName).toBe('CODE')
+    expect(task).not.toHaveTextContent('le-fabrique-task-worker')
+    // No recorded task: the reference stays the name; a claim's title is never used.
+    expect(pull).toHaveTextContent('pr-101')
+    expect(pull).toHaveTextContent('github')
+    expect(pull).not.toHaveTextContent('A claimed title')
+    expect(untitled).toHaveTextContent('task-6')
   })
 })

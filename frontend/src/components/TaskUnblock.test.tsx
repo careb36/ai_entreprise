@@ -60,6 +60,26 @@ describe('unblocking a task from its header (issue #793, phase 6)', () => {
     expect(screen.getByRole('region', { name: 'Why this task waits' })).toHaveTextContent('Frozen by an operator')
   })
 
+  it('says what the person can do, beside the recorded reason', () => {
+    render(<Harness item={task('blocked', { kind: 'person', reason: 'Too short' })} />)
+    const why = screen.getByRole('region', { name: 'Why this task waits' })
+    expect(why).toHaveTextContent('Send it back to work with a reason, edit the request, or discard it.')
+    expect(why).toHaveTextContent('Recorded reason: Too short')
+    // The box keeps its padding and its tint: a fused class name lost both.
+    expect(why).toHaveClass('px-4', 'bg-danger-subtle')
+  })
+
+  it.each([
+    ['dependency', 'Blocked until the tasks it depends on are done'],
+    ['retry_pending', 'the worker tries again on its own'],
+    ['review_pending', 'the worker reviews again'],
+  ] as const)('words the %s hold and asks nothing of a person', (kind, words) => {
+    render(<Harness item={task('blocked', { kind })} />)
+    const why = screen.getByRole('region', { name: 'Why this task waits' })
+    expect(why).toHaveTextContent(words)
+    expect(why).not.toHaveTextContent('discard it')
+  })
+
   it('shows nothing for a task that is not blocked', () => {
     const { container } = render(<Harness item={task('in_progress')} />)
     expect(container.textContent).toBe('')

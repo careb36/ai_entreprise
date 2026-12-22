@@ -63,7 +63,7 @@ export const TASK_STATUS_LOOK: Record<string, StatusLook> = {
   discarded: { icon: CircleX, tone: 'neutral' },
 }
 
-/** Each priority as a flag and a tone; the word comes from `kanban.<priority>`. */
+/** Each priority as a flag and a tone; the word comes from `kanbanBoard.priority.*`. */
 export const PRIORITY_LOOK: Record<string, StatusLook> = {
   critical: { icon: Flag, tone: 'danger' },
   high: { icon: Flag, tone: 'warning' },
@@ -75,7 +75,7 @@ export type StatusVocabulary = 'task' | 'priority' | 'sprint' | 'ticket'
 
 const VOCABULARIES: Record<StatusVocabulary, { looks: Record<string, StatusLook>; key: (value: string) => string }> = {
   task: { looks: TASK_STATUS_LOOK, key: value => `kanban.status.${value}` },
-  priority: { looks: PRIORITY_LOOK, key: value => `kanban.${value}` },
+  priority: { looks: PRIORITY_LOOK, key: value => `kanbanBoard.priority.${value}` },
   sprint: { looks: SPRINT_STATUS_LOOK, key: value => `dashboard.status.${value}` },
   ticket: { looks: TICKET_STATUS_LOOK, key: value => `support.status.${value}` },
 }

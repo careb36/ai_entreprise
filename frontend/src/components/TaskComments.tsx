@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { CircleX, MessageSquarePlus, Plus, RotateCcw } from 'lucide-react'
 import { useCurrentRole, useUpdateBacklogItem } from '../hooks/useQueries'
 import { errorDetail, type BacklogItem } from '../services/api'
-import { Button, CountPill, Disclosure, Field, Panel, Textarea } from './ui'
+import { Button, CountPill, Disclosure, EmptyPanel, Field, Panel, Textarea } from './ui'
 import { commentAuthor } from '../lib/commentAuthor'
 
 /** The thread's comments a person wrote (author ``user``), newest last. */
@@ -35,6 +35,62 @@ export function TaskComments({ task }: { task: BacklogItem }) {
   const send = (data: { comment?: string; status?: string }) =>
     update.mutate({ itemId: task.id, data }, { onSuccess: () => setText('') })
 
+  const form = (
+      <Disclosure variant="inline" icon={Plus} defaultOpen={discarded}
+        summary={t(DISCARDABLE.includes(task.status) ? 'taskComments.openFormDiscardable' : 'taskComments.formLabel')}>
+        <form
+          className="space-y-2"
+          aria-label={t('taskComments.formLabel')}
+          onSubmit={event => { event.preventDefault(); if (trimmed) send({ comment: trimmed }) }}
+        >
+          <Field label={t('taskComments.label')} hint={DISCARDABLE.includes(task.status) ? t('taskComments.discardHelp') : undefined}>
+            <Textarea
+              value={text}
+              onChange={event => setText(event.target.value)}
+              rows={3}
+              maxLength={4000}
+              placeholder={t('taskComments.placeholder')}
+            />
+          </Field>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" size="sm" disabled={update.isPending || !trimmed}>
+              {t('taskComments.add')}
+            </Button>
+            {DISCARDABLE.includes(task.status) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={CircleX}
+                disabled={update.isPending || !trimmed}
+                title={trimmed ? undefined : t('taskComments.discardNeedsReason')}
+                onClick={() => send({ status: 'discarded', comment: trimmed })}
+              >
+                {t('taskComments.discard')}
+              </Button>
+            )}
+            {discarded && (
+              <Button
+                size="sm"
+                icon={RotateCcw}
+                disabled={update.isPending}
+                onClick={() => send(trimmed ? { status: 'todo', comment: trimmed } : { status: 'todo' })}
+              >
+                {t('taskComments.reopen')}
+              </Button>
+            )}
+          </div>
+          {update.isError && <p role="alert" className="text-sm text-danger">{errorDetail(update.error)}</p>}
+        </form>
+      </Disclosure>
+  )
+
+  // Nothing said yet: one line, which is the way to say it.
+  if (comments.length === 0 && !discarded) {
+    return canManage
+      ? <section aria-label={t('taskComments.title')} className="panel px-3 py-2.5">{form}</section>
+      : <EmptyPanel icon={MessageSquarePlus} title={t('taskComments.title')} note={t('taskComments.empty')} />
+  }
+
   return (
     <Panel
       title={<span className="flex items-center gap-1.5"><MessageSquarePlus size={14} aria-hidden="true" className="text-fg-muted" />{t('taskComments.title')}</span>}
@@ -60,53 +116,7 @@ export function TaskComments({ task }: { task: BacklogItem }) {
         </ul>
       )}
       {canManage && (
-        <Disclosure variant="inline" icon={Plus} defaultOpen={discarded}
-          summary={t(DISCARDABLE.includes(task.status) ? 'taskComments.openFormDiscardable' : 'taskComments.formLabel')}
-          className="border-t border-border px-3 py-2.5">
-          <form
-            className="space-y-2"
-            aria-label={t('taskComments.formLabel')}
-            onSubmit={event => { event.preventDefault(); if (trimmed) send({ comment: trimmed }) }}
-          >
-            <Field label={t('taskComments.label')} hint={DISCARDABLE.includes(task.status) ? t('taskComments.discardHelp') : undefined}>
-              <Textarea
-                value={text}
-                onChange={event => setText(event.target.value)}
-                rows={3}
-                maxLength={4000}
-                placeholder={t('taskComments.placeholder')}
-              />
-            </Field>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="submit" size="sm" disabled={update.isPending || !trimmed}>
-                {t('taskComments.add')}
-              </Button>
-              {DISCARDABLE.includes(task.status) && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={CircleX}
-                  disabled={update.isPending || !trimmed}
-                  title={trimmed ? undefined : t('taskComments.discardNeedsReason')}
-                  onClick={() => send({ status: 'discarded', comment: trimmed })}
-                >
-                  {t('taskComments.discard')}
-                </Button>
-              )}
-              {discarded && (
-                <Button
-                  size="sm"
-                  icon={RotateCcw}
-                  disabled={update.isPending}
-                  onClick={() => send(trimmed ? { status: 'todo', comment: trimmed } : { status: 'todo' })}
-                >
-                  {t('taskComments.reopen')}
-                </Button>
-              )}
-            </div>
-            {update.isError && <p role="alert" className="text-sm text-danger">{errorDetail(update.error)}</p>}
-          </form>
-        </Disclosure>
+        <div className="border-t border-border px-3 py-2.5">{form}</div>
       )}
     </Panel>
   )

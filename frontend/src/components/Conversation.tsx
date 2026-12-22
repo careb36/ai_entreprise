@@ -121,9 +121,26 @@ type Entry =
   | { type: 'message'; at: string; message: AgentMessage }
   | { type: 'note'; at: string; note: ThreadComment }
 
+/** A long text cut at `LONG_BODY` with the button that shows the rest. */
+function useLongText(text: string) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  const long = text.length > LONG_BODY
+  return {
+    body: long && !expanded ? `${text.slice(0, LONG_BODY)}…` : text,
+    toggle: long && (
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} className="mt-1 text-xs text-fg-muted underline">
+        {expanded ? t('conversation.showLess', { defaultValue: 'Show less' }) : t('conversation.showMore', { defaultValue: 'Show more' })}
+      </button>
+    ),
+  }
+}
+
 /** A board comment no message repeats: who wrote it, when, and the text. */
 function NoteItem({ note, language }: { note: ThreadComment; language: string }) {
   const { t } = useTranslation()
+  const text = note.text.trim().replace(/\n{3,}/g, '\n\n')
+  const { body, toggle } = useLongText(text)
   return (
     <li className="panel border-dashed p-3">
       <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -133,16 +150,15 @@ function NoteItem({ note, language }: { note: ThreadComment; language: string })
         </span>
         <time dateTime={note.created_at} className="ml-auto text-fg-muted">{new Date(note.created_at).toLocaleString(language)}</time>
       </div>
-      <p className="whitespace-pre-wrap break-words text-base text-fg">{note.text}</p>
+      <p className="whitespace-pre-wrap break-words text-base text-fg">{body}</p>
+      {toggle}
     </li>
   )
 }
 
 function MessageItem({ message, showTask }: { message: AgentMessage; showTask: boolean }) {
   const { t, i18n } = useTranslation()
-  const [expanded, setExpanded] = useState(false)
-  const long = message.body.length > LONG_BODY
-  const body = long && !expanded ? `${message.body.slice(0, LONG_BODY)}…` : message.body
+  const { body, toggle } = useLongText(message.body)
   const recipient = message.to_role ?? t('conversation.team', { defaultValue: 'the team' })
 
   return (
@@ -168,11 +184,7 @@ function MessageItem({ message, showTask }: { message: AgentMessage; showTask: b
         </Link>
       )}
       <MarkdownText text={body} className="text-base text-fg" />
-      {long && (
-        <button type="button" onClick={() => setExpanded(value => !value)} className="mt-1 text-xs text-fg-muted underline">
-          {expanded ? t('conversation.showLess', { defaultValue: 'Show less' }) : t('conversation.showMore', { defaultValue: 'Show more' })}
-        </button>
-      )}
+      {toggle}
     </li>
   )
 }
