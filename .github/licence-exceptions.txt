@@ -11,37 +11,26 @@
 # licence changes, so an exception is never permanent. Say in the pull request
 # who accepted the risk.
 #
-# The entries below were found by the first run of the scan (issue #522, part
-# C) and are listed so that run can pass while the owner decides; those not
-# marked accepted are still pending. Each says what deciding means.
+# The four entries below were found by the first run of the scan (issue #522,
+# part C). The owner accepted each one on 2026-12-22 until 2027-12-31 (#838).
 
 # MIT-0 is MIT without the attribution clause: more permissive than MIT.
-# Deciding: add MIT-0 to ALLOWED in scripts/licence_scan.py, or keep this.
-pypi:cffi | MIT-0 | 2026-12-31 | pending the owner's decision: MIT-0 is not on the allowlist (backend, vscode-daemon, through pynacl and cryptography)
+pypi:cffi | MIT-0 | 2027-12-31 | accepted on 2026-12-22 by the owner (#838): MIT-0 is not on the allowlist (backend, vscode-daemon, through pynacl and cryptography)
 
 # psycopg2-binary is LGPL-3.0 with an exception for linking OpenSSL. The
 # backend and the proxy import it unmodified and dynamically, which LGPL
 # allows; shipping it inside an image still carries the LGPL's obligations
-# (its source on request). Deciding: accept LGPL for an unmodified database
-# driver, or move to psycopg 3 (`psycopg`, also LGPL) or another driver.
-pypi:psycopg2-binary | LGPL | 2026-12-31 | pending the owner's decision: LGPL database driver, used unmodified (backend, llm-proxy)
+# (its source on request). psycopg 3 (`psycopg`) is LGPL too.
+pypi:psycopg2-binary | LGPL | 2027-12-31 | accepted on 2026-12-22 by the owner (#838): LGPL database driver, used unmodified (backend, llm-proxy)
 
 # regex is Apache-2.0 for the module and CNRI-Python for the parts derived from
 # CPython's sre: a permissive, attribution-only licence like Python-2.0.
-# Deciding: add CNRI-Python to ALLOWED, or keep this.
-pypi:regex | Apache-2.0 AND CNRI-Python | 2026-12-31 | pending the owner's decision: CNRI-Python is not on the allowlist (backend, through tiktoken)
-
-# caniuse-lite is browser-support data under CC-BY-4.0 (attribution). It
-# reaches the lockfile's runtime set through autoprefixer, a build-time
-# PostCSS plugin listed in `dependencies`; none of it is in the built bundle.
-# Deciding: move autoprefixer, postcss and tailwindcss to devDependencies, or
-# accept CC-BY-4.0 for data.
-npm:caniuse-lite | CC-BY-4.0 | 2026-12-31 | pending the owner's decision: CC-BY-4.0 data, build-time only through autoprefixer
+pypi:regex | Apache-2.0 AND CNRI-Python | 2027-12-31 | accepted on 2026-12-22 by the owner (#838): CNRI-Python is not on the allowlist (backend, through tiktoken)
 
 # cldrjs declares its licence in the deprecated `licenses` array (MIT, per
 # its package.json and LICENSE-MIT), which package-lock.json does not record.
 # It reaches the runtime set through globalize.
-npm:cldrjs | UNKNOWN | 2026-12-31 | the lockfile has no licence field; the package states MIT in its legacy `licenses` array, to be confirmed by the owner
+npm:cldrjs | UNKNOWN | 2027-12-31 | accepted on 2026-12-22 by the owner (#838): the lockfile has no licence field; the package states MIT in its legacy `licenses` array and in LICENSE-MIT
 
 # Accepted on 2026-11-20 by the owner's delegation for company standards
 # (decided by the highest recognised standards, as for #700): the three
