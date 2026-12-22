@@ -159,8 +159,9 @@ the LangGraph graph is only an optional kickoff conversation.
    `delete_folder` entry, removed only while it is an empty real folder
    ([design](design/move-and-delete-files.md)). The worker sends them to the
    VS Code daemon with a NATS **request** on `workspace.generate`, targeting the
-   company's project (`ProjectDiscovery.project_path`, recorded at company creation;
-   `AGENT_WORKSPACE_ROOT` is the fallback). The daemon replies per file with the
+   company's project (`ProjectDiscovery.project_path`, recorded at company
+   creation or in Settings > Project folder; a company without one starts no
+   sprint, `services/loop/preconditions.py`). The daemon replies per file with the
    sha256 of the bytes it read back from disk. If no daemon answers, the files are
    queued on `workspace.deliver` (JetStream), the run is recorded as waiting for
    that job and the review loop holds the task; when a daemon connects it writes

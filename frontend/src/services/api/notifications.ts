@@ -14,6 +14,7 @@ export type NotificationKind =
   | 'workflow_proposed'
   | 'audit_anchors_uncovered'
   | 'password_changed'
+  | 'acknowledgement_expiring'
 
 export type NotificationState = 'unread' | 'snoozed' | 'all'
 

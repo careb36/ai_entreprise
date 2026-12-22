@@ -49,6 +49,7 @@ import Documentation from '../pages/Documentation'
 import Wiki from '../pages/Wiki'
 import Settings from '../pages/Settings'
 import { DangerZone, GeneralSettings } from '../pages/settings/CompanySettingsPages'
+import { ProjectFolderSettings } from '../pages/settings/ProjectFolderSettings'
 import { AppearanceSettings } from '../pages/settings/AppearanceSettings'
 import { AutonomySettings, ModelsSettings, ProducersSettings, ProvidersSettings, RoutingSettings } from '../pages/settings/ModelSettingsPages'
 import { CapabilitiesSettings, ForgeSettings, GitSettings, LimitsSettings, RunWindowSettings } from '../pages/settings/DeliverySettingsPages'
@@ -85,6 +86,7 @@ function LegacySettingsRedirect({ to }: { to: string }) {
 /** The Settings area's pages, one per setting, by path (docs/contexts/frontend.md, Settings). */
 const SETTINGS_PAGES: Record<string, ComponentType> = {
   general: GeneralSettings,
+  folder: ProjectFolderSettings,
   project: ProjectSettings,
   providers: ProvidersSettings,
   models: ModelsSettings,

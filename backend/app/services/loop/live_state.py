@@ -44,7 +44,7 @@ NOT_AGENTS = (task_events.SYSTEM, task_events.GATE, task_events.PERSON)
 # Why a sprint is paused, by the start of the reason its pauser wrote
 # (``sprint_control.credit_reason``, ``sprint_close.nothing_done_reason``,
 # ``sprint_budget.reason_reached`` and ``reason_unknown``,
-# ``preconditions.pause_reason``, ``daemon_gate.REASON``,
+# ``preconditions.pause_reason`` and ``FOLDER_REASON``, ``daemon_gate.REASON``,
 # ``platform_hold.reason``).
 _PAUSE_PREFIXES = (
     ("No credit at ", "no_credit"),
@@ -52,6 +52,7 @@ _PAUSE_PREFIXES = (
     ("The sprint spent ", "budget"),
     ("The sprint has a ", "budget"),
     (preconditions.PAUSE_PREFIX, "acknowledgement"),
+    (preconditions.FOLDER_PREFIX, "project_folder"),
     (daemon_gate.REASON[:40], "daemon"),
     (platform_hold.REASON_PREFIX, "tests_not_found"),
 )
@@ -59,9 +60,8 @@ _PAUSE_PREFIXES = (
 
 def pause_kind(status: str | None, reason: str | None) -> str | None:
     """``person`` (a Manager paused it), ``no_credit``, ``nothing_done``,
-    ``budget``, ``acknowledgement``, ``daemon``, ``tests_not_found`` or
-    ``other``; ``None`` when
-    the sprint is not paused."""
+    ``budget``, ``acknowledgement``, ``project_folder``, ``daemon``,
+    ``tests_not_found`` or ``other``; ``None`` when the sprint is not paused."""
     if status != "paused":
         return None
     text = (reason or "").strip()

@@ -82,6 +82,19 @@ async def before_creation(
     return await base_sync.request_sync(nats_client, path, base, _requested_policy(req))
 
 
+async def read_stack(project: dict[str, Any]) -> dict[str, Any] | None:
+    """The stack in the daemon's snapshot of *project*, without a model; ``None`` without a snapshot."""
+    snapshot = project.get("snapshot")
+    if not isinstance(snapshot, dict) or not project.get("is_dir"):
+        return None
+
+    def scan() -> dict[str, Any]:
+        with materialized_snapshot(snapshot) as mirror:
+            return detect_stack(Path(mirror), project.get("name"))
+
+    return await asyncio.to_thread(scan)
+
+
 async def stack_after_sync(
     synced: dict[str, Any] | None,
     project: dict[str, Any] | None,
@@ -100,15 +113,9 @@ async def stack_after_sync(
         or not isinstance(project, dict)
     ):
         return requested
-    snapshot = project.get("snapshot")
-    if not isinstance(snapshot, dict) or not project.get("is_dir"):
+    stack = await read_stack(project)
+    if stack is None:
         return requested
-
-    def scan() -> dict[str, Any]:
-        with materialized_snapshot(snapshot) as mirror:
-            return detect_stack(Path(mirror), project.get("name"))
-
-    stack = await asyncio.to_thread(scan)
     if isinstance(requested, dict) and requested.get("team_source"):
         stack["team_source"] = requested["team_source"]
     stack["read_after_sync"] = True

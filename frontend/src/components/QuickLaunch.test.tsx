@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuickLaunch } from './QuickLaunch'
 import { useInbox, useInitCompany, usePlanSelfImprovementSprint, usePlanSprint, useSprints, useStartSprint } from '../hooks/useQueries'
-import type { SprintPlanResponse } from '../services/api'
+import { ApiError, type SprintPlanResponse } from '../services/api'
 import { useSpecifications } from '../services/specifications'
 import { useAppStore } from '../store/useAppStore'
 
@@ -59,6 +59,15 @@ describe('planning a sprint from a specification', () => {
       { id: 6, title: 'Returns', status: 'draft', version: 1 },
       { id: 4, title: 'Old checkout', status: 'superseded', version: 1 },
     ] } } as never)
+  })
+
+  it('links a refused launch to the settings that settle it (issue #966)', () => {
+    vi.mocked(useStartSprint).mockReturnValue(mutation({
+      error: new ApiError(409, 'Unexpected error (409).', 'No project folder', { missing_project_folder: true, missing_acknowledgements: [] }),
+    }) as never)
+    renderPlanner()
+    expect(screen.getByRole('link', { name: 'Set the project folder' })).toHaveAttribute('href', '/settings/folder')
+    expect(screen.queryByText(/409/)).not.toBeInTheDocument()
   })
 
   it('offers only the approved specifications, and nothing when there is none', () => {

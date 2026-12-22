@@ -18,6 +18,7 @@ import { SprintTeamChips, SprintTeamPicker } from './SprintTeam'
 import { planFitsTeam, sameTeam, useRoleLabel } from '../lib/sprintTeam'
 import { ObjectiveText, PlannerFallbackNote } from './PlannerFallback'
 import { AlreadyDoneNote } from './AlreadyDoneNote'
+import { StartRefusal, startNeeds } from './StartRefusal'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -114,6 +115,7 @@ export function QuickLaunch({ onSuccess, headingLevel = 3 }: { onSuccess: (id: n
 
   const busy  = initMutation.isPending || planMutation.isPending || autoPlanMutation.isPending || sprintMutation.isPending
   const error = sprintMutation.error ?? autoPlanMutation.error ?? planMutation.error ?? initMutation.error
+  const needs = startNeeds(error)
 
   async function ensureCompany() {
     let cid = companyId
@@ -516,7 +518,8 @@ export function QuickLaunch({ onSuccess, headingLevel = 3 }: { onSuccess: (id: n
         </div>
       )}
 
-      {error && (
+      {needs.length > 0 && <div className="mt-2"><StartRefusal needs={needs} /></div>}
+      {error && needs.length === 0 && (
         <p className="mt-2 text-xs text-danger flex items-center gap-1">
           <AlertTriangle size={11} /> {error instanceof Error ? error.message : t('dashboard.launchFailed', { defaultValue: 'Launch failed' })}
         </p>

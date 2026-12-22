@@ -173,23 +173,16 @@ def test_legacy_rows_are_readable_without_a_key_too(without_key):
 # ---------------------------------------------------------------------------
 
 
-def test_init_company_stores_credentials_through_encrypt_value(
-    sqlite_session, monkeypatch
-):
-    """The one production writer must not put a bare value in the column."""
+def test_init_company_writes_no_credential_row(sqlite_session):
+    """An access level was never a credential: nothing enforced it, and the
+    row held a placeholder (issue #966)."""
     from models.company import ProjectCredential
     from services.loop import company_service
     from sqlmodel import select
 
-    key = Fernet.generate_key().decode()
-    monkeypatch.setattr(crypto, "_configured_key", lambda: key)
-
     company_service.CompanyService(sqlite_session).init_company(
         company_name="Acme Corp",
         agents=[{"name": "Atlas", "role": "Developer"}],
-        permissions={"github_token": "write"},
     )
 
-    stored = sqlite_session.exec(select(ProjectCredential)).one()
-    assert stored.encrypted_value.startswith(FERNET_PREFIX)
-    assert decrypt_value(stored.encrypted_value) == "vault_encrypted_placeholder"
+    assert sqlite_session.exec(select(ProjectCredential)).all() == []

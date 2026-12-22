@@ -2,7 +2,7 @@
 CompanyService — logic for company lifecycle, tenant bootstrapping, and team discovery.
 
 Responsibilities:
-- Initialise a new company tenant with agents and credentials.
+- Initialise a new company tenant with its agents.
 - Aggregate sprint health and token usage analytics for the dashboard.
 - Bridge Postgres multi-tenant data to the Neo4j Temporal Knowledge Graph.
 """
@@ -12,7 +12,6 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from crypto import encrypt_value
 from database import get_neo4j_driver
 from logging_config import logger
 from models import (
@@ -23,13 +22,12 @@ from models import (
     Company,
     CompanyMember,
     OutboxEvent,
-    ProjectCredential,
     ProjectDiscovery,
     Sprint,
 )
 from sqlmodel import Session, func, select
 
-from services.loop import agent_config_history, sprint_control
+from services.loop import agent_config_history, preconditions, sprint_control
 from services.models import company_models
 from services.planning.sprint_planner import plan_foundation_sprint
 from services.platform.memory_graph import graph_enabled
@@ -53,7 +51,6 @@ class CompanyService:
         default_scope_size: str = "M",
         default_sprint_length_days: int | None = None,  # deprecated
         autonomy_level: int = 2,
-        permissions: dict[str, str] | None = None,
         project_path: str | None = None,
         detected_stack: dict[str, Any] | None = None,
         owner_user_id: int | None = None,
@@ -64,11 +61,13 @@ class CompanyService:
         plan_foundation: bool = True,
     ) -> dict[str, Any]:
         """
-        Bootstrap a new company tenant with its AI agents and project credentials.
+        Bootstrap a new company tenant with its AI agents.
 
         With ``start_now`` Sprint 0 is active and its tasks are dispatched at
         once; without it (and always at the human-led autonomy level) Sprint 0
-        is ``planned`` and waits for ``POST /v1/sprints/{id}/start``.
+        is ``planned`` and waits for ``POST /v1/sprints/{id}/start``. A company
+        without a project folder has nowhere to write, so its Sprint 0 waits
+        too, and ``start_refused`` says why (``preconditions``, issue #966).
 
         ``git_workflow`` is what the caller observed in the folder
         (``services/release/git_setup.py``): off unless it is a repository.
@@ -103,8 +102,7 @@ class CompanyService:
 
         # The project chosen in "New company" is where this company's agents
         # write their files.  Discovery runs before the company exists, so it
-        # cannot record it; without this row agent files fell back to
-        # AGENT_WORKSPACE_ROOT (this repository).
+        # cannot record it; without this row no sprint of the company starts.
         if project_path and project_path.strip():
             self.session.add(
                 ProjectDiscovery(
@@ -132,33 +130,13 @@ class CompanyService:
                 )
             )
 
-        # 3. Create Project Credentials
-        if permissions:
-            for cred_type, access_level in permissions.items():
-                if access_level != "none":
-                    # Routed through encrypt_value so the column holds a
-                    # self-describing value from the moment a row is written.
-                    # The placeholder carries no secret today — init_company
-                    # receives only credential_type -> access_level, never a
-                    # value — but wiring it now means the first real secret
-                    # written here is encrypted rather than retrofitted.
-                    self.session.add(
-                        ProjectCredential(
-                            company_id=company.id,
-                            credential_type=cred_type,
-                            access_level=access_level,
-                            encrypted_value=encrypt_value(
-                                "vault_encrypted_placeholder"
-                            ),
-                        )
-                    )
-
-        # 4. Plan and Create Foundation Sprint — unless the caller decided
+        # 3. Plan and Create Foundation Sprint — unless the caller decided
         # not to (services/loop/foundation_setup.py): a folder the daemon
         # observed to be a repository with code needs no Sprint 0, and the
         # request itself may decline one.
         sprint: Sprint | None = None
         tasks: list[dict[str, Any]] = []
+        start_refused: dict[str, Any] | None = None
         if plan_foundation:
             plan = plan_foundation_sprint(
                 company_name=company_name,
@@ -167,9 +145,13 @@ class CompanyService:
                 project_path=project_path,
             )
 
-            starts = start_now and not sprint_control.needs_person_acceptance(
+            wanted = start_now and not sprint_control.needs_person_acceptance(
                 autonomy_level
             )
+            no_folder = preconditions.folder_missing(self.session, company.id)
+            starts = wanted and not no_folder
+            if wanted and no_folder:
+                start_refused = preconditions.refusal([], no_folder=True)
             sprint = Sprint(
                 company_id=company.id,
                 sprint_name="Sprint 0 — Foundations",
@@ -181,7 +163,7 @@ class CompanyService:
             self.session.add(sprint)
             self.session.flush()
 
-            # 5. Create Backlog Items and Outbox Events
+            # 4. Create Backlog Items and Outbox Events
             tasks = plan.get("tasks", [])
             for task in tasks:
                 bi = BacklogItem(
@@ -217,7 +199,7 @@ class CompanyService:
 
         self.session.commit()
 
-        # 6. Seed Neo4j (Non-critical)
+        # 5. Seed Neo4j (Non-critical)
         self._seed_neo4j(company.id, company_name)
 
         if sprint is None:
@@ -234,6 +216,7 @@ class CompanyService:
             "sprint_status": sprint.status,
             "task_count": len(tasks),
             "message": f"Company initialized with {len(tasks)} foundation tasks",
+            **({"start_refused": start_refused} if start_refused else {}),
         }
 
     def _seed_neo4j(self, company_id: int, company_name: str):

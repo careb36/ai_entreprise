@@ -42,6 +42,8 @@ export function notificationLink(notice: PersonalNotification): string {
       return '/company/workflows'
     case 'audit_anchors_uncovered':
       return '/company/audit-anchors'
+    case 'acknowledgement_expiring':
+      return '/settings/sandbox'
     case 'password_changed':
       return '/account'
     default:

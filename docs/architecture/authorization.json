@@ -352,6 +352,9 @@
     "GET /v1/companies/{company_id}/models": {
       "access": "Viewer"
     },
+    "GET /v1/companies/{company_id}/project_folder": {
+      "access": "Viewer"
+    },
     "GET /v1/companies/{company_id}/protected_paths": {
       "access": "Viewer"
     },
@@ -1361,6 +1364,12 @@
     },
     "PUT /v1/companies/{company_id}/model_settings": {
       "access": "Manager"
+    },
+    "PUT /v1/companies/{company_id}/project_folder": {
+      "access": "Manager",
+      "body": {
+        "path": "/tmp/none"
+      }
     },
     "PUT /v1/companies/{company_id}/protected_paths": {
       "access": "Owner",

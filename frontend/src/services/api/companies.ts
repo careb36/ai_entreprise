@@ -12,14 +12,10 @@ export interface CompanyInfo {
 
 export interface InitCompanyRequest {
   company_name: string
-  description?: string
   default_scope_size?: 'S' | 'M' | 'L'
   autonomy_level?: number
   start_now?: boolean
-  timezone?: string
   agents?: DiscoverTeamAgent[]
-  permissions?: Record<string, string>
-  governance?: Record<string, boolean>
   project_path?: string
   detected_stack?: DetectedStack
   /** Kept only when the daemon observes a repository at project_path; the base is where task branches start. */

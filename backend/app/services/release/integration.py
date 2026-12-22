@@ -21,14 +21,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import os
 import secrets
 import weakref
 from collections.abc import AsyncIterator
 from typing import Any
 
 from config import settings
-from models import BacklogItem, Company, ProjectDiscovery, Sprint
+from models import BacklogItem, Company, Sprint
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.integration import WAITS_FOR_A_PERSON, SprintIntegration
 from sqlmodel import Session, create_engine, select
@@ -45,7 +44,7 @@ from services.release import (
     integration_queue,
     suite_baseline,
 )
-from services.workspace import workspace_daemon
+from services.workspace import sandbox, workspace_daemon
 
 BRANCH_PREFIX = "fabrique/task-"
 INTEGRATION_BRANCH_PREFIX = "fabrique/sprint-"
@@ -209,14 +208,8 @@ async def sprint_lock(engine: Any, sprint_id: int) -> AsyncIterator[bool]:
 
 
 def _project_path(session: Session, company_id: int) -> str | None:
-    discovery = session.exec(
-        select(ProjectDiscovery)
-        .where(ProjectDiscovery.company_id == company_id)
-        .order_by(ProjectDiscovery.created_at.desc(), ProjectDiscovery.id.desc())
-    ).first()
-    if discovery is not None and discovery.project_path:
-        return discovery.project_path
-    return os.getenv("AGENT_WORKSPACE_ROOT") or None
+    """The company's own folder; none is never another repository (issue #966)."""
+    return sandbox.project_path(session, company_id)
 
 
 def _task_evidence(

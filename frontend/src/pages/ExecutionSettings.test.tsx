@@ -24,6 +24,7 @@ function routed() {
       return response(200, { ...sandbox, mode: body.mode, effective_mode: body.mode ?? 'host', env: body.env })
     }
     if (pathname === '/v1/companies/4/sandbox') return response(200, sandbox)
+    if (pathname === '/v1/companies/4/acknowledgements') return response(200, { company_id: 4, required: [], missing: [], in_force: [], history: [] })
     if (pathname === '/v1/companies/4/sandbox/cache/reset') return response(200, { volume_reset: {}, quarantine_cleared: true })
     if (pathname === '/v1/companies/4/research' && init?.method === 'PUT') return response(200, { ...research, hosts: JSON.parse(String(init.body)).hosts })
     if (pathname === '/v1/companies/4/research') return response(200, research)
@@ -73,6 +74,19 @@ describe('ExecutionSettings', () => {
     fireEvent.change(env, { target: { value: 'CI\nNODE_ENV, CI' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(puts(fetch, '/v1/companies/4/sandbox')).toEqual([{ mode: 'container', env: ['CI', 'NODE_ENV'] }]))
+  })
+
+  it('asks an Owner to accept the host as soon as it is chosen (issue #966)', async () => {
+    vi.stubGlobal('fetch', routed())
+    renderAs('Owner')
+    const title = { name: 'Accept running on the host' }
+    // In force here through the deployment's default.
+    expect(await screen.findByRole('form', title)).toBeInTheDocument()
+    const mode = within(screen.getByRole('form', { name: 'Sandbox' })).getByLabelText('Mode')
+    fireEvent.change(mode, { target: { value: 'container' } })
+    expect(screen.queryByRole('form', title)).not.toBeInTheDocument()
+    fireEvent.change(mode, { target: { value: 'host' } })
+    expect(screen.getByRole('form', title)).toBeInTheDocument()
   })
 
   it('asks before resetting the cache', async () => {

@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/project_instructions`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_announce`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_branches`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/today`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_produce`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_release`, `workflow_revert`, `workflow_view`.
+- **Modules:** `acknowledgement_expiry`, `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/project_instructions`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_announce`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_branches`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/today`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_produce`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_release`, `workflow_revert`, `workflow_view`.
 
 ## How it works
 
@@ -41,9 +41,10 @@ finalises a sprint once its tasks settle. The step-by-step flow is
 - A cut model answer is sent back, never recorded.
 - A halted sprint (`planned`, `paused`, `cancelled`) dispatches, reviews and
   retries nothing.
-- Work starts only when its preconditions hold: with delivery tests off or the
-  host sandbox, an Owner must have recorded an acknowledgement. Every endpoint
-  that starts work answers 409 `missing_acknowledgements` before changing
+- Work starts only when its preconditions hold: the company has a project
+  folder (issue #966), and with delivery tests off or the host sandbox an Owner
+  has recorded an acknowledgement. Every endpoint that starts work answers 409
+  with `missing_project_folder` and `missing_acknowledgements` before changing
   anything; the Manager agent never stands in for the Owner; the worker checks
   again before it claims a task.
 - Segregation of duties: a person who started a task's sprint, or sent the
@@ -195,7 +196,7 @@ statuses from the records (issue #766).
   (`locks.is_held`, read from `pg_locks`) counts too, with `since: null`.
 - `pause_kind`: why a paused sprint is paused, read from the reason its pauser
   wrote: `person` (none, or "Paused by"), `no_credit`, `nothing_done`,
-  `budget`, `acknowledgement`, `daemon`, `tests_not_found`, else `other`. The board's sprint has
+  `budget`, `acknowledgement`, `project_folder`, `daemon`, `tests_not_found`, else `other`. The board's sprint has
   it too.
 - `closed_at`: a completed or cancelled sprint's latest sealed progress
   snapshot (naive UTC).
@@ -208,8 +209,15 @@ statuses from the records (issue #766).
 
 ### The run window
 
-- `preconditions.py`: the Owner's acknowledgements a sprint needs before it runs
-  (see Rules); a task queued by another path pauses its sprint.
+- `preconditions.py`: the project folder and the Owner's acknowledgements a
+  sprint needs before it runs (see Rules); a task queued by another path pauses
+  its sprint. Sprint 0 of a company created without a folder stays `planned`
+  and `POST /v1/init_company` answers `start_refused`.
+- `acknowledgement_expiry.py`: an hourly worker that writes one
+  `acknowledgement_expiring` notice per Owner seven days before the last
+  acknowledgement a configuration needs ends (in its last third when it lasts
+  less than 21 days). A renewal that lasts longer, or a setting that no longer
+  needs it, warns nobody.
 - `run_window_gate.py`: outside the company's run window, and unless the sprint
   is `urgent`, no ready task is queued and the worker holds a task before its
   next model turn; a running model call is never cut. Each hold and release is

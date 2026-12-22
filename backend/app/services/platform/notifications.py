@@ -107,6 +107,10 @@ KINDS: dict[str, Kind] = {
     # matches, or rows stayed uncovered past the cadence (issue #830,
     # ``services/integrations/anchor_monitor.py``): the Owners.
     "audit_anchors_uncovered": Kind(True, "audit_anchor_settings", (), True),
+    # An Owner's acknowledgement of a weaker guarantee ends soon, and the
+    # company's sprints pause without it (issue #966,
+    # ``services/loop/acknowledgement_expiry.py``): the Owners.
+    "acknowledgement_expiring": Kind(False, "company_acknowledgement", ()),
     # The person's own password changed, by them or by the operator's reset
     # (``password_change``; OWASP ASVS 4.0.3 V2.2.3): the person, once.
     "password_changed": Kind(True, "user", (), True),

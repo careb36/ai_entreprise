@@ -102,16 +102,16 @@ class CompanyInitRequest(RequestModel):
     """Payload for ``POST /v1/init_company`` — bootstraps a new tenant."""
 
     company_name: str
-    description: str | None = None  # Human-readable factory description
+    description: str | None = None  # Read by nothing, as before (#966)
     default_scope_size: str = "M"  # "S" | "M" | "L" — default scope for new sprints
     default_sprint_length_days: int | None = None  # deprecated
     autonomy_level: int = 2  # 1 = human-led, 3 = fully autonomous
-    timezone: str = "UTC"  # IANA timezone (e.g. "America/Sao_Paulo")
+    timezone: str = "UTC"  # Read by nothing (#966); the run window has its own.
     agents: list[dict[str, Any]] = []  # List of agent role/persona/budget definitions
-    permissions: dict[str, str] | None = None  # credential_type → access_level
-    governance: dict[str, bool] | None = (
-        None  # Governance gate flags (e.g. require_approval_deploy)
-    )
+    # Enforced by nothing. ``permissions`` used to write placeholder credential
+    # rows; it no longer does, and the answer's ``skipped`` says so (#966).
+    permissions: dict[str, str] | None = None
+    governance: dict[str, bool] | None = None
     project_path: str | None = None  # Filesystem path scanned during discovery
     detected_stack: dict[str, Any] | None = None  # Stack analysis from discovery phase
     # Start Sprint 0 at once; ``False`` leaves it planned until someone starts it.

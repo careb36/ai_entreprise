@@ -1,7 +1,7 @@
 """Enterprise router — multi-tenancy governance, quota management, and analytics.
 
 Endpoints:
-- ``POST /v1/init_company``        — bootstrap a new company with agents and credentials.
+- ``POST /v1/init_company``        — bootstrap a new company with its agents.
 - ``POST /v1/approve_task``        — retired approval endpoint (410 Gone).
 - ``GET  /v1/enterprise/quotas``   — token usage per business unit.
 - ``GET  /v1/analytics/summary``   — AI Scrum Master sprint health report.
@@ -27,7 +27,7 @@ from config import settings
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request
 from logging_config import logger
-from models import BusinessUnit, User
+from models import BusinessUnit, Company, User
 from schemas import (
     CompanyInitRequest,
     DiscoveryRequest,
@@ -36,7 +36,8 @@ from services.loop import foundation_setup
 from services.loop.company_service import CompanyService
 from services.planning.discovery_service import DiscoveryService
 from services.platform import forge_policy_setting, memory_graph
-from services.release import git_setup
+from services.release import git_setup, project_folder
+from services.workspace import sandbox
 from services.workspace.workspace_daemon import (
     DAEMON_UNAVAILABLE_DETAIL,
     DaemonError,
@@ -67,6 +68,11 @@ from routers.enterprise_analytics import (  # noqa: F401 - re-exported
 )
 
 router = APIRouter(prefix="/v1", tags=["Enterprise"])
+
+NO_PERMISSIONS = (
+    "No access level is enforced or recorded. The autonomy level, the risk "
+    "tier and the forge policy decide what waits for a person."
+)
 
 
 @router.post("/init_company", tags=["Core"])
@@ -102,7 +108,6 @@ async def init_company(
             agents=req.agents,
             default_scope_size=req.default_scope_size,
             autonomy_level=req.autonomy_level,
-            permissions=req.permissions,
             project_path=req.project_path,
             detected_stack=stack,
             owner_user_id=user.id if user is not None else None,
@@ -120,6 +125,8 @@ async def init_company(
         # The decision and its reason, with the daemon's observation beside
         # it (services/loop/foundation_setup.py).
         result["foundation_sprint"] = foundation
+        if any(level != "none" for level in (req.permissions or {}).values()):
+            result["skipped"] = [{"field": "permissions", "reason": NO_PERMISSIONS}]
         if stack is not req.detected_stack:
             result["detected_stack"] = stack  # read again after the sync
     except Exception as exc:  # noqa: BLE001 - Translate service failures to a sanitized API error.
@@ -239,6 +246,10 @@ async def list_models(request: Request):
         raise HTTPException(status_code=502, detail="Could not reach LLM proxy")
 
 
+def _local(path: str) -> str:
+    return str(Path(path).expanduser().resolve())
+
+
 @router.post("/discover_team", tags=["Enterprise"])
 async def discover_team(
     req: DiscoveryRequest,
@@ -291,6 +302,16 @@ async def discover_team(
             detail=f"Folder not found on {host}: {project.get('path')}",
         )
 
+    before = None
+    if req.company_id is not None:
+        # The folder changes under the same rules as in Settings (issue #966).
+        before = sandbox.project_path(session, req.company_id)
+        found = project["path"] if project is not None else _local(req.project_path)
+        try:
+            project_folder.guard(session, req.company_id, found)
+        except project_folder.FolderRefused as exc:
+            raise HTTPException(status_code=409, detail=exc.detail) from exc
+
     def _scan_snapshot():
         with materialized_snapshot(project.get("snapshot") or {}) as mirror:
             return service.discover_project_team(
@@ -315,13 +336,25 @@ async def discover_team(
                 company_id=req.company_id,
                 project_path=req.project_path,
             )
-            project_path = str(Path(req.project_path).expanduser().resolve())
+            project_path = _local(req.project_path)
     except ValueError as exc:
         if daemon_missing:
             raise HTTPException(status_code=503, detail=DAEMON_UNAVAILABLE_DETAIL)
         raise HTTPException(status_code=422, detail=str(exc))
     if req.company_id is not None:  # the folder it writes to: its workflow follows it
-        git_setup.record(session, req.company_id, project, project_path)
+        company = session.get(Company, req.company_id)
+        if company is not None and before != project_path:
+            project_folder.settle(
+                session,
+                company,
+                before,
+                project,
+                project_path,
+                **company_sync._actor(session, user),
+            )
+            session.commit()
+        else:
+            git_setup.record(session, req.company_id, project, project_path)
     return {
         "discovery_id": discovery.id if discovery else None,
         "detected_stack": detected_stack,

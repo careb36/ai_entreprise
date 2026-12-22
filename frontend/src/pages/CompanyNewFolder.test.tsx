@@ -258,7 +258,9 @@ describe('project folder on the user\'s computer', () => {
     expect(screen.getByText('You can still type the folder path and scan it.')).toBeInTheDocument()
     expect(input).toHaveValue('C:\\Users\\ana\\source\\repos\\la-fabrique')
 
-    for (let step = 0; step < 5; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    // The review says that nobody checked it (issue #966).
+    expect(screen.getByText('Nobody checked this folder: Workspace daemon not connected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))
     await waitFor(() => expect(init).toHaveBeenCalledOnce())
     expect(init.mock.calls[0][0].project_path).toBe('C:\\Users\\ana\\source\\repos\\la-fabrique')
@@ -284,7 +286,7 @@ describe('project folder on the user\'s computer', () => {
     fireEvent.change(screen.getByLabelText('Project folder'), { target: { value: '/home/ana/app' } })
     fireEvent.click(screen.getByRole('button', { name: 'Scan' }))
     await screen.findByText(/Stack detected/)
-    for (let step = 0; step < 5; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
 
     expect(screen.getByRole('checkbox', { name: /Git branch per task/ })).toBeChecked()
     expect(screen.getByLabelText('Base branch task branches start from')).toHaveValue('main')
@@ -317,12 +319,12 @@ describe('project folder on the user\'s computer', () => {
     }
 
     await scan('/home/ana/app')
-    for (let step = 0; step < 5; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     fireEvent.change(screen.getByLabelText('Base branch task branches start from'), { target: { value: 'release' } })
-    for (let step = 0; step < 5; step++) fireEvent.click(screen.getByRole('button', { name: /Back/ }))
+    for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: /Back/ }))
 
     await scan('/home/ana/other')
-    for (let step = 0; step < 5; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
+    for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     expect(screen.getByLabelText('Base branch task branches start from')).toHaveValue('trunk')
     fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))
     await waitFor(() => expect(init).toHaveBeenCalledOnce())

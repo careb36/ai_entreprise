@@ -67,6 +67,7 @@ from routers.outbox_admin import router as outbox_admin_router
 from routers.owner_actions import router as owner_actions_router
 from routers.person_sections import router as person_sections_router
 from routers.procedures import router as procedures_router
+from routers.project_folder import router as project_folder_router
 from routers.protected_paths import router as protected_paths_router
 from routers.providers import router as providers_router
 from routers.reviews import router as reviews_router
@@ -265,6 +266,7 @@ app.include_router(company_standards_router)
 app.include_router(forge_policy_router)
 app.include_router(acknowledgements_router)
 app.include_router(company_sync_router)
+app.include_router(project_folder_router)
 app.include_router(run_window_router)
 app.include_router(company_limits_router)
 app.include_router(company_admin_router)

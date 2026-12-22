@@ -290,7 +290,9 @@ Each is a column read and changed by one module, audited only on a change.
   owner action holds it back, and the deployment's audit row records it.
   Files and branches are left alone.
 - `acknowledgements.py`: an Owner's time-bound acknowledgement of a weaker
-  guarantee (tests off, host sandbox); withdrawing keeps the row.
+  guarantee (tests off, host sandbox); withdrawing keeps the row. A renewal
+  is another row, and the one that ends last counts. Recorded in Settings >
+  Sandbox.
 
 ### Company standards
 
@@ -332,7 +334,8 @@ break-glass team exclusion and `sso_domains.notify_lapsed`
 days without a definite positive answer, `lapsed_unconfirmed`). The loop's
 `workflow_revert` (issue #829, slice 6) sends `workflow_reverted` and
 `workflow_flagged` to the Owners, and its `workflow_proposals` sends
-`workflow_proposed` when the ScrumMaster's proposed version waits for one.
+`workflow_proposed` when the ScrumMaster's proposed version waits for one. Its
+`acknowledgement_expiry` (issue #966) sends `acknowledgement_expiring` to them.
 
 ### Audit anchors
 

@@ -25,16 +25,6 @@ export interface ModelInfo {
   description: string
 }
 
-export interface Permissions {
-  git_access: string
-  cloud_access: string
-  db_access: string
-  ci_access: string
-  secrets_access: string
-  require_approval_deploy: boolean
-  require_approval_db_write: boolean
-}
-
 /** Result of asking the workspace daemon about a folder; `stale` when the field changed meanwhile. */
 export type InspectOutcome =
   | { kind: 'ok'; result: WorkspaceInspection }
