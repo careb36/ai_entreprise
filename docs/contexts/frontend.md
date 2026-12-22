@@ -16,10 +16,15 @@ Three checks hold it:
 - `src/uiRules.test.ts` (rules in `src/test/uiRules.ts`): what the lint cannot
   see (words in template literals, a disabled i18next rule) and the
   accessibility basics: `alt` on images, a name on icon-only controls, a label
-  on every input, a key handler on a clickable element. Its allowlist,
+  on every input, a key handler on a clickable element. It also reads the `.ts`
+  modules of `services/`, `store/`, `hooks/` and `lib/` for whole sentences,
+  which belong in the translations too. Its allowlist,
   `src/test/uiRulesBaseline.json`, only shrinks.
 - `src/i18n/locales.test.ts` and `src/i18n/coverage.test.ts`: both files have
   the same keys, and every `t('…')` key exists in both.
+
+On a first visit the interface takes the first of the browser's languages it
+has, else English (`browserLanguage`); a stored choice comes before it.
 
 The worker's live-view messages carry a `message_key` the Glassroom translates
 (`lib/agentEvents.ts`); stored records keep the English text.
@@ -59,6 +64,23 @@ in `backend/tests/test_check_frontend_architecture.py`).
   cookies; `useAuthStore` keeps only `user`, `memberships` and `expiresAt`.
   `services/api/client.ts` sends `X-Fabrique-CSRF` on unsafe methods and
   refreshes once per tab on a 401 ([`SESSIONS.md`](../archive/design/SESSIONS.md)).
+  The session ends only when the server says so: the refresh answers 401, or
+  403 for a CSRF value that a fresh one does not solve. Any other failure of
+  the refresh is a temporary error with the session kept.
+- **Only a safe request is sent again.** After a time-out, a network error or a
+  5xx, `fetchApi` resends reads (`GET`) and never a write, which the server may
+  have done. A write opts in with `once: false`, and only where its endpoint
+  gives the same result twice; today `markNotificationRead` and
+  `previewRunWindow`. A read that should have one try passes `once: true`.
+- **A long request waits longer than the server may take.** The limits are in
+  `services/api/timeLimits.ts`; the backend computes them from its settings
+  (`routers/request_limits.py`) and publishes them as `request_limits` in
+  `GET /v1/capabilities`. A write that got no answer (`isUnanswered`) says that
+  it may have been done, never that it failed.
+- **An error says the server's reason.** Show a failure with `errorDetail`: the
+  answer's `detail`, a 422's fields as one line, else a translated sentence for
+  the status (`services/api/errorText.ts`). Never `error.message` alone, and
+  never a claim the client cannot know.
 - **A 429 is waited out.** When the caller's request budget is spent
   (`scope: "api"`), `services/api/rateLimit.ts` answers every request in the
   page until `Retry-After` has passed, except signing in and out, and one toast

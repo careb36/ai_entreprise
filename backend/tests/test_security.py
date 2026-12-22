@@ -114,10 +114,17 @@ def test_one_budget_covers_every_path(test_client, budget):
     assert [test_client.get(path).status_code for path in paths][-1] == 429
 
 
+def test_only_the_probes_are_named_as_probes():
+    assert all(map(rate_limit.is_probe, ("/health", "/health/ready", "/metrics")))
+    assert not any(map(rate_limit.is_probe, ("/healthy", "/v1/health", "/metrics/x")))
+
+
 def test_probes_and_preflights_are_not_counted(test_client, budget):
     for _ in range(5):
-        assert test_client.get("/health").status_code == 200
-        assert test_client.get("/metrics").status_code == 200
+        for probe in ("/health", "/health/live", "/health/deep", "/metrics"):
+            assert test_client.get(probe).status_code == 200
+        # Not ready here (no broker), and never refused for asking.
+        assert test_client.get("/health/ready").status_code in (200, 503)
         preflight = test_client.options(
             "/v1/standards",
             headers={

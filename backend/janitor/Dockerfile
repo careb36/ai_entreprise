@@ -7,7 +7,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y libpq-dev gcc && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir psycopg2-binary python-dotenv
 
-COPY backend/janitor/main.py backend/janitor/retention.py ./
+COPY backend/janitor/main.py backend/janitor/retention.py backend/janitor/heartbeat.py ./
 
 # A fixed, unprivileged user (issue #842, CIS Docker Benchmark 4.1): the
 # janitor only reads its code and talks to Postgres.

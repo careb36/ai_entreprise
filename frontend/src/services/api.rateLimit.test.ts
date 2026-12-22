@@ -53,7 +53,11 @@ describe('a 429 from the API (issue #954)', () => {
 
   it("does not stop the page for one route's own limit", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(spent('route')).mockResolvedValue(response(200))
-    await expect(api.post('/v1/support/chat', {})).rejects.toMatchObject({ retryAfter: 20 })
+    await expect(api.post('/v1/support/chat', {})).rejects.toMatchObject({
+      retryAfter: 20, detail: undefined, message: 'Too many requests. Try again in 20 seconds.',
+    })
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(fetch).toHaveBeenCalledTimes(1) // a refused write is not sent again
     await api.get('/v1/inbox')
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(said).not.toHaveBeenCalled()
@@ -67,7 +71,7 @@ describe('a 429 from the API (issue #954)', () => {
   it('keeps the session when the refresh itself is asked to wait', async () => {
     useAuthStore.setState(state => ({ expiresAt: Date.now() + 60_000, sessionEpoch: state.sessionEpoch + 1 }))
     vi.mocked(fetch).mockResolvedValueOnce(response(401)).mockResolvedValue(spent('route'))
-    await expect(api.get('/v1/inbox')).rejects.toMatchObject({ status: 401 })
+    await expect(api.get('/v1/inbox')).rejects.toMatchObject({ status: 429, retryAfter: 20 })
     expect(useAuthStore.getState().expiresAt).not.toBeNull()
     useAuthStore.setState({ expiresAt: null })
   })

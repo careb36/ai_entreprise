@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Layers, Loader2, Play, Sparkles } from 'lucide-react'
-import type { SprintPlanResponse } from '../services/api'
+import { errorDetail, type SprintPlanResponse } from '../services/api'
 import type { InboxTaskWithManager } from '../services/manager'
 import { useAppStore } from '../store/useAppStore'
 import { useInitCompany, usePlanSprint, usePlanSelfImprovementSprint, useStartSprint, useInbox, useSprints } from '../hooks/useQueries'
@@ -518,7 +518,7 @@ export function QuickLaunch({ onSuccess, headingLevel = 3 }: { onSuccess: (id: n
 
       {error && (
         <p className="mt-2 text-xs text-danger flex items-center gap-1">
-          <AlertTriangle size={11} /> {error instanceof Error ? error.message : t('dashboard.launchFailed', { defaultValue: 'Launch failed' })}
+          <AlertTriangle size={11} /> {error instanceof Error ? errorDetail(error) : t('dashboard.launchFailed', { defaultValue: 'Launch failed' })}
         </p>
       )}
     </div>

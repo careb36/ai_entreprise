@@ -42,9 +42,6 @@ from slowapi.util import get_remote_address
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-# A load balancer's liveness probe and the Prometheus scrape: neither may fail
-# because of who else shares their address.
-EXEMPT_PATHS = frozenset({"/health", "/metrics"})
 # The identifier the whole API's budget is counted under, beside the caller.
 API_SCOPE = "api"
 KNOWN_TOKENS_MAX = 10_000
@@ -67,6 +64,12 @@ def parse_budget(value: str) -> tuple[RateLimitItem, ...]:
             f"RATE_LIMIT_DEFAULT is {value!r}, which is not a rate such as "
             "1200/minute (leave it empty for no budget)"
         ) from exc
+
+
+def is_probe(path: str) -> bool:
+    """Whether *path* is a health route or the Prometheus scrape: neither may
+    fail because of who else shares the prober's address."""
+    return path in ("/health", "/metrics") or path.startswith("/health/")
 
 
 def _digest(raw: str) -> str:
@@ -160,7 +163,7 @@ class RateLimitMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] == "http"
-            and scope["path"] not in EXEMPT_PATHS
+            and not is_probe(scope["path"])
             # The platform's own work for an owner action, not a network caller.
             and in_process_principal.from_scope(scope) is None
         ):
