@@ -39,7 +39,7 @@ from config import settings
 from database import engine
 from logging_config import setup_logger
 from models import BacklogItem, Sprint
-from nats_client import NATSClient
+from nats_client import CORRELATION_HEADER, NATSClient
 from sqlmodel import Session, select
 
 from services.evidence import delivery_gate
@@ -53,7 +53,14 @@ from services.loop import (
     sprint_control,
     workflow_engine,
 )
-from services.loop.worker import board_writes, deliver, execute, review, task_run
+from services.loop.worker import (
+    board_writes,
+    cycle_guard,
+    deliver,
+    execute,
+    review,
+    task_run,
+)
 from services.platform.glassroom import publish_glassroom
 from services.tasks import dependencies, task_events, task_projection
 from services.tools import developer_tools, mcp_tools
@@ -80,6 +87,9 @@ DELIVERY_RESULTS_CONSUMER = "delivery-results"
 # consumer keeps the message claimed while the handler runs, so this only
 # bounds how long a crashed worker holds an assignment.
 TASK_ASSIGN_ACK_WAIT_SECONDS = 600.0
+# The review cycle runs when the worker starts, then after the first tasks
+# had time to start, then every settings.REVIEW_CYCLE_SECONDS.
+FIRST_REVIEW_PAUSE_SECONDS = 10.0
 
 
 def _queued_recently(item_id: int, now: datetime) -> bool:
@@ -100,17 +110,19 @@ def _clear_queue_marker(item_id: int) -> None:
     LAST_AUTONOMOUS_QUEUE_AT.pop(item_id, None)
 
 
-def _correlation_id_of(data: dict[str, Any]) -> str | None:
-    """The correlation id an assignment was enqueued with, read once and kept.
+def _correlation_id_of(data: dict[str, Any], msg: Any = None) -> str | None:
+    """The correlation id an assignment was enqueued with, read once and kept:
+    the payload's, else the message header's (``CORRELATION_HEADER``).
 
     A message that arrives without one (an older publisher, a hand-published
     event) is run under a generated id so its logs still line up, but a
     message that carries one keeps it byte for byte across redeliveries: the
     consumer never regenerates an id it received.
     """
-    raw = data.get("correlation_id")
-    if isinstance(raw, str) and raw.strip():
-        return raw.strip()
+    headers = getattr(msg, "headers", None) or {}
+    for raw in (data.get("correlation_id"), headers.get(CORRELATION_HEADER)):
+        if isinstance(raw, str) and raw.strip():
+            return raw.strip()
     return None
 
 
@@ -131,16 +143,15 @@ async def process_backlog_tasks(nats_client: NATSClient) -> None:
     await _consume_assignments(nats_client)
     await _consume_delivery_results(nats_client)
 
-    await review._review_cycle(nats_client)
-
     # Periodic review loop — processes items stuck in in_review or blocked.
-    await asyncio.sleep(min(10.0, settings.REVIEW_CYCLE_SECONDS))  # First tasks first
+    pause = min(FIRST_REVIEW_PAUSE_SECONDS, settings.REVIEW_CYCLE_SECONDS)
     while True:
         try:
             await review._review_cycle(nats_client)
-        except Exception as e:  # noqa: BLE001 - Keep the review polling loop alive across cycle failures.
-            logger.error("Review cycle error: %s", e)
-        await asyncio.sleep(settings.REVIEW_CYCLE_SECONDS)
+        except Exception:  # Keep the polling loop alive, the first cycle included.
+            logger.exception("Review cycle error")
+        await asyncio.sleep(pause)
+        pause = settings.REVIEW_CYCLE_SECONDS
 
 
 async def _consume_assignments(nats_client: NATSClient) -> None:
@@ -187,7 +198,7 @@ async def _on_task_assign(
     data: dict[str, Any] = {}
     try:
         data = data_from_nats or json.loads(msg.data.decode())
-        correlation_id = _correlation_id_of(data) or str(uuid4())
+        correlation_id = _correlation_id_of(data, msg) or str(uuid4())
         ctx = await _claim(data, nats_client, correlation_id)
         if not ctx:
             return
@@ -448,111 +459,127 @@ async def _dispatch_todo_items(nats_client: NATSClient) -> None:
     """Find todo items and publish task.assign events for them."""
     # Tasks waiting on one a person must act on are blocked with the reason;
     # those whose wait ended come back to todo, and are queued below.
-    await asyncio.to_thread(dependencies.settle_active, engine)
+    with cycle_guard.stage("look at the tasks that wait for others"):
+        await asyncio.to_thread(dependencies.settle_active, engine)
     with Session(engine) as session:
         todo_items = session.exec(
             select(BacklogItem).where(BacklogItem.status == "todo")
         ).all()
         histories = task_projection.histories_for(session, list(todo_items))
         now = run_window_gate.utc_now()
-        for item in todo_items:
-            item_sprint = session.get(Sprint, item.sprint_id)
-            if item_sprint is not None and sprint_control.is_halted(item_sprint.status):
-                continue
-            if not dependencies.is_ready(session, item):
-                continue
-            if item_sprint is not None and run_window_gate.gate_task(
-                session, item, item_sprint, now
-            ):
-                continue
-            dispatch_time = datetime.now(UTC)
-            record = task_projection.record_of(session, item, histories)
-            if record.frozen():
-                task_events.record(session, item, "blocked", "system", status="blocked")
-                logger.info(
-                    "Keeping manually frozen todo item=%s blocked during dispatch",
-                    item.id,
-                )
-                continue
+        for item_id, item in [(i.id, i) for i in todo_items]:
+            async with cycle_guard.task_step(
+                session, nats_client, "dispatch", item_id
+            ) as step:
+                await _dispatch_item(session, nats_client, item, histories, now)
+            if step.nats_down:
+                break  # nothing can be queued now; the next round tries again
 
-            # Only a delivery since a person's send-back goes to review: the
-            # one before it is what the person sent back (issue #766).
-            existing_deliverable = record.deliverable(since_send_back=True)
-            if existing_deliverable:
-                task_events.record(
-                    session, item, "recovered", "system", status="in_review"
-                )
-                _clear_queue_marker(item.id)
-                await publish_glassroom(
-                    nats_client,
-                    item.sprint_id,
-                    {
-                        "type": "status",
-                        "semantic_type": "task.recovered",
-                        "source": "task_worker",
-                        "agent": "System",
-                        "role": "System",
-                        "task_id": item.id,
-                        "task_status": "in_review",
-                        "phase": "todo_recovery",
-                        "task": item.title,
-                        "message": f"♻️ Recovered todo task with existing deliverable: {item.title} moved to QA review.",
-                        "message_key": "glassroom.events.recovered_to_review",
-                        "message_params": {"task": item.title},
-                        "preview": existing_deliverable[:200],
-                    },
-                )
-                logger.info(
-                    "Recovered todo item=%s to in_review because a deliverable already exists",
-                    item.id,
-                )
-                continue
 
-            if _queued_recently(item.id, dispatch_time):
-                logger.debug(
-                    "Skipping duplicate autonomous queue publish for item=%s", item.id
-                )
-                continue
-
-            # Durable: one stored assignment per todo state of the item, even
-            # though this runs every review cycle while the worker is busy.
-            # The correlation id is generated here, once, and travels with the
-            # message so the consumer, the daemon call, verification and the
-            # AgentRun it produces all share it.
-            updated = normalize_utc(item.updated_at)
-            correlation_id = str(uuid4())
-            await nats_client.publish(
-                "task.assign",
-                {
-                    "agent": item.assignee or "Dev",
-                    "sprint_id": item.sprint_id,
-                    "interaction_id": str(uuid4()),
-                    "backlog_item_id": item.id,
-                    "correlation_id": correlation_id,
-                },
-                msg_id=f"assign-{item.id}-{updated.isoformat() if updated else '-'}",
-            )
-            _mark_queued(item.id, dispatch_time)
-            await publish_glassroom(
-                nats_client,
-                item.sprint_id,
-                {
-                    "type": "status",
-                    "semantic_type": "task.queued",
-                    "source": "task_worker",
-                    "agent": "System",
-                    "role": "System",
-                    "task_id": item.id,
-                    "task_status": "todo",
-                    "phase": "queued",
-                    "correlation_id": correlation_id,
-                    "task": item.title,
-                    "message": f"📬 Task queued for autonomous execution: {item.title} → {item.assignee or 'Dev'}",
-                    "message_key": "glassroom.events.queued",
-                    "message_params": {
-                        "task": item.title,
-                        "agent": item.assignee or "Dev",
-                    },
-                },
-            )
+async def _dispatch_item(
+    session: Session,
+    nats_client: NATSClient,
+    item: BacklogItem,
+    histories: task_projection.Histories,
+    now: datetime,
+) -> None:
+    """One ``todo`` task: queued on ``task.assign`` when it can start, and what
+    keeps it from starting recorded, each commit its own."""
+    item_sprint = session.get(Sprint, item.sprint_id)
+    if item_sprint is not None and sprint_control.is_halted(item_sprint.status):
+        return
+    if not dependencies.is_ready(session, item):
+        return
+    if item_sprint is not None and run_window_gate.gate_task(
+        session, item, item_sprint, now
+    ):
         session.commit()
+        return
+    dispatch_time = datetime.now(UTC)
+    record = task_projection.record_of(session, item, histories)
+    if record.frozen():
+        task_events.record(session, item, "blocked", "system", status="blocked")
+        session.commit()
+        logger.info(
+            "Keeping manually frozen todo item=%s blocked during dispatch",
+            item.id,
+        )
+        return
+
+    # Only a delivery since a person's send-back goes to review: the
+    # one before it is what the person sent back (issue #766).
+    existing_deliverable = record.deliverable(since_send_back=True)
+    if existing_deliverable:
+        task_events.record(session, item, "recovered", "system", status="in_review")
+        session.commit()
+        _clear_queue_marker(item.id)
+        await publish_glassroom(
+            nats_client,
+            item.sprint_id,
+            {
+                "type": "status",
+                "semantic_type": "task.recovered",
+                "source": "task_worker",
+                "agent": "System",
+                "role": "System",
+                "task_id": item.id,
+                "task_status": "in_review",
+                "phase": "todo_recovery",
+                "task": item.title,
+                "message": f"♻️ Recovered todo task with existing deliverable: {item.title} moved to QA review.",
+                "message_key": "glassroom.events.recovered_to_review",
+                "message_params": {"task": item.title},
+                "preview": existing_deliverable[:200],
+            },
+        )
+        logger.info(
+            "Recovered todo item=%s to in_review because a deliverable already exists",
+            item.id,
+        )
+        return
+
+    if _queued_recently(item.id, dispatch_time):
+        logger.debug("Skipping duplicate autonomous queue publish for item=%s", item.id)
+        return
+
+    # Durable: one stored assignment per todo state of the item, even
+    # though this runs every review cycle while the worker is busy.
+    # The correlation id is generated here, once, and travels with the
+    # message so the consumer, the daemon call, verification and the
+    # AgentRun it produces all share it.
+    updated = normalize_utc(item.updated_at)
+    correlation_id = str(uuid4())
+    await nats_client.publish(
+        "task.assign",
+        {
+            "agent": item.assignee or "Dev",
+            "sprint_id": item.sprint_id,
+            "interaction_id": str(uuid4()),
+            "backlog_item_id": item.id,
+            "correlation_id": correlation_id,
+        },
+        msg_id=f"assign-{item.id}-{updated.isoformat() if updated else '-'}",
+    )
+    _mark_queued(item.id, dispatch_time)
+    await publish_glassroom(
+        nats_client,
+        item.sprint_id,
+        {
+            "type": "status",
+            "semantic_type": "task.queued",
+            "source": "task_worker",
+            "agent": "System",
+            "role": "System",
+            "task_id": item.id,
+            "task_status": "todo",
+            "phase": "queued",
+            "correlation_id": correlation_id,
+            "task": item.title,
+            "message": f"📬 Task queued for autonomous execution: {item.title} → {item.assignee or 'Dev'}",
+            "message_key": "glassroom.events.queued",
+            "message_params": {
+                "task": item.title,
+                "agent": item.assignee or "Dev",
+            },
+        },
+    )

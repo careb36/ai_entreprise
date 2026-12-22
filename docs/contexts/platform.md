@@ -69,7 +69,12 @@ also owns the pieces outside `services/` listed under Infrastructure.
 - `backend/app/nats_client.py`: JetStream work-queue streams
   (`task.assign`, `workspace.deliver`, `workspace.delivered`) with durable
   pull consumers; core NATS with a warning when JetStream is missing.
-  Credentials and TLS come from `app/nats_auth.py`.
+  Credentials and TLS come from `app/nats_auth.py`. `app/nats_connection.py`
+  keeps the connection's state for `/health`, logs each change and has the
+  library reconnect for as long as the backend lives.
+- `backend/app/lifecycle.py`: starts the background workers and keeps them
+  running: one that ends is logged and started again after 5 s, doubling to
+  5 minutes.
 - `backend/janitor/main.py`: the daily maintenance container (retention,
   pgvector reindex). `scripts/backup.sh` backs up and restores Postgres.
 - `idempotency.py`: one claim per NATS event, so a redelivery is skipped.
