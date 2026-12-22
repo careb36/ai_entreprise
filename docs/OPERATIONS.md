@@ -20,7 +20,9 @@ is in [`CONFIGURATION.md`](CONFIGURATION.md).
    Keep `NATS_BIND=127.0.0.1` unless the daemon is on another machine
    ([Securing the bus](#securing-the-bus)).
 4. Check `GET /health` and the model keys (below). Register the first user
-   and create a company.
+   and create a company, before other people can reach the instance: the
+   first account needs no invitation, every later one does
+   ([Who may join](#who-may-join)).
 
 Also:
 
@@ -32,6 +34,23 @@ Also:
   needs no rebuild of the image). By hand, run
   it yourself or set `DB_AUTO_UPGRADE=true`.
 - Set `API_DOCS_ENABLED=false` on a stack that faces users.
+
+### Who may join
+
+`REGISTRATION_MODE` decides ([`CONFIGURATION.md`](CONFIGURATION.md)); the
+default is `invite`.
+
+- **Invite a person.** A Manager or an Owner invites the address in Members
+  and sends the link it shows, once, to that person (La Fabrique sends no
+  invitation mail). The link leads to signing in or registering with that
+  address, and then to joining the company.
+- **`closed`** suits an instance whose people all come from single sign-on:
+  register the first account under `invite`, set up the connection, then
+  close it.
+- **`open`** suits a workshop on a machine that holds nothing else.
+- **Who creates companies.** With `invite` and `closed`, an Owner of a
+  company on the instance or its first account; an invited Viewer or Manager
+  works in the company that invited them.
 
 ### Check the model keys
 
@@ -110,6 +129,11 @@ identities at one provider. Nothing changed.
    takes no lock.
 5. Check `GET /health/deep`, a running sprint, and the startup log for
    `is set but no longer does anything` (remove those settings).
+6. Once, when upgrading from a version without `REGISTRATION_MODE` (issue
+   #952): accounts, memberships and sessions are unchanged, but new accounts
+   now need an invitation. Set `REGISTRATION_MODE=open` in `.env` to keep
+   taking registrations from anyone. A pending invitation is accepted with
+   its link; if the link was not kept, invite the address again.
 
 Roll back: stop everything, `scripts/backup.sh restore <file> --yes`, check
 out the previous release, build and start.

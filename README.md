@@ -75,8 +75,9 @@ Then:
 1. Check the stack: `curl -s localhost:8000/health` (`/health/deep` for each
    dependency). The API docs are at `http://localhost:8000/docs`.
 2. Check the model keys: `curl -s localhost:5100/v1/providers`.
-3. Open `http://localhost:5173`, register and create a **New company**. Pick a
-   project folder on the daemon's computer, such as `/home/you/src/app`.
+3. Open `http://localhost:5173`, register (the first account needs no
+   invitation) and create a **New company**. Pick a project folder on the
+   daemon's computer, such as `/home/you/src/app`.
 4. Write a specification or plan a sprint, and follow it on the board.
 
 Neo4j is optional and on by default. To run without it:

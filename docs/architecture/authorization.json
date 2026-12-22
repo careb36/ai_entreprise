@@ -660,7 +660,7 @@
     },
     "GET /v1/workspace/browse": {
       "access": "authenticated",
-      "why": "Any signed-in person browses the daemon machine's folders (the New company picker runs before a company exists); see SECURITY.md §3.2, known gaps."
+      "why": "Before a company exists (the New company picker). Past authentication it is held to company_creation.may_read_folders: unless REGISTRATION_MODE is open, a Manager or Owner of any company, or the first account (issue #952; SECURITY.md §3.2)."
     },
     "GET /v1/workspace/inspect": {
       "access": "authenticated",
@@ -825,7 +825,7 @@
     },
     "POST /v1/auth/register": {
       "access": "public",
-      "why": "Open registration; the answer does not reveal existing accounts."
+      "why": "Held to REGISTRATION_MODE (services/platform/registration.py, issue #952); the answer does not reveal existing accounts."
     },
     "POST /v1/auth/sso/exchange": {
       "access": "public",
@@ -854,7 +854,8 @@
       "access": "Manager"
     },
     "POST /v1/companies/import": {
-      "access": "authenticated"
+      "access": "authenticated",
+      "why": "As POST /v1/init_company."
     },
     "POST /v1/companies/{company_id}/access-review": {
       "access": "Owner"
@@ -1055,7 +1056,7 @@
     },
     "POST /v1/init_company": {
       "access": "authenticated",
-      "why": "Creates a company whose Owner is the caller."
+      "why": "Creates a company whose Owner is the caller. Past authentication it is held to company_creation.may_create: unless REGISTRATION_MODE is open, an Owner of any company, or the first account (issue #952)."
     },
     "POST /v1/intake/{intake_id}/accept": {
       "access": "Manager"
@@ -1099,7 +1100,7 @@
     },
     "POST /v1/invitations/{invitation_id}/accept": {
       "access": "authenticated",
-      "why": "Accepts only an invitation addressed to the caller's email; anyone else gets 404."
+      "why": "Accepts only an invitation addressed to the caller's email, verified by an identity provider (else 403: the link is needed); anyone else gets 404."
     },
     "POST /v1/invitations/{invitation_id}/decline": {
       "access": "authenticated",
@@ -1306,7 +1307,7 @@
     },
     "POST /v1/workspace/git_check": {
       "access": "authenticated",
-      "why": "The New company form reads the chosen folder before a company exists. Past authentication it is held to folder_check.may_check (with several accounts, only a company member or the first account), GIT_CHECK_RATE_LIMIT per account, and audited (issue #745; SECURITY.md).",
+      "why": "The New company form reads the chosen folder before a company exists. Past authentication it is held to company_creation.may_read_folders and folder_check.may_check (with several accounts, only a company member or the first account), GIT_CHECK_RATE_LIMIT per account, and audited (issue #745; SECURITY.md).",
       "body": {
         "project_path": "/srv/authz"
       }

@@ -23,6 +23,7 @@ export function CompanySwitcher({ collapsed }: { collapsed: boolean }) {
   const companyName = useAppStore(state => state.companyName)
   const user = useAuthStore(state => state.user)
   const memberships = useAuthStore(state => state.memberships)
+  const canCreateCompany = useAuthStore(state => state.canCreateCompany)
   const role = useCurrentRole()
   const { open, buttonProps, menuProps } = useMenuButton('company-menu')
   const label = companyId !== null
@@ -64,9 +65,11 @@ export function CompanySwitcher({ collapsed }: { collapsed: boolean }) {
               <ArrowLeftRight size={14} aria-hidden="true" />{t('auth.switchCompany', { defaultValue: 'Switch company' })}
             </Link>
           )}
-          <Link role="menuitem" to="/companies/new" className="menu-item flex items-center gap-2">
-            <Plus size={14} aria-hidden="true" />{t('nav.newCompany', { defaultValue: 'New company' })}
-          </Link>
+          {canCreateCompany && (
+            <Link role="menuitem" to="/companies/new" className="menu-item flex items-center gap-2">
+              <Plus size={14} aria-hidden="true" />{t('nav.newCompany', { defaultValue: 'New company' })}
+            </Link>
+          )}
         </div>
       )}
     </div>

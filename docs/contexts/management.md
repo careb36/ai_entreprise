@@ -213,9 +213,9 @@ portability export (MIT).
 
 ### Importing a company
 
-`company_import.py`: `POST /v1/companies/import` (any signed-in person)
-creates a company from an export file, owned by the caller, with its agents,
-business units and routines. Each value passes the check of its own route;
+`company_import.py`: `POST /v1/companies/import` (whoever may create a
+company, `platform/company_creation.py`) creates a company from an export
+file, owned by the caller, with its agents, business units and routines. Each value passes the check of its own route;
 what fails is listed in `skipped`, never half applied. A file never sets the
 stack commands, research hosts, sandbox, console producers, protected paths,
 forge policy or integration review, and level 3 autonomy becomes 2: the

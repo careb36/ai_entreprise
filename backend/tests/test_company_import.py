@@ -7,6 +7,7 @@ import copy
 
 import pytest
 import test_agent_access
+from config import settings
 from models import Agent, Company, CompanyMember, Routine
 from models.audit import AuditLog
 from services.management import company_export, company_import
@@ -21,6 +22,13 @@ DAILY = {"every": "day", "at": "09:00", "timezone": "UTC"}
 @pytest.fixture(autouse=True)
 def audit_file(monkeypatch, tmp_path):
     monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path / "audit"))
+
+
+@pytest.fixture(autouse=True)
+def anyone_may_create(monkeypatch):
+    """The file is imported by a person of another company: the instance lets
+    any signed-in person create one (issue #952)."""
+    monkeypatch.setattr(settings, "REGISTRATION_MODE", "open")
 
 
 @pytest.fixture

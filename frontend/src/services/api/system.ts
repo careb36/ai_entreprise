@@ -12,6 +12,12 @@ export interface Capabilities {
   public_api_url?: string | null
   /** The widest forge policy a company may choose here (FORGE_POLICY_MAX, issue #745). */
   forge_policy_max?: 'none' | 'fetch' | 'publish'
+  /** Who may create an account (REGISTRATION_MODE, issue #952). */
+  registration_mode?: 'open' | 'invite' | 'closed'
+  /** Whether someone without an invitation may register now (the mode, or an empty instance). */
+  registration_open?: boolean
+  /** The fewest characters a password may have (PASSWORD_MIN_LENGTH). */
+  password_min_length?: number
 }
 
 export type ComponentStatus = { status: 'up' | 'down' | 'disabled'; reason?: string; detail?: string }

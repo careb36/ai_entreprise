@@ -161,6 +161,7 @@ services:
       NEO4J_PASSWORD: ${NEO4J_PASSWORD}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       AUTH_REQUIRED: ${AUTH_REQUIRED:-true}
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-invite}
       # Local development keeps /docs, /redoc and /openapi.json; the backend's
       # own default is off (WSTG-v42-CONF-05). Set false where it faces users.
       API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}

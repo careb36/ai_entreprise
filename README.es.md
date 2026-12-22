@@ -85,7 +85,7 @@ Después:
    dependencia). La documentación de la API está en
    `http://localhost:8000/docs`.
 2. Revisá las claves de modelo: `curl -s localhost:5100/v1/providers`.
-3. Abrí `http://localhost:5173`, registrate y creá una **New company**. Elegí
+3. Abrí `http://localhost:5173`, registrate (la primera cuenta no necesita invitación) y creá una **New company**. Elegí
    una carpeta de proyecto en la computadora del daemon, por ejemplo
    `/home/vos/src/app`.
 4. Escribí una especificación o planificá un sprint, y seguilo en el tablero.

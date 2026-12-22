@@ -20,7 +20,9 @@ from pathlib import Path
 from auth_policy import (
     current_user_if_required,
     require_authenticated,
+    require_company_creation,
     require_company_role,
+    require_folder_access,
     viewer_company_ids,
 )
 from config import settings
@@ -35,7 +37,7 @@ from schemas import (
 from services.loop import foundation_setup
 from services.loop.company_service import CompanyService
 from services.planning.discovery_service import DiscoveryService
-from services.platform import forge_policy_setting, memory_graph
+from services.platform import forge_policy_setting, memory_graph, registration
 from services.release import git_setup
 from services.workspace.workspace_daemon import (
     DAEMON_UNAVAILABLE_DETAIL,
@@ -77,7 +79,7 @@ async def init_company(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Bootstrap a new company (CompanyService); its Git workflow and its foundation sprint follow the folder, as the daemon observed it (``services/release/git_setup.py``, ``services/loop/foundation_setup.py``)."""
-    require_authenticated(user)
+    require_company_creation(session, user)
     base = git_setup.clean_base(req.git_base_branch)
     nats = getattr(request.app.state, "nats_client", None)
     # The Owner's forge policy, checked against the ceiling before anything
@@ -176,7 +178,10 @@ async def reset_quota(
 
 
 @router.get("/capabilities", tags=["Enterprise"])
-async def get_capabilities(request: Request) -> dict[str, bool | str | None]:
+async def get_capabilities(
+    request: Request,
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+) -> dict[str, bool | int | str | None]:
     """
     Report which optional backend features are available.
 
@@ -197,6 +202,12 @@ async def get_capabilities(request: Request) -> dict[str, bool | str | None]:
         # The widest forge policy a company may choose here (FORGE_POLICY_MAX):
         # the New company form offers nothing above it (issue #745).
         "forge_policy_max": forge_policy_setting.ceiling(),
+        # What the sign-in pages say about new accounts (issue #952): the
+        # mode, whether someone may register now without an invitation, and
+        # the password rule.
+        "registration_mode": registration.mode(),
+        "registration_open": registration.open_to_anyone(session),
+        "password_min_length": int(settings.PASSWORD_MIN_LENGTH),
     }
 
 
@@ -257,9 +268,11 @@ async def discover_team(
     ``project_discovery`` table, and it becomes the folder that company's
     agents write to, so that needs a Manager of the company.
     """
-    require_authenticated(user)
     if req.company_id is not None:
+        require_authenticated(user)
         require_company_role(session, user, req.company_id, "Manager")
+    else:
+        require_folder_access(session, user)
     llm_proxy_url = None
     llm_client = getattr(request.app.state, "llm_client", None)
     if llm_client:
