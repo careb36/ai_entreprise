@@ -1,4 +1,5 @@
-import type { Http } from './client'
+import { fetchApi } from './client'
+import { idempotencyHeaders } from './idempotency'
 
 /** A value the file held that the import did not apply, and why. */
 export interface ImportSkipped {
@@ -36,10 +37,12 @@ export interface CompanyImportResult {
   digest_matches: boolean
 }
 
-export const companyImportEndpoints = (api: Http) => ({
-  importCompany: (file: Record<string, unknown>, companyName?: string) =>
-    api.post<CompanyImportResult>('/v1/companies/import', {
-      file,
-      company_name: companyName?.trim() ? companyName.trim() : null,
+export const companyImportEndpoints = {
+  /** With *key*, sending the same file again returns the company it created (`./idempotency.ts`). */
+  importCompany: (file: Record<string, unknown>, companyName?: string, key?: string) =>
+    fetchApi<CompanyImportResult>('/v1/companies/import', {
+      method: 'POST',
+      body: JSON.stringify({ file, company_name: companyName?.trim() ? companyName.trim() : null }),
+      headers: idempotencyHeaders(key),
     }),
-})
+}

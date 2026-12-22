@@ -89,7 +89,7 @@ const endpoints = {
   ...authEndpoints(),
   ...systemEndpoints(http),
   ...companyEndpoints(http),
-  ...companyImportEndpoints(http),
+  ...companyImportEndpoints,
   ...companyExportEndpoints(http),
   ...invitationEndpoints(http),
   ...workspaceEndpoints(),

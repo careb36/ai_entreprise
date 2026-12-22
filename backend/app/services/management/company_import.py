@@ -212,9 +212,11 @@ def import_company(
     owner_user_id: int | None,
     actor: dict[str, Any] | None,
     company_name: str | None = None,
+    commit: bool = True,
 ) -> dict[str, Any]:
     """Create a company from an export *file*; what was created and what was
-    left out. Commits."""
+    left out. All of it is one transaction, which the caller commits when
+    *commit* is off."""
     if not isinstance(file, dict):
         raise ImportRefused("the file must be an object")
     manifest = file.get("manifest") if isinstance(file.get("manifest"), dict) else {}
@@ -267,7 +269,6 @@ def import_company(
         cost_tokens=0,
         commit=False,
     )
-    session.commit()
 
     made_routines = 0
     for index, row in enumerate(routine_rows):
@@ -277,12 +278,11 @@ def import_company(
         }
         payload["enabled"] = False
         try:
-            routines.create(session, company.id, payload, actor)
+            routines.create(session, company.id, payload, actor, commit=False)
             made_routines += 1
         except routines.RoutineRefused as exc:
-            session.rollback()
             skipped.append({"what": f"routines[{index}]", "why": exc.detail})
-    return {
+    result = {
         "company_id": company.id,
         "company_name": company.company_name,
         "created": {
@@ -304,3 +304,6 @@ def import_company(
         "sha256": ours,
         "digest_matches": claimed == ours,
     }
+    if commit:
+        session.commit()
+    return result
