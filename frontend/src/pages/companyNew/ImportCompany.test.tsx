@@ -55,7 +55,7 @@ describe('starting a company from an exported file', () => {
     fireEvent.change(name, { target: { value: 'Acme copy' } })
     fireEvent.click(screen.getByRole('button', { name: 'Import' }))
 
-    await waitFor(() => expect(importCompany).toHaveBeenCalledWith(EXPORT, 'Acme copy'))
+    await waitFor(() => expect(importCompany).toHaveBeenCalledWith(EXPORT, 'Acme copy', expect.any(String)))
     expect(await screen.findByText(/Acme copy was created with 3 agents, 1 business units and 2 routines/)).toBeInTheDocument()
     expect(screen.getByText(/routines arrived turned off/)).toBeInTheDocument()
     expect(screen.getByText(/was edited after the export/)).toBeInTheDocument()
@@ -90,5 +90,21 @@ describe('starting a company from an exported file', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Import' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The import failed: unknown export format')
+  })
+
+  it('sends the same key when the same file is imported again after a failure', async () => {
+    const importCompany = vi.spyOn(api, 'importCompany').mockRejectedValueOnce(new Error('lost')).mockResolvedValue(RESULT)
+    wrap(<ImportCompany onOpen={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /Start from an exported file/ }))
+    choose(JSON.stringify(EXPORT))
+    await screen.findByLabelText('Name of the new company')
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+
+    await waitFor(() => expect(importCompany).toHaveBeenCalledTimes(2))
+    const [first, again] = importCompany.mock.calls.map(call => call[2])
+    expect(first).toBeTruthy()
+    expect(again).toBe(first)
   })
 })

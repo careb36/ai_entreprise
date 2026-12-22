@@ -75,8 +75,8 @@ in `backend/tests/test_check_frontend_architecture.py`).
   have done. A write opts in with `once: false`, and only where its endpoint
   gives the same result twice; today `markNotificationRead` and
   `previewRunWindow`. A read that should have one try passes `once: true`.
-- **A creation carries a key, so the person can send it again.** `useInitCompany`
-  and `useStartSprint` send an `Idempotency-Key`
+- **A creation carries a key, so the person can send it again.** `useInitCompany`,
+  `useCompanyImport` and `useStartSprint` send an `Idempotency-Key`
   (`services/api/idempotency.ts`), and the server answers a repeat with the
   first result ([platform](platform.md#a-repeated-creation-idempotency-key)).
   The key is one per intention: the same while the same content is sent, a new

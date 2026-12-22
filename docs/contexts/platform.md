@@ -112,8 +112,8 @@ backend is not redispatched forever (issue #901). A sprint closes once.
 
 ### A repeated creation (`Idempotency-Key`)
 
-`idempotency.py` (issue #998): `POST /v1/init_company` and
-`POST /v1/start_sprint` accept an `Idempotency-Key` header
+`idempotency.py` (issue #998): `POST /v1/init_company`,
+`POST /v1/companies/import` and `POST /v1/start_sprint` accept an `Idempotency-Key` header
 (`routers/idempotent.py`), and the same request sent again with it gets the
 first result. Without the header nothing changes. It follows the IETF draft
 `draft-ietf-httpapi-idempotency-key-header-09` and Stripe's idempotent requests.
@@ -134,7 +134,7 @@ first result. Without the header nothing changes. It follows the IETF draft
 - **Retention:** at least 24 hours; the janitor deletes older rows once a day,
   and a company's rows go with the company. A key sent after that is new.
 
-`test_replicas.py` races both routes on Postgres (the e2e workflow), with the
+`test_replicas.py` races the three routes on Postgres (the e2e workflow), with the
 lock and without it.
 
 ### Memory architecture
