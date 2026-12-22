@@ -8,7 +8,7 @@ module's docstring has the detail.
 - **Folder:** `backend/app/services/evidence/`
 - **May import:** [contracts](contracts.md), [platform](platform.md). Nothing else: it reads the daemon's reply as data and never calls the daemon, the loop, the tools or a producer.
 - **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `evidence_origin`, `fitness`, `manifests`, `out_of_scope`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `test_counts`, `touched`, `verification`, `wstg_tests`.
-- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `harness_configs`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `planted_faults`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `test_counts`, `test_harness`, `tests_removed`, `tests_skipped`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
+- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `ci_conclusion`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `harness_configs`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `planted_faults`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `test_counts`, `test_harness`, `tests_removed`, `tests_skipped`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
 
 ## How it works
 
@@ -52,13 +52,16 @@ observations recorded at delivery.
   `required_commands` when the run shows that a test ran
   (`test_counts.shows_tests`: an exit 0 with an unknown count does not),
   `claimed_tests_evidenced` with a CI conclusion (the workspace's own only
-  under that same rule), `console_run`, the install,
+  under that same rule), `ci_conclusion`, `console_run`, the install,
   application, e2e, probe, criteria, documentation build, changelog, metric
   and SecOps checks) count towards `verified`. `CONTEXT` (tool calls, reads,
   registry names, documentation links, tests removed, the test harness, scope, the sandbox) are
   records or comparisons and do not. Any other name, a new check included,
   reads what the producer sent and does not count until it is classified. A
-  check that counts carries `basis: "observation"`. When an observation is all
+  check that counts carries `basis: "observation"`; one that records
+  `nothing_to_check` never does (policy `v7`, issue #1004). A delivery that
+  only deletes declares no file, and `files_written` holds the daemon's report
+  against its deletions. When an observation is all
   that is missing, `observed_by_platform` is added as `unverifiable` with a
   `cause`: `nothing_observed` or `supplied_evidence`. The verdict changes for
   a run with no file written and no command run: a text-only answer of the
@@ -81,9 +84,20 @@ observations recorded at delivery.
   lists what a proof rests on. A new check that can pass with nothing to
   compare adds its name there. A task whose criteria have no test task at all
   records no `criteria_tests` check, so the list does not name them.
+- `ci_conclusion.py` (issue #1004): the `ci_conclusion` check, over a CI
+  conclusion the platform read itself (`evidence["ci"]` from GitHub,
+  `producers/ci_observation.py`; the workspace's restated test run stays
+  `tests_run`'s). A failure refutes the run whether or not the producer
+  claimed tests. A success passes and counts towards `verified`, unless the
+  change edits the CI's own definition (`risk.ci_paths`), which waits for a
+  person. No conclusion is `unverifiable` with its `cause` (`pending`,
+  `inconclusive`, `other_commit`, `rate_limited`, `forge_disabled`…). The
+  check says what the commit's checks concluded, not that one of them runs the
+  tests. A caller's `ci` gives no such check.
 - `evidence_origin.py` (issue #957): who observed the evidence, computed by
   the backend and kept on the verification (`evidence_origin`) and its audit
-  entry: `platform`, or the caller of `POST /v1/agent_runs/{id}/verify` (`user`
+  entry: `platform` (with `asked_by` when a caller or GitHub's webhook asked
+  for the reading), or the caller of `POST /v1/agent_runs/{id}/verify` (`user`
   or `api_token` with its id, `anonymous` with authentication off). A caller's
   evidence is stored under `evidence["supplied"]`, so no reader of a daemon
   report finds it, and its checks carry `basis: "supplied"` and say who
@@ -526,7 +540,10 @@ Design: [`rsi-loop.md`](../design/rsi-loop.md) §2.4–2.6.
 - `review_changes.py`: a run's changes like a code review, from the daemon's
   diffs, a pull request or, labelled `artifact`, the producer's diff. Declared
   files come back apart as `declared_not_observed`.
-- `agent_run_service.py`: stores an outside producer's run. The backend hashes
+- `agent_run_service.py`: stores an outside producer's run. The same artifact
+  and claims, from the same producer and on the same head commit, are the same
+  run; another producer's or another commit's are the next version of the
+  reference. The backend hashes
   the artifact itself and refuses one over 2 MiB. `record_verification_failure`
   records a run the Verifier raised on as `unverifiable`, with the error in a
   `verification` check (`cause: "verifier_error"`), so the delivery gate holds

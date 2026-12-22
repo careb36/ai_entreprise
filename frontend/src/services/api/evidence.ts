@@ -93,7 +93,7 @@ export interface VerdictGap {
 
 /** Who observed a verification's evidence, computed by the backend: the platform, or the caller of the verify route. */
 export type EvidenceOrigin =
-  | { kind: 'platform' }
+  | { kind: 'platform'; /** Who asked for the reading: a caller, or GitHub's webhook. */ asked_by?: { kind: string; id?: number | null } }
   | { kind: 'user' | 'api_token' | 'anonymous'; id: number | null; supplied: boolean }
 
 export interface AgentRunVerification {

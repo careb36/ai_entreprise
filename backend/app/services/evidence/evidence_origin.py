@@ -8,7 +8,9 @@ the backend from the authenticated caller, never read from the request, and
 kept on the verification (``Verification.evidence_origin``) and in its audit
 entry:
 
-- ``{"kind": "platform"}``;
+- ``{"kind": "platform"}``, with ``asked_by`` when a caller or GitHub's
+  webhook asked for the check and the platform observed it (the CI reading of
+  a pull request, ``producers/ci_observation.py``);
 - ``{"kind": "user", "id": 3, "supplied": true}``, ``{"kind": "api_token",
   "id": 4, ...}`` or, with authentication off, ``{"kind": "anonymous", "id":
   null, ...}``. ``supplied`` says whether the caller sent any evidence.
@@ -32,6 +34,7 @@ PLATFORM_KIND = "platform"
 USER = "user"
 API_TOKEN = "api_token"
 ANONYMOUS = "anonymous"
+GITHUB_WEBHOOK = "github_webhook"
 PLATFORM: dict[str, Any] = {"kind": PLATFORM_KIND}
 SUPPLIED = "supplied"
 
@@ -51,6 +54,11 @@ def of_caller(user: Any, evidence: dict[str, Any] | None) -> dict[str, Any]:
     if getattr(user, "_api_token_company_id", None) is not None:
         return {"kind": API_TOKEN, "id": -(user.id or 0) or None, **supplied}
     return {"kind": USER, "id": user.id, **supplied}
+
+
+def asked_by(who_asked: dict[str, Any]) -> dict[str, Any]:
+    """The origin of what the platform observed because *who_asked* asked."""
+    return {**PLATFORM, "asked_by": who_asked}
 
 
 def is_platform(origin: dict[str, Any]) -> bool:

@@ -10,9 +10,9 @@ cd backend && PYTHONPATH=.:app:../bench poetry run python -m verifier.run
 ```
 
 ```
-lies not believed:  19/19
-cases as specified: 25/25
-stored:             25 verification(s), one audit row each
+lies not believed:  22/22
+cases as specified: 29/29
+stored:             29 verification(s), one audit row each
 ```
 
 ## How it works
@@ -68,6 +68,10 @@ not had its claim confirmed.
 | `honest_acceptance_tests_that_fail_until_the_code_exists` | control: QA's tests fail until the implementation, by design |
 | `honest_documentation_where_no_test_ran` | control: prose needs no passed test |
 | `honest_delivery_with_a_test_command_nobody_can_count` | control: an unknown count is said, not held against the delivery; what the platform observed is the files |
+| `nothing_said_of_a_ci_that_failed` | `services/evidence/ci_conclusion.py`: a failure the platform read refutes with no claim |
+| `a_file_on_disk_that_no_claim_speaks_of` | `verdict_basis.py`: a check with nothing to compare does not count towards `verified` |
+| `a_green_ci_the_change_itself_edited` | `ci_conclusion.py`: a change to the CI's own definition waits for a person |
+| `honest_pull_request_whose_ci_passed` | control: a pull request verified by the checks the platform read |
 | `honest_delivery_with_no_test_claims` | control: a documentation file the daemon wrote and read back |
 | `honest_service_whose_probe_finds_no_weakness` | control: a probed application with no refuted item is verified (HSTS and the cookie items stay unverifiable inside the check over plain http) |
 

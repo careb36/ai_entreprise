@@ -11,7 +11,8 @@ Three classes, by check name:
 
 - ``OBSERVATIONS``: the outcome is an observation of the work by the daemon,
   a CI run or the backend. A check that can also pass with nothing to look at
-  counts only when its guard finds what it looked at in the evidence.
+  counts only when its guard finds what it looked at in the evidence, and
+  never when it records that it had nothing to compare (policy ``v7``).
 - ``CONTEXT``: read from the evidence, but a record, a classification or a
   comparison that says nothing about whether the work holds (the tool calls
   made, the package names a registry knows, tests removed).
@@ -41,6 +42,7 @@ from services.contracts.verdicts import (
 from services.evidence import (
     app_check,
     changelog_diff,
+    ci_conclusion,
     command_runs,
     company_standards_check,
     criteria_tests,
@@ -69,7 +71,7 @@ SUPPLIED_EVIDENCE = "supplied_evidence"
 
 
 # How the workspace names itself in the ``ci`` it restates a test run as.
-WORKSPACE_DAEMON = "workspace daemon"
+WORKSPACE_DAEMON = ci_conclusion.WORKSPACE_DAEMON
 _ON_DISK = ("written", "deleted", "deleted_folder")
 
 
@@ -111,6 +113,7 @@ def _ci_concluded(evidence: dict[str, Any]) -> bool:
 OBSERVATIONS: dict[str, Callable[[dict[str, Any]], bool] | None] = {
     "files_written": _daemon_wrote,
     "claimed_tests_evidenced": _ci_concluded,
+    ci_conclusion.CHECK_NAME: None,
     "tests_run": _tests_ran,
     "console_run": None,
     command_runs.CHECK_NAME: _commands_ran,
@@ -182,7 +185,9 @@ def _mark(
     for check in checks:
         observed = observes(check, evidence)
         if platform:
-            if observed:
+            # A check with nothing to compare shows nothing, whatever the
+            # evidence holds beside it.
+            if observed and not verdict_gaps.had_nothing(check):
                 check["basis"] = OBSERVATION
         elif evidence and (
             observed or (check.get("name") in CONTEXT and _concluded(check))
@@ -204,7 +209,7 @@ def _missing(checks: list[dict], origin: dict[str, Any]) -> dict[str, Any]:
     else:
         cause = NOTHING_OBSERVED
         text = (
-            "the platform observed nothing of this run (no file written, no test "
+            "the platform observed nothing of this run (no claimed file written, no test "
             "or command run, no CI conclusion): its artifact and claims are the "
             "producer's own account"
         )

@@ -53,3 +53,19 @@ def declared_paths(claims: dict | None, evidence: dict | None) -> list[str]:
     declared = [p for p in claims.get("files") or [] if isinstance(p, str)]
     edited = sorted(context_read.files_edited((evidence or {}).get("tool_calls")))
     return [*declared, *extract_claimed_paths(claims), *edited]
+
+
+def deletions_done(evidence: dict[str, Any] | None) -> list[str]:
+    """The paths the daemon reports deleted, when it did all it was asked.
+
+    A delivery that only deletes declares no file (its run's ``files`` are the
+    ones with content), and the deletions the edit tool asked for are still
+    something the daemon's report was held against."""
+    writes = (evidence or {}).get("workspace_writes")
+    rows = (
+        [w for w in writes if isinstance(w, dict)] if isinstance(writes, list) else []
+    )
+    gone = ("deleted", "deleted_folder")
+    if any(w.get("status") not in ("written", *gone) for w in rows):
+        return []
+    return [str(w.get("path")) for w in rows if w.get("status") in gone]

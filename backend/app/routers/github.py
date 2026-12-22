@@ -1,6 +1,6 @@
 import json
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from auth_policy import current_user_if_required, require_company_role
 from crypto import CredentialCryptoError, decrypt_value, encrypt_value
@@ -12,7 +12,7 @@ from models.github import GitHubRepoBinding
 from pydantic import Field
 from schemas import RequestModel
 from services.evidence.agent_run_service import ArtifactTooLargeError, ingest_agent_run
-from services.producers import github_adapter, github_token
+from services.producers import ci_observation, github_adapter, github_token
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -109,6 +109,17 @@ def _ingest_pr(
     return ingest_agent_run(session, payload)
 
 
+def _finished(event: str, body: dict) -> Any:
+    """The commit whose checks the event says have ended, else ``None``. Only
+    the commit is taken from the body: the checks are read from GitHub."""
+    if event == "status":
+        return body.get("sha") if body.get("state") != "pending" else None
+    suite = body.get("check_suite")
+    if body.get("action") != "completed" or not isinstance(suite, dict):
+        return None
+    return suite.get("head_sha")
+
+
 @router.post("/bindings", status_code=201)
 def create_github_binding(
     payload: GitHubBindingRequest,
@@ -173,7 +184,13 @@ async def github_webhook(request: Request, session: Session = Depends(get_sessio
     if binding is None:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-    if request.headers.get("X-GitHub-Event") != "pull_request":
+    event = request.headers.get("X-GitHub-Event")
+    if event in ("check_suite", "status"):
+        verified = await run_in_threadpool(
+            ci_observation.checks_finished, session, binding, _finished(event, body)
+        )
+        return {"verified_runs": verified} if verified else Response(status_code=204)
+    if event != "pull_request":
         return Response(status_code=204)
     action = body.get("action")
     if action not in {"opened", "synchronize", "reopened", "closed"}:
