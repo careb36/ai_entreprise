@@ -1,4 +1,4 @@
-import type { Http } from './client'
+import { fetchApi, type Http } from './client'
 
 /** One allowed interval in the window's own time zone; an end not after the start runs past midnight. */
 export interface RunWindowInterval {
@@ -70,7 +70,10 @@ export const runWindowEndpoints = (http: Http) => ({
     http.put<RunWindowState>(`/v1/companies/${companyId}/run_window`, { run_window: runWindow }),
 
   previewRunWindow: (companyId: number, runWindow: RunWindow | null) =>
-    http.post<RunWindowStatus>(`/v1/companies/${companyId}/run_window/preview`, { run_window: runWindow }),
+    fetchApi<RunWindowStatus>(`/v1/companies/${companyId}/run_window/preview`, {
+      // Resent if unanswered: it only computes, nothing is saved.
+      method: 'POST', body: JSON.stringify({ run_window: runWindow }), once: false,
+    }),
 
   setSprintUrgent: (sprintId: number, urgent: boolean) =>
     http.put<SprintUrgency>(`/v1/sprints/${sprintId}/urgent`, { urgent }),

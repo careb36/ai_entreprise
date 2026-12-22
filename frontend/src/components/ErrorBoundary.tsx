@@ -1,10 +1,13 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { errorDetail } from '../services/api'
 
 interface Props {
   children: ReactNode
   fallback?: ReactNode
+  /** When it changes (the page's path), an error shown is forgotten: it was another page's. */
+  resetKey?: string
 }
 
 interface State {
@@ -22,7 +25,7 @@ function ErrorFallback({ error, onReset }: { error: Error | null; onReset: () =>
         </span>
         <p className="empty-state-title">{t('errorBoundary.title')}</p>
         <p className="empty-state-desc break-words">
-          {error?.message ?? t('errorBoundary.description')}
+          {error ? errorDetail(error) : t('errorBoundary.description')}
         </p>
         <button type="button" onClick={onReset} className="btn-secondary btn-sm mt-1">
           <RefreshCw size={13} aria-hidden="true" />
@@ -42,6 +45,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[ErrorBoundary]', error, info.componentStack)
+  }
+
+  componentDidUpdate(previous: Props) {
+    if (this.state.hasError && previous.resetKey !== this.props.resetKey) this.reset()
   }
 
   reset = () => this.setState({ hasError: false, error: null })

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
   api,
+  errorDetail,
   setCsrfToken,
   setSessionHooks,
   type AuthProfile,
@@ -90,7 +91,7 @@ export const useAuthStore = create<AuthState>()(
             })
           } catch (error) {
             if (get().sessionEpoch !== epoch) return
-            set({ profileError: error instanceof Error ? error.message : String(error) })
+            set({ profileError: errorDetail(error) })
             throw error
           } finally {
             if (get().sessionEpoch === epoch) set({ loadingMe: false })
