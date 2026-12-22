@@ -150,13 +150,10 @@
     "review": "Revisar",
     "tasksDone": "{{done}} de {{total}} tareas completadas",
     "idle": "inactivo",
-    "inProgress": "En progreso",
-    "blocked": "Bloqueado",
-    "done": "Hecho",
     "launchSprint": "Iniciar sprint",
     "goalPlaceholder": "Describe el objetivo del sprint…",
     "autonomousTitle": "Automejora autónoma",
-    "autonomousDescription": "Deja que la fábrica inspeccione el repositorio, conserve lo que ya funciona y proponga el próximo sprint de mejora Scrumban.",
+    "autonomousDescription": "Deja que La Fabrique inspeccione el repositorio, conserve lo que ya funciona y proponga el próximo sprint de mejora Scrumban.",
     "scanning": "Analizando…",
     "autoImprove": "Mejorar automáticamente",
     "scopeSummary": "{{scope}} · hasta {{count}} tareas",
@@ -167,7 +164,7 @@
     "carryOverTask": "{{title}} · {{sprint}}",
     "carryOverTriageRetry": "ScrumMaster: otro intento. {{why}}",
     "carryOverTriagePerson": "ScrumMaster: que lo decida una persona. {{why}}",
-    "carryOverFull": "El alcance está lleno: desmarcá una tarea o elegí un alcance mayor.",
+    "carryOverFull": "El alcance está lleno: desmarca una tarea o elige un alcance mayor.",
     "planning": "Planificando…",
     "launching": "Iniciando…",
     "generatePlan": "Generar plan",
@@ -176,35 +173,16 @@
     "autonomousPlanDescription": "Este plan se generó a partir del contexto del repositorio con una regla de conservación e iteración: mejorar el siguiente cuello de botella, mantener los recursos que funcionan y avanzar en segmentos Scrumban acotados.",
     "reviewPlan": "Revisa el plan, regénéralo si es necesario y después inicia el sprint.",
     "launchFailed": "No se pudo iniciar el sprint",
-    "demoCompany": "Fábrica de demostración",
-    "sprintTasks": "Tareas del sprint",
+    "demoCompany": "Empresa de demostración",
     "noActiveSprint": "No hay sprint activo",
-    "completed": "Completadas",
-    "percentDone": "{{percent}}% completado",
-    "needsAttention": "Necesita atención",
-    "clear": "Sin bloqueos",
-    "agentsWorking": "Agentes trabajando",
-    "streamConnected": "Transmisión en directo conectada",
-    "disconnected": "Desconectado",
-    "healthScore": "Puntuación de salud",
-    "sprintHealthy": "Sprint saludable",
-    "reviewNeeded": "Revisión necesaria",
     "noData": "No hay datos del sprint disponibles",
-    "noHealthData": "Aún no hay datos",
-    "sprintHealth": "Salud del sprint",
-    "tasks": "tareas",
-    "remaining": "Restante",
-    "chartTooltip": "{{label}}: {{percent}}%",
     "loadingSprint": "Cargando datos del sprint...",
     "launchHint": "Inicia un sprint a continuación para empezar a trabajar con tus agentes",
-    "agentRoster": "Equipo de agentes",
+    "agentRoster": "Equipo",
     "agentCount": "{{count}} agentes",
     "agentCount_one": "{{count}} agente",
     "agentCount_other": "{{count}} agentes",
-    "noAgents": "Aún no se han visto agentes.",
-    "activateAgents": "Inicia un sprint para activar a los agentes.",
-    "system": "Sistema",
-    "agentStream": "Flujo de agentes",
+    "noAgents": "Todavía no trabajó ningún agente en este sprint.",
     "scope": {
       "S": {
         "label": "Pequeño",
@@ -272,17 +250,36 @@
       "waiting": "En espera",
       "idle": "Sin actividad"
     },
-    "sprintNotRunning": "El sprint no está en marcha",
     "health": {
-      "noTasks": "Aún no hay tareas",
-      "blocked": "Requiere atención: {{count}} de {{total}} tareas bloqueadas",
-      "nothingDone": "Aún no hay tareas terminadas",
-      "onTrack": "En curso: ninguna tarea bloqueada",
-      "score": "Puntuación {{score}}/100",
-      "inputs": "Según el tablero: {{blocked}} de {{total}} tareas bloqueadas, {{done}} terminadas. Las tareas bloqueadas bajan la puntuación hasta 40 puntos, y un sprint sin nada terminado, 10.",
-      "blockedShort": "{{count}} de {{total}} bloqueadas",
-      "onTrackShort": "Ninguna tarea bloqueada"
-    }
+      "noTasks": "aún no hay tareas",
+      "blocked": "las tareas bloqueadas requieren atención",
+      "nothingDone": "aún no hay tareas terminadas",
+      "onTrack": "ninguna tarea bloqueada",
+      "score": "Salud {{score}}/100",
+      "rule": "Se calcula con el tablero: las tareas bloqueadas bajan la puntuación hasta 40 puntos, y un sprint sin nada terminado, 10."
+    },
+    "progress": "Progreso",
+    "count": {
+      "in_review_one": "{{count}} en revisión",
+      "in_review_other": "{{count}} en revisión",
+      "in_progress_one": "{{count}} en progreso",
+      "in_progress_other": "{{count}} en progreso",
+      "blocked_one": "{{count}} bloqueada",
+      "blocked_other": "{{count}} bloqueadas",
+      "todo_one": "{{count}} por hacer",
+      "todo_other": "{{count}} por hacer",
+      "discarded_one": "{{count}} descartada",
+      "discarded_other": "{{count}} descartadas"
+    },
+    "taskStatus": {
+      "todo": "por hacer",
+      "in_progress": "en progreso",
+      "in_review": "en revisión",
+      "done": "terminada",
+      "blocked": "bloqueada",
+      "discarded": "descartada"
+    },
+    "agentsSeen": "Agentes vistos en este sprint"
   },
   "companyNew": {
     "title": "Nueva empresa",
@@ -1675,13 +1672,14 @@
     "integration": "Integración del sprint",
     "integrationBranch": "Rama de integración",
     "integrationError": "No se pudo cargar el plan de integración.",
-    "integrationHint": "Mergeá estas ramas en orden, corré la suite completa sobre el resultado y publicá un único PR.",
+    "integrationHint": "Fusiona estas ramas en orden, ejecuta la batería completa de pruebas sobre el resultado y publica un único PR.",
     "unmetDeps": "Dependencias sin resolver",
     "messageCount_one": "{{count}} mensaje",
-    "messageCount_other": "{{count}} mensajes"
+    "messageCount_other": "{{count}} mensajes",
+    "starts": "Inicio: {{date}}"
   },
   "sprints": {
-    "subtitle": "Todos los sprints de esta empresa, primero los activos.",
+    "subtitle": "Todos los sprints de esta empresa, primero los activos y los bloqueados.",
     "selectCompany": "Selecciona una empresa para ver sus sprints.",
     "loadError": "No se pudieron cargar los sprints.",
     "emptyTitle": "Todavía no hay sprints",
@@ -2472,8 +2470,8 @@
       "3": "Además abre el sprint siguiente y adopta procedimientos por su cuenta cuando un sprint cierra."
     },
     "startNow": "Iniciar el Sprint 0 en cuanto se cree la empresa",
-    "startNowHint": "Dejalo sin marcar para revisar el plan primero e iniciarlo desde la página del sprint.",
-    "startNowHumanLed": "En el nivel 1 siempre lo iniciás vos.",
+    "startNowHint": "Déjalo sin marcar para revisar el plan primero e iniciarlo desde la página del sprint.",
+    "startNowHumanLed": "En el nivel 1 siempre lo inicias tú.",
     "git": "Rama de Git por tarea",
     "gitError": "La configuración de Git no está disponible",
     "loading": "Cargando…",
@@ -2487,11 +2485,11 @@
       },
       "no_credit": {
         "title": "Pausado: un proveedor de modelos no tiene crédito",
-        "action": "Recargá la cuenta del proveedor y reanudá el sprint."
+        "action": "Recarga la cuenta del proveedor y reanuda el sprint."
       },
       "nothing_done": {
         "title": "Pausado: ninguna tarea está terminada y las demás esperan a una persona",
-        "action": "Desbloqueá, terminá o descartá las tareas bloqueadas y reanudá el sprint."
+        "action": "Desbloquea, termina o descarta las tareas bloqueadas y reanuda el sprint."
       },
       "budget": {
         "title": "Pausado: el presupuesto del sprint",
@@ -2503,11 +2501,11 @@
       },
       "daemon": {
         "title": "Pausado: el daemon del workspace no responde",
-        "action": "Iniciá el daemon en la computadora que tiene los proyectos y reanudá el sprint."
+        "action": "Inicia el daemon en la computadora que tiene los proyectos y reanuda el sprint."
       },
       "tests_not_found": {
         "title": "Pausado: el comando de tests no encontró tests",
-        "action": "Corregí el comando de tests de la empresa (perfil de stack) o dónde están los tests, devolvé a trabajo las tareas retenidas y reanudá el sprint."
+        "action": "Corrige el comando de tests de la empresa (perfil de stack) o dónde están los tests, devuelve a trabajo las tareas retenidas y reanuda el sprint."
       },
       "project_folder": {
         "title": "Pausado: la empresa no tiene carpeta de proyecto",
@@ -2515,10 +2513,11 @@
       },
       "other": {
         "title": "Este sprint está pausado",
-        "action": "Leé el motivo registrado abajo y reanudá el sprint."
+        "action": "Lee el motivo registrado abajo y reanuda el sprint."
       }
     },
-    "startNowNoFolder": "El Sprint 0 espera: la empresa todavía no tiene carpeta de proyecto."
+    "startNowNoFolder": "El Sprint 0 espera: la empresa todavía no tiene carpeta de proyecto.",
+    "autonomyScope": "Vale para toda la empresa, no solo para este sprint."
   },
   "execution": {
     "title": "Ejecución",
@@ -2957,9 +2956,10 @@
     "deleted": "Sprint eliminado",
     "archived": "Sprint archivado: tenía trabajo registrado, que se conserva",
     "unarchived": "Sprint desarchivado",
-    "stopFirst": "Detené el sprint primero",
+    "stopFirst": "Detén el sprint primero",
     "archivedBy": "Archivado por {{who}}",
-    "showArchived": "Mostrar sprints archivados"
+    "showArchived": "Mostrar sprints archivados",
+    "actions": "Acciones de {{name}}"
   },
   "gateRefutations": {
     "title": "Entregas que refutó la compuerta",
@@ -3214,10 +3214,10 @@
   },
   "sprintTeam": {
     "title": "Equipo del sprint",
-    "hint": "Los roles a los que van las tareas de este sprint. El PO los sugirió para este pedido; marcá o desmarcá y volvé a planificar si el rol de una tarea ya no está en el equipo.",
+    "hint": "Los roles a los que van las tareas de este sprint. El PO los sugirió para este pedido; marca o desmarca y vuelve a planificar si el rol de una tarea ya no está en el equipo.",
     "suggested": "sugerido por el PO",
     "reason": "PO: {{why}}",
-    "replan": "Hay una tarea asignada a un rol fuera del equipo: volvé a planificar con este equipo antes de lanzar.",
+    "replan": "Hay una tarea asignada a un rol fuera del equipo: vuelve a planificar con este equipo antes de lanzar.",
     "carriedOffTeam": "Una tarea bloqueada que marcaste está asignada a un rol fuera del equipo: desmárcala o añade su rol al equipo antes de lanzar.",
     "sprintLabel": "Equipo:",
     "everyRole": "todos los roles que contrató la empresa",
@@ -4305,7 +4305,11 @@
       "claimed": "Declarado",
       "open": "Abierto",
       "uncovered": "Sin cubrir"
-    }
+    },
+    "overTime": "Evolución en el tiempo",
+    "noneClaimed": "Todavía no hay tareas declaradas entregadas.",
+    "allVerified_one": "La única tarea declarada entregada está verificada.",
+    "allVerified_other": "Las {{count}} tareas declaradas entregadas están verificadas."
   },
   "sprintRelations": {
     "title": "Relaciones entre tareas",
@@ -6598,5 +6602,18 @@
     "history_other": "{{count}} aceptaciones anteriores",
     "withdrawnBy": "Lo retiró {{name}} el {{date}}.",
     "endedOn": "Terminó el {{date}}."
+  },
+  "sprintNeeds": {
+    "title": "Necesita a una persona",
+    "nothing": "Nada de este sprint espera a una persona.",
+    "count_one": "{{count}} asunto espera a una persona",
+    "count_other": "{{count}} asuntos esperan a una persona"
+  },
+  "sprintCost": {
+    "title": "Costo, tokens y retrabajo",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "loading": "Cargando el costo…",
+    "loadError": "No se pudo cargar el costo: {{message}}"
   }
 }

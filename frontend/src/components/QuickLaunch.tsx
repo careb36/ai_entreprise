@@ -1,7 +1,7 @@
 /**
  * Quick Launch — the sprint planner: a goal (or an approved specification),
  * a scope, the plan the PO proposes, blocked tasks to bring back, and the
- * launch. Shared by the sprint overview and the Sprints page.
+ * launch. On the Sprints page, where a sprint can start.
  */
 
 import { useEffect, useRef, useState } from 'react'

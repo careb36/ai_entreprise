@@ -208,6 +208,19 @@ describe('workspace sprint validation', () => {
     expect(tokens.some(token => token.startsWith('max-w-'))).toBe(false)
   })
 
+  it('says the status, size, start and goal once, in the header, with the goal on the Overview only', async () => {
+    vi.spyOn(api, 'getSprintBoard').mockResolvedValue({
+      ...board, sprint: { ...board.sprint, status: 'completed', scope_size: 'S', start_date: '2026-01-05', goal: 'Close audit gaps' },
+    })
+    setup('8', '')
+    await screen.findByText('Overview for sprint 8')
+    const header = screen.getByRole('heading', { level: 1, name: 'Hardening' }).closest('header')!
+    for (const fact of ['Completed', 'Small', 'Start: Jan 5, 2026', 'Close audit gaps']) expect(header).toHaveTextContent(fact)
+    fireEvent.click(screen.getByRole('tab', { name: 'Board' }))
+    await screen.findByText('Board for sprint 8')
+    expect(screen.queryByText('Close audit gaps')).not.toBeInTheDocument()
+  })
+
   it.each(['bogus', 'overview', 'tasks'])('falls back to Overview for the unknown tab %s', async tab => {
     vi.spyOn(api, 'getSprintBoard').mockResolvedValue(board)
     setup('8', tab)

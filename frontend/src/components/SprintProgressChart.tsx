@@ -18,7 +18,7 @@ const CLAIMED = { stroke: 'stroke-chart-1', fill: 'fill-chart-1' }
 const VERIFIED = { stroke: 'stroke-chart-2', fill: 'fill-chart-2' }
 const WIDTH = 600
 const HEIGHT = 200
-const PAD = { top: 12, right: 72, bottom: 28, left: 32 }
+const PAD = { top: 20, right: 72, bottom: 28, left: 32 }
 
 interface Props {
   series: ProgressSeries

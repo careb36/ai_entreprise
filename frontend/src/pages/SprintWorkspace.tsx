@@ -28,9 +28,12 @@ import { BaseBehindNotice } from '../components/BaseSyncAction'
 import RunWindowBadge from '../components/RunWindowBadge'
 import { SprintTeamChips } from '../components/SprintTeam'
 import { SprintRelations } from '../components/SprintRelations'
+import { SprintCostPanel } from '../components/SprintCostPanel'
 import { SprintIntegration } from '../components/SprintIntegration'
+import { INTEGRATION_ANCHOR } from '../components/SprintNeedsPerson'
 import { SprintWorkflowPanel } from '../components/ReleaseRuns'
 import { SprintProgress } from '../components/SprintProgress'
+import { formatCalendarDate } from '../lib/calendarDate'
 import { parseRouteId } from '../lib/routeId'
 import { PageHeader, SprintStatusBadge } from '../components/ui'
 
@@ -131,7 +134,7 @@ function BoardPanel({ sprintId, companyId }: { sprintId: number; companyId: numb
 
 export const SprintWorkspace: React.FC = () => {
   const { id, tab: rawTab } = useParams<{ id: string; tab?: string }>()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const companyId = useAppStore(state => state.companyId)
   const setActiveSprint = useAppStore(state => state.setActiveSprint)
   const sprintId = parseRouteId(id)
@@ -195,8 +198,18 @@ export const SprintWorkspace: React.FC = () => {
       <PageHeader
         breadcrumbs={[{ label: sprintsLabel, to: '/sprints' }, { label: sprintName }]}
         title={<span className="block truncate">{sprintName}</span>}
-        meta={board?.sprint.status ? <SprintStatusBadge status={board.sprint.status} integrationState={board.sprint.integration_state} /> : undefined}
-        actions={board && <AutonomyControl companyId={board.sprint.company_id} canManage={canManage} />}
+        meta={board?.sprint.status ? (
+          <>
+            <SprintStatusBadge status={board.sprint.status} integrationState={board.sprint.integration_state} />
+            {board.sprint.scope_size && <span className="chip">{t(`dashboard.scope.${board.sprint.scope_size}.label`, { defaultValue: board.sprint.scope_size })}</span>}
+            {board.sprint.start_date && (
+              <time dateTime={board.sprint.start_date} className="text-meta">
+                {t('sprint.starts', { date: formatCalendarDate(board.sprint.start_date, i18n.language) })}
+              </time>
+            )}
+          </>
+        ) : undefined}
+        subtitle={tab === 'overview' ? board?.sprint.goal || undefined : undefined}
       />
       {board && board.sprint.company_id !== companyId && (
         <div role="alert" className="alert-error items-center p-3">
@@ -215,7 +228,6 @@ export const SprintWorkspace: React.FC = () => {
           )}
         </div>
       )}
-      {board && <SprintTeamChips team={board.sprint.team} source={board.sprint.team_source} />}
       {board && <SprintStatusBanner sprint={board.sprint} />}
       {board?.sprint.status === 'planned' && <BaseBehindNotice companyId={board.sprint.company_id} canManage={canManage} />}
       {board && <RunWindowBadge sprint={board.sprint} />}
@@ -247,13 +259,28 @@ export const SprintWorkspace: React.FC = () => {
           <div className="space-y-4">
             {/* The panels below are h3: this names their level under the sprint's h1 (WCAG 2.2 SC 1.3.1). */}
             <h2 className="sr-only">{t(TAB_LABELS.overview.key, { defaultValue: TAB_LABELS.overview.defaultValue })}</h2>
-            <SprintOverview sprintId={sprintId} />
+            <SprintOverview sprintId={sprintId} 
+              team={(
+                <div className="border-b border-border p-3">
+                  <SprintTeamChips team={board.sprint.team} source={board.sprint.team_source} />
+                </div>
+              )}
+              autonomy={(
+                <div className="border-t border-border p-3 empty:hidden">
+                  <AutonomyControl companyId={board.sprint.company_id} canManage={canManage} />
+                </div>
+              )}>
+              <SprintProgress sprintId={sprintId} live={board.sprint.status === 'active'}
+                specificationId={board.sprint.specification_id} />
+              <div id={INTEGRATION_ANCHOR} className="scroll-mt-4">
+                <SprintIntegration sprintId={sprintId} companyId={board.sprint.company_id}
+                  canReview={canManage && board.sprint.company_id === companyId}
+                  canConfigure={role === 'Owner' && board.sprint.company_id === companyId} />
+              </div>
+            </SprintOverview>
+            {/* The detail, each closed until wanted. */}
+            <SprintCostPanel sprintId={sprintId} companyId={board.sprint.company_id} />
             <SprintEventLog sprintId={sprintId} />
-            <SprintProgress sprintId={sprintId} live={board.sprint.status === 'active'}
-              specificationId={board.sprint.specification_id} />
-            <SprintIntegration sprintId={sprintId} companyId={board.sprint.company_id}
-              canReview={canManage && board.sprint.company_id === companyId}
-              canConfigure={role === 'Owner' && board.sprint.company_id === companyId} />
             <SprintWorkflowPanel sprintId={sprintId} />
             <SprintRelations sprintId={sprintId} />
           </div>

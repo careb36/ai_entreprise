@@ -1,8 +1,9 @@
 /**
  * REQ-3 (issue #780): the dashboard grows with the screen.
  *
- * - REQ-3.1: the KPI strip's 2xl column count equals its number of KPIs, and the
- *   main grid goes from lg:grid-cols-3 to 2xl:grid-cols-4.
+ * - REQ-3.1: the main grid goes from lg:grid-cols-3 to 2xl:grid-cols-4, every
+ *   column filled. The KPI strip it also named is gone: its figures repeated
+ *   the progress panel's (issue #984).
  * - REQ-3.2: the dashboard's root uses page-container and adds no max-w-* of
  *   its own, leaving the width to the shared rule in styles/index.css.
  *
@@ -16,7 +17,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSprintBoard, useAnalyticsSummary, useQuotas, useInbox, useSprints } from '../hooks/useQueries'
 import { useAppStore } from '../store/useAppStore'
 import { useAgentStore } from '../store/agentStore'
-import Dashboard, { KPI_COUNT } from './Dashboard'
+import Dashboard from './Dashboard'
 
 vi.mock('../hooks/useQueries', () => ({
   useAnalyticsSummary: vi.fn(),
@@ -35,11 +36,6 @@ vi.mock('../services/specifications', () => ({ useSpecifications: vi.fn(() => ({
 /** True when one of the element's class tokens is exactly `name` (breaks on whitespace). */
 function hasClass(element: HTMLElement, name: string): boolean {
   return element.className.split(/\s+/).includes(name)
-}
-
-/** The 2xl:grid-cols-* token of an element, or null when it has none. */
-function twoXlGridCols(element: HTMLElement): string | null {
-  return element.className.split(/\s+/).find(token => token.startsWith('2xl:grid-cols-')) ?? null
 }
 
 function renderDashboard() {
@@ -62,13 +58,9 @@ describe('Dashboard wide screens (REQ-3)', () => {
     vi.mocked(useSprints).mockReturnValue({ data: [] } as never)
   })
 
-  it('REQ-3.1 the KPI strip puts every KPI in one row from 2xl', () => {
-    // The 2xl column count equals the number of KPIs the strip renders.
+  it('has no KPI strip repeating the progress panel (issue #984)', () => {
     renderDashboard()
-    const strip = screen.getByTestId('kpi-strip')
-    expect(twoXlGridCols(strip)).toBe(`2xl:grid-cols-${KPI_COUNT}`)
-    // The KPI count is the real number of cards, not a copy that can drift.
-    expect(strip.children).toHaveLength(KPI_COUNT)
+    expect(screen.queryByTestId('kpi-strip')).not.toBeInTheDocument()
   })
 
   it('REQ-3.1 the main grid goes from three columns at lg to four at 2xl', () => {
@@ -79,15 +71,12 @@ describe('Dashboard wide screens (REQ-3)', () => {
   })
 
   it('REQ-3.1 the four 2xl columns are all filled', () => {
-    // The sprint card spans two columns; the side column spans the other two
-    // and puts the roster and the system panel side by side, so no column of
-    // the 2xl grid stays empty.
+    // The side column keeps one and the main column takes the other three, so
+    // no column of the 2xl grid stays empty.
     renderDashboard()
     const grid = screen.getByTestId('main-grid')
     const side = screen.getByTestId('side-column')
     expect(side.parentElement).toBe(grid)
-    expect(hasClass(side, '2xl:col-span-2')).toBe(true)
-    expect(hasClass(side, '2xl:grid-cols-2')).toBe(true)
     const spans = Array.from(grid.children).map(child => {
       const token = (child as HTMLElement).className.split(/\s+/).find(t => t.startsWith('2xl:col-span-'))
         ?? (child as HTMLElement).className.split(/\s+/).find(t => t.startsWith('lg:col-span-'))

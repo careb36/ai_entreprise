@@ -5,7 +5,7 @@
  *   one says why (a person, or a provider without credit) and offers Resume.
  * - `SprintControls` (Board tab): dispatch pending tasks, pause, stop for good,
  *   and a Git branch per task.
- * - `AutonomyControl` (the sprint page's header): the company's autonomy level.
+ * - `AutonomyControl` (the Overview's team panel): the company's autonomy level.
  * - `StartChoice` (New company wizard): start Sprint 0 now or leave it planned.
  */
 import React from 'react'
@@ -98,8 +98,8 @@ export function AutonomyControl({ companyId, canManage }: { companyId: number; c
   const level = autonomy.data?.autonomy_level
   if (level === undefined) return null
   return (
-    <Field inline label={t('workControl.autonomy', { defaultValue: 'Autonomy' })}>
-      <Select size="sm" value={level} disabled={!canManage || setAutonomy.isPending} className="w-auto"
+    <Field label={t('workControl.autonomy', { defaultValue: 'Autonomy' })} hint={t('workControl.autonomyScope')}>
+      <Select size="sm" value={level} disabled={!canManage || setAutonomy.isPending}
         title={t(`workControl.autonomyHint.${level}`, { defaultValue: '' })}
         onChange={event => setAutonomy.mutate(Number(event.target.value), {
           onSuccess: () => toast.success(t('workControl.autonomySaved', { defaultValue: 'Autonomy level saved' })),
@@ -128,7 +128,7 @@ function GitWorkflowControl({ companyId, canManage }: { companyId: number; canMa
 
 /**
  * Board-tab controls: dispatch pending tasks, pause, stop, Git branches. The
- * autonomy level is set once, in the sprint page's header (AutonomyControl).
+ * autonomy level is set once, in the Overview's team panel (AutonomyControl).
  */
 export function SprintControls({ sprint }: { sprint: SprintState }) {
   const { t } = useTranslation()

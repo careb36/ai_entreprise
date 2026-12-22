@@ -150,9 +150,6 @@
     "review": "Review",
     "tasksDone": "{{done}} of {{total}} tasks done",
     "idle": "idle",
-    "inProgress": "In Progress",
-    "blocked": "Blocked",
-    "done": "Done",
     "launchSprint": "Launch Sprint",
     "goalPlaceholder": "Describe the sprint goal…",
     "autonomousTitle": "Autonomous self-improvement",
@@ -177,34 +174,15 @@
     "reviewPlan": "Review the plan, regenerate if needed, then launch the sprint.",
     "launchFailed": "Launch failed",
     "demoCompany": "Fabrique Demo",
-    "sprintTasks": "Sprint Tasks",
     "noActiveSprint": "No active sprint",
-    "completed": "Completed",
-    "percentDone": "{{percent}}% done",
-    "needsAttention": "Needs attention",
-    "clear": "Clear",
-    "agentsWorking": "Agents Working",
-    "streamConnected": "Live stream connected",
-    "disconnected": "Disconnected",
-    "healthScore": "Health Score",
-    "sprintHealthy": "Sprint healthy",
-    "reviewNeeded": "Review needed",
     "noData": "No sprint data available",
-    "noHealthData": "No data yet",
-    "sprintHealth": "Sprint Health",
-    "tasks": "tasks",
-    "remaining": "Remaining",
-    "chartTooltip": "{{label}}: {{percent}}%",
     "loadingSprint": "Loading sprint data...",
     "launchHint": "Launch a sprint below to start working with your agents",
-    "agentRoster": "Agent Roster",
+    "agentRoster": "Team",
     "agentCount": "{{count}} agents",
     "agentCount_one": "{{count}} agent",
     "agentCount_other": "{{count}} agents",
-    "noAgents": "No agents seen yet.",
-    "activateAgents": "Launch a sprint to activate agents.",
-    "system": "System",
-    "agentStream": "Agent Stream",
+    "noAgents": "No agent has worked on this sprint yet.",
     "scope": {
       "S": {
         "label": "Small",
@@ -272,17 +250,36 @@
       "waiting": "Waiting",
       "idle": "Idle"
     },
-    "sprintNotRunning": "The sprint is not running",
     "health": {
-      "noTasks": "No tasks yet",
-      "blocked": "Needs attention: {{count}} of {{total}} tasks blocked",
-      "nothingDone": "No task done yet",
-      "onTrack": "On track: no task blocked",
-      "score": "Score {{score}}/100",
-      "inputs": "From the board: {{blocked}} of {{total}} tasks blocked, {{done}} done. Blocked tasks lower the score by up to 40, a sprint with nothing done by 10.",
-      "blockedShort": "{{count}} of {{total}} blocked",
-      "onTrackShort": "No task blocked"
-    }
+      "noTasks": "no tasks yet",
+      "blocked": "blocked tasks need attention",
+      "nothingDone": "no task done yet",
+      "onTrack": "no task blocked",
+      "score": "Health {{score}}/100",
+      "rule": "Computed from the board: blocked tasks lower the score by up to 40 points, a sprint with nothing done by 10."
+    },
+    "progress": "Progress",
+    "count": {
+      "in_review_one": "{{count}} in review",
+      "in_review_other": "{{count}} in review",
+      "in_progress_one": "{{count}} in progress",
+      "in_progress_other": "{{count}} in progress",
+      "blocked_one": "{{count}} blocked",
+      "blocked_other": "{{count}} blocked",
+      "todo_one": "{{count}} to do",
+      "todo_other": "{{count}} to do",
+      "discarded_one": "{{count}} discarded",
+      "discarded_other": "{{count}} discarded"
+    },
+    "taskStatus": {
+      "todo": "to do",
+      "in_progress": "in progress",
+      "in_review": "in review",
+      "done": "done",
+      "blocked": "blocked",
+      "discarded": "discarded"
+    },
+    "agentsSeen": "Agents seen in this sprint"
   },
   "companyNew": {
     "title": "New company",
@@ -1678,10 +1675,11 @@
     "integrationHint": "Merge these branches in order, run the full suite on the result, then publish one PR.",
     "unmetDeps": "Unmet dependencies",
     "messageCount_one": "{{count}} message",
-    "messageCount_other": "{{count}} messages"
+    "messageCount_other": "{{count}} messages",
+    "starts": "Start: {{date}}"
   },
   "sprints": {
-    "subtitle": "Every sprint of this company, active ones first.",
+    "subtitle": "Every sprint of this company, active and blocked ones first.",
     "selectCompany": "Select a company to see its sprints.",
     "loadError": "Failed to load sprints.",
     "emptyTitle": "No sprints yet",
@@ -2518,7 +2516,8 @@
         "action": "Read the recorded reason below, then resume the sprint."
       }
     },
-    "startNowNoFolder": "Sprint 0 waits: the company has no project folder yet."
+    "startNowNoFolder": "Sprint 0 waits: the company has no project folder yet.",
+    "autonomyScope": "Applies to the whole company, not only to this sprint."
   },
   "execution": {
     "title": "Execution",
@@ -2959,7 +2958,8 @@
     "unarchived": "Sprint unarchived",
     "stopFirst": "Stop the sprint first",
     "archivedBy": "Archived by {{who}}",
-    "showArchived": "Show archived sprints"
+    "showArchived": "Show archived sprints",
+    "actions": "Actions for {{name}}"
   },
   "gateRefutations": {
     "title": "Deliveries the gate refuted",
@@ -4305,7 +4305,11 @@
       "claimed": "Claimed",
       "open": "Open",
       "uncovered": "Uncovered"
-    }
+    },
+    "overTime": "Over time",
+    "noneClaimed": "No task has been claimed delivered yet.",
+    "allVerified_one": "The one task claimed delivered is verified.",
+    "allVerified_other": "All {{count}} tasks claimed delivered are verified."
   },
   "sprintRelations": {
     "title": "Task relations",
@@ -6598,5 +6602,18 @@
     "history_other": "{{count}} earlier acceptances",
     "withdrawnBy": "Withdrawn by {{name}} on {{date}}.",
     "endedOn": "Ended on {{date}}."
+  },
+  "sprintNeeds": {
+    "title": "Needs a person",
+    "nothing": "Nothing in this sprint waits for a person.",
+    "count_one": "{{count}} thing waits for a person",
+    "count_other": "{{count}} things wait for a person"
+  },
+  "sprintCost": {
+    "title": "Cost, tokens and rework",
+    "show": "Show",
+    "hide": "Hide",
+    "loading": "Loading the cost…",
+    "loadError": "Could not load the cost: {{message}}"
   }
 }
