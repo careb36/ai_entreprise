@@ -78,7 +78,7 @@ describe('CompanyMembers', () => {
     expect(post).toBeDefined()
     expect(new URL(post![0]).pathname).toBe('/v1/company/invite')
     expect(JSON.parse(post![1]!.body as string)).toEqual({ company_id: 4, email: 'ana@acme.test', human_role: 'Manager' })
-    const link = screen.getByRole('textbox', { name: /Link you can send them/ }) as HTMLInputElement
+    const link = screen.getByRole('textbox', { name: /Their link/ }) as HTMLInputElement
     expect(link.value).toContain(`/invitations?token=${TOKEN}`)
     expect(screen.getByRole('textbox', { name: 'Email address' })).toHaveValue('')
   })

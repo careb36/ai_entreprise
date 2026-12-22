@@ -8,8 +8,9 @@ Now an invitation is a record: the company, the normalised address, the role,
 who invited, an expiry (``INVITATION_TTL_HOURS``) and a single-use token kept
 only as its sha256. The answer to the inviter is the same whether or not the
 address has an account. The invitee sees their pending invitations once
-signed in (or follows the token's link while signed in as that address) and
-accepts or declines; only an acceptance creates the membership.
+signed in and accepts with the token's link, signed in as that address (or
+without it when an identity provider verified the address, issue #952), or
+declines; only an acceptance creates the membership.
 
 - An inviter invites up to their own effective role: a Manager invites
   Viewers and Managers, only an Owner invites an Owner (``can_invite``).

@@ -60,6 +60,15 @@ describe('Invitations', () => {
     await vi.waitFor(() => expect(useAuthStore.getState().memberships).toEqual(PROFILE.memberships))
   })
 
+  it('asks for the link instead of accepting when the address is not verified', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, { invitations: [{ ...PENDING, needs_link: true }] })))
+    renderAt('/invitations')
+
+    expect(await screen.findByText('Open the link owner@acme.test sent you to accept it.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument()
+  })
+
   it('accepts the token of a link once and says when it matches nothing', async () => {
     const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
       const path = new URL(url).pathname
