@@ -6,13 +6,19 @@ import { useAgentRuns } from '../hooks/useQueries'
 import { useAppStore } from '../store/useAppStore'
 import { Verdict, VERDICT_PRESENTATION } from '../components/Verdict'
 import { DateInput, EmptyState, PageHeader, Panel, SegmentedFilter, Toolbar, type SegmentedOption } from '../components/ui'
+import { TASK_WORKER_PRODUCER, taskOfRun } from '../lib/taskEvidence'
 import type { AgentRunListItem, AgentRunStatus } from '../services/api'
 
 const STATUSES = Object.keys(VERDICT_PRESENTATION) as AgentRunStatus[]
 
-/** One run: the Verifier's verdict first (what was observed), then what the producer submitted. */
+/**
+ * One run: the Verifier's verdict first (what was observed), then the task it
+ * delivered by its title, the reference as small code. A run with no recorded
+ * task title (a pull request) keeps its reference as its name.
+ */
 function RunRow({ run }: { run: AgentRunListItem }) {
   const { t, i18n } = useTranslation()
+  const title = taskOfRun(run)?.title
   return (
     <li>
       <Link to={`/evidence/${run.id}`} className="data-row-link group flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
@@ -20,11 +26,17 @@ function RunRow({ run }: { run: AgentRunListItem }) {
           <Verdict status={run.status} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-mono text-sm text-fg">{run.external_ref}</p>
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-fg">
+            {title && <span className="min-w-0 break-words font-medium">{title}</span>}
+            <code className={`break-all font-mono ${title ? 'text-xs text-fg-muted' : ''}`}>{run.external_ref}</code>
+            {run.version > 1 && <span className="text-xs text-fg-muted">{t('evidence.version', { version: run.version })}</span>}
+          </p>
           <p className="text-meta mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="chip">{run.producer}</span>
+            {run.producer !== TASK_WORKER_PRODUCER && <span className="chip">{run.producer}</span>}
             {run.agent_role && <span>{run.agent_role}</span>}
-            <span className="tabular-nums">{t('evidence.ingestedAt')}: {new Date(run.ingested_at).toLocaleString(i18n.language)}</span>
+            <time dateTime={run.ingested_at} className="tabular-nums">
+              <span className="sr-only">{t('evidence.ingestedAt')}: </span>{new Date(run.ingested_at).toLocaleString(i18n.language)}
+            </time>
           </p>
           {run.latest_approval && (
             <p className="mt-1 text-xs text-fg-muted">
@@ -115,16 +127,18 @@ function EvidenceRuns({ companyId }: { companyId: number }) {
           <span className="sr-only">{t('evidence.producer')}</span>
           <select className="select control-sm w-auto pr-7" value={producer} onChange={event => setProducer(event.target.value)}>
             <option value="">{t('evidence.allProducers')}</option>
-            {producers.map(value => <option key={value} value={value}>{value}</option>)}
+            {producers.map(value => (
+              <option key={value} value={value}>{value === TASK_WORKER_PRODUCER ? t('evidence.inHouse') : value}</option>
+            ))}
           </select>
         </label>
         <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           {t('evidence.ingestedAfter')}
-          <DateInput size="sm" className="w-36" value={from} onChange={setFrom} />
+          <DateInput size="sm" className="w-32" value={from} onChange={setFrom} />
         </label>
         <label className="flex items-center gap-1.5 text-xs text-fg-muted">
           {t('evidence.ingestedBefore')}
-          <DateInput size="sm" className="w-36" value={until} onChange={setUntil} />
+          <DateInput size="sm" className="w-32" value={until} onChange={setUntil} />
         </label>
       </Toolbar>
 

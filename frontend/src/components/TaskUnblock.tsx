@@ -71,18 +71,27 @@ export function UnblockPanel({ unblock }: { unblock: Unblock }) {
   useEffect(() => { if (asking) reasonRef.current?.focus() }, [asking])
   if (!unblock.blocked) return null
   const why = task.observed?.hold?.reason
+  const kind = task.observed?.hold?.kind
+  const personDecides = unblock.available && !unblock.riskHold && kind === 'person'
   const Icon = unblock.frozen ? Snowflake : unblock.riskHold ? ShieldAlert : Ban
   const heading = unblock.frozen ? t('taskUnblock.frozen')
     : unblock.riskHold ? t('taskUnblock.riskHold')
+    : kind && t(`taskUnblock.kinds.${kind}`, { defaultValue: '' }) ? t(`taskUnblock.kinds.${kind}`)
     : task.observed?.waits_for_person ? t('taskUnblock.waitsForPerson') : t('taskUnblock.blocked')
 
   return (
-    <section aria-label={t('taskUnblock.label')} className="rounded-lg border border-danger/30 bg-danger-subtlepx-4 py-3">
+    <section aria-label={t('taskUnblock.label')} className="rounded-lg border border-danger/30 bg-danger-subtle px-4 py-3">
       <p className="flex items-center gap-1.5 text-sm font-semibold text-fg">
         <Icon size={16} aria-hidden="true" className={unblock.riskHold || unblock.frozen ? 'text-warning' : 'text-danger'} />
         {heading}
       </p>
-      {why && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-fg-muted">{why}</p>}
+      {personDecides && <p className="mt-1 text-sm text-fg">{t('taskUnblock.nextStep')}</p>}
+      {/* The record's own text, in the language it was written: no code names it to translate. */}
+      {why && (
+        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-fg-muted">
+          <span className="font-medium">{t('taskUnblock.recordedReason')}</span> <span>{why}</span>
+        </p>
+      )}
       {sendBack.isError && (
         <p role="alert" className="mt-2 text-sm text-danger">
           {t('inbox.sendBackError', { message: errorDetail(sendBack.error), defaultValue: 'Could not send it back: {{message}}' })}

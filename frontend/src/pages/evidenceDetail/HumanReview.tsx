@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { MessageSquareQuote } from 'lucide-react'
 import type { AgentRun } from '../../services/api'
 import { useApproveAgentRun } from '../../hooks/useQueries'
+import { isInHouseRun } from '../../lib/taskEvidence'
 import { useAuthStore } from '../../store/useAuthStore'
-import { Button, Field, Input, Panel, Select, Textarea } from '../../components/ui'
+import { Button, Disclosure, Field, Input, Panel, Select, Textarea } from '../../components/ui'
 
 const REJECTION_CATEGORIES = ['scope', 'quality', 'security', 'other'] as const
 type Decision = '' | 'approved' | 'rejected'
@@ -59,6 +60,8 @@ export type ReviewDraft = ReturnType<typeof useReviewDraft>
  * "Approved" would be one click from a rubber stamp. The approver's name
  * starts as the signed-in person's (issue #793, phase 6) and stays editable:
  * the backend records it as typed, a claim (services/management/sod_report.py).
+ * On the company's own runs the review loop decides, so the form is closed
+ * until wanted there (open when the Reviewer agent looked or a draft is held).
  */
 export function HumanReview({ companyId, run, draft }: { companyId: number; run: AgentRun; draft: ReviewDraft }) {
   const { t } = useTranslation()
@@ -91,9 +94,8 @@ export function HumanReview({ companyId, run, draft }: { companyId: number; run:
     })
   }
 
-  return (
-    <Panel title={t('evidence.humanReview')}>
-      <div className="space-y-4 p-3">
+  const form = (
+      <div className="space-y-4">
         {run.reviewed_by && <Suggestion run={run} />}
         <form onSubmit={submitApproval} className="grid gap-3 md:grid-cols-2" noValidate>
           <Field label={t('evidence.decision')}>
@@ -132,6 +134,14 @@ export function HumanReview({ companyId, run, draft }: { companyId: number; run:
           </div>
         </form>
       </div>
-    </Panel>
   )
+  if (isInHouseRun(run)) {
+    return (
+      <Disclosure summary={t('evidence.humanReview')} description={t('evidence.humanReviewInHouse')}
+        defaultOpen={Boolean(run.reviewed_by || decision || feedback)}>
+        {form}
+      </Disclosure>
+    )
+  }
+  return <Panel title={t('evidence.humanReview')}><div className="p-3">{form}</div></Panel>
 }

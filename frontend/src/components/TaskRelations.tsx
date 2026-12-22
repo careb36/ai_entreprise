@@ -8,7 +8,7 @@ import {
 import { useCurrentRole } from '../hooks/useQueries'
 import { TASK_RELATION_NAMES, errorDetail, type TaskRelation, type TaskRelationName } from '../services/api'
 import { SkeletonBlock } from './Skeleton'
-import { Disclosure, Panel, StatusBadge } from './ui'
+import { Disclosure, EmptyPanel, Panel, StatusBadge } from './ui'
 
 /**
  * A task's typed relations to other tasks, across sprints (issue #533): each
@@ -22,6 +22,13 @@ export function TaskRelations({ taskId }: { taskId: number }) {
   const canManage = role === 'Owner' || role === 'Manager'
   const query = useTaskRelations(taskId)
   const rows = query.data?.relations ?? []
+  if (query.data && rows.length === 0) {
+    return (
+      <EmptyPanel icon={Link2} title={t('taskRelations.title')} note={t('common.noneYet')}>
+        {canManage && <div className="space-y-3"><p className="text-meta">{t('taskRelations.claimsNote')}</p><AddRelationForm taskId={taskId} /></div>}
+      </EmptyPanel>
+    )
+  }
 
   return (
     <Panel
@@ -40,8 +47,6 @@ export function TaskRelations({ taskId }: { taskId: number }) {
             </button>
           </div>
         </div>
-      ) : rows.length === 0 ? (
-        <p className="px-3 py-3 text-xs text-fg-muted">{t('taskRelations.empty')}</p>
       ) : (
         <ul className="data-list" aria-label={t('taskRelations.listLabel')}>
           {rows.map(row => <RelationItem key={row.id} relation={row} canManage={canManage} />)}
@@ -87,7 +92,7 @@ function RelationItem({ relation, canManage }: { relation: TaskRelation; canMana
       <p className="text-meta mt-1">
         {t('taskRelations.proposedBy', { by: proposer })}
         {relation.confirmed_by ? ` · ${t('taskRelations.confirmedBy', { by: relation.confirmed_by.startsWith('rule:')
-          ? t('taskRelations.aRule', { rule: relation.confirmed_by.slice(5) }) : relation.confirmed_by })}` : ''}
+          ? t('taskRelations.aRule', { rule: t(`taskRelations.rules.${relation.confirmed_by.slice(5)}`, { defaultValue: relation.confirmed_by.slice(5) }) }) : relation.confirmed_by })}` : ''}
       </p>
       {canManage && (
         <div className="mt-1.5 flex flex-wrap gap-1">

@@ -569,7 +569,8 @@
       "reported": "Reported"
     },
     "commentCount_one": "{{count}} entry",
-    "commentCount_other": "{{count}} entries"
+    "commentCount_other": "{{count}} entries",
+    "request": "Request"
   },
   "controlPanel": {
     "title": "Control Panel",
@@ -1070,8 +1071,8 @@
     "clearFilters": "Clear filters",
     "verdictLabel": "Verdict",
     "allVerdicts": "All verdicts",
-    "ingestedAfter": "Ingested after",
-    "ingestedBefore": "Ingested before",
+    "ingestedAfter": "From",
+    "ingestedBefore": "Until",
     "ingestedAt": "Ingested",
     "latestApproval": "Latest decision",
     "runsTitle": "Agent runs",
@@ -1137,8 +1138,6 @@
     "latestVerificationAuditId": "Latest verification audit row",
     "notRecorded": "Not recorded",
     "runCrumb": "Run #{{id}}",
-    "taskLabel": "Task",
-    "taskFallback": "Task #{{id}}",
     "suggestionTitle": "The Reviewer agent's suggestion",
     "suggestionNote": "A claim read from the run and its verification, never a decision: the review below is yours.",
     "suggestionUnusable": "The Reviewer agent could not suggest a decision; it is left to people.",
@@ -1194,7 +1193,21 @@
       "changedSince_other": "{{count}} changes since #{{n}}"
     },
     "approverFromSession": "Filled in from your session. The name is recorded as typed.",
-    "feedbackRequiredLabel": "Feedback (required to reject)"
+    "feedbackRequiredLabel": "Feedback (required to reject)",
+    "version": "Version {{version}}",
+    "openTask": "Open the task",
+    "inHouse": "This company's agents",
+    "why": {
+      "refuted": "Refuted: {{checks}}",
+      "unverifiable": "Could not be checked: {{checks}}",
+      "noted": "Passed, with something to read: {{checks}}"
+    },
+    "group": {
+      "noted": "Passed, with something to read",
+      "passed_one": "{{count}} check passed",
+      "passed_other": "{{count}} checks passed"
+    },
+    "humanReviewInHouse": "The review loop decides this company's own runs. Record your decision here if you want to add one."
   },
   "analytics": {
     "title": "Analytics",
@@ -1599,7 +1612,8 @@
     "copyFailed": "Could not copy. Select the text and copy it by hand.",
     "learnMore": "Learn more",
     "dismiss": "Dismiss",
-    "optional": "(optional)"
+    "optional": "(optional)",
+    "noneYet": "None yet"
   },
   "sprint": {
     "views": "Sprint views",
@@ -3909,7 +3923,6 @@
     "claimsNote": "Links to other tasks, in this sprint or others. A proposed relation is a claim until a Manager confirms it; only a confirmed “blocked by” within one sprint holds the task back.",
     "loading": "Loading the related tasks…",
     "error": "Could not load the related tasks.",
-    "empty": "No related tasks.",
     "listLabel": "Relations to other tasks",
     "names": {
       "blocked_by": "Blocked by",
@@ -3937,7 +3950,11 @@
     "otherLabel": "Task #",
     "otherPlaceholder": "42",
     "confirmNow": "Confirm now",
-    "add": "Add relation"
+    "add": "Add relation",
+    "rules": {
+      "carry_over": "carry-over to another sprint",
+      "similar_title": "similar title"
+    }
   },
   "taskEvents": {
     "title": "Event log",
@@ -3972,7 +3989,6 @@
     "note": "Values this task's run may read as environment variables. The backend stores them encrypted; a value is never shown again.",
     "loading": "Loading the run secrets",
     "loadError": "Could not load the run secrets: {{message}}",
-    "empty": "This task has no run secrets.",
     "listLabel": "Run secrets of this task",
     "valueHidden": "value hidden",
     "delete": "Delete",
@@ -6146,7 +6162,14 @@
     "waitsForPerson": "Blocked until a person acts",
     "riskHold": "Approved by QA, but high risk: a person accepts it or sends it back",
     "frozen": "Frozen by an operator: only the operator releases it",
-    "formLabel": "Send back to work"
+    "formLabel": "Send back to work",
+    "nextStep": "Send it back to work with a reason, edit the request, or discard it.",
+    "recordedReason": "Recorded reason:",
+    "kinds": {
+      "dependency": "Blocked until the tasks it depends on are done",
+      "retry_pending": "Blocked by a failure: the worker tries again on its own",
+      "review_pending": "Blocked with a delivery the worker reviews again"
+    }
   },
   "appearance": {
     "theme": "Theme",

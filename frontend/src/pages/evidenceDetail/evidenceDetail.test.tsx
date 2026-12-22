@@ -67,16 +67,36 @@ describe('the evidence page, made readable (issue #793, phase 6)', () => {
     expect(screen.getByText('Resumen')).toBeInTheDocument()
   })
 
-  it('lists the refuted checks first, each named in words with its raw name as code', () => {
+  it('opens what was refuted or not checked, then passes with something to read, and folds the plain passes with their count', () => {
     render(<CheckList checks={[
       { name: 'artifact_nonempty', outcome: 'pass', observation: '42 bytes' },
+      { name: 'dependencies_installed', outcome: 'unverifiable', observation: 'install not run' },
+      { name: 'sandbox', outcome: 'pass', observation: 'ran on the host', finding: true },
       { name: 'grounded', outcome: 'refuted', observation: 'no such package' },
     ]} />)
     const rows = screen.getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent('Packages exist in their registry')
     expect(rows[0]).toHaveTextContent('Refuted')
-    expect(rows[1]).toHaveTextContent('Delivery is not empty')
-    expect(within(rows[1]).getByText('artifact_nonempty').tagName).toBe('CODE')
+    expect(rows[1]).toHaveTextContent('install not run')
+    expect(screen.getByRole('heading', { name: 'Passed, with something to read' })).toBeInTheDocument()
+    expect(rows[2]).toHaveTextContent('ran on the host')
+    expect(screen.queryByText('Delivery is not empty')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '1 check passed' }))
+    expect(screen.getByText('Delivery is not empty')).toBeInTheDocument()
+    expect(screen.getByText('artifact_nonempty').tagName).toBe('CODE')
+  })
+
+  it('says why beside the verdict: what refuted it, what could not be checked, what to read', () => {
+    render(<VerdictSummary verdict="refuted" checks={[
+      { name: 'grounded', outcome: 'refuted', observation: '' },
+      { name: 'dependencies_installed', outcome: 'unverifiable', observation: '' },
+      { name: 'sandbox', outcome: 'pass', observation: '', finding: true },
+    ]} />)
+    const summary = screen.getByRole('region', { name: 'Verdict' })
+    expect(summary).toHaveTextContent('Refuted: Packages exist in their registry')
+    expect(summary).toHaveTextContent('Could not be checked: Dependencies install')
+    expect(summary).toHaveTextContent('Passed, with something to read: Where the code ran')
   })
 
   it('puts the verdict first with the checks it rests on, counted', () => {
