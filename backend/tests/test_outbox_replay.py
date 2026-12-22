@@ -25,6 +25,7 @@ delivery tests stand in for the query (``_due``).
 
 import asyncio
 import json
+import threading
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
@@ -352,6 +353,73 @@ def test_an_outage_of_nats_spends_no_attempt(outbox):
     asyncio.run(outbox_service.deliver_due(client))
     assert _row(outbox, event_id).status == "completed"
     assert len(client.js.sent) == 1
+
+
+def test_a_database_that_hangs_does_not_hold_the_event_loop(outbox, monkeypatch):
+    """The outbox's queries wait on its own thread; the loop goes on turning."""
+    asked, answer = threading.Event(), threading.Event()
+
+    def _hangs(_session, *, publish=True):
+        asked.set()
+        answer.wait(10)
+        return []
+
+    monkeypatch.setattr(outbox_service, "_due_events", _hangs)
+
+    async def _run():
+        round_ = asyncio.create_task(outbox_service.deliver_due(_client()))
+        try:
+            while not asked.is_set():
+                await asyncio.sleep(0.001)
+            for _ in range(20):  # the loop serves others meanwhile
+                await asyncio.sleep(0)
+            assert not round_.done()
+        finally:
+            answer.set()
+        await round_
+
+    asyncio.run(asyncio.wait_for(_run(), timeout=10))
+
+
+def test_a_round_on_postgres_bounds_its_statements_and_lock_waits():
+    ran = []
+    connection = SimpleNamespace(execute=lambda statement: ran.append(str(statement)))
+
+    def _session(dialect):
+        bind = SimpleNamespace(dialect=SimpleNamespace(name=dialect))
+        return SimpleNamespace(get_bind=lambda: bind, connection=lambda: connection)
+
+    outbox_service._bound_statements(_session("sqlite"))
+    assert ran == []
+    outbox_service._bound_statements(_session("postgresql"))
+    assert ran == [
+        "SET LOCAL lock_timeout = 5000",
+        "SET LOCAL statement_timeout = 30000",
+    ]
+
+
+def test_a_webhook_row_is_posted_off_the_loop(outbox, monkeypatch):
+    seen = {}
+
+    async def _deliver(_session, payload, event_id):
+        seen.update(payload=payload, id=event_id, thread=threading.current_thread())
+
+    monkeypatch.setattr(outbox_service.webhooks, "deliver", _deliver)
+    event = OutboxEvent(
+        aggregate_type="company",
+        aggregate_id=1,
+        event_type=outbox_service.webhooks.EVENT_TYPE,
+        payload={"webhook_id": 7},
+    )
+    outbox.add(event)
+    outbox.commit()
+    event_id = event.id
+
+    asyncio.run(outbox_service.deliver_due(_client()))
+
+    assert (seen["payload"], seen["id"]) == ({"webhook_id": 7}, event_id)
+    assert seen["thread"] is not threading.current_thread()
+    assert _row(outbox, event_id).status == "completed"
 
 
 def test_the_poller_query_leaves_publishes_out_while_nats_is_away():

@@ -8,9 +8,16 @@ import database
 
 
 def test_postgres_connections_ask_for_a_utc_session():
-    assert database._connect_args("postgresql+psycopg2://u:p@h:5432/db") == {
-        "options": "-c timezone=utc"
-    }
+    args = database._connect_args("postgresql+psycopg2://u:p@h:5432/db")
+    assert args["options"] == "-c timezone=utc"
+
+
+def test_a_postgres_whose_host_vanished_is_not_waited_for_for_ever():
+    args = database._connect_args("postgresql+psycopg2://u:p@h:5432/db")
+    assert args["connect_timeout"] == 10  # seconds
+    assert args["tcp_user_timeout"] == 60_000  # milliseconds
+    probes = args["keepalives_interval"] * args["keepalives_count"]
+    assert args["keepalives_idle"] + probes == 60
 
 
 def test_other_engines_get_no_options():

@@ -68,6 +68,28 @@ def test_an_active_sprint_shows_the_runs_in_flight(test_client, sqlite_session):
     assert after["tiles"]["active_agents"] == 0
 
 
+def test_a_review_in_another_process_is_seen_through_its_lock(
+    test_client, sqlite_session
+):
+    company = _company(sqlite_session)
+    sprint = _with_status(sqlite_session, _sprint(sqlite_session, company), "active")
+    reviewed = _task(sqlite_session, sprint, status="in_review", assignee="Dev")
+    _task(sqlite_session, sprint, status="in_review", assignee="Dev")  # nobody's yet
+    engine = sqlite_session.get_bind()
+    with in_flight.reviewing(engine, sprint.id, reviewed.id, "QA"):
+        here = _state(test_client, sprint)["working"]
+        in_flight.reset()  # what a process that does not run the review knows
+        elsewhere = _state(test_client, sprint)["working"]
+    after = _state(test_client, sprint)["working"]
+
+    assert [(w["role"], w["task_id"], w["kind"]) for w in here] == [
+        ("QA", reviewed.id, "review")
+    ]
+    assert here[0]["since"] is not None
+    assert elsewhere == [{**here[0], "since": None}]
+    assert after == []
+
+
 def test_a_completed_sprint_has_nobody_working(test_client, sqlite_session):
     company = _company(sqlite_session)
     sprint = _with_status(sqlite_session, _sprint(sqlite_session, company), "completed")

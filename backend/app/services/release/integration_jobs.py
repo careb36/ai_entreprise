@@ -129,9 +129,8 @@ def _hold(engine: Any, job_id: int, status: str, reason: str) -> None:
 
 async def _after_close(nats_client: Any, engine: Any, sprint_id: int) -> bool:
     """One attempt at the sprint's open job; whether it was attempted here."""
-    lock = integration._LOCKS.get(sprint_id)
-    if lock is not None and lock.locked():
-        return False  # this process is integrating it now
+    if integration._loop_lock(sprint_id).locked():
+        return False  # this loop is integrating it now
     async with sprint_lock(engine, sprint_id) as owned:
         if not owned:
             return False  # another replica is

@@ -80,6 +80,13 @@ also owns the pieces outside `services/` listed under Infrastructure.
 - `backend/app/lifecycle.py`: starts the background workers and keeps them
   running: one that ends is logged and started again after 5 s, doubling to
   5 minutes.
+- `backend/app/worker_runtime.py`: the thread and event loop the workers run
+  on, apart from the API's, with their own NATS connection
+  ([ADR 0019](../adr/0019-worker-process-role.md)). A query that hangs there
+  leaves the API answering; `/health` then says `workers: stalled`.
+- `backend/app/process_roles.py`, `backend/app/worker.py`: what a process does
+  (`BACKEND_ROLES`) and the entry point of the workers alone. A new background
+  loop must be safe in two processes at once: a lock, a lease or a queue group.
 - `backend/janitor/main.py`: the daily maintenance container (retention,
   pgvector reindex); `heartbeat.py` records each cycle for the container's
   healthcheck. `scripts/backup.sh` backs up and restores Postgres.

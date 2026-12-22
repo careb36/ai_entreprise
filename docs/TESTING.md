@@ -151,6 +151,10 @@ project's app check, and self-hosting. CI's `e2e.yml` runs it twice, with the
 host sandbox and the container sandbox. The steps and what each asserts are in
 the script.
 
+- **The outbox.** Every run ends by reading `outbox_events`
+  (`scripts/e2e/outbox_check.py`): each event was sent, at the first attempt.
+- **Workers apart.** `E2E_SPLIT_WORKERS=1` runs the background workers in a
+  process of their own; CI runs the default, one process.
 - **Parts.** `E2E_PARTS` picks which of three run: `loop` (steps 1 to 8),
   `delivery` (9 to 9c, 9e, 9f) and `self-host` (9d); all by default. None
   needs another, so jobs can run them side by side, each on its own database

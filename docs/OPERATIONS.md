@@ -504,7 +504,7 @@ side by side with other reads.
 
 | Endpoint | Meaning |
 |---|---|
-| `GET /health` | Liveness. `nats.state`: `connecting`, `connected`, `disconnected` (lost, reconnecting until the broker answers) or `closed` (the server ended it for good: restart the backend), with `jetstream`, `authenticated`, `tls`. |
+| `GET /health` | Liveness. `workers.state`: `running`, `stalled` (their loop has not turned for 15 s, usually a database that hangs; the API still answers), `stopped` (restart) or `elsewhere` (this process runs none). `nats.state`: `connecting`, `connected`, `disconnected` (lost, reconnecting until the broker answers) or `closed` (the server ended it for good: restart the backend), with `jetstream`, `authenticated`, `tls`. |
 | `GET /health/live` | The process answers. Nothing else is asked. For a liveness probe. |
 | `GET /health/ready` | 200: this backend can serve. 503 with a `reason`: `postgres_unreachable`, `postgres_timeout` or `schema_behind` (the migrations have not run). `nats` is information: without the bus agents pause and the board still works. `schema: ahead` means a newer replica migrated. For a load balancer or a readiness probe; the cause is in the log. |
 | `GET /health/deep` | `down`: Postgres or LLM proxy unreachable. `degraded`: NATS, or Neo4j while enabled. Each component has a `reason`; `nats` at the top repeats `nats.state`. |
@@ -920,6 +920,35 @@ Several backend replicas may share one Postgres and NATS, with the same
 - Set Postgres `tcp_keepalives_idle` (e.g. 60) so a vanished host's tasks
   are released.
 - Size `max_connections` for `replicas × (5 + 10 + 3)`.
+
+### Run the workers in their own process
+
+By default one process serves the API and runs the agents, the outbox and the
+schedules. To give the workers a container of their own, set both lines in
+`.env` and run `docker compose up -d`:
+
+```bash
+BACKEND_ROLES=api
+COMPOSE_PROFILES=workers
+```
+
+- Check: `curl -s localhost:8000/health` says `"workers": {"state":
+  "elsewhere"}`, and `docker compose ps backend-worker` is healthy. With only
+  the first line, no agent runs. With only the second, both processes run
+  workers, which is safe.
+- The worker's `/health`, `/health/live`, `/health/ready` and `/metrics` are on
+  port 8001 inside the compose network. Watch
+  `fabrique_worker_loop_lag_seconds` and
+  `fabrique_outbox_last_round_timestamp_seconds`. `fabrique_agent_runs_*` and
+  other counters of the agents' work are counted there.
+- The backend migrates the schema; the worker waits for it.
+- To go back, remove both lines, then `docker compose --profile workers rm -sf backend-worker`
+  and `docker compose up -d`.
+- On Kubernetes, `deployment/k8s/backend.yaml` runs both roles in each
+  replica. For a second Deployment copy it with the command
+  `uvicorn app.worker:app --host 0.0.0.0 --port 8001 --no-proxy-headers`,
+  its probes on that port, labels the Service does not select, and
+  `BACKEND_ROLES: api` on the first one.
 
 ## Neo4j
 
