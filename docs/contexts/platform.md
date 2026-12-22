@@ -9,7 +9,7 @@ knows nothing of tasks, runs or a company's decisions.
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
 - **Interface:** `access_review`, `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_proposals`, `company_standards_setting`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchor_export`, `audit_anchor_git`, `audit_anchors`, `audit_checkpoints`, `audit_git_tag`, `capabilities`, `company_creation`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `registration`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchor_export`, `audit_anchor_git`, `audit_anchors`, `audit_checkpoints`, `audit_git_tag`, `capabilities`, `company_creation`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `readiness`, `registration`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
 - **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`, `directory_client` (Microsoft Graph and the Google Directory API, fixed hosts, for the directory group sync; issue #716). `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
@@ -65,7 +65,8 @@ also owns the pieces outside `services/` listed under Infrastructure.
 - `backend/app/main.py`: the FastAPI app, its lifespan, middleware and routers.
 - `backend/app/migrations.py`, `backend/alembic/`: Alembic owns the schema.
   Startup refuses a database behind head unless `DB_AUTO_UPGRADE=true`. How
-  to write a migration: `CONTRIBUTING.md` §5.
+  to write a migration: `CONTRIBUTING.md` §5. `migration_lock.py` runs one
+  migration at a time across replicas, with a bounded wait.
 - `backend/app/nats_client.py`: JetStream work-queue streams
   (`task.assign`, `workspace.deliver`, `workspace.delivered`) with durable
   pull consumers; core NATS with a warning when JetStream is missing.
@@ -76,8 +77,13 @@ also owns the pieces outside `services/` listed under Infrastructure.
   running: one that ends is logged and started again after 5 s, doubling to
   5 minutes.
 - `backend/janitor/main.py`: the daily maintenance container (retention,
-  pgvector reindex). `scripts/backup.sh` backs up and restores Postgres.
+  pgvector reindex); `heartbeat.py` records each cycle for the container's
+  healthcheck. `scripts/backup.sh` backs up and restores Postgres.
 - `idempotency.py`: one claim per NATS event, so a redelivery is skipped.
+- `readiness.py`: `/health/ready`, 503 while Postgres does not answer or the
+  schema is behind the code, on a thread and a connection of its own with a
+  bound on every wait. NATS and the LLM proxy never make the backend unready,
+  and a schema ahead of the code does not either. `/health/live` asks nothing.
 - `healthcheck.py`, `capabilities.py`: `/health` and `/health/deep`, with
   each capability `on`, `off` or `degraded` and a reason, never a setting's
   value. `verification` is `degraded` while delivery tests are off or the

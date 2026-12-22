@@ -194,8 +194,8 @@ effort.record_sprint(session, sprint_id) -> int (at sprint close)
 - Kind: function; provided by MOD-5 (evidence); used by MOD-7, MOD-9, MOD-10, MOD-11, MOD-12, MOD-13, MOD-14
 
 ```
-verification.verify_agent_run(session, run, evidence: dict | None) -> Verification
-verification.aggregate_verdict(checks) -> verified | refuted | unverifiable
+verification.verify_agent_run(session, run, evidence: dict | None, origin=PLATFORM) -> Verification
+evidence_origin.of_caller(user, evidence) -> dict  (who supplied the evidence)
 delivery_gate.gate(engine, company_id, item_id) -> (reason, author) | None
 risk.classify(paths, declared_risk=None) -> dict
 agent_run_service.ingest_agent_run(session, AgentRunCreate) -> AgentRun

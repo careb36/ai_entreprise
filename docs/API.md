@@ -95,7 +95,8 @@ pass the `company_id` query parameter where the endpoint accepts one.
 
 ### Public routes
 
-A short, deliberate list: `/health`, `/health/deep`, `/metrics`,
+A short, deliberate list: `/health`, `/health/live`,
+`/health/ready`, `/health/deep`, `/metrics`,
 `/openapi.json`, `/docs`, `/redoc`, register, login, refresh, logout and the
 CSRF echo (they check the session cookie themselves), the HMAC-signed GitHub
 webhook, the support bug form and chat, `/v1/models`, `/v1/capabilities`, and
@@ -135,10 +136,10 @@ the OpenAPI tags do not follow the module boundaries.
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/v1/agent_runs` | Ingest what an agent says it did |
+| `POST` | `/v1/agent_runs` | Ingest what an agent says it did (Manager); the factory's own producer names are refused (422) |
 | `GET` | `/v1/agent_runs` | List |
 | `GET` | `/v1/agent_runs/{run_id}` | One run |
-| `POST` | `/v1/agent_runs/{run_id}/verify` | **Verify against evidence** (Manager) |
+| `POST` | `/v1/agent_runs/{run_id}/verify` | **Check another producer's run** (Manager); the evidence sent is the caller's claim; 409 for the factory's own runs |
 | `GET` | `/v1/agent_runs/{run_id}/verifications` | Every verdict for the run |
 | `POST` | `/v1/agent_runs/{run_id}/approve` | A person decides (Manager) |
 | `GET` | `/v1/agent_runs/{run_id}/approvals` | The decisions |
@@ -253,6 +254,8 @@ observations, never agent claims.
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/health` | Liveness, no auth |
+| `GET` | `/health/live` | Liveness probe: a fixed answer |
+| `GET` | `/health/ready` | Readiness probe: 503 when this backend cannot serve |
 | `GET` | `/health/deep` | Dependency checks |
 | `GET` | `/metrics` | Prometheus |
 
@@ -295,8 +298,10 @@ Watch it on `GET /v1/glassroom/stream?sprint_id=...&ticket=...`.
 
 ### 4. Feed the verification
 
-This is the endpoint the whole design exists for. It takes the run and evidence
-the backend did not get from the agent, and decides.
+The factory's own runs are verified by the platform, from what the workspace
+daemon and the backend observed. This route checks a run of another producer.
+Any evidence in the body is the caller's claim: it can refute the run or leave
+it `unverifiable`, and never makes it `verified`.
 
 ```bash
 curl -X POST http://localhost:8000/v1/agent_runs/7/verify \
@@ -304,59 +309,60 @@ curl -X POST http://localhost:8000/v1/agent_runs/7/verify \
   -d '{
     "company_id": 1,
     "evidence": {
-      "expected": {"src/login.tsx": "<sha256 the backend computed from what it sent>"},
-      "workspace_writes": [
-        {"path": "src/login.tsx", "status": "written", "sha256": "<sha256 read back from disk>"}
-      ],
-      "ci": {"source": "GitHub Actions", "conclusion": "success", "ref": "head"},
-      "test_run": {"command": "npm run test:run", "exit_code": 0}
+      "ci": {"source": "GitHub Actions", "conclusion": "success", "ref": "head"}
     }
   }'
 ```
 
-For a run whose `claims` are `{"files": ["src/login.tsx"], "tests": "ran
-`npm run test:run`"}`, `artifact_size` 512 and `artifact_text` containing that
-path, the response is:
+For a documentation run whose `claims` are `{"summary": "docs/login.md added;
+all tests pass"}` and whose artifact is that file's diff, sent with an API
+token, the response is (the row's ids and dates left out):
 
 ```json
 {
-  "verdict": "verified",
+  "verdict": "unverifiable",
+  "evidence_origin": {"kind": "api_token", "id": 4, "supplied": true},
+  "evidence": {
+    "supplied": {"ci": {"source": "GitHub Actions", "conclusion": "success", "ref": "head"}},
+    "verdict_policy": {"version": "v3", "required": []}
+  },
   "checks": [
     {"name": "artifact_nonempty", "outcome": "pass",
-     "observation": "artifact contains 512 bytes"},
+     "observation": "artifact contains 100 bytes"},
     {"name": "claimed_files_present", "outcome": "pass",
      "observation": "all 1 claimed file paths appear in artifact"},
-    {"name": "claimed_tests_evidenced", "outcome": "pass",
-     "observation": "independent evidence from GitHub Actions reports success (head)"},
-    {"name": "files_written", "outcome": "pass",
-     "observation": "1 file(s) written: src/login.tsx"},
-    {"name": "tests_run", "outcome": "pass",
-     "observation": "`npm run test:run` passed"},
-    {"name": "risk_tier", "outcome": "pass",
-     "observation": "high — authentication: src/login.tsx",
-     "tier": "high", "reasons": ["authentication: src/login.tsx"]}
+    {"name": "claimed_tests_evidenced", "outcome": "pass", "basis": "supplied",
+     "observation": "by the evidence API token #4 supplied: independent evidence from GitHub Actions reports success (head)"},
+    {"name": "risk_tier", "outcome": "pass", "observation": "low",
+     "tier": "low", "reasons": []},
+    {"name": "observed_by_platform", "outcome": "unverifiable",
+     "cause": "supplied_evidence",
+     "observation": "the evidence was supplied by API token #4, not observed by the platform: it can refute this run, not verify it"}
   ]
 }
 ```
 
-That output is not hand-written: it comes from calling the checks with that run
-and that evidence.
-
-The two evidence keys that carry weight are the ones the agent cannot produce:
-
-- **`ci`** answers a claim that tests pass. `conclusion: success` supports it,
-  `failure` or `timed_out` refutes it, and no `ci` block leaves the claim
-  `unverifiable` — an agent saying its tests passed is not evidence that they did.
-- **`workspace_writes`** answers a claim that files were written. Each entry
-  carries the hash the daemon read back from disk, and `expected` carries the one
-  the backend computed from what it sent. A mismatch in either direction is a
-  refutation, not a warning.
+- **`evidence_origin`** is computed by the backend from the authenticated
+  caller and kept in the audit entry too: `platform`, `user`, `api_token` or
+  `anonymous` (authentication off). It is `null` on a verification from before
+  it was recorded: unknown.
+- **`evidence.supplied`** holds what the caller sent, apart from what the
+  platform observed, so nothing reads it as the daemon's report.
+- **`basis`** says what a check rests on: `observation` (the platform's) or
+  `supplied`. Without it, the check read what the producer sent, had nothing
+  to check, or is a record.
+- **`ci`** answers a claim that tests pass: `failure` or `timed_out` refutes
+  it, and no `ci` block leaves it `unverifiable`.
+- The paths the artifact's diff names count for the risk tier and for the
+  tests a code change needs, whether or not the producer declared them.
 
 Three verdicts, not two:
 
-- **`verified`** — every claim is supported.
+- **`verified`** — nothing is contradicted or missing, and at least one check
+  rests on something the platform observed.
 - **`refuted`** — the evidence contradicts a claim.
-- **`unverifiable`** — there is nothing to judge the claim against. It is a
+- **`unverifiable`** — there is nothing the platform observed to judge the claim
+  against. It is a
   verdict of its own, not a soft pass: work nobody witnessed has not been shown.
 
 `risk_tier` is a classification, not a verdict: its outcome is always `pass` and

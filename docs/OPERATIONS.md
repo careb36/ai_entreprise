@@ -26,6 +26,12 @@ is in [`CONFIGURATION.md`](CONFIGURATION.md).
    first account needs no invitation, every later one does
    ([Who may join](#who-may-join)).
 
+Every service restarts after a crash or a reboot, except one you stopped
+(`docker compose stop`), and keeps at most 30 MB of container logs.
+`docker compose ps` shows each one's health. `up` stops with
+`dependency failed to start` when the backend cannot: read
+`docker compose logs backend`.
+
 Also:
 
 - Serve the frontend and API over https on one site (sessions use
@@ -167,8 +173,10 @@ identities at one provider. Nothing changed.
    Once, when upgrading past issue #950: the owner actions on La Fabrique's
    own repository are unavailable until `OPERATOR_EMAILS` in `.env` names the
    account, already registered, of whoever runs the deployment.
-4. `docker compose up -d`. With several replicas, start one first: Alembic
-   takes no lock.
+4. `docker compose up -d`. With several replicas, start them together: one
+   migrates while the others wait, up to 10 minutes, then start on the new
+   schema. One that waited longer logs `another process has been migrating
+   this database`, changes nothing and is restarted.
 5. Check `GET /health/deep`, a running sprint, and the startup log for
    `is set but no longer does anything` (remove those settings).
 6. Once, when upgrading from a version without `REGISTRATION_MODE` (issue
@@ -191,7 +199,31 @@ Defaults that changed; check each before `docker compose up -d`:
 | have `LLM_PROXY_INTERNAL_TOKEN` set | The proxy asks for it on every route but `/health` | Rebuild and restart backend and `llm-proxy` together; add the `X-Internal-Token` header to your own scripts |
 | have it empty | Nothing changes; the proxy warns at start | Set it (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and restart both |
 | have `POSTGRES_PASSWORD` empty | Compose stops: `set POSTGRES_PASSWORD in .env` | Set the password the volume was created with |
-| never set `NEO4J_AUTH` | It comes from `NEO4J_PASSWORD`; with neither, only the Neo4j container stops | Set `NEO4J_PASSWORD`. The volume keeps the password it was created with: change it there first with `cypher-shell` (`ALTER CURRENT USER SET PASSWORD FROM '<old>' TO '<new>'`) |
+| never set `NEO4J_AUTH` | It comes from `NEO4J_PASSWORD`; with neither, only the Neo4j container fails, and keeps restarting | Set `NEO4J_PASSWORD`. The volume keeps the password it was created with: change it there first with `cypher-shell` (`ALTER CURRENT USER SET PASSWORD FROM '<old>' TO '<new>'`) |
+
+### On Kubernetes
+
+`deployment/k8s/backend.yaml` replaces one replica at a time. The first new
+one migrates while the old ones keep serving (`schema: ahead` in
+`/health/ready`). A release whose migration removes something the old code
+reads needs the old replicas stopped first: `kubectl scale
+deployment/fabrique-backend --replicas=0`, then apply.
+
+The startup probe allows 15 minutes for the migration and the start. Before a
+longer migration, raise its `failureThreshold` and
+`progressDeadlineSeconds`; otherwise the pod is killed, Postgres rolls the
+migration back, and it starts over.
+
+### Stopping a backend
+
+On SIGTERM the backend finishes open requests for up to 10 s (a live stream is
+cut, and the page reconnects), stops its workers, releases their locks and
+closes the bus. A task it was running is not lost: it returns to `todo` and
+another replica, or this one when it starts again, takes it within a review
+cycle. The model call in progress is thrown away and paid for, and while it
+lasts the process stays until the grace period ends (30 s in compose, 45 s in
+Kubernetes) and is then killed; by that time everything else is closed. A
+migration in progress is rolled back.
 
 ## Releasing
 
@@ -449,9 +481,15 @@ side by side with other reads.
 | Endpoint | Meaning |
 |---|---|
 | `GET /health` | Liveness. `nats.state`: `connecting`, `connected`, `disconnected` (lost, reconnecting until the broker answers) or `closed` (the server ended it for good: restart the backend), with `jetstream`, `authenticated`, `tls`. |
+| `GET /health/live` | The process answers. Nothing else is asked. For a liveness probe. |
+| `GET /health/ready` | 200: this backend can serve. 503 with a `reason`: `postgres_unreachable`, `postgres_timeout` or `schema_behind` (the migrations have not run). `nats` is information: without the bus agents pause and the board still works. `schema: ahead` means a newer replica migrated. For a load balancer or a readiness probe; the cause is in the log. |
 | `GET /health/deep` | `down`: Postgres or LLM proxy unreachable. `degraded`: NATS, or Neo4j while enabled. Each component has a `reason`; `nats` at the top repeats `nats.state`. |
 | `capabilities` in `/health/deep` | Each `on`, `off` or `degraded` with a reason. Off by configuration is not a fault. |
 | `GET /metrics` | Prometheus text, per replica: scrape all and add up. |
+
+**The janitor is `unhealthy`.** Its last cycle failed, or the next is
+overdue: `docker compose logs janitor`. It tries a failed cycle again every
+five minutes.
 
 With DeepSeek alone expect `llm.embeddings: on`, `memory: on` and
 `llm.failover: on, same_provider`. If embeddings are `degraded`, memory still

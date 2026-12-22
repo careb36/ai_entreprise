@@ -465,9 +465,9 @@ Task events and audit rows are never deleted. Archiving: [`docs/OPERATIONS.md`](
 | `APP_BIND_ADDRESS` | `BIND_ADDRESS` | The same for the frontend (5173) and the backend (8000) alone, for an https proxy on another machine ([operations](OPERATIONS.md#use-the-app-from-another-device)). |
 | `VITE_API_SAME_ORIGIN` | `false` | `true`: the page calls the API on its own address and the frontend's server forwards `/v1` and `/health` to the backend, so one address serves the app. |
 | `FRONTEND_ALLOWED_HOSTS` | `""` | Comma-separated host names, besides localhost, the frontend answers under. |
-| `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container stops with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
+| `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container keeps restarting with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
 
-Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED` (Jaeger), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
+Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED`, `SPAN_STORAGE_TYPE` and `MEMORY_MAX_TRACES` (Jaeger keeps the latest 10,000 traces in memory), `NATS_MONITORING` (NATS serves its monitoring endpoint on the container's loopback, for the healthcheck), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
 
 ## The desktop app
 

@@ -38,7 +38,7 @@ from models.agent_run import AgentRun, AgentRunApproval, Verification
 from models.notification import PersonalNotification
 from sqlmodel import Session, SQLModel, create_engine, select
 
-from janitor import retention
+from janitor import heartbeat, retention
 
 NOW = datetime(2026, 11, 8, 12, 0, tzinfo=UTC)
 OLD = (NOW - timedelta(days=40)).replace(tzinfo=None)
@@ -503,3 +503,28 @@ def test_the_janitor_startup_exits_with_a_clear_message(monkeypatch, caplog):
         main.check_configuration()
     assert exited.value.code == 1
     assert "POSTGRES_PASSWORD" in caplog.text
+
+
+def test_the_heartbeat_says_what_the_last_cycle_did(tmp_path):
+    path, day = tmp_path / "heartbeat.json", 86400
+
+    def problem(now):
+        return heartbeat.problem(path, now=now, interval=day)
+
+    assert "no cycle recorded" in problem(0)
+    heartbeat.started(path, now=0)
+    assert problem(60) is None
+    assert "has run for more than" in problem(heartbeat.MAX_CYCLE_SECONDS + 1)
+    heartbeat.finished(True, path, now=100)
+    assert problem(100 + day) is None
+    assert "overdue" in problem(101 + day + heartbeat.OVERDUE_MARGIN_SECONDS)
+    heartbeat.finished(False, path, now=100)
+    assert "failed" in problem(101)
+
+
+def test_a_failed_cycle_is_tried_again_soon(monkeypatch):
+    monkeypatch.delenv("JANITOR_INTERVAL_SECONDS", raising=False)
+    assert heartbeat.pause_seconds(True) == 86400
+    assert heartbeat.pause_seconds(False) == heartbeat.RETRY_SECONDS
+    monkeypatch.setenv("JANITOR_INTERVAL_SECONDS", "10")
+    assert heartbeat.pause_seconds(False) == 10
