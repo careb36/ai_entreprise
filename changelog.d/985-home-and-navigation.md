@@ -1,0 +1,3 @@
+Changed
+
+* **A Home page, a shorter sidebar and one breadcrumb (issue #985).** `/` shows what needs the person, the open sprints and the last finished ones instead of redirecting to Evidence; a company with no sprint sees the steps to its first one. The sidebar lists Home, Review, Sprints and Evidence first, groups the rest under Knowledge, Agents and process, Insight and Administration (the last two folded at first) and has one Settings entry; notifications open from the bell. A detail page's breadcrumb is drawn in the top bar instead of repeated under it, and a link into a section of another page scrolls to it.

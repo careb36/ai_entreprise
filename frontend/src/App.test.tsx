@@ -90,7 +90,7 @@ describe('app navigation', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Switch company' }))
     expect(await screen.findByRole('heading', { name: 'Select a company' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Company 2\s*Owner/ }))
-    await waitFor(() => expect(window.location.pathname).toBe('/evidence'))
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(useAppStore.getState().companyId).toBe(2)
     expect(useAppStore.getState().activeSprintId).toBeNull()
   })

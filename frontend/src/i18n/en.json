@@ -9,7 +9,64 @@
       "es": "ES, switch to English"
     }
   },
+  "home": {
+    "lead_one": "{{count}} thing needs your decision.",
+    "lead_other": "{{count}} things need your decision.",
+    "lead_zero": "Nothing needs your decision.",
+    "attention": {
+      "title": "Needs your attention",
+      "all": "Open Review",
+      "none": "Nothing is waiting for you. The agents carry on by themselves.",
+      "daemon": "The computer with your project is not connected",
+      "daemonHint": "The agents cannot work on the open sprints until it is.",
+      "emergencies_one": "{{count}} emergency change to approve",
+      "emergencies_other": "{{count}} emergency changes to approve",
+      "moreBlocked_one": "{{count}} more blocked task",
+      "moreBlocked_other": "{{count}} more blocked tasks",
+      "runs_one": "{{count}} run awaiting a decision",
+      "runs_other": "{{count}} runs awaiting a decision",
+      "proposals_one": "{{count}} procedure proposal to decide",
+      "proposals_other": "{{count}} procedure proposals to decide",
+      "intake_one": "{{count}} new request to decide",
+      "intake_other": "{{count}} new requests to decide",
+      "accessReview": "The review of who has access is due"
+    },
+    "blocked": {
+      "riskHold": "High risk, approved by QA: accept it or send it back",
+      "frozen": "Frozen by an operator",
+      "stopped": "Blocked: the agents cannot go on alone"
+    },
+    "running": {
+      "title": "Open sprints",
+      "none": "No sprint is open."
+    },
+    "finished": {
+      "title": "Finished sprints",
+      "all": "All sprints"
+    },
+    "steps": {
+      "title": "Get to your first sprint",
+      "done": "Done",
+      "computer": {
+        "title": "Connect the computer with your project",
+        "hint": "The agents read and write files only there, in the folder you choose.",
+        "connected": "Your computer is connected. Check that the project folder is the right one.",
+        "action": "Choose the folder"
+      },
+      "models": {
+        "title": "Choose who does the work",
+        "hint": "Add the model provider the agents will use.",
+        "action": "Set up models"
+      },
+      "sprint": {
+        "title": "Plan the first sprint",
+        "hint": "Write what you want in your own words and review the plan before it starts.",
+        "action": "Plan a sprint"
+      }
+    }
+  },
   "nav": {
+    "home": "Home",
     "review": "Review",
     "sprints": "Sprints",
     "quotas": "Quotas",
@@ -58,9 +115,10 @@
     "ownerActions": "Owner actions",
     "group": {
       "work": "Work",
-      "plan": "Plan",
+      "plan": "Knowledge",
+      "team": "Agents and process",
       "insight": "Insight",
-      "company": "Company",
+      "company": "Administration",
       "settings": "Settings"
     },
     "inbox": "Notifications",
