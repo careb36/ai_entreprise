@@ -150,8 +150,8 @@ Viewer.
 - A hash or signature is never taken from the party being recorded.
 - A claim (what an agent says) and an observation (what the daemon reports) never
   share a field.
-- Public routes are a short, deliberate list: `/health`, `/health/deep`,
-  `/metrics`, `/openapi.json`, `/docs`, `/redoc`, register and login, the signed
+- Public routes are a short, deliberate list: `/health`, `/health/live`,
+  `/health/ready`, `/health/deep`, `/metrics`, `/openapi.json`, `/docs`, `/redoc`, register and login, the signed
   GitHub webhook, the public support form and chat, `/v1/models`,
   `/v1/capabilities`, and the ticketed Glassroom stream. Adding one is a security
   change, not a routing change.

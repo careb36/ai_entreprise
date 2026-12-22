@@ -64,6 +64,10 @@ class Verification(SQLModel, table=True):
     verdict: str
     checks: list | None = Field(default=None, sa_column=Column(JSON))
     evidence: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    # Who observed the evidence: the platform, or the caller of the verify route
+    # (``services/evidence/evidence_origin.py``). NULL on rows from before the
+    # column: unknown, never defaulted.
+    evidence_origin: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
     observed_at: datetime = Field(default_factory=_utcnow)
     audit_log_id: int | None = Field(default=None, foreign_key="audit_log.id")
 

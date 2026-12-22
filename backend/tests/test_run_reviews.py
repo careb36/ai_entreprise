@@ -163,6 +163,7 @@ def _run(session, company, **fields):
             verdict="verified",
             checks=[],
             evidence={"workspace_writes": writes},
+            evidence_origin={"kind": "platform"},
         )
     )
     session.commit()

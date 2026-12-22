@@ -15,6 +15,10 @@
 # NATS_TLS=true or NATS_TLS_VERIFY=true here make those files required: a
 # missing one stops the broker rather than run without the TLS asked for.
 # docs/OPERATIONS.md, "Securing the bus", generates them.
+#
+# Monitoring: NATS_MONITORING=true (the compose file) serves nats-server's
+# monitoring endpoint on 127.0.0.1:8222 for the container's healthcheck. It
+# has no authentication, so it listens on the container's loopback only.
 set -eu
 
 DIR=$(cd "$(dirname "$0")" && pwd)
@@ -23,18 +27,22 @@ STORE=${NATS_STORE_DIR:-/data}
 BACKEND=${NATS_BACKEND_PASSWORD:-}
 DAEMON=${NATS_DAEMON_PASSWORD:-}
 
+truthy() { case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in 1|true|yes|on) return 0 ;; *) return 1 ;; esac; }
+
 set -- -js -sd "$STORE" "$@"
 if [ -n "$BACKEND" ] && [ -n "$DAEMON" ]; then
-  set -- -c "$DIR/nats-server.conf" "$@"
+  CONF=nats-server.conf
+  truthy "${NATS_MONITORING:-}" && CONF=monitoring-users.conf
+  set -- -c "$DIR/$CONF" "$@"
   echo "nats: authentication on (users backend and daemon)"
 elif [ -n "$BACKEND" ] || [ -n "$DAEMON" ]; then
   echo "nats: set both NATS_BACKEND_PASSWORD and NATS_DAEMON_PASSWORD, or neither" >&2
   exit 1
 else
+  truthy "${NATS_MONITORING:-}" && set -- -c "$DIR/monitoring.conf" "$@"
   echo "nats: no credentials; anything that reaches the broker can ask the daemon to run commands" >&2
 fi
 
-truthy() { case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in 1|true|yes|on) return 0 ;; *) return 1 ;; esac; }
 refuse() { echo "nats: $1; refusing to start without the TLS that was asked for" >&2; exit 1; }
 
 # TLS asked for explicitly (NATS_TLS, NATS_TLS_VERIFY) must be what runs: a

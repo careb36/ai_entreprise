@@ -1,6 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { FileSearch, MessageSquareQuote, RefreshCw, ShieldCheck } from 'lucide-react'
+import { FileSearch, MessageSquareQuote, RefreshCw, ShieldCheck, UserRound } from 'lucide-react'
 import { ApiError, type AgentRunStatus } from '../services/api'
 import { useAgentRun, useAgentRunVerifications, useCurrentRole, useVerifyAgentRun } from '../hooks/useQueries'
 import { useAppStore } from '../store/useAppStore'
@@ -11,9 +11,10 @@ import { RunLogViewer } from '../components/RunLogViewer'
 import { Card, EmptyState, PageHeader } from '../components/ui'
 import { useRunChanges } from '../services/reviewChanges'
 import { parseRouteId } from '../lib/routeId'
-import { taskOfRun } from '../lib/taskEvidence'
+import { isInHouseRun, taskOfRun } from '../lib/taskEvidence'
 import { ClaimList } from './evidenceDetail/ClaimList'
 import { CheckList, VerdictSummary } from './evidenceDetail/Checks'
+import { EvidenceOriginNote, isSupplied } from './evidenceDetail/EvidenceOrigin'
 import { VerificationHistory } from './evidenceDetail/VerificationHistory'
 import { HumanReview, useReviewDraft } from './evidenceDetail/HumanReview'
 import { ApprovalHistory, AuditSignatures } from './evidenceDetail/Records'
@@ -61,6 +62,8 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
 
   const verdict: AgentRunStatus = latestVerification?.verdict ?? run.status
   const latestChecks = latestVerification?.checks ?? []
+  // Evidence a caller sent is that caller's claim: it never sits under "Observed".
+  const supplied = isSupplied(latestVerification?.evidence_origin)
   const task = taskOfRun(run)
   const hasClaims = Boolean(run.claims && Object.keys(run.claims).length > 0)
 
@@ -121,8 +124,11 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
               </div>
             </Card>
             <Card headingLevel={3} padding="none" className="min-w-0"
-              title={<span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden="true" className="text-success" />{t('evidence.observed')}</span>}
-              description={t('evidence.observedHint')}>
+              title={supplied
+                ? <span className="inline-flex items-center gap-1.5"><UserRound size={14} aria-hidden="true" className="text-warning" />{t('evidence.checkedSupplied')}</span>
+                : <span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden="true" className="text-success" />{t('evidence.observed')}</span>}
+              description={t(supplied ? 'evidence.suppliedHint' : 'evidence.observedHint')}>
+              {latestVerification && <p className="px-4 pt-3"><EvidenceOriginNote verification={latestVerification} /></p>}
               {verificationsQuery.isLoading ? (
                 <div className="p-4"><div className={`${SKELETON} h-20 rounded-md`} /></div>
               ) : latestChecks.length ? <CheckList checks={latestChecks} />
@@ -132,7 +138,7 @@ function RunDetail({ companyId, runId }: { companyId: number; runId: number }) {
         </section>
 
         <VerificationHistory verifications={verifications} isError={verificationsQuery.isError}
-          onVerify={() => verifyMutation.mutate()} verifying={verifyMutation.isPending} verifyFailed={verifyMutation.isError} />
+          onVerify={isInHouseRun(run) ? undefined : () => verifyMutation.mutate()} verifying={verifyMutation.isPending} verifyFailed={verifyMutation.isError} />
         <HumanReview companyId={companyId} run={run} draft={reviewDraft} />
         <ApprovalHistory companyId={companyId} runId={runId} />
         <RunLogViewer companyId={companyId} runId={runId} />

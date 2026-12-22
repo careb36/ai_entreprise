@@ -3,7 +3,7 @@
 
 # La Fabrique
 
-[![CI](https://github.com/careb36/la-fabrique/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/careb36/la-fabrique/actions/workflows/backend-tests.yml)
+[![CI](https://github.com/careb36/ai_entreprise/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/careb36/ai_entreprise/actions/workflows/backend-tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 **IT projects run by a company of AI agents, with proof of what they did.**

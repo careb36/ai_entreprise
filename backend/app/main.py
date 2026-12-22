@@ -18,6 +18,7 @@ from config import Settings
 from exception_handlers import register_exception_handlers
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from lifecycle import shutdown, startup
 from metrics import setup_metrics
 from routers.access_review import router as access_review_router
@@ -110,7 +111,7 @@ from services.integrations import (
     person_notices,
     webhooks,
 )
-from services.platform import capabilities, healthcheck
+from services.platform import capabilities, healthcheck, readiness
 from services.platform.healthcheck import aggregate
 from services.release import audit_tag, integration_jobs
 
@@ -325,6 +326,22 @@ async def health_check(request: Request):
         "jetstream": nats_health["jetstream"],
         "verification": verification,
     }
+
+
+@app.get("/health/live")
+async def liveness_check():
+    """This process answers; nothing else is asked (a restart repairs only
+    this process). The probe that restarts the backend reads it."""
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+async def readiness_check(request: Request):
+    """Whether this backend can serve now: 503 while Postgres does not answer
+    or the schema is behind the code. ``nats`` is information, never a reason."""
+    result = await readiness.check()
+    status = 200 if result["status"] == readiness.READY else 503
+    return JSONResponse({**result, "nats": _nats_state(request)}, status_code=status)
 
 
 @app.get("/health/deep")
