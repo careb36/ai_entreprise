@@ -5,7 +5,7 @@ Every value can be overridden by an environment variable of the field's name
 (case-sensitive, the inner ``Config`` class) or a local ``.env`` file.
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings
@@ -395,11 +395,11 @@ class Settings(BaseSettings):
     JWT_ISSUER: str = "la-fabrique"
     JWT_AUDIENCE: str = "la-fabrique-api"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    # Password sign-in and registration (issue #541, WSTG-v42-ATHN-03): per
-    # client address, and per account with a backoff that doubles after
-    # LOGIN_FAILURES_BEFORE_BACKOFF failures in LOGIN_FAILURE_WINDOW_SECONDS,
-    # up to LOGIN_BACKOFF_MAX_SECONDS.
+    # Sign-in and registration (WSTG-v42-ATHN-03): per client address, and per
+    # account with a backoff that doubles up to LOGIN_BACKOFF_MAX_SECONDS.
     LOGIN_RATE_LIMIT: str = "10/minute"
+    # Who may register: services/platform/registration.py (issue #952).
+    REGISTRATION_MODE: Literal["open", "invite", "closed"] = "invite"
     REGISTER_RATE_LIMIT: str = "5/minute"
     LOGIN_FAILURES_BEFORE_BACKOFF: int = 5
     LOGIN_FAILURE_WINDOW_SECONDS: int = 900

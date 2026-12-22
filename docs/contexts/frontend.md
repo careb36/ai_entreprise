@@ -480,7 +480,7 @@ component is named.
 
 | Route | Page |
 |---|---|
-| `/login`, `/register`, `/login/sso` | `Login`, `Register`, `SsoComplete` (frame: `pages/auth/AuthCard`) |
+| `/login`, `/register`, `/login/sso` | `Login`, `Register`, `SsoComplete` (frame: `pages/auth/AuthCard`; who may register: `pages/auth/useRegistration`) |
 | `/` | redirects to `/evidence` |
 | `/evidence[/:runId]` | `Evidence`, `EvidenceDetail` (a run, its verdict and checks) |
 | `/sprints`, `/sprints/:id/:tab?` | `Sprints`, `SprintWorkspace` (its tabs; the Overview through `Dashboard`) |

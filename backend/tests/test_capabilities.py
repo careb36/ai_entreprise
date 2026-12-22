@@ -18,6 +18,7 @@ def default_settings(monkeypatch):
     monkeypatch.setattr(settings, "SUPPORT_AGENT_ENABLED", False)
     monkeypatch.setattr(settings, "NEO4J_ENABLED", False)
     monkeypatch.setattr(settings, "FORGE_POLICY_MAX", "publish")
+    monkeypatch.setattr(settings, "REGISTRATION_MODE", "invite")
 
 
 # The same figures as DEFAULT_LIMITS in frontend/src/services/api/timeLimits.ts:
@@ -78,6 +79,10 @@ def test_default_capabilities(test_client, default_settings):
         "support_agent": False,
         "public_api_url": None,
         "forge_policy_max": "publish",
+        # An empty instance: its first account may register (issue #952).
+        "registration_mode": "invite",
+        "registration_open": True,
+        "password_min_length": 12,
         "request_limits": DEFAULT_REQUEST_LIMITS,
     }
 

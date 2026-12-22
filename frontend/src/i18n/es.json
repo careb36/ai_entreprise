@@ -537,7 +537,8 @@
       }
     },
     "stepsLabel": "Pasos del asistente",
-    "stepDone": "(hecho)"
+    "stepDone": "(hecho)",
+    "notAllowed": "En esta instancia, una empresa la crea un propietario de otra empresa o la primera cuenta. Para trabajar aquí, pide una invitación a una empresa que ya exista."
   },
   "sprintBoard": {
     "title": "Iniciar Nuevo Sprint",
@@ -1462,7 +1463,16 @@
     "yourCompanies": "Tus empresas",
     "companyCount_one": "{{count}} empresa",
     "companyCount_other": "{{count}} empresas",
-    "productName": "La Fabrique"
+    "productName": "La Fabrique",
+    "registration": {
+      "invite": "Para crear una cuenta aquí necesitas una invitación: abre el enlace que te envió la persona que te invitó.",
+      "closed": "Esta instancia no admite registros. Entra con el inicio de sesión único de tu empresa o pregunta a quien la administra.",
+      "first": "Esta es la primera cuenta de esta instancia. Las siguientes necesitarán una invitación.",
+      "invited": "Vas a aceptar una invitación: usa la dirección a la que se envió. Al iniciar sesión te unes a la empresa.",
+      "invalid": "Esta invitación no sirve con esta dirección: se envió a otra, ya se usó o caducó. Pide un enlace nuevo.",
+      "loginToAccept": "Inicia sesión con la dirección invitada para aceptar la invitación, o regístrate si aún no tienes cuenta.",
+      "passwordRule": "Al menos {{min}} caracteres y como máximo 72 bytes."
+    }
   },
   "agentsConfig": {
     "title": "Agentes",
@@ -1767,10 +1777,10 @@
     },
     "invite": "Invitar",
     "inviting": "Invitando…",
-    "invited": "Hay una invitación esperando a {{email}} como {{role}}. Se une cuando la acepta tras iniciar sesión con esa dirección.",
+    "invited": "Hay una invitación esperando a {{email}} como {{role}}. Envíale este enlace: se une cuando lo abre e inicia sesión con esa dirección.",
     "inviteError": "No se pudo invitar: {{message}}",
     "managersOnly": "Solo los gestores y los propietarios pueden invitar miembros. Tu rol aquí es {{role}}.",
-    "inviteLink": "Enlace que puedes enviarle (solo sirve para esa dirección)",
+    "inviteLink": "Su enlace (se muestra una vez; solo sirve para esa dirección)",
     "roleTooHigh": "Tu rol no puede invitar con este rol: un gestor invita lectores y gestores; solo un propietario invita a un propietario.",
     "pendingTitle": "Invitaciones pendientes",
     "pendingNone": "No hay invitaciones pendientes.",
@@ -4924,7 +4934,8 @@
     "tokenExpired": "Esta invitación ha caducado. Pide una nueva.",
     "subtitle": "Invitaciones para unirte a una empresa, a la espera de tu respuesta.",
     "count_one": "{{count}} invitación",
-    "count_other": "{{count}} invitaciones"
+    "count_other": "{{count}} invitaciones",
+    "needsLink": "Abre el enlace que te envió {{inviter}} para aceptarla."
   },
   "findings": {
     "title": "Hallazgos",

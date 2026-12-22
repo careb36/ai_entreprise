@@ -392,5 +392,16 @@ describe('company creation profile refresh', () => {
     expect(screen.getByTestId('current-path')).toHaveTextContent('/sprints')
     client.clear()
   })
-})
 
+  it('says who creates companies when this person may not (issue #952)', async () => {
+    vi.spyOn(api, 'getMyInvitations').mockResolvedValue({ invitations: [] })
+    useAuthStore.setState({ canCreateCompany: false })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter><CompanyNew /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/a company is created by an Owner of one/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Next →' })).not.toBeInTheDocument()
+  })
+})

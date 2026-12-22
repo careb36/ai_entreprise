@@ -3,7 +3,7 @@ import type { CompanyRole } from './companies'
 
 /**
  * A pending invitation to a company. Inviting adds nobody: the invitee
- * accepts or declines once signed in with the invited address.
+ * accepts with its link, or declines, once signed in with the invited address.
  */
 export interface Invitation {
   id: number
@@ -16,6 +16,8 @@ export interface Invitation {
   status: 'pending' | 'accepted' | 'declined' | 'revoked'
   created_at: string
   expires_at: string
+  /** On the invitee's own list: accepted only with the link they were sent. */
+  needs_link?: boolean
 }
 
 /**

@@ -3,7 +3,7 @@
 - ``GET /v1/companies/{company_id}/export`` — Owner only: the file holds every
   agent's prompt and the company's settings. Audited
   (``services/management/company_export.py``).
-- ``POST /v1/companies/import`` — any signed-in person: a new company from such
+- ``POST /v1/companies/import`` — whoever may create a company: a new company from such
   a file, which they own (``services/management/company_import.py``).
 """
 
@@ -11,7 +11,7 @@ from typing import Any
 
 from auth_policy import (
     current_user_if_required,
-    require_authenticated,
+    require_company_creation,
     require_company_role,
 )
 from database import get_session
@@ -58,7 +58,7 @@ async def import_company(
 ):
     """A new company from an export file; the caller owns it. What a file may
     not set, and what failed its check, is listed instead of applied."""
-    require_authenticated(user)
+    require_company_creation(session, user)
     try:
         return company_import.import_company(
             session,
