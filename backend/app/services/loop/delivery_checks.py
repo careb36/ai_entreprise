@@ -65,7 +65,12 @@ from services.evidence import (
 from services.evidence.acceptance import test_sources_of
 from services.evidence.criteria_tests import ACCEPTANCE_KIND
 from services.evidence.verification import check_tests_run
-from services.loop import delivery_autofix, delivery_static, delivery_suites
+from services.loop import (
+    delivery_autofix,
+    delivery_faults,
+    delivery_static,
+    delivery_suites,
+)
 from services.workspace import (
     daemon_liveness,
     delivery_commands,
@@ -106,6 +111,8 @@ async def run_delivery_tests(
     # The lint and the type check of the places it wrote in (issue #782).
     await delivery_static.run(ctx, static_files, static_outputs)
     if application:
+        # Whether the criteria's tests notice a fault (issue #981; opt-in).
+        await delivery_faults.run(ctx)
         await check_application(ctx)
 
 

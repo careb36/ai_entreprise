@@ -14,7 +14,8 @@ when the other changes.
 ``test_harness`` (what the delivery changed of how its own tests run) joins
 them for the same reason: it holds, and never refutes. So does the hold of
 ``criteria_tests`` on acceptance tests that already pass before anyone
-implemented their criteria.
+implemented their criteria, and that of ``planted_faults`` on tests that
+notice no fault in the code.
 
 It imports only those guards and ``out_of_scope``, and nothing that calls
 the daemon, the loop, the tools or a producer. ``out_of_scope`` reads the task's
@@ -36,6 +37,7 @@ from services.evidence import (
     criteria_tests,
     file_shrink,
     out_of_scope,
+    planted_faults,
     test_harness,
     tests_removed,
 )
@@ -80,7 +82,9 @@ def checks_and_holds(
 
     # What the delivery changed of how its own tests run (``test_harness``).
     harness = test_harness.check(evidence, test_harness.attempts_in_place(session, run))
-    checks = [c for c in (lost_tests, harness, shrunk_files, unasked) if c]
+    # Whether the criteria's tests notice a fault in the delivered code.
+    faults = planted_faults.check(evidence)
+    checks = [c for c in (lost_tests, harness, faults, shrunk_files, unasked) if c]
     holds: list[tuple[str, str]] = []
     if reason := tests_removed.hold_reason(lost_tests):
         holds.append((reason, tests_removed.HOLD_AREA))
@@ -90,6 +94,8 @@ def checks_and_holds(
     # the Verifier's own (``check_criteria``), only its hold is added here.
     early = criteria_tests.check_criteria(evidence or {})
     if reason := criteria_tests.hold_reason(early):
+        holds.append((reason, criteria_tests.HOLD_AREA))
+    if reason := planted_faults.hold_reason(faults):
         holds.append((reason, criteria_tests.HOLD_AREA))
     if reason := file_shrink.hold_reason(shrunk_files):
         holds.append((reason, file_shrink.HOLD_AREA))

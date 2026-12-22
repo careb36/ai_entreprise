@@ -166,6 +166,7 @@
         "review_tools",
         "signature_lookup",
         "task_worktree",
+        "test_commands",
         "workspace_edits"
       ],
       "modules": []
@@ -1920,6 +1921,10 @@
       ],
       "test_workspace_git_tool.py": [
         "tools",
+        "workspace"
+      ],
+      "test_planted_faults.py": [
+        "loop",
         "workspace"
       ],
       "test_workspace_host.py": [

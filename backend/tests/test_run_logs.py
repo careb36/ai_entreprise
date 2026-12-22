@@ -202,7 +202,7 @@ def test_a_sandboxed_run_keeps_its_streams_for_the_upload(tmp_path, monkeypatch)
         return result
 
     monkeypatch.setattr(sandbox, "run_bounded", fake_bounded)
-    monkeypatch.setattr(sandbox, "bwrap_command", lambda box, command, cwd: ["true"])
+    monkeypatch.setattr(sandbox, "bwrap_command", lambda *_args: ["true"])
     result = shell_exec.execute_shell_command(
         "true", str(tmp_path), sandbox={"mode": "bwrap"}, keep_full=True
     )

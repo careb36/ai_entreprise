@@ -8,7 +8,7 @@ module's docstring has the detail.
 - **Folder:** `backend/app/services/evidence/`
 - **May import:** [contracts](contracts.md), [platform](platform.md). Nothing else: it reads the daemon's reply as data and never calls the daemon, the loop, the tools or a producer.
 - **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `evidence_origin`, `fitness`, `manifests`, `out_of_scope`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `test_counts`, `touched`, `verification`, `wstg_tests`.
-- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `harness_configs`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `test_counts`, `test_harness`, `tests_removed`, `tests_skipped`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
+- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `harness_configs`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `planted_faults`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `test_counts`, `test_harness`, `tests_removed`, `tests_skipped`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
 
 ## How it works
 
@@ -176,6 +176,10 @@ implementation task is judged on the same tests with no such excuse.
   (`passed_first`, issue #981) is refuted once when the project has no code yet, then a person decides;
   with code there, a person decides when all of its tests pass (risk area
   `acceptance tests`), and the check only names them when some do.
+- `planted_faults.py` (issue #981, off unless `DELIVERY_PLANTED_FAULTS`):
+  how many of the small faults the daemon planted in the delivered Python the
+  criteria's tests noticed, naming the others. A person decides when none of
+  at least three was; no share refutes.
 - `acceptance.py`: plans QA's test-writing tasks. On a task branch, the tests
   judged are those of the task's lineage; the sprint's other test files are
   guarded on disk by the loop.

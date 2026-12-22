@@ -101,6 +101,7 @@ choose whether to send a request and how to word a reply that lacks a field:
 | --- | --- | --- |
 | `workspace.signatures` (`services/tools/signature_lookup.py`) | Not asked; `signatures` recorded `observed: false`, "does not announce workspace.signatures". | Asked; nobody answering is "an older daemon". With `true`, nobody answering says the daemons announce it. |
 | `workspace.hash` (`services/loop/delivery_checks.guard_test_files`) | Not asked, logged, as a daemon without the subject was before. | Asked; a failure is logged as before. |
+| `workspace.faults` (`services/loop/delivery_faults`, issue #981) | Not asked: the check says why nothing was measured. | Not asked either: only a daemon that announces it is asked. |
 | `workspace.git.commit` (`services/loop/delivery_autofix`) | No autofix: nothing is changed on disk that could not be committed. | No autofix either: only a daemon that announces it is asked. |
 | `workspace.git.overlap` (`services/loop/branch_overlap`, issue #781) | Not asked: no overlap is observed during the sprint; the integration still finds a conflict at the end. | Not asked either: only a daemon that announces it is asked. |
 | `workspace.git.resolve` (issue #781) | No resolution: the conflict waits for a person, as before. | Not asked: only a daemon that announces it resolves. |
@@ -208,6 +209,7 @@ request; a subject that refuses has `$defs/ok` and `$defs/refusal`).
 | `workspace.browse` | request | `host_folders.py` | `path`? | `host`, `path`, `parent`, `entries`, `shortcuts`, `roots`, `truncated` |
 | `workspace.inspect` | request | `host_folders.py` | `path`, `snapshot`? | `host`, `path`, `name`, `exists`, `is_dir`, `git`, `snapshot`? (with `playwright`: the version the project pins, `playwright_pin.py`, #315) |
 | `workspace.hash` | request | `file_hash.py` | `workspace_root`, `paths` | `files` (`present` with `sha256`, `missing`, `rejected`, `workspace_missing`) |
+| `workspace.faults` | request | `planted_faults.py`, `sandbox.py` | `workspace_root`, `command`, `files` (`path`, `sha256`, `lines`), `sandbox`, `max_faults`?, `total_seconds`?, `timeout_seconds`? (§5.20) | `possible`, `faults` (`path`, `line`, `before`, `after`, `exit_code` or `timed_out`), `not_run`, `skipped`, `control`?, `sandbox`? |
 | `workspace.undo` | request | `delivery_snapshot.py` | `workspace_root`, `snapshot_id` | `ok`, `snapshot`, `restored`, `removed`, `unchanged` (files already back to their bytes from before) |
 | `workspace.list` | request | `workspace_read.py` | `workspace_root`, `path`?, `depth`? | `path`, `entries`, `truncated` |
 | `workspace.read` | request | `workspace_read.py`, `document_text.py` | `workspace_root`, `path`, `start_line`?, `lines`?, `extract`? (§5.8) | `path`, `sha256`, `bytes`, `binary`, `text`, `lines`, `first_line`, `last_line`, `truncated`; with `extract`, `format` and `extracted` |
@@ -1158,11 +1160,29 @@ queued delivery:
 | Setting | Held on | A refusal |
 | --- | --- | --- |
 | `FABRIQUE_PROJECT_ROOTS` | every `workspace_root` (the daemon's default folder when the request names none), and the `path` of `workspace.browse` and `workspace.inspect` | `{"error": {"status": 403, "message"}}`; for a subject that reports failures in its own reply (§4), `error` there: `workspace.generate` (`ok: false`, no files), `workspace.execute`, `workspace.app.check`, `workspace.console.*`, `workspace.git.prepare` |
-| `FABRIQUE_SANDBOX_REQUIRED` | `workspace.execute` and `workspace.app.check` in host mode (named, or no `sandbox`): refused unless it is `host`, raised with `container` or `bwrap` (§5.2) | `error: "sandbox unavailable: host mode is off on this daemon…"`; nothing ran |
+| `FABRIQUE_SANDBOX_REQUIRED` | `workspace.execute`, `workspace.app.check` and `workspace.faults` in host mode (named, or no `sandbox`): refused unless it is `host`, raised with `container` or `bwrap` (§5.2) | `error: "sandbox unavailable: host mode is off on this daemon…"`; nothing ran |
 | `FABRIQUE_SANDBOX_ENV_ALLOW` | the names in `sandbox.env` | The command runs without them; the reply's `sandbox.env_refused` lists them. A request's own `env_refused` is dropped |
 
 `workspace.browse` lists only folders that may be opened, opens at the home
 folder or the first root, and its `roots` are the operator's.
+
+### 5.20 `workspace.faults`: small faults in the delivered code (additive, issue #981)
+
+The daemon replaces one token at a time (a comparison, an operator, a
+constant) on the lines the request names, and runs `command` against each
+(`planted_faults.py`). The faulty file is written in a temporary folder of the
+daemon and mounted read-only over the original inside the sandbox: the project
+on disk is never changed. `host` mode has no mounts, so it is refused.
+
+- `files` names each file with the `sha256` the delivery wrote; a file whose
+  content differs, or that is not Python, is in `skipped`.
+- `control` is a run with nothing planted. When it does not exit 0, no fault
+  runs and `faults` is empty.
+- At most 20 faults (`max_faults`, 8 by default) and 900 s in all
+  (`total_seconds`, 300 by default). `possible` counts the faults the lines
+  allow; `not_run` the chosen ones left out for lack of time.
+- The daemon judges nothing: a fault the tests did not notice is one whose run
+  ended with `exit_code` 0.
 `workspace.status` announces the limits, names and folders only:
 `project_roots` (`configured`, `roots`, `problems`), `host_mode` (`allowed`,
 `required`) and `sandbox_variables` (`allowed`). A daemon that sends none is

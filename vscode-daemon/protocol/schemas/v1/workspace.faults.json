@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fabrique:daemon-protocol:v1:workspace.faults",
+  "title": "workspace.faults",
+  "description": "Whether the tests notice small faults planted in the delivered code, each mounted over the file inside the sandbox (planted_faults.py).",
+  "x-protocol-version": 1,
+  "x-subject": "workspace.faults",
+  "x-kind": "request",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "properties": {
+        "workspace_root": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An absolute path on the daemon's machine."
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "description": "The delivered content; a file that differs is skipped."
+              },
+              "lines": {
+                "type": "array",
+                "description": "Inclusive line ranges.",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            },
+            "required": [
+              "path",
+              "sha256",
+              "lines"
+            ]
+          }
+        },
+        "sandbox": {
+          "type": "object"
+        },
+        "command_policy": {
+          "type": "object"
+        },
+        "max_faults": {
+          "type": "integer"
+        },
+        "total_seconds": {
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "workspace_root",
+        "command",
+        "files"
+      ]
+    },
+    "ok": {
+      "type": "object",
+      "properties": {
+        "possible": {
+          "type": "integer"
+        },
+        "not_run": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ]
+          }
+        },
+        "faults": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              },
+              "before": {
+                "type": "string"
+              },
+              "after": {
+                "type": "string"
+              },
+              "exit_code": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "timed_out": {
+                "const": true
+              }
+            },
+            "required": [
+              "path",
+              "line",
+              "before",
+              "after"
+            ]
+          }
+        },
+        "control": {
+          "type": "object",
+          "properties": {
+            "exit_code": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "timed_out": {
+              "const": true
+            }
+          }
+        },
+        "sandbox": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "possible",
+        "not_run",
+        "skipped",
+        "faults"
+      ]
+    },
+    "refusal": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "integer",
+              "minimum": 400,
+              "maximum": 599
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "error"
+      ]
+    },
+    "reply": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/refusal"
+        },
+        {
+          "$ref": "#/$defs/ok"
+        }
+      ]
+    }
+  }
+}

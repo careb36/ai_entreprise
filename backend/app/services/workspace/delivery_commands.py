@@ -17,6 +17,8 @@ returns what the daemon replied, as observations (ADR 0012, ADR 0018):
 - ``check_app``: the application started in the sandbox and probed
   (``workspace.app.check``, ``vscode-daemon/app_run.py``), bounded by the
   daemon's own phases;
+- ``plant_faults``: whether the tests notice small faults in the delivered
+  code (``workspace.faults``);
 - ``browser_image``: the browser sandbox image of the Playwright release the
   project pins, from the daemon's fresh snapshot (``browser_images.py``).
 
@@ -28,12 +30,14 @@ nothing here judges a reply.
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 from config import settings
 
 from services.workspace import (
     browser_images,
+    daemon_liveness,
     dependency_install,
     folder_commands,
     run_logs,
@@ -43,6 +47,8 @@ from services.workspace import (
     workspace_daemon,
 )
 from services.workspace.project_profile import Context
+
+logger = logging.getLogger(__name__)
 
 # The application check's bounded phases beyond the ready and e2e bounds, as
 # ``vscode-daemon/app_run.py`` sets them: ``docker run -d`` (LAUNCH_SECONDS,
@@ -56,6 +62,11 @@ BROWSER_PROBE_SECONDS = 90.0
 # PROBE_SECONDS: its own 40 s bound and the in-container margin).
 SECURITY_PROBE_SECONDS = 60.0
 FULL_LOG_UPLOAD_SECONDS = 60.0
+# The faults planted in a delivery (``plant_faults``): the daemon's bound for
+# all their runs, and the start and removal of the containers around it.
+FAULTS_SUBJECT = "workspace.faults"
+FAULTS_SECONDS = 300
+FAULTS_MARGIN_SECONDS = 90.0
 REPLY_MARGIN_SECONDS = dependency_install.REPLY_MARGIN_SECONDS
 
 # The fields of the application check's reply the checks read.
@@ -227,6 +238,34 @@ async def run_in_folder(
     ``evidence["command_runs"]`` and the output received
     (``folder_commands.execute``)."""
     return await folder_commands.execute(ctx, kind, folder, command, box, unavailable)
+
+
+async def plant_faults(ctx: Context, request: dict[str, Any]) -> dict[str, Any]:
+    """Have the daemon plant faults in the delivered code and run the tests
+    against each (``workspace.faults``, ``vscode-daemon/planted_faults.py``):
+    its reply, or ``{"reason": ...}`` when nothing was measured. Only a daemon
+    that announces the subject is asked."""
+    if daemon_liveness.announces(FAULTS_SUBJECT) is not True:
+        return {"reason": "the workspace daemon does not announce it"}
+    box, unavailable = await folder_commands.sandbox_box(ctx)
+    if box is None:
+        return {"reason": unavailable or "no sandbox"}
+    try:
+        return await workspace_daemon.daemon_request(
+            ctx.nats,
+            FAULTS_SUBJECT,
+            {
+                "workspace_root": ctx.evidence.get("workspace_root"),
+                "sandbox": box,
+                "timeout_seconds": sandbox.test_seconds(),
+                "total_seconds": FAULTS_SECONDS,
+                **request,
+            },
+            FAULTS_SECONDS + FAULTS_MARGIN_SECONDS,
+        )
+    except (workspace_daemon.DaemonUnavailable, workspace_daemon.DaemonError) as e:
+        logger.warning("No fault planted in the delivery: %s", e)
+        return {"reason": str(e)[:300] or type(e).__name__}
 
 
 async def browser_image(ctx: Context) -> dict[str, Any] | None:
