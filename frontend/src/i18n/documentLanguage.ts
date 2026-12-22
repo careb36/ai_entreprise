@@ -10,6 +10,15 @@ export function interfaceLanguage(language: string | undefined): string {
 }
 
 /**
+ * The interface language of a first visit: the first of the browser's
+ * languages, in the person's order, that the interface has; English for none.
+ */
+export function browserLanguage(preferred: readonly string[] = globalThis.navigator?.languages ?? []): string {
+  const primaries = preferred.map(language => language.split('-')[0].toLowerCase())
+  return primaries.find(primary => (LANGUAGES as readonly string[]).includes(primary)) ?? 'en'
+}
+
+/**
  * Keeps `<html lang>` on the interface's language (WCAG 2.2 SC 3.1.1,
  * Language of Page): a screen reader picks its voice and a browser its
  * hyphenation and translation offer from it, so a person who chose Spanish

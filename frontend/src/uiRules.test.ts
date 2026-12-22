@@ -2,12 +2,12 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { checkSource, checkViews, countByEntry } from './test/uiRules'
+import { checkModules, checkSource, checkText, checkViews, countByEntry } from './test/uiRules'
 
 /**
  * The guard on the views' text and accessibility (`src/test/uiRules.ts`): what
  * the i18next lint rule cannot see, and the accessibility basics, in
- * `pages/` and `components/`. Its allowlist (`src/test/uiRulesBaseline.json`)
+ * `pages/` and `components/`, and the sentences in the `.ts` modules. Its allowlist (`src/test/uiRulesBaseline.json`)
  * only shrinks, as `scripts/file_size_baseline.json` does.
  */
 const SRC = dirname(fileURLToPath(import.meta.url))
@@ -61,6 +61,16 @@ describe('the view rules', () => {
     expect(rules('const A = () => <button onClick={f}>{t("a")}</button>')).toEqual([])
   })
 
+  it('reports a sentence written in a .ts module, not a key, a class list or a console line', () => {
+    const sentences = (source: string) => checkText('services/example.ts', source).map(v => v.text)
+    expect(sentences("throw new Error('Request timed out. Check your connection.')")).toHaveLength(1)
+    expect(sentences('set({ error: `Connection lost. Trying again in ${n}s` })')).toHaveLength(1)
+    expect(sentences("const map = { 404: 'Resource not found.' }")).toHaveLength(1)
+    expect(sentences("t('a.b', { defaultValue: 'Could not save it now' }); i18n.t('a.b')")).toEqual([])
+    expect(sentences("console.error('Failed to parse the message:', error)")).toEqual([])
+    expect(sentences("const a = 'flex items-center gap-2'; const b: 'Not started yet' | 'x' = c")).toEqual([])
+  })
+
   it('reports turning the i18next rule off, by name or wholesale', () => {
     expect(rules('// eslint-disable-next-line i18next/no-literal-string\nconst A = () => <p>Hi</p>')).toEqual(['text/lint-disabled'])
     expect(rules('/* eslint-disable */\nconst A = 1')).toEqual(['text/lint-disabled'])
@@ -69,7 +79,7 @@ describe('the view rules', () => {
 })
 
 describe('the views keep to the rules', () => {
-  const found = checkViews(SRC)
+  const found = [...checkViews(SRC), ...checkModules(SRC)]
   const counts = countByEntry(found)
   const baseline = JSON.parse(readFileSync(BASELINE, 'utf8')) as { description: string; allowlist: Record<string, number> }
 
@@ -90,6 +100,16 @@ describe('the views keep to the rules', () => {
     }
     const report = stale.map(([entry, allowed]) => `${entry}: allowed ${allowed}, found ${counts[entry] ?? 0}`).join('\n')
     expect(stale, `Fixed, so lower the allowlist (UPDATE_UI_RULES_BASELINE=1 npx vitest run src/uiRules.test.ts):\n${report}`).toEqual([])
+  })
+})
+
+describe('the errors a page shows', () => {
+  it("go through errorDetail, which prefers the server's reason", () => {
+    const own = join('services', 'api', 'client.ts') // where errorDetail is
+    const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+      .filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && name !== own)
+    const bypass = /instanceof Error\s*\?\s*[\w.]+\.message|error as any\)\??\.message/
+    expect(files.filter(name => bypass.test(readFileSync(join(SRC, name), 'utf8')))).toEqual([])
   })
 })
 
