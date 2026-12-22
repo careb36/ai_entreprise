@@ -126,8 +126,7 @@
     },
     "backend/app/services/evidence/verification.py": {
       "assignment": 1,
-      "list-item": 1,
-      "misc": 2
+      "list-item": 1
     },
     "backend/app/services/integrations/chat_approvals.py": {
       "arg-type": 2
