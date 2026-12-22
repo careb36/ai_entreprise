@@ -118,7 +118,7 @@ def _load() -> tuple[_Model | None, str | None]:
     try:
         import numpy
         import onnxruntime
-        from tokenizers import Tokenizer
+        from tokenizers import Tokenizer, Truncation
     except ImportError as exc:
         return None, f"the model runtime is not installed ({exc.name})"
     try:
@@ -128,9 +128,10 @@ def _load() -> tuple[_Model | None, str | None]:
         session = onnxruntime.InferenceSession(str(directory / "model.onnx"), options,
                                                providers=["CPUExecutionProvider"])
         tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
-        tokenizer.enable_truncation(max_length=int(MANIFEST["max_tokens"]))
-        tokenizer.no_padding()
-        model = _Model(session, tokenizer, numpy)
+        # Set before compile(), which returns the immutable object that encodes.
+        tokenizer.truncation = Truncation(max_length=int(MANIFEST["max_tokens"]))
+        tokenizer.padding = None
+        model = _Model(session, tokenizer.compile(), numpy)
         for text, near, far in SELF_CHECK:
             a, b, c = (model.vector(t) for t in (text, near, far))
             if len(a) != MANIFEST["dimensions"]:
