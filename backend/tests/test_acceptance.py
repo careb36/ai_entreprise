@@ -163,6 +163,7 @@ def test_failing_tests_first_then_the_implementation_that_verifies_the_criteria(
         "outcome": "pass",
         "observation": "a test ran for every criterion: REQ-1.1 fail, REQ-1.2 fail",
         "results": {"REQ-1.1": "fail", "REQ-1.2": "fail"},
+        "basis": "observation",
     }
     assert "acceptance_tests_untouched" not in checks
     assert verification.verdict == "verified"
@@ -222,6 +223,7 @@ def test_failing_tests_first_then_the_implementation_that_verifies_the_criteria(
         "outcome": "pass",
         "observation": "REQ-1.1 pass, REQ-1.2 pass",
         "results": {"REQ-1.1": "pass", "REQ-1.2": "pass"},
+        "basis": "observation",
     }
     assert checks["acceptance_tests_untouched"]["outcome"] == "pass"
     assert verification.verdict == "verified"

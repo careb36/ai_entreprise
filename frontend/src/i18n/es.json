@@ -1196,6 +1196,22 @@
       "aria": "Evidencia por veredicto",
       "all": "Todas"
     },
+    "checkedSupplied": "Comprobado con evidencia aportada",
+    "suppliedHint": "Las comprobaciones del Verificador sobre evidencia que envió quien llamó: es una afirmación suya, no una observación. Puede refutar la ejecución, nunca verificarla.",
+    "suppliedCheck": "Con evidencia aportada",
+    "origin": {
+      "platform": "Observada por la plataforma",
+      "unknown": "No se registró el origen de la evidencia",
+      "supplied": "Evidencia aportada por {{who}}",
+      "requested": "Pedida por {{who}}, sin evidencia",
+      "user": "el usuario #{{id}}",
+      "api_token": "el token de API #{{id}}",
+      "anonymous": "alguien sin autenticar"
+    },
+    "notObserved": {
+      "nothing_observed": "La plataforma no observó nada de esta ejecución: ningún archivo escrito, ninguna prueba ni comando, ninguna conclusión de CI. Lo que hay es el relato del propio productor.",
+      "supplied_evidence": "La evidencia la aportó quien llamó y la plataforma no la observó: puede refutar esta ejecución, no verificarla."
+    },
     "claimedHint": "Lo que el productor informó sobre su propia ejecución: una afirmación, no una comprobación.",
     "observedHint": "Lo que el Verificador observó por sí mismo, a partir de lo que entregó la ejecución.",
     "chooseDecision": "Elegí una decisión…",
@@ -6078,6 +6094,7 @@
       "artifact_nonempty": "La entrega no está vacía",
       "claimed_files_present": "Los archivos declarados existen",
       "claimed_tests_evidenced": "Las pruebas declaradas tienen evidencia",
+      "observed_by_platform": "Observado por la plataforma",
       "files_written": "Archivos escritos según lo declarado",
       "risk_tier": "Nivel de riesgo",
       "tests_run": "Pruebas ejecutadas",

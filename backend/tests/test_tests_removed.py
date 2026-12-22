@@ -19,8 +19,16 @@ from collections import Counter
 
 import file_diff  # the daemon's modules, on sys.path via conftest
 import workspace_move
+from fastapi.encoders import jsonable_encoder
+from models.agent_run import AgentRun
 from services.evidence import tests_removed
-from verification_helpers import _ingest, _make_company, _payload, _verify
+from services.evidence.verification import verify_agent_run
+from verification_helpers import (
+    _ingest,
+    _make_company,
+    _payload,
+    _verify,
+)
 
 OLD = "".join(f"def test_{i}():\n    assert {i} == {i}\n\n\n" for i in range(4))
 
@@ -203,12 +211,17 @@ def test_a_project_test_is_lost_even_when_the_task_wrote_others():
     assert result["task_born"] == []
 
 
-def _deliver(test_client, monkeypatch, tmp_path, company_id, artifact, write):
+def _verify_as_platform(session, run_id, evidence):
+    """The verification as the loop makes it: the evidence is the platform's
+    observation, which the route never takes from a caller (issue #957)."""
+    run = session.get(AgentRun, run_id)
+    return jsonable_encoder(verify_agent_run(session, run, evidence))
+
+
+def _deliver(session, test_client, monkeypatch, tmp_path, company_id, artifact, write):
     payload = _payload(company_id, external_ref="task-21", artifact=artifact)
     run = _ingest(test_client, monkeypatch, tmp_path, payload).json()
-    return _verify(
-        test_client, run["id"], company_id, {"workspace_writes": [write]}
-    ).json()
+    return _verify_as_platform(session, run["id"], {"workspace_writes": [write]})
 
 
 def test_the_verifier_reads_the_earlier_attempts_of_the_same_task(
@@ -216,6 +229,7 @@ def test_the_verifier_reads_the_earlier_attempts_of_the_same_task(
 ):
     company_id = _make_company(sqlite_session)
     _deliver(
+        sqlite_session,
         test_client,
         monkeypatch,
         tmp_path,
@@ -225,6 +239,7 @@ def test_the_verifier_reads_the_earlier_attempts_of_the_same_task(
     )
 
     body = _deliver(
+        sqlite_session,
         test_client,
         monkeypatch,
         tmp_path,
@@ -247,14 +262,14 @@ def test_another_tasks_earlier_tests_do_not_count(
     company_id = _make_company(sqlite_session)
     other = _payload(company_id, external_ref="task-7", artifact="first")
     run = _ingest(test_client, monkeypatch, tmp_path, other).json()
-    _verify(
-        test_client,
+    _verify_as_platform(
+        sqlite_session,
         run["id"],
-        company_id,
         {"workspace_writes": [_written(WIDE, None, FIRST)]},
     )
 
     body = _deliver(
+        sqlite_session,
         test_client,
         monkeypatch,
         tmp_path,

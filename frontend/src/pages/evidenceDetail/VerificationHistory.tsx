@@ -5,6 +5,7 @@ import { Verdict } from '../../components/Verdict'
 import { Button, MachineName, Panel } from '../../components/ui'
 import { diffChecks, type CheckChange } from '../../lib/verificationDiff'
 import { CheckOutcome, OutcomeCounts } from './Checks'
+import { EvidenceOriginNote } from './EvidenceOrigin'
 
 function ChangeRow({ change }: { change: CheckChange }) {
   const { t } = useTranslation()
@@ -40,14 +41,15 @@ function ChangeRow({ change }: { change: CheckChange }) {
 export function VerificationHistory({ verifications, isError, onVerify, verifying, verifyFailed }: {
   verifications: readonly AgentRunVerification[]
   isError: boolean
-  onVerify: () => void
+  /** Absent for the factory's own runs: only the platform verifies those. */
+  onVerify?: () => void
   verifying: boolean
   verifyFailed: boolean
 }) {
   const { t, i18n } = useTranslation()
   return (
     <Panel title={t('evidence.verificationHistory')}
-      actions={<Button size="sm" variant="ghost" icon={ShieldCheck} loading={verifying} onClick={onVerify}>{t('evidence.verify')}</Button>}>
+      actions={onVerify && <Button size="sm" variant="ghost" icon={ShieldCheck} loading={verifying} onClick={onVerify}>{t('evidence.verify')}</Button>}>
       {verifyFailed && <p role="alert" className="px-3 pt-2.5 text-sm text-danger">{t('evidence.verifyError')}</p>}
       {isError ? <p role="alert" className="px-3 py-2.5 text-sm text-danger">{t('evidence.historyError')}</p> :
         verifications.length === 0 ? <p className="px-3 py-2.5 text-sm text-fg-muted">{t('evidence.noVerifications')}</p> : (
@@ -64,6 +66,7 @@ export function VerificationHistory({ verifications, isError, onVerify, verifyin
                     <time dateTime={verification.observed_at} className="text-xs text-fg-subtle tabular-nums">
                       {new Date(verification.observed_at).toLocaleString(i18n.language)}
                     </time>
+                    <EvidenceOriginNote verification={verification} />
                   </div>
                   {!previous ? (
                     <p className="text-sm">

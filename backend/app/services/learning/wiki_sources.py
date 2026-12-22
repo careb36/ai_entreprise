@@ -34,6 +34,7 @@ from models import (
     SprintBoardNote,
     Verification,
 )
+from models.agent_run import IN_HOUSE_PRODUCERS
 from sqlmodel import Session, select
 
 FILE_SCAN = 500
@@ -60,10 +61,16 @@ def file_observations(
     session: Session, company_id: int, paths: set[str] | None = None
 ) -> dict[str, list[dict[str, Any]]]:
     """Per path, what the company's recorded daemon reports observed, newest
-    first: ``{sha256, run_id, verification_id, verdict, observed_at}``."""
+    first: ``{sha256, run_id, verification_id, verdict, observed_at}``. Only the
+    factory's own runs hold a daemon report; another producer's evidence is
+    what a caller supplied."""
     rows = session.exec(
         select(Verification)
-        .where(Verification.company_id == company_id)
+        .join(AgentRun, AgentRun.id == Verification.agent_run_id)
+        .where(
+            Verification.company_id == company_id,
+            AgentRun.producer.in_(IN_HOUSE_PRODUCERS),  # type: ignore[attr-defined]
+        )
         .order_by(Verification.id.desc())  # type: ignore[union-attr]
         .limit(FILE_SCAN)
     ).all()
