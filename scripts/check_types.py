@@ -64,7 +64,7 @@ OPTIONS = (
 NOISE = (
     r'^Unexpected keyword argument "table" for "__init_subclass__"',
     r'has no attribute "(in_|not_in|is_|is_not|asc|desc|like|ilike|contains|label)"$',
-    r'"int \| None"; expected "int"$',
+    r'"int \| None"; expected "int( \| str)?"$',
     r'^Invalid index type "int \| None" for "dict\[int, ',
 )
 _ERROR = re.compile(r"^(?P<path>[^:]+):\d+: error: (?P<text>.*?)(?:  \[(?P<code>[a-z-]+)\])?$")

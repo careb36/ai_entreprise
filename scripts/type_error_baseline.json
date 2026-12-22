@@ -149,7 +149,6 @@
       "assignment": 1
     },
     "backend/app/services/loop/board_moves.py": {
-      "arg-type": 1,
       "union-attr": 1
     },
     "backend/app/services/loop/branch_overlap.py": {
@@ -185,7 +184,6 @@
       "arg-type": 1
     },
     "backend/app/services/loop/live_state.py": {
-      "arg-type": 1,
       "misc": 1,
       "operator": 3
     },
@@ -252,9 +250,6 @@
     },
     "backend/app/services/management/company_import.py": {
       "union-attr": 2
-    },
-    "backend/app/services/management/manager_actions.py": {
-      "arg-type": 1
     },
     "backend/app/services/management/manager_actions_extra.py": {
       "arg-type": 1
@@ -433,15 +428,10 @@
     "backend/app/services/platform/password_change.py": {
       "list-item": 1
     },
-    "backend/app/services/platform/scim_groups.py": {
-      "arg-type": 1
-    },
     "backend/app/services/platform/scim_tokens.py": {
-      "arg-type": 2,
       "operator": 1
     },
     "backend/app/services/platform/scim_users.py": {
-      "arg-type": 1,
       "assignment": 1,
       "operator": 1
     },

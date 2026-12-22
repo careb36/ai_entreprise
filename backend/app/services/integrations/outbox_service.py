@@ -165,7 +165,7 @@ async def _deliver(
     session: Session, nats_client: NATSClient, event: OutboxEvent
 ) -> None:
     """Send one row where its kind goes; raises when it could not."""
-    payload = (
+    payload: Any = (
         json.loads(event.payload) if isinstance(event.payload, str) else event.payload
     )
     correlation_id = event.ensure_correlation_id()
