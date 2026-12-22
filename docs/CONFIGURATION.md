@@ -480,7 +480,7 @@ Task events and audit rows are never deleted. Archiving: [`docs/OPERATIONS.md`](
 | `FRONTEND_ALLOWED_HOSTS` | `""` | Comma-separated host names, besides localhost, the frontend answers under. |
 | `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container keeps restarting with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
 
-Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED`, `SPAN_STORAGE_TYPE` and `MEMORY_MAX_TRACES` (Jaeger keeps the latest 10,000 traces in memory), `NATS_MONITORING` (NATS serves its monitoring endpoint on the container's loopback, for the healthcheck), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
+Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `NATS_MONITORING` (NATS serves its monitoring endpoint on the container's loopback, for the healthcheck), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`. Jaeger is configured by a file, [`jaeger/config.yaml`](../jaeger/config.yaml): OTLP over HTTP on 4318, the UI and its API on 16686, and the latest 10,000 traces in memory.
 
 ## The desktop app
 

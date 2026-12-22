@@ -1,0 +1,47 @@
+# Jaeger v2, in the OpenTelemetry Collector's configuration format
+# (docker-compose.yml mounts it; upstream's own default for reference is
+# cmd/jaeger/internal/all-in-one.yaml in the jaegertracing/jaeger repository).
+# Only what the stack uses is on: OTLP/HTTP in, the latest traces in memory,
+# the UI and its query API. Check an edit with `jaeger validate --config`.
+service:
+  extensions: [jaeger_storage, jaeger_query, healthcheckv2]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [jaeger_storage_exporter]
+  telemetry:
+    metrics:
+      level: none   # no metrics endpoint: nothing here scrapes one
+
+extensions:
+  jaeger_storage:
+    backends:
+      memory_store:
+        memory:
+          max_traces: 10000   # the oldest is dropped; a restart loses them all
+  jaeger_query:
+    storage:
+      traces: memory_store
+    enable_tracing: false   # on, it exports its own spans to a port 4317 nothing serves
+    http:
+      endpoint: 0.0.0.0:16686
+    grpc:
+      endpoint: 127.0.0.1:16685
+  healthcheckv2:
+    use_v2: true
+    http:
+      endpoint: 127.0.0.1:13133   # for the container's own healthcheck
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: memory_store

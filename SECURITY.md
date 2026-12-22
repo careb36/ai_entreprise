@@ -342,7 +342,8 @@ Guidance).
   repository, so it has no version to pin, and keeps a writable root; the
   opt-in `docker-daemon` compose service runs the stock Python image as root;
   the third-party images of `docker-compose.yml` (NATS, Postgres, Neo4j) are
-  by tag; Jaeger's is by digest, the last release of its v1.
+  by tag; Jaeger's is by tag and digest, on a read-only root filesystem with
+  every capability dropped.
 
 ## 7. Data Privacy and Database Security
 
