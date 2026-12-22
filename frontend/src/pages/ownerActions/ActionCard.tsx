@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ClipboardCheck } from 'lucide-react'
 import { useOwnerActionMutations, useOwnerActionRun } from '../../hooks/useOwnerActions'
-import { errorDetail, type OwnerAction, type OwnerActionPreview } from '../../services/api'
+import { errorDetail, refusesOperator, type OwnerAction, type OwnerActionPreview } from '../../services/api'
 import { ConfirmDialog } from './ConfirmDialog'
 import { RunPanel } from './RunPanel'
 
@@ -98,7 +98,7 @@ export function ActionCard({ companyId, action }: { companyId: number; action: O
         </div>
       </form>
       {run && (
-        <RunPanel run={run} canCancel cancelling={mutations.cancel.isPending}
+        <RunPanel run={run} canCancel={!refusesOperator(action)} cancelling={mutations.cancel.isPending}
           onCancel={() => mutations.cancel.mutate({ name: action.name, runId: run.id })} />
       )}
       {action.last_runs.length > 1 && (

@@ -174,7 +174,7 @@ def test_a_streamed_call_is_recorded_as_the_reassembled_answer(proxy, recorder, 
     with FaultServer([step]) as server:
         monkeypatch.setattr(proxy, "DEEPSEEK_PROXY_URL", server.base_url)
         resp = proxy.app.test_client().post(
-            "/v1/chat/completions", headers={"X-Agent-Role": "Developer"},
+            "/v1/chat/completions", headers={"X-Agent-Role": "Developer", "X-Internal-Token": TOKEN},
             json={"model": "deepseek-v4-pro", "messages": [{"role": "user", "content": "go"}]})
     assert resp.status_code == 200, resp.get_json()
     assert server.received[0].body["stream"] is True

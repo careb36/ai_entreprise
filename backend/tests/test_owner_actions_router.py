@@ -1,7 +1,8 @@
 """Owner actions from the app (issue #701, ``docs/design/owner-actions.md``).
 
 Only a signed-in Owner may see, preview, start or cancel an action: a
-Manager and an Owner's API token get 403. The checkout is one folder name,
+Manager and an Owner's API token get 403. An action on the deployment also
+needs its operator (``OPERATOR_EMAILS``). The checkout is one folder name,
 never a path. A start must echo the confirmation's digest, one run of an
 action runs at a time, a run is cancelled on request, and start, cancel and
 finish are rows of the company's hash chain. The inbox lists the actions for
@@ -10,11 +11,23 @@ replaced); the job has its own tests (``test_owner_action_runner.py``).
 """
 
 import secrets
+from dataclasses import replace
 
 import audit_signing
 import pytest
 from audit_chain import verify_chain
-from models import AuditLog, Company, CompanyMember, OwnerActionRun, User
+from auth_policy import operator_refusal
+from config import settings
+from models import (
+    AuditLog,
+    Company,
+    CompanyMember,
+    OwnerActionRun,
+    SsoConnection,
+    SsoDomain,
+    SsoIdentity,
+    User,
+)
 from services.management import owner_action_runner, owner_actions, self_host_snapshot
 from services.platform import api_tokens
 from sqlmodel import select
@@ -34,6 +47,15 @@ def _audit(monkeypatch, tmp_path):
     monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path / "audit"))
     key = secrets.token_hex(16)
     monkeypatch.setattr(audit_signing, "_configured_key", lambda: key)
+    monkeypatch.setattr(settings, "OPERATOR_EMAILS", "")
+
+
+def _operator(session, company_id):
+    """An Owner of the company who is also an operator of the deployment."""
+    headers = _member(session, company_id, "Owner")
+    user = session.exec(select(User).order_by(User.id.desc())).first()
+    settings.OPERATOR_EMAILS += f",{user.email}"  # the fixture restores it
+    return headers
 
 
 @pytest.fixture
@@ -103,7 +125,7 @@ def test_only_a_signed_in_owner_sees_or_starts_an_action(
     launched,
 ):
     company = _company(sqlite_session)
-    owner = _member(sqlite_session, company.id, "Owner")
+    owner = _operator(sqlite_session, company.id)
     manager = _member(sqlite_session, company.id, "Manager")
     token = _owner_token(sqlite_session, company.id)
     body = {"company_id": company.id, "params": PARAMS}
@@ -172,7 +194,7 @@ def test_the_checkout_is_one_folder_name_never_a_path(
     name,
 ):
     company = _company(sqlite_session)
-    owner = _member(sqlite_session, company.id, "Owner")
+    owner = _operator(sqlite_session, company.id)
     response = test_client.post(
         f"/v1/owner_actions/{NAME}/preview",
         json={"company_id": company.id, "params": {**PARAMS, "checkout_name": name}},
@@ -193,7 +215,7 @@ def test_unknown_parameters_and_out_of_range_values_are_refused(
     launched,
 ):
     company = _company(sqlite_session)
-    owner = _member(sqlite_session, company.id, "Owner")
+    owner = _operator(sqlite_session, company.id)
     for params in (
         {**PARAMS, "command": "rm -rf /"},
         {**PARAMS, "token_budget": 10**9},
@@ -215,7 +237,7 @@ def test_the_confirmation_shows_cost_and_effect_and_must_be_echoed(
     launched,
 ):
     company = _company(sqlite_session)
-    owner = _member(sqlite_session, company.id, "Owner")
+    owner = _operator(sqlite_session, company.id)
     shown = _preview(test_client, company.id, owner, {**PARAMS, "urgent": True})
     assert shown["cost"]["token_budget"] == 50000
     assert shown["cost"]["max_seconds"] == 600 + owner_actions.CHECKOUT_SECONDS
@@ -253,8 +275,8 @@ def test_one_run_at_a_time_then_cancel_and_the_chain_holds_each_step(
 ):
     company = _company(sqlite_session)
     other_company = _company(sqlite_session)
-    owner = _member(sqlite_session, company.id, "Owner")
-    other_owner = _member(sqlite_session, other_company.id, "Owner")
+    owner = _operator(sqlite_session, company.id)
+    other_owner = _operator(sqlite_session, other_company.id)
     first = _start(test_client, company.id, owner)
     assert first.status_code == 202
     run_id = first.json()["id"]
@@ -320,7 +342,7 @@ def test_a_missing_harness_makes_the_action_unavailable(
 ):
     monkeypatch.setattr(self_host_snapshot, "harness_dir", lambda: None)
     company = _company(sqlite_session)
-    owner = _member(sqlite_session, company.id, "Owner")
+    owner = _operator(sqlite_session, company.id)
     entry = test_client.get(
         f"/v1/owner_actions?company_id={company.id}", headers=owner
     ).json()["actions"][0]
@@ -335,10 +357,13 @@ def test_the_inbox_lists_the_actions_for_an_owner_only(
     enforcement,  # noqa: F811
 ):
     company = _company(sqlite_session)
-    owner = _member(sqlite_session, company.id, "Owner")
+    owner = _operator(sqlite_session, company.id)
     viewer = _member(sqlite_session, company.id, "Viewer")
     mine = test_client.get(f"/v1/inbox?company_id={company.id}", headers=owner).json()
     assert mine["owner_actions"][0] == {"name": NAME, "issue": 701}
+    plain = _member(sqlite_session, company.id, "Owner")
+    theirs = test_client.get(f"/v1/inbox?company_id={company.id}", headers=plain)
+    assert theirs.json()["owner_actions"] == []  # none is hers to run
     assert (
         test_client.get(f"/v1/inbox?company_id={company.id}", headers=viewer).json()[
             "owner_actions"
@@ -352,3 +377,131 @@ def test_the_inbox_lists_the_actions_for_an_owner_only(
         == NAME
     )
     assert owner_actions.matching("fix the login form") is None
+
+
+EVERY_ACTION = sorted(owner_actions.CATALOGUE)
+
+
+def _calls(company_id, name, run_id=1):
+    base = f"/v1/owner_actions/{name}"
+    return (
+        ("POST", f"{base}/preview", {"company_id": company_id, "params": {}}),
+        (
+            "POST",
+            f"{base}/runs",
+            {"company_id": company_id, "params": {}, "confirmation": "x"},
+        ),
+        ("POST", f"{base}/runs/{run_id}/cancel", {"company_id": company_id}),
+        ("GET", f"{base}/options?company_id={company_id}", None),
+    )
+
+
+@pytest.mark.parametrize("name", EVERY_ACTION)
+@pytest.mark.parametrize(
+    "listed,code",
+    [("", "operator_not_configured"), ("ops@example.com", "not_operator")],
+)
+def test_an_action_on_the_deployment_needs_its_operator(
+    sqlite_session,
+    test_client,
+    enforcement,  # noqa: F811
+    launched,
+    monkeypatch,
+    name,
+    listed,
+    code,
+):
+    company = _company(sqlite_session)
+    owner = _member(sqlite_session, company.id, "Owner")
+    monkeypatch.setattr(settings, "OPERATOR_EMAILS", listed)
+    for method, url, body in _calls(company.id, name):
+        refused = test_client.request(method, url, json=body, headers=owner)
+        assert refused.status_code == 403, (url, refused.text)
+        assert refused.json()["detail"]["code"] == code, url
+    assert launched == []
+    assert sqlite_session.exec(select(OwnerActionRun)).all() == []
+    # The page still loads, and says why.
+    listing = test_client.get(
+        f"/v1/owner_actions?company_id={company.id}", headers=owner
+    ).json()["actions"]
+    entry = next(a for a in listing if a["name"] == name)
+    assert (entry["available"], entry["reason"]) == (False, code)
+
+
+def test_an_operator_must_also_own_the_company(
+    sqlite_session,
+    test_client,
+    enforcement,  # noqa: F811
+    launched,
+):
+    company, other = _company(sqlite_session), _company(sqlite_session)
+    operator = _operator(sqlite_session, other.id)
+    response = test_client.post(
+        f"/v1/owner_actions/{NAME}/preview",
+        json={"company_id": company.id, "params": PARAMS},
+        headers=operator,
+    )
+    assert response.status_code == 403
+
+
+def test_a_company_scoped_action_would_need_only_its_owner(
+    sqlite_session,
+    test_client,
+    enforcement,  # noqa: F811
+    launched,
+    monkeypatch,
+):
+    spec = replace(owner_actions.CATALOGUE[NAME], operator=False)
+    monkeypatch.setitem(owner_actions.CATALOGUE, NAME, spec)
+    company = _company(sqlite_session)
+    owner = _member(sqlite_session, company.id, "Owner")
+    assert _start(test_client, company.id, owner).status_code == 202
+    inbox = test_client.get(f"/v1/inbox?company_id={company.id}", headers=owner).json()
+    assert [a["name"] for a in inbox["owner_actions"]] == [NAME]
+
+
+def test_the_catalogue_is_the_operators_unless_reviewed():
+    """A new entry is the operator's by default; opening one is a decision."""
+    assert [n for n, a in owner_actions.CATALOGUE.items() if not a.operator] == []
+
+
+@pytest.mark.parametrize(
+    "domain_status,enabled,identity_email,expected",
+    [
+        ("verified", True, None, "operator_sso_required"),
+        ("verified", True, "someone-else@{domain}", "operator_sso_required"),
+        ("verified", True, "{email}", None),
+        ("unverified", True, None, None),
+        ("verified", False, None, None),
+    ],
+)
+def test_where_sso_vouches_for_the_domain_the_operator_holds_that_identity(
+    sqlite_session, monkeypatch, domain_status, enabled, identity_email, expected
+):
+    domain = f"{secrets.token_hex(4)}.example"
+    issuer = f"https://idp.{domain}"
+    user = User(email=f"ops@{domain}", full_name="Ops", password_hash="x")
+    company = _company(sqlite_session)
+    sqlite_session.add(user)
+    sqlite_session.add(
+        SsoConnection(
+            company_id=company.id,
+            slug=domain.split(".")[0],
+            issuer=issuer,
+            client_id="app",
+            enabled=enabled,
+        )
+    )
+    sqlite_session.add(
+        SsoDomain(company_id=company.id, domain=domain, token="t", status=domain_status)
+    )
+    sqlite_session.commit()
+    if identity_email:
+        address = identity_email.format(domain=domain, email=f"Ops@{domain}")
+        sqlite_session.add(
+            SsoIdentity(user_id=user.id, issuer=issuer, subject="s", email=address)
+        )
+        sqlite_session.commit()
+    monkeypatch.setattr(settings, "OPERATOR_EMAILS", f" OPS@{domain} , x@y.example")
+    assert operator_refusal(sqlite_session, user) == expected
+    assert operator_refusal(sqlite_session, None) == "not_operator"

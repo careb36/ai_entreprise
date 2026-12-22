@@ -18,12 +18,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from logging_config import setup_logger
 from models import BacklogItem, Sprint
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
 from services.contracts.task_dependencies import depends_on_of
 from services.tasks import task_events, task_projection
+
+logger = setup_logger("fabrique-dependencies")
 
 WAITING_PREFIX = "Waits for task"
 BLOCKED_BY_DEPENDENCY_PREFIX = "Blocked: waits for task"
@@ -291,7 +294,8 @@ def sprint_settled(session: Session, sprint_id: int) -> bool:
 
 
 def settle_active(engine: Engine) -> dict[str, list[int]]:
-    """``settle`` for every active sprint with a task that depends on another."""
+    """``settle`` for every active sprint with a task that depends on another;
+    one that fails is logged and leaves the others settled."""
     totals: dict[str, list[int]] = {"blocked": [], "released": []}
     with Session(engine) as session:
         sprint_ids = {
@@ -304,13 +308,18 @@ def settle_active(engine: Engine) -> dict[str, list[int]]:
             if depends_on
         }
         for sprint_id in sorted(sprint_ids):
-            sprint = session.get(Sprint, sprint_id)
-            if sprint is None or sprint.status != "active":
+            try:
+                sprint = session.get(Sprint, sprint_id)
+                if sprint is None or sprint.status != "active":
+                    continue
+                result = settle(session, sprint_id)
+                session.commit()
+            except Exception:  # One sprint's error leaves the others settled.
+                session.rollback()
+                logger.exception("Dependencies of sprint=%s not settled", sprint_id)
                 continue
-            result = settle(session, sprint_id)
             totals["blocked"] += result["blocked"]
             totals["released"] += result["released"]
-        session.commit()
     return totals
 
 
