@@ -156,4 +156,13 @@ describe('GitHubIntegration', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Import' }))
     expect(await within(section).findByRole('alert')).toHaveTextContent('Connect that repository first.')
   })
+
+  it('says what lets a private repository be imported when GitHub does not let it be read', async () => {
+    stubApi({ '/v1/integrations/github/backfill': [() => response(502, { detail: { code: 'github_not_readable', message: 'x' } })] })
+    renderAs('Manager')
+    const section = screen.getByRole('region', { name: 'Import past pull requests' })
+    fillRepo(section)
+    fireEvent.click(within(section).getByRole('button', { name: 'Import' }))
+    expect(await within(section).findByRole('alert')).toHaveTextContent('Ask the operator to list it for this company in GITHUB_TOKEN_REPOSITORIES.')
+  })
 })

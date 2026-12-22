@@ -33,8 +33,10 @@ Set secrets in `.env` or a secret store, never in `docker-compose.yml`.
 | `FERNET_SECRET_KEY` | unset | Encrypts stored credentials, SSO client secrets and chat connections. Unset, credentials are stored with a `plaintext:` prefix and chat connections are refused. |
 | `AUDIT_SIGNING_KEY` | unset | HMAC key for audit rows and each company's audit hash chain. Unset, the chain is unkeyed and says so. |
 | `LLM_PROXY_INTERNAL_TOKEN` | `""` | Shared by backend and proxy. Set, the proxy asks for it (`X-Internal-Token`, compared in constant time) on every route but `/health` and answers 403 `internal_token_required` without it; the backend sends it on every call. Empty, the proxy answers any caller that reaches it, warns once at start, and refuses a company's own provider connection (`conn:<id>:<model>`). Recommended. |
+| `PROVIDER_PRIVATE_HOSTS` | `""` | Private or local hosts a company's provider connection may name (Ollama, LM Studio, vLLM): `host` (any port) or `host:port`, joined by commas, as written in the connection's address. With Docker Desktop the host computer is `host.docker.internal`. Any other connection must resolve to public addresses only. |
 | `SMTP_PASSWORD` | `""` | Mail server password. |
-| `GITHUB_TOKEN` | unset | Bearer token for the GitHub adapter's API reads, for rate-limit headroom. The owner action `close_issue` needs it, with permission to write issues on the repository the daemon's `origin` names (fine-grained: Issues read and write); unset, that action is unavailable. |
+| `GITHUB_TOKEN` | unset | Bearer token for the GitHub adapter's API reads, sent only for the repositories `GITHUB_TOKEN_REPOSITORIES` lists. The owner action `close_issue` needs it, with permission to write issues on the repository the daemon's `origin` names (fine-grained: Issues read and write); unset, that action is unavailable. |
+| `GITHUB_TOKEN_REPOSITORIES` | `""` | Which company's repositories `GITHUB_TOKEN` is sent for: `<company id>:<owner>/<repo>` or `<company id>:<owner>/*`, joined by commas. Any other bound repository is read without a token: public only, 60 GitHub requests an hour. An entry in another form lists nothing and is named at startup. `close_issue` does not use this list. |
 | `OPENPROJECT_TOKEN_PO` | unset | The PO's OpenProject token. Without it, tickets are simulated locally. |
 
 How to generate them:

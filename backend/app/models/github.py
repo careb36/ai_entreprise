@@ -10,7 +10,11 @@ def _utcnow() -> datetime:
 
 class GitHubRepoBinding(SQLModel, table=True):
     __tablename__ = "github_repo_bindings"
-    __table_args__ = (UniqueConstraint("owner", "repo"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id", "owner", "repo", name="uq_github_repo_bindings_company_repo"
+        ),
+    )
 
     id: int | None = Field(default=None, primary_key=True)
     company_id: int = Field(foreign_key="companies.id")

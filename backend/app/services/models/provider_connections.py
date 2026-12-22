@@ -7,9 +7,10 @@ a key is set, and which header names are configured.
 
 The base URL is the provider's own when the catalogue knows it
 (``model_catalog.base_url_for``, from models.dev) and whatever the Manager
-gives for ``openai-compatible``. Local addresses are
-allowed on purpose: Ollama, LM Studio and vLLM usually run on the same
-computer or network.
+gives for ``openai-compatible``. ``provider_destination`` decides whether it
+may be called: public addresses, and the private hosts the operator lists.
+The key and the headers were given for one address, so they never follow a
+connection to another (``set_base_url``).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from urllib.parse import urlparse
 from crypto import decrypt_value, encrypt_value
 from models.provider import ProviderConnection
 
-from services.models import model_catalog, provider_client
+from services.models import model_catalog, provider_client, provider_destination
 
 OPENAI_COMPATIBLE = "openai-compatible"
 
@@ -82,6 +83,31 @@ def normalize_headers(headers: dict[str, Any] | None) -> dict[str, str]:
             raise ProviderConfigError(f"header {key!r} has a line break")
         out[key] = text
     return out
+
+
+def set_base_url(row: ProviderConnection, base_url: str | None) -> list[str]:
+    """Point *row* at *base_url*. When its scheme, host or port changes, the
+    stored key and headers are cleared, with the models the earlier host
+    listed: they belong to the other address. Returns what was cleared;
+    ``set_secrets`` then stores the ones given for the new one."""
+    url = normalize_base_url(row.provider, base_url)
+    if provider_destination.origin(url) == provider_destination.origin(row.base_url):
+        row.base_url = url
+        return []
+    check_address(url)
+    row.base_url = url
+    cleared = [name for name in ("api_key", "headers") if getattr(row, name)]
+    row.api_key = row.headers = None
+    row.listed_models = []
+    return cleared
+
+
+def check_address(url: str) -> None:
+    """Refuse to store an address the operator does not allow."""
+    try:
+        provider_destination.check_written(url)
+    except provider_destination.DestinationRefused as exc:
+        raise ProviderConfigError(str(exc)) from exc
 
 
 def set_secrets(
@@ -152,13 +178,18 @@ def validate(row: ProviderConnection, transport: Any = None) -> dict[str, Any]:
         request_headers["Authorization"] = f"Bearer {key}"
     try:
         status_code, body = provider_client.list_models(
-            row.base_url, request_headers, VALIDATION_TIMEOUT_SECONDS, transport
+            provider_destination.target(f"{row.base_url}/models"),
+            request_headers,
+            VALIDATION_TIMEOUT_SECONDS,
+            transport,
         )
+    except provider_destination.DestinationRefused as exc:
+        return _record(row, False, str(exc))
     except provider_client.ProviderUnreachable as exc:
         return _record(row, False, f"could not reach {row.base_url}: {exc}")
     if status_code in (401, 403):
         return _record(row, False, f"the provider refused the key ({status_code})")
-    if status_code >= 400:
+    if status_code >= 300:  # a redirect is not followed
         return _record(row, False, f"the provider answered {status_code}")
     try:
         data = json.loads(body).get("data") or []
@@ -245,5 +276,9 @@ def proxy_route(
             "api_key": key or "",
             "headers": headers,
         }
+    try:
+        payload["destination"] = provider_destination.for_proxy(payload["base_url"])
+    except provider_destination.DestinationRefused as exc:
+        raise ProviderConfigError(str(exc)) from exc
     encoded = base64.b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")
     return name, {"X-Provider-Connection": encoded, "X-Internal-Token": token}

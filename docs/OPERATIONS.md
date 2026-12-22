@@ -173,6 +173,15 @@ identities at one provider. Nothing changed.
    Once, when upgrading past issue #950: the owner actions on La Fabrique's
    own repository are unavailable until `OPERATOR_EMAILS` in `.env` names the
    account, already registered, of whoever runs the deployment.
+   Once, when upgrading past issue #955, set in `.env` before starting:
+   - `GITHUB_TOKEN_REPOSITORIES`, if companies import pull requests of private
+     repositories: `<company id>:<owner>/<repo>` for each one
+     (`SELECT company_id, owner, repo FROM github_repo_bindings`).
+   - `PROVIDER_PRIVATE_HOSTS`, if a company uses a model server on this
+     computer or network: its `host:port`
+     (`SELECT company_id, name, base_url FROM provider_connections`).
+   Build backend and llm-proxy together: the proxy refuses a connection from
+   an older backend.
 4. `docker compose up -d`. With several replicas, start them together: one
    migrates while the others wait, up to 10 minutes, then start on the new
    schema. One that waited longer logs `another process has been migrating
