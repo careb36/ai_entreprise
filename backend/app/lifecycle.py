@@ -21,8 +21,10 @@ from services.integrations.anchoring import cadence_loop as anchor_cadence_loop
 from services.integrations.outbox_service import process_outbox
 from services.loop import acknowledgement_expiry, routines, run_window_gate
 from services.loop.task_worker import process_backlog_tasks
+from services.loop.worker.intake import bind_daemon_tools
 from services.producers.agent_worker import process_agent_tasks
 from services.release import integration_jobs, workflow_runs
+from services.tools import developer_tools
 from services.workspace import daemon_liveness
 from worker_runtime import WorkerRuntime
 
@@ -144,6 +146,9 @@ async def _connect_nats_and_listen(app, client: NATSClient) -> None:
     """The API's own connection: the requests to the daemon, its heartbeats
     and the live stream."""
     await _connect_nats(app, client)
+    if getattr(app.state, "worker_runtime", None) is None:
+        # With workers here the task worker binds them, for the API too.
+        await bind_daemon_tools(client)
     await _observe_daemon(client)
     # It subscribes and returns; its messages arrive on the client's tasks.
     _supervise("nats_glassroom_listener", lambda: _listen_to_nats(app), registers=True)
@@ -426,6 +431,7 @@ async def startup(app):
     app.state.nats_state = NATS_STATE_CONNECTING
     app.state.nats_workers_started = False
     app.state.jetstream = False
+    app.state.worker_runtime = None
     bind_warning = exposed_bind_warning()
     if bind_warning:
         logger.warning(bind_warning)
@@ -446,7 +452,6 @@ async def startup(app):
         _start_memory(app, has_vector_memory)
         app.state.llm_client = LLMProxyClient(settings.LLM_PROXY_URL)
 
-    app.state.worker_runtime = None
     if process_roles.WORKERS in roles:
         runtime = WorkerRuntime(
             _begin_workers, _end_workers, with_api=process_roles.API in roles
@@ -530,6 +535,7 @@ async def shutdown(app):
     runtime = getattr(app.state, "worker_runtime", None)
     if runtime is not None:
         await runtime.stop()
+    developer_tools.unbind()  # its client and loop end here
 
     if app.state.nats_client:
         await app.state.nats_client.close()

@@ -39,12 +39,15 @@ This is the process model of the [Twelve-Factor App](https://12factor.net/concur
 |---|---|
 | Reviews in flight (`in_flight`), read by the Live page | the review holds an advisory lock (`task-review`) that the API reads; a task's run already held one |
 | Handlers of database sessions and `sprint.closed` | `event_handlers.install`, called by both entry points |
-| Daemon heartbeats (`daemon_liveness`) | each process observes them itself |
-| Integration lock (`asyncio.Lock`) | one per event loop, with the advisory lock between loops |
+| Daemon heartbeats (`daemon_liveness`), read by every route that asks the daemon | each process observes them itself |
+| Integration lock (`asyncio.Lock`), taken by the workers and by the integration routes | one per event loop, with the advisory lock between loops |
+| Tools' long results (`result_spill`) | kept for one run, read by the process that runs it: the task worker's or an author's |
 | Live stream queues and recent events | only in the API, fed from NATS |
-| The Manager's and the Developer tools' daemon bridge | bound to the workers' loop and connection |
+| The tools' way to the daemon (`developer_tools._bridge`), used by the task worker **and by the authors a request starts**: the sprint plan, the specification and the architecture read the project through it | bound by the task worker where there is one, and by the API's connector in a process without workers (`intake.bind_daemon_tools`) |
+| The Manager agent's way to the daemon (`manager_observe._bridge`) and its last credit check | only the agent's own cycle uses them; a person's override of its decision changes records and never asks the daemon |
 | Owner actions running in process | only in the API, which starts and checks them |
-| Re-queue cooldown, failure counts, prompts' result store, code graph syncs, caches, warnings already logged | read only by the process that wrote them |
+| Re-queue cooldown, failure counts, code graph syncs, related code, project instructions | only in the workers: no route reaches them |
+| Workspace trees, provider metadata, warnings already logged | caches: each process fills its own |
 | Rate limits, sign-in throttle | only in the API |
 
 ## Alternatives

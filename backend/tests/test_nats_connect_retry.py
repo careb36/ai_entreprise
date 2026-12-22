@@ -28,8 +28,11 @@ import pytest
 import worker_runtime
 import yaml
 from nats_client import NATSClient
+from services.loop.worker import deliver, intake
+from services.planning import planning_reads
 from services.platform import healthcheck
 from services.producers.agent_worker import process_agent_tasks
+from services.tools import developer_tools
 
 
 class _FlakyNATSClient:
@@ -480,6 +483,47 @@ async def test_an_api_process_starts_no_worker():
     for worker in workers.values():
         worker.assert_not_awaited()
     assert worker_runtime.health_of(app.state) == {"state": "elsewhere"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("roles", [{"api"}, {"api", "workers"}])
+async def test_the_authors_a_request_starts_read_the_project(monkeypatch, roles):
+    """The PO's plan and the specification's and architecture's authors run in
+    the API: they reach the daemon with no worker in the process too."""
+    client = _FlakyNATSClient(failures=0)
+    asked = []
+
+    async def request(subject, payload, timeout=5.0):
+        asked.append((subject, payload["workspace_root"]))
+        return {"entries": [], "files": [], "truncated": False}
+
+    client.request = request
+    monkeypatch.setattr(deliver, "_resolve_workspace_root", lambda _company: "/project")
+    app = SimpleNamespace(state=SimpleNamespace(roles=frozenset(roles)))
+
+    def read():  # as the routes do, in a thread
+        box = planning_reads.toolbox(4)
+        if box is None:
+            return None
+        call = {"id": "1", "function": {"name": "workspace__list", "arguments": "{}"}}
+        try:
+            return box.call(call, 1)
+        finally:
+            box.close()
+
+    with ExitStack() as stack:
+        workers = _patch_startup(stack, client, base_delay=0.001)
+        # The real worker binds its own connection, then loops for ever.
+        workers["process_backlog_tasks"].side_effect = intake.bind_daemon_tools
+        await lifecycle.startup(app)
+        assert await _wait_until(lambda: "nats" in developer_tools._bridge)
+        observed = await asyncio.wait_for(asyncio.to_thread(read), timeout=5)
+        await lifecycle.shutdown(app)
+
+    assert observed is not None, "the author was offered no read of the project"
+    assert ("workspace.list", "/project") in asked
+    # Nothing is left bound to a loop that ended.
+    assert await asyncio.to_thread(read) is None
 
 
 def test_the_worker_process_serves_its_health_and_metrics_and_no_api(monkeypatch):
