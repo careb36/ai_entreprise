@@ -302,7 +302,7 @@ the LangGraph graph is only an optional kickoff conversation.
    until a person acts (nothing the worker retries, re-reviews or an operator
    froze). Blocked tasks stay on the board, appear in the retrospective and
    count in the procedures' `blocked_rate`; approvals close the sprint on the
-   spot, and each review cycle (every 30 seconds) closes every active sprint
+   spot, and each review cycle (every `REVIEW_CYCLE_SECONDS`, 30) closes every active sprint
    that has settled, whether its last open task got blocked or a person moved
    it to Done or Discarded on the board. A sprint that settles with no task
    done and at least one blocked completes too, so its retrospective and

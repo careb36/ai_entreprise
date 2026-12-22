@@ -24,6 +24,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 RUN_SH = REPO / "scripts" / "e2e" / "run.sh"
+DELIVERY_STEPS = REPO / "scripts" / "e2e" / "delivery_steps.sh"
 CHECK = "QA wrote the acceptance tests first, one per criterion, named after it"
 
 
@@ -38,7 +39,8 @@ def test_a_reused_workdir_starts_without_the_last_runs_files():
 
 
 def _order_pipelines() -> list[str]:
-    line = next(line for line in RUN_SH.read_text().splitlines() if CHECK in line)
+    text = DELIVERY_STEPS.read_text()
+    line = next(line for line in text.splitlines() if CHECK in line)
     pipelines = re.findall(r'"\$\((grep -n [^)]*?\$PROMPTS[^)]*)\)"', line)
     assert len(pipelines) == 2, pipelines
     return pipelines
