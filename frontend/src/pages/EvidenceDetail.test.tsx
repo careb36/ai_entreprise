@@ -329,6 +329,27 @@ describe('Evidence detail', () => {
     expect(link.closest('p')).toHaveTextContent('Task: Encrypt credentials')
   })
 
+  it('offers to verify another producer\'s run, never the factory\'s own', () => {
+    const { unmount } = setup()
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeInTheDocument()
+    unmount()
+    mockedUseAgentRun.mockReturnValue({ data: { ...RUN, producer: 'le-fabrique-graph' }, isLoading: false, isError: false } as never)
+    setup()
+    expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument()
+  })
+
+  it('does not put evidence a caller supplied under "Observed"', () => {
+    const base = mockedUseAgentRunVerifications(42, 7) as unknown as { data: { verifications: Record<string, unknown>[] } }
+    mockedUseAgentRunVerifications.mockReturnValue({
+      ...base,
+      data: { verifications: [{ ...base.data.verifications[0], evidence_origin: { kind: 'api_token', id: 4, supplied: true } }] },
+    } as never)
+    setup()
+    expect(screen.getByRole('heading', { name: 'Checked on supplied evidence' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Observed' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Evidence supplied by API token #4').length).toBeGreaterThan(0)
+  })
+
   it('offers no task link for a run from another producer, even with a task-shaped subject', () => {
     // The run set up in beforeEach, from the producer 'github'.
     const base = mockedUseAgentRun(42, 7) as unknown as { data: Record<string, unknown> }

@@ -538,8 +538,8 @@ class Settings(BaseSettings):
     # Operational values once read with os.getenv where used (issue #766,
     # phase A): same names and defaults, in one place; modules keep floors.
     # ---------------------------------------------------------------------------
-    # The task worker re-dispatches a To do item no sooner than this.
-    DISPATCH_REQUEUE_COOLDOWN_SECONDS: int = 90
+    REVIEW_CYCLE_SECONDS: float = 30.0  # Between two review cycles; the e2e uses 1.
+    DISPATCH_REQUEUE_COOLDOWN_SECONDS: int = 90  # A To do item goes out no sooner.
     # Recoveries of an orphaned task with no progress between, then blocked (#901).
     TASK_RECOVERY_LIMIT: int = 3
     # QA's "needs rework" sends the task back to the Developer on its own.
