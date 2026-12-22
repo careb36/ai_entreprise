@@ -49,6 +49,7 @@ from typing import Any, Dict, Optional
 
 import browser_probe
 import command_policy
+import exit_cleanup
 import git_boundary
 import host_process
 import run_logs
@@ -238,6 +239,8 @@ def _run_host(req: Dict[str, Any], box: Dict[str, Any]) -> Dict[str, Any]:
             # A job ``host_process.kill_all`` already ended is not ended twice.
             tracked = host_process.forget(process) is not None
             out["stopped"] = _stop_host(process, port, job if tracked else None)
+        if not tracked:  # The daemon's exit ended it: nothing here is the application's doing.
+            raise exit_cleanup.Stopping()
         if req["keep_full"]:
             run_logs.keep(out, "log", run_logs.spool_of_file(log))
         log.seek(0, os.SEEK_END)
@@ -269,10 +272,12 @@ def _e2e_record(req: Dict[str, Any], run: Dict[str, Any], out: Optional[Dict[str
 
 
 def _docker(runtime: str, *args: str, timeout: float = RUNTIME_CALL_SECONDS) -> subprocess.CompletedProcess:
-    return subprocess.run([runtime, *args], capture_output=True, text=True, timeout=timeout, check=False)
+    return exit_cleanup.call([runtime, *args], timeout, text=True)
 
 
 def _remove(runtime: str, name: str) -> bool:
+    if not exit_cleanup.release(name):  # The daemon's exit removed it.
+        return False
     try:
         return _docker(runtime, "rm", "-f", name).returncode == 0
     except (OSError, subprocess.SubprocessError):
@@ -302,9 +307,10 @@ def _run_container(req: Dict[str, Any], box: Dict[str, Any]) -> Dict[str, Any]:
     # From the launch on, the container is removed by name whatever happens:
     # a launch that timed out may still have created it, and a log that cannot
     # be read must not leave it running with the worktree mounted.
+    exit_cleanup.container(runtime, name)
     try:
         try:
-            started = subprocess.run(argv, capture_output=True, text=True, timeout=LAUNCH_SECONDS, check=False)
+            started = exit_cleanup.call(argv, LAUNCH_SECONDS, text=True)
         except subprocess.TimeoutExpired:
             out["error"] = f"{os.path.basename(runtime)} did not start the container within {LAUNCH_SECONDS}s"
             return out
