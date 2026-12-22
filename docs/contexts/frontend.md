@@ -16,10 +16,15 @@ Three checks hold it:
 - `src/uiRules.test.ts` (rules in `src/test/uiRules.ts`): what the lint cannot
   see (words in template literals, a disabled i18next rule) and the
   accessibility basics: `alt` on images, a name on icon-only controls, a label
-  on every input, a key handler on a clickable element. Its allowlist,
+  on every input, a key handler on a clickable element. It also reads the `.ts`
+  modules of `services/`, `store/`, `hooks/` and `lib/` for whole sentences,
+  which belong in the translations too. Its allowlist,
   `src/test/uiRulesBaseline.json`, only shrinks.
 - `src/i18n/locales.test.ts` and `src/i18n/coverage.test.ts`: both files have
   the same keys, and every `t('…')` key exists in both.
+
+On a first visit the interface takes the first of the browser's languages it
+has, else English (`browserLanguage`); a stored choice comes before it.
 
 The worker's live-view messages carry a `message_key` the Glassroom translates
 (`lib/agentEvents.ts`); stored records keep the English text.
@@ -59,6 +64,28 @@ in `backend/tests/test_check_frontend_architecture.py`).
   cookies; `useAuthStore` keeps only `user`, `memberships` and `expiresAt`.
   `services/api/client.ts` sends `X-Fabrique-CSRF` on unsafe methods and
   refreshes once per tab on a 401 ([`SESSIONS.md`](../archive/design/SESSIONS.md)).
+  The session ends only when the server says so: the refresh answers 401, or
+  403 for a CSRF value that a fresh one does not solve. Any other failure of
+  the refresh is a temporary error with the session kept.
+- **Only a safe request is sent again.** After a time-out, a network error or a
+  5xx, `fetchApi` resends reads (`GET`) and never a write, which the server may
+  have done. A write opts in with `once: false`, and only where its endpoint
+  gives the same result twice; today `markNotificationRead` and
+  `previewRunWindow`. A read that should have one try passes `once: true`.
+- **A long request waits longer than the server may take.** The limits are in
+  `services/api/timeLimits.ts`; the backend computes them from its settings
+  (`routers/request_limits.py`) and publishes them as `request_limits` in
+  `GET /v1/capabilities`. A write that got no answer (`isUnanswered`) says that
+  it may have been done, never that it failed.
+- **An error says the server's reason.** Show a failure with `errorDetail`: the
+  answer's `detail`, a 422's fields as one line, else a translated sentence for
+  the status (`services/api/errorText.ts`). Never `error.message` alone, and
+  never a claim the client cannot know.
+- **A 429 is waited out.** When the caller's request budget is spent
+  (`scope: "api"`), `services/api/rateLimit.ts` answers every request in the
+  page until `Retry-After` has passed, except signing in and out, and one toast
+  says how long. A polled query sets `refetchInterval` with `pollEvery`, which
+  stops after any other 4xx.
 - **Observed and claimed never mix.** What the platform observed and what an
   agent or producer reported are separate groups with their own heading:
   observed solid under a shield, claimed dashed under a speech mark. A claim is
@@ -173,6 +200,10 @@ in `backend/tests/test_check_frontend_architecture.py`).
   with `PlannerFallback` (a plan made without the model) and `AlreadyDoneNote`
   (what the PO says is already done, labelled as its claim, beside the files
   the platform saw it read, a claimed path it did not read flagged "not read").
+- **A start that is refused:** `components/StartRefusal.tsx` reads the 409 of
+  `services/loop/preconditions.py` and links each missing thing to the page
+  that settles it (`/settings/folder`, `/settings/sandbox`); the planner, the
+  sprint's banner and its controls use it (issue #966).
 - **The live view:** `components/GlassRoom.tsx` and `components/glassroom/`,
   over SSE (`services/api/stream.ts`). From 1024px the Live tab fills `<main>`
   and stops there: the feed and the side columns scroll inside it, and
@@ -458,24 +489,25 @@ component is named.
 
 | Route | Page |
 |---|---|
-| `/login`, `/register`, `/login/sso` | `Login`, `Register`, `SsoComplete` (frame: `pages/auth/AuthCard`) |
+| `/login`, `/register`, `/login/sso` | `Login`, `Register`, `SsoComplete` (frame: `pages/auth/AuthCard`; who may register: `pages/auth/useRegistration`) |
 | `/` | redirects to `/evidence` |
 | `/evidence[/:runId]` | `Evidence`, `EvidenceDetail` (a run, its verdict and checks) |
 | `/sprints`, `/sprints/:id/:tab?` | `Sprints`, `SprintWorkspace` (its tabs; the Overview through `Dashboard`) |
 | `/sprints/:sprintId/tasks/:taskId`, `/task/:taskId` | `TaskDetails` (run secrets, event log, edit task) |
 | `/dashboard`, `/analytics`, `/workspace/…`, `/sprint-ops/:id` | redirect to the active sprint's tab |
-| `/companies/new`, `/companies/select` | `CompanyNew` (the wizard, or start from an exported file), `CompanySelect` |
+| `/companies/new`, `/companies/select` | `CompanyNew` (the wizard: project, company, autonomy, team, review; or start from an exported file), `CompanySelect` |
 | `/invitations`, `/account`, `/notifications` | `Invitations`, `Account`, `MyNotifications` |
 | `/company/members`, `/company/teams`, `/company/duties` | `CompanyMembers`, `CompanyTeams`, `CompanyDuties` |
 | `/company/sso` | `CompanySso` |
 | `/company/usage`, `/company/quotas` | `Usage`, `components/QuotaPanel` |
 | `/settings` | redirects to `/settings/general` |
 | `/settings/general`, `/settings/danger` | `settings/CompanySettingsPages` (the company's name; deleting it) |
+| `/settings/folder` | `settings/ProjectFolderSettings` (where the agents write: view, check, change; Manager) |
 | `/settings/project` | `ProjectSettings` (team selection, the stack profile, the Owner's company export) |
 | `/settings/providers`, `/settings/models`, `/settings/routing`, `/settings/producers`, `/settings/autonomy` | `settings/ModelSettingsPages` (provider connections, models per role, the routing policy with the calibration report, console producers, the Manager policy) |
 | `/settings/model-catalog`, `/settings/self-improvement` | `ModelCatalog`, `SelfImprovement` |
 | `/settings/git`, `/settings/forge`, `/settings/run-window`, `/settings/limits`, `/settings/capabilities` | `settings/DeliverySettingsPages` |
-| `/settings/sandbox`, `/settings/research` | `ExecutionSettings` (`SandboxSettings`, `ResearchSettings`) |
+| `/settings/sandbox`, `/settings/research` | `ExecutionSettings` (`SandboxSettings` with `components/AcknowledgementPanel`, where an Owner accepts, renews or withdraws a weaker guarantee; `ResearchSettings`) |
 | `/settings/security-tests` | `SecurityTests` |
 | `/settings/notifications`, `/settings/chat`, `/settings/github`, `/settings/mcp`, `/settings/api-tokens` | `Notifications` (the webhook), `ChatApprovals`, `GitHubIntegration`, `McpServers`, `ApiTokens` |
 | `/settings/appearance` | `settings/AppearanceSettings` (the person's theme: System, Light or Dark) |

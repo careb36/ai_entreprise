@@ -12,10 +12,20 @@ import json
 
 import pytest
 from config import settings
+from egress_fakes import PUBLIC, FakeResolver
 from factories import company as _company
 from llm_proxy_client import LLMProxyClient
 from models import ProviderConnection
 from services.models import provider_connections
+from services.platform import egress
+
+
+@pytest.fixture(autouse=True)
+def resolver(monkeypatch):
+    """No lookup leaves the test: every name is public unless it says so."""
+    fake = FakeResolver()
+    monkeypatch.setattr(egress, "RESOLVER", fake)
+    return fake
 
 
 @pytest.fixture
@@ -72,6 +82,7 @@ def test_a_companys_connection_routes_with_its_key(sqlite_session, connection, t
         "base_url": "https://openrouter.ai/api/v1",
         "api_key": "sk-company",
         "headers": {"X-Title": "Fabrique"},
+        "destination": {"address": PUBLIC},
     }
     assert provider_connections.proxy_route("deepseek-v4-pro", company.id) == (
         "deepseek-v4-pro",
@@ -185,3 +196,23 @@ def test_scrum_master_and_authoring_clients_carry_the_company(monkeypatch):
     spec_author.ask("conn:1:m", None, "hi", company_id=9)
     spec_author.ask_with_tools("conn:1:m", None, "hi", company_id=10)
     assert seen == [7, 8, 9, 10]
+
+
+def test_the_proxy_gets_a_decision_on_the_address_or_no_connection(
+    sqlite_session, connection, token, resolver, monkeypatch
+):
+    company, row = connection
+    resolver.names["openrouter.ai"] = ["192.168.1.20"]
+
+    def route():
+        return provider_connections.proxy_route(
+            f"conn:{row.id}:m", company.id, _engine(sqlite_session)
+        )[1]
+
+    with pytest.raises(
+        provider_connections.ProviderConfigError, match="PROVIDER_PRIVATE_HOSTS"
+    ):
+        route()
+    monkeypatch.setattr(settings, "PROVIDER_PRIVATE_HOSTS", "openrouter.ai")
+    sent = json.loads(base64.b64decode(route()["X-Provider-Connection"]))
+    assert sent["destination"] == {"operator_allowed": True}

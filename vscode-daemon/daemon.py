@@ -60,7 +60,7 @@ import nats_connect
 import nats_scope
 import run_logs
 import git_diff, local_merge, platform_reviews, sprint_integration  # noqa: E401 - one line: this file may only shrink.
-import host_process, shell_exec  # noqa: E401 - one line: this file may only shrink.
+import host_process, operator_limits, shell_exec  # noqa: E401 - one line: this file may only shrink.
 import agent_instructions, code_graph, console_run, delivery_snapshot, repo_map, sandbox_cache, signatures, stack_image, workspace_edit, workspace_move, workspace_read, workspace_tree  # noqa: E401 - one line: this file may only shrink.
 from shell_exec import COMMAND_TIMEOUT_SECONDS, execute_shell_command  # noqa: F401 - re-exported
 _build_shell_command = shell_exec.build_shell_command  # Old private name; the logic is in shell_exec.
@@ -331,7 +331,7 @@ async def process_queued_delivery(nc, js, msg) -> None:
         await msg.term()
         return
     workspace_path = job.get("workspace_root") or ""
-    response = await asyncio.to_thread(delivery_journal.once, job.get("job_id"), lambda: deliver_files(workspace_path, job.get("files") or [], job.get("git")))
+    response = await asyncio.to_thread(delivery_journal.once, job.get("job_id"), lambda: operator_limits.check("workspace.generate", job)[1] or deliver_files(workspace_path, job.get("files") or [], job.get("git")))
     result = {
         **response,
         "job_id": job.get("job_id"),
@@ -403,12 +403,12 @@ async def connect_with_retry():
 
 
 def subscriptions(nc, jetstream=lambda: False):
-    """(subject, callback) for every request subject this daemon serves (``protocol/PROTOCOL.md``)."""
+    """(subject, callback) for every request subject this daemon serves (``protocol/PROTOCOL.md``), each behind what this machine's operator allows (``operator_limits.py``)."""
     def bound(handler, *extra):
         async def callback(msg): await handler(nc, msg, *extra)  # noqa: E704 - one line per handler.
         return callback
 
-    return [
+    served = [
         ("workspace.generate", bound(handle_msg)),
         ("workspace.execute", bound(handle_msg)),
         ("workspace.capabilities", bound(handle_capabilities)),
@@ -421,6 +421,7 @@ def subscriptions(nc, jetstream=lambda: False):
         ("workspace.app.check", bound(app_run.handle_app_check, _reply, _request_body)),
         ("workspace.git.integrate", bound(sprint_integration.handle_integrate, _reply, _request_body)),
     ]
+    return [(subject, operator_limits.guarded(nc, subject, callback)) for subject, callback in served]
 
 
 async def main():
@@ -436,6 +437,7 @@ async def main():
     heartbeat = asyncio.create_task(daemon_status.heartbeat_loop(nc))
 
     logger.info("Daemon ready on %s (%s), home %s, protocol %d.", host["hostname"], host["platform"], host["home"], daemon_status.PROTOCOL_VERSION)
+    operator_limits.report_at_start()
     lsp_server.report_at_start()  # Off unless FABRIQUE_LSP_SERVERS names one (§5.16).
     try:
         while True:

@@ -6,7 +6,7 @@ from database import get_session
 from fastapi import Depends, HTTPException, Request
 from models import CompanyMember, SsoConnection, SsoDomain, SsoIdentity, User
 from services.contracts.emails import normalize_email
-from services.platform import teams
+from services.platform import company_creation, teams
 from services.platform.teams import ROLE_RANK
 from sqlmodel import Session, select
 
@@ -60,6 +60,32 @@ def require_authenticated(user: User | None) -> None:
             status_code=401,
             detail="Not authenticated",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+def require_company_creation(session: Session, user: User | None) -> None:
+    """Refuse a caller who may not create a company here (``company_creation``)."""
+    require_authenticated(user)
+    if not company_creation.may_create(session, user):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "company_creation_refused",
+                "message": company_creation.REFUSED,
+            },
+        )
+
+
+def require_folder_access(session: Session, user: User | None) -> None:
+    """Refuse a caller who may not see the daemon's folders outside a company."""
+    require_authenticated(user)
+    if not company_creation.may_read_folders(session, user):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "folders_refused",
+                "message": company_creation.FOLDERS_REFUSED,
+            },
         )
 
 

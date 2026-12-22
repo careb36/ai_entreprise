@@ -16,7 +16,7 @@ const sandbox = {
 }
 const research = { company_id: 4, enabled: true, roles: ['Architect'], hosts: ['docs.example.com'], default_hosts: ['pypi.org'] }
 
-function routed() {
+function routed(daemon?: unknown) {
   return vi.fn(async (url: string, init?: RequestInit) => {
     const { pathname } = new URL(url)
     if (pathname === '/v1/companies/4/sandbox' && init?.method === 'PUT') {
@@ -24,9 +24,11 @@ function routed() {
       return response(200, { ...sandbox, mode: body.mode, effective_mode: body.mode ?? 'host', env: body.env })
     }
     if (pathname === '/v1/companies/4/sandbox') return response(200, sandbox)
+    if (pathname === '/v1/companies/4/acknowledgements') return response(200, { company_id: 4, required: [], missing: [], in_force: [], history: [] })
     if (pathname === '/v1/companies/4/sandbox/cache/reset') return response(200, { volume_reset: {}, quarantine_cleared: true })
     if (pathname === '/v1/companies/4/research' && init?.method === 'PUT') return response(200, { ...research, hosts: JSON.parse(String(init.body)).hosts })
     if (pathname === '/v1/companies/4/research') return response(200, research)
+    if (pathname === '/v1/workspace/status') return daemon ? response(200, daemon) : response(404)
     return response(404)
   })
 }
@@ -48,6 +50,16 @@ describe('ExecutionSettings', () => {
     vi.unstubAllGlobals()
     useAuthStore.getState().logout()
     queryClient.clear()
+  })
+
+  it('says what the daemon operator does not allow', async () => {
+    vi.stubGlobal('fetch', routed({
+      connected: true, host: null, host_mode: { allowed: false, required: null }, sandbox_variables: { allowed: ['OTHER'] },
+    }))
+    renderAs('Manager')
+    expect(await screen.findByText(/Host mode is not available on this daemon/)).toBeInTheDocument()
+    expect(screen.getByText(/does not pass these variables: CI/)).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'the host, no isolation' })).toBeDisabled()
   })
 
   it('shows a viewer the settings in force, warns about the host, and offers no change', async () => {
@@ -73,6 +85,19 @@ describe('ExecutionSettings', () => {
     fireEvent.change(env, { target: { value: 'CI\nNODE_ENV, CI' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(puts(fetch, '/v1/companies/4/sandbox')).toEqual([{ mode: 'container', env: ['CI', 'NODE_ENV'] }]))
+  })
+
+  it('asks an Owner to accept the host as soon as it is chosen (issue #966)', async () => {
+    vi.stubGlobal('fetch', routed())
+    renderAs('Owner')
+    const title = { name: 'Accept running on the host' }
+    // In force here through the deployment's default.
+    expect(await screen.findByRole('form', title)).toBeInTheDocument()
+    const mode = within(screen.getByRole('form', { name: 'Sandbox' })).getByLabelText('Mode')
+    fireEvent.change(mode, { target: { value: 'container' } })
+    expect(screen.queryByRole('form', title)).not.toBeInTheDocument()
+    fireEvent.change(mode, { target: { value: 'host' } })
+    expect(screen.getByRole('form', title)).toBeInTheDocument()
   })
 
   it('asks before resetting the cache', async () => {

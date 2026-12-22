@@ -8,7 +8,7 @@ detail.
 - **Folder:** `backend/app/services/release/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [planning](planning.md), [loop](loop.md).
 - **Interface:** `delivery_undo`, `git_publish`, `integration`, `integration_review`, `local_merge`, `protected_merge`, `self_change`.
-- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `protected_merge`, `resolution_accept`, `resolution_edit`, `review_sync`, `self_change`, `suite_baseline`, `suite_report`, `workflow_runs`.
+- **Modules:** `audit_tag`, `auto_publish`, `base_sync`, `conflict_metrics`, `conflict_resolution`, `delivery_undo`, `folder_check`, `git_publish`, `git_setup`, `integration`, `integration_baseline`, `integration_checks`, `integration_events`, `integration_jobs`, `integration_publish`, `integration_queue`, `integration_review`, `integration_state`, `local_merge`, `project_folder`, `protected_merge`, `resolution_accept`, `resolution_edit`, `review_sync`, `self_change`, `suite_baseline`, `suite_report`, `workflow_runs`.
 
 ## How it works
 
@@ -67,6 +67,14 @@ the daemon observed.
   `external_author_type` (`bot` or `user`: a bot's comment is kept, labelled
   as the bot's). A daemon that does not send them leaves them empty, which
   keeps the earlier behaviour.
+- `project_folder.py`: a company's folder in Settings (issue #966): read, checked
+  by the daemon, and changed by a Manager, audited `project_folder_changed`. A
+  change is refused while a sprint runs, a paused one has a task in progress or
+  an integration runs, and asks for `leave_open_work` when unfinished sprints
+  have work in the old folder: their branches and worktrees stay there, and
+  nothing moves or deletes them. It drops the base branch and the install
+  records of the old folder. `POST /v1/discover_team` with a `company_id`
+  follows the same rules.
 - `git_setup.py`: sets the Git workflow from what the daemon observed in the
   folder (`git.is_repo`), never from what the request says.
 
@@ -160,6 +168,13 @@ the daemon observed.
   (`only_base_failures`, the integration reads as tested and names them).
   Anything else is `unverifiable` and the exit status decides, as before.
   The record keeps each report's sha256, size and counts, never its cases.
+  A suite that exits 0 is compared too: a test that passed at the base and is
+  skipped (`skipped_here`) or did not run (`missing_here`, unless it passes
+  under the same name elsewhere) gives `tests_lost`, said on the integration
+  and in the pull request's body; the status stays the suite's, since each
+  such test already held its own delivery for a person. The base's suite so
+  runs in every integration whose command is one pytest run. A suite that
+  exits 0 without one passing test is `untested` (`evidence/test_counts`).
 - `suite_report.py`: decodes the daemon's `test_report` (base64, gzip
   inflated within 16 MiB), hashes the bytes it inflated and reads each
   `<testcase>` with `expat`, every DTD and entity refused before expansion.

@@ -2,15 +2,17 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import en from './en.json'
 import es from './es.json'
-import { syncDocumentLanguage } from './documentLanguage'
+import { browserLanguage, syncDocumentLanguage } from './documentLanguage'
 
-function savedLanguage(): string {
+/** The language the person chose, else the browser's first one the interface has, else English. */
+function initialLanguage(): string {
   try {
-    return localStorage.getItem('fabrique-lang') || 'en'
+    const chosen = localStorage.getItem('fabrique-lang')
+    if (chosen) return chosen
   } catch {
-    // Storage refused (a private window, blocked site data): English.
-    return 'en'
+    // Storage refused (a private window, blocked site data): the browser's language.
   }
+  return browserLanguage()
 }
 
 i18n
@@ -20,7 +22,7 @@ i18n
       en: { translation: en },
       es: { translation: es },
     },
-    lng: savedLanguage(),
+    lng: initialLanguage(),
     fallbackLng: 'en',
     interpolation: { escapeValue: false },
   })

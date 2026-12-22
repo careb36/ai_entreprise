@@ -23,6 +23,8 @@ export interface AuthProfile extends AuthUser {
   has_password?: boolean
   /** The fewest characters a new password may have (PASSWORD_MIN_LENGTH). */
   password_min_length?: number
+  /** Whether this person may create a company here; absent from an older backend. */
+  can_create_company?: boolean
 }
 
 /**
@@ -74,7 +76,7 @@ export const authEndpoints = () => ({
   logout: () =>
     fetchApi<void>('/v1/auth/logout', { method: 'POST', auth: false, once: true }),
 
-  register: (data: { email: string; full_name: string; password: string }) =>
+  register: (data: { email: string; full_name: string; password: string; invitation_token?: string }) =>
     fetchApi<RegisterResponse>('/v1/auth/register', {
       method: 'POST',
       body: JSON.stringify(data),

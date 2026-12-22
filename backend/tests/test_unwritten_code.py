@@ -6,7 +6,7 @@ task was refuted for ``test_empty_text_returns_empty_dict``, which names no
 criterion and failed like the others, on ``No module named 'confcheck'``."""
 
 import pytest
-from services.evidence import criteria_tests, unwritten_code
+from services.evidence import command_runs, criteria_tests, unwritten_code
 from services.evidence.verification import check_tests_run
 
 FILE = "tests/test_req_1_settings_file.py"
@@ -94,3 +94,44 @@ def test_a_cut_list_of_failures_excuses_nothing():
     evidence = _evidence()
     evidence["test_run"]["failing_count"] = 80
     assert check_tests_run(evidence)["outcome"] == "refuted"
+
+
+# A failure the record does not name is never excused, in a folder's suite either.
+
+ACCEPTANCE = {"excused": ["REQ-1.1"], "all": ["REQ-1.1"]}
+NAMES = [f"tests/test_a.py::test_req_1_1_{i}" for i in range(50)]
+
+
+@pytest.mark.parametrize(
+    ("run", "excused"),
+    [
+        ({"failing_tests": NAMES, "failing_count": 50}, True),
+        ({"failing_tests": NAMES, "failing_count": 51}, False),
+        ({"failing_tests": NAMES[:3]}, True),  # An older record, not cut.
+        ({"failing_tests": NAMES}, False),  # An older record as long as the cut.
+        (
+            {
+                "failing_tests": NAMES[:3],
+                "failing_count": 3,
+                "counts": {"passed": 1, "failed": 4, "skipped": 0},
+            },
+            False,  # The runner counts a failure the output does not name.
+        ),
+    ],
+)
+def test_nothing_is_excused_when_the_list_of_failures_is_not_whole(run, excused):
+    run = {"command": "pytest", "exit_code": 1, "output_tail": "", **run}
+    evidence = {"test_run": run, "acceptance": ACCEPTANCE}
+    assert criteria_tests.excused_failures(evidence)[0] is excused
+    assert check_tests_run(evidence)["outcome"] == ("pass" if excused else "refuted")
+    suite = {"kind": "suite", "folder": "api", **run}
+    outcome, _text = command_runs.outcome_of(suite, evidence)
+    assert outcome == ("pass" if excused else "refuted")
+
+
+def test_a_recorded_failure_list_keeps_how_many_there_were():
+    output = "".join(f"FAILED tests/test_a.py::test_{i} - x\n" for i in range(60))
+    record: dict = {}
+    criteria_tests.record_failures(record, output)
+    assert len(record["failing_tests"]) == 50 and record["failing_count"] == 60
+    assert criteria_tests.complete_failures(record) == []

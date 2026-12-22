@@ -1,13 +1,14 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Box, Globe, RotateCcw, TriangleAlert } from 'lucide-react'
-import { useCurrentRole } from '../hooks/useQueries'
+import { useCurrentRole, useWorkspaceStatus } from '../hooks/useQueries'
 import { errorDetail } from '../services/api'
 import {
   ENV_NAME, HOST_NAME, SANDBOX_MODES, useResearch, useResetCache, useSandbox, useSetResearch, useSetSandbox,
   type ResearchSetting, type SandboxMode, type SandboxSetting,
 } from '../services/executionSettings'
 import { useAppStore } from '../store/useAppStore'
+import { AcknowledgementPanel } from '../components/AcknowledgementPanel'
 import { FormActions, LoadError, LoadingRows, PageHeader, Panel, SavedNote, Spinner } from '../components/ui'
 
 /** The sandbox limits shown, in order. */
@@ -29,13 +30,20 @@ export function SandboxSettings() {
   const role = useCurrentRole()
   const canManage = role === 'Owner' || role === 'Manager'
   const sandbox = useSandbox(companyId)
+  // The mode chosen in the form, saved or not: the host needs an Owner's acceptance.
+  const [chosen, setChosen] = useState<{ companyId: number | null; mode: SandboxMode } | null>(null)
 
   return (
     <div className="space-y-4">
       <PageHeader title={t('settings.sections.sandbox.label')} subtitle={t('settings.sections.sandbox.description')} />
       {sandbox.isLoading ? <LoadingRows rows={1} label={t('execution.sandbox.loading')} />
         : sandbox.isError ? <LoadError onRetry={() => sandbox.refetch()}>{errorDetail(sandbox.error)}</LoadError>
-          : sandbox.data && <SandboxPanel key={JSON.stringify([sandbox.data.mode, sandbox.data.env])} setting={sandbox.data} canManage={canManage} />}
+          : sandbox.data && <SandboxPanel key={JSON.stringify([sandbox.data.mode, sandbox.data.env])} setting={sandbox.data} canManage={canManage}
+            onChoose={mode => setChosen({ companyId, mode })} />}
+      {companyId !== null && sandbox.data && (
+        <AcknowledgementPanel key={companyId} companyId={companyId} isOwner={role === 'Owner'}
+          choosingHost={(chosen?.companyId === companyId ? chosen.mode : sandbox.data.effective_mode) === 'host'} />
+      )}
     </div>
   )
 }
@@ -61,7 +69,11 @@ export function ResearchSettings() {
   )
 }
 
-function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canManage: boolean }) {
+function SandboxPanel({ setting, canManage, onChoose }: {
+  setting: SandboxSetting
+  canManage: boolean
+  onChoose: (mode: SandboxMode) => void
+}) {
   const { t } = useTranslation()
   const companyId = useAppStore(state => state.companyId)
   const save = useSetSandbox(companyId)
@@ -72,6 +84,11 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
   const [confirmReset, setConfirmReset] = useState(false)
   const names = splitList(envText)
   const invalid = names.filter(name => !ENV_NAME.test(name))
+  // What the daemon's operator allows on their computer; unknown from an older daemon.
+  const daemon = useWorkspaceStatus().data
+  const hostMode = daemon?.host_mode
+  const allowedNames = daemon?.sandbox_variables?.allowed
+  const notPassed = allowedNames ? setting.env.filter(name => !allowedNames.includes(name)) : []
 
   return (
     <Panel title={<span className="flex items-center gap-1.5"><Box size={13} aria-hidden="true" className="text-fg-muted" />{t('execution.sandbox.title')}</span>}>
@@ -84,6 +101,16 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
           <p role="note" className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert size={13} aria-hidden="true" className="mt-px flex-shrink-0" />{t('execution.sandbox.hostWarning')}
           </p>
+        )}
+        {hostMode?.allowed === false && (
+          <p role="note" className="text-xs text-fg-muted">
+            {hostMode.required
+              ? t('execution.sandbox.hostRaised', { mode: t(`execution.sandbox.modes.${hostMode.required}`) })
+              : t('execution.sandbox.hostUnavailable')}
+          </p>
+        )}
+        {notPassed.length > 0 && (
+          <p role="note" className="text-xs text-warning">{t('execution.sandbox.envNotPassed', { names: notPassed.join(', ') })}</p>
         )}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
           {LIMITS.map(key => (
@@ -99,9 +126,19 @@ function SandboxPanel({ setting, canManage }: { setting: SandboxSetting; canMana
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor={ids.mode} className="input-label">{t('execution.sandbox.mode')}</label>
-                <select id={ids.mode} value={mode} onChange={event => setMode(event.target.value as SandboxMode | '')} className="select w-full">
+                <select id={ids.mode} value={mode}
+                  onChange={event => {
+                    const next = event.target.value as SandboxMode | ''
+                    setMode(next)
+                    onChoose(next || setting.default_mode)
+                  }}
+                  className="select w-full">
                   <option value="">{t('execution.sandbox.default', { mode: t(`execution.sandbox.modes.${setting.default_mode}`) })}</option>
-                  {SANDBOX_MODES.map(value => <option key={value} value={value}>{t(`execution.sandbox.modes.${value}`)}</option>)}
+                  {SANDBOX_MODES.map(value => (
+                    <option key={value} value={value} disabled={value === 'host' && hostMode?.allowed === false && setting.mode !== 'host'}>
+                      {t(`execution.sandbox.modes.${value}`)}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>

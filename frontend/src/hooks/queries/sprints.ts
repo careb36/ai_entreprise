@@ -5,7 +5,7 @@ import { QUERY_KEYS } from '../../services/queryKeys'
 import {
   api,
   ApiError,
-  isClientError,
+  pollEvery,
   type BacklogItem,
 } from '../../services/api'
 
@@ -49,7 +49,7 @@ export function useSprintBoard(sprintId: number | null) {
     queryFn: () => api.getSprintBoard(sprintId!),
     enabled: !!sprintId,
     staleTime: 1000 * 60 * 5, // 5 minutes
-    refetchInterval: query => isClientError(query.state.error) ? false : 10_000,
+    refetchInterval: query => pollEvery(query.state.error, 10_000),
   })
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export function useSprintLiveState(sprintId: number | null) {
     queryKey: QUERY_KEYS.sprintLiveState(sprintId || 0),
     queryFn: () => api.getSprintLiveState(sprintId!),
     enabled: !!sprintId,
-    refetchInterval: query => isClientError(query.state.error) ? false : query.state.data?.running ? 5_000 : 30_000,
+    refetchInterval: query => pollEvery(query.state.error, query.state.data?.running ? 5_000 : 30_000),
   })
 }
 

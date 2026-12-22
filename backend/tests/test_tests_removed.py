@@ -18,9 +18,18 @@ import hashlib
 from collections import Counter
 
 import file_diff  # the daemon's modules, on sys.path via conftest
+import pytest
 import workspace_move
-from services.evidence import tests_removed
-from verification_helpers import _ingest, _make_company, _payload, _verify
+from fastapi.encoders import jsonable_encoder
+from models.agent_run import AgentRun
+from services.evidence import tests_removed, tests_skipped
+from services.evidence.verification import verify_agent_run
+from verification_helpers import (
+    _ingest,
+    _make_company,
+    _payload,
+    _verify,
+)
 
 OLD = "".join(f"def test_{i}():\n    assert {i} == {i}\n\n\n" for i in range(4))
 
@@ -203,12 +212,17 @@ def test_a_project_test_is_lost_even_when_the_task_wrote_others():
     assert result["task_born"] == []
 
 
-def _deliver(test_client, monkeypatch, tmp_path, company_id, artifact, write):
+def _verify_as_platform(session, run_id, evidence):
+    """The verification as the loop makes it: the evidence is the platform's
+    observation, which the route never takes from a caller (issue #957)."""
+    run = session.get(AgentRun, run_id)
+    return jsonable_encoder(verify_agent_run(session, run, evidence))
+
+
+def _deliver(session, test_client, monkeypatch, tmp_path, company_id, artifact, write):
     payload = _payload(company_id, external_ref="task-21", artifact=artifact)
     run = _ingest(test_client, monkeypatch, tmp_path, payload).json()
-    return _verify(
-        test_client, run["id"], company_id, {"workspace_writes": [write]}
-    ).json()
+    return _verify_as_platform(session, run["id"], {"workspace_writes": [write]})
 
 
 def test_the_verifier_reads_the_earlier_attempts_of_the_same_task(
@@ -216,6 +230,7 @@ def test_the_verifier_reads_the_earlier_attempts_of_the_same_task(
 ):
     company_id = _make_company(sqlite_session)
     _deliver(
+        sqlite_session,
         test_client,
         monkeypatch,
         tmp_path,
@@ -225,6 +240,7 @@ def test_the_verifier_reads_the_earlier_attempts_of_the_same_task(
     )
 
     body = _deliver(
+        sqlite_session,
         test_client,
         monkeypatch,
         tmp_path,
@@ -247,14 +263,14 @@ def test_another_tasks_earlier_tests_do_not_count(
     company_id = _make_company(sqlite_session)
     other = _payload(company_id, external_ref="task-7", artifact="first")
     run = _ingest(test_client, monkeypatch, tmp_path, other).json()
-    _verify(
-        test_client,
+    _verify_as_platform(
+        sqlite_session,
         run["id"],
-        company_id,
         {"workspace_writes": [_written(WIDE, None, FIRST)]},
     )
 
     body = _deliver(
+        sqlite_session,
         test_client,
         monkeypatch,
         tmp_path,
@@ -374,3 +390,110 @@ def test_the_delivery_gate_sends_back_tests_lost_in_a_rewrite(
     assert problem == delivery_gate.TESTS_LOST
     assert "test_0 (backend/tests/test_image.py)" in observation
     assert "edit blocks" in observation
+
+
+# An existing test the delivery marks not to count is lost like a removed one
+# (``services/evidence/tests_skipped.py``).
+
+PY = "import pytest\n\n\ndef test_a():\n    assert f() == 1\n\n\ndef test_b():\n    assert True\n"
+JS = 'describe("cart", () => {\n  it("adds", () => {\n    expect(1).toBe(1)\n  })\n})\n'
+GO = 'package a\n\nimport "testing"\n\nfunc TestA(t *testing.T) {\n\tcheck(t)\n}\n'
+RUST = "mod tests {\n    #[test]\n    fn adds() {\n        assert!(true);\n    }\n}\n"
+JAVA = "class CartTest {\n    @Test\n    void adds() {\n        ok();\n    }\n}\n"
+CS = "public class CartTests {\n    [Fact]\n    public void Adds() {\n    }\n}\n"
+PHP = "<?php\nclass CartTest {\n    public function testAdds() {\n        $x = 1;\n    }\n}\n"
+RUBY = 'describe "cart" do\n  it "adds" do\n    check\n  end\nend\n'
+
+
+def _edited(path: str, before: str | None, after: str) -> dict:
+    """``_written``, changed through edit blocks."""
+    return _written(path, before, after) | {"edits_applied": 1}
+
+
+def _names(*writes: dict, born=None) -> list[str]:
+    found = tests_skipped.find({"workspace_writes": list(writes)}, born)
+    return [t["name"] for t in found["skipped"]]
+
+
+@pytest.mark.parametrize(
+    ("path", "before", "old", "new", "name"),
+    [
+        ("tests/test_a.py", PY, "def test_a", "@pytest.mark.skip(reason='x')\ndef test_a", "test_a"),
+        ("tests/test_a.py", PY, "def test_a", "@pytest.mark.xfail\ndef test_a", "test_a"),
+        ("tests/test_a.py", PY, "def test_a", "@pytest.mark.skipif(\n    True,\n    reason='x',\n)\ndef test_a", "test_a"),
+        ("tests/test_a.py", PY, "    assert f() == 1", "    pytest.skip('x')\n    assert f() == 1", "test_a"),
+        ("tests/test_a.py", PY, "import pytest\n", "import pytest\n\npytestmark = pytest.mark.skip\n", "every test of the file"),
+        ("web/cart.test.ts", JS, 'it("adds"', 'it.skip("adds"', "adds"),
+        ("web/cart.test.ts", JS, 'it("adds"', 'it.todo("adds"', "adds"),
+        ("web/cart.test.ts", JS, 'it("adds"', 'it.skip(\n    "adds"', "adds"),
+        ("web/cart.spec.ts", JS, 'describe("cart"', 'describe.skip("cart"', "cart"),
+        ("web/cart.spec.ts", JS, "    expect(1)", "    test.skip(true, 'x')\n    expect(1)", "adds"),
+        ("web/cart.test.ts", JS, 'it("adds"', 'it.only("adds"', "every test of the file"),
+        ("a/a_test.go", GO, "\tcheck(t)", '\tt.Skip("x")\n\tcheck(t)', "TestA"),
+        ("src/lib.rs", RUST, "    fn adds", "    #[ignore]\n    fn adds", "adds"),
+        ("src/test/java/CartTest.java", JAVA, "    void adds", "    @Disabled\n    void adds", "adds"),
+        ("CartTests.cs", CS, "[Fact]", '[Fact(Skip = "x")]', "Adds"),
+        ("tests/CartTest.php", PHP, "        $x", "        $this->markTestSkipped('x');\n        $x", "testAdds"),
+        ("spec/cart_spec.rb", RUBY, '  it "adds"', '  xit "adds"', "adds"),
+    ],
+)  # fmt: skip
+def test_a_new_mark_on_an_existing_test_is_found(path, before, old, new, name):
+    assert before.count(old) == 1
+    assert _names(_edited(path, before, before.replace(old, new))) == [name]
+
+
+def test_a_new_test_that_arrives_skipped_was_never_relied_on():
+    new = "\n\n@pytest.mark.skip(reason='later')\ndef test_new():\n    assert True\n"
+    assert _names(_edited("tests/test_a.py", PY, PY + new)) == []
+    assert _names(_edited("tests/test_n.py", None, "import pytest\n" + new)) == []
+    todo = JS.replace("})\n", '})\n  it.todo("later")\n', 1)
+    assert _names(_edited("web/cart.test.ts", JS, todo)) == []
+
+
+def test_a_mark_that_was_there_is_not_new():
+    skipped = PY.replace("def test_a", "@pytest.mark.skip(reason='old')\ndef test_a")
+    reworded = skipped.replace("'old'", "'see #1'")
+    assert _names(_edited("tests/test_a.py", skipped, reworded)) == []
+    # Moved with its mark to another file of the delivery; without it before, new.
+    gone = _edited("tests/test_a.py", skipped, "import pytest\n")
+    assert _names(gone, _edited("tests/test_b.py", None, skipped)) == []
+    unmarked = _edited("tests/test_a.py", PY, "import pytest\n")
+    assert _names(unmarked, _edited("tests/test_b.py", None, skipped)) == ["test_a"]
+
+
+def test_a_test_of_the_tasks_own_earlier_attempt_is_not_the_projects():
+    after = PY.replace("def test_a", "@pytest.mark.skip\ndef test_a")
+    write = _edited("tests/test_a.py", PY, after)
+    assert _names(write, born=Counter(["test_a"])) == []
+
+
+def test_a_word_in_the_code_or_a_comment_is_no_mark():
+    after = PY.replace(
+        "    assert True", "    # pytest.skip('no')\n    assert skip == 1"
+    )
+    assert _names(_edited("tests/test_a.py", PY, after)) == []
+    assert _names(_edited("src/skip.py", "x = 1\n", "@pytest.mark.skip\n")) == []
+
+
+def test_the_check_holds_it_for_a_person_like_a_removed_test():
+    after = PY.replace("def test_a", "@pytest.mark.skip(reason='x')\ndef test_a")
+    write = _edited("tests/test_a.py", PY, after)
+    result = tests_removed.check({"workspace_writes": [write]})
+    assert result["outcome"] == "pass" and result["held"] is True
+    assert result["removed"] == []
+    assert [t["name"] for t in result["skipped"]] == ["test_a"]
+    reason = tests_removed.hold_reason(result)
+    assert reason == "tests newly skipped by the delivery: test_a (tests/test_a.py)"
+
+
+def test_a_change_of_another_stacks_tests_without_a_diff_is_not_counted_as_clean():
+    write = _edited("a/a_test.go", GO, GO + "// x\n") | {
+        "diff": None,
+        "diff_omitted": "too_large",
+    }
+    result = tests_removed.check({"workspace_writes": [write]})
+    assert result["outcome"] == "unverifiable" and result["held"] is False
+    assert "a/a_test.go (no diff (too_large))" in result["observation"]
+    # An ordinary Go change loses nothing, and gives no check at all.
+    plain = _edited("a/a_test.go", GO, GO + "// x\n")
+    assert tests_removed.check({"workspace_writes": [plain]}) is None

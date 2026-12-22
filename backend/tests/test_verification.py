@@ -1,6 +1,8 @@
 """The Verifier's verdict on a posted run (``POST /v1/agent_runs/{id}/verify``):
 an empty artifact, failed or missing CI evidence, claimed paths present or
 absent from the artifact, and evidence that leaves the daemon's report out.
+The route's evidence is its caller's claim: it can refute a run, never verify
+it (issue #957).
 The history and audit of a verification are in
 ``test_verification_records.py``, the checks read without the API in
 ``test_verification_checks.py``; the shared rows in ``verification_helpers``.
@@ -224,7 +226,7 @@ def test_ci_evidence_conclusion_verdicts(
     assert "None" not in check["observation"]
 
 
-def test_test_claim_with_successful_ci_and_present_paths_is_verified(
+def test_a_successful_ci_a_caller_supplied_supports_the_claim_and_never_verifies(
     sqlite_session, test_client, monkeypatch, tmp_path
 ):
     company_id = _make_company(sqlite_session)
@@ -250,7 +252,15 @@ def test_test_claim_with_successful_ci_and_present_paths_is_verified(
         },
     )
 
-    assert response.json()["verdict"] == "verified"
+    # Every check passes, on the caller's word: what is missing is named.
+    checks = {c["name"]: c for c in response.json()["checks"]}
+    assert response.json()["verdict"] == "unverifiable"
+    claimed = checks["claimed_tests_evidenced"]
+    assert (claimed["outcome"], claimed["basis"]) == ("pass", "supplied")
+    assert "an unauthenticated caller supplied" in claimed["observation"]
+    gaps = [n for n, c in checks.items() if c["outcome"] != "pass"]
+    assert gaps == ["observed_by_platform"]
+    assert checks["observed_by_platform"]["cause"] == "supplied_evidence"
 
 
 def test_claimed_path_absent_from_artifact_is_refuted(
@@ -292,14 +302,17 @@ def test_claimed_path_in_new_file_diff_line_is_present(
 
     response = _verify(test_client, run["id"], company_id)
 
-    assert response.json()["verdict"] == "verified"
+    # The path is in the diff; that says what the diff holds, not that the
+    # work was done, and the code it changes was tested by nobody.
+    assert response.json()["verdict"] == "unverifiable"
     file_check = next(
         c for c in response.json()["checks"] if c["name"] == "claimed_files_present"
     )
     assert file_check["outcome"] == "pass"
+    assert "basis" not in file_check
 
 
-def test_no_claims_and_no_artifact_is_verified(
+def test_no_claims_and_no_artifact_is_unverifiable(
     sqlite_session, test_client, monkeypatch, tmp_path
 ):
     company_id = _make_company(sqlite_session)
@@ -312,11 +325,15 @@ def test_no_claims_and_no_artifact_is_verified(
 
     response = _verify(test_client, run["id"], company_id)
 
-    assert response.json()["verdict"] == "verified"
+    assert response.json()["verdict"] == "unverifiable"
     artifact_check = next(
         c for c in response.json()["checks"] if c["name"] == "artifact_nonempty"
     )
     assert artifact_check["observation"] == "no claims and no artifact"
+    reason = response.json()["checks"][-1]
+    assert reason["name"] == "observed_by_platform"
+    assert reason["cause"] == "nothing_observed"
+    assert "the platform observed nothing of this run" in reason["observation"]
 
 
 def test_posted_evidence_omitting_the_daemon_report_cannot_verify_writes(
@@ -366,5 +383,6 @@ def test_a_run_that_claims_no_files_is_unaffected_by_the_gate(
 
     response = _verify(test_client, run["id"], company_id)
 
-    assert response.json()["verdict"] == "verified"
-    assert not [c for c in response.json()["checks"] if c["name"] == "files_written"]
+    assert response.json()["verdict"] == "unverifiable"
+    names = [c["name"] for c in response.json()["checks"]]
+    assert "files_written" not in names and names[-1] == "observed_by_platform"

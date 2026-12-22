@@ -3,7 +3,7 @@
 
 # La Fabrique
 
-[![CI](https://github.com/careb36/la-fabrique/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/careb36/la-fabrique/actions/workflows/backend-tests.yml)
+[![CI](https://github.com/careb36/ai_entreprise/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/careb36/ai_entreprise/actions/workflows/backend-tests.yml)
 [![Licencia: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 **Proyectos de TI a cargo de una empresa de agentes de IA, con pruebas de lo que hicieron.**
@@ -91,7 +91,7 @@ Después:
    TOKEN=$(grep '^LLM_PROXY_INTERNAL_TOKEN=' .env | cut -d= -f2-)
    curl -s -H "X-Internal-Token: $TOKEN" localhost:5100/v1/providers
    ```
-3. Abrí `http://localhost:5173`, registrate y creá una **New company**. Elegí
+3. Abrí `http://localhost:5173`, registrate (la primera cuenta no necesita invitación) y creá una **New company**. Elegí
    una carpeta de proyecto en la computadora del daemon, por ejemplo
    `/home/vos/src/app`.
 4. Escribí una especificación o planificá un sprint, y seguilo en el tablero.

@@ -1,4 +1,4 @@
-import type { Http } from './client'
+import { fetchApi, type Http } from './client'
 
 /** The kinds of personal notification the backend writes (issue #683). */
 export type NotificationKind =
@@ -14,6 +14,7 @@ export type NotificationKind =
   | 'workflow_proposed'
   | 'audit_anchors_uncovered'
   | 'password_changed'
+  | 'acknowledgement_expiring'
 
 export type NotificationState = 'unread' | 'snoozed' | 'all'
 
@@ -62,7 +63,10 @@ export const notificationEndpoints = (http: Http) => ({
   getNotificationCount: () => http.get<{ unread: number }>('/v1/notifications/count'),
 
   markNotificationRead: (id: number, read = true) =>
-    http.post<PersonalNotification>(`/v1/notifications/${id}/read`, { read }),
+    fetchApi<PersonalNotification>(`/v1/notifications/${id}/read`, {
+      // Resent if unanswered: the state is given, and a notice already read keeps its first date.
+      method: 'POST', body: JSON.stringify({ read }), once: false,
+    }),
 
   markAllNotificationsRead: () => http.post<{ read: number }>('/v1/notifications/read', {}),
 

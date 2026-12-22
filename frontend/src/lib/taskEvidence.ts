@@ -3,6 +3,13 @@ import type { AgentRun, AgentRunListItem } from '../services/api'
 /** The producer the task worker records deliverables under (backend TASK_WORKER_PRODUCER). */
 export const TASK_WORKER_PRODUCER = 'le-fabrique-task-worker'
 
+/** The factory's own producers (backend IN_HOUSE_PRODUCERS): the platform verifies their runs, and nobody else can. */
+const IN_HOUSE_PRODUCERS: readonly string[] = [TASK_WORKER_PRODUCER, 'le-fabrique-graph']
+
+export function isInHouseRun(run: Pick<AgentRun, 'producer'>): boolean {
+  return IN_HOUSE_PRODUCERS.includes(run.producer)
+}
+
 /** Every version of a task's deliverable shares this external_ref. */
 export function taskExternalRef(taskId: number): string {
   return `task-${taskId}`

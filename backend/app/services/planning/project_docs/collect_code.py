@@ -23,26 +23,18 @@ person's name).
 
 from __future__ import annotations
 
-import os
 from typing import Any
 
-from models import ProjectDiscovery
-from sqlmodel import Session, select
+from sqlmodel import Session
 
 from services.tools import code_level
+from services.workspace import sandbox
 
 
 def project_folder(session: Session, company_id: int) -> str | None:
     """The folder the task worker stores the graph for: the company's newest
-    discovered project, else ``AGENT_WORKSPACE_ROOT`` (as the worker resolves it)."""
-    discovery = session.exec(
-        select(ProjectDiscovery)
-        .where(ProjectDiscovery.company_id == company_id)
-        .order_by(ProjectDiscovery.created_at.desc(), ProjectDiscovery.id.desc())
-    ).first()
-    if discovery is not None and discovery.project_path:
-        return discovery.project_path
-    return os.getenv("AGENT_WORKSPACE_ROOT") or None
+    recorded project. None without one: another repository is never its code."""
+    return sandbox.project_path(session, company_id)
 
 
 def code_graph(

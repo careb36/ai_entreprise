@@ -15,6 +15,7 @@ only while the run is live (``docs/design/owner-actions.md``).
 """
 
 import auth_tokens
+import rate_limit
 import session_cookies
 from database import get_session
 from fastapi import Depends, HTTPException, Request
@@ -52,6 +53,7 @@ def _from_bearer(session: Session, raw: str) -> User:
         return resolved[0]
     token = api_tokens.verify(session, raw)
     if token is not None:
+        rate_limit.remember_api_token(raw)
         synthetic = User(
             id=-token.id,
             email=f"api-token:{token.id}",

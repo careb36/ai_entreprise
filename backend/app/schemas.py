@@ -11,6 +11,7 @@ Naming convention:
 - ``Chat*``     — support-chat specific schemas.
 """
 
+import json
 from datetime import datetime
 from typing import Any, Literal
 
@@ -102,16 +103,16 @@ class CompanyInitRequest(RequestModel):
     """Payload for ``POST /v1/init_company`` — bootstraps a new tenant."""
 
     company_name: str
-    description: str | None = None  # Human-readable factory description
+    description: str | None = None  # Read by nothing, as before (#966)
     default_scope_size: str = "M"  # "S" | "M" | "L" — default scope for new sprints
     default_sprint_length_days: int | None = None  # deprecated
     autonomy_level: int = 2  # 1 = human-led, 3 = fully autonomous
-    timezone: str = "UTC"  # IANA timezone (e.g. "America/Sao_Paulo")
+    timezone: str = "UTC"  # Read by nothing (#966); the run window has its own.
     agents: list[dict[str, Any]] = []  # List of agent role/persona/budget definitions
-    permissions: dict[str, str] | None = None  # credential_type → access_level
-    governance: dict[str, bool] | None = (
-        None  # Governance gate flags (e.g. require_approval_deploy)
-    )
+    # Enforced by nothing. ``permissions`` used to write placeholder credential
+    # rows; it no longer does, and the answer's ``skipped`` says so (#966).
+    permissions: dict[str, str] | None = None
+    governance: dict[str, bool] | None = None
     project_path: str | None = None  # Filesystem path scanned during discovery
     detected_stack: dict[str, Any] | None = None  # Stack analysis from discovery phase
     # Start Sprint 0 at once; ``False`` leaves it planned until someone starts it.
@@ -362,6 +363,7 @@ class UserCreateRequest(RequestModel):
     email: str
     full_name: str
     password: str  # Plain-text; hashed with bcrypt before storage
+    invitation_token: str | None = Field(None, min_length=16, max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -371,8 +373,7 @@ class UserCreateRequest(RequestModel):
     @field_validator("password")
     @classmethod
     def _check_password_rule(cls, value: str) -> str:
-        # PASSWORD_MIN_LENGTH characters at least, bcrypt's 72 bytes at most
-        # (passwords.check_new_password).
+        # PASSWORD_MIN_LENGTH characters to bcrypt's 72 bytes (passwords.py).
         return check_new_password(value)
 
 
@@ -432,21 +433,29 @@ class BacklogItemUpdate(RequestModel):
 class BugReportRequest(RequestModel):
     """Payload for ``POST /v1/support/report_bug`` — creates a support ticket."""
 
-    title: str
-    description: str
-    steps: str | None = None  # Reproduction steps
-    expected: str | None = None  # Expected behaviour
-    actual: str | None = None  # Actual (buggy) behaviour
+    # The form is public: every text has a bound (issue #954).
+    title: str = Field(max_length=300)
+    description: str = Field(max_length=20_000)
+    steps: str | None = Field(None, max_length=20_000)  # Reproduction steps
+    expected: str | None = Field(None, max_length=20_000)  # Expected behaviour
+    actual: str | None = Field(None, max_length=20_000)  # Actual behaviour
     # "low" | "medium" | "high" | "critical" and "bug" | "feature" | "question"
     # | "incident": what the reporter chose, or nothing. A default would pass
     # for the reporter's choice.
     severity: str | None = None
     category: str | None = None
-    reporter_email: str | None = None
+    reporter_email: str | None = Field(None, max_length=320)
     browser_info: dict[str, Any] | None = None  # User-agent, viewport, etc.
     # The company the ticket is about: given, the ticket also enters that
     # company's intake queue (issue #532); the sender must be a member.
     company_id: int | None = None
+
+    @field_validator("browser_info")
+    @classmethod
+    def _bounded_browser_info(cls, value: dict | None) -> dict | None:
+        if value is not None and len(json.dumps(value, default=str)) > 8_000:
+            raise ValueError("browser_info is longer than 8000 characters")
+        return value
 
 
 class BugStatusUpdateRequest(RequestModel):
@@ -459,19 +468,6 @@ class BugStatusUpdateRequest(RequestModel):
     # Omitted keeps the earlier decision; "" clears it.
     severity: str | None = None  # "low" | "medium" | "high" | "critical"
     category: str | None = None  # "bug" | "feature" | "question" | "incident"
-
-
-class ChatMessage(BaseModel):
-    """A single turn in a support-chat conversation."""
-
-    role: str  # "user" | "assistant" | "system"
-    content: str  # Message text
-
-
-class SupportChatRequest(RequestModel):
-    """Payload for ``POST /v1/support/chat`` — multi-turn LLM support conversation."""
-
-    messages: list[ChatMessage]  # Full conversation history (oldest first)
 
 
 # ---------------------------------------------------------------------------

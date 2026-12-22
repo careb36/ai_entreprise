@@ -1,5 +1,6 @@
-import type { Http } from './client'
+import { fetchApi, type Http } from './client'
 import type { RunWindowHold } from './runWindow'
+import { timeLimitMs } from './timeLimits'
 
 export interface BacklogItem {
   id: number
@@ -48,7 +49,7 @@ export interface TaskHold {
 }
 
 /** Why a paused sprint is paused, from the reason the code that paused it wrote (`services/loop/live_state.py`). */
-export type PauseKind = 'person' | 'no_credit' | 'nothing_done' | 'budget' | 'acknowledgement' | 'daemon' | 'tests_not_found' | 'other'
+export type PauseKind = 'person' | 'no_credit' | 'nothing_done' | 'budget' | 'acknowledgement' | 'project_folder' | 'daemon' | 'tests_not_found' | 'other'
 
 /** One agent run in flight now: an assignee's run of a claimed task, or QA's review of a delivery. */
 export interface LiveRun {
@@ -249,13 +250,15 @@ export const sprintEndpoints = (api: Http) => ({
     api.patch<BacklogItem>(`/v1/backlog/${itemId}`, data),
 
   startSprint: (data: { company_id: number; sprint_name: string; start_date: string; scope_size: string; goal?: string; objective?: string; plan_id?: string; backlog_items: any[]; carry_over_ids?: number[]; specification_id?: number; team?: string[]; suggested_team?: string[] }) =>
-    api.post<{ sprint_id: number; backlog_item_ids?: number[]; sprint_url?: string }>('/v1/start_sprint', data),
+    fetchApi<{ sprint_id: number; backlog_item_ids?: number[]; sprint_url?: string }>('/v1/start_sprint', {
+      method: 'POST', body: JSON.stringify(data), timeoutMs: timeLimitMs('start_sprint'),
+    }),
 
   planSprint: (data: { company_id: number; prompt?: string; scope_size: 'S' | 'M' | 'L'; specification_id?: number; team?: string[] }) =>
-    api.post<SprintPlanResponse>('/v1/plan_sprint', data),
+    fetchApi<SprintPlanResponse>('/v1/plan_sprint', { method: 'POST', body: JSON.stringify(data), timeoutMs: timeLimitMs('plan_sprint') }),
 
   planSelfImprovementSprint: (data: { company_id: number; scope_size: 'S' | 'M' | 'L'; team?: string[] }) =>
-    api.post<SprintPlanResponse>('/v1/plan_self_improvement_sprint', data),
+    fetchApi<SprintPlanResponse>('/v1/plan_self_improvement_sprint', { method: 'POST', body: JSON.stringify(data), timeoutMs: timeLimitMs('plan_sprint') }),
 
   generate: (data: { company_id: number; story: string; constraints?: string; interaction_id?: string }) =>
     api.post<any>('/v1/generate', data),

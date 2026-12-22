@@ -33,8 +33,10 @@ Set secrets in `.env` or a secret store, never in `docker-compose.yml`.
 | `FERNET_SECRET_KEY` | unset | Encrypts stored credentials, SSO client secrets and chat connections. Unset, credentials are stored with a `plaintext:` prefix and chat connections are refused. |
 | `AUDIT_SIGNING_KEY` | unset | HMAC key for audit rows and each company's audit hash chain. Unset, the chain is unkeyed and says so. |
 | `LLM_PROXY_INTERNAL_TOKEN` | `""` | Shared by backend and proxy. Set, the proxy asks for it (`X-Internal-Token`, compared in constant time) on every route but `/health` and answers 403 `internal_token_required` without it; the backend sends it on every call. Empty, the proxy answers any caller that reaches it, warns once at start, and refuses a company's own provider connection (`conn:<id>:<model>`). Recommended. |
+| `PROVIDER_PRIVATE_HOSTS` | `""` | Private or local hosts a company's provider connection may name (Ollama, LM Studio, vLLM): `host` (any port) or `host:port`, joined by commas, as written in the connection's address. With Docker Desktop the host computer is `host.docker.internal`. Any other connection must resolve to public addresses only. |
 | `SMTP_PASSWORD` | `""` | Mail server password. |
-| `GITHUB_TOKEN` | unset | Bearer token for the GitHub adapter's API reads, for rate-limit headroom. The owner action `close_issue` needs it, with permission to write issues on the repository the daemon's `origin` names (fine-grained: Issues read and write); unset, that action is unavailable. |
+| `GITHUB_TOKEN` | unset | Bearer token for the GitHub adapter's API reads, sent only for the repositories `GITHUB_TOKEN_REPOSITORIES` lists. The owner action `close_issue` needs it, with permission to write issues on the repository the daemon's `origin` names (fine-grained: Issues read and write); unset, that action is unavailable. |
+| `GITHUB_TOKEN_REPOSITORIES` | `""` | Which company's repositories `GITHUB_TOKEN` is sent for: `<company id>:<owner>/<repo>` or `<company id>:<owner>/*`, joined by commas. Any other bound repository is read without a token: public only, 60 GitHub requests an hour. An entry in another form lists nothing and is named at startup. `close_issue` does not use this list. |
 | `OPENPROJECT_TOKEN_PO` | unset | The PO's OpenProject token. Without it, tickets are simulated locally. |
 
 How to generate them:
@@ -95,12 +97,13 @@ Read by `nats/start.sh`, the backend (`app/nats_auth.py`) and the daemon (`vscod
 | `REFRESH_REUSE_GRACE_SECONDS` | `10` | A refresh token reused this soon after rotation (two tabs) gets 409 without revoking the session. |
 | `SESSION_COOKIE_SECURE` | `true` | Session cookies are `Secure`. Set `false` only to develop over plain http on a host other than localhost. |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000` | Allowed frontend origins. With `*`, no credentials are allowed, so sign-in from another origin fails. |
+| `REGISTRATION_MODE` | `invite` | Who may create an account. `invite`: the first account of an empty instance, then only with the link of a pending invitation. `open`: anyone who reaches the instance. `closed`: nobody registers, not even the first account; people come in through a company's single sign-on or SCIM. With `invite` and `closed`, only an Owner of a company or the instance's first account creates companies, and only they or a Manager read folders on the daemon's computer outside a company. Any other value stops startup. |
 | `PASSWORD_MIN_LENGTH` | `12` | Shortest password a person may set. Not checked at sign-in. |
 | `LOGIN_FAILURES_BEFORE_BACKOFF` | `5` | Failures within the window before the per-account backoff starts. |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | `900` | Window for counting failures. |
 | `LOGIN_BACKOFF_MAX_SECONDS` | `900` | Longest lock; each further failure doubles it up to this. |
 | `INVITATION_TTL_HOURS` | `168` | How long an invitation to a company stays valid. |
-| `SUPPORT_ADMIN_EMAILS` | `""` | Comma-separated accounts that triage every support ticket and download support logs. |
+| `SUPPORT_ADMIN_EMAILS` | `""` | Comma-separated accounts that triage every support ticket and download support logs. Name an address once its account exists. |
 | `OPERATOR_EMAILS` | `""` | Comma-separated accounts that operate this deployment: the only ones who may run the owner actions on its own repository (`land_branch`, `push_main`, `close_issue`, `self_host_container_run`), in a company they own. Empty: those actions are unavailable and the page says so. Where the email's domain is verified by DNS for an enabled SSO connection, the account must also be linked to that provider. Register the account before others can reach the backend ([`SECURITY.md`](../SECURITY.md) §3.2). |
 
 Design: [`docs/archive/design/SESSIONS.md`](archive/design/SESSIONS.md).
@@ -127,12 +130,19 @@ Each company's connection is stored by its Owner, not in the environment. Design
 
 ### Rate limits
 
-slowapi limits, per client address unless noted, stored in `RATE_LIMIT_STORAGE_URI`.
+Every request spends its caller's budget, `RATE_LIMIT_DEFAULT`, whatever the
+route (`backend/app/rate_limit.py`, issue #954); some routes add a limit of
+their own (slowapi), per client address unless noted. The caller is the
+signed-in person, else an API token the platform has accepted, else the client
+address, so people behind one proxy each have a budget. The `/health` routes and
+`/metrics` are never counted. Several rates are joined by a comma.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `RATE_LIMIT_DEFAULT` | `100/minute` | Every route without a limit of its own. |
-| `RATE_LIMIT_STORAGE_URI` | `memory://` | Where counters are kept. |
+| `RATE_LIMIT_DEFAULT` | `1200/minute` | One budget per caller over the whole API. Empty: none. A malformed value stops startup. A page of the frontend sends 4 to 12 requests when it opens and at most about 90 a minute while it stays open. |
+| `RATE_LIMIT_STORAGE_URI` | `memory://` | Where every counter is kept. In memory each process counts alone and starts again at zero: with N replicas a caller may reach N times each limit. A shared store (`redis://host:6379`) gives one count, but its client is not in the image: add `redis` to it first, or startup stops. While the store fails, requests are not counted against `RATE_LIMIT_DEFAULT` and the log says so. |
+| `SUPPORT_CHAT_RATE_LIMIT` | `10/minute,200/day` | `POST /v1/support/chat`, per caller: it spends the deployment's model budget. |
+| `SUPPORT_REPORT_RATE_LIMIT` | `10/minute,200/day` | `POST /v1/support/report_bug`, per caller. |
 | `LOGIN_RATE_LIMIT` | `10/minute` | `POST /v1/auth/login`. |
 | `REGISTER_RATE_LIMIT` | `5/minute` | `POST /v1/auth/register`. |
 | `REFRESH_RATE_LIMIT` | `30/minute` | `POST /v1/auth/refresh`. |
@@ -140,7 +150,7 @@ slowapi limits, per client address unless noted, stored in `RATE_LIMIT_STORAGE_U
 | `SCIM_RATE_LIMIT` | `300/minute` | Every `/v1/scim/v2/…` route (an identity provider's SCIM client; issue #717). |
 | `CHAT_RATE_LIMIT` | `120/minute` | Public Slack and Teams endpoints. |
 | `GIT_CHECK_RATE_LIMIT` | `10/minute` | `POST /v1/workspace/git_check`, per account. |
-| `TRUSTED_PROXY_IPS` | `""` | Reverse proxies whose `X-Forwarded-For` is believed (addresses or CIDR). Empty trusts none, so behind a proxy every limit keys on the proxy. A malformed entry stops startup. See [`docs/OPERATIONS.md`](OPERATIONS.md), Behind a reverse proxy. |
+| `TRUSTED_PROXY_IPS` | `""` | Reverse proxies whose `X-Forwarded-For` is believed (addresses or CIDR). Empty trusts none, so behind a proxy every limit per address keys on the proxy. A malformed entry stops startup. See [`docs/OPERATIONS.md`](OPERATIONS.md), Behind a reverse proxy. |
 
 ## HTTP surface and integrations
 
@@ -163,7 +173,7 @@ slowapi limits, per client address unless noted, stored in `RATE_LIMIT_STORAGE_U
 | Variable | Default | What it does |
 |---|---|---|
 | `LLM_PROXY_URL` | `http://localhost:5100` | Where every model call goes. Compose: `http://llm-proxy:5100`. |
-| `LLM_UPSTREAM_TIMEOUT_SECONDS` | `300` | Budget of one chat request at the proxy, fallbacks included. The backend waits this plus 15 s. Backend and proxy. |
+| `LLM_UPSTREAM_TIMEOUT_SECONDS` | `300` | Budget of one chat request at the proxy, fallbacks included. The backend waits this plus 15 s, and the browser's limits for long requests follow it (`request_limits` in `GET /v1/capabilities`). Backend and proxy. |
 | `LLM_THINKING` | `auto` | DeepSeek's thinking mode: `auto`, `on` or `off`. Policy in [models](contexts/models.md). Backend and proxy. |
 | `LLM_THINKING_RESERVE_TOKENS` | `16384` | Added to a thinking call's `max_tokens` for the reasoning: half with `reasoning_effort: low`, double with `max`. |
 | `LLM_REASONING_EFFORT` | `""` | DeepSeek's `reasoning_effort` on a thinking call: `""` sends none (DeepSeek's default, `high`); `auto` the role defaults (`max` PO and Architect, `high` SecOps, `low` the developer roles and Designer); `low`, `high` or `max` for every thinking call. Policy in [models](contexts/models.md). |
@@ -212,6 +222,7 @@ Model choice, most specific first: an agent's own model, the company's model for
 | `MAX_REWORKS` | unset (3) | Reworks a task gets, every cause together, before it is blocked. A company may set 0–10. |
 | `AUTOPILOT_MAX_REWORK_CYCLES` | unset | Deprecated old name of `MAX_REWORKS`, read with a warning when that is unset. |
 | `AUTOPILOT_QA_REWORK_ENABLED` | `true` | QA's "needs rework" sends the task back on its own. |
+| `REVIEW_CYCLE_SECONDS` | `30` | Pause between two of the task worker's review cycles: delivered tasks reviewed, blocked ones retried, finished sprints closed. The end-to-end run uses `1`. |
 | `DISPATCH_REQUEUE_COOLDOWN_SECONDS` | `90` | Minimum delay before a To do item is dispatched again. |
 | `TASK_RECOVERY_LIMIT` | `3` | Times an in-progress task no live worker holds is returned to To do with no progress between; the next time it is blocked for a person (a task that crashes the backend). Below 1: no limit. |
 | `INTEGRATION_RETRY_SECONDS` | `60` | How often a sprint's integration the daemon could not take is retried. |
@@ -349,7 +360,7 @@ Design: [`docs/design/rsi-loop.md`](design/rsi-loop.md). Both need the company t
 
 Agent-written code runs on the daemon's machine. What each check records: [evidence](contexts/evidence.md) and [workspace](contexts/workspace.md).
 
-**Sandbox floor.** `DELIVERY_SANDBOX` defaults to `container`. A company may choose `host` only with an Owner's acknowledgement. Set `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine to refuse the host for every request, whatever the backend asks. A company's `command` standards activate only under `container` or `bwrap`.
+**Sandbox floor.** `DELIVERY_SANDBOX` defaults to `container`. A company may choose `host` only with an Owner's acknowledgement. The daemon runs it only with `FABRIQUE_SANDBOX_REQUIRED=host` on its machine; `container` there puts every command in a container, whatever the backend asks. A company's `command` standards activate only under `container` or `bwrap`.
 
 | Variable | Default | What it does |
 |---|---|---|
@@ -387,7 +398,7 @@ Agent-written code runs on the daemon's machine. What each check records: [evide
 | `DAEMON_HEARTBEAT_STALE_SECONDS` | `60` | No heartbeat this long: the daemon is `stale`. |
 | `DAEMON_HEARTBEAT_OFFLINE_SECONDS` | `90` | No heartbeat this long: `offline`. |
 | `FORGE_POLICY_MAX` | `publish` | Highest forge policy any company may have: `none`, `fetch` or `publish`. Unknown reads as `none`. Also read by the daemon; an air-gapped install sets `none` on both. |
-| `AGENT_WORKSPACE_ROOT` | unset | Where a company without a discovered project folder writes. Compose: `${CONTAINER_WORKSPACE_ROOT:-/workspace}`. |
+| `AGENT_WORKSPACE_ROOT` | unset | The checkout an owner action finds when `SELF_HOST_REPOSITORY_DIR` is empty. A company without a project folder no longer writes there: its sprints do not start (issue #966). Compose: `${CONTAINER_WORKSPACE_ROOT:-/workspace}`. |
 
 A company overrides the stack profile, sandbox and allowed variables through its own settings (`/v1/companies/{id}/stack_profile`, `/sandbox`).
 
@@ -399,7 +410,9 @@ Read by `vscode-daemon/` on the computer that holds the projects. Protocol: [`vs
 |---|---|---|
 | `WORKSPACE_ROOT` | `~/factory-workspaces` | Folder for a request that names no workspace root. |
 | `FABRIQUE_HEARTBEAT_SECONDS` | `20` | Heartbeat interval. Range 1–25. |
-| `FABRIQUE_SANDBOX_REQUIRED` | `""` | `container`: refuse the host sandbox for every request. |
+| `FABRIQUE_PROJECT_ROOTS` | the home folder | The folders the daemon works in, absolute and separated as in `PATH` (`:` on macOS and Linux, `;` on Windows). Every project folder a request names must be under one once symlinks are resolved, or the request is refused with the folders allowed. Under any of them, hidden folders and La Fabrique's own checkout (or a folder that contains it) are refused unless listed by name. Unset: your home folder, not the folder itself, without `AppData` (Windows) or `Library` (macOS), plus `WORKSPACE_ROOT` and `FABRIQUE_SELF_HOST_ROOT` when set. |
+| `FABRIQUE_SANDBOX_REQUIRED` | unset | The least isolation a command runs with. Unset: a request for the `host` sandbox is refused. `host`: it runs, with no isolation. `container` or `bwrap`: it runs in that mode instead, or not at all. |
+| `FABRIQUE_SANDBOX_ENV_ALLOW` | unset | Comma-separated names of the variables the daemon may pass from its environment to the sandbox when a company lists them (its sandbox variables, and a console producer's key). Unset: none. The daemon's own (`NATS_*`, `FABRIQUE_*`, `WORKSPACE_ROOT`, `FORGE_POLICY_MAX`, `CONSOLE_ASSISTANT_COMMANDS`, `SSH_AUTH_SOCK`) are never passed. A name left out is listed in the run's sandbox report. |
 | `FABRIQUE_SANDBOX_RUNTIME` | unset | Container runtime. Unset: first of `docker`, `podman` on the `PATH`. |
 | `FABRIQUE_STACK_BUILD_SECONDS` | `1800` | One stack image build (at least 60). |
 | `FABRIQUE_SANDBOX_CACHE` | `on` | `off` refuses the package cache. |
@@ -416,7 +429,7 @@ Read by `vscode-daemon/` on the computer that holds the projects. Protocol: [`vs
 | `FABRIQUE_ARTIFACTS_RETENTION_DAYS` | `14` | Run folders older than this are removed when the next program run starts (the owner's decision 8). |
 | `FABRIQUE_COMMAND_DENY` | unset | Comma-separated command patterns the daemon always refuses; a request cannot relax it. |
 | `FABRIQUE_LSP_SERVERS` | unset (off) | Language servers for code navigation (PROTOCOL.md §5.16, issue #893), a JSON object by language: `{"python": "pyright-langserver", "typescript": {"command": "typescript-language-server", "tsserver_path": "/usr/lib/node_modules/typescript/lib"}}`. A command is one executable, absolute or on the `PATH`, already installed (the daemon installs nothing) and allow-listed: `pyright-langserver` or `basedpyright-langserver` for `python`, `typescript-language-server` for `typescript`; it runs with `--stdio` only, never from inside the project. `typescript-language-server` needs `tsserver_path`, a TypeScript outside the project, so the project's own `node_modules` never runs. A server that cannot be used is left out and the `lsp` feature is not announced for it. |
-| `FABRIQUE_LSP_CONFINE` | `none` | `bwrap` (Linux) runs each language server under bubblewrap: the whole file system read-only, no network, its own process namespace. Required when `FABRIQUE_SANDBOX_REQUIRED` is set; without it no language server runs then. With `none` the daemon warns at start that its servers run on the host. |
+| `FABRIQUE_LSP_CONFINE` | `none` | `bwrap` (Linux) runs each language server under bubblewrap: the whole file system read-only, no network, its own process namespace. Required when `FABRIQUE_SANDBOX_REQUIRED` is `container` or `bwrap`; without it no language server runs then. With `none` the daemon warns at start that its servers run on the host. |
 | `FABRIQUE_LSP_MAX_SERVERS` | `4` | Language-server processes at once (1–16); the least recently used idle one is stopped to make room. |
 | `FABRIQUE_LSP_START_SECONDS` | `30` | Deadline of a server's `initialize` (1–120). |
 | `FABRIQUE_LSP_REQUEST_SECONDS` | `10` | Deadline of one request (1–60); past it the request is cancelled and the server stopped. |
@@ -464,9 +477,9 @@ Task events and audit rows are never deleted. Archiving: [`docs/OPERATIONS.md`](
 | `APP_BIND_ADDRESS` | `BIND_ADDRESS` | The same for the frontend (5173) and the backend (8000) alone, for an https proxy on another machine ([operations](OPERATIONS.md#use-the-app-from-another-device)). |
 | `VITE_API_SAME_ORIGIN` | `false` | `true`: the page calls the API on its own address and the frontend's server forwards `/v1` and `/health` to the backend, so one address serves the app. |
 | `FRONTEND_ALLOWED_HOSTS` | `""` | Comma-separated host names, besides localhost, the frontend answers under. |
-| `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container stops with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
+| `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container keeps restarting with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
 
-Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED` (Jaeger), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
+Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED`, `SPAN_STORAGE_TYPE` and `MEMORY_MAX_TRACES` (Jaeger keeps the latest 10,000 traces in memory), `NATS_MONITORING` (NATS serves its monitoring endpoint on the container's loopback, for the healthcheck), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
 
 ## The desktop app
 

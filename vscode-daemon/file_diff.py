@@ -10,6 +10,7 @@ pull request's with one parser.
 from __future__ import annotations
 
 import difflib
+import fnmatch
 import hashlib
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +23,18 @@ MAX_DIFF_SOURCE_BYTES = 512 * 1024
 # default, and the reply also carries the per-file report.
 MAX_FILE_DIFF_CHARS = 200_000
 MAX_REPLY_DIFF_CHARS = 600_000
+# Files that hold a project's test setup beside other things (dependencies,
+# lint, builds). A diff's few lines of context do not say which section or
+# script a changed line belongs to, so the file as it was goes with it
+# (``previous_text``) and the backend compares only what the tests read
+# (``backend/app/services/evidence/test_harness.py``).
+MIXED_SETUP_FILES = (
+    "package.json", "composer.json", "pyproject.toml", "setup.cfg", "tox.ini",
+    "Cargo.toml", "pom.xml", "build.gradle", "build.gradle.kts",
+    "Makefile", "makefile", "GNUmakefile", "justfile", "Justfile", ".justfile",
+    "vite.config.*", "*.csproj", "*.fsproj", "Directory.Build.props", "Directory.Build.targets",
+)
+MAX_PREVIOUS_TEXT_CHARS = 64 * 1024
 
 
 @dataclass(frozen=True)
@@ -59,6 +72,11 @@ def _text(data: bytes) -> str | None:
         return None
 
 
+def _is_mixed_setup(relative: str) -> bool:
+    name = relative.replace("\\", "/").rsplit("/", 1)[-1]
+    return any(fnmatch.fnmatchcase(name, p) for p in MIXED_SETUP_FILES)
+
+
 def describe_change(
     relative: str, previous: Previous | None, after: bytes
 ) -> dict[str, Any]:
@@ -71,7 +89,8 @@ def describe_change(
 
     ``change`` is ``added``, ``modified`` or ``unchanged``; ``diff_omitted``
     says why a changed file has no diff (``binary``, ``too_large`` or
-    ``unreadable``).
+    ``unreadable``). ``previous_text`` is there only for a changed file that
+    holds test setup beside other things (``MIXED_SETUP_FILES``).
     """
     after_sha = hashlib.sha256(after).hexdigest()
     if previous is None:
@@ -105,6 +124,8 @@ def describe_change(
         report["diff_omitted"] = "too_large"
         return report
     old_text = "" if previous is None else _text(previous.data or b"")
+    if previous is not None and old_text and len(old_text) <= MAX_PREVIOUS_TEXT_CHARS and _is_mixed_setup(relative):
+        report["previous_text"] = old_text
     new_text = _text(after)
     if old_text is not None:
         report["lines_before"] = len(old_text.splitlines())
@@ -147,4 +168,10 @@ def cap_reply(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
             result["diff_omitted"] = "reply_size"
         else:
             total += len(diff)
+    for result in results:  # After every diff: a diff never gives way to them.
+        previous = result.get("previous_text")
+        if previous and total + len(previous) > MAX_REPLY_DIFF_CHARS:
+            del result["previous_text"]
+        elif previous:
+            total += len(previous)
     return results

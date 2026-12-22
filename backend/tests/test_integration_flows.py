@@ -287,12 +287,14 @@ class TestAgentRunVerificationCycle:
                 },
             },
         )
+        # The caller supplied the CI conclusion: a person decides, the
+        # platform does not call the run verified (issue #957).
         assert verify_response.status_code == 201
-        assert verify_response.json()["verdict"] == "verified"
+        assert verify_response.json()["verdict"] == "unverifiable"
 
         # Check run status updated
         run = sqlite_session.get(AgentRun, run_id)
-        assert run.status == "verified"
+        assert run.status == "unverifiable"
 
         # Approve
         approve_response = test_client.post(

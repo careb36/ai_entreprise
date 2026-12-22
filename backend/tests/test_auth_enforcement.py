@@ -3,13 +3,15 @@ approvals (a Bearer challenge, a non-member's 403 that hides whether the
 company exists, a Viewer lists but does not approve, a Manager's approval
 audited with the identity), only an Owner invites, a company's init creates
 exactly one Owner and rolls back with it, the signed webhook stays public,
-and with the flag off nothing is enforced. The routes' roles are in
+which company the deployment's GitHub token serves (issue #955), and with the
+flag off nothing is enforced. The routes' roles are in
 ``test_auth_enforcement_routes.py``, the audit and memory scope in
 ``test_auth_enforcement_audit.py``; the shared fixtures in
 ``auth_enforcement_helpers``.
 """
 
 import secrets
+from types import SimpleNamespace
 
 import auth_enforcement_helpers
 import pytest
@@ -23,8 +25,9 @@ from models import (
 )
 from models.github import GitHubRepoBinding
 from services.loop.company_service import CompanyService
+from services.producers import github_adapter, github_token
 from sqlmodel import select
-from test_github_adapter import _webhook
+from test_github_adapter import _backfill, _bind, _fixture, _webhook
 
 # The shared fixtures.
 enforcement = auth_enforcement_helpers.enforcement
@@ -234,3 +237,134 @@ def test_flag_off_init_creates_no_membership(
         ).all()
         == []
     )
+
+
+# -- whose repositories the deployment's token reads (issue #955) --------------
+
+
+@pytest.fixture
+def github(monkeypatch):
+    """GitHub as the adapter's HTTP library sees it: it answers 404 to every
+    request without the deployment's token. ``sent`` holds each request's
+    Authorization header."""
+    monkeypatch.setattr(settings, "AUTH_REQUIRED", False)
+    monkeypatch.setattr(github_adapter, "configured_token", lambda: "deployment")
+    fake = SimpleNamespace(sent=[], private=True)
+
+    def get(url, *, headers, params, timeout):
+        fake.sent.append(headers.get("Authorization"))
+        readable = headers.get("Authorization") or not fake.private
+        return github_adapter.httpx.Response(
+            200 if readable else 404,
+            json=[],
+            request=github_adapter.httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(github_adapter.httpx, "get", get)
+    return fake
+
+
+def _another_company(session):
+    company = Company(company_name=f"Other {secrets.token_hex(3)}")
+    session.add(company)
+    session.commit()
+    return company.id
+
+
+def test_the_token_serves_only_the_company_and_repository_listed(
+    test_client, sqlite_session, identity, github, monkeypatch
+):
+    ours, theirs = identity[1].id, _another_company(sqlite_session)
+    repo = f"le-fabrique-{ours}"
+    for company_id in (ours, theirs):
+        bound = test_client.post(
+            "/v1/integrations/github/bindings",
+            json={
+                "company_id": company_id,
+                "owner": "careb36",
+                "repo": repo,
+                "webhook_secret": secrets.token_hex(8),
+            },
+        )
+        assert bound.status_code == 201  # neither keeps the other from the name
+    monkeypatch.setattr(
+        settings, "GITHUB_TOKEN_REPOSITORIES", f"{ours}:Careb36/{repo.upper()}"
+    )
+
+    assert _backfill(test_client, ours, repo).status_code == 200
+    assert github.sent == ["Bearer deployment"]
+
+    refused = _backfill(test_client, theirs, repo)
+    assert github.sent[1:] == [None]
+    assert refused.status_code == 502
+    assert refused.json()["detail"]["code"] == "github_not_readable"
+    assert "GITHUB_TOKEN_REPOSITORIES" in refused.json()["detail"]["message"]
+
+    github.private = False  # a public repository needs no token
+    assert _backfill(test_client, theirs, repo).status_code == 200
+    assert github.sent[2:] == [None]
+
+
+def test_a_delivery_goes_to_the_company_whose_secret_signed_it(
+    test_client, sqlite_session, identity, github, monkeypatch
+):
+    ours, theirs = identity[1].id, _another_company(sqlite_session)
+    repo = f"shared-{ours}"
+    for company_id, secret in ((theirs, "their-secret"), (ours, "our-secret")):
+        test_client.post(
+            "/v1/integrations/github/bindings",
+            json={
+                "company_id": company_id,
+                "owner": "careb36",
+                "repo": repo,
+                "webhook_secret": secret,
+            },
+        )
+    monkeypatch.setattr(github_adapter, "fetch_pr_commits", lambda *a, **k: [])
+    monkeypatch.setattr(github_adapter, "fetch_pr_diff", lambda *a, **k: "diff")
+    delivered = _webhook(
+        test_client,
+        _fixture("pr27.json"),
+        secret="our-secret",
+        repository=f"careb36/{repo}",
+    )
+    assert delivered.status_code == 202
+    from models.agent_run import AgentRun
+
+    run = sqlite_session.get(AgentRun, delivered.json()["agent_run_id"])
+    assert run.company_id == ours
+
+
+def test_a_delivery_github_does_not_let_read_says_why(test_client, identity, github):
+    company_id = identity[1].id
+    _bind(test_client, company_id)
+    refused = _webhook(
+        test_client,
+        _fixture("pr27.json"),
+        repository=f"careb36/le-fabrique-{company_id}",
+    )
+    assert refused.status_code == 502
+    assert refused.json()["detail"]["code"] == "github_not_readable"
+
+
+def test_the_token_list_reads_whole_entries_only(monkeypatch):
+    monkeypatch.setattr(github_adapter, "configured_token", lambda: "deployment")
+
+    def listed(value: str, *pair) -> bool:
+        monkeypatch.setattr(settings, "GITHUB_TOKEN_REPOSITORIES", value)
+        return github_token.token_for(*pair) is not None
+
+    assert listed("7:acme/*", 7, "Acme", "anything")
+    assert listed(" 8:acme/app , 7:acme/app", 7, "acme", "APP")
+    assert not listed("7:acme/app", 8, "acme", "app")
+    assert not listed("7:acme/app", 7, "acme", "app2")
+    for nothing in ("", "acme/app", "*", "7:*", "7:*/*", "*:acme/app", "0:acme/app"):
+        assert not listed(nothing, 7, "acme", "app"), nothing
+    assert any("'7:*/*'" in w for w in _warnings(monkeypatch, "7:*/*"))
+    assert any("lists no repository" in w for w in _warnings(monkeypatch, ""))
+    assert _warnings(monkeypatch, "7:acme/app") == []
+
+
+def _warnings(monkeypatch, value: str) -> list[str]:
+    monkeypatch.setattr(settings, "GITHUB_TOKEN_REPOSITORIES", value)
+    return github_token.startup_warnings()

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
   api,
+  errorDetail,
   setCsrfToken,
   setSessionHooks,
   type AuthProfile,
@@ -26,6 +27,8 @@ interface AuthState {
   sessionEpoch: number
   user: AuthUser | null
   memberships: CompanyMembership[]
+  /** Whether the person may create a company on this instance (issue #952). */
+  canCreateCompany: boolean
   meLoaded: boolean
   loadingMe: boolean
   profileError: string | null
@@ -43,6 +46,7 @@ const signedOut = {
   expiresAt: null,
   user: null,
   memberships: [],
+  canCreateCompany: true,
   meLoaded: false,
   loadingMe: false,
   profileError: null,
@@ -86,11 +90,12 @@ export const useAuthStore = create<AuthState>()(
             set({
               user: { user_id, email, full_name, support_admin: Boolean(support_admin) },
               memberships,
+              canCreateCompany: profile.can_create_company !== false,
               meLoaded: true,
             })
           } catch (error) {
             if (get().sessionEpoch !== epoch) return
-            set({ profileError: error instanceof Error ? error.message : String(error) })
+            set({ profileError: errorDetail(error) })
             throw error
           } finally {
             if (get().sessionEpoch === epoch) set({ loadingMe: false })

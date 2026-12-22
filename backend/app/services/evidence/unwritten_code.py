@@ -42,7 +42,7 @@ def explain(evidence: dict[str, Any]) -> tuple[bool, list[str], list[str]]:
     excused_ids = set(acceptance.get("excused") or [])
     if not set(acceptance.get("covers") or []) <= excused_ids:
         return False, [], []
-    failing = [n for n in test_run.get("failing_tests") or [] if isinstance(n, str)]
+    failing = criteria_tests.complete_failures(test_run)
     count = test_run.get("failing_count")
     if not failing or isinstance(count, bool) or count != len(failing):
         return False, [], []

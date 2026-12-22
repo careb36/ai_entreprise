@@ -345,10 +345,11 @@ def _project(root, files):
     return root
 
 
-def _suite_at_both(tmp_path, head_files, changed):
+def _suite_at_both(tmp_path, head_files, changed, base_tests=OLD_TESTS):
     """The integration's suite at a head folder, then at the base folder."""
-    base = _project(tmp_path / "base", {"tests/test_old.py": OLD_TESTS})
-    head = _project(tmp_path / "head", {"tests/test_old.py": OLD_TESTS, **head_files})
+    old = {"tests/test_old.py": base_tests}
+    base = _project(tmp_path / "base", old)
+    head = _project(tmp_path / "head", {**old, **head_files})
     daemon = _Reporting()
     evidence = {"workspace_root": str(head), "test_report": suite_baseline.REPORT}
     ctx = project_profile.Context(daemon, {"id": None}, evidence, None)
@@ -488,7 +489,57 @@ def test_without_a_usable_report_the_exit_status_decides_as_before(monkeypatch):
         assert integration.status_of(None, test_run) == "tests_failed"
     passed = {"command": PY_TEST, "exit_code": 0}
     asyncio.run(suite_baseline.run(None, None, {"id": 1}, reply, passed, None))
-    assert "baseline" not in passed and passed["report"]["state"] == "missing"
+    assert passed["report"]["state"] == "missing"
+    # Not compared, and it says so; the exit status decides, as before.
+    assert passed["baseline"]["outcome"] == "unverifiable"
+    assert integration.status_of(None, passed) == "tests_passed"
+    (tests,) = integration_checks.summary(passed)
+    assert "not compared with the base" in tests["observation"]
+
+
+def test_a_passing_suite_names_the_tests_it_no_longer_runs(tmp_path):
+    base = "def test_a(): pass\ndef test_b(): pass\ndef test_c(): pass\n"
+    base += "def test_moved(): pass\n"
+    files = {
+        "tests/test_old.py": "import pytest\n\n\ndef test_a(): pass\n"
+        "@pytest.mark.skip\ndef test_b(): pass\n",
+        "tests/test_new.py": "def test_moved(): pass\n",
+    }
+    test_run, _daemon = _suite_at_both(tmp_path, files, list(files), base)
+    assert test_run["exit_code"] == 0
+    assert test_run["counts"] == {"passed": 2, "failed": 0, "skipped": 1}
+    baseline = test_run["baseline"]
+    assert baseline["outcome"] == "tests_lost", baseline
+    assert baseline["skipped_here"] == ["tests.test_old::test_b"]
+    assert baseline["missing_here"] == ["tests.test_old::test_c"]
+    # Said on the integration; its status stays the suite's.
+    assert integration.status_of(None, test_run) == "tests_passed"
+    (tests,) = integration_checks.summary(test_run)
+    assert tests["outcome"] == "pass"
+    assert "are skipped here: tests.test_old::test_b" in tests["observation"]
+    assert (
+        "did not run here (removed or renamed): tests.test_old::test_c"
+        in (tests["observation"])
+    )
+
+
+def test_a_passing_suite_that_lost_nothing_says_so(tmp_path):
+    kept = "def test_a(): pass\n"
+    test_run, _daemon = _suite_at_both(tmp_path, {"tests/test_n.py": kept}, [], kept)
+    assert test_run["baseline"]["outcome"] == "none_lost"
+    assert "passed here too" in suite_baseline.sentence(test_run)
+
+
+def test_a_suite_that_passed_no_test_leaves_the_integration_untested(tmp_path):
+    files = {
+        "tests/test_old.py": "import pytest\npytestmark = pytest.mark.skip\n"
+        "def test_a(): pass\n"
+    }
+    test_run, _daemon = _suite_at_both(tmp_path, files, [], "def test_a(): pass\n")
+    assert test_run["exit_code"] == 0
+    assert integration.status_of(None, test_run) == "untested"
+    (tests,) = integration_checks.summary(test_run)
+    assert tests["outcome"] == "unverifiable"
 
 
 def _packed(xml: str) -> dict:

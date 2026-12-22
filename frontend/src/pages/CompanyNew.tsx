@@ -1,10 +1,12 @@
 // The "New company" wizard. Its steps, cards and state hooks live in ./companyNew/.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import {
+  errorDetail,
+  isUnanswered,
   type DiscoverTeamAgent,
   type DiscoverTeamResponse,
   type InitCompanyResponse,
@@ -19,21 +21,37 @@ import {
   useDiscoverTeam,
   useInitCompany,
 } from '../hooks/useQueries'
-import { DEFAULT_PERMISSIONS, STEPS } from './companyNew/constants'
-import type { ModelInfo, Permissions } from './companyNew/types'
+import { STEPS } from './companyNew/constants'
+import type { ModelInfo } from './companyNew/types'
 import { StepIndicator } from './companyNew/StepIndicator'
 import { useProjectFolder } from './companyNew/useProjectFolder'
+import { useSlow } from './companyNew/useSlow'
 import { useTeamDrafts } from './companyNew/useTeamDrafts'
 import { ProjectStep } from './companyNew/ProjectStep'
 import { CompanyStep } from './companyNew/CompanyStep'
 import { AutonomyStep } from './companyNew/AutonomyStep'
-import { PermissionsStep } from './companyNew/PermissionsStep'
 import { TeamStep } from './companyNew/TeamStep'
 import { ReviewStep } from './companyNew/ReviewStep'
 import { ImportCompany } from './companyNew/ImportCompany'
-import { PageHeader } from '../components/ui'
+import { AccessNotice, PageHeader } from '../components/ui'
 
+/**
+ * The New company page. Where the instance does not let this person create a
+ * company (issue #952), it says who can, above the invitations they have.
+ */
 export default function CompanyNew() {
+  const { t } = useTranslation()
+  if (useAuthStore(state => state.canCreateCompany)) return <CompanyWizard />
+  return (
+    <div className="page-container-reading space-y-4">
+      <PageHeader title={t('companyNew.newFactory')} />
+      <PendingInvitations />
+      <AccessNotice>{t('companyNew.notAllowed')}</AccessNotice>
+    </div>
+  )
+}
+
+function CompanyWizard() {
   const { t, i18n } = useTranslation()
   const steps = STEPS.map(step => t(`companyNew.steps.${step}`, { defaultValue: step }))
   const navigate = useNavigate()
@@ -46,9 +64,7 @@ export default function CompanyNew() {
 
   // Step 1 — Company
   const [companyName, setCompanyName] = useState('')
-  const [companyDesc, setCompanyDesc] = useState('')
   const [scopeSize, setScopeSize] = useState<'S' | 'M' | 'L'>('M')
-  const [timezone, setTimezone] = useState('UTC')
 
   // Step 2 — Autonomy
   const [autonomyLevel, setAutonomyLevel] = useState(2)
@@ -58,10 +74,7 @@ export default function CompanyNew() {
   const [remoteChoice, setRemoteChoice] = useFolderRemoteChoice(inspected?.path ?? projectPath.trim())
   const { data: capabilities } = useCapabilities()
 
-  // Step 3 — Permissions
-  const [permissions, setPermissions] = useState<Permissions>(DEFAULT_PERMISSIONS)
-
-  // Step 4 — Team
+  // Step 3 — Team
   const { agents, setAgents, addAgent, removeAgent, updateAgent } = useTeamDrafts(t)
 
   // Available LLM models — fetched dynamically from the proxy via backend
@@ -73,15 +86,11 @@ export default function CompanyNew() {
 
   // Global
   const loading = initCompanyMutation.isPending
-  useEffect(() => {
-    if (!loading) return
-    const timer = setTimeout(() => {
-      console.warn('Init company timeout - resetting')
-      initCompanyMutation.reset()
-    }, 30000)
-    return () => clearTimeout(timer)
-  }, [loading])
-  const mutationError = (discoverTeamMutation.error as any)?.message || (initCompanyMutation.error as any)?.message || null
+  const slow = useSlow(loading)
+  const failure = discoverTeamMutation.error ?? initCompanyMutation.error
+  const mutationError = failure ? errorDetail(failure) : null
+  // No answer came back: the company may exist, so the list is where to look before trying again.
+  const outcomeUnknown = isUnanswered(initCompanyMutation.error)
 
   // ── Discover ──────────────────────────────────────────────────────────────
 
@@ -123,23 +132,13 @@ export default function CompanyNew() {
     })
   }
 
-  // ── Permission helpers ────────────────────────────────────────────────────
-
-  const updatePerm = (key: string, val: string) =>
-    setPermissions(prev => ({ ...prev, [key]: val }))
-
   const handleSubmit = async () => {
-    const { require_approval_deploy, require_approval_db_write, ...credPerms } = permissions
     const payload = {
       company_name: companyName.trim(),
-      description: companyDesc,
       default_scope_size: scopeSize,
       autonomy_level: autonomyLevel,
-      start_now: startNow && autonomyLevel > 1,
-      timezone,
+      start_now: startNow && autonomyLevel > 1 && projectPath.trim() !== '',
       agents,
-      permissions: credPerms,
-      governance: { require_approval_deploy, require_approval_db_write },
       project_path: projectPath.trim() || undefined,
       detected_stack: discoveryResult || undefined,
       ...gitChoiceFor(inspected, gitChoice),
@@ -179,9 +178,10 @@ export default function CompanyNew() {
         }, 1000)
         useAuthStore.getState().loadMe().catch(() => {})
       },
-      onError: (error: any) => {
+      onError: (error: unknown) => {
         console.error('Init company failed:', error)
-        alert(t('companyNew.initializationError', { message: error?.message || t('companyNew.unknownError') }))
+        if (isUnanswered(error)) return // said beside the button, with where to look
+        alert(t('companyNew.initializationError', { message: errorDetail(error) || t('companyNew.unknownError') }))
       }
     })
   }
@@ -191,7 +191,7 @@ export default function CompanyNew() {
   const canProceed = () => {
     if (step === 0) return !discoverTeamMutation.isPending
     if (step === 1) return companyName.trim().length >= 2
-    if (step === 4) return agents.length >= 1
+    if (step === 3) return agents.length >= 1
     return true
   }
 
@@ -203,25 +203,19 @@ export default function CompanyNew() {
         handleDiscover={handleDiscover} mutationError={mutationError} />
     ),
     () => (
-      <CompanyStep companyName={companyName} setCompanyName={setCompanyName} companyDesc={companyDesc}
-        setCompanyDesc={setCompanyDesc} scopeSize={scopeSize} setScopeSize={setScopeSize}
-        timezone={timezone} setTimezone={setTimezone} />
+      <CompanyStep companyName={companyName} setCompanyName={setCompanyName} scopeSize={scopeSize} setScopeSize={setScopeSize} />
     ),
     () => <AutonomyStep autonomyLevel={autonomyLevel} setAutonomyLevel={setAutonomyLevel} />,
-    () => (
-      <PermissionsStep autonomyLevel={autonomyLevel} permissions={permissions} updatePerm={updatePerm}
-        setPermissions={setPermissions} />
-    ),
     () => (
       <TeamStep discoveryResult={discoveryResult} agents={agents} addAgent={addAgent} updateAgent={updateAgent}
         removeAgent={removeAgent} availableModels={availableModels} />
     ),
     () => (
-      <ReviewStep companyName={companyName} companyDesc={companyDesc} scopeSize={scopeSize} timezone={timezone}
-        autonomyLevel={autonomyLevel} startNow={startNow} setStartNow={setStartNow} inspected={inspected}
+      <ReviewStep folder={folder} companyName={companyName} scopeSize={scopeSize}
+        autonomyLevel={autonomyLevel} startNow={startNow} setStartNow={setStartNow}
         gitChoice={gitChoice} setGitChoice={setGitChoice} remoteChoice={remoteChoice} setRemoteChoice={setRemoteChoice}
-        permissions={permissions} agents={agents}
-        availableModels={availableModels} mutationError={mutationError} loading={loading}
+        agents={agents} availableModels={availableModels} mutationError={mutationError} loading={loading}
+        slow={slow} outcomeUnknown={outcomeUnknown}
         handleSubmit={handleSubmit} setStep={setStep} />
     ),
   ]

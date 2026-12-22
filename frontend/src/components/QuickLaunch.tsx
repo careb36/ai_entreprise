@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Layers, Loader2, Play, Sparkles } from 'lucide-react'
-import type { SprintPlanResponse } from '../services/api'
+import { errorDetail, type SprintPlanResponse } from '../services/api'
 import type { InboxTaskWithManager } from '../services/manager'
 import { useAppStore } from '../store/useAppStore'
 import { useInitCompany, usePlanSprint, usePlanSelfImprovementSprint, useStartSprint, useInbox, useSprints } from '../hooks/useQueries'
@@ -18,6 +18,7 @@ import { SprintTeamChips, SprintTeamPicker } from './SprintTeam'
 import { planFitsTeam, sameTeam, useRoleLabel } from '../lib/sprintTeam'
 import { ObjectiveText, PlannerFallbackNote } from './PlannerFallback'
 import { AlreadyDoneNote } from './AlreadyDoneNote'
+import { StartRefusal, startNeeds } from './StartRefusal'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -114,6 +115,7 @@ export function QuickLaunch({ onSuccess, headingLevel = 3 }: { onSuccess: (id: n
 
   const busy  = initMutation.isPending || planMutation.isPending || autoPlanMutation.isPending || sprintMutation.isPending
   const error = sprintMutation.error ?? autoPlanMutation.error ?? planMutation.error ?? initMutation.error
+  const needs = startNeeds(error)
 
   async function ensureCompany() {
     let cid = companyId
@@ -516,9 +518,10 @@ export function QuickLaunch({ onSuccess, headingLevel = 3 }: { onSuccess: (id: n
         </div>
       )}
 
-      {error && (
+      {needs.length > 0 && <div className="mt-2"><StartRefusal needs={needs} /></div>}
+      {error && needs.length === 0 && (
         <p className="mt-2 text-xs text-danger flex items-center gap-1">
-          <AlertTriangle size={11} /> {error instanceof Error ? error.message : t('dashboard.launchFailed', { defaultValue: 'Launch failed' })}
+          <AlertTriangle size={11} /> {error instanceof Error ? errorDetail(error) : t('dashboard.launchFailed', { defaultValue: 'Launch failed' })}
         </p>
       )}
     </div>

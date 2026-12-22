@@ -1,17 +1,19 @@
 import { useTranslation } from 'react-i18next'
 import type { ReactNode } from 'react'
-import { Bot, Factory, Globe, Pencil, RefreshCw } from 'lucide-react'
-import type { WorkspaceInspection } from '../../services/api'
+import { Link } from 'react-router-dom'
+import { Bot, Factory, Pencil, RefreshCw, TriangleAlert } from 'lucide-react'
 import type { GitWorkflowChoice } from '../../services/workControl'
+import { useAuthStore } from '../../store/useAuthStore'
 import { StartChoice } from '../../components/SprintControls'
 import { GitSetupChoice, gitChoiceFor } from '../../components/GitWorkflowPanel'
 import { RemoteSyncChoice, type RemoteChoice } from '../../components/RemoteSyncChoice'
 import {
-  DEFAULT_TIER, PERM_LEVELS, SENIORITIES, TIER_META, localizedAutonomy, localizedPermission, localizedRoles,
-  resourceSummary,
+  DEFAULT_TIER, SENIORITIES, TIER_META, localizedAutonomy, localizedRoles,
 } from './constants'
-import type { Agent, ModelInfo, Permissions } from './types'
-import { AUTONOMY_ICONS, RESOURCE_ICONS } from './icons'
+import type { Agent, ModelInfo } from './types'
+import { AUTONOMY_ICONS } from './icons'
+import { ProjectCard } from './ProjectCard'
+import type { ProjectFolder } from './useProjectFolder'
 import { Spinner } from '../../components/ui'
 
 /** One summary group: its title, the way back to its step, and what was chosen there. */
@@ -29,33 +31,58 @@ function Summary({ title, onEdit, editLabel, children }: { title: ReactNode; onE
   )
 }
 
-/** Step 5: everything chosen, with a way back to each step, and the button that creates the company. */
+/** The folder and what its check said; a clear warning when there is none or nobody checked it. */
+function FolderSummary({ folder }: { folder: ProjectFolder }) {
+  const { t } = useTranslation()
+  const path = folder.projectPath.trim()
+  if (path && folder.inspecting) return <p role="status" className="text-xs text-fg-muted">{t('projectFolder.checking')}</p>
+  if (path && folder.inspected) return <ProjectCard project={folder.inspected} />
+  const warning = !path
+    ? t('companyNew.folderNone')
+    : folder.inspectError
+      ? t('companyNew.folderUnchecked', { reason: folder.inspectError.message })
+      : t('companyNew.folderUncheckedPlain')
+  return (
+    <div className="space-y-1.5">
+      {path && <p className="break-all font-mono text-xs text-fg">{path}</p>}
+      <p role="note" className="flex items-start gap-1.5 rounded-md border border-warning/40 bg-warning-subtle p-2.5 text-sm text-fg">
+        <TriangleAlert size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-warning" />
+        <span className="min-w-0 break-words">{warning}</span>
+      </p>
+    </div>
+  )
+}
+
+/** Step 4: everything chosen, with a way back to each step, and the button that creates the company. */
 export function ReviewStep({
-  companyName, companyDesc, scopeSize, timezone, autonomyLevel, startNow, setStartNow, inspected, gitChoice,
-  setGitChoice, remoteChoice, setRemoteChoice, permissions, agents, availableModels, mutationError, loading,
+  folder, companyName, scopeSize, autonomyLevel, startNow, setStartNow, gitChoice,
+  setGitChoice, remoteChoice, setRemoteChoice, agents, availableModels, mutationError, loading,
+  slow, outcomeUnknown,
   handleSubmit, setStep,
 }: {
+  folder: ProjectFolder
   companyName: string
-  companyDesc: string
   scopeSize: 'S' | 'M' | 'L'
-  timezone: string
   autonomyLevel: number
   startNow: boolean
   setStartNow: (value: boolean) => void
-  inspected: WorkspaceInspection | null
   gitChoice: GitWorkflowChoice | null
   setGitChoice: (choice: GitWorkflowChoice) => void
   remoteChoice: RemoteChoice | null
   setRemoteChoice: (choice: RemoteChoice) => void
-  permissions: Permissions
   agents: Agent[]
   availableModels: ModelInfo[]
   mutationError: string | null
   loading: boolean
+  /** It has run for a while: say the work goes on. */
+  slow: boolean
+  /** The creation got no answer: it may have been done. */
+  outcomeUnknown: boolean
   handleSubmit: () => void
   setStep: (step: number) => void
 }) {
   const { t } = useTranslation()
+  const { inspected } = folder
   const autonomyLevels = localizedAutonomy(t)
   const roles = localizedRoles(t)
   const selectedAutonomy = autonomyLevels.find(l => l.value === autonomyLevel)!
@@ -69,12 +96,14 @@ export function ReviewStep({
       </div>
 
       <div className="space-y-3">
+        <Summary title={t('projectFolder.label')} onEdit={() => setStep(0)} editLabel={t('companyNew.edit')}>
+          <FolderSummary folder={folder} />
+        </Summary>
+
         <Summary title={t('companyNew.steps.Company')} onEdit={() => setStep(1)} editLabel={t('companyNew.edit')}>
           <p className="text-sm font-semibold text-fg">{companyName}</p>
-          {companyDesc && <p className="mt-0.5 text-xs text-fg">{companyDesc}</p>}
           <div className="text-meta mt-2 flex flex-wrap gap-3">
             <span className="inline-flex items-center gap-1"><RefreshCw size={11} aria-hidden="true" />{t('companyNew.scopeSummary', { scope: scopeSize })}</span>
-            <span className="inline-flex items-center gap-1"><Globe size={11} aria-hidden="true" />{timezone}</span>
           </div>
         </Summary>
 
@@ -84,29 +113,13 @@ export function ReviewStep({
             <span className="text-sm font-medium text-fg">{selectedAutonomy.label}</span>
             <span className={`rounded-md px-1.5 text-xs font-medium leading-5 ${selectedAutonomy.badge}`}>{t('companyNew.level', { level: autonomyLevel })}</span>
           </div>
-          <StartChoice checked={startNow} humanLed={autonomyLevel === 1} onChange={setStartNow} />
+          <StartChoice checked={startNow} humanLed={autonomyLevel === 1} noFolder={!folder.projectPath.trim()} onChange={setStartNow} />
           <GitSetupChoice inspection={inspected} choice={gitChoice} onChange={setGitChoice} />
           <RemoteSyncChoice inspection={inspected} base={gitChoiceFor(inspected, gitChoice).git_base_branch}
             choice={remoteChoice} onChange={setRemoteChoice} />
         </Summary>
 
-        <Summary title={t('companyNew.permissions')} onEdit={() => setStep(3)} editLabel={t('companyNew.edit')}>
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-surface-700 bg-surface-700 sm:grid-cols-5">
-            {resourceSummary(t).map(({ label, key }) => {
-              const val = permissions[key as keyof Permissions] as string
-              const perm = PERM_LEVELS[val as keyof typeof PERM_LEVELS]
-              const Icon = RESOURCE_ICONS[key]
-              return (
-                <div key={key} className="bg-surface-900 px-2 py-2 text-center">
-                  <dt className="text-meta flex items-center justify-center gap-1">{Icon && <Icon size={11} aria-hidden="true" />}{label}</dt>
-                  <dd className={`mt-0.5 text-xs font-medium ${perm?.color ?? 'text-fg-muted'}`}>{localizedPermission(t, val)}</dd>
-                </div>
-              )
-            })}
-          </dl>
-        </Summary>
-
-        <Summary title={t('companyNew.teamSummary', { count: agents.length })} onEdit={() => setStep(4)} editLabel={t('companyNew.edit')}>
+        <Summary title={t('companyNew.teamSummary', { count: agents.length })} onEdit={() => setStep(3)} editLabel={t('companyNew.edit')}>
           <ul className="space-y-1.5">
             {agents.map((a, i) => {
               const roleInfo = roles.find(r => r.value === a.role)
@@ -137,7 +150,18 @@ export function ReviewStep({
         </Summary>
       </div>
 
-      {mutationError && <div className="alert-error text-base">{t('companyNew.initializationError', { message: mutationError })}</div>}
+      {mutationError && !outcomeUnknown && (
+        <div role="alert" className="alert-error text-base">{t('companyNew.initializationError', { message: mutationError })}</div>
+      )}
+      {outcomeUnknown && (
+        <div role="alert" className="alert-error flex-col items-start text-base">
+          <span>{t('companyNew.outcomeUnknown')}</span>
+          {/* The list is the profile's: read again, so a company created meanwhile is in it. */}
+          <Link to="/companies/select" onClick={() => { useAuthStore.getState().loadMe().catch(() => {}) }} className="mt-1 underline">{t('companyNew.checkCompanies')}</Link>
+        </div>
+      )}
+      {/* There, and empty, from the start of the request, so a screen reader hears it fill. */}
+      {loading && <p role="status" className="text-xs text-fg-muted">{slow ? t('companyNew.stillWorking') : null}</p>}
 
       <button type="button" onClick={handleSubmit}
         disabled={loading}

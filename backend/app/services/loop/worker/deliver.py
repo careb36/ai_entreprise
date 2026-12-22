@@ -57,9 +57,9 @@ def _resolve_workspace_root(company_id: int) -> str | None:
     """
     Return where this company's artifacts should be written.
 
-    The company's discovered project wins; ``AGENT_WORKSPACE_ROOT`` is only a
-    fallback for companies without one (e.g. self-improvement sprints that
-    work on this repository).
+    The company's recorded folder. ``AGENT_WORKSPACE_ROOT`` is the old
+    fallback for a company without one; no task of such a company is claimed
+    (``preconditions.hold_task``, issue #966), so no delivery reaches it.
     """
     with Session(engine) as session:
         discovery = session.exec(

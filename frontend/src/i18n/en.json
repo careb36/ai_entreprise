@@ -249,7 +249,6 @@
     "agentSpecialty": "Specialty (e.g. React, Cloud, Python)",
     "addAgent": "Hire Another Agent",
     "removeAgent": "Remove",
-    "infraPerms": "Infrastructure Permissions",
     "gitAccess": "Git Access",
     "gitOptions": {
       "readonly": "Read Only (Clone/Review)",
@@ -268,7 +267,6 @@
       "write": "Write (INSERT/UPDATE)",
       "admin": "Admin (DROP/TRUNCATE)"
     },
-    "permissions": "Permissions",
     "permAllowDeploy": "Allow deployments",
     "permAllowDrop": "Allow database drops",
     "permRequireApproval": "Require human approval for critical tasks",
@@ -279,12 +277,11 @@
     "minAgentError": "At least one agent is required",
     "detectionError": "Auto-detection failed. Please configure agents manually.",
     "newFactory": "New Factory",
-    "wizardDescription": "Set up your AI-powered software factory in 6 steps.",
+    "wizardDescription": "Set up your AI-powered software factory in 5 steps.",
     "steps": {
       "Project": "Project",
       "Company": "Company",
       "Autonomy": "Autonomy",
-      "Permissions": "Permissions",
       "Team": "Team",
       "Review": "Review"
     },
@@ -298,6 +295,9 @@
     "scanning": "Scanning…",
     "discoveryError": "Project scan failed: {{message}}",
     "initializationError": "Failed to initialize factory: {{message}}",
+    "stillWorking": "Still working. Reading the folder and planning a first sprint can take a few minutes. Keep this page open.",
+    "outcomeUnknown": "No answer came back in time, so it is not known whether the factory was created. Look in your company list before you try again: a second attempt could create it twice.",
+    "checkCompanies": "Check your company list",
     "unknownError": "Unknown error",
     "stackDetected": "Stack detected",
     "primaryLanguage": "Primary language",
@@ -324,14 +324,11 @@
       "Low": "Low"
     },
     "noProject": "No project scanned yet.",
-    "manualTeamHint": "You can also configure the team manually in Step 5.",
+    "manualTeamHint": "You can also configure the team manually in Step 4.",
     "companyDetails": "Company details",
     "companyDescription": "Basic information about your AI software factory.",
     "factoryName": "Company / Factory name",
     "nameTooShort": "Name must be at least 2 characters.",
-    "description": "Description",
-    "optional": "(optional)",
-    "descriptionPlaceholder": "A brief description of what this factory builds…",
     "scopes": {
       "S": "Small — up to 4 tasks, single concern",
       "M": "Medium — up to 8 tasks, one full feature",
@@ -342,85 +339,31 @@
       "M": "Recommended default — balances scope and AI focus",
       "L": "Wide scope — the system may suggest splitting before execution"
     },
-    "timezone": "Timezone",
-    "timezones": {
-      "UTC": "UTC",
-      "America/New_York": "New York",
-      "America/Chicago": "Chicago",
-      "America/Denver": "Denver",
-      "America/Los_Angeles": "Los Angeles",
-      "America/Sao_Paulo": "São Paulo",
-      "America/Argentina/Buenos_Aires": "Buenos Aires",
-      "Europe/London": "London",
-      "Europe/Paris": "Paris",
-      "Europe/Berlin": "Berlin",
-      "Asia/Tokyo": "Tokyo",
-      "Asia/Singapore": "Singapore",
-      "Australia/Sydney": "Sydney"
-    },
-    "autonomyDescription": "How much authority does the AI have to act without human approval?",
+    "autonomyDescription": "How much may the agents do before a person decides? You can change it later on any sprint page.",
     "selected": "Selected",
     "autonomy": {
       "1": {
         "label": "Level 1 — Copilot",
-        "description": "Every AI action requires explicit human approval. Safe for regulated environments.",
-        "feature1": "Full human oversight",
-        "feature2": "Manual approve/reject each task",
-        "feature3": "Audit log for all actions"
+        "description": "Every task QA approves waits for a person to accept it, and sprints never start on their own.",
+        "feature1": "A person accepts every task",
+        "feature2": "A person starts every sprint",
+        "feature3": "Each acceptance is recorded"
       },
       "2": {
         "label": "Level 2 — Exception Manager",
-        "description": "AI runs routine tasks autonomously. Flags risky actions for human review.",
-        "feature1": "Auto-approve low-risk tasks",
-        "feature2": "Human review for deployments & DB writes",
-        "feature3": "Configurable risk thresholds"
+        "description": "Routine work closes on QA's approval. High-risk deliveries wait for a person.",
+        "feature1": "Low-risk tasks close on QA's approval",
+        "feature2": "High-risk deliveries wait for a person",
+        "feature3": "A person starts each sprint"
       },
       "3": {
         "label": "Level 3 — Full Autonomous",
-        "description": "AI operates without intervention. Recommended only after extensive testing.",
-        "feature1": "Zero human intervention",
-        "feature2": "Self-healing and auto-rollback",
-        "feature3": "SLA-driven decisions"
+        "description": "Also opens the next sprint and adopts procedures on its own. High-risk deliveries still wait for a person.",
+        "feature1": "Opens the next sprint when one closes",
+        "feature2": "Adopts proposed procedures",
+        "feature3": "High-risk deliveries wait for a person"
       }
     },
-    "permissionsDescription": "Define what the AI agents are allowed to access. Available options scale with the autonomy level.",
-    "permissionLevels": {
-      "none": "None",
-      "read_only": "Read Only",
-      "write": "Write",
-      "admin": "Admin"
-    },
-    "resources": {
-      "git": {
-        "label": "Git / Version Control",
-        "short": "Git",
-        "description": "Clone repos, push branches, create PRs, merge, tag releases"
-      },
-      "cloud": {
-        "label": "Cloud Infrastructure",
-        "short": "Cloud",
-        "description": "List, deploy, scale, or destroy cloud resources (AWS / GCP / Azure)"
-      },
-      "db": {
-        "label": "Database",
-        "short": "DB",
-        "description": "SELECT queries, INSERT/UPDATE, or DROP/TRUNCATE operations"
-      },
-      "ci": {
-        "label": "CI/CD Pipeline",
-        "short": "CI/CD",
-        "description": "Trigger builds, read pipeline logs, cancel/retry runs"
-      },
-      "secrets": {
-        "label": "Secrets & Credentials",
-        "short": "Secrets",
-        "description": "Read API keys, rotate secrets, manage vault entries"
-      }
-    },
-    "governance": "Governance gates",
-    "approvalDeploy": "Require human approval before any deployment",
-    "approvalDbWrite": "Require human approval for database writes",
-    "manualApprovalHint": "At Autonomy Level 1, all AI actions already require manual approval. Governance gates are enforced system-wide.",
     "teamTitle": "Build your AI team",
     "teamDescription": "Configure the AI agents that will work in your factory.",
     "suggestedTeamDescription": "Team suggested based on detected stack. Customize as needed.",
@@ -534,7 +477,17 @@
       }
     },
     "stepsLabel": "Wizard steps",
-    "stepDone": "(done)"
+    "stepDone": "(done)",
+    "controls": {
+      "title": "What else decides what waits for a person",
+      "risk": "Risk tier: the platform rates each delivery by the files it touches, and high-risk ones wait for a person at every level.",
+      "forge": "Forge policy: whether the company's git may read from or publish to its remote. When the folder is a repository, you choose it in the review step.",
+      "later": "The forge policy, the sandbox and the limits are in Settings once the company exists."
+    },
+    "folderNone": "No project folder. You can create the company, but its sprints do not start until a Manager sets the folder in Settings > Project folder.",
+    "folderUnchecked": "Nobody checked this folder: {{reason}}",
+    "folderUncheckedPlain": "Nobody has checked this folder yet. Go back and check it before you create the company.",
+    "notAllowed": "On this instance, a company is created by an Owner of one or by the first account. To work here, ask for an invitation to an existing company."
   },
   "sprintBoard": {
     "title": "Start New Sprint",
@@ -983,6 +936,9 @@
       "deliverable_ready": "📦 {{agent}} produced a deliverable for: {{task}}. Running quality checks before QA review.",
       "review_handoff": "🧪 {{task}} moved to QA review.",
       "agent_complete": "✅ {{agent}} completed: {{task}}",
+      "memory_retrieved_fallback": "Memory retrieved from past sprints.",
+      "system_status_fallback": "System status update",
+      "status_fallback": "{{agent}} updated status",
       "node_error": "Error in {{node}}: {{error}}",
       "architect_consulting": "📐 {{agent}} is consulting the Architect on: {{task}}",
       "architect_consulted": "📐 Architect brief delivered for: {{task}}",
@@ -1190,6 +1146,22 @@
       "aria": "Evidence by verdict",
       "all": "All"
     },
+    "checkedSupplied": "Checked on supplied evidence",
+    "suppliedHint": "The Verifier's checks on evidence a caller sent: that caller's claim, not an observation. It can refute the run, never verify it.",
+    "suppliedCheck": "On supplied evidence",
+    "origin": {
+      "platform": "Observed by the platform",
+      "unknown": "Origin of the evidence not recorded",
+      "supplied": "Evidence supplied by {{who}}",
+      "requested": "Requested by {{who}}, with no evidence",
+      "user": "user #{{id}}",
+      "api_token": "API token #{{id}}",
+      "anonymous": "an unauthenticated caller"
+    },
+    "notObserved": {
+      "nothing_observed": "The platform observed nothing of this run: no file written, no test or command run, no CI conclusion. What it holds is the producer's own account.",
+      "supplied_evidence": "A caller supplied the evidence and the platform did not observe it: it can refute this run, not verify it."
+    },
     "claimedHint": "What the producer reported about its own run: a claim, not a check.",
     "observedHint": "What the Verifier observed itself, from what the run delivered.",
     "chooseDecision": "Choose a decision…",
@@ -1303,6 +1275,10 @@
     "sprintLink": "Sprint #{{id}}",
     "companyFallback": "ID {{id}}"
   },
+  "errors": {
+    "rateLimited_one": "Too many requests. The page asks again in {{count}} second.",
+    "rateLimited_other": "Too many requests. The page asks again in {{count}} seconds."
+  },
   "support": {
     "title": "La Fabrique Assistant",
     "reportBug": "Report a Problem",
@@ -1334,6 +1310,9 @@
     "greeting": "Hello! I'm your La Fabrique assistant. How can I help you today?",
     "inputPlaceholder": "Ask a question… (Enter to send)",
     "thinking": "Thinking…",
+    "chatLimited_one": "Too many messages. Try again in {{count}} second.",
+    "chatLimited_other": "Too many messages. Try again in {{count}} seconds.",
+    "chatSignIn": "Sign in to chat with the assistant. You can report a problem without an account.",
     "chatUnavailable": "AI service is starting up. Try again in a moment, or use 🐞 to report a problem.",
     "noResponse": "No response received. Please try again.",
     "enterToSend": "Shift+Enter for new line",
@@ -1368,6 +1347,37 @@
     "exitFullscreen": "Exit fullscreen",
     "progress": "Progress"
   },
+  "apiErrors": {
+    "limited_one": "Too many requests. Try again in {{count}} second.",
+    "limited_other": "Too many requests. Try again in {{count}} seconds.",
+    "status": {
+      "400": "The request was not accepted. Check what you entered and try again.",
+      "401": "Your session has ended. Sign in again.",
+      "403": "You do not have permission for this action.",
+      "404": "This was not found.",
+      "409": "This is not possible in the current state. Reload the page and look again.",
+      "422": "Some of the data was not accepted. Check what you entered.",
+      "429": "Too many requests. Wait a moment and try again.",
+      "500": "The server failed while handling the request.",
+      "502": "A service the server depends on did not answer correctly.",
+      "503": "The service is not available now. Try again in a few seconds."
+    },
+    "server": "The server could not handle the request ({{status}}).",
+    "unexpected": "The request failed ({{status}}).",
+    "timeout": "The server did not answer in time. Try again.",
+    "timeoutWrite": "The server did not answer in time. It may still be doing what you asked: check before you repeat it.",
+    "network": "The server could not be reached. Check your connection.",
+    "networkWrite": "The connection to the server failed. It may have received your request: check before you repeat it.",
+    "sessionUnchecked": "The server could not check your session just now. You are still signed in: try again in a moment.",
+    "moreFields_one": "and {{count}} more",
+    "moreFields_other": "and {{count}} more",
+    "stream": {
+      "reconnecting_one": "Connection lost. Reconnecting in {{count}} second…",
+      "reconnecting_other": "Connection lost. Reconnecting in {{count}} seconds…",
+      "gaveUp_one": "Could not reconnect after {{count}} attempt.",
+      "gaveUp_other": "Could not reconnect after {{count}} attempts."
+    }
+  },
   "errorBoundary": {
     "title": "Something went wrong",
     "description": "An unexpected error occurred. You can try again or refresh the page.",
@@ -1393,14 +1403,12 @@
     "fullName": "Full name",
     "password": "Password",
     "loggingIn": "Logging in…",
-    "loginError": "Unable to log in. Please try again.",
     "invalidCredentials": "Invalid email or password.",
     "notConfigured": "Authentication is not configured on this server.",
     "registerSuccess": "If this email was not registered already, your account is ready. Log in to continue.",
     "noAccount": "Don't have an account?",
     "registerLink": "Register",
     "haveAccount": "Already have an account?",
-    "registerError": "Unable to register. Please try again.",
     "tooManyAttempts": "Too many attempts. Please wait a minute and try again.",
     "logout": "Log out",
     "switchCompany": "Switch company",
@@ -1413,7 +1421,16 @@
     "yourCompanies": "Your companies",
     "companyCount_one": "{{count}} company",
     "companyCount_other": "{{count}} companies",
-    "productName": "La Fabrique"
+    "productName": "La Fabrique",
+    "registration": {
+      "invite": "New accounts here need an invitation: open the link you were sent by the person who invited you.",
+      "closed": "This instance does not take registrations. Sign in with your company's single sign-on, or ask whoever runs it.",
+      "first": "This is the first account of this instance. Later ones will need an invitation.",
+      "invited": "You are accepting an invitation: use the address it was sent to. After you log in, you join the company.",
+      "invalid": "This invitation cannot be used with this address: it was sent to another one, was already used or has expired. Ask for a new link.",
+      "loginToAccept": "Log in with the invited address to accept the invitation, or register if you have no account yet.",
+      "passwordRule": "At least {{min}} characters, and at most 72 bytes."
+    }
   },
   "agentsConfig": {
     "title": "Agents",
@@ -1480,11 +1497,8 @@
     "alternatives": "Alternatives:",
     "noRecommendation": "No model in the live catalog matches this role. Choose one manually below.",
     "createSuccess": "Agent created successfully.",
-    "createError": "Failed to create agent. Please try again.",
     "saveSuccess": "Agent configuration saved.",
-    "saveError": "Failed to save agent. Please try again.",
     "deleteSuccess": "Agent deleted.",
-    "deleteError": "Failed to delete agent. Please try again.",
     "recommendationReasons": {
       "dev": "DeepSeek Flash, the default team's model for code generation and refactoring; DeepSeek Pro is the alternative for harder changes.",
       "frontend": "DeepSeek Flash, the default team's model for UI code and component work; DeepSeek Pro is the alternative for harder changes.",
@@ -1663,7 +1677,9 @@
       "bitbucket": "Bitbucket",
       "other": "Git",
       "none": "Not a git repository"
-    }
+    },
+    "roots": "This daemon works in folders under: {{roots}}. Whoever runs it changes them with FABRIQUE_PROJECT_ROOTS.",
+    "noRoots": "This daemon has no project folder allowed. Whoever runs it sets them with FABRIQUE_PROJECT_ROOTS."
   },
   "folderPicker": {
     "title": "Choose a project folder",
@@ -1721,10 +1737,10 @@
     },
     "invite": "Invite",
     "inviting": "Inviting…",
-    "invited": "An invitation is waiting for {{email}} as {{role}}. They join once they accept it after signing in with that address.",
+    "invited": "An invitation is waiting for {{email}} as {{role}}. Send them this link: they join when they open it and log in with that address.",
     "inviteError": "Could not invite: {{message}}",
     "managersOnly": "Only managers and owners can invite members. Your role here is {{role}}.",
-    "inviteLink": "Link you can send them (it works only for that address)",
+    "inviteLink": "Their link (shown once; it works only for that address)",
     "roleTooHigh": "Your role cannot invite with this role: a manager invites viewers and managers; only an owner invites an owner.",
     "pendingTitle": "Pending invitations",
     "pendingNone": "No pending invitations.",
@@ -1781,6 +1797,9 @@
     "publicUrlHint": "GitHub must be able to reach this URL. Set PUBLIC_API_URL in the backend to the public address (or a tunnel) and it will be used here.",
     "backfillTitle": "Import past pull requests",
     "noToken": "The backend has no GITHUB_TOKEN: only public repositories can be imported, with a low rate limit.",
+    "tokenScope": "A private repository is imported only when the operator listed it for this company (GITHUB_TOKEN_REPOSITORIES). Any other is read without a token: public only, with a low rate limit.",
+    "notReadable": "GitHub did not let this repository be read without a token: it is private or does not exist. Ask the operator to list it for this company in GITHUB_TOKEN_REPOSITORIES.",
+    "tokenRefused": "GitHub refused the deployment's token for this repository. Ask the operator to check its permissions.",
     "since": "Updated since (optional)",
     "import": "Import",
     "importing": "Importing…",
@@ -2419,7 +2438,7 @@
       },
       "acknowledgement": {
         "title": "Paused: an Owner's acknowledgement is missing",
-        "action": "An Owner acknowledges the company's settings, then resumes the sprint."
+        "action": "An Owner accepts the weaker guarantee in Settings > Sandbox. Then resume the sprint."
       },
       "daemon": {
         "title": "Paused: the workspace daemon is not answering",
@@ -2429,11 +2448,16 @@
         "title": "Paused: the test command found no tests",
         "action": "Fix the company's test command (stack profile) or where the tests are, send the held tasks back to work, then resume the sprint."
       },
+      "project_folder": {
+        "title": "Paused: the company has no project folder",
+        "action": "A Manager sets the folder the agents write to. Then resume the sprint."
+      },
       "other": {
         "title": "This sprint is paused",
         "action": "Read the recorded reason below, then resume the sprint."
       }
-    }
+    },
+    "startNowNoFolder": "Sprint 0 waits: the company has no project folder yet."
   },
   "execution": {
     "title": "Execution",
@@ -2463,7 +2487,10 @@
       "envHint": "One name per line. Values come from the computer that runs the code, never from here.",
       "envInvalid": "Not variable names: {{names}}",
       "envList": "Variables it sees: {{names}}.",
-      "envNone": "It sees no variables from the computer."
+      "envNone": "It sees no variables from the computer.",
+      "hostUnavailable": "Host mode is not available on this daemon: a command that asks for it is refused. Whoever runs the daemon allows it with FABRIQUE_SANDBOX_REQUIRED=host.",
+      "hostRaised": "This daemon runs every host command in {{mode}} instead: whoever runs it requires so.",
+      "envNotPassed": "This daemon does not pass these variables: {{names}}. Whoever runs it allows them by name with FABRIQUE_SANDBOX_ENV_ALLOW."
     },
     "cache": {
       "hint": "The dependency cache on the daemon's computer keeps installed packages between runs. Resetting it removes the cache volume and lifts a quarantine; the next run installs again.",
@@ -2735,7 +2762,8 @@
       "baseUrl": "Base URL",
       "baseUrlPlaceholder": "required for an OpenAI-compatible endpoint",
       "apiKey": "API key",
-      "keyNote": "The key is encrypted at rest and never shown again. Local servers (Ollama, LM Studio, vLLM) need no key.",
+      "noKey": "No key stored",
+      "keyNote": "The key is encrypted at rest and never shown again. It belongs to this address: if the scheme, host or port changes, the stored key and headers are cleared unless they are sent again. Local servers (Ollama, LM Studio, vLLM) need no key, and the operator must list their host in PROVIDER_PRIVATE_HOSTS.",
       "connect": "Connect",
       "count_one": "{{count}} connection",
       "count_other": "{{count}} connections"
@@ -4878,7 +4906,8 @@
     "tokenExpired": "This invitation has expired. Ask for a new one.",
     "subtitle": "Invitations to join a company, waiting for your answer.",
     "count_one": "{{count}} invitation",
-    "count_other": "{{count}} invitations"
+    "count_other": "{{count}} invitations",
+    "needsLink": "Open the link {{inviter}} sent you to accept it."
   },
   "findings": {
     "title": "Findings",
@@ -5365,6 +5394,7 @@
       "workflow_proposed": "The ScrumMaster proposed a workflow version; the draft waits for an Owner",
       "audit_anchors_uncovered": "The audit chain's anchors no longer cover it",
       "password_changed": "Your password was changed",
+      "acknowledgement_expiring": "An acceptance that your sprints need ends soon",
       "other": "A notification"
     },
     "security": "Security notice",
@@ -5961,6 +5991,10 @@
       "appearance": {
         "label": "Appearance",
         "description": "How La Fabrique looks to you in this browser. Every member keeps their own choice."
+      },
+      "folder": {
+        "label": "Project folder",
+        "description": "The folder on the daemon's computer that the agents read and write."
       }
     }
   },
@@ -6048,10 +6082,12 @@
       "artifact_nonempty": "Delivery is not empty",
       "claimed_files_present": "Claimed files exist",
       "claimed_tests_evidenced": "Claimed tests have evidence",
+      "observed_by_platform": "Observed by the platform",
       "files_written": "Files written as claimed",
       "risk_tier": "Risk tier",
       "tests_run": "Tests run",
-      "tests_removed": "No tests removed",
+      "tests_removed": "No tests removed or skipped",
+      "test_harness_changed": "Test setup changed",
       "acceptance_tests": "Acceptance tests",
       "acceptance_tests_untouched": "Acceptance tests left unchanged",
       "application_started": "Application starts",
@@ -6411,5 +6447,73 @@
     "remove": "Remove {{column}}; its cards return to their status's column",
     "add": "Add column",
     "full": "A company has at most {{count}} custom columns."
+  },
+  "startRefusal": {
+    "title": "The sprint did not start.",
+    "project_folder": {
+      "why": "The company has no project folder, so its agents have nowhere to write.",
+      "link": "Set the project folder"
+    },
+    "acknowledgement": {
+      "why": "An Owner has to accept that agent code runs without isolation, or that deliveries are not tested.",
+      "link": "Review it in Sandbox"
+    }
+  },
+  "folderSettings": {
+    "loading": "Loading the project folder",
+    "current": "Current folder",
+    "checkAgain": "Check again",
+    "none": "This company has no project folder. Its sprints do not start until you set one.",
+    "refused": "The workspace daemon refused this folder: {{reason}}",
+    "unchecked": "The folder could not be checked: {{reason}}",
+    "set": "Set the folder",
+    "change": "Change the folder",
+    "effects": "Files, branches and worktrees stay in the old folder. The base branch is cleared, and the Git workflow is on only if the new folder is a repository.",
+    "running": "Work is running in the current folder. Pause these sprints and wait for their tasks in progress to finish:",
+    "openWork": "These sprints have unfinished work in the current folder. Their branches and worktrees stay there:",
+    "leave": "Change the folder and leave that work behind",
+    "save": "Save folder",
+    "checkFirst": "Choose a folder and wait for its check.",
+    "saved": "Folder saved",
+    "same": "That was already the folder"
+  },
+  "acknowledgement": {
+    "loading": "Loading what an Owner has accepted",
+    "host_sandbox": {
+      "title": "Accept running on the host",
+      "accepts": "Code written by agents runs directly on the daemon's computer, with that user's access to its files and network. Nothing isolates it."
+    },
+    "tests_off": {
+      "title": "Accept deliveries without tests",
+      "accepts": "This deployment does not run the tests of a delivery, so no code delivery can be verified."
+    },
+    "inForce": "Accepted until {{date}}",
+    "endsSoon": "Ends soon: {{date}}",
+    "recordedBy": "Accepted by {{name}} on {{date}}.",
+    "reasonGiven": "Reason: {{reason}}",
+    "renewBefore": "Renew it before that date. Without it, the next task pauses its sprint.",
+    "notNeeded": "The current settings do not need it.",
+    "missing": "Sprints do not start until an Owner accepts this.",
+    "willBeNeeded": "If you save this mode, sprints do not start until an Owner accepts this.",
+    "ownerOnly": "Only an Owner can accept, renew or withdraw it.",
+    "reason": "Reason",
+    "reasonHint": "It stays in the audit trail.",
+    "reasonShort_one": "Write at least {{count}} character.",
+    "reasonShort_other": "Write at least {{count}} characters.",
+    "duration": "Duration",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "endsOn": "Ends on {{date}}.",
+    "record": "Accept",
+    "renew": "Renew",
+    "withdraw": "Withdraw",
+    "withdrawConfirm": "Running sprints pause at their next task.",
+    "withdrawYes": "Yes, withdraw",
+    "recorded": "Recorded",
+    "withdrawn": "Withdrawn",
+    "history_one": "{{count}} earlier acceptance",
+    "history_other": "{{count}} earlier acceptances",
+    "withdrawnBy": "Withdrawn by {{name}} on {{date}}.",
+    "endedOn": "Ended on {{date}}."
   }
 }

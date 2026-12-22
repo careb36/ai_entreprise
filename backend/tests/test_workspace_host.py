@@ -255,6 +255,7 @@ class _DaemonNATS:
                     "host": self.daemon.host_info(),
                     "jetstream": True,
                     "sandbox_cache": self.daemon.sandbox_cache.status(),
+                    **self.daemon.operator_limits.status(),
                 }
             if subject == "workspace.browse":
                 return self.daemon.browse(payload.get("path"))
@@ -305,7 +306,9 @@ def _with_nats(test_client, nats):
     return test_client
 
 
-def test_status_reports_the_daemon_machine(test_client, daemon):
+def test_status_reports_the_daemon_machine(test_client, daemon, tmp_path, monkeypatch):
+    monkeypatch.setenv("FABRIQUE_PROJECT_ROOTS", str(tmp_path))
+    monkeypatch.setenv("FABRIQUE_SANDBOX_REQUIRED", "container")
     daemon_liveness.reset()  # no heartbeat observed: liveness falls back to the request
     connected = _with_nats(test_client, _DaemonNATS(daemon)).get("/v1/workspace/status")
     absent = _with_nats(test_client, _NoDaemonNATS()).get("/v1/workspace/status")
@@ -331,7 +334,14 @@ def test_status_reports_the_daemon_machine(test_client, daemon):
         "liveness",
         "reported_by_daemon",
         "sandbox_environment",
+        "project_roots",
+        "host_mode",
+        "sandbox_variables",
     )
+    # What the operator allows (issue #953) is relayed as the daemon says it.
+    assert connected.json()["host_mode"] == {"allowed": False, "required": "container"}
+    assert connected.json()["project_roots"]["roots"] == [str(tmp_path)]
+    assert absent_body["project_roots"] is absent_body["host_mode"] is None
     assert absent_body["sandbox_environment"] is None
     assert {k: v for k, v in absent_body.items() if k not in added} == {
         "connected": False,

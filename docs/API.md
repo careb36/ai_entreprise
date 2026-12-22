@@ -41,6 +41,9 @@ curl -X POST http://localhost:8000/v1/auth/register \
   -H "Content-Type: application/json" \
   -d '{"email": "user@example.com", "password": "securepass123", "full_name": "John Doe"}'
 
+# With REGISTRATION_MODE=invite (the default) every account after the first
+# also sends "invitation_token", the token of its invitation link; without it
+# the answer is 403 with a code (invitation_required).
 # The answer is the same whether or not the email already had an account:
 # {"status": "accepted", "detail": "...", "email": "user@example.com"}
 
@@ -75,7 +78,7 @@ The authentication endpoints:
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/v1/auth/register` | Create a user; the answer does not say whether the email already had an account (rate-limited) |
+| `POST` | `/v1/auth/register` | Create a user, as `REGISTRATION_MODE` allows (403 with a `code`); the answer does not say whether the email already had an account (rate-limited) |
 | `POST` | `/v1/auth/login` | Start a browser session (cookies), or issue a Bearer JWT with `"token_delivery": "bearer"` |
 | `POST` | `/v1/auth/refresh` | Rotate the session's refresh cookie (CSRF header; rate-limited); 409 when another tab just did |
 | `POST` | `/v1/auth/logout` | Revoke the session and clear its cookies (CSRF header) |
@@ -92,7 +95,8 @@ pass the `company_id` query parameter where the endpoint accepts one.
 
 ### Public routes
 
-A short, deliberate list: `/health`, `/health/deep`, `/metrics`,
+A short, deliberate list: `/health`, `/health/live`,
+`/health/ready`, `/health/deep`, `/metrics`,
 `/openapi.json`, `/docs`, `/redoc`, register, login, refresh, logout and the
 CSRF echo (they check the session cookie themselves), the HMAC-signed GitHub
 webhook, the support bug form and chat, `/v1/models`, `/v1/capabilities`, and
@@ -132,10 +136,10 @@ the OpenAPI tags do not follow the module boundaries.
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/v1/agent_runs` | Ingest what an agent says it did |
+| `POST` | `/v1/agent_runs` | Ingest what an agent says it did (Manager); the factory's own producer names are refused (422) |
 | `GET` | `/v1/agent_runs` | List |
 | `GET` | `/v1/agent_runs/{run_id}` | One run |
-| `POST` | `/v1/agent_runs/{run_id}/verify` | **Verify against evidence** (Manager) |
+| `POST` | `/v1/agent_runs/{run_id}/verify` | **Check another producer's run** (Manager); the evidence sent is the caller's claim; 409 for the factory's own runs |
 | `GET` | `/v1/agent_runs/{run_id}/verifications` | Every verdict for the run |
 | `POST` | `/v1/agent_runs/{run_id}/approve` | A person decides (Manager) |
 | `GET` | `/v1/agent_runs/{run_id}/approvals` | The decisions |
@@ -194,7 +198,7 @@ Only the chunks of the object store that the range touches are read. A store who
 | `GET` | `/v1/analytics/orchestration_health` | |
 | `GET` | `/v1/analytics/gate_refutations` | Deliveries the gate before QA sent back, per problem and ISO week, for a company or one sprint over `since`..`until` (Viewer) |
 | `GET` | `/v1/analytics/missing_module_mentions` | Rework requests whose text names a missing module, package or import, before and after `cutoff` (default: the grounded check's merge, #503), per source (`gate`, `person`, `agent_reviewer`) and ISO week (Viewer). It counts what reviewers wrote, not whether a module was missing; the matching rule is `MISSING_MODULE_RULES` in `services/platform/rework_mentions.py` |
-| `GET` | `/v1/capabilities` | Which features are configured, no company data |
+| `GET` | `/v1/capabilities` | Which features are configured, and `request_limits`: the seconds a client should wait for each long request (planning, drafting, discovering a team, creating a company, starting a sprint), above the server's worst case at its settings. No company data |
 | `GET` | `/v1/models` | Models the proxy exposes, by tier |
 | `POST` | `/v1/company/invite` | A pending invitation (Manager, up to their role; `routers/invitations.py`): 202 with the same body whatever the address. The invitee accepts at `POST /v1/invitations/{id}/accept` or with the link's token at `POST /v1/invitations/accept`, declines at `.../decline`, lists at `GET /v1/invitations`; Managers list and revoke at `GET`/`DELETE /v1/companies/{id}/invitations` |
 
@@ -211,15 +215,15 @@ Only the chunks of the object store that the range touches are read. A store who
 | Method | Path | Notes |
 |---|---|---|
 | `POST` | `/v1/integrations/github/webhook` | HMAC-signed; public |
-| `POST` | `/v1/integrations/github/bindings` | Link a repo to a company |
-| `POST` | `/v1/integrations/github/backfill` | Pull historical runs |
+| `POST` | `/v1/integrations/github/bindings` | Link a repo to a company, with its own webhook secret; another company may link the same one |
+| `POST` | `/v1/integrations/github/backfill` | Pull historical runs. 502 `github_not_readable` or `github_token_refused` when GitHub does not let the repository be read |
 
 ### Support — `routers/support.py`
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/v1/support/report_bug` | Public form |
-| `POST` | `/v1/support/chat` | Public chat |
+| `POST` | `/v1/support/report_bug` | Public form; limited per caller |
+| `POST` | `/v1/support/chat` | Signed-in callers; limited per caller. Up to 20 `user` and `assistant` turns, 4000 characters each, 16000 together |
 | `GET` | `/v1/support/tickets` | Admins see all; others see their own |
 | `GET` `PATCH` | `/v1/support/tickets/{ticket_num}` | |
 | `GET` | `/v1/support/logs` | Admin only |
@@ -236,6 +240,8 @@ observations, never agent claims.
 | `GET` | `/v1/workspace/inspect` | Trees, files |
 | `GET` | `/v1/workspace/browse` | Browse a path |
 | `POST` | `/v1/workspace/git_check` | The folder's remote, branches and checkout, read locally; with `contact_remote`, how far its base is behind (issue #745, `routers/company_sync.py`) |
+| `GET` | `/v1/companies/{id}/project_folder` | The recorded folder, the work that holds it and, with `check=true`, what the daemon sees there (issue #966, `routers/project_folder.py`) |
+| `PUT` | `/v1/companies/{id}/project_folder` | Change it once the daemon has seen it (Manager; audited); 409 `work_running`, or `open_work` until `leave_open_work` is sent |
 | `POST` | `/v1/companies/{id}/git/sync_base` | Fast-forward the company's local base to its remote, held to the forge policy (Manager; recorded `base_sync_observed`) |
 
 ### Inbox and messages — `routers/inbox.py`, `routers/messages.py`
@@ -250,6 +256,8 @@ observations, never agent claims.
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/health` | Liveness, no auth |
+| `GET` | `/health/live` | Liveness probe: a fixed answer |
+| `GET` | `/health/ready` | Readiness probe: 503 when this backend cannot serve |
 | `GET` | `/health/deep` | Dependency checks |
 | `GET` | `/metrics` | Prometheus |
 
@@ -260,7 +268,7 @@ observations, never agent claims.
 ```bash
 curl -X POST http://localhost:8000/v1/init_company \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"company_name": "Acme", "autonomy_level": 2}'
+  -d '{"company_name": "Acme", "autonomy_level": 2, "project_path": "/home/you/acme"}'
 ```
 
 ### 2. Start a sprint
@@ -292,8 +300,10 @@ Watch it on `GET /v1/glassroom/stream?sprint_id=...&ticket=...`.
 
 ### 4. Feed the verification
 
-This is the endpoint the whole design exists for. It takes the run and evidence
-the backend did not get from the agent, and decides.
+The factory's own runs are verified by the platform, from what the workspace
+daemon and the backend observed. This route checks a run of another producer.
+Any evidence in the body is the caller's claim: it can refute the run or leave
+it `unverifiable`, and never makes it `verified`.
 
 ```bash
 curl -X POST http://localhost:8000/v1/agent_runs/7/verify \
@@ -301,59 +311,60 @@ curl -X POST http://localhost:8000/v1/agent_runs/7/verify \
   -d '{
     "company_id": 1,
     "evidence": {
-      "expected": {"src/login.tsx": "<sha256 the backend computed from what it sent>"},
-      "workspace_writes": [
-        {"path": "src/login.tsx", "status": "written", "sha256": "<sha256 read back from disk>"}
-      ],
-      "ci": {"source": "GitHub Actions", "conclusion": "success", "ref": "head"},
-      "test_run": {"command": "npm run test:run", "exit_code": 0}
+      "ci": {"source": "GitHub Actions", "conclusion": "success", "ref": "head"}
     }
   }'
 ```
 
-For a run whose `claims` are `{"files": ["src/login.tsx"], "tests": "ran
-`npm run test:run`"}`, `artifact_size` 512 and `artifact_text` containing that
-path, the response is:
+For a documentation run whose `claims` are `{"summary": "docs/login.md added;
+all tests pass"}` and whose artifact is that file's diff, sent with an API
+token, the response is (the row's ids and dates left out):
 
 ```json
 {
-  "verdict": "verified",
+  "verdict": "unverifiable",
+  "evidence_origin": {"kind": "api_token", "id": 4, "supplied": true},
+  "evidence": {
+    "supplied": {"ci": {"source": "GitHub Actions", "conclusion": "success", "ref": "head"}},
+    "verdict_policy": {"version": "v3", "required": []}
+  },
   "checks": [
     {"name": "artifact_nonempty", "outcome": "pass",
-     "observation": "artifact contains 512 bytes"},
+     "observation": "artifact contains 100 bytes"},
     {"name": "claimed_files_present", "outcome": "pass",
      "observation": "all 1 claimed file paths appear in artifact"},
-    {"name": "claimed_tests_evidenced", "outcome": "pass",
-     "observation": "independent evidence from GitHub Actions reports success (head)"},
-    {"name": "files_written", "outcome": "pass",
-     "observation": "1 file(s) written: src/login.tsx"},
-    {"name": "tests_run", "outcome": "pass",
-     "observation": "`npm run test:run` passed"},
-    {"name": "risk_tier", "outcome": "pass",
-     "observation": "high — authentication: src/login.tsx",
-     "tier": "high", "reasons": ["authentication: src/login.tsx"]}
+    {"name": "claimed_tests_evidenced", "outcome": "pass", "basis": "supplied",
+     "observation": "by the evidence API token #4 supplied: independent evidence from GitHub Actions reports success (head)"},
+    {"name": "risk_tier", "outcome": "pass", "observation": "low",
+     "tier": "low", "reasons": []},
+    {"name": "observed_by_platform", "outcome": "unverifiable",
+     "cause": "supplied_evidence",
+     "observation": "the evidence was supplied by API token #4, not observed by the platform: it can refute this run, not verify it"}
   ]
 }
 ```
 
-That output is not hand-written: it comes from calling the checks with that run
-and that evidence.
-
-The two evidence keys that carry weight are the ones the agent cannot produce:
-
-- **`ci`** answers a claim that tests pass. `conclusion: success` supports it,
-  `failure` or `timed_out` refutes it, and no `ci` block leaves the claim
-  `unverifiable` — an agent saying its tests passed is not evidence that they did.
-- **`workspace_writes`** answers a claim that files were written. Each entry
-  carries the hash the daemon read back from disk, and `expected` carries the one
-  the backend computed from what it sent. A mismatch in either direction is a
-  refutation, not a warning.
+- **`evidence_origin`** is computed by the backend from the authenticated
+  caller and kept in the audit entry too: `platform`, `user`, `api_token` or
+  `anonymous` (authentication off). It is `null` on a verification from before
+  it was recorded: unknown.
+- **`evidence.supplied`** holds what the caller sent, apart from what the
+  platform observed, so nothing reads it as the daemon's report.
+- **`basis`** says what a check rests on: `observation` (the platform's) or
+  `supplied`. Without it, the check read what the producer sent, had nothing
+  to check, or is a record.
+- **`ci`** answers a claim that tests pass: `failure` or `timed_out` refutes
+  it, and no `ci` block leaves it `unverifiable`.
+- The paths the artifact's diff names count for the risk tier and for the
+  tests a code change needs, whether or not the producer declared them.
 
 Three verdicts, not two:
 
-- **`verified`** — every claim is supported.
+- **`verified`** — nothing is contradicted or missing, and at least one check
+  rests on something the platform observed.
 - **`refuted`** — the evidence contradicts a claim.
-- **`unverifiable`** — there is nothing to judge the claim against. It is a
+- **`unverifiable`** — there is nothing the platform observed to judge the claim
+  against. It is a
   verdict of its own, not a soft pass: work nobody witnessed has not been shown.
 
 `risk_tier` is a classification, not a verdict: its outcome is always `pass` and
@@ -399,10 +410,20 @@ as a correction on the next attempt.
 
 ## Rate limiting
 
-100 requests per minute per client address (`RATE_LIMIT_DEFAULT`), in memory by
-default (`RATE_LIMIT_STORAGE_URI`), so the counter is per process. Exceeding it
-returns **429**.
+Each caller has 1200 requests per minute over the whole API
+(`RATE_LIMIT_DEFAULT`). The caller is the signed-in person, else the API
+token, else the client address. Some routes add a limit of their own
+([`CONFIGURATION.md`](CONFIGURATION.md), Rate limits). The `/health` routes
+and `/metrics` are not counted.
 
-No `X-RateLimit-*` headers are sent: `slowapi` is configured without
-`headers_enabled`, so a client cannot read the remaining budget from the
-response and has to handle 429 by retrying with backoff.
+Past either, the answer is **429** with `Retry-After` in seconds:
+
+```json
+{"detail": {"code": "rate_limited", "scope": "api",
+            "message": "Too many requests. Try again in 12 seconds.",
+            "retry_after_seconds": 12},
+ "error": "Rate limit exceeded: 1200 per 1 minute"}
+```
+
+`scope` is `api` (every request waits) or `route` (only this one). Wait that
+long before asking again. The remaining budget is not sent on other answers.

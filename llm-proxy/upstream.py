@@ -286,6 +286,7 @@ def post_upstream(
     timeout: float,
     *,
     idle_timeout: float | None = None,
+    send=None,
 ) -> tuple[int, dict]:
     """POST to a provider; any non-2xx or unreadable body becomes an ``UpstreamError``.
 
@@ -302,12 +303,14 @@ def post_upstream(
     stream is read back into the non-streamed answer (``sse.py``). Unset, a
     call waits for its body up to the deadline, as a provider that does not
     stream sends nothing until the answer is complete.
+
+    *send* replaces ``requests.post`` (a company connection's, ``pinned.py``).
     """
     deadline = time.monotonic() + timeout
     read_timeout = min(idle_timeout, timeout) if idle_timeout else timeout
     guard = None
     try:
-        resp = requests.post(
+        resp = (send or requests.post)(
             url,
             headers=headers,
             json=payload,

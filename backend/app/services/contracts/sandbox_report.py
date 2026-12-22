@@ -86,6 +86,11 @@ def check_sandbox(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
         parts.append(str(applied["limits"]))
     env = applied.get("env") or []
     parts.append(f"environment: {', '.join(env)}" if env else "no environment passed")
+    refused = applied.get("env_refused") or []
+    if refused:
+        parts.append(
+            f"variables the daemon's operator does not pass: {', '.join(refused)}"
+        )
     cache = cache_text(applied.get("cache"))
     if cache:
         parts.append(cache)

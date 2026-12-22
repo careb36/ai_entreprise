@@ -7,7 +7,7 @@ producer's output is a claim handed to the evidence. Read this before changing
 - **Folder:** `backend/app/services/producers/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md).
 - **Interface:** `console_producer`.
-- **Modules:** `agent_worker`, `cli_cooldowns`, `console_clis`, `console_producer`, `github_adapter`, `graph`, `graph_agents`, `graph_nodes`, `openproject_client`, `openproject_tools`.
+- **Modules:** `agent_worker`, `cli_cooldowns`, `console_clis`, `console_producer`, `github_adapter`, `github_token`, `graph`, `graph_agents`, `graph_nodes`, `openproject_client`, `openproject_tools`.
 - **HTTP adapters:** `github_adapter` (the GitHub API), `openproject_client` (`post_work_package`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -30,7 +30,9 @@ delivery, Verifier and QA as the task worker's own output.
 - It works only in the task's worktree with the Git workflow on, never in the
   person's checkout.
 - The provider's key goes in `Company.console_env`, which only the console run
-  sees, never in `sandbox_env`, which every delivery test also sees.
+  sees, never in `sandbox_env`, which every delivery test also sees. The
+  daemon passes it only when its operator lists the name in
+  `FABRIQUE_SANDBOX_ENV_ALLOW`.
 - The CLI's output is a claim, quoted in the deliverable and never put on the
   evidence. The files the daemon read back, each with its sha256, are the
   observation.
@@ -76,7 +78,7 @@ delivery, Verifier and QA as the task worker's own output.
 
 ### The GitHub adapter
 
-`github_adapter.py`: ingests a pull request as a run. For the owner action `close_issue` it also lists a repository's open issues, posts a comment exactly as given and closes an issue (`list_open_issues`, `comment_on_issue`, `close_issue`, with `GITHUB_TOKEN`), raising `GitHubApiError` or `GitHubRateLimited`, never a transport exception; `repository_of` reads `owner/repo` from a github.com remote URL. The router wires it into management's owner actions; it is still the one GitHub adapter in `http_adapters`.
+`github_adapter.py`: ingests a pull request as a run. For the owner action `close_issue` it also lists a repository's open issues, posts a comment exactly as given and closes an issue (`list_open_issues`, `comment_on_issue`, `close_issue`, with `GITHUB_TOKEN`), raising `GitHubApiError` or `GitHubRateLimited`, never a transport exception; `repository_of` reads `owner/repo` from a github.com remote URL. The adapter sends a token only when its caller passes one. For a repository a company bound that is `github_token.token_for`, which gives the deployment's `GITHUB_TOKEN` for the company and repository the operator listed and nothing for any other (issue #955). A binding belongs to one company and reserves nothing: two companies may bind the same repository, and a delivery goes to the one whose secret signed it. The router wires it into management's owner actions; it is still the one GitHub adapter in `http_adapters`.
 
 ## See also
 

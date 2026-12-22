@@ -9,7 +9,7 @@ knows nothing of tasks, runs or a company's decisions.
 - **Folder:** `backend/app/services/platform/`
 - **May import:** [contracts](contracts.md). Every context but contracts may import it.
 - **Interface:** `access_review`, `acknowledgements`, `agent_service`, `audit_anchors`, `company_limits_setting`, `company_standards_proposals`, `company_standards_setting`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `hooks`, `in_process_principal`, `locks`, `mail`, `memory_graph`, `notifications`, `orchestration_metrics`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_window_setting`, `sod`, `standard_exceptions`, `teams`, `wstg_catalogue`.
-- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchor_export`, `audit_anchor_git`, `audit_anchors`, `audit_checkpoints`, `audit_git_tag`, `capabilities`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
+- **Modules:** `access_review`, `acknowledgements`, `agent_service`, `anchor_keys`, `api_tokens`, `audit_anchor_export`, `audit_anchor_git`, `audit_anchors`, `audit_checkpoints`, `audit_git_tag`, `capabilities`, `company_creation`, `company_limits_setting`, `company_removal`, `company_standards_proposals`, `company_standards_review`, `company_standards_setting`, `directory_client`, `dns_client`, `egress`, `emergency_changes`, `engram_processor`, `forge_policy_setting`, `glassroom`, `healthcheck`, `hooks`, `idempotency`, `in_process_principal`, `invitations`, `locks`, `login_signals`, `login_throttle`, `mail`, `memory_graph`, `notifications`, `oidc`, `oidc_client`, `orchestration_metrics`, `password_change`, `protected_paths_setting`, `readiness`, `registration`, `rework_mentions`, `rfc3161`, `run_secrets`, `run_window_setting`, `scim_directory`, `scim_group_protocol`, `scim_group_sync`, `scim_groups`, `scim_marks`, `scim_protocol`, `scim_schemas`, `scim_tokens`, `scim_users`, `service_accounts`, `sessions`, `sod`, `sso_connections`, `sso_directory`, `sso_directory_reader`, `sso_directory_sync`, `sso_domains`, `sso_flow`, `sso_group_approvals`, `sso_group_config`, `sso_group_review`, `sso_group_sync`, `sso_groups`, `sso_link`, `sso_metrics`, `sso_team_control`, `standard_exceptions`, `teams`, `token_usage`, `wstg_catalogue`.
 - **HTTP adapters:** `healthcheck` (the LLM proxy's probe), `oidc_client`, `directory_client` (Microsoft Graph and the Google Directory API, fixed hosts, for the directory group sync; issue #716). `dns_client` is the DNS resolver adapter, held to the same shape (returns data, raises `DnsNameNotFound` or `DnsUnavailable`).
 
 ## How it works
@@ -63,9 +63,14 @@ also owns the pieces outside `services/` listed under Infrastructure.
 ### Infrastructure
 
 - `backend/app/main.py`: the FastAPI app, its lifespan, middleware and routers.
+- `backend/app/rate_limit.py`: one request budget per caller over the whole
+  API (`RATE_LIMIT_DEFAULT`, issue #954), a plain ASGI middleware inside CORS
+  that passes streams on untouched. `caller_key` names the caller; a route
+  that limits itself per caller passes it to `security.limiter`.
 - `backend/app/migrations.py`, `backend/alembic/`: Alembic owns the schema.
   Startup refuses a database behind head unless `DB_AUTO_UPGRADE=true`. How
-  to write a migration: `CONTRIBUTING.md` §5.
+  to write a migration: `CONTRIBUTING.md` §5. `migration_lock.py` runs one
+  migration at a time across replicas, with a bounded wait.
 - `backend/app/nats_client.py`: JetStream work-queue streams
   (`task.assign`, `workspace.deliver`, `workspace.delivered`) with durable
   pull consumers; core NATS with a warning when JetStream is missing.
@@ -76,8 +81,13 @@ also owns the pieces outside `services/` listed under Infrastructure.
   running: one that ends is logged and started again after 5 s, doubling to
   5 minutes.
 - `backend/janitor/main.py`: the daily maintenance container (retention,
-  pgvector reindex). `scripts/backup.sh` backs up and restores Postgres.
+  pgvector reindex); `heartbeat.py` records each cycle for the container's
+  healthcheck. `scripts/backup.sh` backs up and restores Postgres.
 - `idempotency.py`: one claim per NATS event, so a redelivery is skipped.
+- `readiness.py`: `/health/ready`, 503 while Postgres does not answer or the
+  schema is behind the code, on a thread and a connection of its own with a
+  bound on every wait. NATS and the LLM proxy never make the backend unready,
+  and a schema ahead of the code does not either. `/health/live` asks nothing.
 - `healthcheck.py`, `capabilities.py`: `/health` and `/health/deep`, with
   each capability `on`, `off` or `degraded` and a reason, never a setting's
   value. `verification` is `degraded` while delivery tests are off or the
@@ -147,7 +157,19 @@ backend is not redispatched forever (issue #901). A sprint closes once.
 - **Invitations** (`invitations.py`): an invite adds nobody and answers the
   same whether the address exists. Only acceptance creates a membership; an
   invitation is used once. A Manager invites up to Manager; only an Owner
-  invites an Owner.
+  invites an Owner. It is accepted with its token; without it only when an
+  identity provider verified the address (`registration.email_proved`).
+- **Registration** (`registration.py`, issue #952): `REGISTRATION_MODE`
+  (`open`, `invite`, `closed`) decides who may register; the first account of
+  an empty instance is claimed under `locks.REGISTRATION`. A refusal depends
+  on the mode, the token and whether any account exists, never on the
+  address. SSO and SCIM provision in every mode. `/v1/capabilities` tells the
+  sign-in pages the mode, whether anyone may register now and the password
+  rule.
+- **Creating companies** (`company_creation.py`): unless the mode is `open`,
+  an Owner of a company or the instance's first account; reading folders on
+  the daemon's computer outside a company also admits a Manager
+  (`auth_policy.require_company_creation`, `require_folder_access`).
 - **Single sign-on** (`sso_connections.py`, `sso_flow.py`, `oidc.py`,
   `oidc_client.py`, `sso_link.py`): one OIDC connection per company. The ID
   token is validated here (signature against JWKS, `iss`, `aud`, expiry,
@@ -301,7 +323,9 @@ Each is a column read and changed by one module, audited only on a change.
   owner action holds it back, and the deployment's audit row records it.
   Files and branches are left alone.
 - `acknowledgements.py`: an Owner's time-bound acknowledgement of a weaker
-  guarantee (tests off, host sandbox); withdrawing keeps the row.
+  guarantee (tests off, host sandbox); withdrawing keeps the row. A renewal
+  is another row, and the one that ends last counts. Recorded in Settings >
+  Sandbox.
 
 ### Company standards
 
@@ -343,7 +367,8 @@ break-glass team exclusion and `sso_domains.notify_lapsed`
 days without a definite positive answer, `lapsed_unconfirmed`). The loop's
 `workflow_revert` (issue #829, slice 6) sends `workflow_reverted` and
 `workflow_flagged` to the Owners, and its `workflow_proposals` sends
-`workflow_proposed` when the ScrumMaster's proposed version waits for one.
+`workflow_proposed` when the ScrumMaster's proposed version waits for one. Its
+`acknowledgement_expiry` (issue #966) sends `acknowledgement_expiring` to them.
 
 ### Audit anchors
 

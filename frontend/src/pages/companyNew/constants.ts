@@ -1,26 +1,6 @@
 import type { TFunction } from 'i18next'
-import type { Permissions } from './types'
 
 // Static display metadata keyed by tier, for a model not in the live catalogue (loading, legacy agents).
-export const TIMEZONES = [
-  'UTC', 'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
-  'America/Sao_Paulo', 'America/Argentina/Buenos_Aires', 'Europe/London', 'Europe/Paris',
-  'Europe/Berlin', 'Asia/Tokyo', 'Asia/Singapore', 'Australia/Sydney',
-]
-
-export const approvalToggles = (t: TFunction) => [
-  { key: 'require_approval_deploy', label: t('companyNew.approvalDeploy'), icon: '🚀' },
-  { key: 'require_approval_db_write', label: t('companyNew.approvalDbWrite'), icon: '🗄️' },
-]
-
-export const resourceSummary = (t: TFunction) => [
-  { label: t('companyNew.resources.git.short'), key: 'git_access', icon: '🔀' },
-  { label: t('companyNew.resources.cloud.short'), key: 'cloud_access', icon: '☁️' },
-  { label: t('companyNew.resources.db.short'), key: 'db_access', icon: '🗄️' },
-  { label: t('companyNew.resources.ci.short'), key: 'ci_access', icon: '🔧' },
-  { label: t('companyNew.resources.secrets.short'), key: 'secrets_access', icon: '🔑' },
-]
-
 export const DEFAULT_TIER = 'balanced'
 
 export const TIER_META: Record<string, { color: string; icon: string; label: string }> = {
@@ -62,8 +42,8 @@ export const AUTONOMY_LEVELS = [
     icon: '🧑‍✈️',
     color: 'border-success/40 bg-success-subtle',
     badge: 'bg-success-subtle text-success',
-    desc: 'Every AI action requires explicit human approval. Safe for regulated environments.',
-    features: ['Full human oversight', 'Manual approve/reject each task', 'Audit log for all actions'],
+    desc: 'Every task QA approves waits for a person to accept it, and sprints never start on their own.',
+    features: ['A person accepts every task', 'A person starts every sprint', 'Every decision is audited'],
   },
   {
     value: 2,
@@ -71,8 +51,8 @@ export const AUTONOMY_LEVELS = [
     icon: '⚡',
     color: 'border-accent/40 bg-accent-subtle',
     badge: 'bg-accent-subtle text-accent',
-    desc: 'AI runs routine tasks autonomously. Flags risky actions for human review.',
-    features: ['Auto-approve low-risk tasks', 'Human review for deployments & DB writes', 'Configurable risk thresholds'],
+    desc: "Routine work closes on QA's approval. High-risk deliveries wait for a person.",
+    features: ["Low-risk tasks close on QA's approval", 'High-risk deliveries wait for a person', 'A person starts each sprint'],
   },
   {
     value: 3,
@@ -80,24 +60,12 @@ export const AUTONOMY_LEVELS = [
     icon: '🤖',
     color: 'border-danger/40 bg-danger-subtle',
     badge: 'bg-danger-subtle text-danger',
-    desc: 'AI operates without intervention. Recommended only after extensive testing.',
-    features: ['Zero human intervention', 'Self-healing and auto-rollback', 'SLA-driven decisions'],
+    desc: 'Also opens the next sprint and adopts procedures on its own. High-risk deliveries still wait for a person.',
+    features: ['Opens the next sprint when one closes', 'Adopts proposed procedures', 'High-risk deliveries wait for a person'],
   },
 ]
 
-export const PERM_LEVELS = {
-  none:      { label: 'None',       color: 'text-fg-muted' },
-  read_only: { label: 'Read Only',  color: 'text-info' },
-  write:     { label: 'Write',      color: 'text-warning' },
-  admin:     { label: 'Admin',      color: 'text-danger' },
-}
-
-export const DEFAULT_PERMISSIONS: Permissions = {
-  git_access: 'read_only', cloud_access: 'none', db_access: 'read_only', ci_access: 'none', secrets_access: 'none',
-  require_approval_deploy: true, require_approval_db_write: true,
-}
-
-export const STEPS = ['Project', 'Company', 'Autonomy', 'Permissions', 'Team', 'Review']
+export const STEPS = ['Project', 'Company', 'Autonomy', 'Team', 'Review']
 
 export const localizedRoles = (t: TFunction) => ROLES.map(role => ({
   ...role,
@@ -118,8 +86,3 @@ export const localizedAutonomy = (t: TFunction) => AUTONOMY_LEVELS.map(level => 
   features: level.features.map((feature, index) =>
     t(`companyNew.autonomy.${level.value}.feature${index + 1}`, { defaultValue: feature })),
 }))
-
-export const localizedPermission = (t: TFunction, value: string) =>
-  t(`companyNew.permissionLevels.${value}`, {
-    defaultValue: PERM_LEVELS[value as keyof typeof PERM_LEVELS]?.label ?? value,
-  })

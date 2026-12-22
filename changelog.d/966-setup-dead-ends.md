@@ -1,0 +1,3 @@
+Added
+
+* **Settings > Project folder, and the Owner's acknowledgement in Settings > Sandbox (issue #966).** A Manager sees, checks and changes the folder the agents write to (`GET` and `PUT /v1/companies/{id}/project_folder`, audited). A change is refused while work runs, and asks first when unfinished work would stay in the old folder. An Owner records, renews and withdraws the acknowledgement that the host sandbox or disabled tests need, with a reason and an end date. A refused start and the paused sprint's banner link to those pages, and the Owners get a notice before the acknowledgement ends.

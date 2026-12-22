@@ -219,7 +219,7 @@ def test_an_expected_static_check_that_never_ran_is_unverifiable():
     assert missing["outcome"] == "unverifiable"
     assert "typecheck in web/" in missing["observation"]
     policy = required_checks.policy(["web/src/a.ts"], evidence)
-    assert policy == {"version": "v2", "required": ["tests_run", "static_checks"]}
+    assert policy == {"version": "v4", "required": ["tests_run", "static_checks"]}
     # Documentation alone requires nothing, static or not.
     assert required_checks.missing(["README.md"], evidence, checks) == []
 

@@ -1,11 +1,12 @@
 import { FormEvent, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ApiError, ssoStartUrl } from '../services/api'
+import { ApiError, errorDetail, ssoStartUrl } from '../services/api'
 import { useAuthStore } from '../store/useAuthStore'
 import { safeReturnPath } from '../lib/returnPath'
 import { CircleAlert, CircleCheck, KeyRound, Loader2 } from 'lucide-react'
 import { AUTH_LABEL, AUTH_LINK, AuthCard } from './auth/AuthCard'
+import { authPath, useRegistration } from './auth/useRegistration'
 
 export default function Login() {
   const { t } = useTranslation()
@@ -19,6 +20,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
   const [ssoKey, setSsoKey] = useState('')
   const from = searchParams.get('from')
+  const registration = useRegistration(from)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -46,9 +48,7 @@ export default function Login() {
           defaultValue: 'Too many attempts. Please wait a minute and try again.',
         }))
       } else {
-        setError(err instanceof Error ? err.message : t('auth.loginError', {
-          defaultValue: 'Unable to log in. Please try again.',
-        }))
+        setError(errorDetail(err))
       }
     } finally {
       setSubmitting(false)
@@ -69,9 +69,9 @@ export default function Login() {
   return (
     <AuthCard
       title={t('auth.loginTitle', { defaultValue: 'Log in' })}
-      footer={<>
+      footer={registration.refused ? t(`auth.registration.${registration.refused}`) : <>
         {t('auth.noAccount', { defaultValue: "Don't have an account?" })}{' '}
-        <Link className={AUTH_LINK} to="/register">
+        <Link className={AUTH_LINK} to={authPath('/register', from)}>
           {t('auth.registerLink', { defaultValue: 'Register' })}
         </Link>
       </>}
@@ -81,6 +81,9 @@ export default function Login() {
           <CircleCheck size={16} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
           <span>{t('auth.registerSuccess', { defaultValue: 'If this email was not registered already, your account is ready. Log in to continue.' })}</span>
         </p>
+      )}
+      {registration.token && searchParams.get('registered') !== 'true' && (
+        <p className="mb-4 text-sm text-fg-muted">{t('auth.registration.loginToAccept')}</p>
       )}
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="block">

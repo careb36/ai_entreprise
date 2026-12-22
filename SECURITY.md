@@ -84,17 +84,32 @@ and `docs/archive/design/SSO.md`.
 - **API tokens:** one company, a role no higher than Manager or the
   creator's, an expiry (90 days default, 365 max), stored as sha256, audited
   as `api-token:<id>` (`services/platform/api_tokens.py`).
+- **Registration:** `REGISTRATION_MODE` (`services/platform/registration.py`,
+  issue #952). `invite` by default: the instance's first account, decided
+  under a lock, then only with the token of a pending invitation to that
+  address. `closed` leaves single sign-on and SCIM, which create accounts in
+  every mode only where a company's Owner enabled them and proved the domain.
+- **Invitations** are accepted with their token, unless an identity provider
+  verified the account's address in a domain proved by DNS.
 - **SSO:** OpenID Connect with PKCE, `state` and nonce; asymmetric ID token
   signatures only (`services/platform/oidc.py`). The role always comes from
   La Fabrique's membership. Allowed domains are verified by DNS TXT.
   A connection's directory credential (Graph or Google, issue #716) can
   only read groups; it is encrypted and refused without `FERNET_SECRET_KEY`.
+- **Request budget:** every caller (person, API token, else address) has one
+  budget over the whole API, `RATE_LIMIT_DEFAULT`; sign-in, registration,
+  SSO, SCIM, the chat endpoints and the support routes add their own
+  (`backend/app/rate_limit.py`, issue #954; OWASP API4:2023).
 
 **Known gaps.** No DNSSEC validation. A Bearer access token from
 `"token_delivery": "bearer"` cannot be revoked by logout (it lives 15
-minutes), nor by a password change. Login limits are per process.
-Registration is open and unverified. A password change does not revoke API
-tokens: they are not tied to the password.
+minutes), nor by a password change. Every rate limit is counted per process
+unless `RATE_LIMIT_STORAGE_URI` names a shared store; the per-account backoff
+always is.
+A password account's email is not verified (no confirmation mail is sent), so
+name an address in `SUPPORT_ADMIN_EMAILS` or `SSO_BREAK_GLASS_EMAILS` only
+once its account exists. A password change does not revoke API tokens: they
+are not tied to the password.
 
 ### 3.2 API Authorization
 
@@ -112,6 +127,11 @@ tokens: they are not tied to the password.
   `docs/architecture/authorization.json`.
   `backend/tests/test_authorization_matrix.py` fails on an undeclared route
   and calls each route with every role and from another company.
+- **Creating a company**, and reading folders on the daemon's computer outside
+  one (`/v1/workspace/browse`, `/inspect`, `/git_check`, `/v1/discover_team`),
+  is held to `services/platform/company_creation.py` unless
+  `REGISTRATION_MODE=open`: an Owner of a company or the first account
+  creates; they and a Manager read folders.
 - **Segregation of duties:** whoever started the work does not approve it
   (`services/platform/sod.py`, `docs/archive/design/SEGREGATION_OF_DUTIES.md`).
 - **Bodies** are `schemas.RequestModel`s; an undeclared privileged field is a 422.
@@ -120,11 +140,12 @@ tokens: they are not tied to the password.
 **Public routes.** The `public_routes` of `authorization.json`. Adding one is
 a security decision.
 
-- `/health`, `/health/deep`, `/metrics` (keep the last two internal)
+- `/health`, `/health/live`, `/health/ready`, `/health/deep`, `/metrics` (keep
+  the last two internal)
 - registration, login, refresh, logout and the CSRF echo
 - the SSO start and exchange
 - `/v1/capabilities`, `/v1/models` and the model catalogue, `/v1/standards`
-- support bug reporting and chat
+- support bug reporting, limited per caller and bounded in size
 - the retired `/v1/approve_task` (answers 410)
 - refused without their signature, ticket or state: the GitHub webhook, the
   Slack and Teams endpoints, the SSO callback and the Glassroom stream
@@ -134,8 +155,8 @@ a security decision.
 
 **Known gaps.**
 
-- `GET /v1/workspace/browse` and `/inspect` are open to any signed-in
-  person. Where users do not trust each other, restrict registration.
+- With `REGISTRATION_MODE=open`, any signed-in person creates companies and
+  reads folder names on the daemon's computer.
 - An operator is recognised by the account's email, and registration does not
   verify emails. Whoever runs the deployment registers every account of
   `OPERATOR_EMAILS` before others can reach the backend, lists no address
@@ -176,6 +197,15 @@ secrets. CORS never uses `*` with credentials.
   stored with a `plaintext:` prefix and the backend warns; an SSO directory
   credential is refused instead (`services/platform/sso_directory.py`).
   Tokens the platform issues (API, SCIM) are kept as sha256 only.
+- Where a stored credential is sent (issue #955). The deployment's
+  `GITHUB_TOKEN` goes only for the company and repository pairs in
+  `GITHUB_TOKEN_REPOSITORIES` (`services/producers/github_token.py`) and for
+  the owner action `close_issue`, on the repository the daemon's own checkout
+  names. A provider key goes only to the scheme, host and port it was entered
+  for: changing them clears it (`services/models/provider_connections.py`).
+  The host is a public address, or one the operator lists in
+  `PROVIDER_PRIVATE_HOSTS` (`services/models/provider_destination.py`), and
+  the LLM proxy connects to the address the backend checked.
 - Detection: gitleaks with `.gitleaks.toml` runs in the pre-commit hook, on
   every pull request's commits and weekly over the full history. A
   confirmed exposure starts the incident process (§9).
@@ -311,8 +341,8 @@ Guidance).
   (`lafabrique/preqa-sandbox:latest`) is not built or published by this
   repository, so it has no version to pin, and keeps a writable root; the
   opt-in `docker-daemon` compose service runs the stock Python image as root;
-  the third-party images of `docker-compose.yml` (Jaeger `:latest`, NATS,
-  Postgres, Neo4j) are by tag.
+  the third-party images of `docker-compose.yml` (NATS, Postgres, Neo4j) are
+  by tag; Jaeger's is by digest, the last release of its v1.
 
 ## 7. Data Privacy and Database Security
 
@@ -379,7 +409,8 @@ whether it runs and the sandbox decides where.
 
 - `host`: no isolation. `DELIVERY_SANDBOX` defaults to `container`
   (`backend/app/config.py`); a company chooses `host` only with an Owner's
-  acknowledgement. A host command still gets an environment without the
+  acknowledgement, and the daemon runs it only with
+  `FABRIQUE_SANDBOX_REQUIRED=host` on its machine. A host command still gets an environment without the
   daemon's bus credentials, its own settings or anything credential-shaped
   (`FABRIQUE_HOST_ENV_ALLOW` names exceptions), and a process tree of its own
   that is killed at the timeout, when the shell exits and when the daemon
@@ -422,6 +453,19 @@ The daemon reports the mode it applied and never falls back to the host.
 request into that mode or refuses it (`backend/tests/test_sandbox_floor.py`).
 Cache volumes: `docs/archive/design/EXECUTION_ENVIRONMENT.md`.
 
+**The operator of the daemon's machine sets its limits**
+(`vscode-daemon/operator_limits.py`, issue #953; NIST SP 800-53 AC-6, CM-7),
+held for every subject before its handler, whatever the backend sends:
+
+- **Folders:** a project is under `FABRIQUE_PROJECT_ROOTS` after symlinks are
+  resolved (default: the home folder), never in a hidden folder or La
+  Fabrique's own checkout unless listed by name.
+- **Host mode** is off unless allowed; a request that names no sandbox reads
+  as `host`.
+- **Variables:** the sandbox receives only names in
+  `FABRIQUE_SANDBOX_ENV_ALLOW` (default: none), never the daemon's own; the
+  others are reported on the run.
+
 **A declared program** (`workspace__run_program`, `sandbox.purpose: program`,
 `vscode-daemon/program_run.py`, PROTOCOL.md §5.12): the agents run only the
 entry points a Manager declared in the stack profile, with typed, bounded
@@ -445,9 +489,8 @@ refuses what it cannot read. `FABRIQUE_COMMAND_DENY` adds a local deny list a
 request cannot relax. Test commands come from repository markers, never from
 a model.
 
-**What remains open:** the daemon reads a request that names no sandbox as
-`host` unless `FABRIQUE_SANDBOX_REQUIRED` raises it; the backend sends no
-per-company command policy; there is no egress allowlist (the container's
+**What remains open:** the backend sends no per-company command policy; there
+is no egress allowlist (the container's
 network is off unless `DELIVERY_SANDBOX_NETWORK`). Until these close, treat
 `workspace.execute` as privileged and set the sandbox as in §10.8.
 
@@ -628,12 +671,15 @@ Before the stack serves anyone but the person running it (variables in
 - [ ] **Bus credentials.** `NATS_BACKEND_PASSWORD` and `NATS_DAEMON_PASSWORD` set (or `.creds` files); `python3 scripts/nats_config.py --check` passes; `/health` shows `nats.authenticated: true` (§8.6).
 - [ ] **Bus TLS.** When NATS leaves the machine: certificates in `nats/certs`, `NATS_TLS=true` and `NATS_TLS_CA` on backend and daemon; `/health` shows `nats.tls: true`.
 - [ ] **Auth.** `AUTH_REQUIRED` on; `JWT_SECRET_KEY` set (at least 32 bytes for HS256); external callers use API tokens with the narrowest role and an expiry.
+- [ ] **Accounts.** `REGISTRATION_MODE` is `invite` or `closed`; the first account was registered before the instance was reachable by others.
 - [ ] **Browser sessions.** Frontend and API over https on one site; `SESSION_COOKIE_SECURE` on; `CORS_ORIGINS` lists the frontend's origins, never `*`; token lifetimes no longer than the defaults (15 minutes, 7 days) unless the owner accepts more.
 - [ ] **Exposure.** `API_DOCS_ENABLED` false where the API faces the internet; `TRUSTED_PROXY_IPS` lists exactly your reverse proxies; `/metrics` and `/health/deep` internal only; `ERROR_REPORT_URL` unset or an https endpoint you control; the ingress sends the §3.3 headers; `JWT_ISSUER`/`JWT_AUDIENCE` distinct from any deployment sharing the key.
 - [ ] **Single sign-on.** `SSO_CALLBACK_URL` and `SSO_FRONTEND_URL` are public https addresses; `SSO_BREAK_GLASS_EMAILS` names an Owner before any company requires SSO; `SSO_ALLOW_PRIVATE_ISSUERS` off.
 - [ ] **Secrets at rest.** `FERNET_SECRET_KEY` set; `AUDIT_SIGNING_KEY` set.
+- [ ] **Outbound credentials.** `GITHUB_TOKEN_REPOSITORIES` lists only repositories the named company may read; `PROVIDER_PRIVATE_HOSTS` lists model servers by `host:port`, nothing else on the network.
 - [ ] **MCP servers.** `MCP_STDIO_ALLOWED_COMMANDS` empty, or only fixed server binaries in a directory the backend cannot write, never an interpreter, package runner or shell; `MCP_HTTP_ALLOWED_HOSTS` empty unless a server cannot speak https (§8.7).
 - [ ] **Sandbox.** With `DELIVERY_TESTS_ENABLED`, `DELIVERY_SANDBOX=container` (or each company's mode) and `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine.
+- [ ] **Daemon's folders.** `FABRIQUE_PROJECT_ROOTS` lists only the folders that hold projects; `FABRIQUE_SANDBOX_ENV_ALLOW` only the variables a project needs.
 
 ## 11. Secure Coding Rules for All Agents
 

@@ -18,8 +18,10 @@ from config import Settings
 from exception_handlers import register_exception_handlers
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from lifecycle import shutdown, startup
 from metrics import setup_metrics
+from rate_limit import setup_rate_limit
 from routers.access_review import router as access_review_router
 from routers.acknowledgements import router as acknowledgements_router
 from routers.agent_runs import router as agent_runs_router
@@ -67,6 +69,7 @@ from routers.outbox_admin import router as outbox_admin_router
 from routers.owner_actions import router as owner_actions_router
 from routers.person_sections import router as person_sections_router
 from routers.procedures import router as procedures_router
+from routers.project_folder import router as project_folder_router
 from routers.protected_paths import router as protected_paths_router
 from routers.providers import router as providers_router
 from routers.reviews import router as reviews_router
@@ -101,7 +104,12 @@ from routers.webhooks import router as webhooks_router
 from routers.wiki import router as wiki_router
 from routers.workflows import router as workflows_router
 from routers.workspace import router as workspace_router
-from security import cors_allows_credentials, get_cors_origins, setup_security
+from security import (
+    cors_allows_credentials,
+    get_cors_origins,
+    limiter,
+    setup_security,
+)
 from services.integrations import (
     anchoring,
     chat_approvals,
@@ -109,7 +117,7 @@ from services.integrations import (
     person_notices,
     webhooks,
 )
-from services.platform import capabilities, healthcheck
+from services.platform import capabilities, healthcheck, readiness
 from services.platform.healthcheck import aggregate
 from services.release import audit_tag, integration_jobs
 
@@ -163,6 +171,9 @@ app = FastAPI(
     ],
 )
 
+# One request budget per caller over the whole API; before CORS, so inside it.
+setup_rate_limit(app, limiter)
+
 _cors_origins = get_cors_origins()
 app.add_middleware(
     CORSMiddleware,
@@ -175,6 +186,7 @@ app.add_middleware(
     expose_headers=[
         "Content-Disposition",
         "X-Fabrique-CSRF",
+        "Retry-After",
         "X-Log-Integrity",
         "X-Log-Sha256-Recorded",
         "X-Log-Sha256-Observed",
@@ -265,6 +277,7 @@ app.include_router(company_standards_router)
 app.include_router(forge_policy_router)
 app.include_router(acknowledgements_router)
 app.include_router(company_sync_router)
+app.include_router(project_folder_router)
 app.include_router(run_window_router)
 app.include_router(company_limits_router)
 app.include_router(company_admin_router)
@@ -323,6 +336,22 @@ async def health_check(request: Request):
         "jetstream": nats_health["jetstream"],
         "verification": verification,
     }
+
+
+@app.get("/health/live")
+async def liveness_check():
+    """This process answers; nothing else is asked (a restart repairs only
+    this process). The probe that restarts the backend reads it."""
+    return {"status": "alive"}
+
+
+@app.get("/health/ready")
+async def readiness_check(request: Request):
+    """Whether this backend can serve now: 503 while Postgres does not answer
+    or the schema is behind the code. ``nats`` is information, never a reason."""
+    result = await readiness.check()
+    status = 200 if result["status"] == readiness.READY else 503
+    return JSONResponse({**result, "nats": _nats_state(request)}, status_code=status)
 
 
 @app.get("/health/deep")

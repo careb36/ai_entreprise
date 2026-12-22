@@ -10,11 +10,13 @@ from __future__ import annotations
 import httpx
 import pytest
 from config import settings
+from egress_fakes import FakeResolver
 from factories import company as _company
 from factories import enforcement  # noqa: F401 - the fixture, by name
 from factories import member_headers as _member
 from models import ProviderConnection
 from services.models import model_catalog, provider_connections
+from services.platform import egress
 
 
 @pytest.fixture(autouse=True)
@@ -169,7 +171,8 @@ def test_a_companys_models_merge_the_catalogue_with_what_the_provider_listed(
     )
 
 
-def test_a_successful_validation_keeps_the_listed_models():
+def test_a_successful_validation_keeps_the_listed_models(monkeypatch):
+    monkeypatch.setattr(egress, "RESOLVER", FakeResolver())
     row = ProviderConnection(
         company_id=1, provider="deepseek", name="d", base_url="https://x/v1"
     )

@@ -34,7 +34,7 @@ import asyncio
 from typing import Any
 
 from services.contracts import company_standards_drafts as drafts
-from services.evidence import command_runs, criteria_tests, wstg_tests
+from services.evidence import command_runs, criteria_tests, test_counts, wstg_tests
 from services.loop import company_standards_delivery
 from services.workspace import delivery_commands, stack_roots
 from services.workspace.project_profile import Context
@@ -60,11 +60,13 @@ async def run(ctx: Context, root_command: str | None) -> None:
             continue
         if evidence.get("acceptance"):
             command = criteria_tests.verbose_command(command)
+        command = test_counts.counted_command(command)
         record, output = await delivery_commands.run_in_folder(
             ctx, "suite", folder["folder"], command, box, unavailable
         )
         record["source"] = (folder.get("source") or {}).get("test")
-        record["failing_tests"] = criteria_tests.failing_tests(output)[:50]
+        criteria_tests.record_failures(record, output)
+        record["counts"] = test_counts.read(output)
         _append(evidence, record)
         suites.append((record, output))
     if chosen:
@@ -140,7 +142,13 @@ def summarise(
     records = [r for r, _o in suites]
     outcomes = [command_runs.outcome_of(r, evidence)[0] for r in records]
     failed = [r for r, o in zip(records, outcomes, strict=True) if o == "refuted"]
-    blocked = [r for r, o in zip(records, outcomes, strict=True) if o == "unverifiable"]
+    # A suite that exited 0 without a passing test did run: ``tests_run`` reads
+    # the counts of all of them together (``test_counts``).
+    blocked = [
+        r
+        for r, o in zip(records, outcomes, strict=True)
+        if o == "unverifiable" and r.get("exit_code") != 0
+    ]
     # Exited non-zero, but only for acceptance tests not implemented yet:
     # ``tests_run`` excuses them again from the failing tests read below.
     excused = [r for r in records if r.get("exit_code") not in (0, None)]

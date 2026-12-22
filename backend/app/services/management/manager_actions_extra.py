@@ -269,10 +269,10 @@ def _resume(session: Session, row: ManagerDecision) -> tuple[str, dict]:
         raise Stale("the sprint is gone")
     if sprint.status != sprint_control.PAUSED:
         raise Stale(f"the sprint is {sprint.status}")
-    missing = preconditions.unmet(session, sprint.company_id)
-    if missing:
+    waits = preconditions.hold_reason(session, sprint.company_id)
+    if waits:
         # The Manager agent never stands in for the Owner's acknowledgement.
-        raise Stale(preconditions.pause_reason(missing))
+        raise Stale(waits)
     reason = sprint.pause_reason
     sprint.status = sprint_control.ACTIVE
     sprint.pause_reason = None

@@ -249,7 +249,6 @@
     "agentSpecialty": "Especialidad (ej: React, Cloud, Python)",
     "addAgent": "Contratar Otro Agente",
     "removeAgent": "Eliminar",
-    "infraPerms": "Permisos de Infraestructura",
     "gitAccess": "Acceso a Git",
     "gitOptions": {
       "readonly": "Solo Lectura (Clonar/Revisar)",
@@ -268,7 +267,6 @@
       "write": "Escritura (INSERT/UPDATE)",
       "admin": "Admin (DROP/TRUNCATE)"
     },
-    "permissions": "Permisos",
     "permAllowDeploy": "Permitir despliegues",
     "permAllowDrop": "Permitir eliminación de bases de datos",
     "permRequireApproval": "Requerir aprobación humana para tareas críticas",
@@ -279,12 +277,11 @@
     "minAgentError": "Se requiere al menos un agente",
     "detectionError": "La detección automática falló. Por favor configura los agentes manualmente.",
     "newFactory": "Nueva Fábrica",
-    "wizardDescription": "Configura tu fábrica de software con IA en 6 pasos.",
+    "wizardDescription": "Configura tu fábrica de software con IA en 5 pasos.",
     "steps": {
       "Project": "Proyecto",
       "Company": "Empresa",
       "Autonomy": "Autonomía",
-      "Permissions": "Permisos",
       "Team": "Equipo",
       "Review": "Revisión"
     },
@@ -298,6 +295,9 @@
     "scanning": "Analizando…",
     "discoveryError": "Error al analizar el proyecto: {{message}}",
     "initializationError": "Error al inicializar la fábrica: {{message}}",
+    "stillWorking": "Sigue en curso. Leer la carpeta y planificar un primer sprint puede tardar unos minutos. Mantén esta página abierta.",
+    "outcomeUnknown": "No llegó respuesta a tiempo, así que no se sabe si la fábrica se creó. Mira tu lista de empresas antes de volver a intentarlo: un segundo intento podría crearla dos veces.",
+    "checkCompanies": "Revisa tu lista de empresas",
     "unknownError": "Error desconocido",
     "stackDetected": "Tecnologías detectadas",
     "primaryLanguage": "Lenguaje principal",
@@ -324,14 +324,11 @@
       "Low": "baja"
     },
     "noProject": "Aún no se ha analizado ningún proyecto.",
-    "manualTeamHint": "También puedes configurar el equipo manualmente en el paso 5.",
+    "manualTeamHint": "También puedes configurar el equipo manualmente en el paso 4.",
     "companyDetails": "Detalles de la empresa",
     "companyDescription": "Información básica sobre tu fábrica de software con IA.",
     "factoryName": "Nombre de la empresa / fábrica",
     "nameTooShort": "El nombre debe tener al menos 2 caracteres.",
-    "description": "Descripción",
-    "optional": "(opcional)",
-    "descriptionPlaceholder": "Una breve descripción de lo que construye esta fábrica…",
     "scopes": {
       "S": "Pequeño — hasta 4 tareas, un solo objetivo",
       "M": "Mediano — hasta 8 tareas, una funcionalidad completa",
@@ -342,85 +339,31 @@
       "M": "Valor recomendado — equilibra el alcance y el enfoque de la IA",
       "L": "Alcance amplio — el sistema puede sugerir dividirlo antes de la ejecución"
     },
-    "timezone": "Zona horaria",
-    "timezones": {
-      "UTC": "UTC",
-      "America/New_York": "Nueva York",
-      "America/Chicago": "Chicago",
-      "America/Denver": "Denver",
-      "America/Los_Angeles": "Los Ángeles",
-      "America/Sao_Paulo": "São Paulo",
-      "America/Argentina/Buenos_Aires": "Buenos Aires",
-      "Europe/London": "Londres",
-      "Europe/Paris": "París",
-      "Europe/Berlin": "Berlín",
-      "Asia/Tokyo": "Tokio",
-      "Asia/Singapore": "Singapur",
-      "Australia/Sydney": "Sídney"
-    },
-    "autonomyDescription": "¿Qué autoridad tiene la IA para actuar sin aprobación humana?",
+    "autonomyDescription": "¿Cuánto pueden hacer los agentes antes de que decida una persona? Puedes cambiarlo después en la página de cualquier sprint.",
     "selected": "Seleccionado",
     "autonomy": {
       "1": {
         "label": "Nivel 1 — Copiloto",
-        "description": "Cada acción de la IA requiere aprobación humana explícita. Seguro para entornos regulados.",
-        "feature1": "Supervisión humana completa",
-        "feature2": "Aprobar o rechazar manualmente cada tarea",
-        "feature3": "Registro de auditoría de todas las acciones"
+        "description": "Cada tarea que QA aprueba espera que una persona la acepte, y los sprints nunca arrancan solos.",
+        "feature1": "Una persona acepta cada tarea",
+        "feature2": "Una persona inicia cada sprint",
+        "feature3": "Cada aceptación queda registrada"
       },
       "2": {
         "label": "Nivel 2 — Gestor de excepciones",
-        "description": "La IA ejecuta tareas rutinarias de forma autónoma. Marca las acciones riesgosas para revisión humana.",
-        "feature1": "Aprobación automática de tareas de bajo riesgo",
-        "feature2": "Revisión humana de despliegues y escrituras en bases de datos",
-        "feature3": "Umbrales de riesgo configurables"
+        "description": "El trabajo de rutina se cierra con la aprobación de QA. Las entregas de alto riesgo esperan a una persona.",
+        "feature1": "Las tareas de bajo riesgo se cierran con la aprobación de QA",
+        "feature2": "Las entregas de alto riesgo esperan a una persona",
+        "feature3": "Una persona inicia cada sprint"
       },
       "3": {
         "label": "Nivel 3 — Completamente autónomo",
-        "description": "La IA opera sin intervención. Recomendado solo tras pruebas exhaustivas.",
-        "feature1": "Sin intervención humana",
-        "feature2": "Autorrecuperación y reversión automática",
-        "feature3": "Decisiones basadas en acuerdos de nivel de servicio"
+        "description": "Además abre el sprint siguiente y adopta procedimientos por su cuenta. Las entregas de alto riesgo siguen esperando a una persona.",
+        "feature1": "Abre el sprint siguiente cuando uno cierra",
+        "feature2": "Adopta los procedimientos propuestos",
+        "feature3": "Las entregas de alto riesgo esperan a una persona"
       }
     },
-    "permissionsDescription": "Define a qué pueden acceder los agentes de IA. Las opciones disponibles dependen del nivel de autonomía.",
-    "permissionLevels": {
-      "none": "Ninguno",
-      "read_only": "Solo lectura",
-      "write": "Escritura",
-      "admin": "Administrador"
-    },
-    "resources": {
-      "git": {
-        "label": "Git / Control de versiones",
-        "short": "Git",
-        "description": "Clonar repositorios, subir ramas, crear solicitudes de cambios, fusionar y etiquetar versiones"
-      },
-      "cloud": {
-        "label": "Infraestructura en la nube",
-        "short": "Nube",
-        "description": "Listar, desplegar, escalar o destruir recursos en la nube (AWS / GCP / Azure)"
-      },
-      "db": {
-        "label": "Base de datos",
-        "short": "BD",
-        "description": "Consultas SELECT, INSERT/UPDATE u operaciones DROP/TRUNCATE"
-      },
-      "ci": {
-        "label": "Flujo de CI/CD",
-        "short": "CI/CD",
-        "description": "Iniciar compilaciones, leer registros y cancelar o reintentar ejecuciones"
-      },
-      "secrets": {
-        "label": "Secretos y credenciales",
-        "short": "Secretos",
-        "description": "Leer claves de API, rotar secretos y gestionar entradas del almacén seguro"
-      }
-    },
-    "governance": "Controles de gobernanza",
-    "approvalDeploy": "Requerir aprobación humana antes de cualquier despliegue",
-    "approvalDbWrite": "Requerir aprobación humana para escrituras en la base de datos",
-    "manualApprovalHint": "En el nivel de autonomía 1, todas las acciones de la IA ya requieren aprobación manual. Los controles de gobernanza se aplican a todo el sistema.",
     "teamTitle": "Crea tu equipo de IA",
     "teamDescription": "Configura los agentes de IA que trabajarán en tu fábrica.",
     "suggestedTeamDescription": "Equipo sugerido según las tecnologías detectadas. Personalízalo según tus necesidades.",
@@ -534,7 +477,17 @@
       }
     },
     "stepsLabel": "Pasos del asistente",
-    "stepDone": "(hecho)"
+    "stepDone": "(hecho)",
+    "controls": {
+      "title": "Qué más decide lo que espera a una persona",
+      "risk": "Nivel de riesgo: la plataforma evalúa cada entrega por los archivos que toca, y las de alto riesgo esperan a una persona en todos los niveles.",
+      "forge": "Política de forja: si el git de la empresa puede leer de su remoto o publicar en él. Si la carpeta es un repositorio, la eliges en el paso de revisión.",
+      "later": "La política de forja, el entorno aislado y los límites están en Configuración una vez creada la empresa."
+    },
+    "folderNone": "Sin carpeta de proyecto. Puedes crear la empresa, pero sus sprints no arrancan hasta que un Manager indique la carpeta en Configuración > Carpeta del proyecto.",
+    "folderUnchecked": "Nadie comprobó esta carpeta: {{reason}}",
+    "folderUncheckedPlain": "Todavía nadie comprobó esta carpeta. Vuelve atrás y compruébala antes de crear la empresa.",
+    "notAllowed": "En esta instancia, una empresa la crea un propietario de otra empresa o la primera cuenta. Para trabajar aquí, pide una invitación a una empresa que ya exista."
   },
   "sprintBoard": {
     "title": "Iniciar Nuevo Sprint",
@@ -983,6 +936,9 @@
       "deliverable_ready": "📦 {{agent}} produjo un entregable para: {{task}}. Se corren los controles de calidad antes de la revisión de QA.",
       "review_handoff": "🧪 {{task}} pasó a revisión de QA.",
       "agent_complete": "✅ {{agent}} terminó: {{task}}",
+      "memory_retrieved_fallback": "Memoria recuperada de sprints anteriores.",
+      "system_status_fallback": "Actualización del estado del sistema",
+      "status_fallback": "{{agent}} actualizó su estado",
       "node_error": "Error en {{node}}: {{error}}",
       "architect_consulting": "📐 {{agent}} está consultando al Architect sobre: {{task}}",
       "architect_consulted": "📐 El Architect entregó su informe para: {{task}}",
@@ -1190,6 +1146,22 @@
       "aria": "Evidencia por veredicto",
       "all": "Todas"
     },
+    "checkedSupplied": "Comprobado con evidencia aportada",
+    "suppliedHint": "Las comprobaciones del Verificador sobre evidencia que envió quien llamó: es una afirmación suya, no una observación. Puede refutar la ejecución, nunca verificarla.",
+    "suppliedCheck": "Con evidencia aportada",
+    "origin": {
+      "platform": "Observada por la plataforma",
+      "unknown": "No se registró el origen de la evidencia",
+      "supplied": "Evidencia aportada por {{who}}",
+      "requested": "Pedida por {{who}}, sin evidencia",
+      "user": "el usuario #{{id}}",
+      "api_token": "el token de API #{{id}}",
+      "anonymous": "alguien sin autenticar"
+    },
+    "notObserved": {
+      "nothing_observed": "La plataforma no observó nada de esta ejecución: ningún archivo escrito, ninguna prueba ni comando, ninguna conclusión de CI. Lo que hay es el relato del propio productor.",
+      "supplied_evidence": "La evidencia la aportó quien llamó y la plataforma no la observó: puede refutar esta ejecución, no verificarla."
+    },
     "claimedHint": "Lo que el productor informó sobre su propia ejecución: una afirmación, no una comprobación.",
     "observedHint": "Lo que el Verificador observó por sí mismo, a partir de lo que entregó la ejecución.",
     "chooseDecision": "Elegí una decisión…",
@@ -1303,6 +1275,10 @@
     "sprintLink": "Sprint #{{id}}",
     "companyFallback": "ID {{id}}"
   },
+  "errors": {
+    "rateLimited_one": "Demasiadas solicitudes. La página volverá a pedir los datos en {{count}} segundo.",
+    "rateLimited_other": "Demasiadas solicitudes. La página volverá a pedir los datos en {{count}} segundos."
+  },
   "support": {
     "title": "Asistente La Fabrique",
     "reportBug": "Reportar un Problema",
@@ -1334,6 +1310,9 @@
     "greeting": "¡Hola! Soy el Asistente de La Fabrique. ¿En qué puedo ayudarte hoy?",
     "inputPlaceholder": "Escribe una pregunta… (Enter para enviar)",
     "thinking": "Pensando…",
+    "chatLimited_one": "Demasiados mensajes. Vuelve a intentarlo en {{count}} segundo.",
+    "chatLimited_other": "Demasiados mensajes. Vuelve a intentarlo en {{count}} segundos.",
+    "chatSignIn": "Inicia sesión para conversar con el asistente. Puedes reportar un problema sin tener cuenta.",
     "chatUnavailable": "El servicio de IA está iniciando. Intenta de nuevo en un momento, o usa 🐞 para reportar un problema.",
     "noResponse": "No recibí respuesta. Por favor intenta de nuevo.",
     "enterToSend": "Shift+Enter para nueva línea",
@@ -1368,6 +1347,37 @@
     "exitFullscreen": "Salir de pantalla completa",
     "progress": "Progreso"
   },
+  "apiErrors": {
+    "limited_one": "Demasiadas solicitudes. Vuelve a intentarlo en {{count}} segundo.",
+    "limited_other": "Demasiadas solicitudes. Vuelve a intentarlo en {{count}} segundos.",
+    "status": {
+      "400": "La solicitud no se aceptó. Revisa los datos e inténtalo de nuevo.",
+      "401": "Tu sesión terminó. Vuelve a iniciar sesión.",
+      "403": "No tienes permiso para esta acción.",
+      "404": "No se encontró.",
+      "409": "No es posible en el estado actual. Recarga la página y revísalo.",
+      "422": "Algunos datos no se aceptaron. Revisa lo que ingresaste.",
+      "429": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
+      "500": "El servidor falló al procesar la solicitud.",
+      "502": "Un servicio del que depende el servidor no respondió correctamente.",
+      "503": "El servicio no está disponible ahora. Inténtalo de nuevo en unos segundos."
+    },
+    "server": "El servidor no pudo procesar la solicitud ({{status}}).",
+    "unexpected": "La solicitud falló ({{status}}).",
+    "timeout": "El servidor no respondió a tiempo. Inténtalo de nuevo.",
+    "timeoutWrite": "El servidor no respondió a tiempo. Puede que siga haciendo lo que pediste: compruébalo antes de repetirlo.",
+    "network": "No se pudo contactar con el servidor. Revisa tu conexión.",
+    "networkWrite": "Falló la conexión con el servidor. Puede que haya recibido tu solicitud: compruébalo antes de repetirla.",
+    "sessionUnchecked": "El servidor no pudo comprobar tu sesión en este momento. Sigues con la sesión iniciada: inténtalo de nuevo en un momento.",
+    "moreFields_one": "y {{count}} más",
+    "moreFields_other": "y {{count}} más",
+    "stream": {
+      "reconnecting_one": "Se perdió la conexión. Se reintenta en {{count}} segundo…",
+      "reconnecting_other": "Se perdió la conexión. Se reintenta en {{count}} segundos…",
+      "gaveUp_one": "No se pudo reconectar después de {{count}} intento.",
+      "gaveUp_other": "No se pudo reconectar después de {{count}} intentos."
+    }
+  },
   "errorBoundary": {
     "title": "Ocurrió un error inesperado",
     "description": "Puedes intentar de nuevo o recargar la página.",
@@ -1393,14 +1403,12 @@
     "fullName": "Nombre completo",
     "password": "Contraseña",
     "loggingIn": "Iniciando sesión…",
-    "loginError": "No se pudo iniciar sesión. Inténtalo de nuevo.",
     "invalidCredentials": "Correo electrónico o contraseña no válidos.",
     "notConfigured": "La autenticación no está configurada en este servidor.",
     "registerSuccess": "Si este correo no estaba registrado, tu cuenta está lista. Inicia sesión para continuar.",
     "noAccount": "¿No tienes una cuenta?",
     "registerLink": "Registrarse",
     "haveAccount": "¿Ya tienes una cuenta?",
-    "registerError": "No se pudo registrar. Inténtalo de nuevo.",
     "tooManyAttempts": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
     "logout": "Cerrar sesión",
     "switchCompany": "Cambiar empresa",
@@ -1413,7 +1421,16 @@
     "yourCompanies": "Tus empresas",
     "companyCount_one": "{{count}} empresa",
     "companyCount_other": "{{count}} empresas",
-    "productName": "La Fabrique"
+    "productName": "La Fabrique",
+    "registration": {
+      "invite": "Para crear una cuenta aquí necesitas una invitación: abre el enlace que te envió la persona que te invitó.",
+      "closed": "Esta instancia no admite registros. Entra con el inicio de sesión único de tu empresa o pregunta a quien la administra.",
+      "first": "Esta es la primera cuenta de esta instancia. Las siguientes necesitarán una invitación.",
+      "invited": "Vas a aceptar una invitación: usa la dirección a la que se envió. Al iniciar sesión te unes a la empresa.",
+      "invalid": "Esta invitación no sirve con esta dirección: se envió a otra, ya se usó o caducó. Pide un enlace nuevo.",
+      "loginToAccept": "Inicia sesión con la dirección invitada para aceptar la invitación, o regístrate si aún no tienes cuenta.",
+      "passwordRule": "Al menos {{min}} caracteres y como máximo 72 bytes."
+    }
   },
   "agentsConfig": {
     "title": "Agentes",
@@ -1480,11 +1497,8 @@
     "alternatives": "Alternativas:",
     "noRecommendation": "Ningún modelo del catálogo actual coincide con este rol. Elige uno manualmente abajo.",
     "createSuccess": "Agente creado correctamente.",
-    "createError": "No se pudo crear el agente. Inténtalo de nuevo.",
     "saveSuccess": "Configuración del agente guardada.",
-    "saveError": "No se pudo guardar el agente. Inténtalo de nuevo.",
     "deleteSuccess": "Agente eliminado.",
-    "deleteError": "No se pudo eliminar el agente. Inténtalo de nuevo.",
     "recommendationReasons": {
       "dev": "DeepSeek Flash, el modelo del equipo por defecto para generar y refactorizar código; DeepSeek Pro es la alternativa para cambios más difíciles.",
       "frontend": "DeepSeek Flash, el modelo del equipo por defecto para el código de interfaz y los componentes; DeepSeek Pro es la alternativa para cambios más difíciles.",
@@ -1663,7 +1677,9 @@
       "bitbucket": "Bitbucket",
       "other": "Git",
       "none": "No es un repositorio git"
-    }
+    },
+    "roots": "Este daemon trabaja en carpetas dentro de: {{roots}}. Quien lo ejecuta las cambia con FABRIQUE_PROJECT_ROOTS.",
+    "noRoots": "Este daemon no tiene ninguna carpeta de proyecto permitida. Quien lo ejecuta las define con FABRIQUE_PROJECT_ROOTS."
   },
   "folderPicker": {
     "title": "Elige la carpeta del proyecto",
@@ -1721,10 +1737,10 @@
     },
     "invite": "Invitar",
     "inviting": "Invitando…",
-    "invited": "Hay una invitación esperando a {{email}} como {{role}}. Se une cuando la acepta tras iniciar sesión con esa dirección.",
+    "invited": "Hay una invitación esperando a {{email}} como {{role}}. Envíale este enlace: se une cuando lo abre e inicia sesión con esa dirección.",
     "inviteError": "No se pudo invitar: {{message}}",
     "managersOnly": "Solo los gestores y los propietarios pueden invitar miembros. Tu rol aquí es {{role}}.",
-    "inviteLink": "Enlace que puedes enviarle (solo sirve para esa dirección)",
+    "inviteLink": "Su enlace (se muestra una vez; solo sirve para esa dirección)",
     "roleTooHigh": "Tu rol no puede invitar con este rol: un gestor invita lectores y gestores; solo un propietario invita a un propietario.",
     "pendingTitle": "Invitaciones pendientes",
     "pendingNone": "No hay invitaciones pendientes.",
@@ -1781,6 +1797,9 @@
     "publicUrlHint": "GitHub tiene que poder alcanzar esta URL. Configura PUBLIC_API_URL en el backend con la dirección pública (o un túnel) y se usará aquí.",
     "backfillTitle": "Importar pull requests anteriores",
     "noToken": "El backend no tiene GITHUB_TOKEN: solo se pueden importar repositorios públicos, con un límite de consultas bajo.",
+    "tokenScope": "Un repositorio privado solo se importa si el operador lo incluyó en la lista para esta empresa (GITHUB_TOKEN_REPOSITORIES). Los demás se leen sin token: solo los públicos, con un límite de consultas bajo.",
+    "notReadable": "GitHub no permitió leer este repositorio sin token: es privado o no existe. Pide al operador que lo incluya para esta empresa en GITHUB_TOKEN_REPOSITORIES.",
+    "tokenRefused": "GitHub rechazó el token del despliegue para este repositorio. Pide al operador que revise sus permisos.",
     "since": "Actualizados desde (opcional)",
     "import": "Importar",
     "importing": "Importando…",
@@ -2419,7 +2438,7 @@
       },
       "acknowledgement": {
         "title": "Pausado: falta la confirmación de un Owner",
-        "action": "Un Owner confirma la configuración de la empresa y reanuda el sprint."
+        "action": "Un Owner acepta la garantía más débil en Configuración > Entorno aislado. Después, reanuda el sprint."
       },
       "daemon": {
         "title": "Pausado: el daemon del workspace no responde",
@@ -2429,11 +2448,16 @@
         "title": "Pausado: el comando de tests no encontró tests",
         "action": "Corregí el comando de tests de la empresa (perfil de stack) o dónde están los tests, devolvé a trabajo las tareas retenidas y reanudá el sprint."
       },
+      "project_folder": {
+        "title": "Pausado: la empresa no tiene carpeta de proyecto",
+        "action": "Un Manager indica la carpeta donde escriben los agentes. Después, reanuda el sprint."
+      },
       "other": {
         "title": "Este sprint está pausado",
         "action": "Leé el motivo registrado abajo y reanudá el sprint."
       }
-    }
+    },
+    "startNowNoFolder": "El Sprint 0 espera: la empresa todavía no tiene carpeta de proyecto."
   },
   "execution": {
     "title": "Ejecución",
@@ -2463,7 +2487,10 @@
       "envHint": "Un nombre por línea. Los valores vienen de la computadora que ejecuta el código, nunca de aquí.",
       "envInvalid": "No son nombres de variables: {{names}}",
       "envList": "Variables que ve: {{names}}.",
-      "envNone": "No ve variables de la computadora."
+      "envNone": "No ve variables de la computadora.",
+      "hostUnavailable": "El modo host no está disponible en este daemon: un comando que lo pide se rechaza. Quien ejecuta el daemon lo permite con FABRIQUE_SANDBOX_REQUIRED=host.",
+      "hostRaised": "Este daemon ejecuta en {{mode}} todo comando de host: así lo exige quien lo ejecuta.",
+      "envNotPassed": "Este daemon no pasa estas variables: {{names}}. Quien lo ejecuta las permite por nombre con FABRIQUE_SANDBOX_ENV_ALLOW."
     },
     "cache": {
       "hint": "La caché de dependencias en la computadora del daemon conserva los paquetes instalados entre ejecuciones. Reiniciarla elimina el volumen de caché y levanta una cuarentena; la próxima ejecución vuelve a instalar.",
@@ -2735,7 +2762,8 @@
       "baseUrl": "URL base",
       "baseUrlPlaceholder": "obligatoria para un endpoint compatible con OpenAI",
       "apiKey": "Clave de API",
-      "keyNote": "La clave se guarda cifrada y no se vuelve a mostrar. Los servidores locales (Ollama, LM Studio, vLLM) no necesitan clave.",
+      "noKey": "Sin clave guardada",
+      "keyNote": "La clave se guarda cifrada y no se vuelve a mostrar. Pertenece a esta dirección: si cambia el esquema, el host o el puerto, la clave y las cabeceras guardadas se borran, salvo que se envíen de nuevo. Los servidores locales (Ollama, LM Studio, vLLM) no necesitan clave, y el operador debe incluir su host en PROVIDER_PRIVATE_HOSTS.",
       "connect": "Conectar",
       "count_one": "{{count}} conexión",
       "count_other": "{{count}} conexiones"
@@ -4878,7 +4906,8 @@
     "tokenExpired": "Esta invitación ha caducado. Pide una nueva.",
     "subtitle": "Invitaciones para unirte a una empresa, a la espera de tu respuesta.",
     "count_one": "{{count}} invitación",
-    "count_other": "{{count}} invitaciones"
+    "count_other": "{{count}} invitaciones",
+    "needsLink": "Abre el enlace que te envió {{inviter}} para aceptarla."
   },
   "findings": {
     "title": "Hallazgos",
@@ -5365,6 +5394,7 @@
       "workflow_proposed": "El ScrumMaster propuso una versión de flujo de trabajo; el borrador espera a un Owner",
       "audit_anchors_uncovered": "Los anclajes de la cadena de auditoría ya no la cubren",
       "password_changed": "Se cambió tu contraseña",
+      "acknowledgement_expiring": "Una aceptación que tus sprints necesitan termina pronto",
       "other": "Una notificación"
     },
     "security": "Aviso de seguridad",
@@ -5961,6 +5991,10 @@
       "appearance": {
         "label": "Apariencia",
         "description": "Cómo se ve La Fabrique para ti en este navegador. Cada miembro conserva su propia elección."
+      },
+      "folder": {
+        "label": "Carpeta del proyecto",
+        "description": "La carpeta de la computadora del daemon donde los agentes leen y escriben."
       }
     }
   },
@@ -6048,10 +6082,12 @@
       "artifact_nonempty": "La entrega no está vacía",
       "claimed_files_present": "Los archivos declarados existen",
       "claimed_tests_evidenced": "Las pruebas declaradas tienen evidencia",
+      "observed_by_platform": "Observado por la plataforma",
       "files_written": "Archivos escritos según lo declarado",
       "risk_tier": "Nivel de riesgo",
       "tests_run": "Pruebas ejecutadas",
-      "tests_removed": "No se quitaron pruebas",
+      "tests_removed": "No se quitaron ni omitieron pruebas",
+      "test_harness_changed": "Cambio en la configuración de pruebas",
       "acceptance_tests": "Pruebas de aceptación",
       "acceptance_tests_untouched": "Pruebas de aceptación sin cambios",
       "application_started": "La aplicación arranca",
@@ -6411,5 +6447,73 @@
     "remove": "Quitar {{column}}; sus tarjetas vuelven a la columna de su estado",
     "add": "Añadir columna",
     "full": "Una empresa tiene como máximo {{count}} columnas personalizadas."
+  },
+  "startRefusal": {
+    "title": "El sprint no arrancó.",
+    "project_folder": {
+      "why": "La empresa no tiene carpeta de proyecto, así que sus agentes no tienen dónde escribir.",
+      "link": "Indicar la carpeta del proyecto"
+    },
+    "acknowledgement": {
+      "why": "Un Owner tiene que aceptar que el código de los agentes se ejecute sin aislamiento, o que las entregas no se prueben.",
+      "link": "Revisarlo en Entorno aislado"
+    }
+  },
+  "folderSettings": {
+    "loading": "Cargando la carpeta del proyecto",
+    "current": "Carpeta actual",
+    "checkAgain": "Comprobar de nuevo",
+    "none": "Esta compañía no tiene carpeta de proyecto. Sus sprints no arrancan hasta que indiques una.",
+    "refused": "El daemon del espacio de trabajo rechazó esta carpeta: {{reason}}",
+    "unchecked": "No se pudo comprobar la carpeta: {{reason}}",
+    "set": "Indicar la carpeta",
+    "change": "Cambiar la carpeta",
+    "effects": "Los archivos, las ramas y los worktrees quedan en la carpeta anterior. La rama base se borra, y el flujo de Git queda activo solo si la carpeta nueva es un repositorio.",
+    "running": "Hay trabajo en marcha en la carpeta actual. Pausa estos sprints y espera a que terminen sus tareas en curso:",
+    "openWork": "Estos sprints tienen trabajo sin terminar en la carpeta actual. Sus ramas y worktrees quedan ahí:",
+    "leave": "Cambiar la carpeta y dejar ese trabajo atrás",
+    "save": "Guardar carpeta",
+    "checkFirst": "Elige una carpeta y espera su comprobación.",
+    "saved": "Carpeta guardada",
+    "same": "Esa ya era la carpeta"
+  },
+  "acknowledgement": {
+    "loading": "Cargando lo que aceptó un Owner",
+    "host_sandbox": {
+      "title": "Aceptar la ejecución en el host",
+      "accepts": "El código que escriben los agentes se ejecuta directamente en la computadora del daemon, con el acceso de ese usuario a sus archivos y su red. Nada lo aísla."
+    },
+    "tests_off": {
+      "title": "Aceptar entregas sin pruebas",
+      "accepts": "Este despliegue no ejecuta las pruebas de las entregas, así que ninguna entrega de código se puede verificar."
+    },
+    "inForce": "Aceptado hasta el {{date}}",
+    "endsSoon": "Termina pronto: {{date}}",
+    "recordedBy": "Lo aceptó {{name}} el {{date}}.",
+    "reasonGiven": "Motivo: {{reason}}",
+    "renewBefore": "Renuévalo antes de esa fecha. Sin él, la próxima tarea pausa su sprint.",
+    "notNeeded": "La configuración actual no lo necesita.",
+    "missing": "Los sprints no arrancan hasta que un Owner lo acepte.",
+    "willBeNeeded": "Si guardas este modo, los sprints no arrancan hasta que un Owner lo acepte.",
+    "ownerOnly": "Solo un Owner puede aceptarlo, renovarlo o retirarlo.",
+    "reason": "Motivo",
+    "reasonHint": "Queda en el registro de auditoría.",
+    "reasonShort_one": "Escribe al menos {{count}} carácter.",
+    "reasonShort_other": "Escribe al menos {{count}} caracteres.",
+    "duration": "Duración",
+    "days_one": "{{count}} día",
+    "days_other": "{{count}} días",
+    "endsOn": "Termina el {{date}}.",
+    "record": "Aceptar",
+    "renew": "Renovar",
+    "withdraw": "Retirar",
+    "withdrawConfirm": "Los sprints en marcha se pausan en su próxima tarea.",
+    "withdrawYes": "Sí, retirar",
+    "recorded": "Registrado",
+    "withdrawn": "Retirado",
+    "history_one": "{{count}} aceptación anterior",
+    "history_other": "{{count}} aceptaciones anteriores",
+    "withdrawnBy": "Lo retiró {{name}} el {{date}}.",
+    "endedOn": "Terminó el {{date}}."
   }
 }

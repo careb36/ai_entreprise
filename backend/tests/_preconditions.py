@@ -19,6 +19,8 @@ def acknowledgements_out_of_the_way(request, monkeypatch):
     from services.loop import preconditions
 
     monkeypatch.setattr(preconditions, "unmet", lambda session, company_id: [])
+    # Nor do they name a project folder for the company (issue #966).
+    monkeypatch.setattr(preconditions, "folder_missing", lambda session, cid: False)
 
 
 @pytest.fixture(autouse=True)

@@ -108,6 +108,7 @@
         "delivery_gate",
         "doc_build",
         "doc_snippets",
+        "evidence_origin",
         "fitness",
         "manifests",
         "out_of_scope",
@@ -117,6 +118,7 @@
         "signatures",
         "sources",
         "standards",
+        "test_counts",
         "touched",
         "verification",
         "wstg_tests"
@@ -1921,6 +1923,9 @@
         "workspace"
       ],
       "test_workspace_host.py": [
+        "release"
+      ],
+      "test_project_folder.py": [
         "release"
       ],
       "test_workspace_isolation.py": [

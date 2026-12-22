@@ -17,8 +17,19 @@ import audit_signing
 import pytest
 from config import settings
 from fastapi.testclient import TestClient
-from models import AuditLog, BacklogItem, Company, CompanyAcknowledgement, Sprint
-from services.loop import preconditions
+from models import (
+    AuditLog,
+    BacklogItem,
+    Company,
+    CompanyAcknowledgement,
+    CompanyMember,
+    PersonalNotification,
+    ProjectDiscovery,
+    Sprint,
+    User,
+)
+from services.loop import acknowledgement_expiry, live_state, preconditions
+from services.loop.company_service import CompanyService
 from services.platform import acknowledgements, healthcheck
 from sqlmodel import select
 from test_git_workflow import _member, enforcement  # noqa: F401
@@ -40,13 +51,16 @@ def weak(monkeypatch):
     monkeypatch.setattr(settings, "DELIVERY_SANDBOX", "host")
 
 
-def _company(session, sandbox=None):
+def _company(session, sandbox=None, folder="/projects/pre"):
     company = Company(
         company_name=f"Pre {secrets.token_hex(3)}", delivery_sandbox=sandbox
     )
     session.add(company)
     session.commit()
     session.refresh(company)
+    if folder:
+        session.add(ProjectDiscovery(company_id=company.id, project_path=folder))
+        session.commit()
     return company
 
 
@@ -248,6 +262,117 @@ def test_only_an_owner_records_one_with_a_reason_and_an_end(
         select(AuditLog).where(AuditLog.action == acknowledgements.WITHDRAWN)
     ).all()
     assert test_client.delete(f"{url}/999999", headers=owner).status_code == 404
+
+
+def test_a_company_without_a_folder_does_not_start(
+    sqlite_session, test_client, monkeypatch
+):
+    monkeypatch.setattr(settings, "DELIVERY_TESTS_ENABLED", True)
+    monkeypatch.setattr(settings, "DELIVERY_SANDBOX", "container")
+    monkeypatch.setenv("AGENT_WORKSPACE_ROOT", "/workspace")
+    company = _company(sqlite_session, folder=None)
+    engine = sqlite_session.get_bind()
+
+    refused = test_client.post("/v1/start_sprint", json=_start_payload(company.id))
+    assert refused.status_code == 409
+    detail = refused.json()["detail"]
+    assert detail["missing_project_folder"] is True
+    assert detail["missing_acknowledgements"] == []
+    assert detail["message"].startswith("No project folder:")
+
+    # A task queued by another path pauses its sprint, with a kind of its own.
+    sprint, item = _sprint(sqlite_session, company, "active")
+    assert preconditions.hold_task(engine, item.id) is True
+    sqlite_session.expire_all()
+    sprint = sqlite_session.get(Sprint, sprint.id)
+    assert sprint.status == "paused"
+    assert live_state.pause_kind(sprint.status, sprint.pause_reason) == "project_folder"
+    resume = f"/v1/sprints/{sprint.id}/resume"
+    assert test_client.post(resume).status_code == 409
+
+    sqlite_session.add(
+        ProjectDiscovery(company_id=company.id, project_path="/projects/now")
+    )
+    sqlite_session.commit()
+    assert test_client.post(resume).status_code == 200
+
+
+def test_the_refusal_names_the_settings_and_no_api_route(sqlite_session, weak):
+    company = _company(sqlite_session, folder=None)
+    message = preconditions.blocker(sqlite_session, company.id)["message"]
+    assert "Settings > Project folder" in message
+    assert "Settings > Sandbox" in message
+    assert "/v1/" not in message
+
+
+def test_sprint_zero_waits_for_a_folder(sqlite_session):
+    agents = [{"name": "Dev", "role": "Developer"}]
+    service = CompanyService(sqlite_session)
+
+    held = service.init_company(company_name="Nowhere", agents=agents)
+    assert held["sprint_status"] == "planned"
+    assert held["start_refused"]["missing_project_folder"] is True
+
+    started = service.init_company(
+        company_name="Somewhere", agents=agents, project_path="/projects/here"
+    )
+    assert started["sprint_status"] == "active"
+    assert "start_refused" not in started
+
+
+def test_the_owners_are_told_once_before_it_ends(sqlite_session, weak):
+    company = _company(sqlite_session, sandbox="container")
+    people = {}
+    for role in ("Owner", "Manager"):
+        user = User(
+            email=f"{secrets.token_hex(4)}@example.com",
+            full_name=role,
+            password_hash="-",
+        )
+        sqlite_session.add(user)
+        sqlite_session.flush()
+        sqlite_session.add(
+            CompanyMember(company_id=company.id, user_id=user.id, human_role=role)
+        )
+        people[role] = user.id
+    row = _ack(sqlite_session, company, "tests_off", days=30)
+    # Not needed by this configuration: it warns nobody.
+    _ack(sqlite_session, company, "host_sandbox", days=30)
+
+    def notify(before_the_end):
+        acknowledgement_expiry.notify_due(
+            sqlite_session, now=row.expires_at - before_the_end
+        )
+        sqlite_session.commit()
+        return [
+            (n.user_id, n.subject_id)
+            for n in sqlite_session.exec(
+                select(PersonalNotification).where(
+                    PersonalNotification.company_id == company.id
+                )
+            ).all()
+        ]
+
+    assert notify(timedelta(days=8)) == []
+    assert notify(timedelta(days=6)) == [(people["Owner"], row.id)]
+    assert notify(timedelta(days=5)) == [(people["Owner"], row.id)]
+
+    # A renewal that lasts longer is what counts, and it does not end soon.
+    renewed = _ack(sqlite_session, company, "tests_off", days=90)
+    moment = row.expires_at - timedelta(days=1)
+    last = acknowledgements.last_to_end(
+        sqlite_session, company.id, "tests_off", now=moment
+    )
+    assert last.id == renewed.id
+    assert acknowledgements.expires_soon(last, moment) is False
+
+
+def test_a_short_acknowledgement_warns_in_its_last_third(sqlite_session, weak):
+    company = _company(sqlite_session)
+    row = _ack(sqlite_session, company, "tests_off", days=3)
+    assert not acknowledgements.expires_soon(row, row.expires_at - timedelta(days=2))
+    assert acknowledgements.expires_soon(row, row.expires_at - timedelta(hours=20))
+    assert not acknowledgements.expires_soon(row, row.expires_at)
 
 
 def test_health_is_degraded_with_the_reason(monkeypatch):

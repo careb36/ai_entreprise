@@ -19,7 +19,8 @@ status and the output the backend hashed, kept in ``test_run["command_runs"]``
 A failed suite is ``tests_failed``, unless every test failing at the
 integrated commit already failed at the base, in a file the sprint did not
 change, by test id from a JUnit report the daemon read back
-(``suite_baseline``); a suite that passed (or was so excused) with a failed
+(``suite_baseline``); a suite that exited 0 without one passing test is
+``untested`` (``evidence/test_counts``); a suite that passed (or was so excused) with a failed
 type check or lint is ``checks_failed``. Both wait for a person: the
 integration is not published on its own, approved or merged locally.
 """
@@ -29,7 +30,7 @@ from __future__ import annotations
 from typing import Any
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
-from services.evidence import command_runs
+from services.evidence import command_runs, test_counts
 from services.release import integration_baseline, suite_baseline
 
 STATIC = "static"
@@ -76,6 +77,8 @@ def status(test_run: dict[str, Any] | None) -> str:
         return "tests_failed"
     if static_failed(test_run):  # Type check or lint (#781).
         return "checks_failed"
+    if code == 0 and test_counts.none_passed(test_run):
+        return "untested"  # Every test skipped, or none: nothing was tested.
     return "tests_passed" if code == 0 or excused else "untested"
 
 
@@ -100,6 +103,9 @@ def _root(test_run: dict[str, Any]) -> dict[str, Any] | None:
         excused = suite_baseline.excused(test_run)
         outcome = "pass" if code == 0 or excused else VERDICT_REFUTED
         text = f"`{command}` exited {code}"
+        if code == 0:
+            said = test_counts.judge(test_run, None, f"`{command}`")
+            outcome, text = said["outcome"], said["observation"]
         added = suite_baseline.sentence(test_run)
         text = f"{text}; {added}" if added else text
     else:

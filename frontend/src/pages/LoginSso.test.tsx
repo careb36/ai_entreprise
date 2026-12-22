@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Login from './Login'
 import SsoComplete from './SsoComplete'
 import { useAuthStore } from '../store/useAuthStore'
+import { queryClient } from '../lib/queryClient'
 
 const { mockApi, MockApiError } = vi.hoisted(() => {
   class MockApiError extends Error {
@@ -13,7 +15,8 @@ const { mockApi, MockApiError } = vi.hoisted(() => {
   }
   return {
     MockApiError,
-    mockApi: { login: vi.fn(), me: vi.fn(), ssoExchange: vi.fn(), logout: vi.fn().mockResolvedValue(undefined) },
+    mockApi: { login: vi.fn(), me: vi.fn(), ssoExchange: vi.fn(), logout: vi.fn().mockResolvedValue(undefined),
+      capabilities: vi.fn().mockResolvedValue({ registration_mode: 'open', registration_open: true }) },
   }
 })
 
@@ -32,13 +35,15 @@ function CurrentPath() {
 
 function renderAt(entry: string) {
   return render(
-    <MemoryRouter initialEntries={[entry]}>
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/login/sso" element={<SsoComplete />} />
-        <Route path="/" element={<CurrentPath />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/login/sso" element={<SsoComplete />} />
+          <Route path="/" element={<CurrentPath />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -48,6 +53,7 @@ describe('sign in with SSO', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    queryClient.clear()
     useAuthStore.getState().logout()
     Object.defineProperty(window, 'location', { configurable: true, value: { ...originalLocation, assign } })
   })

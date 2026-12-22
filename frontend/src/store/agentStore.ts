@@ -416,7 +416,7 @@ export const useAgentStore = create<AgentStore>((set, get) => {
 
       if (reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) {
         set({
-          connectionError: `Could not reconnect after ${MAX_RECONNECT_ATTEMPTS} attempts.`,
+          connectionError: i18n.t('apiErrors.stream.gaveUp', { count: MAX_RECONNECT_ATTEMPTS }),
         })
         return
       }
@@ -427,7 +427,7 @@ export const useAgentStore = create<AgentStore>((set, get) => {
       )
       reconnectAttempt += 1
       set({
-        connectionError: `Connection lost. Reconnecting in ${Math.round(delay / 1000)}s...`,
+        connectionError: i18n.t('apiErrors.stream.reconnecting', { count: Math.round(delay / 1000) }),
       })
 
       reconnectTimer = setTimeout(() => {

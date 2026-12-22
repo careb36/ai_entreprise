@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from config import settings
+from llm_proxy_client import read_timeout_seconds
 
 from app.main import app
 
@@ -17,6 +18,19 @@ def default_settings(monkeypatch):
     monkeypatch.setattr(settings, "SUPPORT_AGENT_ENABLED", False)
     monkeypatch.setattr(settings, "NEO4J_ENABLED", False)
     monkeypatch.setattr(settings, "FORGE_POLICY_MAX", "publish")
+    monkeypatch.setattr(settings, "REGISTRATION_MODE", "invite")
+
+
+# The same figures as DEFAULT_LIMITS in frontend/src/services/api/timeLimits.ts:
+# a change to one is a change to both.
+DEFAULT_REQUEST_LIMITS = {
+    "plan_sprint": 1780,
+    "draft_specification": 1590,
+    "draft_architecture": 1650,
+    "discover_team": 1038,
+    "create_company": 440,
+    "start_sprint": 120,
+}
 
 
 def _state_setter(name, initial):
@@ -65,7 +79,36 @@ def test_default_capabilities(test_client, default_settings):
         "support_agent": False,
         "public_api_url": None,
         "forge_policy_max": "publish",
+        # An empty instance: its first account may register (issue #952).
+        "registration_mode": "invite",
+        "registration_open": True,
+        "password_min_length": 12,
+        "request_limits": DEFAULT_REQUEST_LIMITS,
     }
+
+
+def test_request_limits_follow_the_settings(test_client, default_settings, monkeypatch):
+    """The browser waits past the server's own worst case, whatever the
+    operator set: a longer model budget or more reading rounds is a longer wait."""
+
+    def limits():
+        return test_client.get("/v1/capabilities").json()["request_limits"]
+
+    monkeypatch.setattr(settings, "LLM_UPSTREAM_TIMEOUT_SECONDS", 900.0)
+    longer = limits()
+    rounds, tries = settings.PLANNING_TOOL_ROUNDS, settings.LLM_PROXY_MAX_RETRIES + 1
+    assert longer["plan_sprint"] > (rounds + 2) * read_timeout_seconds()
+    assert longer["discover_team"] > tries * read_timeout_seconds()
+    assert longer["create_company"] > read_timeout_seconds()
+
+    monkeypatch.setattr(settings, "PLANNING_TOOL_ROUNDS", rounds + 2)
+    assert limits()["plan_sprint"] > longer["plan_sprint"]
+    monkeypatch.setattr(settings, "ARCHITECT_TOOL_ROUNDS", 20)
+    assert limits()["draft_architecture"] > longer["draft_architecture"]
+
+    # No reading round: one call to the model is all a plan makes.
+    monkeypatch.setattr(settings, "PLANNING_TOOL_ROUNDS", 0)
+    assert read_timeout_seconds() < limits()["plan_sprint"] < 2 * read_timeout_seconds()
 
 
 def test_agent_graph_enabled(test_client, default_settings, monkeypatch):

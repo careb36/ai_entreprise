@@ -3,7 +3,7 @@
 
 - ``POST /v1/workspace/git_check``                what the New company form shows: the folder's remote,
   branches and checkout, and, with ``contact_remote``, how far its base is behind (authenticated,
-  then held to ``folder_check.may_check``, ``GIT_CHECK_RATE_LIMIT`` per account, and audited)
+  then held to ``require_folder_access`` and ``folder_check.may_check``, ``GIT_CHECK_RATE_LIMIT`` per account, and audited)
 - ``POST /v1/companies/{id}/git/sync_base``       "Bring the local copy up to date" on the settings (Manager)
 
 and the two halves of ``POST /v1/init_company`` that concern it
@@ -24,8 +24,8 @@ from typing import Any
 
 from auth_policy import (
     current_user_if_required,
-    require_authenticated,
     require_company_role,
+    require_folder_access,
 )
 from config import settings
 from database import get_session
@@ -82,6 +82,19 @@ async def before_creation(
     return await base_sync.request_sync(nats_client, path, base, _requested_policy(req))
 
 
+async def read_stack(project: dict[str, Any]) -> dict[str, Any] | None:
+    """The stack in the daemon's snapshot of *project*, without a model; ``None`` without a snapshot."""
+    snapshot = project.get("snapshot")
+    if not isinstance(snapshot, dict) or not project.get("is_dir"):
+        return None
+
+    def scan() -> dict[str, Any]:
+        with materialized_snapshot(snapshot) as mirror:
+            return detect_stack(Path(mirror), project.get("name"))
+
+    return await asyncio.to_thread(scan)
+
+
 async def stack_after_sync(
     synced: dict[str, Any] | None,
     project: dict[str, Any] | None,
@@ -100,15 +113,9 @@ async def stack_after_sync(
         or not isinstance(project, dict)
     ):
         return requested
-    snapshot = project.get("snapshot")
-    if not isinstance(snapshot, dict) or not project.get("is_dir"):
+    stack = await read_stack(project)
+    if stack is None:
         return requested
-
-    def scan() -> dict[str, Any]:
-        with materialized_snapshot(snapshot) as mirror:
-            return detect_stack(Path(mirror), project.get("name"))
-
-    stack = await asyncio.to_thread(scan)
     if isinstance(requested, dict) and requested.get("team_source"):
         stack["team_source"] = requested["team_source"]
     stack["read_after_sync"] = True
@@ -164,7 +171,9 @@ async def check_folder_git(
     user: User | None = Depends(_account),  # noqa: B008 - FastAPI dependency marker.
 ):
     """The folder's base as the daemon observed it now, limited to what the form shows (``folder_check.py``)."""
-    require_authenticated(user)
+    # Who may see folders on the daemon's computer (issue #952), then the
+    # form's own rule.
+    require_folder_access(session, user)
     if not folder_check.may_check(session, user):
         raise HTTPException(
             status_code=403,

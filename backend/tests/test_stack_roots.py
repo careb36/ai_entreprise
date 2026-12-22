@@ -21,8 +21,8 @@ from factories import company as _company
 from factories import enforcement  # noqa: F401 - the fixture, by name
 from factories import member_headers as _member
 from models.company import Company
-from services.evidence import command_runs, delivery_gate
-from services.loop import delivery_checks
+from services.evidence import command_runs, delivery_gate, test_counts, verification
+from services.loop import delivery_checks, delivery_suites
 from services.release import integration
 from services.workspace import (
     dependency_install,
@@ -405,3 +405,27 @@ def test_the_harness_sets_la_fabrique_s_folders_and_every_delivery_checks():
         "start": "",
         "e2e": "",
     }
+
+
+def test_the_folders_suites_read_together_add_their_counts():
+    evidence = {"workspace_writes": [{"path": "api/a.py", "status": "written"}]}
+    outputs = {"api": "3 skipped in 0.1s\n", "web": "2 skipped in 0.1s\n"}
+    suites = [
+        (
+            {
+                "kind": "suite",
+                "folder": folder,
+                "command": "pytest -q",
+                "exit_code": 0,
+                "counts": test_counts.read(output),
+            },
+            output,
+        )
+        for folder, output in outputs.items()
+    ]
+    delivery_suites.summarise(evidence, suites)
+    assert evidence["test_run"]["exit_code"] == 0
+    assert evidence["test_run"]["counts"]["skipped"] == 5
+    assert evidence["ci"]["conclusion"] == "neutral"
+    check = verification.check_tests_run(evidence)
+    assert (check["outcome"], check["cause"]) == ("unverifiable", "no_test_passed")

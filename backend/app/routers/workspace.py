@@ -7,7 +7,12 @@ Windows), so the paths are that computer's own: the backend's container does
 not need to see the user's disk.
 """
 
-from auth_policy import current_user_if_required, require_authenticated
+from auth_policy import (
+    current_user_if_required,
+    require_authenticated,
+    require_folder_access,
+)
+from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from models import User
 from services.workspace import daemon_liveness
@@ -22,6 +27,7 @@ from services.workspace.workspace_daemon import (
     inspect_project,
     without_snapshot,
 )
+from sqlmodel import Session
 
 router = APIRouter(prefix="/v1/workspace", tags=["Workspace"])
 
@@ -87,6 +93,11 @@ async def workspace_status(
         "sandbox_cache": status.get("sandbox_cache"),
         # Its environment volume (#315): allowed, and the projects quarantined.
         "sandbox_environment": status.get("sandbox_environment"),
+        # What the daemon's operator allows (PROTOCOL.md §5.19): the folders it
+        # works in, host mode, the variables it passes; null from an older one.
+        "project_roots": status.get("project_roots"),
+        "host_mode": status.get("host_mode"),
+        "sandbox_variables": status.get("sandbox_variables"),
         "jetstream": bool(getattr(request.app.state, "jetstream", False)),
         "protocol": protocol,
         "heartbeat": heartbeat,
@@ -99,10 +110,11 @@ async def workspace_status(
 async def browse_folders(
     request: Request,
     path: str | None = Query(default=None),
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Sub-folders of *path* (default: the home folder) on the daemon's machine."""
-    require_authenticated(user)
+    require_folder_access(session, user)
     try:
         return await daemon_request(
             _nats(request),
@@ -118,10 +130,11 @@ async def browse_folders(
 async def inspect_folder(
     request: Request,
     path: str = Query(..., min_length=1),
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Canonical path, existence and git remote/branch of a project folder."""
-    require_authenticated(user)
+    require_folder_access(session, user)
     try:
         project = await inspect_project(_nats(request), path)
     except (DaemonUnavailable, DaemonError) as exc:

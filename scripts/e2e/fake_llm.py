@@ -489,6 +489,7 @@ class Handler(BaseHTTPRequestHandler):
                     log.write(json.dumps({
                         "model": body.get("model"),
                         "base_url": conn.get("base_url"),
+                        "destination": conn.get("destination"),
                         "key_ok": conn.get("api_key") == PROVIDER_KEY,
                         "run": run.group(1) if run else None,
                     }) + "\n")

@@ -397,6 +397,53 @@ def test_an_unset_neo4j_password_is_refused_by_the_image_not_by_compose():
     assert ":?" in COMPOSE["services"]["postgres"]["environment"]["POSTGRES_PASSWORD"]
 
 
+# --- what runs comes back and says how it is (issue #962) -----------------------
+
+LONG_LIVED = {
+    "restart": "unless-stopped",
+    "logging": {"options": {"max-size": "10m", "max-file": "3"}},
+    "healthcheck": {"test": ["CMD", "wget", "-q", "http://127.0.0.1/health"]},
+}
+
+
+@pytest.mark.parametrize(
+    ("change", "finding"),
+    [
+        ({}, None),
+        ({"restart": "always"}, None),
+        ({"restart": None}, "no restart policy"),
+        ({"restart": "no"}, "no restart policy"),
+        ({"healthcheck": None}, "no healthcheck"),
+        ({"healthcheck": {"disable": True}}, "no healthcheck"),
+        ({"healthcheck": {"test": ["NONE"]}}, "no healthcheck"),
+        ({"healthcheck": {"test": ["CMD", "nats-server", "-v"]}}, "prints a version"),
+        ({"logging": None}, "max-size"),
+        ({"logging": {"options": {"max-size": "10m"}}}, "max-size"),
+    ],
+)
+def test_a_compose_service_that_would_stay_down_unseen_is_named(change, finding):
+    findings = check.service_findings("x", {**LONG_LIVED, **change})
+    assert len(findings) == (1 if finding else 0), findings
+    assert finding is None or finding in findings[0]
+
+
+def test_a_one_shot_service_needs_only_the_log_limits():
+    spec = {"logging": LONG_LIVED["logging"]}
+    assert check.service_findings("x", spec, one_shot=True) == []
+    assert len(check.service_findings("x", {}, one_shot=True)) == 1
+
+
+def test_a_long_lived_workload_needs_its_three_probes():
+    doc = _deployment()
+    container = doc["spec"]["template"]["spec"]["containers"][0]
+    assert len(check.probe_findings("x.yaml", doc)) == 3
+    container.update({p: {"httpGet": {}} for p in check.PROBES})
+    assert check.probe_findings("x.yaml", doc) == []
+    del container["readinessProbe"]
+    assert "no readinessProbe" in check.probe_findings("x.yaml", doc)[0]
+    assert check.probe_findings("x.yaml", {**doc, "kind": "Job"}) == []
+
+
 # --- silent excepts (scripts/check_silent_excepts.py) --------------------------
 
 _silent_spec = importlib.util.spec_from_file_location(

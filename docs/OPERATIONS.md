@@ -19,10 +19,19 @@ is in [`CONFIGURATION.md`](CONFIGURATION.md).
    `./scripts/start-daemon.sh` (`.ps1` on Windows). On a server instead
    (`docker compose --profile docker-daemon up`), also set
    `DELIVERY_SANDBOX=container` and `FABRIQUE_SANDBOX_REQUIRED=container`.
+   Projects outside your home folder need `FABRIQUE_PROJECT_ROOTS`.
    Keep `NATS_BIND=127.0.0.1` unless the daemon is on another machine
    ([Securing the bus](#securing-the-bus)).
 4. Check `GET /health` and the model keys (below). Register the first user
-   and create a company.
+   and create a company, before other people can reach the instance: the
+   first account needs no invitation, every later one does
+   ([Who may join](#who-may-join)).
+
+Every service restarts after a crash or a reboot, except one you stopped
+(`docker compose stop`), and keeps at most 30 MB of container logs.
+`docker compose ps` shows each one's health. `up` stops with
+`dependency failed to start` when the backend cannot: read
+`docker compose logs backend`.
 
 Also:
 
@@ -34,6 +43,23 @@ Also:
   needs no rebuild of the image). By hand, run
   it yourself or set `DB_AUTO_UPGRADE=true`.
 - Set `API_DOCS_ENABLED=false` on a stack that faces users.
+
+### Who may join
+
+`REGISTRATION_MODE` decides ([`CONFIGURATION.md`](CONFIGURATION.md)); the
+default is `invite`.
+
+- **Invite a person.** A Manager or an Owner invites the address in Members
+  and sends the link it shows, once, to that person (La Fabrique sends no
+  invitation mail). The link leads to signing in or registering with that
+  address, and then to joining the company.
+- **`closed`** suits an instance whose people all come from single sign-on:
+  register the first account under `invite`, set up the connection, then
+  close it.
+- **`open`** suits a workshop on a machine that holds nothing else.
+- **Who creates companies.** With `invite` and `closed`, an Owner of a
+  company on the instance or its first account; an invited Viewer or Manager
+  works in the company that invited them.
 
 ### Check the model keys
 
@@ -94,7 +120,8 @@ admit only the proxy.
 
 ### Behind a reverse proxy
 
-Rate limits key on the client address, which behind a proxy is the proxy.
+The sign-in limits, and the request budget of whoever is not signed in, key on
+the client address, which behind a proxy is the proxy.
 
 1. Find the proxy's address or subnet:
    `docker network inspect <project>_default`. Never list `0.0.0.0/0`.
@@ -148,13 +175,42 @@ identities at one provider. Nothing changed.
    Once, when upgrading past issue #950: the owner actions on La Fabrique's
    own repository are unavailable until `OPERATOR_EMAILS` in `.env` names the
    account, already registered, of whoever runs the deployment.
-4. `docker compose up -d`. With several replicas, start one first: Alembic
-   takes no lock.
+   Once, when upgrading past issue #955, set in `.env` before starting:
+   - `GITHUB_TOKEN_REPOSITORIES`, if companies import pull requests of private
+     repositories: `<company id>:<owner>/<repo>` for each one
+     (`SELECT company_id, owner, repo FROM github_repo_bindings`).
+   - `PROVIDER_PRIVATE_HOSTS`, if a company uses a model server on this
+     computer or network: its `host:port`
+     (`SELECT company_id, name, base_url FROM provider_connections`).
+   Build backend and llm-proxy together: the proxy refuses a connection from
+   an older backend.
+4. `docker compose up -d`. With several replicas, start them together: one
+   migrates while the others wait, up to 10 minutes, then start on the new
+   schema. One that waited longer logs `another process has been migrating
+   this database`, changes nothing and is restarted.
 5. Check `GET /health/deep`, a running sprint, and the startup log for
    `is set but no longer does anything` (remove those settings).
+6. Once, when upgrading from a version without `REGISTRATION_MODE` (issue
+   #952): accounts, memberships and sessions are unchanged, but new accounts
+   now need an invitation. Set `REGISTRATION_MODE=open` in `.env` to keep
+   taking registrations from anyone. A pending invitation is accepted with
+   its link; if the link was not kept, invite the address again.
 
 Roll back: stop everything, `scripts/backup.sh restore <file> --yes`, check
 out the previous release, build and start.
+
+### What the daemon may do, set once
+
+When the workspace daemon is from before issue #953, set on its computer what
+it needs before starting it (its startup log and the New company and Sandbox
+pages say what applies):
+
+- projects outside your home folder, in a hidden folder or in La Fabrique's
+  own checkout: `FABRIQUE_PROJECT_ROOTS` with every folder;
+- a company or `DELIVERY_SANDBOX` in `host` mode:
+  `FABRIQUE_SANDBOX_REQUIRED=host`, or move them to `container`;
+- companies that list sandbox variables, or a console producer's key:
+  `FABRIQUE_SANDBOX_ENV_ALLOW` with those names.
 
 ### Ports, the proxy's token and passwords (issue #951)
 
@@ -167,7 +223,31 @@ Defaults that changed; check each before `docker compose up -d`:
 | have `LLM_PROXY_INTERNAL_TOKEN` set | The proxy asks for it on every route but `/health` | Rebuild and restart backend and `llm-proxy` together; add the `X-Internal-Token` header to your own scripts |
 | have it empty | Nothing changes; the proxy warns at start | Set it (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and restart both |
 | have `POSTGRES_PASSWORD` empty | Compose stops: `set POSTGRES_PASSWORD in .env` | Set the password the volume was created with |
-| never set `NEO4J_AUTH` | It comes from `NEO4J_PASSWORD`; with neither, only the Neo4j container stops | Set `NEO4J_PASSWORD`. The volume keeps the password it was created with: change it there first with `cypher-shell` (`ALTER CURRENT USER SET PASSWORD FROM '<old>' TO '<new>'`) |
+| never set `NEO4J_AUTH` | It comes from `NEO4J_PASSWORD`; with neither, only the Neo4j container fails, and keeps restarting | Set `NEO4J_PASSWORD`. The volume keeps the password it was created with: change it there first with `cypher-shell` (`ALTER CURRENT USER SET PASSWORD FROM '<old>' TO '<new>'`) |
+
+### On Kubernetes
+
+`deployment/k8s/backend.yaml` replaces one replica at a time. The first new
+one migrates while the old ones keep serving (`schema: ahead` in
+`/health/ready`). A release whose migration removes something the old code
+reads needs the old replicas stopped first: `kubectl scale
+deployment/fabrique-backend --replicas=0`, then apply.
+
+The startup probe allows 15 minutes for the migration and the start. Before a
+longer migration, raise its `failureThreshold` and
+`progressDeadlineSeconds`; otherwise the pod is killed, Postgres rolls the
+migration back, and it starts over.
+
+### Stopping a backend
+
+On SIGTERM the backend finishes open requests for up to 10 s (a live stream is
+cut, and the page reconnects), stops its workers, releases their locks and
+closes the bus. A task it was running is not lost: it returns to `todo` and
+another replica, or this one when it starts again, takes it within a review
+cycle. The model call in progress is thrown away and paid for, and while it
+lasts the process stays until the grace period ends (30 s in compose, 45 s in
+Kubernetes) and is then killed; by that time everything else is closed. A
+migration in progress is rolled back.
 
 ## Releasing
 
@@ -425,9 +505,15 @@ side by side with other reads.
 | Endpoint | Meaning |
 |---|---|
 | `GET /health` | Liveness. `nats.state`: `connecting`, `connected`, `disconnected` (lost, reconnecting until the broker answers) or `closed` (the server ended it for good: restart the backend), with `jetstream`, `authenticated`, `tls`. |
+| `GET /health/live` | The process answers. Nothing else is asked. For a liveness probe. |
+| `GET /health/ready` | 200: this backend can serve. 503 with a `reason`: `postgres_unreachable`, `postgres_timeout` or `schema_behind` (the migrations have not run). `nats` is information: without the bus agents pause and the board still works. `schema: ahead` means a newer replica migrated. For a load balancer or a readiness probe; the cause is in the log. |
 | `GET /health/deep` | `down`: Postgres or LLM proxy unreachable. `degraded`: NATS, or Neo4j while enabled. Each component has a `reason`; `nats` at the top repeats `nats.state`. |
 | `capabilities` in `/health/deep` | Each `on`, `off` or `degraded` with a reason. Off by configuration is not a fault. |
 | `GET /metrics` | Prometheus text, per replica: scrape all and add up. |
+
+**The janitor is `unhealthy`.** Its last cycle failed, or the next is
+overdue: `docker compose logs janitor`. It tries a failed cycle again every
+five minutes.
 
 With DeepSeek alone expect `llm.embeddings: on`, `memory: on` and
 `llm.failover: on, same_provider`. If embeddings are `degraded`, memory still

@@ -4,7 +4,7 @@ Providers router — where a company's agents' models come from (issue #356).
 Endpoints:
 - ``GET    /v1/companies/{id}/providers``              — the company's connections (Viewer; never the key).
 - ``POST   /v1/companies/{id}/providers``              — connect a provider (Manager).
-- ``PATCH  /v1/companies/{id}/providers/{pid}``        — change one; an omitted key keeps the stored one, an empty one clears it (Manager).
+- ``PATCH  /v1/companies/{id}/providers/{pid}``        — change one; an omitted key keeps the stored one while the host stays the same, an empty one clears it (Manager).
 - ``DELETE /v1/companies/{id}/providers/{pid}``        — remove one (Manager).
 - ``POST   /v1/companies/{id}/providers/{pid}/validate`` — list the provider's models with the key, and record the outcome (Manager).
 
@@ -113,6 +113,7 @@ async def create_provider(
     try:
         provider = connections.normalize_provider(req.provider)
         base_url = connections.normalize_base_url(provider, req.base_url)
+        connections.check_address(base_url)
         name = _clean_name(req.name, provider)
         if _name_taken(session, company_id, name, None):
             raise HTTPException(
@@ -143,7 +144,11 @@ async def patch_provider(
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
+    """Change a connection. A new scheme, host or port clears the stored key and
+    headers unless this request sends them again; ``secrets_cleared`` names
+    what the connection no longer has."""
     row = _load(session, company_id, provider_id, user, "Manager")
+    cleared: list[str] = []
     try:
         if req.name is not None:
             name = _clean_name(req.name, "")
@@ -153,7 +158,7 @@ async def patch_provider(
                 )
             row.name = name
         if req.base_url is not None:
-            row.base_url = connections.normalize_base_url(row.provider, req.base_url)
+            cleared = connections.set_base_url(row, req.base_url)
         connections.set_secrets(row, req.api_key, req.headers)
     except connections.ProviderConfigError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -166,7 +171,10 @@ async def patch_provider(
     session.add(row)
     session.commit()
     session.refresh(row)
-    return connections.serialize(row)
+    return {
+        **connections.serialize(row),
+        "secrets_cleared": [name for name in cleared if not getattr(row, name)],
+    }
 
 
 @router.delete("/companies/{company_id}/providers/{provider_id}", status_code=204)

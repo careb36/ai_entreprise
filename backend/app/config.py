@@ -5,7 +5,7 @@ Every value can be overridden by an environment variable of the field's name
 (case-sensitive, the inner ``Config`` class) or a local ``.env`` file.
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings
@@ -320,6 +320,8 @@ class Settings(BaseSettings):
     # Shared with the LLM proxy: it accepts a company's own provider
     # connection (issue #356) only with this token. Empty disables them.
     LLM_PROXY_INTERNAL_TOKEN: str = ""
+    # Private hosts (host or host:port) a connection may name: Ollama... (#955)
+    PROVIDER_PRIVATE_HOSTS: str = ""
     MODELS_CATALOG_URL: str = "https://models.dev/api.json"
     MODELS_CATALOG_REFRESH_HOURS: float = 24.0
     RESEARCH_TOOLS_ENABLED: bool = True
@@ -395,11 +397,11 @@ class Settings(BaseSettings):
     JWT_ISSUER: str = "la-fabrique"
     JWT_AUDIENCE: str = "la-fabrique-api"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    # Password sign-in and registration (issue #541, WSTG-v42-ATHN-03): per
-    # client address, and per account with a backoff that doubles after
-    # LOGIN_FAILURES_BEFORE_BACKOFF failures in LOGIN_FAILURE_WINDOW_SECONDS,
-    # up to LOGIN_BACKOFF_MAX_SECONDS.
+    # Sign-in and registration (WSTG-v42-ATHN-03): per client address, and per
+    # account with a backoff that doubles up to LOGIN_BACKOFF_MAX_SECONDS.
     LOGIN_RATE_LIMIT: str = "10/minute"
+    # Who may register: services/platform/registration.py (issue #952).
+    REGISTRATION_MODE: Literal["open", "invite", "closed"] = "invite"
     REGISTER_RATE_LIMIT: str = "5/minute"
     LOGIN_FAILURES_BEFORE_BACKOFF: int = 5
     LOGIN_FAILURE_WINDOW_SECONDS: int = 900
@@ -464,32 +466,29 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------------------------
     AUDIT_SIGNING_KEY: str | None = None
 
-    # ---------------------------------------------------------------------------
-    # GitHub integration — optional token for API rate-limit headroom
-    # ---------------------------------------------------------------------------
+    # GitHub integration — an optional token, sent only for the repositories
+    # listed as "<company id>:<owner>/<repo>" (or <owner>/*), by commas (#955).
     GITHUB_TOKEN: str | None = None
+    GITHUB_TOKEN_REPOSITORIES: str = ""
     # Address GitHub uses to reach this backend (webhook Payload URL), e.g. a
     # tunnel or the public host. Reported by /v1/capabilities for the frontend.
     PUBLIC_API_URL: str | None = None
 
-    # ---------------------------------------------------------------------------
     # Accounts by comma-separated email. Support admins triage every ticket and read
     # the support logs; operators run the owner actions on the deployment's repository.
-    # ---------------------------------------------------------------------------
     SUPPORT_ADMIN_EMAILS: str = ""
     OPERATOR_EMAILS: str = ""  # empty: nobody (SECURITY.md §3.2)
+    SUPPORT_CHAT_RATE_LIMIT: str = "10/minute,200/day"  # per caller
+    SUPPORT_REPORT_RATE_LIMIT: str = "10/minute,200/day"  # per caller
 
-    # ---------------------------------------------------------------------------
     # LLM API Keys
-    # ---------------------------------------------------------------------------
     GEMINI_API_KEY: str | None = None
     DEEPSEEK_API_KEY: str | None = None
     QWEN_API_KEY: str | None = None
 
-    # ---------------------------------------------------------------------------
-    # Security — rate limiting and CORS
-    # ---------------------------------------------------------------------------
-    RATE_LIMIT_DEFAULT: str = "100/minute"
+    # Security — rate limiting (app/rate_limit.py, issue #954) and CORS.
+    # One budget per caller over the whole API; empty: none.
+    RATE_LIMIT_DEFAULT: str = "1200/minute"
     RATE_LIMIT_STORAGE_URI: str = "memory://"
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
     SECURITY_HEADERS_ENABLED: bool = True
@@ -539,8 +538,8 @@ class Settings(BaseSettings):
     # Operational values once read with os.getenv where used (issue #766,
     # phase A): same names and defaults, in one place; modules keep floors.
     # ---------------------------------------------------------------------------
-    # The task worker re-dispatches a To do item no sooner than this.
-    DISPATCH_REQUEUE_COOLDOWN_SECONDS: int = 90
+    REVIEW_CYCLE_SECONDS: float = 30.0  # Between two review cycles; the e2e uses 1.
+    DISPATCH_REQUEUE_COOLDOWN_SECONDS: int = 90  # A To do item goes out no sooner.
     # Recoveries of an orphaned task with no progress between, then blocked (#901).
     TASK_RECOVERY_LIMIT: int = 3
     # QA's "needs rework" sends the task back to the Developer on its own.

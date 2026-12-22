@@ -161,8 +161,9 @@ the LangGraph graph is only an optional kickoff conversation.
    `delete_folder` entry, removed only while it is an empty real folder
    ([design](design/move-and-delete-files.md)). The worker sends them to the
    VS Code daemon with a NATS **request** on `workspace.generate`, targeting the
-   company's project (`ProjectDiscovery.project_path`, recorded at company creation;
-   `AGENT_WORKSPACE_ROOT` is the fallback). The daemon replies per file with the
+   company's project (`ProjectDiscovery.project_path`, recorded at company
+   creation or in Settings > Project folder; a company without one starts no
+   sprint, `services/loop/preconditions.py`). The daemon replies per file with the
    sha256 of the bytes it read back from disk. If no daemon answers, the files are
    queued on `workspace.deliver` (JetStream), the run is recorded as waiting for
    that job and the review loop holds the task; when a daemon connects it writes
@@ -245,6 +246,9 @@ the LangGraph graph is only an optional kickoff conversation.
    `external_ref: task-<id>`) and verified deterministically (`files_written`,
    `tests_run`, …). Claims (declared files, the agent's summary) and observations
    (daemon reports) are kept apart; the board and Glassroom show the verdict.
+   `verified` needs at least one check that rests on such an observation
+   (`services/evidence/verdict_basis.py`): an answer with no file and no command
+   run is `unverifiable`, and QA reviews it as before.
    A delivery that writes a changelog fragment (`changelog.d/<issue>-<slug>.md`)
    is also held to its diff (`changelog_matches_diff`,
    `services/evidence/changelog_diff.py`): the loop records the daemon's diff of
@@ -299,7 +303,7 @@ the LangGraph graph is only an optional kickoff conversation.
    until a person acts (nothing the worker retries, re-reviews or an operator
    froze). Blocked tasks stay on the board, appear in the retrospective and
    count in the procedures' `blocked_rate`; approvals close the sprint on the
-   spot, and each review cycle (every 30 seconds) closes every active sprint
+   spot, and each review cycle (every `REVIEW_CYCLE_SECONDS`, 30) closes every active sprint
    that has settled, whether its last open task got blocked or a person moved
    it to Done or Discarded on the board. A sprint that settles with no task
    done and at least one blocked completes too, so its retrospective and

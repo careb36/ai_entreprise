@@ -18,7 +18,7 @@ from nats_auth import exposed_bind_warning
 from nats_client import NATSClient
 from services.integrations.anchoring import cadence_loop as anchor_cadence_loop
 from services.integrations.outbox_service import process_outbox
-from services.loop import routines, run_window_gate
+from services.loop import acknowledgement_expiry, routines, run_window_gate
 from services.loop.task_worker import process_backlog_tasks
 from services.producers.agent_worker import process_agent_tasks
 from services.release import integration_jobs, workflow_runs
@@ -172,6 +172,8 @@ async def _start_workers(app, client: NATSClient) -> None:
         "audit_anchor_cadence": lambda: anchor_cadence_loop(_engine()),
         # Work held for the company's run window, released at its boundary (issue #736).
         "run_window_release": lambda: run_window_gate.worker(_engine()),
+        # The Owners told before an acknowledgement ends (issue #966).
+        "acknowledgement_expiry": lambda: acknowledgement_expiry.worker(_engine()),
         # A company's routines, opened on their schedule (issue #774).
         "routine_scheduler": lambda: routines.worker(_engine()),
     }
@@ -430,8 +432,11 @@ async def startup(app):
     insecure = warn_if_insecure()
     if insecure:
         logger.warning(insecure)
+    from services.producers import github_token
     from services.tools.mcp_policy import startup_warnings
 
+    for warning in github_token.startup_warnings():
+        logger.warning(warning)
     for warning in startup_warnings():
         logger.warning(warning)
     log_capabilities(app)
