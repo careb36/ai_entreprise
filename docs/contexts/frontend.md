@@ -111,9 +111,11 @@ in `backend/tests/test_check_frontend_architecture.py`).
 - **Shell:** `App.tsx` (the router's provider), `app/AppLayout.tsx` (the page
   around every route), `app/AppRoutes.tsx` (routes and legacy redirects),
   `components/shell/`: the app shell (issue #793, phase 3). `navItems.ts`
-  holds every destination as data, in five groups (Work, Plan, Insight,
-  Company, Settings) plus the personal pages, filtered by role and the
-  backend's capabilities, and `activeItem` picks the one destination that
+  holds every destination as data: the daily ones (Home, Review, Sprints,
+  Evidence) and Settings as flat groups, always open and without a heading;
+  Knowledge, Agents and process, Insight and Administration as foldable
+  groups, the last two folded at first; plus the personal pages. They are
+  filtered by role and the backend's capabilities, and `activeItem` picks the one destination that
   carries `aria-current="page"` (longest path prefix). `Sidebar.tsx` (240px,
   56px collapsed to icons, a drawer below 768px; collapsed state and folded
   groups kept in `localStorage` under `fabrique-sidebar`, read and written in
@@ -124,7 +126,18 @@ in `backend/tests/test_check_frontend_architecture.py`).
   combobox over a listbox), and `useMenuButton.ts` (the menu button pattern).
   A new page gets a line in `navItems.ts`, which puts it in the sidebar and
   the palette at once. Nothing floats over the page: the support assistant
-  is a top-bar button whose panel drops under it.
+  is a top-bar button whose panel drops under it. A page inside another
+  passes `breadcrumbs` to `PageHeader`; `components/Breadcrumbs.tsx` draws
+  the trail in the top bar in place of the section's name, so where you are
+  is said once (on a phone, only the way back). A link into a section of
+  another page (`/sprints#plan-sprint`) scrolls to it and focuses its heading
+  (`RouteAnnouncer.tsx`).
+- **Home (`/`):** `pages/Home.tsx`: what needs the person (the Review
+  inbox: blocked tasks by name, then the rest counted), the open sprints and
+  the last finished ones. It only reads what the backend serves; an inbox
+  that did not load is an error, never "nothing waits". A company with no
+  sprint sees the steps to its first one (`pages/home/FirstSteps.tsx`), where
+  only a step the backend observed is ticked.
 - **Settings:** `pages/Settings.tsx` and `pages/settings/` (issue #793,
   phase 4), after Vercel's and GitHub's settings. `/settings/:section` is a
   sub-navigation beside one page per setting; each page has a `PageHeader`
@@ -134,9 +147,9 @@ in `backend/tests/test_check_frontend_architecture.py`).
   Delivery, Integrations, Personal: what each member sets for themselves,
   whatever their role and with or without a company, today Appearance; and
   the Danger zone last and alone, where deleting the company needs its name
-  typed back); the sub-navigation, the sidebar's
-  Settings group (one entry per group, current on any of its pages) and the
-  command palette (every page) read it. Below 1024px the sub-navigation is a
+  typed back); the sub-navigation and the command
+  palette (every page) read it; the sidebar has one Settings entry, current
+  on all of them. Below 1024px the sub-navigation is a
   menu above the page. `LEGACY_SETTINGS_ROUTES` maps each former
   `/company/...` settings route to its page; `AppRoutes.tsx` redirects them
   with their query and fragment. A new setting is a page in

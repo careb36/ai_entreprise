@@ -9,7 +9,6 @@ import { api } from '../../services/api'
 import { useAuthStore } from '../../store/useAuthStore'
 import { useAppStore } from '../../store/useAppStore'
 import type { CompanyMembership } from '../../services/api'
-import { STORAGE_KEY_SIDEBAR } from '../../lib/constants'
 import { LEGACY_SETTINGS_ROUTES } from '../../components/shell/settingsSections'
 import { authenticate, installAppTestHooks, render } from '../../test/appFixtures'
 
@@ -71,19 +70,12 @@ describe('the Settings area', () => {
     expect(within(settingsNav()).queryAllByRole('link').filter(link => link.getAttribute('aria-current') === 'page')).toHaveLength(0)
   })
 
-  it('puts one entry per settings group in the sidebar, current on every page of the group', async () => {
+  it('has one entry in the sidebar, current on every settings page', async () => {
     authenticate()
-    localStorage.setItem(STORAGE_KEY_SIDEBAR, JSON.stringify({ collapsed: false, closedGroups: [] }))
     open('/settings/run-window')
     const group = await within(mainNav()).findByRole('group', { name: 'Settings' })
-    expect(within(group).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Company', '/settings/general'],
-      ['Agents and models', '/settings/providers'],
-      ['Delivery', '/settings/git'],
-      ['Integrations', '/settings/notifications'],
-      ['Personal', '/settings/appearance'],
-    ])
-    expect(within(group).getByRole('link', { name: 'Delivery' })).toHaveAttribute('aria-current', 'page')
+    expect(within(group).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([['Settings', '/settings']])
+    expect(within(group).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('finds every settings page in the command palette', async () => {
@@ -99,7 +91,7 @@ describe('the Settings area', () => {
 describe('the danger zone', () => {
   // The account as the backend answers `/me` once the company is gone. The
   // real `loadMe` runs: stubbing it out would leave the deleted company as a
-  // membership, which the route guard re-selects and sends home (`/evidence`).
+  // membership, which the route guard re-selects and sends home (`/`).
   function deleteCompanyLeaving(remaining: CompanyMembership[]) {
     vi.spyOn(api, 'companyDeletion').mockResolvedValue({ rows: { sprints: 2 }, blockers: [] })
     const remove = vi.spyOn(api, 'deleteCompany').mockResolvedValue({ company_id: 1, company_name: 'Example company', rows: {} })

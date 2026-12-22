@@ -28,14 +28,13 @@ const openEveryGroup = () => localStorage.setItem(STORAGE_KEY_SIDEBAR, JSON.stri
 
 describe('app shell', () => {
   it.each([
-    ['en', 'Main navigation', ['Work', 'Plan', 'Insight', 'Company', 'Settings'], ['Review', 'Sprints', 'Evidence', 'Notifications']],
-    ['es', 'Navegación principal', ['Trabajo', 'Planificación', 'Análisis', 'Compañía', 'Configuración'], ['Revisión', 'Sprints', 'Evidencia', 'Notificaciones']],
+    ['en', 'Main navigation', ['Work', 'Knowledge', 'Agents and process', 'Insight', 'Administration', 'Settings'], ['Home', 'Review', 'Sprints', 'Evidence']],
+    ['es', 'Navegación principal', ['Trabajo', 'Conocimiento', 'Agentes y procesos', 'Análisis', 'Administración', 'Configuración'], ['Inicio', 'Revisión', 'Sprints', 'Evidencia']],
   ])('groups the destinations in %s, the daily work first', async (lang, navName, groups, work) => {
     i18n.addResourceBundle('es', 'translation', es)
     await i18n.changeLanguage(lang)
     authenticate()
     render(<App />)
-    await waitFor(() => expect(window.location.pathname).toBe('/evidence'))
     const nav = mainNav(navName)
     expect(within(nav).getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(groups)
     expect(groupLinks(groups[0], navName)).toEqual(work)
@@ -102,14 +101,27 @@ describe('app shell', () => {
     expect(topbar()).toHaveTextContent('Quotas')
   })
 
-  it('shows on Review how many things wait for a person, and the unread notifications', async () => {
+  it('says where a page is once: its own trail in the top bar, in place of the section name', async () => {
+    authenticate()
+    vi.spyOn(api, 'getAgentRun').mockRejectedValue(new ApiError(404, 'not available'))
+    window.history.replaceState(null, '', '/company/findings/3')
+    render(<App />)
+    const trail = await within(topbar()).findByRole('navigation', { name: 'Breadcrumb' })
+    expect(screen.getAllByRole('navigation', { name: 'Breadcrumb' })).toEqual([trail])
+    expect(within(trail).getByRole('link', { name: 'Findings' })).toHaveAttribute('href', '/company/findings')
+    fireEvent.click(within(trail).getByRole('link', { name: 'Findings' }))
+    await waitFor(() => expect(within(topbar()).queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument())
+  })
+
+  it('shows on Review how many things wait for a person, and on the bell the unread notifications', async () => {
     vi.mocked(api.getInbox).mockResolvedValue({ blocked_tasks: [], proposals: [], pending_runs: 2, total: 3 })
     vi.spyOn(api, 'getNotificationCount').mockResolvedValue({ unread: 4 })
     authenticate()
     useAppStore.setState({ companyId: 42, companyName: 'Example' })
     render(<App />)
     await waitFor(() => expect(within(mainNav()).getByRole('link', { name: /Review.*3 waiting for you/ })).toBeInTheDocument())
-    await waitFor(() => expect(within(mainNav()).getByRole('link', { name: /Notifications.*4 unread/ })).toBeInTheDocument())
+    await waitFor(() => expect(within(topbar()).getByRole('link', { name: /4 unread/ })).toHaveAttribute('href', '/notifications'))
+    expect(within(mainNav()).queryByRole('link', { name: /Notifications/ })).not.toBeInTheDocument()
     expect(api.getInbox).toHaveBeenCalledWith(42)
   })
 
@@ -225,15 +237,21 @@ describe('app shell', () => {
     it('folds a group, remembers it, and never folds the group of the current page', () => {
       authenticate()
       render(<App />)
-      const plan = within(mainNav()).getByRole('button', { name: 'Plan' })
+      const plan = within(mainNav()).getByRole('button', { name: 'Knowledge' })
       expect(plan).toHaveAttribute('aria-expanded', 'true')
       fireEvent.click(plan)
       expect(plan).toHaveAttribute('aria-expanded', 'false')
       expect(within(mainNav()).queryByRole('link', { name: 'Wiki' })).not.toBeInTheDocument()
       expect(JSON.parse(localStorage.getItem(STORAGE_KEY_SIDEBAR)!).closedGroups).toContain('plan')
-      expect(within(mainNav()).getByRole('button', { name: 'Work' })).toBeDisabled()
-      // Company and Settings start folded; opening a page inside one opens it.
-      expect(within(mainNav()).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false')
+      // The daily destinations and Settings cannot be folded away.
+      expect(within(mainNav()).queryByRole('button', { name: 'Work' })).not.toBeInTheDocument()
+      expect(within(mainNav()).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+      // Insight and Administration start folded; opening a page inside one opens it.
+      expect(within(mainNav()).getByRole('button', { name: 'Insight' })).toHaveAttribute('aria-expanded', 'false')
+      expect(within(mainNav()).getByRole('button', { name: 'Administration' })).toHaveAttribute('aria-expanded', 'false')
+      act(() => { fireEvent.click(within(mainNav()).getByRole('button', { name: 'Administration' })) })
+      fireEvent.click(within(mainNav()).getByRole('link', { name: 'Members' }))
+      expect(within(mainNav()).getByRole('button', { name: 'Administration' })).toBeDisabled()
     })
 
     it('collapses the sidebar to icons that keep their names, and remembers it', () => {
@@ -371,9 +389,10 @@ describe('app shell', () => {
     ['/dashboard', 'Sprints'],
     ['/company/quotas', 'Quotas'],
     ['/company/findings/3', 'Findings'],
-    ['/settings/notifications', 'Integrations'],
-    ['/settings/danger', 'Company'],
-    ['/notifications', 'Notifications'],
+    ['/', 'Home'],
+    ['/settings/notifications', 'Settings'],
+    ['/settings/danger', 'Settings'],
+    ['/notifications', null],
     ['/account', null],
     ['/companies/new', null],
   ])('marks at most one current destination at %s', (path, label) => {

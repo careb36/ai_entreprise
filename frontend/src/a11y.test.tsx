@@ -60,10 +60,10 @@ afterEach(() => {
 })
 
 describe('no axe violations, WCAG 2.2 A and AA', () => {
-  it('the signed-in shell around the Evidence page', async () => {
+  it('the signed-in shell around the Home page', async () => {
     signIn()
     render(<App />)
-    await screen.findByRole('heading', { level: 1, name: 'Evidence' })
+    await screen.findByRole('heading', { level: 1, name: 'Home' })
     await expectNoAxeViolations(document.body, { page: true })
   })
 
@@ -95,7 +95,7 @@ describe('no axe violations, WCAG 2.2 A and AA', () => {
   it('the open user menu and the open command palette', async () => {
     signIn()
     render(<App />)
-    await screen.findByRole('heading', { level: 1, name: 'Evidence' })
+    await screen.findByRole('heading', { level: 1, name: 'Home' })
     fireEvent.click(screen.getByRole('button', { name: /your account/i }))
     expect(screen.getByRole('menu', { name: 'Your account' })).toBeInTheDocument()
     await expectNoAxeViolations(document.body)
@@ -125,7 +125,7 @@ describe('labels name what the control shows (SC 2.5.3)', () => {
   it('the company switcher, the language switch and the account button start their names with their visible text', async () => {
     signIn()
     render(<App />)
-    await screen.findByRole('heading', { level: 1, name: 'Evidence' })
+    await screen.findByRole('heading', { level: 1, name: 'Home' })
     expect(screen.getByRole('button', { name: 'Example company Owner' })).toHaveAttribute('aria-haspopup', 'menu')
     expect(screen.getByRole('button', { name: 'EN, switch to Spanish' })).toHaveTextContent('EN')
     expect(screen.getByRole('button', { name: 'AE, Ada Example: your account' })).toHaveTextContent('AE')
@@ -333,6 +333,19 @@ describe('a new page takes focus and is announced (SC 2.4.3, 4.1.3)', () => {
     await act(async () => { await i18n.changeLanguage('es') })
     fireEvent.click(screen.getByRole('link', { name: 'Sprints' }))
     await waitFor(() => expect(announcer()).toHaveTextContent('Has ido a Sprints'))
+  })
+})
+
+describe('a link into a section of another page', () => {
+  it('goes to that section, not only to the page: the planner from Home', async () => {
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled(this.id) }
+    signIn()
+    render(<App />)
+    fireEvent.click(await screen.findByRole('link', { name: 'Plan a sprint' }))
+    await waitFor(() => expect(scrolled).toHaveBeenCalledWith('plan-sprint'))
+    expect(document.getElementById('plan-sprint')).toContainElement(document.activeElement as HTMLElement)
+    expect(announcer()).toHaveTextContent('Navigated to Sprints')
   })
 })
 
