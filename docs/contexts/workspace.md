@@ -268,7 +268,9 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   again by its package manager once the merge's other files are resolved, in
   the sandbox and never on the host, on a copy of the merged tree in which
   only the lock file may change; any other lock file, or a failure, is a
-  person's with the reason), `delivery_journal.py`
+  person's with the reason), `merge_mark.py` (a merge the daemon started is
+  marked in the worktree's git dir: a stopped daemon's is dropped, a person's
+  in progress refuses the request, unchanged), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `host_process.py` (host
   runs: the scrubbed environment, the process tree; ported in part from

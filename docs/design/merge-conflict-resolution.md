@@ -176,7 +176,11 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    command, its exit status and the sha256 before and after are the daemon's
    observation (`observed`). No tool, sandbox or network, a failure, one side
    deleted, or another lock file (`yarn.lock`, `Cargo.lock`…): a person, with
-   the reason. Reference (ideas only, no code): npm's own handling of a
+   the reason. A merge can now stay open for minutes, so the daemon marks each
+   one it starts in the worktree's git dir (`vscode-daemon/merge_mark.py`):
+   the next request drops a half-made merge only when the mark names its
+   `MERGE_HEAD`, and a person's merge in progress refuses the request and
+   stays as it is. Reference (ideas only, no code): npm's own handling of a
    conflicted lock file (fix `package.json` by hand, then `npm install
    --package-lock-only`), and Renovate and Dependabot, which run the package
    manager on the updated manifest rather than merge, Renovate with scripts

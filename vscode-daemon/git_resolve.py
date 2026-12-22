@@ -77,6 +77,7 @@ import git_rerere
 import line_endings
 import lock_files
 import lock_regen
+import merge_mark
 import project_lock
 from git_resolve_checks import (acceptance_differs, match_drops, missing_tests, outside_regions, valid_acceptance,
                                 valid_drops)
@@ -323,10 +324,17 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
 
 def _resolve(worktree: Path, branch: str, ref: str, files: list, resolver: str,
              accept: Any = None, locks: Any = None) -> Dict[str, Any]:
-    if run_git(["status", "--porcelain"], worktree, check=False).stdout.strip():
-        raise GitError("the worktree has uncommitted changes")
+    with merge_mark.holding(worktree):
+        if run_git(["status", "--porcelain"], worktree, check=False).stdout.strip():
+            raise GitError("the worktree has uncommitted changes")
+        tip = _out(["rev-parse", "--verify", f"{ref}^{{commit}}"], worktree)
+        with merge_mark.merging(worktree, tip):
+            return _resolve_marked(worktree, branch, ref, tip, files, resolver, accept, locks)
+
+
+def _resolve_marked(worktree: Path, branch: str, ref: str, tip: str, files: list, resolver: str,
+                    accept: Any, locks: Any) -> Dict[str, Any]:
     parent = _out(["rev-parse", "HEAD"], worktree)
-    tip = _out(["rev-parse", "--verify", f"{ref}^{{commit}}"], worktree)
     name, email = COMMITTER
     merge = run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",

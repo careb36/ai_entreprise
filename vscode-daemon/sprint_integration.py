@@ -55,6 +55,7 @@ import git_auto_resolve
 import git_base
 import git_resolve
 import lock_regen
+import merge_mark
 from git_workspace import GitError, merge_one, run_git, valid_branch, worktree_for
 
 SPRINT_BRANCH_PREFIX = "fabrique/sprint-"
@@ -186,6 +187,11 @@ def _conflict(worktree: Path, ref: str, result, full: bool = True) -> Dict[str, 
 def _merge(worktree: Path, tip: str, ref: str, branch: str, full: bool, locks: lock_regen.Regenerator):
     """``(commit, resolved, conflict)``: the merge of *tip* made by git or by a
     deterministic resolver (``git_auto_resolve``), or the conflict, aborted."""
+    with merge_mark.merging(worktree, tip):
+        return _merge_marked(worktree, tip, ref, branch, full, locks)
+
+
+def _merge_marked(worktree: Path, tip: str, ref: str, branch: str, full: bool, locks: lock_regen.Regenerator):
     result = merge_one(worktree, tip, f"Merge {ref} into {branch}")
     if result.returncode == 0:
         return _head(worktree), None, None
@@ -311,8 +317,13 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
     policy = forge_gate.of(spec)
     base_commit, base_status = git_base.start_point(root, base, policy)
     worktree = worktree_for(root, branch, base_commit)
-    # A merge a stopped daemon left half made (a lock file can take minutes) is dropped, never continued.
-    run_git(["merge", "--abort"], worktree, check=False)
+    # A merge a stopped daemon left half made is dropped; one it did not start refuses the request.
+    with merge_mark.holding(worktree):
+        return _integrate(root, worktree, spec, branch, refs, base, policy, base_commit, base_status)
+
+
+def _integrate(root: Path, worktree: Path, spec: Dict[str, Any], branch: str, refs: list, base: str,
+               policy: str, base_commit: str, base_status: Dict[str, Any]) -> Dict[str, Any]:
     locks = lock_regen.Regenerator(spec.get("lock_files"))
     start = _head(worktree)
     already, missing, refused = [], [], []

@@ -21,6 +21,7 @@ import console_run
 import git_resolve
 import lock_files
 import lock_regen
+import merge_mark
 import pytest
 import sandbox
 import sprint_integration
@@ -338,12 +339,68 @@ def test_the_seconds_are_for_every_lock_file_together(tmp_path, runner, monkeypa
     assert "no time was left" in note["reason"] and len(runner.calls) == 1
 
 
-def test_a_merge_left_half_made_is_dropped_first(tmp_path, runner):
-    root = _npm_repo(tmp_path)
-    worktree = Path(_integrate(root, None)["worktree"])
+def _start_merge(worktree):
+    """The merge of task 2 left open, as git leaves it at a conflict."""
     subprocess.run(["git", "-c", "user.name=Ana", "-c", "user.email=ana@example.com", "merge", TWO],
                    cwd=worktree, capture_output=True, check=False)
     assert "package-lock.json" in git(worktree, "status", "--porcelain")
+
+
+@pytest.mark.parametrize("asked", ["integrate", "resolve"])
+def test_a_daemon_stopped_in_the_middle_of_a_merge_is_recovered(tmp_path, runner, monkeypatch, asked):
+    root = _npm_repo(tmp_path)
+    monkeypatch.setattr(merge_mark, "_drop", lambda *_a: None)  # Stopped: nothing after the run happens.
+
+    def stopped(_folder):
+        raise KeyboardInterrupt
+
+    runner.does = stopped
+    with pytest.raises(KeyboardInterrupt):
+        _integrate(root)
+    monkeypatch.undo()
+    monkeypatch.setattr(sandbox, "run_sandboxed", runner)
+    runner.does = _fake_npm
+    worktree = root / ".git" / "fabrique-worktrees" / SPRINT.replace("/", "__")
+    assert git(worktree, "rev-parse", "MERGE_HEAD") == git(root, "rev-parse", TWO)
+
+    if asked == "integrate":
+        assert _integrate(root)["ok"] is True
+    else:
+        whole = [{"path": "package.json", "content": _package(a="^1.0.0", b="^1.0.0", c="^1.0.0")}]
+        done = git_resolve.resolve(str(root), SPRINT, TWO, whole, "DevOps", None, ASK)
+        assert done["ok"] is True, done["problems"]
+    assert git(worktree, "status", "--porcelain") == ""
+    assert not (merge_mark.admin_dir(worktree) / merge_mark.MARK).exists()
+
+
+@pytest.mark.parametrize("mark", [None, "0" * 40])
+def test_a_person_s_merge_in_progress_refuses_the_request_and_stays(tmp_path, runner, mark):
+    root = _npm_repo(tmp_path)
+    worktree = Path(_integrate(root, None)["worktree"])
+    _start_merge(worktree)
+    (worktree / "package.json").write_text("half resolved by Ana\n")
+    if mark:  # An older merge's, never cleared.
+        (merge_mark.admin_dir(worktree) / merge_mark.MARK).write_text(mark)
+    before = (git(worktree, "status", "--porcelain"), git(worktree, "rev-parse", "HEAD", "MERGE_HEAD"))
+
+    for ask in (lambda: _integrate(root), lambda: git_resolve.resolve(str(root), SPRINT, TWO, [], "DevOps", None, ASK)):
+        with pytest.raises(merge_mark.GitError, match="did not start is in progress.*nothing was changed"):
+            ask()
+
+    assert (worktree / "package.json").read_text() == "half resolved by Ana\n"
+    assert (git(worktree, "status", "--porcelain"), git(worktree, "rev-parse", "HEAD", "MERGE_HEAD")) == before
+    assert runner.calls == []
+
+
+def test_a_merge_another_request_holds_is_never_dropped(tmp_path, runner):
+    root = _npm_repo(tmp_path)
+
+    def meanwhile(folder):
+        with pytest.raises(merge_mark.GitError, match="another request is merging"):
+            _integrate(root)
+        return _fake_npm(folder)
+
+    runner.does = meanwhile
     assert _integrate(root)["ok"] is True
 
 

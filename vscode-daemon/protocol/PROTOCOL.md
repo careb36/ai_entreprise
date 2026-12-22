@@ -1232,6 +1232,11 @@ in conflict is `person`. A daemon from before this ignores the field and
 sends a lock file's regions like any other's; the backend then asks no agent
 and leaves the conflict to a person.
 
+A merge in progress in the sprint's worktree that this daemon did not start
+(a person resolving there), or another request merging in it, refuses
+`workspace.git.integrate` and `workspace.git.resolve` with a 409, nothing
+changed. One a stopped daemon left half made is dropped first.
+
 ## 6. Conformance fixtures
 
 `fixtures/v1/<subject>/<scenario>.json`, one recorded exchange per file, in
