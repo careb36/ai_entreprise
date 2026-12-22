@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import git_base
+import git_boundary
 import git_env
 import worktree_read
 from git_workspace import GitError, run_git, valid_branch
@@ -102,7 +103,7 @@ def _blobs(root: Path, objects: List[str]) -> Dict[str, bytes]:
         return {}
     env = git_env.env_for(["cat-file"], root)
     result = subprocess.run(  # noqa: S603 - fixed argv, no shell.
-        ["git", "cat-file", "--batch"], cwd=str(root), env=env, capture_output=True,
+        git_boundary.argv(["cat-file", "--batch"], root), cwd=str(root), env=env, capture_output=True,
         input=("\n".join(objects) + "\n").encode(), timeout=60, check=False,
     )
     if result.returncode != 0:
@@ -157,7 +158,7 @@ class _Reader:
             return {}
         env = git_env.env_for(["cat-file"], self.root)
         result = subprocess.run(  # noqa: S603 - fixed argv, no shell.
-            ["git", "cat-file", "--batch-check"], cwd=str(self.root), env=env, capture_output=True,
+            git_boundary.argv(["cat-file", "--batch-check"], self.root), cwd=str(self.root), env=env, capture_output=True,
             input=("\n".join(objects) + "\n").encode(), timeout=60, check=False,
         )
         sizes = {}

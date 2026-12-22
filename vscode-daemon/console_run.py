@@ -66,11 +66,12 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 import forge_gate
+import git_boundary
 import git_overlap
 import git_workspace
 import project_lock
 import workspace_read
-from git_workspace import admin_dir, pointer_problem, restore_pointer
+from git_boundary import SAFE_CONFIG, admin_dir, pointer_problem, restore_pointer, tree_digest  # noqa: F401
 
 MAX_FILES = 200
 MAX_FILE_BYTES = 512 * 1024
@@ -78,60 +79,15 @@ MAX_FILE_BYTES = 512 * 1024
 # six bytes a character): a NATS message holds 1 MB by default.
 MAX_REPLY_BYTES = 700 * 1024
 _SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
-# Where a hook, an alias or a hooks path could be planted in the repository.
-GUARDED = ("config", "config.worktree", "hooks", "info")
 
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-# Every host git run in a worktree the CLI had: nothing it could plant runs.
-SAFE_CONFIG = (
-    "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
-    "-c", "submodule.recurse=false", "-c", "core.untrackedCache=false",
-)
-
-
 def git(worktree: Path, admin: Path, args: List[str], check: bool = True) -> subprocess.CompletedProcess:
-    """``git`` on *admin* and *worktree* named explicitly, hardened (``SAFE_CONFIG``)."""
-    return _hardened([f"--git-dir={admin}", f"--work-tree={worktree}"], worktree, args, check)
-
-
-def _hardened(prefix: List[str], cwd: Path, args: List[str], check: bool = True) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update({"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"})
-    try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell.
-            ["git", *prefix, *SAFE_CONFIG, *args],
-            cwd=str(cwd), env=env, capture_output=True, text=True,
-            timeout=git_workspace.GIT_TIMEOUT_SECONDS, check=False,
-        )
-    except FileNotFoundError as e:
-        raise git_workspace.GitError("git is not installed on this machine") from e
-    except subprocess.TimeoutExpired as e:
-        raise git_workspace.GitError(f"git {args[0]} took too long") from e
-    if check and result.returncode != 0:
-        raise git_workspace.GitError((result.stderr or result.stdout).strip() or f"git {args[0]} failed")
-    return result
-
-
-def _tree_digest(base: Path) -> str:
-    """The sha256 of every file under the guarded parts of *base* (names and bytes)."""
-    digest = hashlib.sha256()
-    for name in GUARDED:
-        top = base / name
-        if top.is_dir():
-            paths = sorted(p for p in top.rglob("*") if p.is_file())
-        else:
-            paths = [top] if top.is_file() else []
-        for path in paths:
-            digest.update(str(path.relative_to(base)).encode() + b"\0")
-            try:
-                digest.update(path.read_bytes())
-            except OSError:
-                digest.update(b"<unreadable>")
-    return digest.hexdigest()
+    """``git`` on *admin* and *worktree* named explicitly, hardened (``git_boundary``)."""
+    return git_boundary.run_on([f"--git-dir={admin}", f"--work-tree={worktree}"], worktree, args, check)
 
 
 def guard(worktree: Path, admin: Path) -> Dict[str, str]:
@@ -140,7 +96,7 @@ def guard(worktree: Path, admin: Path) -> Dict[str, str]:
     Defence in depth: the sandbox mounts only the worktree, so neither is
     reachable from it. The person's checkout is not guarded for the same
     reason, and they may keep working in it while the CLI runs."""
-    return {"metadata": _tree_digest(worktree.parent.parent), "worktree_git": _tree_digest(admin)}
+    return {"metadata": tree_digest(worktree.parent.parent), "worktree_git": tree_digest(admin)}
 
 
 def _put_back(worktree: Path, admin: Path, head: str) -> None:
@@ -166,7 +122,7 @@ def private_repository(worktree: Path, branch: str, head: str) -> None:
     common = worktree.parent.parent.resolve()
     dotgit.unlink()
     try:
-        _hardened([], worktree.parent, [
+        git_boundary.run_on([], worktree.parent, [
             "-c", "protocol.file.allow=always", "clone", "-q", "--bare", "--depth", "1",
             "--single-branch", "--no-tags", "--branch", branch, common.as_uri(), str(dotgit),
         ])

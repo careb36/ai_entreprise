@@ -33,7 +33,6 @@ import configparser
 import os
 import re
 import shutil
-import stat
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -41,17 +40,17 @@ from typing import Any, Dict, Optional
 from urllib.parse import quote, urlsplit
 
 import forge_gate
+import git_boundary
 import git_env, git_lock  # noqa: E401 - one line: this file is at its size limit.
 
+from git_boundary import (  # noqa: F401 - part of this module's interface.
+    WORKTREES_DIR, GitError, admin_dir, pointer_problem, repair_pointer, restore_pointer,
+)
+
 GIT_TIMEOUT_SECONDS = 60
-WORKTREES_DIR = "fabrique-worktrees"
 # A branch name La Fabrique writes: letters, digits, '/', '-', '_' and '.'.
 _BRANCH = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/_.-]{0,199}$")
 COMMITTER = ("La Fabrique", "fabrique@localhost")
-
-
-class GitError(Exception):
-    """A git command that failed, with git's own words."""
 
 
 class ForgeDisabled(GitError):
@@ -69,11 +68,12 @@ def error_body(e: Exception, status: int = 409) -> Dict[str, Any]:
 def run_git(
     args: list[str], cwd: Path, check: bool = True, timeout: float = GIT_TIMEOUT_SECONDS
 ) -> subprocess.CompletedProcess:
-    """``git <args>`` in *cwd*: no shell, no prompt (``git_env``), C locale, bounded in time."""
+    """``git <args>`` in *cwd*: no shell, no prompt (``git_env``), C locale, bounded in time;
+    its git dir and configuration never from what sandboxed code can write (``git_boundary``)."""
     env, lock = git_env.env_for(args, cwd), git_lock.watch(cwd)  # A lock it leaves at the timeout is removed.
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv, no shell.
-            ["git", *args],
+            git_boundary.argv(args, cwd),
             cwd=str(cwd),
             env=env,
             capture_output=True,
@@ -121,73 +121,6 @@ def fresh_start(root: Path, branch: str, base: str, policy: str = forge_gate.NON
     import git_base  # git_base reads git through this module
 
     return git_base.start_point(root, base, policy)
-
-
-def admin_dir(worktree: Path) -> Path:
-    """A La Fabrique worktree's own git dir, found from the common dir (never from ``.git``).
-
-    A task worktree is ``<common>/fabrique-worktrees/<name>`` and git records
-    it in ``<common>/worktrees/<id>/gitdir``: both outside what a sandbox
-    mounts."""
-    if worktree.parent.name != WORKTREES_DIR:
-        raise GitError("not a task worktree La Fabrique made")
-    common = worktree.parent.parent
-    real = worktree.resolve()
-    admins = common / "worktrees"
-    for admin in sorted(admins.iterdir()) if admins.is_dir() else []:
-        try:
-            recorded = Path((admin / "gitdir").read_text(encoding="utf-8").strip())
-        except (OSError, UnicodeDecodeError):
-            continue
-        if recorded.name == ".git" and recorded.parent.resolve() == real:
-            return admin
-    raise GitError("not a task worktree La Fabrique made")
-
-
-def pointer_problem(worktree: Path, admin: Path) -> Optional[str]:
-    """Why the worktree's ``.git`` is not git's pointer to *admin*, else ``None``."""
-    dotgit = worktree / ".git"
-    try:
-        if not stat.S_ISREG(os.lstat(dotgit).st_mode):
-            return "the worktree's .git is no longer the file La Fabrique wrote"
-        text = dotgit.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return "the worktree's .git cannot be read"
-    lines = text.splitlines()
-    if len(lines) != 1 or not lines[0].startswith("gitdir: "):
-        return "the worktree's .git was rewritten"
-    named = Path(lines[0][len("gitdir: "):])
-    named = named if named.is_absolute() else worktree / named
-    if os.path.realpath(named) != os.path.realpath(admin):
-        return "the worktree's .git points at another git dir"
-    return None
-
-
-def restore_pointer(worktree: Path, admin: Path) -> None:
-    """The worktree's ``.git`` written back as git writes it: plain file operations, no git.
-
-    A folder there (a console producer's private repository) is removed
-    without following a symlink; a symlink is removed, never its target."""
-    dotgit = worktree / ".git"
-    if dotgit.is_dir() and not dotgit.is_symlink():
-        shutil.rmtree(dotgit)
-    elif os.path.lexists(dotgit):
-        dotgit.unlink()
-    dotgit.write_text(f"gitdir: {admin}\n", encoding="utf-8")
-
-
-def repair_pointer(worktree: Path) -> Optional[str]:
-    """Put a La Fabrique worktree's ``.git`` back to git's own pointer before
-    any git runs there (a console producer's private repository left by a run
-    never collected, or a rewritten pointer): why it was needed, else ``None``."""
-    try:
-        admin = admin_dir(worktree)
-    except (OSError, GitError):
-        return None
-    problem = pointer_problem(worktree, admin)
-    if problem:
-        restore_pointer(worktree, admin)
-    return problem
 
 
 def worktree_for(root: Path, branch: str, start_point: str) -> Path:
@@ -489,6 +422,9 @@ async def handle_publish(nc, msg, reply, request_body) -> None:
 
 def _git_dir(root: Path) -> Optional[Path]:
     """The repository's git directory: ``.git`` itself, or where a ``.git`` file points."""
+    recorded = git_boundary.recorded_git_dir(root)
+    if recorded is not None:
+        return recorded
     dot_git = root / ".git"
     if dot_git.is_dir():
         return dot_git

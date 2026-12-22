@@ -19,6 +19,7 @@ Modes:
   capability dropped, no privilege escalation, the host user's uid, and only
   the environment variables the company listed (by name; the values come
   from the daemon's own environment, never from the request).
+  The worktree's ``.git`` is read-only in both sandboxed modes (``git_boundary``).
 - ``bwrap``: bubblewrap on Linux: the system directories read-only, the
   worktree read-write, new namespaces (network too, unless opened), a fresh
   ``/tmp``, the same environment rule. No CPU or memory limit (bubblewrap
@@ -199,26 +200,12 @@ def git_mounts(cwd: str) -> list[str]:
     own folder), so git reads work and nothing can be changed from inside.
     Never the whole folder: ``config`` may hold a remote's credentials, and
     the other tasks' worktrees live there too."""
-    marker = os.path.join(cwd, ".git")
-    try:
-        if not os.path.isfile(marker):
-            return []
-        with open(marker, encoding="utf-8") as handle:
-            line = handle.readline().strip()
-    except OSError:
+    import git_boundary
+
+    named = git_boundary.read_dirs(cwd)
+    if named is None:
         return []
-    if not line.startswith("gitdir:"):
-        return []
-    gitdir = os.path.normpath(os.path.join(cwd, line[len("gitdir:"):].strip()))
-    common = gitdir
-    try:
-        with open(os.path.join(gitdir, "commondir"), encoding="utf-8") as handle:
-            common = os.path.normpath(os.path.join(gitdir, handle.readline().strip()))
-    except OSError:
-        pass
-    root = os.path.abspath(cwd)
-    if not os.path.isdir(common) or common == root or common.startswith(root + os.sep):
-        return []
+    gitdir, common = named
     paths = [os.path.join(common, name) for name in GIT_READ_PATHS]
     if gitdir != common:
         paths.append(gitdir)
@@ -227,6 +214,14 @@ def git_mounts(cwd: str) -> list[str]:
         if os.path.exists(path):  # docker would create a missing one on the host
             args += ["-v", f"{path}:{path}:ro"]
     return args
+
+
+def git_protected(cwd: str) -> list[tuple[str, str]]:
+    """What *cwd* holds that names git's configuration, mounted read-only over
+    itself (``git_boundary.mount_paths``): ``(host path, path in the sandbox)``."""
+    import git_boundary
+
+    return [(path, f"{CONTAINER_WORKDIR}/{inside}") for path, inside in git_boundary.mount_paths(cwd)]
 
 
 def container_command(
@@ -253,7 +248,9 @@ def container_command(
         *(
             ["--tmpfs", f"{CONTAINER_WORKDIR}:rw,exec,size={int(scratch_mb)}m"]
             if scratch_mb
-            else ["-v", f"{os.path.abspath(cwd)}:{CONTAINER_WORKDIR}:{'ro' if read_only else 'rw'}", *git_mounts(cwd)]
+            else ["-v", f"{os.path.abspath(cwd)}:{CONTAINER_WORKDIR}:{'ro' if read_only else 'rw'}",
+                  *(a for host, inside in ([] if read_only else git_protected(cwd)) for a in ("-v", f"{host}:{inside}:ro")),
+                  *git_mounts(cwd)]
         ),
         "-w", f"{CONTAINER_WORKDIR}/{folder}" if folder else CONTAINER_WORKDIR,
     ]
@@ -289,6 +286,7 @@ def bwrap_command(box: dict[str, Any], command: str, cwd: str) -> list[str]:
     args += [
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--bind", os.path.abspath(cwd), CONTAINER_WORKDIR,
+        *(a for host, inside in git_protected(cwd) for a in ("--ro-bind", host, inside)),
         "--chdir", CONTAINER_WORKDIR, "--clearenv",
     ]
     for key, value in sandbox_env(box["env"]).items():
@@ -495,6 +493,18 @@ def unavailable(runtime: str, why: str, stderr: str) -> SandboxUnavailable:
 
 
 def run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full: bool = False) -> dict[str, Any]:
+    """``_run_sandboxed`` between the two checks of what git reads in *cwd*
+    (``git_boundary.during``); what had to be put right is the report's ``git_restored``."""
+    import git_boundary
+
+    with git_boundary.during(cwd) as restored:
+        result = _run_sandboxed(command, cwd, request, timeout, keep_full)
+    if restored:
+        result["sandbox"]["git_restored"] = restored
+    return result
+
+
+def _run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full: bool) -> dict[str, Any]:
     """Run *command* in *cwd* as the request's sandbox says; the result carries
     ``sandbox`` (what was applied). Host mode is the caller's own runner.
     With *keep_full* it also keeps each stream whole for the full log
