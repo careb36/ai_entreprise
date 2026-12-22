@@ -24,6 +24,7 @@ from services.loop import sod_requesters
 from services.loop.run_review import record_approval
 from services.management.reviewer_agent import track_record as reviewer_track_record
 from services.platform import sod
+from services.producers import ci_observation
 from services.release.delivery_undo import snapshot_of
 from sqlalchemy import String, cast
 from sqlmodel import Session, select
@@ -212,7 +213,9 @@ def verify_run(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Check another producer's run. Evidence in the body is the caller's: it can
-    refute the run, never verify it, and is recorded with who sent it. The
+    refute the run, never verify it, and is recorded with who sent it. Without
+    any, a GitHub pull request's run is checked against what the platform reads
+    of its head commit's checks (``services/producers/ci_observation.py``). The
     factory's own runs are refused (``services/evidence/evidence_origin.py``)."""
     require_company_role(session, user, payload.company_id, "Manager")
     run = session.exec(
@@ -226,6 +229,10 @@ def verify_run(
     if evidence_origin.is_in_house(run.producer):
         raise HTTPException(status_code=409, detail=evidence_origin.IN_HOUSE_RUN)
     origin = evidence_origin.of_caller(user, payload.evidence)
+    if not payload.evidence:
+        observed = ci_observation.verify(session, run, origin)
+        if observed is not None:
+            return _with_gaps(observed)
     return _with_gaps(verify_agent_run(session, run, payload.evidence, origin))
 
 

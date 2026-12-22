@@ -467,9 +467,6 @@
       "arg-type": 10,
       "index": 1
     },
-    "backend/app/services/producers/github_adapter.py": {
-      "assignment": 1
-    },
     "backend/app/services/producers/graph_nodes.py": {
       "arg-type": 1,
       "index": 1,
