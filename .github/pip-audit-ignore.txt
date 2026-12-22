@@ -15,3 +15,9 @@
 PYSEC-2026-4403 2027-01-15 orjson no fixed release yet (#851); only langsmith's tracing serialiser uses it
 PYSEC-2026-4405 2027-01-15 orjson no fixed release yet (#851); only langsmith's tracing serialiser uses it
 PYSEC-2026-4406 2027-01-15 orjson no fixed release yet (#851); only langsmith's tracing serialiser uses it
+
+# Pillow: ImageMath's integer divide and modulo can crash the process on a
+# crafted mode-I image. No fixed release exists yet (latest: 13.0.0). La
+# Fabrique uses only Image and ImageOps (planning/project_docs/doc_logo.py),
+# never ImageMath, and no installed dependency calls it.
+CVE-2026-137940 2027-01-15 pillow no fixed release yet; only ImageMath is affected and nothing here calls it
