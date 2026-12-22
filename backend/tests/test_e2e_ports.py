@@ -18,13 +18,21 @@ And step 9f (issue #445, ``scripts/e2e/wiki_step.sh``): sourced after 9e,
 it expects the page the fake model compiles for the backend's wiki request
 and the file Sprint 8's task writes, and reads the sources the backend
 resolved, the lint's reasons and the daemon's hashes.
+
+And the parts a job may run (``E2E_PARTS``, issue #969): every step belongs to
+one, all run by default, and a name that is not a part is refused, never a run
+that checks nothing.
 """
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import json
+import os
 import re
+import shutil
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -33,10 +41,13 @@ from pathlib import Path
 
 import pytest
 import yaml
+from config import settings
+from services.loop.worker import intake
 
 REPO = Path(__file__).resolve().parents[2]
 E2E_WORKFLOW = REPO / ".github" / "workflows" / "e2e.yml"
 RUN_SH = REPO / "scripts" / "e2e" / "run.sh"
+DELIVERY_STEPS = REPO / "scripts" / "e2e" / "delivery_steps.sh"
 INVENTED_STEP = REPO / "scripts" / "e2e" / "invented_package_step.sh"
 FAKE_LLM = REPO / "scripts" / "e2e" / "fake_llm.py"
 
@@ -63,11 +74,81 @@ def test_the_script_has_no_fixed_web_port():
 
 
 def test_the_script_says_when_the_web_port_is_taken():
-    text = RUN_SH.read_text()
+    text = DELIVERY_STEPS.read_text()
     before = text.index('echo "9c.')
     check = text.index("nothing else listens on the web project's port")
     stack_profile = text.index("a Manager says the project serves pages")
     assert before < check < stack_profile
+
+
+# --- the parts a job may run (issue #969) --------------------------------------
+
+
+def _parts() -> str:
+    default = re.search(
+        r"^PARTS=\$\{E2E_PARTS:-(.*)\}$", RUN_SH.read_text(), re.MULTILINE
+    )
+    assert default, "PARTS must default from E2E_PARTS"
+    return default.group(1)
+
+
+def test_every_step_file_belongs_to_a_part_that_runs_by_default():
+    sourced = {}
+    part = None
+    for line in RUN_SH.read_text().splitlines():
+        opened = re.match(r"if want (\S+); then", line)
+        part = opened.group(1) if opened else part
+        step = re.search(r'\. "\$REPO/scripts/e2e/(\S+\.sh)"', line)
+        if step:
+            assert part, f"{step.group(1)} runs in no part"
+            sourced[step.group(1)] = part
+        if line == "fi" or line.startswith("if want") and "; fi" in line:
+            part = None
+    files = {p.name for p in RUN_SH.parent.glob("*.sh")} - {"run.sh"}
+    assert set(sourced) == files
+    assert set(sourced.values()) == set(_parts().split())
+
+
+def test_the_run_shortens_the_review_cycle_and_the_worker_waits_that_long(monkeypatch):
+    given = re.search(r"\bREVIEW_CYCLE_SECONDS=(\S+)", RUN_SH.read_text())
+    assert given and float(given.group(1)) < settings.REVIEW_CYCLE_SECONDS == 30
+    waits: list[float] = []
+
+    async def nothing(*_args):
+        return None
+
+    async def sleep(seconds):
+        waits.append(seconds)
+        if len(waits) == 3:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(intake, "_consume_assignments", nothing)
+    monkeypatch.setattr(intake, "_consume_delivery_results", nothing)
+    monkeypatch.setattr(intake.review, "_review_cycle", nothing)
+    monkeypatch.setattr(intake.developer_tools, "bind", lambda *_args: None)
+    monkeypatch.setattr(intake.asyncio, "sleep", sleep)
+    for cycle, expected in ((30.0, [10.0, 30.0, 30.0]), (1.0, [1.0, 1.0, 1.0])):
+        waits.clear()
+        monkeypatch.setattr(settings, "REVIEW_CYCLE_SECONDS", cycle)
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(intake.process_backlog_tasks(None))
+        assert waits == expected
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+@pytest.mark.parametrize("parts", ["lop", "loop selfhost", " "])
+def test_a_part_that_does_not_exist_is_refused_before_anything_starts(parts, tmp_path):
+    result = subprocess.run(
+        ["bash", str(RUN_SH)],
+        env={**os.environ, "E2E_PARTS": parts, "E2E_WORKDIR": str(tmp_path / "e2e")},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 2, result.stdout
+    assert "E2E_PARTS" in result.stdout
+    assert not (tmp_path / "e2e").exists()
 
 
 # --- step 9e: a package no registry has (issue #549) -------------------------
@@ -206,7 +287,7 @@ def test_run_sh_sources_the_wiki_step_after_9e_and_before_the_history():
     assert "9f." in text[: text.index("set -u")]
     # It reads the ids the earlier steps and 9e set.
     used = set(re.findall(r"\$\{?([A-Z][A-Z0-9_]*)", WIKI_STEP.read_text()))
-    before = text[:step] + INVENTED_STEP.read_text()
+    before = text[:step] + DELIVERY_STEPS.read_text() + INVENTED_STEP.read_text()
     for name in ("S4", "ARCH_ID", "RETRY", "RETRY_LAST", "WIDGET", "PROMPTS"):
         assert name in used, name
         assert re.search(rf"(?:^|;)\s*{name}=", before, re.MULTILINE), name

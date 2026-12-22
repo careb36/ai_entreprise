@@ -214,6 +214,7 @@ Model choice, most specific first: an agent's own model, the company's model for
 | `MAX_REWORKS` | unset (3) | Reworks a task gets, every cause together, before it is blocked. A company may set 0–10. |
 | `AUTOPILOT_MAX_REWORK_CYCLES` | unset | Deprecated old name of `MAX_REWORKS`, read with a warning when that is unset. |
 | `AUTOPILOT_QA_REWORK_ENABLED` | `true` | QA's "needs rework" sends the task back on its own. |
+| `REVIEW_CYCLE_SECONDS` | `30` | Pause between two of the task worker's review cycles: delivered tasks reviewed, blocked ones retried, finished sprints closed. The end-to-end run uses `1`. |
 | `DISPATCH_REQUEUE_COOLDOWN_SECONDS` | `90` | Minimum delay before a To do item is dispatched again. |
 | `TASK_RECOVERY_LIMIT` | `3` | Times an in-progress task no live worker holds is returned to To do with no progress between; the next time it is blocked for a person (a task that crashes the backend). Below 1: no limit. |
 | `INTEGRATION_RETRY_SECONDS` | `60` | How often a sprint's integration the daemon could not take is retried. |

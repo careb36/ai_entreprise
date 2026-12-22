@@ -14,6 +14,7 @@ from models.agent_run import (
     Verification,
 )
 from schemas import AgentRunApprovalRequest, AgentRunCreate, AgentRunVerificationRequest
+from services.evidence import evidence_origin
 from services.evidence.agent_run_service import ArtifactTooLargeError, ingest_agent_run
 from services.evidence.review_changes import run_changes
 from services.evidence.verification import verify_agent_run
@@ -52,6 +53,15 @@ def create_agent_run(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     require_company_role(session, user, payload.company_id, "Manager")
+    if evidence_origin.is_in_house(payload.producer):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"The producer name {payload.producer.strip()!r} is reserved for "
+                "the factory's own runs: send the name of the producer that did "
+                "the work"
+            ),
+        )
     if "artifact_digest" in (payload.model_extra or {}):
         logger.warning(
             "artifact_digest supplied by caller is ignored; digests are computed server-side (company_id=%s external_ref=%s)",
@@ -189,6 +199,9 @@ def verify_run(
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
+    """Check another producer's run. Evidence in the body is the caller's: it can
+    refute the run, never verify it, and is recorded with who sent it. The
+    factory's own runs are refused (``services/evidence/evidence_origin.py``)."""
     require_company_role(session, user, payload.company_id, "Manager")
     run = session.exec(
         select(AgentRun).where(
@@ -198,7 +211,10 @@ def verify_run(
     ).first()
     if run is None:
         raise HTTPException(status_code=404, detail="Agent run not found")
-    return verify_agent_run(session, run, payload.evidence)
+    if evidence_origin.is_in_house(run.producer):
+        raise HTTPException(status_code=409, detail=evidence_origin.IN_HOUSE_RUN)
+    origin = evidence_origin.of_caller(user, payload.evidence)
+    return verify_agent_run(session, run, payload.evidence, origin)
 
 
 @router.get("/{run_id}/verifications")

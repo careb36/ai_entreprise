@@ -12,8 +12,8 @@ repository: remove one of the bindings first.
 The revision id is this change's own; it may be renumbered and re-chained at
 merge if another migration lands first.
 
-Revision ID: 0083_github_binding_per_company
-Revises: 0082_release_workflow_runs
+Revision ID: 0084_github_binding_per_company
+Revises: 0083_evidence_origin
 Create Date: 2026-12-22 03:00:00 UTC
 """
 
@@ -23,8 +23,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0083_github_binding_per_company"
-down_revision = "0082_release_workflow_runs"
+revision = "0084_github_binding_per_company"
+down_revision = "0083_evidence_origin"
 branch_labels = None
 depends_on = None
 

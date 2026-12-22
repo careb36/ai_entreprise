@@ -88,9 +88,8 @@ DELIVERY_RESULTS_CONSUMER = "delivery-results"
 # bounds how long a crashed worker holds an assignment.
 TASK_ASSIGN_ACK_WAIT_SECONDS = 600.0
 # The review cycle runs when the worker starts, then after the first tasks
-# had time to start, then at this pace.
-FIRST_REVIEW_PAUSE_SECONDS = 10
-REVIEW_CYCLE_SECONDS = 30
+# had time to start, then every settings.REVIEW_CYCLE_SECONDS.
+FIRST_REVIEW_PAUSE_SECONDS = 10.0
 
 
 def _queued_recently(item_id: int, now: datetime) -> bool:
@@ -145,14 +144,14 @@ async def process_backlog_tasks(nats_client: NATSClient) -> None:
     await _consume_delivery_results(nats_client)
 
     # Periodic review loop — processes items stuck in in_review or blocked.
-    pause = FIRST_REVIEW_PAUSE_SECONDS
+    pause = min(FIRST_REVIEW_PAUSE_SECONDS, settings.REVIEW_CYCLE_SECONDS)
     while True:
         try:
             await review._review_cycle(nats_client)
         except Exception:  # Keep the polling loop alive, the first cycle included.
             logger.exception("Review cycle error")
         await asyncio.sleep(pause)
-        pause = REVIEW_CYCLE_SECONDS
+        pause = settings.REVIEW_CYCLE_SECONDS
 
 
 async def _consume_assignments(nats_client: NATSClient) -> None:

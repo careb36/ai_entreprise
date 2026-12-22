@@ -147,7 +147,7 @@ A protected path lands only with the owner (`LAND_OWNER=1`). There is no
 - [`docs/SPRINT_LOOP.md`](docs/SPRINT_LOOP.md): the task worker's steps
 - [`docs/contexts/`](docs/contexts/): one document per context
 - [`docs/POSITIONING.md`](docs/POSITIONING.md): direction and design rules
-- [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md): workflow design (slices 1 and 2 built)
+- [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md): workflow design and what each slice built (nine, issue #829)
 - [`docs/STANDARDS.md`](docs/STANDARDS.md): the quality standards
 - [`docs/OPERATIONS.md`](docs/OPERATIONS.md): the operations runbook
 - [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md)
