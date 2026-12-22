@@ -414,7 +414,9 @@ def _passed_first(evidence: dict[str, Any], own: dict[str, str]) -> dict[str, An
     absent (test-driven development's red step; Rattle's skill asks the same
     of a contract: break the body and see the build refuse it). With no
     source file in the project there is nothing to pass, so the check is
-    refuted and QA writes the test again. With code already there the
+    refuted and QA writes the test again, once: a criterion that still passes
+    after QA was told (``acceptance["told"]``) may be one an absent program
+    meets, and a person decides. With code already there the
     behaviour may exist: when every test of the task passes, a person decides
     (``held``); when only some do, they are named and nothing waits."""
     excused = set((evidence.get("acceptance") or {}).get("excused") or [])
@@ -422,7 +424,9 @@ def _passed_first(evidence: dict[str, Any], own: dict[str, str]) -> dict[str, An
     if not early:
         return {}
     names = ", ".join(early)
-    if _has_source(evidence) is False:
+    told = set((evidence.get("acceptance") or {}).get("told") or [])
+    no_code = _has_source(evidence) is False
+    if no_code and not told.issuperset(early):
         return {
             "outcome": "refuted",
             "passed_first": early,
@@ -430,6 +434,15 @@ def _passed_first(evidence: dict[str, Any], own: dict[str, str]) -> dict[str, An
                 f"the test passes for {names} although the project has no code yet: "
                 "it does not check the criterion. Import the code under test inside "
                 "the test, call it, and assert the criterion's `then`"
+            ),
+        }
+    if no_code:
+        return {
+            "passed_first": early,
+            "held": True,
+            "observation": (
+                f"the test still passes for {names} with no code in the project, "
+                "after it was written again: a person decides whether it checks them"
             ),
         }
     held = len(early) == len(own)
