@@ -334,3 +334,73 @@ def test_nothing_is_asked_without_the_feature_or_a_devops_agent(
         assert "no task worktree" in str(exc)
     else:
         raise AssertionError("asked without a prepared worktree")
+
+
+def test_a_task_brought_up_to_date_regenerates_a_lock_file_or_says_why(
+    monkeypatch,
+    sqlite_session,
+    repo,  # noqa: F811
+):
+    sprint, side, widths, _gone = _world(sqlite_session, repo)
+    _check(sqlite_session, repo, sprint, widths)
+    engine = sqlite_session.get_bind()
+    monkeypatch.setattr(
+        task_worktree, "subject_to_ask", lambda: "workspace.git.prepare"
+    )
+    sent = []
+
+    def request(subject, payload, timeout):
+        sent.append((payload, timeout))
+        return {"ok": False, "error": "stop here"}
+
+    task_worktree.enter(
+        request, lambda _c: str(repo), sprint.company_id, widths.id, engine
+    )
+    task_worktree.enter(
+        request, lambda _c: str(repo), sprint.company_id, side.id, engine
+    )
+    (updating, longer), (plain, usual) = sent
+    # Only a preparation that merges an overlapping branch may take that long.
+    assert updating["lock_files"]["sandbox"]["network"] is True
+    assert "lock_files" not in plain and longer > usual
+
+    # The manifest is DevOps's, the lock file the daemon's: asked together.
+    monkeypatch.setattr(
+        daemon_liveness, "announces", lambda subject, feature=None: True
+    )
+    _prompts, ask = _devops(monkeypatch, sqlite_session, sprint, BOTH)
+    branch = f"fabrique/task-{side.id}"
+    region = {"ours": "wide\n", "base": "", "theirs": "side\n"}
+    waiting = {"path": "uv.lock", "state": "waiting"}
+    entry = {
+        "branch": branch,
+        "state": "conflict",
+        "source": "a" * 40,
+        "files": ["TaskDetails.tsx", "uv.lock"],
+        "stages": [
+            {"path": "TaskDetails.tsx", "regions": [region]},
+            {"path": "uv.lock", "lock_file": True},
+        ],
+        "lock_files": [waiting],
+    }
+    reply = {
+        "ok": True,
+        "worktree": "/w",
+        "branch": f"fabrique/task-{widths.id}",
+        "updated": [entry],
+    }
+    sent.clear()
+    task_branch_resolution.resolve_updates(
+        engine, sprint.company_id, widths.id, reply, request, ask
+    )
+    ((payload, _timeout),) = sent
+    assert [f["path"] for f in payload["files"]] == ["TaskDetails.tsx"]
+    assert payload["lock_files"]["timeout_seconds"] > 0
+
+    entry["lock_files"] = [{**waiting, "state": "person", "reason": "no sandbox"}]
+    assert "Not regenerated: uv.lock: no sandbox" in branch_overlap.update_text(entry)
+    sent.clear()
+    task_branch_resolution.resolve_updates(
+        engine, sprint.company_id, widths.id, reply, request, ask
+    )
+    assert sent == []

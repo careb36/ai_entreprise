@@ -277,10 +277,10 @@ def integration_spec(
         # A conflicted branch's dependents are skipped, the rest still merged (#781).
         "depends_on": integration_queue.depends_on(session, sprint_id),
         "forge_policy": forge_policy_setting.effective(session, company.id),
-        # This attempt's own snapshot worktree on the daemon; a retry gets another.
-        "attempt": secrets.token_hex(8),
+        "attempt": secrets.token_hex(8),  # Its own snapshot worktree there.
         # Committed resolutions: still in the branch's history? (#781 point 7)
         "ancestry": conflict_metrics.resolution_commits(session, sprint_id),
+        "lock_files": sandbox.lock_files_request(sandbox.request_for(company)),
         "baseline": True,  # A worktree at the base, for its type check and lint (#781).
     }
     context = {
@@ -529,8 +529,9 @@ async def attempt(
     spec, context = await asyncio.to_thread(
         database.in_session, engine, integration_spec, sprint_id
     )
+    timeout = INTEGRATE_TIMEOUT_SECONDS + sandbox.lock_files_wait()
     reply = await workspace_daemon.daemon_request(
-        nats_client, "workspace.git.integrate", spec, INTEGRATE_TIMEOUT_SECONDS
+        nats_client, "workspace.git.integrate", spec, timeout
     )
     test_run = None
     if reply.get("ok") and reply.get("commit"):

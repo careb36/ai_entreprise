@@ -305,12 +305,15 @@ def accept(
     Raises ``workspace_daemon.DaemonUnavailable`` or ``DaemonError`` when the
     daemon could not answer; nothing is recorded then."""
     note = (row.details or {})["resolutions"][index]
+    locks, timeout = conflict_resolution.lock_files_part(
+        session, row.company_id, row.conflict
+    )
     report = on_loop(
         workspace_daemon.daemon_request,
         nats_client,
         "workspace.git.resolve",
-        request_of(row, note, by, edited),
-        conflict_resolution.RESOLVE_TIMEOUT_SECONDS,
+        request_of(row, note, by, edited) | locks,
+        timeout,
     )
     return record(
         session,

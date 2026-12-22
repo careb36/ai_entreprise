@@ -78,11 +78,13 @@ SUBJECTS = (
 # The optional request fields added within protocol version 1 (PROTOCOL.md
 # §5.1, §5.1.1, §5.2, §5.3), per subject: an older daemon ignores them silently.
 _FORGE = ("forge_policy",)
+# A conflicted lock file regenerated in the sandbox (lock_regen.py, §5.21, issue #1014).
+LOCK_FILES = "lock_files"
 FEATURES = {
     # The forge policy (§5.3, issue #727): enforced by this daemon; and the
     # task's worktree without a private repository, for the Developer's tools
     # (§5.1.5, docs/design/first-attempt-in-task-worktree.md).
-    "workspace.console.prepare": _FORGE + ("private_git",),
+    "workspace.console.prepare": _FORGE + ("private_git", LOCK_FILES),
     # An emptied file, and an emptied folder (issue #832), deleted by a
     # delivery (docs/design/move-and-delete-files.md).
     "workspace.generate": _FORGE + ("delete", "delete_folder"),
@@ -92,16 +94,16 @@ FEATURES = {
     "workspace.git.base_status": _FORGE,
     # The task's worktree for the Developer's tools, on a subject of its own
     # (§5.1.7, issue #832): the subject is the ability; the policy is enforced.
-    "workspace.git.prepare": _FORGE,
+    "workspace.git.prepare": _FORGE + (LOCK_FILES,),
     # The agents' read-only views of a task's repository (git_view.py, §5.6),
     # and the blame view, announced apart so an older daemon is never asked it.
     "workspace.git.diff": _FORGE + ("view", "blame"),
-    "workspace.git.integrate": _FORGE,
+    "workspace.git.integrate": _FORGE + (LOCK_FILES,),
     "workspace.git.merge": _FORGE,
     "workspace.git.publish": _FORGE,
     # A task's own branch brought up to date with a done task's, resolved and
     # verified like the sprint's (git_resolve.py, issue #781 point 1).
-    "workspace.git.resolve": ("task_branch",),
+    "workspace.git.resolve": ("task_branch", LOCK_FILES),
     # The forge's thread state on each comment (resolved, outdated, the
     # author's account kind; platform_reviews.py, §5.18, issue #920).
     "workspace.git.reviews": _FORGE + ("thread_state",),

@@ -56,6 +56,20 @@
             "publish"
           ],
           "description": "The company's forge policy (issue #727, PROTOCOL.md section 5.3). Missing or unknown reads as none; capped by the daemon's FORGE_POLICY_MAX."
+        },
+        "lock_files": {
+          "type": "object",
+          "description": "How a lock file in conflict is regenerated (issue #1014, PROTOCOL.md section 5.21, the lock_files feature). Without it, it is left to a person. An older daemon ignores it.",
+          "properties": {
+            "sandbox": {
+              "type": "object",
+              "description": "As workspace.execute takes it; host mode is refused."
+            },
+            "timeout_seconds": {
+              "type": "number",
+              "description": "For every lock file of the request together, at most 900."
+            }
+          }
         }
       },
       "required": [
@@ -74,7 +88,88 @@
             "object",
             "null"
           ],
-          "description": "The first conflict, with its stages; null when every merge was made."
+          "description": "The first conflict, with its stages; null when every merge was made.",
+          "properties": {
+            "lock_files": {
+              "type": "array",
+              "description": "Per conflicted lock file, what became of it (section 5.21).",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "tool": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "enum": [
+                      "waiting",
+                      "regenerated",
+                      "person"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "observed": {
+                    "type": "object",
+                    "properties": {
+                      "command": {
+                        "type": "string"
+                      },
+                      "tool_version": {
+                        "type": "string"
+                      },
+                      "exit_code": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "timed_out": {
+                        "type": "boolean"
+                      },
+                      "sha256_before": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      "sha256_after": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "other_files_changed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "output_tail": {
+                        "type": "string"
+                      },
+                      "sandbox": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "command",
+                      "sha256_before",
+                      "sha256_after"
+                    ]
+                  }
+                },
+                "required": [
+                  "path",
+                  "state"
+                ]
+              }
+            }
+          }
         },
         "conflicts": {
           "type": "array",
@@ -95,7 +190,7 @@
           "items": {
             "type": "object"
           },
-          "description": "Conflicts resolved by rule and committed: branch, commit, files (path, method: identical, union-lines, union-json, rerere)."
+          "description": "Conflicts resolved by rule and committed: branch, commit, files (path, method: identical, union-lines, union-json, rerere, lock-regenerated with observed)."
         },
         "changed_files": {
           "type": [

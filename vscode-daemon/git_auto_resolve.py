@@ -19,6 +19,10 @@ stops at a conflict, the shapes below are resolved by rule, without an agent:
   verified and committed, but read as a claim). It must pass every check a
   DevOps resolution passes, the text outside the regions included, and write
   no line that is in none of base, ours and theirs.
+- ``lock-regenerated``: a dependency lock file is never merged as text, by
+  none of the rules above. Once every other file of the merge is resolved, its
+  package manager writes it again in the sandbox (``lock_regen``, issue #1014);
+  what the daemon read of that run is the file's ``observed``.
 
 All or nothing per merge (as ``git_resolve``): only when every conflicted
 file of the merge resolves this way, and each passes ``git_resolve``'s checks
@@ -35,6 +39,8 @@ from typing import Any, Dict, List, Optional
 
 import git_rerere
 import git_resolve
+import lock_files
+import lock_regen
 from git_workspace import COMMITTER, run_git
 
 UNION_LINE_FOLDERS = ("changelog.d/",)
@@ -224,21 +230,27 @@ def resolve_file(path: str, marked: str, base: Optional[str], ours: str, theirs:
     return None, None
 
 
-def resolve_merge(worktree: Path, ref: str, branch: str) -> Optional[List[Dict[str, str]]]:
+def resolve_merge(worktree: Path, ref: str, branch: str,
+                  locks: Optional[lock_regen.Regenerator] = None) -> Optional[List[Dict[str, Any]]]:
     """Commit the stopped merge of *ref* when every conflicted file resolves by rule.
 
-    The files with their method, or ``None`` with nothing written (the
+    *locks* regenerates the conflicted lock files, or notes why it could not
+    (``notes``); without it they are a person's. The files with their method, or ``None`` with nothing written (the
     caller aborts the merge and reports the conflict).
     """
     out = run_git(["diff", "--name-only", "--diff-filter=U"], worktree, check=False).stdout
     conflicted = [f for f in out.splitlines() if f]
+    locks = locks or lock_regen.Regenerator()
+    regenerable = locks.begin(worktree, [f for f in conflicted if lock_files.is_lock_file(f)])
     if not conflicted or len(conflicted) > git_resolve.MAX_FILES:
         return None
     # Read before ``_diff3`` writes each file again with markers (and records the conflicts).
     replayed = git_rerere.replay(worktree, conflicted)
     proposed: Dict[str, str] = {}
-    resolved: List[Dict[str, str]] = []
+    resolved: List[Dict[str, Any]] = []
     for path in conflicted:
+        if lock_files.is_lock_file(path):
+            continue
         base, ours, theirs = (git_resolve._stage(worktree, n, path) for n in (1, 2, 3))
         marked = git_resolve._diff3(worktree, path) if ours is not None and theirs is not None else None
         if marked is None or len(marked.encode()) > git_resolve.MAX_FILE_BYTES:
@@ -253,21 +265,29 @@ def resolve_merge(worktree: Path, ref: str, branch: str) -> Optional[List[Dict[s
             return None
         proposed[path] = content
         resolved.append({"path": path, "method": method})
+    regenerated = locks.regenerate(worktree, proposed) if regenerable else None
+    if regenerated is None:
+        return None
+    resolved += [{"path": n["path"], "method": lock_regen.METHOD, "observed": n["observed"]} for n in locks.notes]
     for path, content in proposed.items():
         git_resolve.write_exact(worktree / path, content)
-    run_git(["add", "--", *sorted(proposed)], worktree)
+    for path, data in regenerated.items():
+        (worktree / path).write_bytes(data)
+    run_git(["add", "--", *sorted([*proposed, *regenerated])], worktree)
     git_rerere.record(worktree)
     name, email = COMMITTER
     said = ", ".join(f"{r['method']} {r['path']}" for r in resolved)
     checks = "markers, parse, both sides kept"
     if any(r["method"] == "rerere" for r in resolved):
         checks += "; a replayed resolution also the rest as git merged it, no test lost, no line of its own"
+    if regenerated:
+        checks += "; a lock file written by its package manager in the sandbox, which changed nothing else"
     run_git(
         ["-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false",
          "commit", "--no-verify", "-m",
          f"Merge {ref} into {branch}\n\nConflicts resolved by La Fabrique (deterministic: {said}); "
          f"verified by La Fabrique ({checks}).\n\nFabrique-Resolution: "
-         f"{', '.join(sorted(proposed))}"],
+         f"{', '.join(sorted([*proposed, *regenerated]))}"],
         worktree,
     )
     return resolved

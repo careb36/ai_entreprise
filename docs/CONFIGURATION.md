@@ -380,7 +380,7 @@ Agent-written code runs on the daemon's machine. What each check records: [evide
 | `DELIVERY_SANDBOX_ENV` | `true` | Per-project environment volume (virtualenvs, `GOPATH`), writable only by an install. |
 | `DELIVERY_INSTALL_ENABLED` | `true` | Install dependencies when a manifest changed. |
 | `DELIVERY_INSTALL_TIMEOUT_SECONDS` | `600` | One install. Daemon ceiling 900. |
-| `DELIVERY_INSTALL_NETWORK` | `true` | Network for the install, whatever `DELIVERY_SANDBOX_NETWORK` says. |
+| `DELIVERY_INSTALL_NETWORK` | `true` | Network for the install, whatever `DELIVERY_SANDBOX_NETWORK` says. A conflicted lock file is regenerated with the same network, off while `DELIVERY_INSTALL_ENABLED` is `false`, and within the same seconds. |
 | `DELIVERY_INSTALL_COMMAND` | `""` | Overrides the profile's install command. |
 | `DELIVERY_LINT_COMMAND` | `""` | Overrides the lint command. |
 | `DELIVERY_START_COMMAND` | `""` | Overrides the start command. |

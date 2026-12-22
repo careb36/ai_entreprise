@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `text_codes`, `tool_calls`, `tool_demand`, `tool_steps`, `verdict_gaps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `lock_files`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `text_codes`, `tool_calls`, `tool_demand`, `tool_steps`, `verdict_gaps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -131,6 +131,10 @@ a person, DevOps's attempts, committed resolutions held or reverted), and
 caller reads the rows. `release/conflict_metrics` serves them, and the loop's
 `worker/resolver_round` keeps or reverts a `ConflictResolver` procedure on
 them (`roles.CONFLICT_RESOLVER`, a procedure role, not an agent's).
+
+`lock_files.py` (issue #1014): which conflicted files are dependency lock
+files, never put to an agent, and the reading of what the daemon says of each
+(kept equal to `vscode-daemon/lock_files.py` by a test).
 
 `conflict_prompt.py` (issue #781): DevOps's merge-conflict prompt (each
 conflict region's OURS, BASE and THEIRS, the tasks' titles and the company's

@@ -69,7 +69,8 @@
         ],
         "workspace.console.prepare": [
           "forge_policy",
-          "private_git"
+          "private_git",
+          "lock_files"
         ],
         "workspace.edit": [
           "delete",
@@ -99,19 +100,22 @@
           "blame"
         ],
         "workspace.git.integrate": [
-          "forge_policy"
+          "forge_policy",
+          "lock_files"
         ],
         "workspace.git.merge": [
           "forge_policy"
         ],
         "workspace.git.prepare": [
-          "forge_policy"
+          "forge_policy",
+          "lock_files"
         ],
         "workspace.git.publish": [
           "forge_policy"
         ],
         "workspace.git.resolve": [
-          "task_branch"
+          "task_branch",
+          "lock_files"
         ],
         "workspace.git.reviews": [
           "forge_policy",

@@ -31,7 +31,9 @@ done task's commit (a refusal is not asked again until that branch changes),
 at most ``MAX_PER_TASK`` times per task. The note goes on the task's timeline
 with the System's ``integration`` event (``branch_overlap.record_updates``,
 ``payload["branch_update"]["resolution"]``). The stages never reach the
-run's evidence. Never raises: the attempt runs as before.
+run's evidence. A dependency lock file is never put to DevOps: the daemon
+regenerates it after the other files (``lock_files``, issue #1014) or says
+why not. Never raises: the attempt runs as before.
 """
 
 from __future__ import annotations
@@ -43,13 +45,13 @@ from typing import Any
 
 from config import settings
 from llm_proxy_client import LLMProxyClient
-from models import Agent, BacklogItem, Procedure
+from models import Agent, BacklogItem, Company, Procedure
 from sqlmodel import Session, select
 
-from services.contracts import conflict_prompt, roles
+from services.contracts import conflict_prompt, lock_files, roles
 from services.models import company_models
 from services.tasks import task_events
-from services.workspace import daemon_liveness
+from services.workspace import daemon_liveness, sandbox
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +133,7 @@ def _context(
         "procedures": conflict_prompt.procedures_text(in_force),
         "in_force": [{"id": p.id, "version": p.version} for p in in_force],
         "tasks": tasks,
+        "sandbox": sandbox.request_for(session.get(Company, company_id)),
     }
 
 
@@ -172,8 +175,12 @@ def _attempt(
         "files": files,
         "resolver": note["resolver"],
     }
+    timeout = RESOLVE_TIMEOUT_SECONDS
+    if lock_files.waits(entry):  # The daemon regenerates it afterwards (issue #1014).
+        payload["lock_files"] = sandbox.lock_files_request(known["sandbox"])
+        timeout += sandbox.lock_files_wait()
     try:
-        report = request(SUBJECT, payload, RESOLVE_TIMEOUT_SECONDS)
+        report = request(SUBJECT, payload, timeout)
     except Exception as exc:  # noqa: BLE001 - A daemon that cannot resolve leaves it as it was.
         reason = str(getattr(exc, "message", "") or exc)[:300]
         return {**note, "status": "failed", "reason": reason}
@@ -223,7 +230,7 @@ def resolve_updates(
         return prepared
     if daemon_liveness.announces(SUBJECT, FEATURE) is not True:
         return prepared
-    if not conflict_prompt.resolvable({"files": first.get("files"), "stages": stages}):
+    if not conflict_prompt.resolvable({**first, "stages": stages}):
         return prepared
     try:
         with Session(engine) as session:

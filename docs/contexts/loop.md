@@ -485,6 +485,8 @@ instead, stays readable by id, and an Owner may unarchive it.
   the daemon's commit. Once per done task's commit, at most `MAX_PER_TASK`
   per task; the request goes through the bridge the worktree was prepared on
   (`tools/task_worktree.request`); the stages never reach the evidence.
+  A lock file is never put to DevOps: the daemon regenerates it after the
+  other files (`contracts/lock_files`, issue #1014).
   Never raises. Issue #781, point 1.
 - `delivery_faults.py`: opt-in, once an implementation task's criteria pass:
   asks the daemon to plant small faults in the lines it wrote and to run the

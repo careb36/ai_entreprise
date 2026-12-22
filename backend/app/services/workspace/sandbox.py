@@ -88,6 +88,22 @@ def test_wait() -> float:
     )
 
 
+def lock_files_request(box: dict[str, Any]) -> dict[str, Any]:
+    """The ``lock_files`` field of a merge request (issue #1014): the company's
+    sandbox *box*, in which a conflicted lock file is regenerated, with the network a dependency
+    install has, and only while installs are on."""
+    network = settings.DELIVERY_INSTALL_ENABLED and settings.DELIVERY_INSTALL_NETWORK
+    return {
+        "sandbox": {**box, "network": bool(network)},
+        "timeout_seconds": lock_files_wait(),
+    }
+
+
+def lock_files_wait() -> float:
+    """What a merge that may regenerate a lock file adds to the backend's wait."""
+    return min(float(settings.DELIVERY_INSTALL_TIMEOUT_SECONDS), DAEMON_MAX_SECONDS)
+
+
 def scope_for(company_id: Any) -> str:
     """What keeps one company's environment volume apart from another's on
     the same folder; empty for the deployment's default."""

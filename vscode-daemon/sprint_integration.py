@@ -54,6 +54,8 @@ import forge_gate
 import git_auto_resolve
 import git_base
 import git_resolve
+import lock_regen
+import merge_mark
 from git_workspace import GitError, merge_one, run_git, valid_branch, worktree_for
 
 SPRINT_BRANCH_PREFIX = "fabrique/sprint-"
@@ -182,16 +184,23 @@ def _conflict(worktree: Path, ref: str, result, full: bool = True) -> Dict[str, 
     }
 
 
-def _merge(worktree: Path, tip: str, ref: str, branch: str, full: bool):
+def _merge(worktree: Path, tip: str, ref: str, branch: str, full: bool, locks: lock_regen.Regenerator):
     """``(commit, resolved, conflict)``: the merge of *tip* made by git or by a
     deterministic resolver (``git_auto_resolve``), or the conflict, aborted."""
+    with merge_mark.merging(worktree, tip):
+        return _merge_marked(worktree, tip, ref, branch, full, locks)
+
+
+def _merge_marked(worktree: Path, tip: str, ref: str, branch: str, full: bool, locks: lock_regen.Regenerator):
     result = merge_one(worktree, tip, f"Merge {ref} into {branch}")
     if result.returncode == 0:
         return _head(worktree), None, None
     report = _conflict(worktree, ref, result, full)
-    resolved = git_auto_resolve.resolve_merge(worktree, ref, branch)
+    resolved = git_auto_resolve.resolve_merge(worktree, ref, branch, locks)
     if resolved:
         return _head(worktree), resolved, None
+    if locks.notes and report["files"]:  # Why a lock file waits, or is a person's (issue #1014).
+        report["lock_files"] = locks.notes
     run_git(["merge", "--abort"], worktree, check=False)
     return None, None, report
 
@@ -252,7 +261,7 @@ def _depends(spec: Dict[str, Any]) -> Dict[str, set]:
     return closed
 
 
-def _queue(worktree: Path, branch: str, todo: list, depends: Dict[str, set]):
+def _queue(worktree: Path, branch: str, todo: list, depends: Dict[str, set], locks: lock_regen.Regenerator):
     """Merge each ``(ref, tip)`` of *todo*; a conflicted branch is skipped and
     the next ones still merged, except its dependents (``skipped``).
 
@@ -271,7 +280,7 @@ def _queue(worktree: Path, branch: str, todo: list, depends: Dict[str, set]):
                 skipped.append({"branch": ref, "after": after})
                 still.append((ref, tip))
                 continue
-            commit, how, report = _merge(worktree, tip, ref, branch, full=not conflicts)
+            commit, how, report = _merge(worktree, tip, ref, branch, full=not conflicts, locks=locks)
             if report is not None:
                 blocked[ref] = [ref]
                 conflicts.append(report)
@@ -292,7 +301,8 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
     *spec*: ``branch`` (``fabrique/sprint-<id>``), ``base`` (where it starts
     when it does not exist yet: a branch or a commit; empty for what the
     repository has checked out), ``merge`` (the task branches in the order
-    to merge them) and ``depends_on`` (branch -> the branches it builds on).
+    to merge them), ``depends_on`` (branch -> the branches it builds on) and
+    ``lock_files`` (how a conflicted lock file is regenerated, ``lock_regen``).
     """
     branch = str(spec.get("branch") or "")
     if not (valid_branch(branch) and branch.startswith(SPRINT_BRANCH_PREFIX)):
@@ -307,6 +317,14 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
     policy = forge_gate.of(spec)
     base_commit, base_status = git_base.start_point(root, base, policy)
     worktree = worktree_for(root, branch, base_commit)
+    # A merge a stopped daemon left half made is dropped; one it did not start refuses the request.
+    with merge_mark.holding(worktree):
+        return _integrate(root, worktree, spec, branch, refs, base, policy, base_commit, base_status)
+
+
+def _integrate(root: Path, worktree: Path, spec: Dict[str, Any], branch: str, refs: list, base: str,
+               policy: str, base_commit: str, base_status: Dict[str, Any]) -> Dict[str, Any]:
+    locks = lock_regen.Regenerator(spec.get("lock_files"))
     start = _head(worktree)
     already, missing, refused = [], [], []
     merged, resolved, conflicts, skipped = [], [], [], []
@@ -317,7 +335,7 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
         # A branch started earlier lacks what the base gained since: merged in
         # first, as a pull request's "update branch" does, so it only moves forward.
         ref = str(base_status.get("started_from") or base)
-        commit, how, report = _merge(worktree, base_commit, ref, branch, full=True)
+        commit, how, report = _merge(worktree, base_commit, ref, branch, full=True, locks=locks)
         if report is not None:
             # Every task branch builds on the base: none is attempted.
             conflicts.append(report)
@@ -340,7 +358,7 @@ def integrate(workspace_root: str, spec: Dict[str, Any]) -> Dict[str, Any]:
             else:
                 todo.append((ref, tip))
     if todo:
-        merged, done, conflicts, skipped = _queue(worktree, branch, todo, _depends(spec))
+        merged, done, conflicts, skipped = _queue(worktree, branch, todo, _depends(spec), locks)
         resolved += done
     conflict = conflicts[0] if conflicts else None
     commit = _head(worktree)

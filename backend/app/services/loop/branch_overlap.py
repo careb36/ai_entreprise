@@ -42,7 +42,7 @@ from typing import Any
 from models import BacklogItem
 from sqlmodel import Session, select
 
-from services.contracts import text_codes
+from services.contracts import lock_files, text_codes
 from services.tasks import board, task_events
 from services.workspace import daemon_liveness, git_workflow, workspace_daemon
 
@@ -69,6 +69,7 @@ _KEPT = (
     "files",
     "resolved",
     "resolution",
+    "lock_files",
 )
 
 
@@ -177,6 +178,9 @@ def update_text(entry: dict[str, Any]) -> str:
         if attempt
         else ""
     )
+    why = lock_files.reason(entry)
+    if why:
+        asked += f" Not regenerated: {why}."
     files = _files(list(entry.get("files") or []))
     if attempt:
         said["status"] = str(attempt.get("status"))
@@ -186,7 +190,9 @@ def update_text(entry: dict[str, Any]) -> str:
         f"branch before this attempt conflicted in "
         f"{files}; the merge was aborted and "
         f"nothing was written.{asked} The sprint's integration will meet the conflict.",
-        quote="; ".join(filter(None, (files, str(attempt.get("reason") or "")))),
+        quote="; ".join(
+            filter(None, (files, str(attempt.get("reason") or ""), why or ""))
+        ),
         **said,
     )
 

@@ -3,6 +3,7 @@ import { GitBranch, RefreshCw } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { integrationApi } from '../services/integration'
 import { IntegrationActions } from './IntegrationActions'
+import { IntegrationLockFiles } from './IntegrationLockFiles'
 import { IntegrationResolutions } from './IntegrationResolutions'
 import { IntegrationReview } from './IntegrationReview'
 import { Panel } from './ui'
@@ -64,6 +65,7 @@ export function SprintIntegration({ sprintId, companyId, canReview = false, canC
           </p>
         )}
         <IntegrationResolutions history={integration?.history} sprintId={sprintId} canAccept={canReview} />
+        <IntegrationLockFiles history={integration?.history} />
         {companyId !== undefined && <IntegrationActions plan={data} companyId={companyId} canManage={canReview} />}
         {integration?.latest && companyId !== undefined && (
           <IntegrationReview sprintId={sprintId} companyId={companyId} canReview={canReview} canConfigure={canConfigure} />

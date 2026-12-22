@@ -34,6 +34,7 @@ from models.integration import SprintIntegration
 from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import lock_files
 from services.loop import sod_requesters
 from services.platform import sod
 from services.release import (
@@ -138,6 +139,8 @@ def sprint_integration(
                 # DevOps's attempts at this integration's conflict (#781):
                 # the resolver's answer is a claim, ``observed`` the daemon's.
                 "resolutions": (row.details or {}).get("resolutions") or [],
+                # Each lock file in conflict: regenerated, or why not (#1014).
+                "lock_files": lock_files.of_integration(row.details),
                 # The suite, type check and lint on its merged tree, observed.
                 "checks": integration_checks.summary(row.test_run),
                 "checks_note": integration_checks.note(row.test_run),
