@@ -18,7 +18,6 @@ connection that never worked. Every change writes an audit row naming the
 fields changed, never a secret's value.
 """
 
-import asyncio
 from datetime import UTC, datetime
 
 from auth_policy import current_user_if_required, require_company_role
@@ -101,7 +100,7 @@ def _audit(session: Session, company_id: int, actor: User, action: str, **result
 
 
 @router.get("/companies/{company_id}/sso")
-async def get_sso(
+def get_sso(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -121,7 +120,7 @@ async def get_sso(
 
 
 @router.put("/companies/{company_id}/sso")
-async def put_sso(
+def put_sso(
     company_id: int,
     req: SsoConnectionIn,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -216,7 +215,7 @@ async def put_sso(
 
 
 @router.post("/companies/{company_id}/sso/test")
-async def test_sso(
+def test_sso(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -226,7 +225,7 @@ async def test_sso(
     row = _row(session, company_id)
     if row is None:
         raise HTTPException(status_code=404, detail="no SSO connection")
-    result = await asyncio.to_thread(conns.test, row)
+    result = conns.test(row)
     session.add(row)
     session.commit()
     session.refresh(row)
@@ -234,7 +233,7 @@ async def test_sso(
 
 
 @router.delete("/companies/{company_id}/sso", status_code=204)
-async def delete_sso(
+def delete_sso(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

@@ -25,6 +25,7 @@ from logging_config import logger
 from models import Agent, BacklogItem, ProjectDiscovery, Sprint
 from models.architecture import ARCHITECTURE_PATH, Architecture
 from models.specification import Specification
+from off_loop import on_loop
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select, text
 
@@ -421,7 +422,7 @@ async def _adr_entries(nats_client: Any, root: str, timeout: float) -> list[str]
     return [entry for entry in entries or [] if isinstance(entry, str)]
 
 
-async def write_document(
+def write_document(
     nats_client: Any, session: Session, arch: Architecture, timeout: float
 ) -> dict[str, Any]:
     """Write ``docs/ARCHITECTURE.md`` and one ADR file per decision through the daemon.
@@ -446,7 +447,7 @@ async def write_document(
     if discovery is None or not discovery.project_path:
         raise ArchAuthorError("The company has no project folder to write to")
     root = discovery.project_path
-    entries = await _adr_entries(nats_client, root, timeout)
+    entries = on_loop(_adr_entries, nats_client, root, timeout)
     spec = session.get(Specification, arch.specification_id)
     approved_on = (
         arch.approved_at.date().isoformat()
@@ -476,7 +477,8 @@ async def write_document(
             for adr in adrs
         ],
     ]
-    reply = await daemon_request(
+    reply = on_loop(
+        daemon_request,
         nats_client,
         "workspace.generate",
         {

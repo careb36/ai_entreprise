@@ -51,6 +51,13 @@ class Context:
             self._company = read_company(self.sprint, self.engine)
         return self._company
 
+    async def read_first(self) -> None:
+        """``company`` read on a thread, before an async method needs it."""
+        if self._company is None:
+            self._company = await asyncio.to_thread(
+                read_company, self.sprint, self.engine
+            )
+
     async def _detect(self) -> tuple[dict | None, dict]:
         if self._detected is None:
             self._detected = await detect_project(
@@ -60,6 +67,7 @@ class Context:
 
     async def profile(self) -> dict[str, Any]:
         if self._profile is None:
+            await self.read_first()
             detected, _folders = await self._detect()
             self._profile = stack_profiles.resolve(
                 detected, self.company().get("overrides")
@@ -70,6 +78,7 @@ class Context:
         """The folders with a profile of their own (``stack_roots``): none
         for a single-root project whose company names none."""
         if self._folders is None:
+            await self.read_first()
             overrides = self.company().get("overrides") or {}
             found: dict = {}
             # Folders are searched for only when the root has neither a test
@@ -106,6 +115,7 @@ class Context:
         the detected profile's, which is absent when the project has no suite
         (npm's placeholder script, nothing for pytest to collect), and then
         the older detector (another runner's suite beside the root stack)."""
+        await self.read_first()
         own = self.company().get("overrides") or {}
         if "test" in own and own["test"] is not None and not str(own["test"]).strip():
             return None, "tests turned off by the company's stack profile"

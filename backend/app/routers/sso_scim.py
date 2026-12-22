@@ -46,7 +46,7 @@ def _base_url(request: Request, conn: SsoConnection) -> str:
 
 
 @router.get("/companies/{company_id}/sso/scim")
-async def get_scim(
+def get_scim(
     company_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -61,7 +61,7 @@ async def get_scim(
 
 
 @router.post("/companies/{company_id}/sso/scim/token")
-async def issue_scim_token(
+def issue_scim_token(
     company_id: int,
     request: Request,
     response: Response,
@@ -90,7 +90,7 @@ async def issue_scim_token(
 
 
 @router.delete("/companies/{company_id}/sso/scim/token", status_code=204)
-async def revoke_scim_token(
+def revoke_scim_token(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

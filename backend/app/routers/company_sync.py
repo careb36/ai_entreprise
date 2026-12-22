@@ -31,6 +31,7 @@ from config import settings
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request
 from models import Company, User
+from off_loop import on_loop
 from pydantic import Field
 from schemas import CompanyInitRequest, RequestModel
 from security import limiter
@@ -171,7 +172,7 @@ def _account(
 
 @router.post("/workspace/git_check")
 @limiter.limit(_git_check_limit, key_func=_per_account)
-async def check_folder_git(
+def check_folder_git(
     request: Request,
     payload: FolderGitCheck,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -192,7 +193,8 @@ async def check_folder_git(
         )
     base = git_setup.clean_base(payload.git_base_branch)
     path = payload.project_path.strip()
-    observed = await folder_check.check_folder(
+    observed = on_loop(
+        folder_check.check_folder,
         getattr(request.app.state, "nats_client", None),
         path,
         base,
@@ -205,7 +207,7 @@ async def check_folder_git(
 
 
 @router.post("/companies/{company_id}/git/sync_base")
-async def sync_company_base(
+def sync_company_base(
     company_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -216,7 +218,7 @@ async def sync_company_base(
     company = session.get(Company, company_id)
     if company is None:
         raise HTTPException(status_code=404, detail="Company not found")
-    return await base_sync.sync_company(
+    return base_sync.sync_company(
         getattr(request.app.state, "nats_client", None),
         session,
         company,

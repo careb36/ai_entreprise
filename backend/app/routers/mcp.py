@@ -27,6 +27,7 @@ from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException
 from models import McpServer, User
+from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
 from services.tools import mcp_client, mcp_config
@@ -72,7 +73,7 @@ def _load(
 
 
 @router.get("/mcp/servers")
-async def list_servers(
+def list_servers(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -87,7 +88,7 @@ async def list_servers(
 
 
 @router.post("/mcp/servers", status_code=201)
-async def put_servers(
+def put_servers(
     req: McpServersRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -96,10 +97,8 @@ async def put_servers(
     require_company_role(session, user, req.company_id, "Manager")
     try:
         # Normalizing resolves each URL's host (``socket.getaddrinfo``), which
-        # blocks: off the event loop.
-        definitions = await asyncio.to_thread(
-            mcp_config.parse_mcp_servers, req.mcpServers
-        )
+        # blocks this handler's thread, not the event loop.
+        definitions = mcp_config.parse_mcp_servers(req.mcpServers)
     except mcp_config.McpConfigError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     rows = mcp_config.upsert_servers(session, req.company_id, definitions, _actor(user))
@@ -107,7 +106,7 @@ async def put_servers(
 
 
 @router.patch("/mcp/servers/{server_id}")
-async def patch_server(
+def patch_server(
     server_id: int,
     req: McpServerPatch,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -131,7 +130,7 @@ async def patch_server(
 
 
 @router.delete("/mcp/servers/{server_id}", status_code=204)
-async def delete_server(
+def delete_server(
     server_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -142,7 +141,7 @@ async def delete_server(
 
 
 @router.get("/mcp/servers/{server_id}/tools")
-async def server_tools(
+def server_tools(
     server_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -171,8 +170,10 @@ async def server_tools(
     name, company_id = server.name, server.company_id
     mcp_config.audit_start(session, server, company_id, actor, "discovery")
     try:
-        tools = await asyncio.wait_for(
-            mcp_client.list_tools(spec), timeout=DISCOVERY_TIMEOUT_SECONDS
+        tools = on_loop(
+            asyncio.wait_for,
+            mcp_client.list_tools(spec),
+            timeout=DISCOVERY_TIMEOUT_SECONDS,
         )
     except TimeoutError as exc:
         raise HTTPException(

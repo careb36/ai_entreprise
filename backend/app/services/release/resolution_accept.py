@@ -52,6 +52,7 @@ from typing import Any
 
 from models.integration import SprintIntegration
 from models.sprint import Sprint
+from off_loop import on_loop
 from sqlmodel import Session, select
 
 from services.loop import sod_requesters
@@ -287,7 +288,7 @@ def record(
     return entry
 
 
-async def accept(
+def accept(
     nats_client: Any,
     session: Session,
     row: SprintIntegration,
@@ -304,7 +305,8 @@ async def accept(
     Raises ``workspace_daemon.DaemonUnavailable`` or ``DaemonError`` when the
     daemon could not answer; nothing is recorded then."""
     note = (row.details or {})["resolutions"][index]
-    report = await workspace_daemon.daemon_request(
+    report = on_loop(
+        workspace_daemon.daemon_request,
         nats_client,
         "workspace.git.resolve",
         request_of(row, note, by, edited),

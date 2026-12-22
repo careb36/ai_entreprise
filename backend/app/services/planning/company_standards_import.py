@@ -33,6 +33,7 @@ import base64
 import binascii
 from typing import Any
 
+from off_loop import on_loop
 from sqlmodel import Session
 
 from services.contracts import company_standards as schema
@@ -161,7 +162,7 @@ def dry_run(
     return judge.dry_run_summary(judge.evaluate(standards, obs))
 
 
-async def import_draft(
+def import_draft(
     session: Session,
     nats_client: Any,
     company: Any,
@@ -171,7 +172,7 @@ async def import_draft(
     proposed_by: str | None = None,
 ):
     """Read, hash, validate, dry-run and store a draft (module docstring)."""
-    root, first = await _head(session, nats_client, company, [schema.PATH])
+    root, first = _head(session, nats_client, company, [schema.PATH])
     commit = first["commit"]
     entry = (first.get("files") or [{}])[0]
     raw = _bytes(entry)
@@ -180,7 +181,7 @@ async def import_draft(
             409,
             f"{schema.PATH} is {entry.get('status') or 'missing'} at the head of the default branch ({commit[:12]})",
         )
-    fields = await _read_at(nats_client, root, commit, raw)
+    fields = on_loop(_read_at, nats_client, root, commit, raw)
     fields["sandbox_seen"] = fields["sandbox_seen"] or str(
         first.get("sandbox_required") or ""
     )
@@ -197,11 +198,11 @@ async def import_draft(
     )
 
 
-async def present_at_head(
+def present_at_head(
     session: Session, nats_client: Any, company: Any, paths: list[str]
 ) -> list[str]:
     """Which of *paths* are regular files at the default branch's head."""
-    _root, reply = await _head(session, nats_client, company, paths)
+    _root, reply = _head(session, nats_client, company, paths)
     return [
         str(f.get("path"))
         for f in reply.get("files") or []
@@ -209,7 +210,7 @@ async def present_at_head(
     ]
 
 
-async def draft_from_bytes(
+def draft_from_bytes(
     session: Session,
     nats_client: Any,
     company: Any,
@@ -225,9 +226,9 @@ async def draft_from_bytes(
     every-delivery migration), read exactly like an import at the default
     branch's head: its guards and baselines hashed here, its dry run on that
     tree. Never activates anything."""
-    root, first = await _head(session, nats_client, company, [schema.PATH])
+    root, first = _head(session, nats_client, company, [schema.PATH])
     commit = first["commit"]
-    fields = await _read_at(nats_client, root, commit, raw)
+    fields = on_loop(_read_at, nats_client, root, commit, raw)
     fields["sandbox_seen"] = fields["sandbox_seen"] or str(
         first.get("sandbox_required") or ""
     )
@@ -247,15 +248,15 @@ async def draft_from_bytes(
     )
 
 
-async def _head(session: Session, nats_client: Any, company: Any, paths: list[str]):
+def _head(session: Session, nats_client: Any, company: Any, paths: list[str]):
     """The project folder and the daemon's reply for *paths* at the head of
     the default branch."""
     root = sandbox.project_path(session, company.id)
     if not root:
         raise ImportUnavailable(409, "The company has no project folder to read")
     base = getattr(company, "git_base_branch", None) or ""
-    reply = await _ask(
-        nats_client, {"workspace_root": root, "base": base, "paths": paths}
+    reply = on_loop(
+        _ask, nats_client, {"workspace_root": root, "base": base, "paths": paths}
     )
     return root, reply
 

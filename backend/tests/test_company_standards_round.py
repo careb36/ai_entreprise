@@ -39,6 +39,7 @@ from services.platform import company_standards_setting as setting
 from services.workspace import stack_roots
 from sod_helpers import _person, auth_on  # noqa: F401 - an autouse fixture
 from sqlmodel import select
+from starlette.concurrency import run_in_threadpool
 from test_company_standards_import import _company, _Nats, _write, git
 from worker_stages import use_engine
 
@@ -333,7 +334,11 @@ def test_the_migration_waits_while_the_company_s_own_import_runs_a_command(
         "import"
     }
     with pytest.raises(importer.ImportUnavailable) as refusal:
-        asyncio.run(migration.migrate(sqlite_session, _Nats(), company, COMMANDS))
+        asyncio.run(
+            run_in_threadpool(
+                migration.migrate, sqlite_session, _Nats(), company, COMMANDS
+            )
+        )
     assert f"v{own.version}" in refusal.value.detail
     assert f"v{refused.version}" not in refusal.value.detail
 

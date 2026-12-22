@@ -70,6 +70,8 @@ SOD_EMERGENCY = "sod-emergency"
 SCIM_GROUP = "scim-group"
 # The first account of an empty instance (issue #952).
 REGISTRATION = "registration"
+# The next support ticket's number, held until the ticket is committed.
+TICKET_NUMBER = "ticket-number"
 # One request under an ``Idempotency-Key`` (``idempotency.py``).
 IDEMPOTENCY_KEY = "idempotency-key"
 

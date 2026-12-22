@@ -86,7 +86,7 @@ def _with_observed(
 
 
 @router.get("/sprints/{sprint_id}/board_notes")
-async def list_board_notes(
+def list_board_notes(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -103,7 +103,7 @@ async def list_board_notes(
 
 
 @router.post("/sprints/{sprint_id}/board_notes", status_code=201)
-async def add_board_note(
+def add_board_note(
     sprint_id: int,
     req: BoardNoteCreateRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -146,7 +146,7 @@ async def add_board_note(
 
 
 @router.post("/board_notes/{note_id}/mark_wrong")
-async def mark_board_note_wrong(
+def mark_board_note_wrong(
     note_id: int,
     req: MarkWrongRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

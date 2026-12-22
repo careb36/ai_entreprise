@@ -52,7 +52,7 @@ def _code_of(message: AgentMessage, threads: dict[int, Any]) -> dict[str, Any]:
 
 
 @router.get("/messages")
-async def list_messages(
+def list_messages(
     company_id: int,
     sprint_id: int | None = None,
     backlog_item_id: int | None = None,

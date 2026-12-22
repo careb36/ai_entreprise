@@ -118,7 +118,7 @@ def _member_ids(session: Session, team: Team) -> list[int]:
 
 
 @router.get("/companies/{company_id}/teams")
-async def list_teams(
+def list_teams(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -162,7 +162,7 @@ async def list_teams(
 
 
 @router.post("/companies/{company_id}/teams", status_code=201)
-async def create_team(
+def create_team(
     company_id: int,
     body: TeamCreate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -201,7 +201,7 @@ async def create_team(
 
 
 @router.patch("/companies/{company_id}/teams/{team_id}")
-async def update_team(
+def update_team(
     company_id: int,
     team_id: int,
     body: TeamUpdate,
@@ -266,7 +266,7 @@ async def update_team(
 
 
 @router.delete("/companies/{company_id}/teams/{team_id}", status_code=204)
-async def delete_team(
+def delete_team(
     company_id: int,
     team_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -297,7 +297,7 @@ async def delete_team(
 
 
 @router.put("/companies/{company_id}/teams/{team_id}/members/{user_id}")
-async def add_team_member(
+def add_team_member(
     company_id: int,
     team_id: int,
     user_id: int,
@@ -343,7 +343,7 @@ async def add_team_member(
 
 
 @router.delete("/companies/{company_id}/teams/{team_id}/members/{user_id}")
-async def remove_team_member(
+def remove_team_member(
     company_id: int,
     team_id: int,
     user_id: int,

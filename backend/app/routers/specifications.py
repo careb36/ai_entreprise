@@ -15,7 +15,6 @@ The ids of requirements and criteria come from ``services.planning.spec_check``,
 never from a request or a model; the check decides what can be approved.
 """
 
-import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -147,7 +146,7 @@ def _only_draft(spec: Specification) -> None:
 
 
 @router.get("")
-async def list_specifications(
+def list_specifications(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -163,7 +162,7 @@ async def list_specifications(
 
 
 @router.get("/{spec_id}")
-async def get_specification(
+def get_specification(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -173,7 +172,7 @@ async def get_specification(
 
 
 @router.post("", status_code=201)
-async def create_specification(
+def create_specification(
     req: SpecificationCreate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -189,7 +188,7 @@ async def create_specification(
 
 
 @router.put("/{spec_id}")
-async def update_specification(
+def update_specification(
     spec_id: int,
     req: SpecificationBody,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -206,7 +205,7 @@ async def update_specification(
 
 
 @router.post("/draft")
-async def draft_specification(
+def draft_specification(
     req: DraftRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -232,8 +231,7 @@ async def draft_specification(
         .where(ProjectDiscovery.company_id == req.company_id)
         .order_by(text("created_at DESC"))
     ).first()
-    # What the PO is asked is read here, with the request's session; only the
-    # call to the proxy runs in a thread (a session is not shared).
+    # What the PO is asked is read first: the call to the proxy uses no session.
     request = spec_author.prepare(
         session,
         req.company_id,
@@ -242,7 +240,7 @@ async def draft_specification(
         existing,
     )
     try:
-        content = await asyncio.to_thread(spec_author.draft_from, request)
+        content = spec_author.draft_from(request)
     except spec_author.SpecAuthorError as exc:
         raise HTTPException(
             status_code=502, detail=f"The PO gave no usable draft: {exc}"
@@ -264,7 +262,7 @@ async def draft_specification(
 
 
 @router.post("/{spec_id}/questions/{index}")
-async def answer_question(
+def answer_question(
     spec_id: int,
     index: int,
     req: AnswerRequest,
@@ -288,7 +286,7 @@ async def answer_question(
 
 
 @router.post("/{spec_id}/approve")
-async def approve_specification(
+def approve_specification(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -324,7 +322,7 @@ async def approve_specification(
 
 
 @router.get("/{spec_id}/diff")
-async def diff_specification(
+def diff_specification(
     spec_id: int,
     against: int | None = Query(default=None),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -362,7 +360,7 @@ async def diff_specification(
 
 
 @router.get("/{spec_id}/impact")
-async def specification_impact(
+def specification_impact(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -373,7 +371,7 @@ async def specification_impact(
 
 
 @router.post("/{spec_id}/revise", status_code=201)
-async def revise_specification(
+def revise_specification(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

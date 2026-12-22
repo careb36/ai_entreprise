@@ -27,6 +27,7 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 from models import Company
+from off_loop import on_loop
 from sqlmodel import Session
 
 from services.platform import forge_policy_setting
@@ -79,13 +80,14 @@ def record(
     session.commit()
 
 
-async def base_status(request: Request, session: Session, company: Company) -> dict:
+def base_status(request: Request, session: Session, company: Company) -> dict:
     """The folder and its base against the remote, as the daemon observed it now, or why unknown."""
     path = _project_path(session, company.id)
     if not path:
         return {"state": "unknown", "reason": "The company has no project folder"}
     try:
-        observed = await daemon_request(
+        observed = on_loop(
+            daemon_request,
             getattr(request.app.state, "nats_client", None),
             "workspace.git.base_status",
             {

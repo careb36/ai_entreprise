@@ -31,7 +31,7 @@ CLOSED = "completed"
 
 
 @router.get("/sprints/{sprint_id}/progress")
-async def sprint_progress(
+def sprint_progress(
     sprint_id: int,
     granularity: Literal["day", "event"] = Query("day"),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -76,7 +76,7 @@ async def sprint_progress(
 
 
 @router.get("/specifications/{spec_id}/progress")
-async def specification_progress(
+def specification_progress(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

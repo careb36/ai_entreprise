@@ -21,6 +21,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import request_database
 from audit_chain import verify_chain
 from audit_signing import verify_audit_row
 from auth_policy import (
@@ -37,6 +38,7 @@ from fastapi.responses import StreamingResponse
 from logging_config import logger
 from models import AuditLog, BacklogItem, BusinessUnit, Sprint, User
 from models.agent_run import AgentRun
+from off_loop import on_loop
 from schemas import AuditRequest, GenerateRequest
 from services.platform import audit_anchors, memory_graph
 from services.platform.agent_service import AgentService
@@ -287,7 +289,7 @@ async def generate_glassroom_sse(
 
 
 @router.post("/generate")
-async def generate(
+def generate(
     req: GenerateRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -314,7 +316,8 @@ async def generate(
             ),
         )
     service = AgentService(nats_client=request.app.state.nats_client)
-    interaction_id = await service.generate_package(
+    interaction_id = on_loop(
+        service.generate_package,
         company_id=req.company_id,
         business_unit_id=req.business_unit_id,
         story=req.story,
@@ -373,7 +376,7 @@ def _write_company(session, user, company_id, context, interaction_id=None):
 
 
 @router.post("/audit")
-async def audit(
+def audit(
     req: AuditRequest,
     company_id: int | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -409,7 +412,7 @@ async def audit(
 
 
 @router.get("/audit/verify")
-async def verify_audit(
+def verify_audit(
     interaction_id: str = Query(...),
     company_id: int | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -457,7 +460,7 @@ async def verify_audit(
 
 
 @router.get("/audit/chain")
-async def verify_audit_chain(
+def verify_audit_chain(
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -481,7 +484,7 @@ async def verify_audit_chain(
 
 
 @router.get("/memory/search")
-async def search_memory(
+def search_memory(
     request: Request,
     query: str = Query(...),
     limit: int = Query(10, ge=1, le=100),
@@ -510,7 +513,7 @@ async def search_memory(
 
 
 @router.post("/memory/store")
-async def store_memory(
+def store_memory(
     request: Request,
     content: str,
     metadata: dict | None = None,
@@ -566,19 +569,16 @@ async def glassroom_stream(
     """
     Server-Sent Events (SSE) stream for real-time Glassroom monitoring.
 
-    On connect, replays past agent activity from backlog item comments so the
-    user sees the full conversation history.  Then switches to live streaming
-    via NATS.  A keepalive ping is sent every 15 seconds.
+    On connect, replays past agent activity from backlog item comments, then
+    streams live from NATS.  A keepalive ping is sent every 15 seconds.
 
-    If NATS is unavailable, a red system error event is emitted immediately so
-    the user sees a clear explanation instead of silent inactivity.
+    If NATS is unavailable, a system error event says so immediately.
 
-    A browser EventSource cannot send an Authorization header: with
-    authentication required, the stream takes a short-lived ``ticket`` for
-    this sprint from ``POST /v1/sprints/{id}/stream_ticket`` instead.
+    A browser EventSource sends no Authorization header: with authentication
+    required, it takes a ``ticket`` from ``POST /v1/sprints/{id}/stream_ticket``.
     """
     if settings.AUTH_REQUIRED:
-        _check_stream_ticket(sprint_id, ticket)
+        await request_database.in_slot(_check_stream_ticket, sprint_id, ticket)
     queue: asyncio.Queue[str] = asyncio.Queue()
     register_sse_connection(sprint_id, queue)
 

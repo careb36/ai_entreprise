@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 from lifecycle import shutdown, startup
 from metrics import setup_metrics
 from rate_limit import setup_rate_limit
+from request_database import setup_request_database
 from routers.access_review import router as access_review_router
 from routers.acknowledgements import router as acknowledgements_router
 from routers.agent_runs import router as agent_runs_router
@@ -186,6 +187,9 @@ app.add_middleware(
 
 # Setup security (rate limiting + security headers)
 setup_security(app)
+
+# A request's database work: bounded, and 503 when the database does not answer
+setup_request_database(app)
 
 # Setup Prometheus metrics
 setup_metrics(app)

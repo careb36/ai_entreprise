@@ -216,7 +216,7 @@ def liveness(now: float | None = None) -> dict[str, Any]:
     """The heartbeat-based state: the best of every daemon heard, with each one's detail."""
     clock = time.monotonic() if now is None else now
     daemons = []
-    for entry in _daemons.values():
+    for entry in list(_daemons.values()):
         seen = entry.get("heartbeat_monotonic")
         age = None if seen is None else max(0.0, clock - seen)
         if age is None:
@@ -279,7 +279,7 @@ def incompatibility(now: float | None = None) -> str | None:
 def _recent(clock: float) -> list[dict[str, Any]]:
     return [
         entry
-        for entry in _daemons.values()
+        for entry in list(_daemons.values())
         if clock - entry.get("observed_monotonic", clock)
         <= settings.DAEMON_HEARTBEAT_OFFLINE_SECONDS
     ]

@@ -100,6 +100,8 @@ class Refusal(Exception):
 
 
 async def _body(request: Request) -> bytes:
+    """The signed bytes. A dependency declared before the session: a body that
+    arrives slowly holds no database slot (``request_database``)."""
     body = await request.body()
     if len(body) > MAX_BODY_BYTES:
         raise HTTPException(status_code=413, detail="Request too large")
@@ -392,12 +394,12 @@ def _slack_reply(text: str) -> JSONResponse:
 
 @router.post("/slack/{public_id}/interactions")
 @limiter.limit(_rate_limit)
-async def slack_interactions(
+def slack_interactions(
     request: Request,
     public_id: str,
+    body: bytes = Depends(_body),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
-    body = await _body(request)
     row = _connection(session, "slack", public_id)
     try:
         verify_slack(
@@ -526,12 +528,12 @@ def _teams_reply(text: str) -> JSONResponse:
 
 @router.post("/teams/{public_id}/messages")
 @limiter.limit(_rate_limit)
-async def teams_messages(
+def teams_messages(
     request: Request,
     public_id: str,
+    body: bytes = Depends(_body),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
-    body = await _body(request)
     row = _connection(session, "teams", public_id)
     try:
         verify_teams(conns.secret_of(row), request.headers.get("Authorization"), body)

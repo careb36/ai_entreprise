@@ -290,6 +290,7 @@ async def run(
         {"workspace_root": reply["base_worktree"], "test_report": REPORT},
         engine,
     )
+    await ctx.read_first()
     await delivery_commands.prepare_stack_image(ctx)
     await delivery_commands.install_dependencies(ctx)
     await delivery_commands.run_tests(ctx, test_run["command"])

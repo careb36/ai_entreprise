@@ -935,7 +935,24 @@ Several backend replicas may share one Postgres and NATS, with the same
 
 - Set Postgres `tcp_keepalives_idle` (e.g. 60) so a vanished host's tasks
   are released.
-- Size `max_connections` for `replicas × (5 + 10 + 3)`.
+- Size `max_connections` for `replicas × (25 + 3)`: up to 25 pooled
+  connections (`backend/app/database.py`), 3 for the integration locks.
+
+### When the database is slow or does not answer
+
+A process serves at most 15 requests with the database at once
+(`backend/app/request_database.py`). `/health`, `/health/live` and
+`/health/ready` use none of that and keep answering.
+
+| What a person or a log sees | Meaning |
+|---|---|
+| 503 `database_busy`, "No database slot in 10 s" | 15 requests held the database for 10 s: slow queries, or long requests (a plan, an integration) at once |
+| 503 `database_unavailable`, "Database unavailable on …" | The driver's reason follows: a statement over 30 s (with the locks it waited for), no connection, or a connection cut |
+| "Postgres said nothing for 35 s: connection cut" | The server is up in the network and silent: stopped, frozen, or packets lost |
+
+One wait for the database ends within 35 s, and a new connection is given up
+after 10 s, so a request against a stopped Postgres ends in about 45 s. A
+request that waits for a model or the daemon is not cut.
 
 ### Run the workers in their own process
 

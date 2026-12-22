@@ -85,7 +85,7 @@ def _company(session: Session, company_id: int) -> None:
 
 
 @router.get("/companies/{company_id}/intake")
-async def list_intake(
+def list_intake(
     company_id: int,
     status: str | None = Query(None),
     limit: int = Query(100, ge=1, le=500),
@@ -109,7 +109,7 @@ async def list_intake(
 
 
 @router.post("/companies/{company_id}/intake", status_code=201)
-async def create_intake(
+def create_intake(
     company_id: int,
     req: IntakeCreate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -139,7 +139,7 @@ async def create_intake(
 
 
 @router.get("/companies/{company_id}/intake-record")
-async def intake_record(
+def intake_record(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -166,7 +166,7 @@ def _item_for(session: Session, user: User | None, item_id: int, role: str):
 
 
 @router.get("/intake/{intake_id}")
-async def get_intake(
+def get_intake(
     intake_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -186,7 +186,7 @@ def _decided(session: Session, item) -> dict:
 
 
 @router.post("/intake/{intake_id}/accept")
-async def accept_intake(
+def accept_intake(
     intake_id: int,
     req: AcceptRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -214,7 +214,7 @@ async def accept_intake(
 
 
 @router.post("/intake/{intake_id}/decline")
-async def decline_intake(
+def decline_intake(
     intake_id: int,
     req: DeclineRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -230,7 +230,7 @@ async def decline_intake(
 
 
 @router.post("/intake/{intake_id}/duplicate")
-async def duplicate_intake(
+def duplicate_intake(
     intake_id: int,
     req: DuplicateRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -254,7 +254,7 @@ async def duplicate_intake(
 
 
 @router.post("/intake/{intake_id}/snooze")
-async def snooze_intake(
+def snooze_intake(
     intake_id: int,
     req: SnoozeRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -272,7 +272,7 @@ async def snooze_intake(
 
 
 @router.post("/intake/{intake_id}/reopen")
-async def reopen_intake(
+def reopen_intake(
     intake_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

@@ -60,7 +60,7 @@ _PERIOD = Query("week", pattern="^(day|week|month)$")
 
 
 @router.get("/companies/{company_id}/usage")
-async def get_usage(
+def get_usage(
     company_id: int,
     since: date | None = None,
     until: date | None = None,
@@ -73,7 +73,7 @@ async def get_usage(
 
 
 @router.get("/companies/{company_id}/usage.csv")
-async def export_usage(
+def export_usage(
     company_id: int,
     since: date | None = None,
     until: date | None = None,

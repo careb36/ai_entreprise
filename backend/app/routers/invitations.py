@@ -68,7 +68,7 @@ def _inviter(session: Session, user: User | None, company_id: int, role: str) ->
 
 
 @router.post("/company/invite", status_code=202)
-async def invite_member(
+def invite_member(
     req: InviteMemberRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -96,7 +96,7 @@ async def invite_member(
 
 
 @router.get("/invitations")
-async def my_invitations(
+def my_invitations(
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
@@ -140,7 +140,7 @@ def _respond(
 
 
 @router.post("/invitations/accept")
-async def accept_by_token(
+def accept_by_token(
     req: InvitationTokenRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -151,7 +151,7 @@ async def accept_by_token(
 
 
 @router.post("/invitations/{invitation_id}/accept")
-async def accept_invitation(
+def accept_invitation(
     invitation_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -169,7 +169,7 @@ async def accept_invitation(
 
 
 @router.post("/invitations/{invitation_id}/decline")
-async def decline_invitation(
+def decline_invitation(
     invitation_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -180,7 +180,7 @@ async def decline_invitation(
 
 
 @router.get("/companies/{company_id}/invitations")
-async def company_invitations(
+def company_invitations(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -197,7 +197,7 @@ async def company_invitations(
 
 
 @router.delete("/companies/{company_id}/invitations/{invitation_id}", status_code=204)
-async def revoke_invitation(
+def revoke_invitation(
     company_id: int,
     invitation_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

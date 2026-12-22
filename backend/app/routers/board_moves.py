@@ -60,7 +60,7 @@ def _task(
 
 
 @router.get("/backlog/{item_id}/carry_targets")
-async def carry_targets(
+def carry_targets(
     item_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -71,7 +71,7 @@ async def carry_targets(
 
 
 @router.post("/backlog/{item_id}/carry_over")
-async def carry_task_over(
+def carry_task_over(
     item_id: int,
     req: CarryRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -91,7 +91,7 @@ async def carry_task_over(
 
 
 @router.put("/backlog/{item_id}/content")
-async def edit_task_content(
+def edit_task_content(
     item_id: int,
     req: EditRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

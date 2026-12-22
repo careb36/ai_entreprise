@@ -91,7 +91,7 @@ def _company(session: Session, company_id: int) -> Company:
 
 
 @router.get("/companies/{company_id}/console_producers")
-async def get_console_producers(
+def get_console_producers(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -102,7 +102,7 @@ async def get_console_producers(
 
 
 @router.put("/companies/{company_id}/console_producers")
-async def set_console_producers(
+def set_console_producers(
     company_id: int,
     req: ConsoleProducersRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

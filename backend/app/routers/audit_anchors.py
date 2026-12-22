@@ -92,7 +92,7 @@ def _audit(session: Session, company_id: int, user: User | None, action: str, **
 
 
 @router.get("/audit/anchors")
-async def get_anchor_coverage(
+def get_anchor_coverage(
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -103,7 +103,7 @@ async def get_anchor_coverage(
 
 
 @router.post("/audit/anchors")
-async def take_anchor(
+def take_anchor(
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -122,7 +122,7 @@ async def take_anchor(
 
 
 @router.get("/audit/anchors/settings")
-async def get_anchor_settings(
+def get_anchor_settings(
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -133,7 +133,7 @@ async def get_anchor_settings(
 
 
 @router.put("/audit/anchors/settings")
-async def put_anchor_settings(
+def put_anchor_settings(
     req: AnchorSettingsRequest,
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -180,7 +180,7 @@ async def put_anchor_settings(
 
 
 @router.get("/audit/anchors/statement")
-async def get_head_statement(
+def get_head_statement(
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -202,7 +202,7 @@ async def get_head_statement(
 
 
 @router.post("/audit/anchors/signature")
-async def post_customer_signature(
+def post_customer_signature(
     req: CustomerSignatureRequest,
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -238,7 +238,7 @@ async def post_customer_signature(
 
 
 @router.get("/audit/anchors/{anchor_id}/export")
-async def export_anchor(
+def export_anchor(
     anchor_id: int,
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -253,7 +253,7 @@ async def export_anchor(
 
 
 @router.get("/audit/checkpoints")
-async def get_checkpoints(
+def get_checkpoints(
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -267,7 +267,7 @@ async def get_checkpoints(
 
 
 @router.post("/audit/checkpoints")
-async def post_checkpoint(
+def post_checkpoint(
     req: CheckpointRequest,
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

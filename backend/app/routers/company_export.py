@@ -31,7 +31,7 @@ router = APIRouter(prefix="/v1", tags=["Company"])
 
 
 @router.get("/companies/{company_id}/export")
-async def export_company(
+def export_company(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -54,7 +54,7 @@ class CompanyImportRequest(RequestModel):
 
 
 @router.post("/companies/import", status_code=201)
-async def import_company(
+def import_company(
     req: CompanyImportRequest,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008

@@ -36,6 +36,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from models import User
 from models.agent_run import AgentRun, Verification
+from off_loop import on_loop
 from services.evidence.evidence_origin import holds_reports
 from services.workspace import run_log_reader
 from sqlmodel import Session, select
@@ -101,7 +102,7 @@ def list_run_logs(
 
 
 @router.get("/{run_id}/logs/{log_id}")
-async def read_run_log(
+def read_run_log(
     run_id: int,
     log_id: str,
     request: Request,
@@ -144,11 +145,11 @@ async def read_run_log(
             detail="Give a Range header or offset and limit, not both",
         )
     if ranged or range_header:
-        piece = await _piece(nats_client, entry, range_header, offset, limit)
+        piece = on_loop(_piece, nats_client, entry, range_header, offset, limit)
         if piece is not None:
             return _partial_response(piece, entry)
     try:
-        read = await run_log_reader.read(nats_client, entry["object"])
+        read = on_loop(run_log_reader.read, nats_client, entry["object"])
     except (run_log_reader.LogMissing, run_log_reader.LogUnavailable) as exc:
         raise _refusal(exc, entry) from exc
     status = run_log_reader.integrity(entry["recorded_sha256"], read.sha256)

@@ -112,7 +112,7 @@ def _combine(
 
 
 @router.get("/tasks")
-async def filter_tasks(
+def filter_tasks(
     company_id: int,
     filter: str | None = Query(default=None, max_length=task_filters.MAX_RAW_BYTES),
     view_id: int | None = None,
@@ -167,7 +167,7 @@ async def filter_tasks(
 
 
 @router.get("/companies/{company_id}/views")
-async def list_views(
+def list_views(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -191,7 +191,7 @@ async def list_views(
 
 
 @router.post("/companies/{company_id}/views", status_code=201)
-async def create_view(
+def create_view(
     company_id: int,
     body: ViewSettingsBody,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -230,7 +230,7 @@ def _readable(session: Session, view_id: int, user: User | None) -> SavedView:
 
 
 @router.get("/views/{view_id}")
-async def get_view(
+def get_view(
     view_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -241,7 +241,7 @@ async def get_view(
 
 
 @router.put("/views/{view_id}")
-async def update_view(
+def update_view(
     view_id: int,
     body: ViewSettingsBody,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -271,7 +271,7 @@ async def update_view(
 
 
 @router.delete("/views/{view_id}", status_code=204)
-async def delete_view(
+def delete_view(
     view_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -292,7 +292,7 @@ async def delete_view(
 
 
 @router.get("/views/{view_id}/preferences")
-async def get_preferences(
+def get_preferences(
     view_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -302,7 +302,7 @@ async def get_preferences(
 
 
 @router.put("/views/{view_id}/preferences")
-async def put_preferences(
+def put_preferences(
     view_id: int,
     body: ViewPreferencesBody,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

@@ -121,7 +121,7 @@ def _page_view(session: Session, company: Company, slug: str) -> dict[str, Any]:
 
 
 @router.get("/companies/{company_id}/wiki")
-async def list_wiki(
+def list_wiki(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -141,7 +141,7 @@ async def list_wiki(
 
 
 @router.get("/companies/{company_id}/wiki/{slug}")
-async def get_wiki_page(
+def get_wiki_page(
     company_id: int,
     slug: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -153,7 +153,7 @@ async def get_wiki_page(
 
 
 @router.get("/companies/{company_id}/wiki/{slug}/versions")
-async def wiki_page_versions(
+def wiki_page_versions(
     company_id: int,
     slug: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -172,7 +172,7 @@ async def wiki_page_versions(
 
 
 @router.put("/companies/{company_id}/wiki/{slug}")
-async def write_wiki_page(
+def write_wiki_page(
     company_id: int,
     slug: str,
     req: WikiPageWrite,
@@ -221,7 +221,7 @@ def _decide(
 
 
 @router.post("/wiki_versions/{version_id}/accept")
-async def accept_wiki_version(
+def accept_wiki_version(
     version_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -246,7 +246,7 @@ async def accept_wiki_version(
 
 
 @router.post("/wiki_versions/{version_id}/reject")
-async def reject_wiki_version(
+def reject_wiki_version(
     version_id: int,
     req: WikiDecision,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -274,7 +274,7 @@ async def reject_wiki_version(
 
 
 @router.post("/companies/{company_id}/wiki-lint")
-async def lint_wiki(
+def lint_wiki(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -289,7 +289,7 @@ async def lint_wiki(
 
 
 @router.put("/companies/{company_id}/wiki-settings")
-async def write_wiki_settings(
+def write_wiki_settings(
     company_id: int,
     req: WikiSettingsWrite,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

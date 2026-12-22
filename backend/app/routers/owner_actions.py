@@ -43,6 +43,7 @@ from auth_policy import (
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from models import OwnerActionRun, User
+from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
 from services.management import owner_action_runner as runner
@@ -175,7 +176,7 @@ def list_owner_actions(
 
 
 @router.post("/owner_actions/{name}/preview")
-async def preview_owner_action(
+def preview_owner_action(
     name: str,
     payload: PreviewRequest,
     request: Request,
@@ -194,7 +195,9 @@ async def preview_owner_action(
             return shown
         if spec.facts is None:
             return catalogue.preview(spec, params)
-        _, shown = await catalogue.observe_and_preview(spec, params, _context(request))
+        _, shown = on_loop(
+            catalogue.observe_and_preview, spec, params, _context(request)
+        )
         return shown
     except catalogue.RunRefused as exc:
         raise _refused(exc) from exc
@@ -204,7 +207,7 @@ async def preview_owner_action(
         raise HTTPException(status_code=502, detail=f"daemon: {exc.message}") from exc
 
 
-async def _start_observed(
+def _start_observed(
     spec: catalogue.Action,
     payload: StartRequest,
     request: Request,
@@ -216,7 +219,7 @@ async def _start_observed(
     step-up; the run keeps the facts confirmed."""
     params = catalogue.validate(spec, payload.params)
     ctx = _context(request)
-    params, shown = await catalogue.observe_and_preview(spec, params, ctx)
+    params, shown = on_loop(catalogue.observe_and_preview, spec, params, ctx)
     if payload.confirmation != shown["confirmation"]:
         raise catalogue.RunRefused(
             409, "What the confirmation showed has changed: preview again"
@@ -249,7 +252,7 @@ async def _start_observed(
 
 
 @router.post("/owner_actions/{name}/runs", status_code=202)
-async def start_owner_action(
+def start_owner_action(
     name: str,
     payload: StartRequest,
     request: Request,
@@ -264,7 +267,7 @@ async def start_owner_action(
             available = _availability(spec.name)
             if not available["available"]:
                 raise catalogue.RunRefused(503, available)
-            started = await _start_observed(spec, payload, request, session, owner)
+            started = _start_observed(spec, payload, request, session, owner)
             return catalogue.serialize(started)
         params = catalogue.validate(spec, payload.params)
         available = _availability(spec.name)
@@ -346,7 +349,7 @@ def cancel_owner_action_run(
 
 
 @router.get("/owner_actions/{name}/options")
-async def owner_action_options(
+def owner_action_options(
     name: str,
     request: Request,
     company_id: int = Query(...),
@@ -357,7 +360,7 @@ async def owner_action_options(
     _require_runner(session, user, company_id, name)
     try:
         catalogue.action(name)
-        return await git.options(_context(request), name)
+        return on_loop(git.options, _context(request), name)
     except catalogue.RunRefused as exc:
         raise _refused(exc) from exc
     except git.Refused as exc:

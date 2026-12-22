@@ -1,10 +1,12 @@
 """Fixtures ``conftest.py`` imports, kept here for its size."""
 
 import pytest
+import shared_sqlite
 
 __all__ = [
     "acknowledgements_out_of_the_way",
     "delivery_tests_off_for_the_suite",
+    "requests_query_off_the_loop",
 ]
 
 
@@ -31,3 +33,14 @@ def delivery_tests_off_for_the_suite(monkeypatch):
     from config import settings
 
     monkeypatch.setattr(settings, "DELIVERY_TESTS_ENABLED", False)
+
+
+@pytest.fixture(autouse=True)
+def requests_query_off_the_loop():
+    """No request of the test queried the database on the event loop, however
+    deep the call or lazy the attribute: a query that waits there stops
+    ``/health/live`` too (``app/off_loop.py``, issue #1001)."""
+    shared_sqlite.ON_THE_LOOP.clear()
+    yield
+    seen = list(shared_sqlite.ON_THE_LOOP)
+    assert not seen, f"queries on the API's event loop: {seen[:3]}"
