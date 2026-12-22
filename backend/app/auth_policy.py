@@ -147,7 +147,7 @@ def operator_refusal(session: Session, user: User | None) -> str | None:
     if not operators:
         return "operator_not_configured"
     email = normalize_email(user.email or "") if user is not None else ""
-    if email not in operators:
+    if user is None or email not in operators:
         return "not_operator"
     issuers = session.exec(
         select(SsoConnection.issuer)

@@ -1,0 +1,590 @@
+{
+  "$comment": "mypy's errors per file and error code under backend/app (scripts/check_types.py, issue #968). An entry may only shrink: lower it with --update.",
+  "files": {
+    "backend/app/auth_deps.py": {
+      "operator": 1
+    },
+    "backend/app/llm_proxy_client.py": {
+      "return": 2
+    },
+    "backend/app/migrations.py": {
+      "attr-defined": 1
+    },
+    "backend/app/routers/agent_runs.py": {
+      "index": 1,
+      "var-annotated": 1
+    },
+    "backend/app/routers/agents.py": {
+      "arg-type": 1,
+      "union-attr": 1
+    },
+    "backend/app/routers/api_tokens.py": {
+      "union-attr": 1
+    },
+    "backend/app/routers/chat_interactions.py": {
+      "operator": 1
+    },
+    "backend/app/routers/enterprise.py": {
+      "index": 1,
+      "union-attr": 2
+    },
+    "backend/app/routers/enterprise_analytics.py": {
+      "operator": 1
+    },
+    "backend/app/routers/events.py": {
+      "arg-type": 1
+    },
+    "backend/app/routers/inbox.py": {
+      "arg-type": 1,
+      "var-annotated": 1
+    },
+    "backend/app/routers/integration.py": {
+      "attr-defined": 2
+    },
+    "backend/app/routers/integration_reviews.py": {
+      "attr-defined": 2
+    },
+    "backend/app/routers/invitations.py": {
+      "arg-type": 5,
+      "union-attr": 2
+    },
+    "backend/app/routers/sprint.py": {
+      "var-annotated": 1
+    },
+    "backend/app/routers/sso_admin.py": {
+      "arg-type": 2,
+      "union-attr": 2
+    },
+    "backend/app/routers/support.py": {
+      "union-attr": 1
+    },
+    "backend/app/schemas.py": {
+      "assignment": 2
+    },
+    "backend/app/services/contracts/company_standards.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/contracts/rsi_cycle_record.py": {
+      "operator": 1
+    },
+    "backend/app/services/contracts/tool_steps.py": {
+      "arg-type": 2,
+      "call-overload": 1
+    },
+    "backend/app/services/contracts/wiki_lint.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/contracts/workflow_validation.py": {
+      "arg-type": 2,
+      "operator": 2
+    },
+    "backend/app/services/evidence/acceptance.py": {
+      "return-value": 1
+    },
+    "backend/app/services/evidence/app_check.py": {
+      "operator": 6
+    },
+    "backend/app/services/evidence/browser_smoke.py": {
+      "arg-type": 1,
+      "index": 1,
+      "union-attr": 1
+    },
+    "backend/app/services/evidence/command_runs.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/evidence/company_standards_verdict.py": {
+      "arg-type": 2,
+      "index": 1,
+      "return-value": 1
+    },
+    "backend/app/services/evidence/file_shrink.py": {
+      "arg-type": 2
+    },
+    "backend/app/services/evidence/fitness_checks.py": {
+      "arg-type": 2,
+      "union-attr": 2
+    },
+    "backend/app/services/evidence/manifests.py": {
+      "union-attr": 2
+    },
+    "backend/app/services/evidence/metric_matches.py": {
+      "return-value": 1
+    },
+    "backend/app/services/evidence/required_checks.py": {
+      "index": 1,
+      "union-attr": 2
+    },
+    "backend/app/services/evidence/signatures.py": {
+      "assignment": 1
+    },
+    "backend/app/services/evidence/standards.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/evidence/tests_removed.py": {
+      "index": 1,
+      "misc": 2
+    },
+    "backend/app/services/evidence/verification.py": {
+      "assignment": 1,
+      "list-item": 1
+    },
+    "backend/app/services/integrations/chat_approvals.py": {
+      "arg-type": 2
+    },
+    "backend/app/services/integrations/chat_regressions.py": {
+      "operator": 2
+    },
+    "backend/app/services/integrations/person_notices.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/learning/procedures.py": {
+      "operator": 1
+    },
+    "backend/app/services/learning/scrum_master.py": {
+      "arg-type": 1,
+      "misc": 1
+    },
+    "backend/app/services/learning/wiki_store.py": {
+      "assignment": 1
+    },
+    "backend/app/services/loop/board_moves.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/loop/branch_overlap.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/loop/carry_over.py": {
+      "arg-type": 1,
+      "assignment": 1,
+      "index": 1,
+      "misc": 1
+    },
+    "backend/app/services/loop/changelog_observe.py": {
+      "arg-type": 1,
+      "dict-item": 1,
+      "union-attr": 1
+    },
+    "backend/app/services/loop/company_standards_delivery.py": {
+      "union-attr": 2
+    },
+    "backend/app/services/loop/daemon_gate.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/loop/delivery_checks.py": {
+      "arg-type": 2,
+      "assignment": 1,
+      "attr-defined": 1,
+      "return-value": 1
+    },
+    "backend/app/services/loop/delivery_suites.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/loop/docs_checks.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/loop/live_state.py": {
+      "misc": 1,
+      "operator": 3
+    },
+    "backend/app/services/loop/routines.py": {
+      "index": 1
+    },
+    "backend/app/services/loop/run_window_gate.py": {
+      "arg-type": 1,
+      "operator": 2,
+      "union-attr": 2
+    },
+    "backend/app/services/loop/sprint_control.py": {
+      "union-attr": 3
+    },
+    "backend/app/services/loop/task_branch_resolution.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/loop/worker/close.py": {
+      "assignment": 1
+    },
+    "backend/app/services/loop/worker/deliver.py": {
+      "arg-type": 3,
+      "union-attr": 1
+    },
+    "backend/app/services/loop/worker/execute.py": {
+      "arg-type": 1,
+      "no-redef": 1,
+      "operator": 1
+    },
+    "backend/app/services/loop/worker/project_instructions.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/loop/worker/prompt_budget.py": {
+      "assignment": 2,
+      "union-attr": 1
+    },
+    "backend/app/services/loop/worker/qa_review.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/loop/worker/qa_review_announce.py": {
+      "union-attr": 2
+    },
+    "backend/app/services/loop/worker/record.py": {
+      "return-value": 1
+    },
+    "backend/app/services/loop/worker/review_prompt.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/loop/worker/scope_review.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/loop/workflow_engine.py": {
+      "operator": 3,
+      "union-attr": 2
+    },
+    "backend/app/services/loop/workflow_proposals.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/loop/workflow_release.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/loop/workflow_view.py": {
+      "arg-type": 3
+    },
+    "backend/app/services/management/company_import.py": {
+      "union-attr": 2
+    },
+    "backend/app/services/management/manager_actions_extra.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/management/manager_brief.py": {
+      "misc": 1,
+      "operator": 4
+    },
+    "backend/app/services/management/manager_inbox.py": {
+      "misc": 1
+    },
+    "backend/app/services/management/manager_inbox_extra.py": {
+      "arg-type": 2,
+      "assignment": 1,
+      "index": 1,
+      "union-attr": 4
+    },
+    "backend/app/services/management/manager_record_extra.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/management/manager_sod.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/management/owner_action_runner.py": {
+      "operator": 1
+    },
+    "backend/app/services/management/owner_git_runner.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/management/reviewer_agent.py": {
+      "misc": 1
+    },
+    "backend/app/services/management/rsi_cycle_import.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/management/rsi_cycle_steps.py": {
+      "operator": 1
+    },
+    "backend/app/services/models/bench_schema.py": {
+      "arg-type": 1,
+      "index": 1,
+      "operator": 2,
+      "union-attr": 4
+    },
+    "backend/app/services/models/bench_schema_blocks.py": {
+      "union-attr": 3
+    },
+    "backend/app/services/models/bench_schema_swebench.py": {
+      "union-attr": 4
+    },
+    "backend/app/services/models/bench_scorecards.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/models/calibration.py": {
+      "index": 2
+    },
+    "backend/app/services/models/effort.py": {
+      "operator": 2,
+      "type-var": 1
+    },
+    "backend/app/services/models/model_record.py": {
+      "index": 1,
+      "union-attr": 1
+    },
+    "backend/app/services/models/model_routing.py": {
+      "index": 1,
+      "union-attr": 1
+    },
+    "backend/app/services/models/usage_report.py": {
+      "operator": 11,
+      "union-attr": 2
+    },
+    "backend/app/services/planning/already_done.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/planning/arch_versions.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/planning/company_standards_import.py": {
+      "misc": 1
+    },
+    "backend/app/services/planning/document_approval.py": {
+      "operator": 1
+    },
+    "backend/app/services/planning/intake_queue.py": {
+      "operator": 1
+    },
+    "backend/app/services/planning/project_docs/audit_change_docs.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/planning/project_docs/audit_scope_docs.py": {
+      "var-annotated": 2
+    },
+    "backend/app/services/planning/project_docs/c4.py": {
+      "arg-type": 2
+    },
+    "backend/app/services/planning/project_docs/collect_access.py": {
+      "dict-item": 2,
+      "operator": 1
+    },
+    "backend/app/services/planning/project_docs/collect_transition.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/planning/project_docs/comms_docs.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/planning/project_docs/control_docs.py": {
+      "assignment": 1
+    },
+    "backend/app/services/planning/project_docs/domain_checks.py": {
+      "operator": 1
+    },
+    "backend/app/services/planning/project_docs/final_docs.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/planning/project_docs/layout.py": {
+      "assignment": 1
+    },
+    "backend/app/services/planning/project_docs/log_docs.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/planning/project_docs/pack_manifest.py": {
+      "arg-type": 1,
+      "return-value": 1
+    },
+    "backend/app/services/planning/project_docs/performance.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/planning/project_docs/quality_docs.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/planning/project_docs/release_docs.py": {
+      "assignment": 1
+    },
+    "backend/app/services/planning/project_docs/scope_docs.py": {
+      "arg-type": 1,
+      "var-annotated": 1
+    },
+    "backend/app/services/planning/project_docs/stakeholder_docs.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/planning/project_docs/template_store.py": {
+      "operator": 1,
+      "type-var": 1
+    },
+    "backend/app/services/planning/spec_planning.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/planning/sprint_planner.py": {
+      "union-attr": 2
+    },
+    "backend/app/services/planning/wstg_plan.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/platform/access_review.py": {
+      "arg-type": 1,
+      "type-var": 1
+    },
+    "backend/app/services/platform/agent_service.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/platform/anchor_keys.py": {
+      "attr-defined": 3,
+      "valid-type": 5
+    },
+    "backend/app/services/platform/api_tokens.py": {
+      "operator": 2
+    },
+    "backend/app/services/platform/emergency_changes.py": {
+      "operator": 1,
+      "union-attr": 4
+    },
+    "backend/app/services/platform/notifications.py": {
+      "operator": 2
+    },
+    "backend/app/services/platform/password_change.py": {
+      "list-item": 1
+    },
+    "backend/app/services/platform/scim_tokens.py": {
+      "operator": 1
+    },
+    "backend/app/services/platform/scim_users.py": {
+      "assignment": 1,
+      "operator": 1
+    },
+    "backend/app/services/platform/service_accounts.py": {
+      "union-attr": 3
+    },
+    "backend/app/services/platform/sessions.py": {
+      "operator": 3
+    },
+    "backend/app/services/platform/sso_directory.py": {
+      "assignment": 1,
+      "union-attr": 2
+    },
+    "backend/app/services/platform/sso_directory_sync.py": {
+      "operator": 5
+    },
+    "backend/app/services/platform/sso_domains.py": {
+      "arg-type": 1,
+      "operator": 1
+    },
+    "backend/app/services/platform/sso_group_approvals.py": {
+      "operator": 1
+    },
+    "backend/app/services/platform/sso_group_config.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/platform/sso_group_review.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/platform/standard_exceptions.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/producers/console_producer.py": {
+      "arg-type": 10,
+      "index": 1
+    },
+    "backend/app/services/producers/github_adapter.py": {
+      "assignment": 1
+    },
+    "backend/app/services/producers/graph_nodes.py": {
+      "arg-type": 1,
+      "index": 1,
+      "union-attr": 1
+    },
+    "backend/app/services/release/integration.py": {
+      "assignment": 1,
+      "var-annotated": 1
+    },
+    "backend/app/services/release/integration_baseline.py": {
+      "index": 1
+    },
+    "backend/app/services/release/integration_checks.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/release/integration_events.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/release/integration_queue.py": {
+      "arg-type": 3,
+      "union-attr": 1
+    },
+    "backend/app/services/release/resolution_accept.py": {
+      "assignment": 1,
+      "index": 4
+    },
+    "backend/app/services/release/resolution_edit.py": {
+      "misc": 1
+    },
+    "backend/app/services/release/suite_report.py": {
+      "assignment": 1
+    },
+    "backend/app/services/tasks/progress.py": {
+      "index": 1
+    },
+    "backend/app/services/tasks/progress_snapshot.py": {
+      "operator": 1
+    },
+    "backend/app/services/tasks/relations.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/tasks/task_events.py": {
+      "operator": 1
+    },
+    "backend/app/services/tasks/task_filter.py": {
+      "arg-type": 4,
+      "assignment": 1,
+      "misc": 1
+    },
+    "backend/app/services/tasks/task_projection.py": {
+      "assignment": 1
+    },
+    "backend/app/services/tools/board_tools.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/tools/code_graph.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/tools/code_graph_tasks.py": {
+      "type-var": 1
+    },
+    "backend/app/services/tools/developer_tool_replies.py": {
+      "misc": 1,
+      "var-annotated": 1
+    },
+    "backend/app/services/tools/developer_tools.py": {
+      "attr-defined": 1,
+      "var-annotated": 1
+    },
+    "backend/app/services/tools/edit_lint.py": {
+      "return-value": 1
+    },
+    "backend/app/services/tools/mcp_config.py": {
+      "dict-item": 2,
+      "union-attr": 2
+    },
+    "backend/app/services/tools/mcp_sessions.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/tools/mcp_tools.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/tools/program_runs.py": {
+      "union-attr": 4
+    },
+    "backend/app/services/tools/task_worktree.py": {
+      "arg-type": 1
+    },
+    "backend/app/services/tools/workspace_facts.py": {
+      "var-annotated": 1
+    },
+    "backend/app/services/tools/workspace_git.py": {
+      "type-var": 2
+    },
+    "backend/app/services/workspace/daemon_abilities.py": {
+      "index": 1,
+      "union-attr": 1
+    },
+    "backend/app/services/workspace/daemon_liveness.py": {
+      "union-attr": 2
+    },
+    "backend/app/services/workspace/delivery_commands.py": {
+      "union-attr": 2
+    },
+    "backend/app/services/workspace/dependency_install.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/workspace/folder_commands.py": {
+      "union-attr": 1
+    },
+    "backend/app/services/workspace/run_logs.py": {
+      "union-attr": 2
+    },
+    "backend/app/services/workspace/stack_image.py": {
+      "union-attr": 1
+    }
+  }
+}

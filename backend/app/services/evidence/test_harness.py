@@ -181,6 +181,7 @@ def _changes(attempts: list[dict[str, Any]]) -> list[Change]:
             created = write.get("change") == "added"
             before = "" if created else write.get("previous_text")
             before = before if isinstance(before, str) else None
+            after: str | None
             if status == "deleted":
                 after, sha = "", None
             else:
@@ -205,7 +206,8 @@ def _changes(attempts: list[dict[str, Any]]) -> list[Change]:
 
 def _commands(evidence: dict[str, Any]) -> list[Segment]:
     """The simple commands of the delivery's test runs, as the daemon ran them."""
-    run = evidence.get("test_run") if isinstance(evidence.get("test_run"), dict) else {}
+    run = evidence.get("test_run")
+    run = run if isinstance(run, dict) else {}
     found: list[Segment] = []
     if run.get("summary_of") != "command_runs":
         found += harness_configs.segments(str(run.get("command") or ""))
@@ -342,7 +344,8 @@ def _is_first(path: str, before: set[str] | None, browser: bool) -> bool:
 def _counted(evidence: dict[str, Any]) -> bool:
     """Whether every test run that exited 0 came from a runner whose summary
     was recognised (or none ran: then nothing is claimed of the tests)."""
-    run = evidence.get("test_run") if isinstance(evidence.get("test_run"), dict) else {}
+    run = evidence.get("test_run")
+    run = run if isinstance(run, dict) else {}
     runs = [run] + [
         r
         for r in evidence.get("command_runs") or []

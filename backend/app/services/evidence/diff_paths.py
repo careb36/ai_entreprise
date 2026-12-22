@@ -97,7 +97,9 @@ def changed_paths(
 ) -> list[str]:
     """Every path the delivery changes: declared, delivered, reported written
     or named by the artifact's diff."""
-    paths = [p for p in (run.claims or {}).get("files") or [] if isinstance(p, str)]
+    paths: list[Any] = [
+        p for p in (run.claims or {}).get("files") or [] if isinstance(p, str)
+    ]
     paths += [f.get("path") for f in delivered if isinstance(f, dict)]
     writes = (evidence or {}).get("workspace_writes")
     if isinstance(writes, list):

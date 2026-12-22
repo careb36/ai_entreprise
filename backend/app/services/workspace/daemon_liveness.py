@@ -34,6 +34,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from config import settings
+from nats_client import NATSClient
 
 from services.workspace import daemon_abilities
 
@@ -303,7 +304,7 @@ def announces(
 not_announced_reason = daemon_abilities.not_announced_reason
 
 
-async def listen(nats_client: Any) -> None:
+async def listen(nats_client: NATSClient) -> None:
     """Observe the daemons' heartbeats. Nothing is ever sent back: a heartbeat is not a request."""
 
     async def on_heartbeat(_msg: Any, data: Any = None) -> None:

@@ -35,6 +35,7 @@ from typing import Any
 
 from models import BacklogItem, Sprint
 from models.audit import AuditLog
+from nats_client import NATSClient
 from sqlmodel import Session, select
 
 from services.contracts import company_limits
@@ -190,7 +191,7 @@ def hold(engine: Any, item_id: int) -> dict[str, Any] | None:
         return verdict
 
 
-async def publish(nats_client: Any, verdict: dict[str, Any]) -> None:
+async def publish(nats_client: NATSClient, verdict: dict[str, Any]) -> None:
     """The budget's warning or pause on the sprint's Glassroom."""
     paused = "pause" in verdict
     await publish_glassroom(

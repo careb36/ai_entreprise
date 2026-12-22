@@ -203,8 +203,9 @@ def _json_scripts(
         written = scripts.get(name)
         if isinstance(written, list):  # Composer: several commands in a row.
             written = "\n".join(str(w) for w in written)
-        said = isinstance(written, str) and written.strip()
-        return None if not said or _NPM_PLACEHOLDER in written else written
+        if not isinstance(written, str) or not written.strip():
+            return None
+        return None if _NPM_PLACEHOLDER in written else written
 
     def around(name: str) -> list[str]:
         return [f"pre{name}", name, f"post{name}"]
@@ -499,12 +500,12 @@ def entries_for(path: str, commands: list[Segment]) -> set[str]:
             inside = _option(segment.args, ("-C", "--directory"))
             if (_join(segment.folder, inside) if inside else segment.folder) != folder:
                 continue
-            words = [
+            targets = {
                 a
                 for a in segment.args[1:]
                 if not a.startswith("-") and "=" not in a and a != inside
-            ]
-            found |= set(words) or {""}
+            }
+            found |= targets or {""}
         return found
     return set()
 

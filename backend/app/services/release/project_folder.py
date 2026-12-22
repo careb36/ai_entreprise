@@ -68,7 +68,7 @@ def running(session: Session, company_id: int) -> list[dict[str, Any]]:
     """The sprints with work that may write to the folder now: a running
     sprint, a task still in progress in a halted one, an integration."""
     sprints = _sprints(session, company_id)
-    ids = [s.id for s in sprints]
+    ids = [s.id for s in sprints if s.id is not None]
     busy = set(
         session.exec(
             select(BacklogItem.sprint_id).where(
@@ -99,10 +99,12 @@ def open_work(session: Session, company_id: int) -> list[dict[str, Any]]:
             )
         ).all()
     )
-    integrations = integration_state.latest_statuses(session, [s.id for s in sprints])
+    integrations = integration_state.latest_statuses(
+        session, [s.id for s in sprints if s.id is not None]
+    )
     found = []
     for sprint in sprints:
-        waits = integrations.get(sprint.id) in WAITS_FOR_A_PERSON
+        waits = integrations.get(sprint.id, "") in WAITS_FOR_A_PERSON
         halted = sprint.status in (sprint_control.PLANNED, sprint_control.PAUSED)
         if not (waits or halted):
             continue

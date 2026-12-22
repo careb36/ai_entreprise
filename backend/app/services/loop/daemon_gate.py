@@ -31,6 +31,7 @@ from __future__ import annotations
 from typing import Any
 
 from models import BacklogItem, Sprint
+from nats_client import NATSClient
 from sqlmodel import Session
 
 from services.contracts.tool_calls import WORKSPACE_SERVER
@@ -49,7 +50,7 @@ REASON = (
 )
 
 
-async def absent(nats_client: Any) -> bool:
+async def absent(nats_client: NATSClient | None) -> bool:
     """True only when NATS says no daemon listens and none was heard lately."""
     if nats_client is None:
         return False
@@ -107,7 +108,7 @@ def hold(engine: Any, item_id: int, observed: str) -> int | None:
         return sprint.id if paused else None
 
 
-async def publish(nats_client: Any, sprint_id: int) -> None:
+async def publish(nats_client: NATSClient | None, sprint_id: int) -> None:
     """The pause on the sprint's Glassroom, with what to do."""
     await publish_glassroom(
         nats_client,

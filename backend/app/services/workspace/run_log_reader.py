@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from typing import IO, Any
 
 from config import settings
+from nats_client import NATSClient
 
 MIB = 1024 * 1024
 # The spool stays in memory up to this size, then moves to a temporary file.
@@ -273,7 +274,7 @@ def _missing(exc: BaseException) -> bool:
     return type(exc).__name__ in _NOT_FOUND
 
 
-async def read(nats_client: Any, name: str) -> ReadLog:
+async def read(nats_client: NATSClient | None, name: str) -> ReadLog:
     """Read *name* from the backend's own full-log bucket into a spool, hashed.
 
     Raises ``LogMissing`` when the store no longer holds it and
@@ -293,7 +294,7 @@ async def read(nats_client: Any, name: str) -> ReadLog:
         raise LogUnavailable(f"{type(exc).__name__}: {exc}"[:300]) from exc
 
 
-def _store_of(nats_client: Any, name: str) -> tuple[Any, str]:
+def _store_of(nats_client: NATSClient | None, name: str) -> tuple[Any, str]:
     if not _OBJECT_NAME.match(name or ""):
         raise LogUnavailable("not an object name the backend asks for")
     bucket = getattr(nats_client, "run_logs_bucket", None)
@@ -307,7 +308,7 @@ def _store_of(nats_client: Any, name: str) -> tuple[Any, str]:
 
 
 async def read_range(
-    nats_client: Any, name: str, total: int, start: int, end: int
+    nats_client: NATSClient | None, name: str, total: int, start: int, end: int
 ) -> ReadPiece:
     """Bytes *start*..*end* of *name*, whose recorded size is *total*.
 

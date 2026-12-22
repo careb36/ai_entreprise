@@ -60,7 +60,7 @@ def may_create(session: Session, user: User | None) -> bool:
 
 
 def may_read_folders(session: Session, user: User | None) -> bool:
-    if may_create(session, user):
+    if user is None or may_create(session, user):
         return True
     manager = teams.ROLE_RANK["Manager"]
     token_role = _token_role(user)

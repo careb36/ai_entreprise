@@ -14,8 +14,9 @@
 #   - a change to .github/workflows/: actionlint, when it is installed;
 #   - always, being fast: the two dependency rules, the file-size ratchet,
 #     the changelog fragments (scripts/check_changelog.py), the container
-#     hardening rules (scripts/check_containers.py) and the silent-except
-#     ratchet (scripts/check_silent_excepts.py, with the ruff below).
+#     hardening rules (scripts/check_containers.py), the silent-except
+#     ratchet (scripts/check_silent_excepts.py, with the ruff below) and the
+#     type-error ratchet (scripts/check_types.py, about ten seconds).
 # full runs the whole backend suite in parallel, ruff on app and tests, the
 # LLM proxy's tests, the whole frontend (tsc, lint, test:run, build),
 # actionlint and the rule checks.
@@ -30,6 +31,8 @@
 #   CHECK_PYTHON            the backend's interpreter (default: the Poetry venv of backend/)
 #   CHECK_PROXY_PYTHON      the LLM proxy's interpreter (default: the Poetry venv of llm-proxy/)
 #   CHECK_BACKEND_WORKERS   pytest-xdist workers for full (default auto; -n 2 on a shared machine)
+#   CHECK_MYPY              the mypy command of the type-error ratchet (default: the pinned
+#                           version on PATH, else uv runs it)
 #   CHECK_FILES             the changed files for quick, instead of asking git (space separated)
 #   CHECK_DRY_RUN=1         print the steps the mode would run and run none of them
 #   CHECK_REPORT            a file to write each step to, one per line as
@@ -195,6 +198,7 @@ rule_checks() {
   run_step "changelog fragments" python3 -I scripts/check_changelog.py
   run_step "container hardening" python3 -I scripts/check_containers.py
   run_step "silent excepts" env CHECK_RUFF="$(ruff_cmd)" python3 -I scripts/check_silent_excepts.py
+  run_step "type errors" python3 -I scripts/check_types.py
 }
 
 actionlint_step() {

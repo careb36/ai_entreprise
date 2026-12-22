@@ -19,6 +19,7 @@ import logging
 from typing import Any
 
 from config import settings
+from nats_client import NATSClient
 
 from services.workspace import stack_profiles, stack_roots, workspace_daemon
 
@@ -29,7 +30,11 @@ class Context:
     """One delivery's company settings and profile, read at most once."""
 
     def __init__(
-        self, nats_client: Any, sprint: dict[str, Any], evidence: dict, engine: Any
+        self,
+        nats_client: NATSClient | None,
+        sprint: dict[str, Any],
+        evidence: dict,
+        engine: Any,
     ):
         self.nats = nats_client
         self.sprint = sprint or {}
@@ -119,7 +124,10 @@ class Context:
 
 
 async def resolved(
-    nats_client: Any, sprint: dict[str, Any], workspace_root: str, engine: Any
+    nats_client: NATSClient | None,
+    sprint: dict[str, Any],
+    workspace_root: str,
+    engine: Any,
 ) -> dict[str, Any]:
     """The resolved profile of *workspace_root* for *sprint*'s company."""
     ctx = Context(nats_client, sprint, {"workspace_root": workspace_root}, engine)
@@ -149,7 +157,9 @@ def read_company(sprint: dict[str, Any], engine: Any) -> dict[str, Any]:
         return {"id": sprint.get("company_id"), "overrides": {}, "installs": {}}
 
 
-async def detect_profile(nats_client: Any, workspace_root: str) -> dict | None:
+async def detect_profile(
+    nats_client: NATSClient | None, workspace_root: str
+) -> dict | None:
     """The profile of the project as the daemon's snapshot shows it."""
     return (await detect_project(nats_client, workspace_root))[0]
 
@@ -166,7 +176,7 @@ def _detect_both(root: str) -> tuple[dict | None, dict]:
 
 
 async def detect_project(
-    nats_client: Any, workspace_root: str
+    nats_client: NATSClient | None, workspace_root: str
 ) -> tuple[dict | None, dict]:
     """The root's profile and the folders with their own (``stack_roots``),
     as the daemon's snapshot shows the project."""

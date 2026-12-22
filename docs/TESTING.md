@@ -18,7 +18,7 @@ scripts/land.sh <branch> # merge with main, run `full` on the merge, fast-forwar
   actionlint for workflow changes, and always the rule checks
   (`check_architecture.py`, `check_frontend_architecture.py`,
   `check_file_sizes.py`, `check_config.py`, `check_changelog.py`,
-  `check_containers.py`, `check_silent_excepts.py`).
+  `check_containers.py`, `check_silent_excepts.py`, `check_types.py`).
 - **`full`** runs the whole backend suite in parallel, ruff, the LLM proxy's
   tests, the whole frontend (`tsc`, lint, tests, build), actionlint and the rule
   checks.
@@ -58,6 +58,15 @@ cd backend && PYTHONPATH=.:app python3 -m pytest tests/test_x.py -n 0  # a few, 
   `# noqa` included, and holds each file to
   `scripts/silent_except_baseline.json`: a count may shrink, never grow, and
   a new file starts at zero. `--update` lowers the entries (issue #901).
+- **Type errors.** `scripts/check_types.py` runs a pinned mypy over
+  `backend/app` and holds each file's errors, per error code, to
+  `scripts/type_error_baseline.json`: a count may shrink, never grow, and a
+  new file starts at zero (issue #968). Over the baseline it prints the lines
+  mypy reports; fix them, or annotate, rather than add an ignore. `--update`
+  lowers the entries. It ignores the installed libraries, so it says the same
+  with or without the project's virtualenv, and takes about ten seconds. A
+  call through a parameter without a type is not checked: give `nats_client`
+  its `NATSClient`.
 - **New dependencies** go in `backend/pyproject.toml` with the refreshed
   `poetry.lock` in the same commit.
 

@@ -2,7 +2,7 @@
 
 Every environment variable of the backend, the LLM proxy, the broker and the workspace daemon.
 
-**Where settings are read.** The backend's settings are the fields of `Settings` in [`backend/app/config.py`](../backend/app/config.py): each has a typed default and is read from the environment or from `.env`. Under `backend/app`, only `config.py` reads the environment; `scripts/check_config.py` enforces that and fails when a field of `Settings` is not named here. `docker-compose.yml` forwards a subset of `.env` to each container and sets a few values of its own (noted below as "compose"). The LLM proxy (`llm-proxy/`) and the workspace daemon (`vscode-daemon/`) read their own variables directly.
+**Where settings are read.** The backend's settings are the fields of `Settings` in [`backend/app/config.py`](../backend/app/config.py): each has a typed default and is read from the environment or from `.env`. Under `backend/app`, only `config.py` reads the environment; `scripts/check_config.py` enforces that and fails when a field of `Settings` is not named here, or when one that `.env.example` sets is missing from the backend service of `docker-compose.yml`. `docker-compose.yml` forwards a subset of `.env` to each container and sets a few values of its own (noted below as "compose"). The LLM proxy (`llm-proxy/`) and the workspace daemon (`vscode-daemon/`) read their own variables directly.
 
 Variables of the bench and the e2e run are in [`bench/README.md`](../bench/README.md) and [`docs/TESTING.md`](TESTING.md).
 

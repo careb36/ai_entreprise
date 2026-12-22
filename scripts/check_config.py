@@ -16,9 +16,13 @@ its documentation test, this check holds two rules:
    with how many reads each has and why; an entry may shrink but never
    grow, and a file not listed may not start. ``--update`` lowers the counts
    and drops the files that no longer read it;
-2. every field of ``Settings`` is named in ``docs/CONFIGURATION.md``.
+2. every field of ``Settings`` is named in ``docs/CONFIGURATION.md``;
+3. every field of ``Settings`` that ``.env.example`` sets is in the
+   ``environment`` of ``docker-compose.yml``'s backend service: a container
+   sees only what is listed there, so a value a person writes in ``.env``
+   would do nothing (issue #968). ``READ_ELSEWHERE`` names the exceptions.
 
-Exit status 0 when both hold, 1 otherwise. Run from anywhere.
+Exit status 0 when all hold, 1 otherwise. Run from anywhere.
 """
 
 from __future__ import annotations
@@ -34,6 +38,11 @@ APP = ROOT / "backend" / "app"
 CONFIG = APP / "config.py"
 DOC = ROOT / "docs" / "CONFIGURATION.md"
 ALLOWLIST = ROOT / "scripts" / "config_env_allowlist.json"
+ENV_EXAMPLE = ROOT / ".env.example"
+COMPOSE = ROOT / "docker-compose.yml"
+# Settings of .env.example another service reads: the LLM proxy alone holds
+# the providers' keys, and compose gives them to it and not to the backend.
+READ_ELSEWHERE = frozenset({"DEEPSEEK_API_KEY", "QWEN_API_KEY"})
 
 
 def env_reads(source: str) -> int:
@@ -89,6 +98,36 @@ def undocumented(fields: list[str], doc: str) -> list[str]:
     return [name for name in fields if not re.search(rf"\b{re.escape(name)}\b", doc)]
 
 
+def example_names(text: str) -> set[str]:
+    """The variables ``.env.example`` sets, those commented out included."""
+    return set(re.findall(r"^(?:# ?)?([A-Z][A-Z0-9_]*)=", text, re.MULTILINE))
+
+
+def forwarded(compose: str, service: str = "backend") -> set[str]:
+    """The names in *service*'s ``environment`` map. Read by indentation: this
+    check runs with the standard library alone."""
+    names: set[str] = set()
+    inside = listed = False
+    for line in compose.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if indent <= 2:
+            inside, listed = line.strip() == f"{service}:" and indent == 2, False
+        elif inside and indent == 4:
+            listed = line.strip() == "environment:"
+        elif inside and listed and indent == 6:
+            names.add(line.split(":", 1)[0].strip())
+    return names
+
+
+def not_forwarded(fields: list[str], example: str, compose: str) -> list[str]:
+    """The settings ``.env.example`` sets and compose keeps from the backend."""
+    given = example_names(example)
+    reaches = forwarded(compose) | READ_ELSEWHERE
+    return [name for name in fields if name in given and name not in reaches]
+
+
 def compare(found: dict[str, int], allowed: dict[str, dict]) -> tuple[list[str], list[str]]:
     """(failures, files that could be lowered with --update)."""
     failures, lower = [], []
@@ -115,10 +154,18 @@ def main(argv: list[str]) -> int:
     allowed = data["files"]
     found = scan()
     failures, lower = compare(found, allowed)
-    missing = undocumented(
-        settings_fields(CONFIG.read_text(encoding="utf-8")), DOC.read_text(encoding="utf-8")
-    )
+    fields = settings_fields(CONFIG.read_text(encoding="utf-8"))
+    missing = undocumented(fields, DOC.read_text(encoding="utf-8"))
     failures += [f"{name}: a setting not named in docs/CONFIGURATION.md" for name in missing]
+    failures += [
+        f"{name}: in .env.example but not in the environment of docker-compose.yml's "
+        "backend service, so it does nothing under compose"
+        for name in not_forwarded(
+            fields,
+            ENV_EXAMPLE.read_text(encoding="utf-8"),
+            COMPOSE.read_text(encoding="utf-8"),
+        )
+    ]
     if "--update" in argv and lower:
         for name in lower:
             if name in found:
