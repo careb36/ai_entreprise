@@ -6,7 +6,7 @@
  * architecture's decisions as ADR files (`docs/adr/NNNN-<slug>.md`, Viewer).
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError } from './api'
+import { api, ApiError, errorDetail } from './api'
 import { architecturesKey, companyArchitectureKey, type Architecture } from './architectures'
 
 export interface AdrFile {
@@ -30,13 +30,11 @@ async function revise(companyId: number, specificationId: number): Promise<Archi
   } catch (error) {
     if (error instanceof ApiError && error.data && typeof error.data === 'object') {
       const data = error.data as { architecture_id?: unknown }
-      throw new RevisionRefused(error.status, errorMessage(error), typeof data.architecture_id === 'number' ? data.architecture_id : null)
+      throw new RevisionRefused(error.status, errorDetail(error), typeof data.architecture_id === 'number' ? data.architecture_id : null)
     }
     throw error
   }
 }
-
-const errorMessage = (error: ApiError) => error.detail || error.message
 
 export const architectureFilesApi = {
   revise,

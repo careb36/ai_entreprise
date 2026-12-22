@@ -92,7 +92,8 @@ pass the `company_id` query parameter where the endpoint accepts one.
 
 ### Public routes
 
-A short, deliberate list: `/health`, `/health/deep`, `/metrics`,
+A short, deliberate list: `/health`, `/health/live`,
+`/health/ready`, `/health/deep`, `/metrics`,
 `/openapi.json`, `/docs`, `/redoc`, register, login, refresh, logout and the
 CSRF echo (they check the session cookie themselves), the HMAC-signed GitHub
 webhook, the support bug form and chat, `/v1/models`, `/v1/capabilities`, and
@@ -194,7 +195,7 @@ Only the chunks of the object store that the range touches are read. A store who
 | `GET` | `/v1/analytics/orchestration_health` | |
 | `GET` | `/v1/analytics/gate_refutations` | Deliveries the gate before QA sent back, per problem and ISO week, for a company or one sprint over `since`..`until` (Viewer) |
 | `GET` | `/v1/analytics/missing_module_mentions` | Rework requests whose text names a missing module, package or import, before and after `cutoff` (default: the grounded check's merge, #503), per source (`gate`, `person`, `agent_reviewer`) and ISO week (Viewer). It counts what reviewers wrote, not whether a module was missing; the matching rule is `MISSING_MODULE_RULES` in `services/platform/rework_mentions.py` |
-| `GET` | `/v1/capabilities` | Which features are configured, no company data |
+| `GET` | `/v1/capabilities` | Which features are configured, and `request_limits`: the seconds a client should wait for each long request (planning, drafting, discovering a team, creating a company, starting a sprint), above the server's worst case at its settings. No company data |
 | `GET` | `/v1/models` | Models the proxy exposes, by tier |
 | `POST` | `/v1/company/invite` | A pending invitation (Manager, up to their role; `routers/invitations.py`): 202 with the same body whatever the address. The invitee accepts at `POST /v1/invitations/{id}/accept` or with the link's token at `POST /v1/invitations/accept`, declines at `.../decline`, lists at `GET /v1/invitations`; Managers list and revoke at `GET`/`DELETE /v1/companies/{id}/invitations` |
 
@@ -250,6 +251,8 @@ observations, never agent claims.
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/health` | Liveness, no auth |
+| `GET` | `/health/live` | Liveness probe: a fixed answer |
+| `GET` | `/health/ready` | Readiness probe: 503 when this backend cannot serve |
 | `GET` | `/health/deep` | Dependency checks |
 | `GET` | `/metrics` | Prometheus |
 

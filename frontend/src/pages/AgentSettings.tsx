@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bot, Building2, Cpu, Eye, Info, SearchX } from 'lucide-react'
 import { useAgents, useCreateAgent, useCurrentRole, useDeleteAgent, useModels, useUpdateAgentConfig } from '../hooks/useQueries'
-import type { ManagedAgent } from '../services/api'
+import { errorDetail, type ManagedAgent } from '../services/api'
 import { useAppStore } from '../store/useAppStore'
 import { useToast } from '../store/toastStore'
 import { defaultDraft, draftFromAgent, type AgentDraft } from './agentSettings/drafts'
@@ -38,7 +38,7 @@ export default function AgentSettings() {
   const { confirmingDeleteId, handleDeleteRequest } = useConfirmDelete(agentId => {
     deleteAgent.mutate(agentId, {
       onSuccess: () => toast.success(t('agentsConfig.deleteSuccess')),
-      onError: (err) => toast.error(err instanceof Error ? err.message : t('agentsConfig.deleteError')),
+      onError: (err) => toast.error(errorDetail(err)),
     })
   })
   const list = useAgentList(allAgents)
@@ -55,14 +55,14 @@ export default function AgentSettings() {
         setCreatorOpen(false)
         toast.success(t('agentsConfig.createSuccess'))
       },
-      onError: (err) => toast.error(err instanceof Error ? err.message : t('agentsConfig.createError')),
+      onError: (err) => toast.error(errorDetail(err)),
     })
   }
 
   function handleSave(agentId: number, draft: AgentDraft) {
     updateAgent.mutate({ agentId, data: draft }, {
       onSuccess: () => toast.success(t('agentsConfig.saveSuccess')),
-      onError: (err) => toast.error(err instanceof Error ? err.message : t('agentsConfig.saveError')),
+      onError: (err) => toast.error(errorDetail(err)),
     })
   }
 
