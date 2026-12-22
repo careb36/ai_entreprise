@@ -84,6 +84,13 @@ and `docs/archive/design/SSO.md`.
 - **API tokens:** one company, a role no higher than Manager or the
   creator's, an expiry (90 days default, 365 max), stored as sha256, audited
   as `api-token:<id>` (`services/platform/api_tokens.py`).
+- **Registration:** `REGISTRATION_MODE` (`services/platform/registration.py`,
+  issue #952). `invite` by default: the instance's first account, decided
+  under a lock, then only with the token of a pending invitation to that
+  address. `closed` leaves single sign-on and SCIM, which create accounts in
+  every mode only where a company's Owner enabled them and proved the domain.
+- **Invitations** are accepted with their token, unless an identity provider
+  verified the account's address in a domain proved by DNS.
 - **SSO:** OpenID Connect with PKCE, `state` and nonce; asymmetric ID token
   signatures only (`services/platform/oidc.py`). The role always comes from
   La Fabrique's membership. Allowed domains are verified by DNS TXT.
@@ -93,8 +100,10 @@ and `docs/archive/design/SSO.md`.
 **Known gaps.** No DNSSEC validation. A Bearer access token from
 `"token_delivery": "bearer"` cannot be revoked by logout (it lives 15
 minutes), nor by a password change. Login limits are per process.
-Registration is open and unverified. A password change does not revoke API
-tokens: they are not tied to the password.
+A password account's email is not verified (no confirmation mail is sent), so
+name an address in `SUPPORT_ADMIN_EMAILS` or `SSO_BREAK_GLASS_EMAILS` only
+once its account exists. A password change does not revoke API tokens: they
+are not tied to the password.
 
 ### 3.2 API Authorization
 
@@ -112,6 +121,11 @@ tokens: they are not tied to the password.
   `docs/architecture/authorization.json`.
   `backend/tests/test_authorization_matrix.py` fails on an undeclared route
   and calls each route with every role and from another company.
+- **Creating a company**, and reading folders on the daemon's computer outside
+  one (`/v1/workspace/browse`, `/inspect`, `/git_check`, `/v1/discover_team`),
+  is held to `services/platform/company_creation.py` unless
+  `REGISTRATION_MODE=open`: an Owner of a company or the first account
+  creates; they and a Manager read folders.
 - **Segregation of duties:** whoever started the work does not approve it
   (`services/platform/sod.py`, `docs/archive/design/SEGREGATION_OF_DUTIES.md`).
 - **Bodies** are `schemas.RequestModel`s; an undeclared privileged field is a 422.
@@ -135,8 +149,8 @@ a security decision.
 
 **Known gaps.**
 
-- `GET /v1/workspace/browse` and `/inspect` are open to any signed-in
-  person. Where users do not trust each other, restrict registration.
+- With `REGISTRATION_MODE=open`, any signed-in person creates companies and
+  reads folder names on the daemon's computer.
 - An operator is recognised by the account's email, and registration does not
   verify emails. Whoever runs the deployment registers every account of
   `OPERATOR_EMAILS` before others can reach the backend, lists no address
@@ -629,6 +643,7 @@ Before the stack serves anyone but the person running it (variables in
 - [ ] **Bus credentials.** `NATS_BACKEND_PASSWORD` and `NATS_DAEMON_PASSWORD` set (or `.creds` files); `python3 scripts/nats_config.py --check` passes; `/health` shows `nats.authenticated: true` (§8.6).
 - [ ] **Bus TLS.** When NATS leaves the machine: certificates in `nats/certs`, `NATS_TLS=true` and `NATS_TLS_CA` on backend and daemon; `/health` shows `nats.tls: true`.
 - [ ] **Auth.** `AUTH_REQUIRED` on; `JWT_SECRET_KEY` set (at least 32 bytes for HS256); external callers use API tokens with the narrowest role and an expiry.
+- [ ] **Accounts.** `REGISTRATION_MODE` is `invite` or `closed`; the first account was registered before the instance was reachable by others.
 - [ ] **Browser sessions.** Frontend and API over https on one site; `SESSION_COOKIE_SECURE` on; `CORS_ORIGINS` lists the frontend's origins, never `*`; token lifetimes no longer than the defaults (15 minutes, 7 days) unless the owner accepts more.
 - [ ] **Exposure.** `API_DOCS_ENABLED` false where the API faces the internet; `TRUSTED_PROXY_IPS` lists exactly your reverse proxies; `/metrics` and `/health/deep` internal only; `ERROR_REPORT_URL` unset or an https endpoint you control; the ingress sends the §3.3 headers; `JWT_ISSUER`/`JWT_AUDIENCE` distinct from any deployment sharing the key.
 - [ ] **Single sign-on.** `SSO_CALLBACK_URL` and `SSO_FRONTEND_URL` are public https addresses; `SSO_BREAK_GLASS_EMAILS` names an Owner before any company requires SSO; `SSO_ALLOW_PRIVATE_ISSUERS` off.

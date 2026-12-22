@@ -33,9 +33,25 @@ import { AutonomyStep } from './companyNew/AutonomyStep'
 import { TeamStep } from './companyNew/TeamStep'
 import { ReviewStep } from './companyNew/ReviewStep'
 import { ImportCompany } from './companyNew/ImportCompany'
-import { PageHeader } from '../components/ui'
+import { AccessNotice, PageHeader } from '../components/ui'
 
+/**
+ * The New company page. Where the instance does not let this person create a
+ * company (issue #952), it says who can, above the invitations they have.
+ */
 export default function CompanyNew() {
+  const { t } = useTranslation()
+  if (useAuthStore(state => state.canCreateCompany)) return <CompanyWizard />
+  return (
+    <div className="page-container-reading space-y-4">
+      <PageHeader title={t('companyNew.newFactory')} />
+      <PendingInvitations />
+      <AccessNotice>{t('companyNew.notAllowed')}</AccessNotice>
+    </div>
+  )
+}
+
+function CompanyWizard() {
   const { t, i18n } = useTranslation()
   const steps = STEPS.map(step => t(`companyNew.steps.${step}`, { defaultValue: step }))
   const navigate = useNavigate()

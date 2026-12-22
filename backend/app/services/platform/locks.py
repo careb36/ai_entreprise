@@ -65,6 +65,8 @@ SCIM_USER = "scim-user"
 # change written under it; an after-the-fact approval is taken under it too.
 SOD_EMERGENCY = "sod-emergency"
 SCIM_GROUP = "scim-group"
+# The first account of an empty instance (issue #952).
+REGISTRATION = "registration"
 
 _local_lock = threading.Lock()
 _local_held: set[int] = set()
