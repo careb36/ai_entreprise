@@ -174,6 +174,10 @@ written.
   settles a fence the reply left open: a file block the reply was cut off in
   is dropped with a note naming the file, never closed and written as the
   whole file; any other open fence is closed.
+- `verdict_gaps.py` (issue #997): what a verdict did not check, as stable
+  codes, and what it rests on, read from the recorded checks; the
+  `nothing_to_check` field and how a text words an empty pass. It decides no
+  outcome ([evidence](evidence.md)).
 - `verdicts.py`, `tool_calls.py`, `sandbox_report.py`,
   `task_dependencies.py`: shared shapes of a run and a task.
 - `tool_demand.py`: the sprint's tool demand counted from tool-call
