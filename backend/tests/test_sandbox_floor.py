@@ -9,8 +9,10 @@ console assistants' consultations) ran on the host. Now:
   raises it (``forced_by_daemon``), through the NATS handler as well;
 - when the floor's runtime is unavailable the command is refused, never run
   on the host;
-- without the floor nothing changes: the host, and no ``sandbox`` in the
-  reply of a request that did not ask;
+- without the floor the runner itself changes nothing: the host, and no
+  ``sandbox`` in the reply of a request that did not ask. Whether a host
+  request gets that far is the operator's choice, held where requests arrive
+  (``operator_limits``, issue #953; ``vscode-daemon/tests``);
 - ``assistant`` is a purpose the daemon keeps;
 - the other daemon paths that run a command (the application check) apply
   the floor too, and nothing else in the daemon reaches the host shell.
@@ -85,7 +87,7 @@ def test_without_the_floor_nothing_changes(tmp_path, monkeypatch):
     )
     assert asked["stdout"] == "hi\n" and asked["sandbox"]["mode"] == "host"
     assert asked["sandbox"]["forced_by_daemon"] is False
-    # A floor the daemon does not know is no floor (as before).
+    # ``host`` requires nothing more than the host.
     monkeypatch.setenv("FABRIQUE_SANDBOX_REQUIRED", "host")
     assert "sandbox" not in shell_exec.execute_shell_command("echo hi", str(tmp_path))
 
@@ -104,6 +106,7 @@ def test_the_nats_handler_applies_the_floor_to_a_request_without_a_sandbox(
     import daemon
 
     monkeypatch.setenv("FABRIQUE_SANDBOX_REQUIRED", "container")
+    monkeypatch.setenv("FABRIQUE_PROJECT_ROOTS", str(tmp_path))
     nc = _NC()
     handlers = dict(daemon.subscriptions(nc, lambda: True))
     msg = _Msg(
@@ -202,3 +205,14 @@ def test_a_worktree_under_git_is_mounted_at_workspace_and_a_host_run_says_so(
     assert "under a .git directory" in record["observation"]
     record = check_sandbox({"test_run": {**run, "sandbox": plain["sandbox"]}})
     assert ".git" not in record["observation"]
+
+
+def test_the_evidence_names_the_variables_the_operator_did_not_pass():
+    """Issue #953: a run without a variable the company listed says so."""
+    from services.workspace.sandbox import check_sandbox
+
+    box = daemon_sandbox.normalize({"mode": "bwrap", "env_refused": ["PROJECT_MODE"]})
+    applied = daemon_sandbox.report(box)
+    run = {"command": "pytest", "exit_code": 0, "sandbox": applied}
+    observation = check_sandbox({"test_run": run})["observation"]
+    assert "operator does not pass: PROJECT_MODE" in observation

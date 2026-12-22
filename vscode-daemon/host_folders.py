@@ -2,7 +2,8 @@
 This machine's folders: the folder picker and the project check.
 
 - ``workspace.browse``:  the sub-folders of a folder on this machine, for the
-  folder picker of "New company" (never hidden, VCS or dependency folders).
+  folder picker of "New company" (never hidden, VCS or dependency folders,
+  nor one outside the operator's project roots, ``operator_limits.py``).
 - ``workspace.inspect``: whether a path is a folder here, its git remote and
   branch, and, when asked, a snapshot of its file paths and build files for the
   backend's stack detection (``.env`` is never sent).
@@ -20,6 +21,7 @@ import string
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import operator_limits
 from daemon_status import host_info
 from git_workspace import git_info
 from playwright_pin import observe as observe_playwright
@@ -224,7 +226,7 @@ async def handle_browse(nc, msg, reply, request_body) -> None:
     """``workspace.browse`` → the folder listing, or ``{"error": {status, message}}``."""
     data = request_body(msg)
     try:
-        body = await asyncio.to_thread(browse, data.get("path") or None)
+        body = await asyncio.to_thread(lambda: operator_limits.limit_listing(browse(data.get("path") or None)))
     except WorkspaceError as e:
         body = {"error": {"status": e.status, "message": e.message}}
     await reply(nc, msg, body)

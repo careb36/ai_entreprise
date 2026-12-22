@@ -21,6 +21,18 @@ class GitHubRateLimited(Exception):
         )
 
 
+class GitHubApiError(Exception):
+    """GitHub refused or could not be reached; ``status`` is GitHub's, or None."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
+class GitHubNotReadable(GitHubApiError):
+    """GitHub answered 401, 403 or 404: this caller may not read it, or it is not there."""
+
+
 def verify_webhook_signature(
     secret: str, body: bytes, signature_header: str | None
 ) -> bool:
@@ -112,17 +124,11 @@ def should_include(producer: str, inclusion_rule: str) -> bool:
     raise ValueError(f"unsupported GitHub inclusion rule: {inclusion_rule}")
 
 
-def _default_token() -> str | None:
-    from config import settings
-
-    return os.getenv("GITHUB_TOKEN") or settings.GITHUB_TOKEN
-
-
 def _headers(token: str | None, accept: str) -> dict[str, str]:
+    """A token goes only where the caller passes one; there is no default."""
     headers = {"Accept": accept, "X-GitHub-Api-Version": "2022-11-28"}
-    resolved_token = token or _default_token()
-    if resolved_token:
-        headers["Authorization"] = "Bearer " + resolved_token
+    if token:
+        headers["Authorization"] = "Bearer " + token
     return headers
 
 
@@ -145,6 +151,11 @@ def _get(
         and response.headers.get("X-RateLimit-Remaining") == "0"
     ):
         raise GitHubRateLimited(response.headers.get("X-RateLimit-Reset"))
+    if response.status_code in (401, 403, 404):
+        raise GitHubNotReadable(
+            f"GitHub answered {response.status_code} to GET {urlsplit(url).path}",
+            response.status_code,
+        )
     response.raise_for_status()
     return response
 
@@ -264,17 +275,12 @@ _REPOSITORY_URL = re.compile(
 )
 
 
-class GitHubApiError(Exception):
-    """GitHub refused or could not be reached; ``status`` is GitHub's, or None."""
-
-    def __init__(self, message: str, status: int | None = None):
-        super().__init__(message)
-        self.status = status
-
-
 def configured_token() -> str | None:
-    """The backend's configured ``GITHUB_TOKEN`` (closing an issue needs issues: write)."""
-    return _default_token()
+    """The backend's configured ``GITHUB_TOKEN`` (closing an issue needs issues:
+    write). For a repository a company named, ask ``github_token.token_for``."""
+    from config import settings
+
+    return os.getenv("GITHUB_TOKEN") or settings.GITHUB_TOKEN
 
 
 def repository_of(remote_url: str | None) -> tuple[str, str] | None:

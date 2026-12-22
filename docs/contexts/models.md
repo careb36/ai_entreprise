@@ -9,7 +9,7 @@ providers. Read this before changing `backend/app/services/models/` or
 - **Folder:** `backend/app/services/models/` (and `llm-proxy/`, outside the backend)
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md).
 - **Interface:** `company_models`, `edit_format`, `effort`, `model_factory`, `model_profile`, `model_routing`, `run_cost`.
-- **Modules:** `bench_schema`, `bench_schema_blocks`, `bench_schema_edit_format`, `bench_schema_swebench`, `bench_scorecards`, `calibration`, `company_models`, `difficulty`, `edit_format`, `effort`, `model_catalog`, `model_factory`, `model_prices`, `model_profile`, `model_record`, `model_routing`, `model_suggestions`, `prompt_weight`, `provider_client`, `provider_connections`, `routing_policy`, `routing_record`, `run_cost`, `thinking`, `usage_csv`, `usage_report`.
+- **Modules:** `bench_schema`, `bench_schema_blocks`, `bench_schema_edit_format`, `bench_schema_swebench`, `bench_scorecards`, `calibration`, `company_models`, `difficulty`, `edit_format`, `effort`, `model_catalog`, `model_factory`, `model_prices`, `model_profile`, `model_record`, `model_routing`, `model_suggestions`, `prompt_weight`, `provider_client`, `provider_connections`, `provider_destination`, `routing_policy`, `routing_record`, `run_cost`, `thinking`, `usage_csv`, `usage_report`.
 - **HTTP adapters:** `model_catalog` (the models.dev fetch), `provider_client` (a provider's model list, raising `ProviderUnreachable`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -58,7 +58,12 @@ rows.
   default. A reasoning effort is sent only when configured, only with
   thinking on, and only to DeepSeek; the turn records the one the proxy sent.
 - A company connection's key and headers are encrypted at rest and never
-  serialized; it has no fallback to the deployment's providers.
+  serialized; it has no fallback to the deployment's providers. They belong to
+  one scheme, host and port: a connection moved to another loses them unless
+  they are sent again (issue #955).
+- A connection reaches public addresses, and the private hosts the operator
+  lists in `PROVIDER_PRIVATE_HOSTS`. `provider_destination.py` decides, for
+  the key check and for the proxy; no other module does.
 - Suggestions are never applied on their own. The routing record, the
   calibration report and the bench are observations; calibration signals are
   information only and never change weights, bands or a policy.
@@ -126,7 +131,8 @@ there too.
   Every backend call sends it (`llm_proxy_client.internal_token_headers`): the
   client, the LangChain models of `model_factory` and the support chat.
 - `connections.py`: a company's own connection, refused while
-  `LLM_PROXY_INTERNAL_TOKEN` is unset.
+  `LLM_PROXY_INTERNAL_TOKEN` is unset or without the backend's decision on its
+  address; `pinned.py` connects to that address, and no redirect is followed.
 - `usage.py`: `reported` or `estimated`. `quota.py`: per-business-unit token
   quotas (429 at the limit, `X-Quota-Warning` from 80 %).
 - `provider_keys.py`, `provider_status.py`: whether each key works, observed
@@ -180,7 +186,7 @@ rows. The levels and their guidance follow DeepSeek Harness (MIT).
   candidate has run three tasks in a role.
 - `model_catalog.py`: the models.dev catalogue (a description, not evidence of
   what a provider serves). `provider_connections.py`: a company's connections
-  and the check that a key works.
+  and the check that a key works. `provider_destination.py`: where one may be.
 
 ### A model's profile
 

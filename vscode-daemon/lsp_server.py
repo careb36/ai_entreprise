@@ -156,7 +156,7 @@ def settings() -> Dict[str, Any]:
     if confine == "bwrap" and (not sys.platform.startswith("linux") or not shutil.which("bwrap")):
         out["problems"].append("bubblewrap is not on this machine")
         return out
-    if os.getenv("FABRIQUE_SANDBOX_REQUIRED", "").strip() and confine != "bwrap":
+    if os.getenv("FABRIQUE_SANDBOX_REQUIRED", "").strip().lower() not in ("", "host") and confine != "bwrap":
         out["problems"].append(f"FABRIQUE_SANDBOX_REQUIRED is set: a language server needs {CONFINE_ENV}=bwrap")
         return out
     out["confine"] = confine

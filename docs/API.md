@@ -215,8 +215,8 @@ Only the chunks of the object store that the range touches are read. A store who
 | Method | Path | Notes |
 |---|---|---|
 | `POST` | `/v1/integrations/github/webhook` | HMAC-signed; public |
-| `POST` | `/v1/integrations/github/bindings` | Link a repo to a company |
-| `POST` | `/v1/integrations/github/backfill` | Pull historical runs |
+| `POST` | `/v1/integrations/github/bindings` | Link a repo to a company, with its own webhook secret; another company may link the same one |
+| `POST` | `/v1/integrations/github/backfill` | Pull historical runs. 502 `github_not_readable` or `github_token_refused` when GitHub does not let the repository be read |
 
 ### Support — `routers/support.py`
 

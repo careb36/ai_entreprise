@@ -1668,7 +1668,9 @@
       "bitbucket": "Bitbucket",
       "other": "Git",
       "none": "No es un repositorio git"
-    }
+    },
+    "roots": "Este daemon trabaja en carpetas dentro de: {{roots}}. Quien lo ejecuta las cambia con FABRIQUE_PROJECT_ROOTS.",
+    "noRoots": "Este daemon no tiene ninguna carpeta de proyecto permitida. Quien lo ejecuta las define con FABRIQUE_PROJECT_ROOTS."
   },
   "folderPicker": {
     "title": "Elige la carpeta del proyecto",
@@ -1786,6 +1788,9 @@
     "publicUrlHint": "GitHub tiene que poder alcanzar esta URL. Configura PUBLIC_API_URL en el backend con la dirección pública (o un túnel) y se usará aquí.",
     "backfillTitle": "Importar pull requests anteriores",
     "noToken": "El backend no tiene GITHUB_TOKEN: solo se pueden importar repositorios públicos, con un límite de consultas bajo.",
+    "tokenScope": "Un repositorio privado solo se importa si el operador lo incluyó en la lista para esta empresa (GITHUB_TOKEN_REPOSITORIES). Los demás se leen sin token: solo los públicos, con un límite de consultas bajo.",
+    "notReadable": "GitHub no permitió leer este repositorio sin token: es privado o no existe. Pide al operador que lo incluya para esta empresa en GITHUB_TOKEN_REPOSITORIES.",
+    "tokenRefused": "GitHub rechazó el token del despliegue para este repositorio. Pide al operador que revise sus permisos.",
     "since": "Actualizados desde (opcional)",
     "import": "Importar",
     "importing": "Importando…",
@@ -2473,7 +2478,10 @@
       "envHint": "Un nombre por línea. Los valores vienen de la computadora que ejecuta el código, nunca de aquí.",
       "envInvalid": "No son nombres de variables: {{names}}",
       "envList": "Variables que ve: {{names}}.",
-      "envNone": "No ve variables de la computadora."
+      "envNone": "No ve variables de la computadora.",
+      "hostUnavailable": "El modo host no está disponible en este daemon: un comando que lo pide se rechaza. Quien ejecuta el daemon lo permite con FABRIQUE_SANDBOX_REQUIRED=host.",
+      "hostRaised": "Este daemon ejecuta en {{mode}} todo comando de host: así lo exige quien lo ejecuta.",
+      "envNotPassed": "Este daemon no pasa estas variables: {{names}}. Quien lo ejecuta las permite por nombre con FABRIQUE_SANDBOX_ENV_ALLOW."
     },
     "cache": {
       "hint": "La caché de dependencias en la computadora del daemon conserva los paquetes instalados entre ejecuciones. Reiniciarla elimina el volumen de caché y levanta una cuarentena; la próxima ejecución vuelve a instalar.",
@@ -2745,7 +2753,8 @@
       "baseUrl": "URL base",
       "baseUrlPlaceholder": "obligatoria para un endpoint compatible con OpenAI",
       "apiKey": "Clave de API",
-      "keyNote": "La clave se guarda cifrada y no se vuelve a mostrar. Los servidores locales (Ollama, LM Studio, vLLM) no necesitan clave.",
+      "noKey": "Sin clave guardada",
+      "keyNote": "La clave se guarda cifrada y no se vuelve a mostrar. Pertenece a esta dirección: si cambia el esquema, el host o el puerto, la clave y las cabeceras guardadas se borran, salvo que se envíen de nuevo. Los servidores locales (Ollama, LM Studio, vLLM) no necesitan clave, y el operador debe incluir su host en PROVIDER_PRIVATE_HOSTS.",
       "connect": "Conectar",
       "count_one": "{{count}} conexión",
       "count_other": "{{count}} conexiones"

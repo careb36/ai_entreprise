@@ -19,6 +19,7 @@ is in [`CONFIGURATION.md`](CONFIGURATION.md).
    `./scripts/start-daemon.sh` (`.ps1` on Windows). On a server instead
    (`docker compose --profile docker-daemon up`), also set
    `DELIVERY_SANDBOX=container` and `FABRIQUE_SANDBOX_REQUIRED=container`.
+   Projects outside your home folder need `FABRIQUE_PROJECT_ROOTS`.
    Keep `NATS_BIND=127.0.0.1` unless the daemon is on another machine
    ([Securing the bus](#securing-the-bus)).
 4. Check `GET /health` and the model keys (below). Register the first user
@@ -173,6 +174,15 @@ identities at one provider. Nothing changed.
    Once, when upgrading past issue #950: the owner actions on La Fabrique's
    own repository are unavailable until `OPERATOR_EMAILS` in `.env` names the
    account, already registered, of whoever runs the deployment.
+   Once, when upgrading past issue #955, set in `.env` before starting:
+   - `GITHUB_TOKEN_REPOSITORIES`, if companies import pull requests of private
+     repositories: `<company id>:<owner>/<repo>` for each one
+     (`SELECT company_id, owner, repo FROM github_repo_bindings`).
+   - `PROVIDER_PRIVATE_HOSTS`, if a company uses a model server on this
+     computer or network: its `host:port`
+     (`SELECT company_id, name, base_url FROM provider_connections`).
+   Build backend and llm-proxy together: the proxy refuses a connection from
+   an older backend.
 4. `docker compose up -d`. With several replicas, start them together: one
    migrates while the others wait, up to 10 minutes, then start on the new
    schema. One that waited longer logs `another process has been migrating
@@ -187,6 +197,19 @@ identities at one provider. Nothing changed.
 
 Roll back: stop everything, `scripts/backup.sh restore <file> --yes`, check
 out the previous release, build and start.
+
+### What the daemon may do, set once
+
+When the workspace daemon is from before issue #953, set on its computer what
+it needs before starting it (its startup log and the New company and Sandbox
+pages say what applies):
+
+- projects outside your home folder, in a hidden folder or in La Fabrique's
+  own checkout: `FABRIQUE_PROJECT_ROOTS` with every folder;
+- a company or `DELIVERY_SANDBOX` in `host` mode:
+  `FABRIQUE_SANDBOX_REQUIRED=host`, or move them to `container`;
+- companies that list sandbox variables, or a console producer's key:
+  `FABRIQUE_SANDBOX_ENV_ALLOW` with those names.
 
 ### Ports, the proxy's token and passwords (issue #951)
 

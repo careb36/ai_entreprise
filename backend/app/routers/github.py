@@ -12,7 +12,7 @@ from models.github import GitHubRepoBinding
 from pydantic import Field
 from schemas import RequestModel
 from services.evidence.agent_run_service import ArtifactTooLargeError, ingest_agent_run
-from services.producers import github_adapter
+from services.producers import github_adapter, github_token
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -35,14 +35,50 @@ class GitHubBackfillRequest(RequestModel):
 
 
 def _repository_binding(
-    session: Session, owner: str, repo: str
+    session: Session, company_id: int, owner: str, repo: str
 ) -> GitHubRepoBinding | None:
+    """The company's own binding of the repository. Binding reserves nothing:
+    another company may bind the same name, with its own secret."""
     return session.exec(
         select(GitHubRepoBinding).where(
+            GitHubRepoBinding.company_id == company_id,
             GitHubRepoBinding.owner == owner.casefold(),
             GitHubRepoBinding.repo == repo.casefold(),
         )
     ).first()
+
+
+def _signed_bindings(
+    session: Session, body: bytes, signature: str
+) -> list[GitHubRepoBinding]:
+    """The bindings whose secret signed *body*, the oldest first."""
+    signed = []
+    for candidate in session.exec(
+        select(GitHubRepoBinding).order_by(GitHubRepoBinding.id)
+    ).all():
+        try:
+            secret = decrypt_value(candidate.webhook_secret_encrypted)
+        except CredentialCryptoError:
+            continue
+        if github_adapter.verify_webhook_signature(secret, body, signature):
+            signed.append(candidate)
+    return signed
+
+
+def _rate_limited(exc: github_adapter.GitHubRateLimited) -> HTTPException:
+    return HTTPException(
+        status_code=503,
+        detail={"message": "GitHub API rate limited", "reset_at": exc.reset_at},
+    )
+
+
+def _not_readable(
+    exc: github_adapter.GitHubNotReadable, token: str | None
+) -> HTTPException:
+    return HTTPException(
+        status_code=502,
+        detail=github_token.not_readable(exc.status, with_token=bool(token)),
+    )
 
 
 def _ingest_pr(
@@ -81,7 +117,7 @@ def create_github_binding(
 ):
     require_company_role(session, user, payload.company_id, "Manager")
     owner, repo = payload.owner.casefold(), payload.repo.casefold()
-    if _repository_binding(session, owner, repo) is not None:
+    if _repository_binding(session, payload.company_id, owner, repo) is not None:
         raise HTTPException(status_code=409, detail="Repository is already bound")
     binding = GitHubRepoBinding(
         company_id=payload.company_id,
@@ -115,17 +151,8 @@ async def github_webhook(request: Request, session: Session = Depends(get_sessio
     if not signature:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-    bindings = session.exec(select(GitHubRepoBinding)).all()
-    has_valid_signature = False
-    for candidate in bindings:
-        try:
-            secret = decrypt_value(candidate.webhook_secret_encrypted)
-        except CredentialCryptoError:
-            continue
-        if github_adapter.verify_webhook_signature(secret, raw_body, signature):
-            has_valid_signature = True
-            break
-    if not has_valid_signature:
+    signed = _signed_bindings(session, raw_body, signature)
+    if not signed:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
     try:
@@ -139,17 +166,11 @@ async def github_webhook(request: Request, session: Session = Depends(get_sessio
     full_name = repository.get("full_name", "") if isinstance(repository, dict) else ""
     if not isinstance(full_name, str) or "/" not in full_name:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
-    owner, repo = full_name.split("/", 1)
-    binding = _repository_binding(session, owner, repo)
+    owner, repo = full_name.casefold().split("/", 1)
+    # A delivery belongs to one company: the one whose secret signed it, the
+    # earliest binding if two ever hold the same secret.
+    binding = next((b for b in signed if (b.owner, b.repo) == (owner, repo)), None)
     if binding is None:
-        raise HTTPException(status_code=401, detail="Invalid webhook signature")
-    try:
-        bound_secret = decrypt_value(binding.webhook_secret_encrypted)
-    except CredentialCryptoError as exc:
-        raise HTTPException(
-            status_code=401, detail="Invalid webhook signature"
-        ) from exc
-    if not github_adapter.verify_webhook_signature(bound_secret, raw_body, signature):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
     if request.headers.get("X-GitHub-Event") != "pull_request":
@@ -161,8 +182,13 @@ async def github_webhook(request: Request, session: Session = Depends(get_sessio
     if not isinstance(pr, dict) or "number" not in pr:
         return Response(status_code=204)
 
+    token = github_token.token_for(binding.company_id, binding.owner, binding.repo)
     try:
-        run, created = await run_in_threadpool(_ingest_pr, session, binding, pr)
+        run, created = await run_in_threadpool(_ingest_pr, session, binding, pr, token)
+    except github_adapter.GitHubRateLimited as exc:
+        raise _rate_limited(exc) from exc
+    except github_adapter.GitHubNotReadable as exc:
+        raise _not_readable(exc, token) from exc
     except ArtifactTooLargeError as exc:
         raise HTTPException(status_code=413, detail=str(exc)) from exc
     if run is None:
@@ -181,23 +207,25 @@ def backfill_github_repository(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     require_company_role(session, user, payload.company_id, "Manager")
-    binding = _repository_binding(session, payload.owner, payload.repo)
-    if binding is None or binding.company_id != payload.company_id:
+    binding = _repository_binding(
+        session, payload.company_id, payload.owner, payload.repo
+    )
+    if binding is None:
         raise HTTPException(status_code=404, detail="Repository binding not found")
+    token = github_token.token_for(binding.company_id, binding.owner, binding.repo)
 
     try:
         pull_requests = github_adapter.fetch_pull_requests(
             binding.owner,
             binding.repo,
-            token=None,
+            token=token,
             state="all",
             since=payload.since.isoformat() if payload.since else None,
         )
     except github_adapter.GitHubRateLimited as exc:
-        raise HTTPException(
-            status_code=503,
-            detail={"message": "GitHub API rate limited", "reset_at": exc.reset_at},
-        ) from exc
+        raise _rate_limited(exc) from exc
+    except github_adapter.GitHubNotReadable as exc:
+        raise _not_readable(exc, token) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=502, detail="GitHub API request failed"
@@ -208,16 +236,13 @@ def backfill_github_repository(
     errors = []
     for pr in pull_requests:
         try:
-            run, created = _ingest_pr(session, binding, pr)
+            run, created = _ingest_pr(session, binding, pr, token)
             if run is None or not created:
                 skipped += 1
             else:
                 ingested += 1
         except github_adapter.GitHubRateLimited as exc:
-            raise HTTPException(
-                status_code=503,
-                detail={"message": "GitHub API rate limited", "reset_at": exc.reset_at},
-            ) from exc
+            raise _rate_limited(exc) from exc
         except ArtifactTooLargeError:
             errors.append(
                 {

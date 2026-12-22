@@ -191,6 +191,15 @@ secrets. CORS never uses `*` with credentials.
   stored with a `plaintext:` prefix and the backend warns; an SSO directory
   credential is refused instead (`services/platform/sso_directory.py`).
   Tokens the platform issues (API, SCIM) are kept as sha256 only.
+- Where a stored credential is sent (issue #955). The deployment's
+  `GITHUB_TOKEN` goes only for the company and repository pairs in
+  `GITHUB_TOKEN_REPOSITORIES` (`services/producers/github_token.py`) and for
+  the owner action `close_issue`, on the repository the daemon's own checkout
+  names. A provider key goes only to the scheme, host and port it was entered
+  for: changing them clears it (`services/models/provider_connections.py`).
+  The host is a public address, or one the operator lists in
+  `PROVIDER_PRIVATE_HOSTS` (`services/models/provider_destination.py`), and
+  the LLM proxy connects to the address the backend checked.
 - Detection: gitleaks with `.gitleaks.toml` runs in the pre-commit hook, on
   every pull request's commits and weekly over the full history. A
   confirmed exposure starts the incident process (§9).
@@ -394,7 +403,8 @@ whether it runs and the sandbox decides where.
 
 - `host`: no isolation. `DELIVERY_SANDBOX` defaults to `container`
   (`backend/app/config.py`); a company chooses `host` only with an Owner's
-  acknowledgement. A host command still gets an environment without the
+  acknowledgement, and the daemon runs it only with
+  `FABRIQUE_SANDBOX_REQUIRED=host` on its machine. A host command still gets an environment without the
   daemon's bus credentials, its own settings or anything credential-shaped
   (`FABRIQUE_HOST_ENV_ALLOW` names exceptions), and a process tree of its own
   that is killed at the timeout, when the shell exits and when the daemon
@@ -437,6 +447,19 @@ The daemon reports the mode it applied and never falls back to the host.
 request into that mode or refuses it (`backend/tests/test_sandbox_floor.py`).
 Cache volumes: `docs/archive/design/EXECUTION_ENVIRONMENT.md`.
 
+**The operator of the daemon's machine sets its limits**
+(`vscode-daemon/operator_limits.py`, issue #953; NIST SP 800-53 AC-6, CM-7),
+held for every subject before its handler, whatever the backend sends:
+
+- **Folders:** a project is under `FABRIQUE_PROJECT_ROOTS` after symlinks are
+  resolved (default: the home folder), never in a hidden folder or La
+  Fabrique's own checkout unless listed by name.
+- **Host mode** is off unless allowed; a request that names no sandbox reads
+  as `host`.
+- **Variables:** the sandbox receives only names in
+  `FABRIQUE_SANDBOX_ENV_ALLOW` (default: none), never the daemon's own; the
+  others are reported on the run.
+
 **A declared program** (`workspace__run_program`, `sandbox.purpose: program`,
 `vscode-daemon/program_run.py`, PROTOCOL.md §5.12): the agents run only the
 entry points a Manager declared in the stack profile, with typed, bounded
@@ -460,9 +483,8 @@ refuses what it cannot read. `FABRIQUE_COMMAND_DENY` adds a local deny list a
 request cannot relax. Test commands come from repository markers, never from
 a model.
 
-**What remains open:** the daemon reads a request that names no sandbox as
-`host` unless `FABRIQUE_SANDBOX_REQUIRED` raises it; the backend sends no
-per-company command policy; there is no egress allowlist (the container's
+**What remains open:** the backend sends no per-company command policy; there
+is no egress allowlist (the container's
 network is off unless `DELIVERY_SANDBOX_NETWORK`). Until these close, treat
 `workspace.execute` as privileged and set the sandbox as in §10.8.
 
@@ -648,8 +670,10 @@ Before the stack serves anyone but the person running it (variables in
 - [ ] **Exposure.** `API_DOCS_ENABLED` false where the API faces the internet; `TRUSTED_PROXY_IPS` lists exactly your reverse proxies; `/metrics` and `/health/deep` internal only; `ERROR_REPORT_URL` unset or an https endpoint you control; the ingress sends the §3.3 headers; `JWT_ISSUER`/`JWT_AUDIENCE` distinct from any deployment sharing the key.
 - [ ] **Single sign-on.** `SSO_CALLBACK_URL` and `SSO_FRONTEND_URL` are public https addresses; `SSO_BREAK_GLASS_EMAILS` names an Owner before any company requires SSO; `SSO_ALLOW_PRIVATE_ISSUERS` off.
 - [ ] **Secrets at rest.** `FERNET_SECRET_KEY` set; `AUDIT_SIGNING_KEY` set.
+- [ ] **Outbound credentials.** `GITHUB_TOKEN_REPOSITORIES` lists only repositories the named company may read; `PROVIDER_PRIVATE_HOSTS` lists model servers by `host:port`, nothing else on the network.
 - [ ] **MCP servers.** `MCP_STDIO_ALLOWED_COMMANDS` empty, or only fixed server binaries in a directory the backend cannot write, never an interpreter, package runner or shell; `MCP_HTTP_ALLOWED_HOSTS` empty unless a server cannot speak https (§8.7).
 - [ ] **Sandbox.** With `DELIVERY_TESTS_ENABLED`, `DELIVERY_SANDBOX=container` (or each company's mode) and `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine.
+- [ ] **Daemon's folders.** `FABRIQUE_PROJECT_ROOTS` lists only the folders that hold projects; `FABRIQUE_SANDBOX_ENV_ALLOW` only the variables a project needs.
 
 ## 11. Secure Coding Rules for All Agents
 

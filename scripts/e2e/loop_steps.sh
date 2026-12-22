@@ -127,6 +127,8 @@ check "with that record in its prompt" test "$(prompt_seen "RUN pr-102 v1 .*your
 
 echo "7b. the company's own provider connection"
 # The fake proxy plays the provider too: /provider/v1/models answers the key.
+# It is on loopback, so run.sh lists its host and port in PROVIDER_PRIVATE_HOSTS.
+check "a private address the operator did not list is refused, naming the setting" test "$(api -w ' %{http_code}' -X POST "$API/v1/companies/$CID/providers" -H 'Content-Type: application/json' -d '{"provider": "openai-compatible", "name": "Unlisted", "base_url": "http://127.0.0.1:1/v1"}' | grep -c 'PROVIDER_PRIVATE_HOSTS.* 422$')" = 1
 CONN_BODY="{\"provider\": \"deepseek\", \"name\": \"E2E DeepSeek\", \"base_url\": \"http://127.0.0.1:$LLM_PORT/provider/v1\", \"api_key\": \"e2e-provider-key\"}"
 CONN_JSON=$(api -X POST "$API/v1/companies/$CID/providers" -H 'Content-Type: application/json' -d "$CONN_BODY")
 CONN=$(echo "$CONN_JSON" | json "d['id']")
@@ -137,7 +139,7 @@ check "the Reviewer's suggestion is the listed model the catalogue describes" te
 check "a Manager chooses it for the Reviewer" test "$(api -X PUT "$API/v1/companies/$CID/model_settings" -H 'Content-Type: application/json' -d "{\"role_models\": {\"Reviewer\": \"$CONN_MODEL\"}}" | json "d['effective']['Reviewer']")" = "{'model': '$CONN_MODEL', 'source': 'role'}"
 R3=$(ingest_run "pr-103" '{"files": ["app.py"], "summary": "Adds a toast"}')
 check "the next run is reviewed" wait_value 60 "Reviewer agent approved" run_field "$R3" "d['reviewed_by'], d['suggested_decision']"
-check "that review reached the proxy through the company's connection, with its key and the model it listed" test "$("$PY" -c "import json, sys; rows = [json.loads(l) for l in open(sys.argv[1])]; print([(r['model'], r['base_url'], r['key_ok']) for r in rows if r['run'] == 'pr-103'][:1])" "$CONNECTIONS" 2>/dev/null)" = "[('deepseek-v4-flash', 'http://127.0.0.1:$LLM_PORT/provider/v1', True)]"
+check "that review reached the proxy through the company's connection, with its key and the model it listed" test "$("$PY" -c "import json, sys; rows = [json.loads(l) for l in open(sys.argv[1])]; print([(r['model'], r['base_url'], r['key_ok'], r['destination']) for r in rows if r['run'] == 'pr-103'][:1])" "$CONNECTIONS" 2>/dev/null)" = "[('deepseek-v4-flash', 'http://127.0.0.1:$LLM_PORT/provider/v1', True, {'operator_allowed': True})]"
 check "and only that review: the other roles kept the deployment's models" test "$("$PY" -c "import json, sys; print(sorted({json.loads(l)['run'] for l in open(sys.argv[1])}))" "$CONNECTIONS")" = "['pr-103']"
 api -X PUT "$API/v1/companies/$CID/model_settings" -H 'Content-Type: application/json' -d '{"role_models": {}}' > /dev/null
 

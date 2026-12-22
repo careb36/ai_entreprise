@@ -14,6 +14,12 @@
 #   ./scripts/start-daemon.sh --creds ~/.fabrique/daemon.creds   (or NATS_CREDS_FILE)
 #   NATS_NKEY_SEED=~/.fabrique/daemon.nk ./scripts/start-daemon.sh
 # and, for TLS, NATS_TLS=true with NATS_TLS_CA=<the CA that signed the broker>.
+#
+# What the daemon may do here is your decision (docs/CONFIGURATION.md, Workspace daemon):
+#   FABRIQUE_PROJECT_ROOTS=/srv/projects:$HOME/code   the folders it works in
+#                                    (default: your home folder, hidden folders left out)
+#   FABRIQUE_SANDBOX_REQUIRED=host   let commands run without isolation (default: refused)
+#   FABRIQUE_SANDBOX_ENV_ALLOW=NAME,OTHER   variables it may pass to the sandbox (default: none)
 set -eu
 
 while [ $# -gt 0 ]; do
@@ -24,7 +30,7 @@ while [ $# -gt 0 ]; do
     --creds=*)
       NATS_CREDS_FILE=${1#--creds=}; export NATS_CREDS_FILE; shift ;;
     -h|--help)
-      sed -n '2,20p' "$0"; exit 0 ;;
+      sed -n '2,22p' "$0"; exit 0 ;;
     *)
       echo "unknown option: $1 (try --help)" >&2; exit 1 ;;
   esac

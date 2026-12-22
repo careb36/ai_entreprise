@@ -139,6 +139,20 @@
           "dependencies"
         ]
       }
+    },
+    "project_roots": {
+      "configured": true,
+      "roots": [
+        "$WORKSPACE"
+      ],
+      "problems": []
+    },
+    "host_mode": {
+      "allowed": true,
+      "required": null
+    },
+    "sandbox_variables": {
+      "allowed": []
     }
   },
   "volatile": [

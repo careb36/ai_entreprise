@@ -61,6 +61,13 @@ export function FolderField({ id, folder, busy, onEnter, unavailableHint }: {
           isPending={workspaceStatus.isPending}
           error={workspaceStatus.error}
           fallbackPlatform={hostPlatform} />
+        {workspaceStatus.data?.connected && workspaceStatus.data.project_roots && (
+          <p className="break-words text-xs text-fg-muted">
+            {workspaceStatus.data.project_roots.roots.length > 0
+              ? t('projectFolder.roots', { roots: workspaceStatus.data.project_roots.roots.join(', ') })
+              : t('projectFolder.noRoots')}
+          </p>
+        )}
       </div>
 
       {pickerOpen && (

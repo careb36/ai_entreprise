@@ -432,8 +432,11 @@ async def startup(app):
     insecure = warn_if_insecure()
     if insecure:
         logger.warning(insecure)
+    from services.producers import github_token
     from services.tools.mcp_policy import startup_warnings
 
+    for warning in github_token.startup_warnings():
+        logger.warning(warning)
     for warning in startup_warnings():
         logger.warning(warning)
     log_capabilities(app)
