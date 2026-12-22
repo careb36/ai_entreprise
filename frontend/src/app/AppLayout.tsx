@@ -22,7 +22,7 @@ interface SidebarPreference {
   closedGroups: string[]
 }
 
-const DEFAULT_PREFERENCE: SidebarPreference = { collapsed: false, closedGroups: ['company', 'settings'] }
+const DEFAULT_PREFERENCE: SidebarPreference = { collapsed: false, closedGroups: ['insight', 'company'] }
 
 // ── App shell ─────────────────────────────────────────────────────────────────
 

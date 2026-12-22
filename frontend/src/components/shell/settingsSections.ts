@@ -46,8 +46,8 @@ export const LEGACY_SETTINGS_ROUTES: Record<string, string> = {
 /**
  * The Settings area's pages as data, after Vercel's and GitHub's settings:
  * one page per setting, grouped, the danger zone last. The Settings page's
- * sub-navigation, the sidebar's Settings group and the command palette all
- * read this list, so they never disagree. A page a role cannot use is left out.
+ * sub-navigation and the command palette both read this list, so they never
+ * disagree. A page a role cannot use is left out.
  */
 export function useSettingsSections(): SettingsGroup[] {
   const { t } = useTranslation()
