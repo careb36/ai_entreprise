@@ -8,6 +8,7 @@ import { UserMenu } from './UserMenu'
 import { activeItem, type NavGroup, type NavItem } from './navItems'
 import { NotificationBell } from '../NotificationBell'
 import { SupportBot } from '../SupportBot'
+import { TRAIL_SLOT_ID } from '../Breadcrumbs'
 
 interface TopbarProps {
   groups: NavGroup[]
@@ -27,7 +28,8 @@ export const Topbar = forwardRef<HTMLButtonElement, TopbarProps>(function Topbar
   const { t } = useTranslation()
   const location = useLocation()
   const item = activeItem(location.pathname, [...props.groups.flatMap(group => group.items), ...props.personal])
-  const group = props.groups.find(candidate => candidate.items.includes(item as NavItem))
+  // A flat group has no name of its own to show: its pages are the top level.
+  const group = props.groups.find(candidate => !candidate.flat && candidate.items.includes(item as NavItem))
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border bg-canvas px-2 md:px-4">
@@ -36,7 +38,10 @@ export const Topbar = forwardRef<HTMLButtonElement, TopbarProps>(function Topbar
         className="btn-ghost btn-icon h-8 w-8 md:hidden">
         <Menu size={18} aria-hidden="true" />
       </button>
-      <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+      {/* A page inside another draws its own trail here (Breadcrumbs); every
+          other page shows its group and name. One of the two, never both. */}
+      <div id={TRAIL_SLOT_ID} className="peer min-w-0 flex-1 empty:hidden" />
+      <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm peer-[:not(:empty)]:hidden">
         {group && <span className="hidden truncate text-fg-muted sm:inline">{group.label}</span>}
         {group && <ChevronRight size={14} aria-hidden="true" className="hidden shrink-0 text-fg-subtle sm:inline" />}
         {item && <span className="truncate font-medium text-fg">{item.label}</span>}
