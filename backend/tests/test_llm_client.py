@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from pathlib import Path
+from typing import ClassVar
 
+import httpx
 import pytest
 import requests
 from config import settings
@@ -182,3 +185,84 @@ def test_tool_choice_travels_with_the_tools_only(monkeypatch):
     assert calls[0]["json"]["tool_choice"] == "none"
     client.chat(asked, model="m", role="QA", tool_choice="none")
     assert "tool_choice" not in calls[1]["json"] and "tools" not in calls[1]["json"]
+
+
+# --- the token shared with the proxy (issue #951) -----------------------------
+
+SHARED = "shared-with-the-proxy"
+HELLO = [{"role": "user", "content": "q"}]
+
+
+class _AsyncClient:
+    """Fake ``httpx.AsyncClient`` answering a chat; records the headers sent."""
+
+    sent: ClassVar[list[dict]] = []
+
+    def __init__(self, **_):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return False
+
+    async def post(self, url, json=None, headers=None):
+        self.sent.append(dict(headers or {}))
+        body = {"choices": [{"message": {"content": "hi"}}]}
+        return httpx.Response(200, json=body, request=httpx.Request("POST", url))
+
+
+@pytest.fixture
+def async_sent(monkeypatch):
+    monkeypatch.setattr(_AsyncClient, "sent", [])
+    monkeypatch.setattr(httpx, "AsyncClient", _AsyncClient)
+    return _AsyncClient.sent
+
+
+@pytest.mark.parametrize("configured", [SHARED, f" {SHARED} ", ""])
+def test_every_call_of_the_client_sends_the_internal_token(
+    monkeypatch, async_sent, configured
+):
+    monkeypatch.setattr(settings, "LLM_PROXY_INTERNAL_TOKEN", configured)
+    answers = [
+        _Response(200, {"choices": [{"message": {"content": "hi"}}]}),
+        _Response(200, {"data": [{"embedding": [0.1]}], "model": "m"}),
+    ]
+    for answer in answers:
+        answer.raise_for_status = lambda: None
+    calls = _posting(monkeypatch, answers)
+    got = []
+
+    def get(url, headers=None, timeout=None):
+        got.append(headers or {})
+        raise requests.ConnectionError("down")
+
+    monkeypatch.setattr(llm_proxy_client.requests, "get", get)
+    client = LLMProxyClient("http://p")
+    client.chat(HELLO, model="m")
+    client.embed("text")
+    client.get_available_models()
+    asyncio.run(client.chat_async(HELLO, model="m"))
+
+    sent = [c["headers"] for c in calls] + got + async_sent
+    assert len(sent) == 4
+    expected = SHARED if configured else None
+    assert [h.get("X-Internal-Token") for h in sent] == [expected] * 4
+
+
+def test_the_agents_model_sends_the_internal_token(monkeypatch):
+    from services.models.model_factory import AgentRole, ModelFactory
+
+    monkeypatch.setattr(settings, "LLM_PROXY_INTERNAL_TOKEN", SHARED)
+    monkeypatch.setattr(ModelFactory, "_model_cache", {})
+    model = ModelFactory.get_model(AgentRole.ENGRAM_PROCESSOR)
+    assert model.default_headers["X-Internal-Token"] == SHARED
+
+
+def test_the_support_chat_sends_the_internal_token(
+    test_client, monkeypatch, async_sent
+):
+    monkeypatch.setattr(settings, "LLM_PROXY_INTERNAL_TOKEN", SHARED)
+    test_client.post("/v1/support/chat", json={"messages": HELLO})
+    assert [h["X-Internal-Token"] for h in async_sent] == [SHARED]

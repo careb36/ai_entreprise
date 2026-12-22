@@ -52,6 +52,8 @@ the LangGraph graph is only an optional kickoff conversation.
 1. `POST /v1/start_sprint` writes the sprint with its team (`services/planning/sprint_team.py`; or `POST /v1/init_company` Sprint 0, which with `start_now: false` stays `planned` until `POST /v1/sprints/{id}/start`, and which a folder the daemon observes to be a repository with code does not get at all unless the request asks — `services/loop/foundation_setup.py`, retrospective F8), one `BacklogItem` per task and one
    outbox event per task on `task.assign`; the outbox processor stores them in the
    JetStream stream `FABRIQUE_TASKS` (an outbox row completes only once stored).
+   The review cycle also queues every `todo` task that can start, once per
+   cooldown; a task queued by both runs once, since only one message claims it.
 2. The task worker consumes `task.assign` as the durable consumer `task-worker`,
    so assignments published while it was down are processed when it starts.
    When no workspace daemon was heard within the offline window and NATS

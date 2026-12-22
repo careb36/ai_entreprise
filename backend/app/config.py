@@ -472,10 +472,10 @@ class Settings(BaseSettings):
     # tunnel or the public host. Reported by /v1/capabilities for the frontend.
     PUBLIC_API_URL: str | None = None
 
-    # Support desk — accounts (comma-separated emails) that triage every ticket
-    # and download the support logs. Other users see only the tickets they
-    # reported with their account email.
+    # Accounts by comma-separated email. Support admins triage every ticket and read
+    # the support logs; operators run the owner actions on the deployment's repository.
     SUPPORT_ADMIN_EMAILS: str = ""
+    OPERATOR_EMAILS: str = ""  # empty: nobody (SECURITY.md §3.2)
     SUPPORT_CHAT_RATE_LIMIT: str = "10/minute,200/day"  # per caller
     SUPPORT_REPORT_RATE_LIMIT: str = "10/minute,200/day"  # per caller
 

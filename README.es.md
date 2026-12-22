@@ -65,8 +65,8 @@ tus proyectos.
 
 ```bash
 cp .env.example .env
-# Completá POSTGRES_PASSWORD, NEO4J_PASSWORD y NEO4J_AUTH, JWT_SECRET_KEY,
-# FERNET_SECRET_KEY, AUDIT_SIGNING_KEY y DEEPSEEK_API_KEY.
+# Completá POSTGRES_PASSWORD, NEO4J_PASSWORD, JWT_SECRET_KEY, FERNET_SECRET_KEY,
+# AUDIT_SIGNING_KEY, LLM_PROXY_INTERNAL_TOKEN y DEEPSEEK_API_KEY.
 
 docker compose up -d          # backend :8000, frontend :5173, proxy LLM :5100
 ./scripts/start-daemon.sh     # en la computadora que tiene tus proyectos
@@ -84,11 +84,21 @@ Después:
 1. Revisá el stack: `curl -s localhost:8000/health` (`/health/deep` para cada
    dependencia). La documentación de la API está en
    `http://localhost:8000/docs`.
-2. Revisá las claves de modelo: `curl -s localhost:5100/v1/providers`.
+2. Revisá las claves de modelo, con el token que el proxy comparte con el
+   backend:
+
+   ```bash
+   TOKEN=$(grep '^LLM_PROXY_INTERNAL_TOKEN=' .env | cut -d= -f2-)
+   curl -s -H "X-Internal-Token: $TOKEN" localhost:5100/v1/providers
+   ```
 3. Abrí `http://localhost:5173`, registrate y creá una **New company**. Elegí
    una carpeta de proyecto en la computadora del daemon, por ejemplo
    `/home/vos/src/app`.
 4. Escribí una especificación o planificá un sprint, y seguilo en el tablero.
+
+Todos los puertos se publican solo en esta computadora. Para abrir la app desde
+otro dispositivo, mirá
+[Use the app from another device](docs/OPERATIONS.md#use-the-app-from-another-device).
 
 Neo4j es opcional y está activado por defecto. Para correr sin él:
 `NEO4J_ENABLED=false docker compose up -d --scale neo4j=0`.

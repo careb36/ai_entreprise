@@ -139,6 +139,56 @@ def task_lock(engine: Engine, item_id: Any) -> Iterator[bool]:
         yield mine
 
 
+def _recover_one(
+    engine: Engine, session: Session, item: BacklogItem
+) -> dict[str, Any] | None:
+    """*item* back in ``todo`` (or blocked) when no live replica holds it; what
+    the Glassroom is told, or nothing when it did not go back to ``todo``."""
+    with locks.held(engine, locks.TASK, item.id) as free:
+        if not free:
+            return None  # another replica holds it: it is working on it
+        session.refresh(item)
+        if item.status != "in_progress":
+            return None
+        # Every transition is an event first (issue #324).
+        if task_projection.record_of(session, item).frozen():
+            task_events.record(session, item, "blocked", "system", status="blocked")
+            session.commit()
+            return None
+        count = _crash_looping(session, item)
+        if count is not None:
+            task_events.record(
+                session,
+                item,
+                "blocked",
+                "system",
+                status="blocked",
+                text=CRASH_LOOP_NOTE.format(count=count),
+            )
+            session.commit()
+            logger.warning(
+                "Blocked item=%s: recovered %s times with no progress",
+                item.id,
+                count,
+            )
+            return None
+        task_events.record(
+            session,
+            item,
+            "recovered",
+            "system",
+            status="todo",
+            text=RECOVERY_NOTE,
+        )
+        session.commit()
+        return {
+            "id": item.id,
+            "sprint_id": item.sprint_id,
+            "title": item.title,
+            "assignee": item.assignee or "Dev",
+        }
+
+
 def recover_inflight(engine: Engine) -> list[dict[str, Any]]:
     """Return to ``todo`` the ``in_progress`` tasks no live replica is working on."""
     recovered: list[dict[str, Any]] = []
@@ -146,54 +196,15 @@ def recover_inflight(engine: Engine) -> list[dict[str, Any]]:
         inflight = session.exec(
             select(BacklogItem).where(BacklogItem.status == "in_progress")
         ).all()
-        for item in inflight:
-            with locks.held(engine, locks.TASK, item.id) as free:
-                if not free:
-                    continue  # another replica holds it: it is working on it
-                session.refresh(item)
-                if item.status != "in_progress":
-                    continue
-                # Every transition is an event first (issue #324).
-                if task_projection.record_of(session, item).frozen():
-                    task_events.record(
-                        session, item, "blocked", "system", status="blocked"
-                    )
-                    session.commit()
-                    continue
-                count = _crash_looping(session, item)
-                if count is not None:
-                    task_events.record(
-                        session,
-                        item,
-                        "blocked",
-                        "system",
-                        status="blocked",
-                        text=CRASH_LOOP_NOTE.format(count=count),
-                    )
-                    session.commit()
-                    logger.warning(
-                        "Blocked item=%s: recovered %s times with no progress",
-                        item.id,
-                        count,
-                    )
-                    continue
-                task_events.record(
-                    session,
-                    item,
-                    "recovered",
-                    "system",
-                    status="todo",
-                    text=RECOVERY_NOTE,
-                )
-                session.commit()
-                recovered.append(
-                    {
-                        "id": item.id,
-                        "sprint_id": item.sprint_id,
-                        "title": item.title,
-                        "assignee": item.assignee or "Dev",
-                    }
-                )
+        for item_id, item in [(i.id, i) for i in inflight]:
+            try:
+                found = _recover_one(engine, session, item)
+            except Exception:  # One task's error leaves the others recovered.
+                session.rollback()
+                logger.exception("Could not recover item=%s", item_id)
+                continue
+            if found is not None:
+                recovered.append(found)
     return recovered
 
 

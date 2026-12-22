@@ -229,6 +229,7 @@ def when_loaded(name, act):
 # that is neither here nor in its list of safe ones.
 PROCESS_STATE = {
     "services.loop.worker.intake.LAST_AUTONOMOUS_QUEUE_AT": "by task id",
+    "services.loop.worker.cycle_guard.FAILURES": "by step and task id",
     "services.loop.in_flight._runs": "agent runs in flight, by registration id",
     "services.management.manager_observe._last_credit_probe": "by company id",
     "services.management.manager_observe._bridge": "a test's NATS, loop, requester",

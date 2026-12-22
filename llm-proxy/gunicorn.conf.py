@@ -17,6 +17,7 @@ gunicorn loads ``./gunicorn.conf.py`` from its working directory (``/app``).
 
 import os
 
+import internal_token
 import timeouts
 
 # Fixed, as before: compose maps 5100 and ``PROXY_PORT`` is only for ``python app.py``.
@@ -26,3 +27,8 @@ worker_class = "gthread"
 threads = timeouts.positive_int(os.environ, "LLM_PROXY_THREADS", 8)
 timeout = timeouts.worker_timeout_seconds()
 graceful_timeout = timeout
+
+
+def on_starting(server):
+    """Once, in the master: each worker imports the app, so a line there repeats."""
+    internal_token.warn_if_unset(server.log.warning)
