@@ -356,7 +356,7 @@ def set_sandbox(
 
 
 @router.post("/companies/{company_id}/sandbox/cache/reset")
-async def reset_sandbox_cache(
+def reset_sandbox_cache(
     company_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -374,7 +374,7 @@ async def reset_sandbox_cache(
         raise HTTPException(status_code=404, detail="Company not found")
     actor = (user.full_name or user.email) if user is not None else "A person"
     try:
-        return await sandbox.reset_cache(
+        return sandbox.reset_cache(
             getattr(request.app.state, "nats_client", None), session, company_id, actor
         )
     except DaemonUnavailable as e:
@@ -450,7 +450,7 @@ def set_stack_profile(
 
 
 @router.get("/companies/{company_id}/git")
-async def get_git_workflow(
+def get_git_workflow(
     company_id: int,
     request: Request,
     check: bool = False,
@@ -469,7 +469,7 @@ async def get_git_workflow(
         raise HTTPException(status_code=404, detail="Company not found")
     if not check:
         return _git_payload(company)
-    status = await git_setup.base_status(request, session, company)
+    status = git_setup.base_status(request, session, company)
     return _git_payload(company) | {"base_status": status}
 
 

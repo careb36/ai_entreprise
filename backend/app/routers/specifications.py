@@ -15,7 +15,6 @@ The ids of requirements and criteria come from ``services.planning.spec_check``,
 never from a request or a model; the check decides what can be approved.
 """
 
-import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -206,7 +205,7 @@ def update_specification(
 
 
 @router.post("/draft")
-async def draft_specification(
+def draft_specification(
     req: DraftRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -242,7 +241,7 @@ async def draft_specification(
         existing,
     )
     try:
-        content = await asyncio.to_thread(spec_author.draft_from, request)
+        content = spec_author.draft_from(request)
     except spec_author.SpecAuthorError as exc:
         raise HTTPException(
             status_code=502, detail=f"The PO gave no usable draft: {exc}"

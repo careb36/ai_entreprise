@@ -88,7 +88,7 @@ def _version(
 
 
 @router.get("/tasks/{task_id}/workflow")
-async def task_workflow(
+def task_workflow(
     task_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -98,7 +98,7 @@ async def task_workflow(
     if item is None or sprint is None:
         raise HTTPException(status_code=404, detail="Task not found")
     require_company_role(session, user, sprint.company_id, "Viewer")
-    return await workflow_view.task_workflow(session, item, sprint)
+    return workflow_view.task_workflow(session, item, sprint)
 
 
 @router.get("/sprints/{sprint_id}/workflow")

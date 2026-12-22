@@ -16,6 +16,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from models import Sprint, User
 from models.integration import SprintIntegration
+from off_loop import on_loop
 from schemas import (
     IntegrationCommentCreate,
     IntegrationReviewCreate,
@@ -84,7 +85,7 @@ _FAILURES = (reviews.IntegrationReviewRefused, DaemonUnavailable, DaemonError)
 
 
 @router.get("/sprints/{sprint_id}/integration/diff")
-async def integration_diff(
+def integration_diff(
     sprint_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -94,8 +95,11 @@ async def integration_diff(
     sprint = _sprint(session, user, sprint_id, "Viewer")
     row = _latest(session, sprint)
     try:
-        return await reviews.read_diff(
-            getattr(request.app.state, "nats_client", None), session, row
+        return on_loop(
+            reviews.read_diff,
+            getattr(request.app.state, "nats_client", None),
+            session,
+            row,
         )
     except _FAILURES as exc:
         raise _refused(exc) from exc
@@ -124,7 +128,7 @@ def integration_reviews(
 
 
 @router.post("/sprints/{sprint_id}/integration/comments", status_code=201)
-async def add_integration_comment(
+def add_integration_comment(
     sprint_id: int,
     payload: IntegrationCommentCreate,
     request: Request,
@@ -137,8 +141,11 @@ async def add_integration_comment(
     row = _latest(session, sprint, payload.integration_id)
     author_name, author_id = _author(user, payload.author_name)
     try:
-        diff = await reviews.read_diff(
-            getattr(request.app.state, "nats_client", None), session, row
+        diff = on_loop(
+            reviews.read_diff,
+            getattr(request.app.state, "nats_client", None),
+            session,
+            row,
         )
         return reviews.add_comment(
             session,
@@ -175,7 +182,7 @@ def resolve_integration_comment(
 
 
 @router.post("/sprints/{sprint_id}/integration/reviews", status_code=201)
-async def create_integration_review(
+def create_integration_review(
     sprint_id: int,
     payload: IntegrationReviewCreate,
     request: Request,
@@ -197,8 +204,11 @@ async def create_integration_review(
     row = _latest(session, sprint, payload.integration_id)
     author_name, author_id = _author(user, payload.author_name)
     try:
-        diff = await reviews.read_diff(
-            getattr(request.app.state, "nats_client", None), session, row
+        diff = on_loop(
+            reviews.read_diff,
+            getattr(request.app.state, "nats_client", None),
+            session,
+            row,
         )
         return reviews.submit_review(
             session,

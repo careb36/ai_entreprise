@@ -129,7 +129,7 @@ def _known(value: str | None, allowed: tuple[str, ...], field: str) -> str | Non
 
 @router.post("/report_bug")
 @limiter.limit(_report_limit, key_func=caller_key)
-async def report_bug(
+def report_bug(
     req: BugReportRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -146,7 +146,7 @@ async def report_bug(
     """
     user = None
     if req.company_id is not None:
-        user = await current_user_if_required(request, session)
+        user = current_user_if_required(request, session)
         if session.get(Company, req.company_id) is None:
             raise HTTPException(status_code=404, detail="Company not found")
         require_company_role(session, user, req.company_id, "Viewer")

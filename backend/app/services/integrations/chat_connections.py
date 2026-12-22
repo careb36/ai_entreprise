@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 
 import crypto
 from models import ChatConnection
+from off_loop import on_loop
 from sqlmodel import Session, select
 
 from services.integrations import chat_client, webhooks
@@ -272,14 +273,14 @@ def record(row: ChatConnection, status: str, error: str | None) -> None:
     row.last_error = (error or "")[:MAX_DETAIL_CHARS] or None
 
 
-async def test(session: Session, row: ChatConnection) -> dict[str, Any]:
+def test(session: Session, row: ChatConnection) -> dict[str, Any]:
     """Call the platform with the stored credential; record and return what was observed."""
     observed: dict[str, Any] = {}
     try:
         credential = credential_of(row)
         if row.provider == "slack":
-            answer = await chat_client.slack_call(
-                "auth.test", credential, {}, TIMEOUT_SECONDS
+            answer = on_loop(
+                chat_client.slack_call, "auth.test", credential, {}, TIMEOUT_SECONDS
             )
             observed = {
                 "team_id": answer.get("team_id"),
@@ -289,7 +290,8 @@ async def test(session: Session, row: ChatConnection) -> dict[str, Any]:
                 raise InvalidConnection(
                     "the bot token belongs to another Slack workspace"
                 )
-            await chat_client.slack_call(
+            on_loop(
+                chat_client.slack_call,
                 "chat.postMessage",
                 credential,
                 {"channel": row.channel, "text": "La Fabrique is connected."},
@@ -297,8 +299,11 @@ async def test(session: Session, row: ChatConnection) -> dict[str, Any]:
             )
         else:
             url = check_teams_url(credential)
-            status = await chat_client.teams_post(
-                url, {"text": "La Fabrique is connected."}, TIMEOUT_SECONDS
+            status = on_loop(
+                chat_client.teams_post,
+                url,
+                {"text": "La Fabrique is connected."},
+                TIMEOUT_SECONDS,
             )
             observed = {"status": status}
             if not 200 <= status < 300:

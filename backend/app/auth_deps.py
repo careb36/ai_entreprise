@@ -20,6 +20,7 @@ import session_cookies
 from database import get_session
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security.utils import get_authorization_scheme_param
 from models import User
 from services.platform import api_tokens, in_process_principal, sessions
 from sqlmodel import Session
@@ -27,6 +28,14 @@ from sqlmodel import Session
 bearer = HTTPBearer(auto_error=False)
 
 _UNAUTHORIZED = {"WWW-Authenticate": "Bearer"}
+
+
+def bearer_of(request: Request) -> HTTPAuthorizationCredentials | None:
+    """What ``bearer`` reads, for code that is not on the event loop."""
+    scheme, raw = get_authorization_scheme_param(request.headers.get("Authorization"))
+    if scheme.lower() != "bearer" or not raw:
+        return None
+    return HTTPAuthorizationCredentials(scheme=scheme, credentials=raw)
 
 
 def _unauthorized(detail: str = "Invalid or expired token") -> HTTPException:

@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from models import User
 from models.agent_run import AgentRun
 from models.review import ReviewComment, RunPublication, RunReview
+from off_loop import on_loop
 from schemas import ReviewCommentCreate, RunReviewCreate
 from services.loop import sod_requesters
 from services.loop.run_review import ReviewRefused, check_comment_target, submit_review
@@ -208,7 +209,7 @@ def list_run_publications(
 
 
 @router.post("/{run_id}/publish", status_code=201)
-async def publish_run(
+def publish_run(
     run_id: int,
     request: Request,
     company_id: int = Query(...),
@@ -221,7 +222,8 @@ async def publish_run(
     author_name, author_id = _author(user, None)
     try:
         spec = publish_spec(session, run)
-        reply = await daemon_request(
+        reply = on_loop(
+            daemon_request,
             getattr(request.app.state, "nats_client", None),
             "workspace.git.publish",
             spec,
@@ -246,7 +248,7 @@ async def publish_run(
 
 
 @router.post("/{run_id}/merge", status_code=201)
-async def merge_run(
+def merge_run(
     run_id: int,
     request: Request,
     company_id: int = Query(...),
@@ -279,7 +281,8 @@ async def merge_run(
             status_code=refused.status, detail=refused.detail
         ) from refused
     try:
-        reply = await daemon_request(
+        reply = on_loop(
+            daemon_request,
             getattr(request.app.state, "nats_client", None),
             "workspace.git.merge",
             run_merge_spec(session, run, merger=user),
@@ -300,7 +303,7 @@ async def merge_run(
 
 
 @router.post("/{run_id}/undo")
-async def undo_run_delivery(
+def undo_run_delivery(
     run_id: int,
     request: Request,
     company_id: int = Query(...),
@@ -313,7 +316,8 @@ async def undo_run_delivery(
     author_name, _ = _author(user, None)
     try:
         spec = undo_spec(session, run)
-        reply = await daemon_request(
+        reply = on_loop(
+            daemon_request,
             getattr(request.app.state, "nats_client", None),
             "workspace.undo",
             spec,
@@ -332,7 +336,7 @@ async def undo_run_delivery(
 
 
 @router.post("/{run_id}/publications/{publication_id}/sync")
-async def sync_publication_comments(
+def sync_publication_comments(
     run_id: int,
     publication_id: int,
     request: Request,
@@ -352,7 +356,8 @@ async def sync_publication_comments(
         raise HTTPException(status_code=404, detail="Publication not found")
     try:
         spec = sync_spec(session, run, publication)
-        reply = await daemon_request(
+        reply = on_loop(
+            daemon_request,
             getattr(request.app.state, "nats_client", None),
             "workspace.git.reviews",
             spec,

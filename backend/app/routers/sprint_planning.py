@@ -20,12 +20,11 @@ specification, and the team it suggests for the request.
 Included by ``routers/sprint.py``, which starts the sprint the plan describes.
 """
 
-import asyncio
-
 from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request
 from models import Company, User
+from off_loop import on_loop
 from schemas import (
     SCOPE_LIMITS,
     RequestModel,
@@ -128,7 +127,7 @@ async def _listing(request: Request, discovery) -> str:
 
 
 @router.post("/plan_sprint")
-async def plan_sprint(
+def plan_sprint(
     req: SprintPlanRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -159,7 +158,7 @@ async def plan_sprint(
             req.prompt,
             team,
         )
-        plan = await asyncio.to_thread(spec_planning.plan_from, request)
+        plan = spec_planning.plan_from(request)
         plan["specification_id"] = spec.id
         # The person's note, whole: their input beside the specification.
         plan["objective"] = req.prompt or None
@@ -177,9 +176,8 @@ async def plan_sprint(
 
     # In a thread: the PO may read the project through the daemon, which is
     # reached on this event loop (``planning_reads``).
-    listing = await _listing(request, discovery)
-    plan = await asyncio.to_thread(
-        plan_execution_sprint,
+    listing = on_loop(_listing, request, discovery)
+    plan = plan_execution_sprint(
         company_name=company.company_name,
         objective=req.prompt,
         scope_size=scope_size,
@@ -201,7 +199,7 @@ async def plan_sprint(
 
 
 @router.post("/plan_self_improvement_sprint")
-async def plan_self_improvement_sprint(
+def plan_self_improvement_sprint(
     req: SelfImprovementSprintRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -225,9 +223,8 @@ async def plan_self_improvement_sprint(
         detected_stack=discovery.detected_stack if discovery else None,
     )
 
-    listing = await _listing(request, discovery)
-    plan = await asyncio.to_thread(  # In a thread, as plan_sprint's.
-        build_self_improvement_plan,
+    listing = on_loop(_listing, request, discovery)
+    plan = build_self_improvement_plan(
         company_name=company.company_name,
         objective=objective,
         scope_size=scope_size,

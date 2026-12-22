@@ -6,7 +6,6 @@ from auth_policy import current_user_if_required, require_company_role
 from crypto import CredentialCryptoError, decrypt_value, encrypt_value
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from models import User
 from models.github import GitHubRepoBinding
 from pydantic import Field
@@ -144,9 +143,18 @@ def create_github_binding(
     }
 
 
+async def _raw_body(request: Request) -> bytes:
+    """The signed bytes. Declared before the session: a body that arrives
+    slowly holds no database slot (``request_database``)."""
+    return await request.body()
+
+
 @router.post("/webhook", status_code=202)
-async def github_webhook(request: Request, session: Session = Depends(get_session)):  # noqa: B008 - FastAPI dependency marker.
-    raw_body = await request.body()
+def github_webhook(
+    request: Request,
+    raw_body: bytes = Depends(_raw_body),
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+):
     signature = request.headers.get("X-Hub-Signature-256")
     if not signature:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
@@ -184,7 +192,7 @@ async def github_webhook(request: Request, session: Session = Depends(get_sessio
 
     token = github_token.token_for(binding.company_id, binding.owner, binding.repo)
     try:
-        run, created = await run_in_threadpool(_ingest_pr, session, binding, pr, token)
+        run, created = _ingest_pr(session, binding, pr, token)
     except github_adapter.GitHubRateLimited as exc:
         raise _rate_limited(exc) from exc
     except github_adapter.GitHubNotReadable as exc:

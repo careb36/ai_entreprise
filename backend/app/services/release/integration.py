@@ -26,6 +26,8 @@ import weakref
 from collections.abc import AsyncIterator
 from typing import Any
 
+import database
+import request_database
 from config import settings
 from models import BacklogItem, Company, Sprint
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
@@ -159,7 +161,9 @@ def _lock_engine(engine: Any) -> Any:
             pool_size=MAX_CONCURRENT,
             max_overflow=MAX_CONCURRENT,  # the API's loop beside the workers'
             pool_pre_ping=True,
+            connect_args=database.connect_args(engine.url.drivername),
         )
+        request_database.bound_statements(_LOCK_ENGINES[key])
     return _LOCK_ENGINES[key]
 
 
@@ -525,25 +529,34 @@ async def attempt(
     job: SprintIntegration | None = None,
 ) -> SprintIntegration:
     """One integration, for a caller that holds ``sprint_lock``."""
-    with Session(engine) as session:
-        spec, context = integration_spec(session, sprint_id)
+
+    def asked() -> tuple[dict[str, Any], dict[str, Any]]:
+        with Session(engine) as session:
+            return integration_spec(session, sprint_id)
+
+    # In threads: a sprint is also integrated on the API's loop (issue #1001).
+    spec, context = await asyncio.to_thread(asked)
     reply = await workspace_daemon.daemon_request(
         nats_client, "workspace.git.integrate", spec, INTEGRATE_TIMEOUT_SECONDS
     )
     test_run = None
     if reply.get("ok") and reply.get("commit"):
         test_run = await _run_suite(nats_client, engine, context, reply)
-    with Session(engine) as session:
-        return record(
-            session,
-            spec,
-            context,
-            reply,
-            test_run,
-            trigger=trigger,
-            requested_by=requested_by,
-            job=job,
-        )
+
+    def recorded() -> SprintIntegration:
+        with Session(engine) as session:
+            return record(
+                session,
+                spec,
+                context,
+                reply,
+                test_run,
+                trigger=trigger,
+                requested_by=requested_by,
+                job=job,
+            )
+
+    return await asyncio.to_thread(recorded)
 
 
 # --- what people read --------------------------------------------------------

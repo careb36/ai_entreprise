@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from models import OwnerActionRun
+from off_loop import start_task
 from sqlmodel import Session
 
 from services.management import owner_actions
@@ -150,14 +151,17 @@ async def _close(job: GitJob) -> tuple[str, int | None, str | None, dict[str, An
 JOBS = {git.LAND: _land, git.PUSH: _push, git.CLOSE: _close}
 
 
+def _cancelled(job: GitJob) -> bool:
+    with job.session_factory() as session:
+        return owner_actions.cancel_requested(session, job.run_id)
+
+
 async def run(job: GitJob) -> OwnerActionRun | None:
     """The job's one call; always finishes the run's record."""
     status, exit_status, reason, observed = "failed", None, None, {}
     gh = job.ctx.github
     try:
-        with job.session_factory() as session:
-            cancelled = owner_actions.cancel_requested(session, job.run_id)
-        if cancelled:
+        if await asyncio.to_thread(_cancelled, job):
             status, reason = "cancelled", "cancelled"
         else:
             status, exit_status, reason, observed = await JOBS[job.action](job)
@@ -170,10 +174,14 @@ async def run(job: GitJob) -> OwnerActionRun | None:
     except Exception as exc:
         logger.exception("owner action run %s failed", job.run_id)
         reason = f"error: {type(exc).__name__}: {str(exc)[:300]}"
-    with job.session_factory() as session:
-        return owner_actions.finish(
-            session, job.run_id, status, exit_status, reason, observed
-        )
+
+    def finish() -> OwnerActionRun | None:
+        with job.session_factory() as session:
+            return owner_actions.finish(
+                session, job.run_id, status, exit_status, reason, observed
+            )
+
+    return await asyncio.to_thread(finish)
 
 
 _TASKS: set[asyncio.Task] = set()
@@ -186,7 +194,7 @@ def launch(
     facts: dict[str, Any],
     land_owner: bool = False,
 ) -> asyncio.Task:
-    """Start *run_row*'s job on the running loop (``POST …/runs``)."""
+    """Start *run_row*'s job on the event loop (``POST …/runs``)."""
     job = GitJob(
         run_id=int(run_row.id or 0),
         action=run_row.action,
@@ -196,7 +204,7 @@ def launch(
         session_factory=lambda: Session(engine),
         ctx=ctx,
     )
-    task = asyncio.get_running_loop().create_task(run(job))
+    task = start_task(run, job)
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
     return task

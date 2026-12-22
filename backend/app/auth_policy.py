@@ -1,6 +1,6 @@
 """Opt-in authentication and company membership policy."""
 
-from auth_deps import bearer, get_current_user, has_credentials
+from auth_deps import bearer_of, get_current_user, has_credentials
 from config import settings
 from database import get_session
 from fastapi import Depends, HTTPException, Request
@@ -8,10 +8,12 @@ from models import CompanyMember, SsoConnection, SsoDomain, SsoIdentity, User
 from services.contracts.emails import normalize_email
 from services.platform import company_creation, teams
 from services.platform.teams import ROLE_RANK
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlmodel import Session, select
 
 
-async def current_user_if_required(
+def current_user_if_required(
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ) -> User | None:
@@ -21,13 +23,15 @@ async def current_user_if_required(
         try:
             if has_credentials(request):
                 return get_current_user(
-                    request=request, credentials=await bearer(request), session=session
+                    request=request, credentials=bearer_of(request), session=session
                 )
+        except (OperationalError, PoolTimeout):
+            raise  # The database did not answer: the request's queries would not either.
         except Exception:  # noqa: BLE001, S110 - Optional identity is ignored when auth is disabled.
             pass
         return None
     return get_current_user(
-        request=request, credentials=await bearer(request), session=session
+        request=request, credentials=bearer_of(request), session=session
     )
 
 

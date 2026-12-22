@@ -36,6 +36,7 @@ from routers.scim import (
     _error,
     _observed,
     _rate_limit,
+    _read_body,
     _with_etag,
 )
 
@@ -161,16 +162,17 @@ def list_groups(
 
 @router.post("/{connection_id}/Groups")
 @limiter.limit(_rate_limit)
-async def create_group(
+def create_group(
     request: Request,
     connection_id: int,
+    body: bytes | ScimError = Depends(_read_body),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
     try:
         conn, token = _authenticated(session, connection_id, request)
-        raw, observed = await _observed(request)
-        body = gwire.parse_group(wire.parse_body(raw))
-        group = scim_groups.create(session, conn, token, body, observed)
+        raw, observed = _observed(request, body)
+        parsed = gwire.parse_group(wire.parse_body(raw))
+        group = scim_groups.create(session, conn, token, parsed, observed)
     except ScimError as exc:
         return _error(exc)
     return _with_etag(_group(session, group, request), 201)
@@ -195,22 +197,27 @@ def get_group(
     return _with_etag(_group(session, group, request, members))
 
 
-async def _change(
-    request: Request, session: Session, connection_id: int, scim_id: str, put: bool
+def _change(
+    request: Request,
+    session: Session,
+    connection_id: int,
+    scim_id: str,
+    body: bytes | ScimError,
+    put: bool,
 ) -> Response:
     try:
         conn, token = _authenticated(session, connection_id, request)
         group = scim_groups.by_id(session, conn, scim_id)
-        raw, observed = await _observed(request)
-        body = wire.parse_body(raw)
-        parsed = gwire.parse_group(body) if put else None
+        raw, observed = _observed(request, body)
+        content = wire.parse_body(raw)
+        parsed = gwire.parse_group(content) if put else None
         expected, before = scim_groups.locked(
             session, group, request.headers.get("If-Match")
         )
         if parsed is not None:
             after, ignored = gwire.replaced(before, parsed), parsed.ignored
         else:
-            after, ignored = gwire.apply_patch(before, body)
+            after, ignored = gwire.apply_patch(before, content)
         scim_groups.write(
             session, conn, token, group, before, after, observed, expected, ignored
         )
@@ -222,38 +229,41 @@ async def _change(
 
 @router.put("/{connection_id}/Groups/{scim_id}")
 @limiter.limit(_rate_limit)
-async def replace_group(
+def replace_group(
     request: Request,
     connection_id: int,
     scim_id: str,
+    body: bytes | ScimError = Depends(_read_body),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
-    return await _change(request, session, connection_id, scim_id, put=True)
+    return _change(request, session, connection_id, scim_id, body, put=True)
 
 
 @router.patch("/{connection_id}/Groups/{scim_id}")
 @limiter.limit(_rate_limit)
-async def patch_group(
+def patch_group(
     request: Request,
     connection_id: int,
     scim_id: str,
+    body: bytes | ScimError = Depends(_read_body),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
-    return await _change(request, session, connection_id, scim_id, put=False)
+    return _change(request, session, connection_id, scim_id, body, put=False)
 
 
 @router.delete("/{connection_id}/Groups/{scim_id}")
 @limiter.limit(_rate_limit)
-async def delete_group(
+def delete_group(
     request: Request,
     connection_id: int,
     scim_id: str,
+    body: bytes | ScimError = Depends(_read_body),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
     try:
         conn, token = _authenticated(session, connection_id, request)
         group = scim_groups.by_id(session, conn, scim_id)
-        _, observed = await _observed(request)
+        _, observed = _observed(request, body)
         scim_groups.locked(session, group, request.headers.get("If-Match"))
         scim_groups.remove(session, conn, token, group, observed)
     except ScimError as exc:

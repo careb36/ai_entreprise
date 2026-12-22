@@ -26,6 +26,7 @@ from typing import Any
 
 from models import Agent, Company, DocumentationPack, ProjectDiscovery
 from models.documentation import PACK_DIRECTORY
+from off_loop import on_loop
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -416,7 +417,7 @@ def files_of(pack: DocumentationPack) -> list[dict[str, Any]]:
     ]
 
 
-async def write_pack(
+def write_pack(
     nats_client: Any, session: Session, pack: DocumentationPack, timeout: float
 ) -> list[dict[str, Any]]:
     """Send the pack's documents to ``docs/project/`` through the daemon.
@@ -435,7 +436,8 @@ async def write_pack(
     if discovery is None or not discovery.project_path:
         raise PackError("The company has no project folder to write to")
     files = files_of(pack)
-    reply = await daemon_request(
+    reply = on_loop(
+        daemon_request,
         nats_client,
         "workspace.generate",
         {

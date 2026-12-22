@@ -55,6 +55,7 @@ from models.integration import SprintIntegration
 from models.integration_review import IntegrationReview, IntegrationReviewComment
 from models.sprint import Sprint
 from sqlmodel import Session, select
+from starlette.concurrency import run_in_threadpool
 
 from services.loop import sod_requesters
 from services.platform import forge_policy_setting, sod
@@ -208,10 +209,12 @@ def observed(reply: dict[str, Any], row: SprintIntegration) -> dict[str, Any]:
 
 async def read_diff(nats_client: Any, session: Session, row: SprintIntegration) -> dict:
     """Ask the daemon for *row*'s diff; raises the daemon's errors as they come."""
+    spec = await run_in_threadpool(diff_spec, session, row)
     reply = await daemon_request(
-        nats_client, DIFF_SUBJECT, diff_spec(session, row), timeout=DIFF_TIMEOUT_SECONDS
+        nats_client, DIFF_SUBJECT, spec, timeout=DIFF_TIMEOUT_SECONDS
     )
-    return observed(reply, row)
+    # In a thread too: *row* may be read again from the database.
+    return await run_in_threadpool(observed, reply, row)
 
 
 def hunk_lines(patch: str | None) -> tuple[set[int], set[int]]:

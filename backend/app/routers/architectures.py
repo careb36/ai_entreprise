@@ -23,7 +23,6 @@ The ids of modules, interfaces and decisions come from ``services.planning.arch_
 never from a request or a model; the check decides what can be approved.
 """
 
-import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -32,6 +31,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from models import Architecture, Specification, User
+from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
 from services.loop import sod_requesters
@@ -347,7 +347,7 @@ def update_architecture(
 
 
 @router.post("/draft")
-async def draft_architecture(
+def draft_architecture(
     req: DraftRequest,
     http_request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -381,11 +381,13 @@ async def draft_architecture(
     # What the Architect is asked is read here, with the request's session;
     # only the call to the proxy runs in a thread (a session is not shared).
     request = arch_author.prepare(session, spec, existing)
-    request["prompt"] += await repo_map.fetch_section(
-        getattr(http_request.app.state, "nats_client", None), request["project_path"]
+    request["prompt"] += on_loop(
+        repo_map.fetch_section,
+        getattr(http_request.app.state, "nats_client", None),
+        request["project_path"],
     )
     try:
-        content = await asyncio.to_thread(arch_author.draft_from, request)
+        content = arch_author.draft_from(request)
     except arch_author.ArchAuthorError as exc:
         raise HTTPException(
             status_code=502, detail=f"The Architect gave no usable draft: {exc}"
@@ -486,7 +488,7 @@ def revise_architecture(
 
 
 @router.post("/{arch_id}/write")
-async def write_architecture(
+def write_architecture(
     arch_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -506,7 +508,7 @@ async def write_architecture(
             detail="Only an approved architecture is written to the repository.",
         )
     try:
-        written = await arch_author.write_document(
+        written = arch_author.write_document(
             getattr(request.app.state, "nats_client", None),
             session,
             arch,

@@ -41,6 +41,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from models import User
+from off_loop import on_loop
 from services.planning.project_docs import export as exports
 from services.planning.project_docs import logo_store, template_store
 from services.planning.project_docs import pack_manifest as manifests
@@ -91,16 +92,18 @@ def _template(
     )
 
 
-async def _render(
-    session: Session, pack, fmt: str, pinned: int | None
-) -> exports.Export:
+async def _export(pack, fmt: str, template: exports.Template | None) -> exports.Export:
+    async with _renders():
+        return await asyncio.to_thread(exports.export, pack, fmt, template)
+
+
+def _render(session: Session, pack, fmt: str, pinned: int | None) -> exports.Export:
     # Checked after the role, like a document key: an outsider learns nothing.
     if fmt not in exports.FORMATS:
         raise HTTPException(status_code=404, detail="No such export format")
     template = _template(session, pack.company_id, pinned)
     try:
-        async with _renders():
-            return await asyncio.to_thread(exports.export, pack, fmt, template)
+        return on_loop(_export, pack, fmt, template)
     except exports.ExportUnavailable as exc:
         raise HTTPException(
             status_code=503,
@@ -117,7 +120,7 @@ def export_formats(
 
 
 @router.get("/v1/documentation/{pack_id}/export/{fmt}")
-async def download_export(
+def download_export(
     pack_id: int,
     fmt: str,
     template_version: int | None = Query(default=None, ge=0),
@@ -126,7 +129,7 @@ async def download_export(
 ):
     """The stored pack as one DOCX or PDF file, with the sha256 of its bytes."""
     pack, _ = _load(session, user, pack_id, "Viewer")
-    rendered = await _render(session, pack, fmt, template_version)
+    rendered = _render(session, pack, fmt, template_version)
     return Response(
         rendered.data,
         media_type=rendered.media_type,
@@ -141,7 +144,7 @@ async def download_export(
 
 
 @router.get("/v1/documentation/{pack_id}/export/{fmt}/manifest")
-async def export_manifest(
+def export_manifest(
     pack_id: int,
     fmt: str,
     template_version: int | None = Query(default=None, ge=0),
@@ -153,7 +156,7 @@ async def export_manifest(
     Pass the ``template_version`` the download named to get that file's manifest.
     """
     pack, _ = _load(session, user, pack_id, "Viewer")
-    rendered = await _render(session, pack, fmt, template_version)
+    rendered = _render(session, pack, fmt, template_version)
     template = rendered.template
     built = manifests.build_export(
         pack,

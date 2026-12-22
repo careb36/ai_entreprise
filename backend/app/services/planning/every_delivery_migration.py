@@ -77,7 +77,7 @@ def guards_for(named: list[str], manifests: list[str], present: set[str]) -> lis
     return found or [c for c in manifests if c in present]
 
 
-async def migrate(
+def migrate(
     session: Session,
     nats_client: Any,
     company: Any,
@@ -127,7 +127,7 @@ async def migrate(
         for e in commands
     ]
     wanted = sorted({p for named, more in per_command for p in [*named, *more]})
-    present = set(await importer.present_at_head(session, nats_client, company, wanted))
+    present = set(importer.present_at_head(session, nats_client, company, wanted))
     guards = [guards_for(named, more, present) for named, more in per_command]
     # On top of the set in force: activating the draft removes nothing, and
     # its ids are never reused. Read at the head like an import (guards
@@ -141,7 +141,7 @@ async def migrate(
     why = proposals.already_decided(session, company.id, schema.sha256_hex(raw))
     if why:
         raise importer.ImportUnavailable(409, f"Not written again: {why}")
-    row = await importer.draft_from_bytes(
+    row = importer.draft_from_bytes(
         session,
         nats_client,
         company,

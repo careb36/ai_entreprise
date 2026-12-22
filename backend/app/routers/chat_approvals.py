@@ -139,7 +139,7 @@ def put_chat(
 
 
 @router.post("/companies/{company_id}/chat/{provider}/test")
-async def test_chat(
+def test_chat(
     company_id: int,
     provider: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -150,7 +150,7 @@ async def test_chat(
     row = conns.get(session, company_id, provider)
     if row is None:
         raise HTTPException(status_code=404, detail="No connection configured")
-    result = await conns.test(session, row)
+    result = conns.test(session, row)
     _audit(
         session,
         company_id,

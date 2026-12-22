@@ -21,6 +21,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import request_database
 from audit_chain import verify_chain
 from audit_signing import verify_audit_row
 from auth_policy import (
@@ -33,10 +34,12 @@ from auth_tokens import AuthTokenError, decode_stream_ticket
 from config import settings
 from database import engine, get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from logging_config import logger
 from models import AuditLog, BacklogItem, BusinessUnit, Sprint, User
 from models.agent_run import AgentRun
+from off_loop import on_loop
 from schemas import AuditRequest, GenerateRequest
 from services.platform import audit_anchors, memory_graph
 from services.platform.agent_service import AgentService
@@ -287,7 +290,7 @@ async def generate_glassroom_sse(
 
 
 @router.post("/generate")
-async def generate(
+def generate(
     req: GenerateRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -314,7 +317,8 @@ async def generate(
             ),
         )
     service = AgentService(nats_client=request.app.state.nats_client)
-    interaction_id = await service.generate_package(
+    interaction_id = on_loop(
+        service.generate_package,
         company_id=req.company_id,
         business_unit_id=req.business_unit_id,
         story=req.story,
@@ -578,7 +582,9 @@ async def glassroom_stream(
     this sprint from ``POST /v1/sprints/{id}/stream_ticket`` instead.
     """
     if settings.AUTH_REQUIRED:
-        _check_stream_ticket(sprint_id, ticket)
+        # A slot and a thread for the queries, given back before the stream starts.
+        async with request_database.slot():
+            await run_in_threadpool(_check_stream_ticket, sprint_id, ticket)
     queue: asyncio.Queue[str] = asyncio.Queue()
     register_sse_connection(sprint_id, queue)
 

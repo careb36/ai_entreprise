@@ -13,7 +13,6 @@ agents themselves and the MCP servers. The key is encrypted at rest and is
 never returned.
 """
 
-import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -190,7 +189,7 @@ def delete_provider(
 
 
 @router.post("/companies/{company_id}/providers/{provider_id}/validate")
-async def validate_provider(
+def validate_provider(
     company_id: int,
     provider_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -198,7 +197,7 @@ async def validate_provider(
 ):
     """An observation of the provider: whether it accepts the key now."""
     row = _load(session, company_id, provider_id, user, "Manager")
-    result = await asyncio.to_thread(connections.validate, row)
+    result = connections.validate(row)
     session.add(row)
     session.commit()
     session.refresh(row)
