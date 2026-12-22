@@ -75,6 +75,7 @@ def _tracking():
         exit_cleanup._live.clear()
         exit_cleanup._containers.clear()
         exit_cleanup._closing = False
+        exit_cleanup._removed.clear()
 
     reset()
     yield
@@ -251,6 +252,22 @@ def test_a_runtime_that_does_not_answer_does_not_hold_the_exit(tmp_path, monkeyp
     began = time.monotonic()
     assert exit_cleanup.kill_all() == 2
     assert time.monotonic() - began < 5
+
+
+def test_a_run_goes_on_only_once_its_container_is_removed(tmp_path):
+    """The checks after a sandboxed run never race the container they follow."""
+    import threading
+
+    slow = tmp_path / "docker"
+    slow.write_text(f"#!/bin/sh\nsleep 0.5\ntouch {tmp_path}/removed\n")
+    slow.chmod(0o755)
+    exit_cleanup.container(str(slow), "a")
+    stopping = threading.Thread(target=exit_cleanup.kill_all)
+    stopping.start()
+    _until(lambda: not exit_cleanup._containers, "never taken")
+    assert exit_cleanup.release("a") is False
+    assert (tmp_path / "removed").exists()
+    stopping.join()
 
 
 def test_the_application_check_reports_no_exit_code_when_the_daemon_stops(tmp_path, monkeypatch):

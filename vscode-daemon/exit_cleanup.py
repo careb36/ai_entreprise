@@ -42,6 +42,7 @@ _live: dict[int, tuple[subprocess.Popen, Optional[int]]] = {}
 _containers: dict[str, str] = {}  # name -> runtime
 _lock = threading.RLock()  # Re-entrant: a signal handler may run while the main thread holds it.
 _closing = False
+_removed = threading.Event()  # The exit's removal of the containers is over.
 
 
 class Stopping(sandbox.SandboxUnavailable, OSError):
@@ -114,9 +115,14 @@ def container(runtime: str, name: str) -> None:
 
 
 def release(name: str) -> bool:
-    """Stop tracking container *name*; ``False`` when ``kill_all`` already took it."""
+    """Stop tracking container *name*; ``False`` when ``kill_all`` already took
+    it, once its removal is over: what the caller checks next (the folder's
+    ``.git``, ``git_boundary.during``) must not run beside a live container."""
     with _lock:
-        return _containers.pop(name, None) is not None
+        if _containers.pop(name, None) is not None:
+            return True
+    _removed.wait(timeout=REMOVE_SECONDS + 1)
+    return False
 
 
 def kill(process: subprocess.Popen, job: Optional[int]) -> None:
@@ -169,7 +175,10 @@ def kill_all() -> int:
             kill(process, held)
         except Exception:  # One tree that cannot be killed must not spare the others.
             logger.warning("Could not kill process tree %s", process.pid, exc_info=True)
-    return killed + _remove_containers()
+    try:
+        return killed + _remove_containers()
+    finally:
+        _removed.set()
 
 
 sandbox.tracker = sys.modules[__name__]

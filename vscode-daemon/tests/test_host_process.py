@@ -60,9 +60,11 @@ def _tracking():
     """Each test starts with nothing tracked and the daemon not stopping."""
     exit_cleanup._live.clear()
     exit_cleanup._closing = False
+    exit_cleanup._removed.clear()
     yield
     host_process.kill_all()
     exit_cleanup._closing = False
+    exit_cleanup._removed.clear()
 
 
 # --- the environment ---------------------------------------------------------
