@@ -78,6 +78,17 @@ def require_publish(
     return policy
 
 
+def require_fetch(
+    session: Session, company_id: int | None, action: str = "read from a remote"
+) -> str:
+    """The policy in force when it allows reading; else a 409 ``forge_disabled``."""
+    policy = effective(session, company_id)
+    if not forge_policy.allows_fetch(policy):
+        refused = forge_policy.refusal(policy, action, needed=forge_policy.FETCH)
+        raise ForgePolicyRefused(409, refused)
+    return policy
+
+
 def state(session: Session, company_id: int) -> dict[str, Any]:
     """What ``GET /v1/companies/{id}/forge_policy`` shows."""
     return {

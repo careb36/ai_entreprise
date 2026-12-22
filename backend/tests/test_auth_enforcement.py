@@ -274,12 +274,15 @@ def test_flag_off_init_creates_no_membership(
 
 
 @pytest.fixture
-def github(monkeypatch):
+def github(monkeypatch, sqlite_session, identity):
     """GitHub as the adapter's HTTP library sees it: it answers 404 to every
     request without the deployment's token. ``sent`` holds each request's
     Authorization header."""
     monkeypatch.setattr(settings, "AUTH_REQUIRED", False)
     monkeypatch.setattr(github_adapter, "configured_token", lambda: "deployment")
+    identity[1].forge_policy = "fetch"
+    sqlite_session.add(identity[1])
+    sqlite_session.commit()
     fake = SimpleNamespace(sent=[], private=True)
 
     def get(url, *, headers, params, timeout):
@@ -296,7 +299,9 @@ def github(monkeypatch):
 
 
 def _another_company(session):
-    company = Company(company_name=f"Other {secrets.token_hex(3)}")
+    company = Company(
+        company_name=f"Other {secrets.token_hex(3)}", forge_policy="fetch"
+    )
     session.add(company)
     session.commit()
     return company.id

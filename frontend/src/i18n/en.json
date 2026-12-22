@@ -1859,6 +1859,7 @@
     "noToken": "The backend has no GITHUB_TOKEN: only public repositories can be imported, with a low rate limit.",
     "tokenScope": "A private repository is imported only when the operator listed it for this company (GITHUB_TOKEN_REPOSITORIES). Any other is read without a token: public only, with a low rate limit.",
     "notReadable": "GitHub did not let this repository be read without a token: it is private or does not exist. Ask the operator to list it for this company in GITHUB_TOKEN_REPOSITORIES.",
+    "forgeDisabled": "The company's forge policy does not allow reading from GitHub. An Owner can change it to “Read the base from its remote” in the company's settings.",
     "tokenRefused": "GitHub refused the deployment's token for this repository. Ask the operator to check its permissions.",
     "since": "Updated since (optional)",
     "import": "Import",
@@ -3350,11 +3351,11 @@
     "hint": "Whether this company's git may contact an outside forge (GitHub, GitLab, Bitbucket…). Task branches, the sprint's integration, its tests and the local merge always run on the computer that holds the project. Only an Owner changes this; each change is audited.",
     "none": {
       "label": "Local only",
-      "hint": "No remote is ever contacted: the base is not fetched before a new branch, and publishing is refused."
+      "hint": "No remote is ever contacted: the base is not fetched before a new branch, pull requests are not imported, and publishing is refused."
     },
     "fetch": {
       "label": "Read the base from its remote",
-      "hint": "The base branch is fetched from its remote before a new branch starts. Publishing is refused."
+      "hint": "The base branch is fetched from its remote before a new branch starts. Pull requests can be imported from GitHub. Publishing is refused."
     },
     "publish": {
       "label": "Read and publish",
