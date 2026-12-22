@@ -92,7 +92,8 @@ pass the `company_id` query parameter where the endpoint accepts one.
 
 ### Public routes
 
-A short, deliberate list: `/health`, `/health/deep`, `/metrics`,
+A short, deliberate list: `/health`, `/health/live`,
+`/health/ready`, `/health/deep`, `/metrics`,
 `/openapi.json`, `/docs`, `/redoc`, register, login, refresh, logout and the
 CSRF echo (they check the session cookie themselves), the HMAC-signed GitHub
 webhook, the support bug form and chat, `/v1/models`, `/v1/capabilities`, and
@@ -250,6 +251,8 @@ observations, never agent claims.
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/health` | Liveness, no auth |
+| `GET` | `/health/live` | Liveness probe: a fixed answer |
+| `GET` | `/health/ready` | Readiness probe: 503 when this backend cannot serve |
 | `GET` | `/health/deep` | Dependency checks |
 | `GET` | `/metrics` | Prometheus |
 

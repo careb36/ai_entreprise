@@ -120,7 +120,8 @@ tokens: they are not tied to the password.
 **Public routes.** The `public_routes` of `authorization.json`. Adding one is
 a security decision.
 
-- `/health`, `/health/deep`, `/metrics` (keep the last two internal)
+- `/health`, `/health/live`, `/health/ready`, `/health/deep`, `/metrics` (keep
+  the last two internal)
 - registration, login, refresh, logout and the CSRF echo
 - the SSO start and exchange
 - `/v1/capabilities`, `/v1/models` and the model catalogue, `/v1/standards`
@@ -311,8 +312,8 @@ Guidance).
   (`lafabrique/preqa-sandbox:latest`) is not built or published by this
   repository, so it has no version to pin, and keeps a writable root; the
   opt-in `docker-daemon` compose service runs the stock Python image as root;
-  the third-party images of `docker-compose.yml` (Jaeger `:latest`, NATS,
-  Postgres, Neo4j) are by tag.
+  the third-party images of `docker-compose.yml` (NATS, Postgres, Neo4j) are
+  by tag; Jaeger's is by digest, the last release of its v1.
 
 ## 7. Data Privacy and Database Security
 

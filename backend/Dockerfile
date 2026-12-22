@@ -64,5 +64,8 @@ USER 10001:10001
 # The schema first: the migrations to head (backend/alembic/), then the app,
 # which refuses a database behind head. uvicorn's own X-Forwarded-For handling
 # is off: the app decides which proxies to believe (TRUSTED_PROXY_IPS,
-# security.TrustedProxyMiddleware), so there is one rule, not two.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers"]
+# security.TrustedProxyMiddleware), so there is one rule, not two. On SIGTERM
+# open requests get 10 s to finish: a live stream never ends by itself, and
+# without a limit the app's own shutdown would never run (docs/OPERATIONS.md,
+# Stopping a backend).
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --timeout-graceful-shutdown 10"]
