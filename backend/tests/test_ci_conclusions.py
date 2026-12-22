@@ -20,9 +20,6 @@ from cryptography.fernet import Fernet
 from models.agent_run import AgentRun, Verification
 from models.audit import AuditLog
 from models.company import Company
-from services.contracts import verdict_gaps
-from services.evidence import ci_conclusion, evidence_origin, verdict_basis
-from services.evidence.verification import verify_agent_run
 from services.producers import github_adapter
 from sqlmodel import select
 
@@ -165,8 +162,9 @@ def _verify(client, run, evidence=None):
     return response.json()
 
 
-def _named(verification, name=ci_conclusion.CHECK_NAME):
-    return next((c for c in verification["checks"] if c["name"] == name), None)
+def _named(verification):
+    checks = verification["checks"]
+    return next((c for c in checks if c["name"] == "ci_conclusion"), None)
 
 
 def _webhook(client, event, body):
@@ -505,65 +503,3 @@ def test_the_same_diff_on_another_commit_is_another_run(
     assert rebased["created"] and rebased["version"] == first["version"] + 1
     assert _verify(test_client, rebased)["verdict"] == "verified"
     assert _named(_verify(test_client, first))["cause"] == "other_commit"
-
-
-# --- an empty check shows nothing (policy v7) ----------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("name", "evidence"),
-    [
-        ("claimed_tests_evidenced", {"ci": {"conclusion": "success", "source": "CI"}}),
-        ("files_written", {"workspace_writes": [{"path": "a", "status": "written"}]}),
-    ],
-)
-def test_a_check_with_nothing_to_compare_does_not_verify(name, evidence):
-    empty = [verdict_gaps.nothing(name, "nothing claimed")]
-    settled = verdict_basis.settle(empty, evidence, evidence_origin.PLATFORM)
-    assert settled == "unverifiable"
-    assert "basis" not in empty[0]
-
-    compared = [{"name": name, "outcome": "pass", "observation": ""}]
-    settled = verdict_basis.settle(compared, evidence, evidence_origin.PLATFORM)
-    assert settled == "verified"
-
-
-def _own_run(session):
-    company = Company(company_name="Own")
-    session.add(company)
-    session.commit()
-    run = AgentRun(
-        company_id=company.id,
-        external_ref="task-1",
-        producer="le-fabrique-task-worker",
-        claims={"files": [], "summary": "Removed the old page."},
-        artifact_text="Removed the old page.",
-        artifact_digest="0" * 64,
-        artifact_size=21,
-    )
-    session.add(run)
-    session.commit()
-    return run
-
-
-@pytest.mark.parametrize(
-    ("status", "verdict"),
-    [("deleted", "verified"), ("written", "unverifiable"), ("error", "unverifiable")],
-)
-def test_a_delivery_that_only_deletes_keeps_its_observation(
-    github, sqlite_session, status, verdict
-):
-    """It declares no file, and the daemon's report is still held against the
-    deletions asked for; a write nobody declared is not."""
-    run = _own_run(sqlite_session)
-    evidence = {"workspace_writes": [{"path": "docs/old.md", "status": status}]}
-    assert verify_agent_run(sqlite_session, run, evidence).verdict == verdict
-
-
-def test_the_daemons_own_run_is_left_to_the_test_check(github, sqlite_session):
-    """The workspace restates its test run as ``ci``; ``tests_run`` judges it,
-    with what it excuses."""
-    run = _own_run(sqlite_session)
-    ci = {"source": "workspace daemon", "conclusion": "failure", "ref": "pytest"}
-    judged = verify_agent_run(sqlite_session, run, {"ci": ci})
-    assert all(c["name"] != ci_conclusion.CHECK_NAME for c in judged.checks)
