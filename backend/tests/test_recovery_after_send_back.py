@@ -8,16 +8,24 @@ from before the send-back as one to review.
 
 The last section is the other recovery that must stop (issue #901): a task
 returned to todo ``TASK_RECOVERY_LIMIT`` times with no progress between is
-blocked for a person, not redispatched forever.
+blocked for a person, not redispatched forever; one task's error never stops
+the review cycle (``worker/cycle_guard``), and a task that keeps failing in it
+waits for a person too. A task queued twice runs once.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
+from types import SimpleNamespace
 
+import nats.errors
+import pytest
 import test_replicas
 from models import BacklogItem
+from nats_client import CORRELATION_HEADER
 from services.loop import replicas
+from services.loop.worker import cycle_guard, intake, task_run
 from services.loop.worker import review as worker_review
 from services.tasks import board, task_events, task_projection
 from sqlmodel import Session
@@ -253,3 +261,261 @@ def test_progress_between_recoveries_starts_the_count_again(engine):
             replicas.recoveries_without_progress(task_events.for_task(session, item_id))
             == 0
         )
+
+
+# --- one task's error is its own ----------------------------------------------
+
+
+def _tasks(engine, *statuses):
+    """A task of each status, each in its own company's sprint."""
+    ids = []
+    for status in statuses:
+        sprint_id = test_replicas._sprint(
+            engine, test_replicas._company(engine), items=(status,)
+        )
+        ids.append(test_replicas._items(engine, sprint_id)[0].id)
+    return ids
+
+
+def _status(engine, item_id):
+    with Session(engine) as session:
+        return session.get(BacklogItem, item_id).status
+
+
+def _queued(nats_client):
+    return [
+        payload["backlog_item_id"]
+        for subject, payload in nats_client.published
+        if subject == "task.assign"
+    ]
+
+
+def _failing_review(monkeypatch, broken, error):
+    """``_review_task`` that leaves *broken* half written and raises; the
+    others' ids, as they are reviewed."""
+    reviewed = []
+
+    async def review_task(session, nats_client, item, *_args):
+        if item.id == broken:
+            task_events.record(session, item, "note", "system", text="half written")
+            raise error
+        reviewed.append(item.id)
+
+    monkeypatch.setattr(worker_review, "_review_task", review_task)
+    return reviewed
+
+
+def test_a_review_that_raises_leaves_the_others_reviewed_and_dispatched(
+    engine, monkeypatch, caplog
+):
+    broken, other, todo = _tasks(engine, "in_review", "in_review", "todo")
+    reviewed = _failing_review(monkeypatch, broken, RuntimeError("boom"))
+    nats_client = _FakeNATS()
+
+    asyncio.run(worker_review._review_cycle(nats_client))
+
+    assert reviewed == [other]
+    assert _queued(nats_client) == [todo]
+    assert f"review of item={broken} failed (1 in a row)" in caplog.text
+    assert _status(engine, broken) == "in_review"
+    with Session(engine) as session:  # rolled back: nothing half written
+        assert not session.get(BacklogItem, broken).comments
+
+
+def test_a_task_that_keeps_failing_waits_for_a_person(engine, monkeypatch):
+    [broken] = _tasks(engine, "in_review")
+    _failing_review(monkeypatch, broken, RuntimeError("boom"))
+    nats_client = _FakeNATS()
+
+    for expected in ("in_review", "in_review", "blocked"):
+        asyncio.run(worker_review._review_cycle(nats_client))
+        assert _status(engine, broken) == expected
+
+    with Session(engine) as session:
+        item = session.get(BacklogItem, broken)
+        assert "RuntimeError: boom" in item.comments[-1]["text"]
+        assert task_projection.record_of(session, item).waits_for_a_person("blocked")
+        assert board.blocked_item_next_step(item.comments, item.assignee) is None
+    # And stays there: no later cycle takes it back.
+    asyncio.run(worker_review._review_cycle(nats_client))
+    assert _status(engine, broken) == "blocked"
+    assert not cycle_guard.FAILURES
+
+
+@pytest.mark.parametrize("error", [nats.errors.TimeoutError(), ConnectionError("x")])
+def test_an_outage_never_blocks_a_task(engine, monkeypatch, error):
+    [waiting] = _tasks(engine, "in_review")
+    _failing_review(monkeypatch, waiting, error)
+    for _ in range(cycle_guard.FAILURE_LIMIT + 1):
+        asyncio.run(worker_review._review_cycle(_FakeNATS()))
+    assert _status(engine, waiting) == "in_review"
+
+
+def test_a_retry_that_raises_keeps_what_the_others_did(engine, monkeypatch):
+    first, broken, last = _tasks(engine, "blocked", "blocked", "blocked")
+    requeue = worker_review._requeue_blocked
+    with Session(engine) as session:
+        for item_id in (first, broken, last):
+            task_events.record(
+                session,
+                session.get(BacklogItem, item_id),
+                "blocked",
+                "system",
+                status="blocked",
+                text="Agent error: it stopped",
+            )
+        session.commit()
+
+    async def one_raises(session, nats_client, item):
+        await requeue(session, nats_client, item)
+        if item.id == broken:
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(worker_review, "_requeue_blocked", one_raises)
+    nats_client = _FakeNATS()
+    before = {i: _status(engine, i) for i in (first, broken, last)}
+    asyncio.run(worker_review._review_cycle(nats_client))
+
+    assert set(before.values()) == {"blocked"}
+    assert _status(engine, broken) == "blocked"
+    assert _queued(nats_client) == [first, last]
+
+
+@pytest.mark.parametrize(
+    "stage", ["_review_delivered", "_retry_blocked", "_closing_candidates"]
+)
+def test_dispatch_runs_whatever_stage_failed(engine, monkeypatch, stage):
+    [todo] = _tasks(engine, "todo")
+
+    def fails(*_args):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(worker_review, stage, fails)
+    monkeypatch.setattr(worker_review.replicas, "recover_stale", fails)
+    nats_client = _FakeNATS()
+    asyncio.run(worker_review._review_cycle(nats_client))
+    assert _queued(nats_client) == [todo]
+
+
+def test_a_dispatch_that_raises_leaves_the_others_queued(engine, monkeypatch):
+    broken, other = _tasks(engine, "todo", "todo")
+    is_ready = intake.dependencies.is_ready
+
+    def one_raises(session, item):
+        if item.id == broken:
+            raise KeyError("depends_on")
+        return is_ready(session, item)
+
+    monkeypatch.setattr(intake.dependencies, "is_ready", one_raises)
+    nats_client = _FakeNATS()
+    asyncio.run(intake._dispatch_todo_items(nats_client))
+    assert _queued(nats_client) == [other]
+
+
+def test_a_recovery_that_raises_leaves_the_others_recovered(engine, monkeypatch):
+    broken, other = _tasks(engine, "in_progress", "in_progress")
+    crash_looping = replicas._crash_looping
+
+    def one_raises(session, item):
+        if item.id == broken:
+            raise RuntimeError("boom")
+        return crash_looping(session, item)
+
+    monkeypatch.setattr(replicas, "_crash_looping", one_raises)
+    assert [r["id"] for r in replicas.recover_inflight(engine)] == [other]
+
+
+def test_an_error_in_the_first_cycle_does_not_end_the_worker(monkeypatch, caplog):
+    cycles, pauses = [], []
+
+    async def cycle(_nats):
+        cycles.append(1)
+        if len(cycles) == 1:
+            raise RuntimeError("boom at boot")
+
+    async def pause(seconds):
+        pauses.append(seconds)
+        if len(pauses) == 3:
+            raise asyncio.CancelledError
+
+    async def nothing(_nats):
+        return None
+
+    monkeypatch.setattr(worker_review, "_review_cycle", cycle)
+    monkeypatch.setattr(intake, "_consume_assignments", nothing)
+    monkeypatch.setattr(intake, "_consume_delivery_results", nothing)
+    monkeypatch.setattr(intake.asyncio, "sleep", pause)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(intake.process_backlog_tasks(_FakeNATS()))
+    assert len(cycles) == 3
+    assert pauses == [10, 30, 30]
+    assert "boom at boot" in caplog.text
+
+
+# --- a task queued twice runs once ----------------------------------------------
+
+
+@pytest.mark.parametrize("together", [False, True])
+def test_the_outbox_assignment_and_the_cycles_run_the_task_once(
+    engine, monkeypatch, together
+):
+    """The outbox's message and the review cycle's re-dispatch carry different
+    message ids, so the stream keeps both: the claim lets one of them run."""
+    [item_id] = _tasks(engine, "todo")
+    nats_client = _FakeNATS()
+    asyncio.run(intake._dispatch_todo_items(nats_client))
+    asyncio.run(intake._dispatch_todo_items(nats_client))
+    # The cooldown marker: a second round queues nothing.
+    [redispatched] = [p for s, p in nats_client.published if s == "task.assign"]
+    from_outbox = {
+        "backlog_item_id": item_id,
+        "sprint_id": redispatched["sprint_id"],
+    }
+    ran = []
+
+    async def run(_nats, ran_id, ctx):
+        ran.append((ran_id, ctx["correlation_id"]))
+        await asyncio.sleep(0.05)
+        with Session(engine) as session:
+            task_events.record(
+                session,
+                session.get(BacklogItem, ran_id),
+                "delivered",
+                "Developer",
+                author="Dev",
+                text=DELIVERABLE,
+                status="in_review",
+            )
+            session.commit()
+
+    async def present(_nats):
+        return False
+
+    monkeypatch.setattr(task_run, "_run_claimed_task", run)
+    monkeypatch.setattr(intake.daemon_gate, "absent", present)
+    monkeypatch.setattr(intake.preconditions, "hold_task", lambda *_a: False)
+
+    def handle(payload, headers=None):
+        msg = SimpleNamespace(data=json.dumps(payload).encode(), headers=headers)
+        return intake._on_task_assign_held(nats_client, msg, payload)
+
+    async def deliver():
+        first = handle(from_outbox, {CORRELATION_HEADER: "c-1"})
+        if together:
+            await asyncio.gather(first, handle(redispatched))
+        else:
+            await first
+            await handle(redispatched)
+
+    asyncio.run(deliver())
+
+    # The id came in the header alone, and the run has it.
+    assert ran == [(item_id, "c-1")]
+    with Session(engine) as session:
+        claims = [
+            e
+            for e in task_events.for_task(session, item_id)
+            if e.event_type == "claimed"
+        ]
+    assert len(claims) == 1
+    assert _status(engine, item_id) == "in_review"
