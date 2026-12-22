@@ -23,6 +23,7 @@ import time
 
 import idempotency_race
 import pytest
+import request_bounds_pg
 import worker_stages
 from models.agent_message import AgentMessage
 from models.company import Company
@@ -588,3 +589,8 @@ def test_postgres_two_workers_claim_and_close_once(pg):
 @needs_postgres
 def test_postgres_one_idempotency_key_creates_once(pg, monkeypatch):
     idempotency_race.check(pg, _race, monkeypatch)
+
+
+@needs_postgres
+def test_postgres_a_request_does_not_wait_for_ever(monkeypatch):
+    request_bounds_pg.check(PG_URL, monkeypatch)

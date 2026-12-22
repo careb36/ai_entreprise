@@ -131,7 +131,7 @@ def _access_review(session: Session, user: User | None, company_id: int):
 
 
 @router.get("/inbox")
-async def inbox(
+def inbox(
     company_id: int,
     limit: int = Query(100, ge=1, le=500),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

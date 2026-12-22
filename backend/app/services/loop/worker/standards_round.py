@@ -33,6 +33,7 @@ from typing import Any
 from database import engine
 from models import Company
 from sqlmodel import Session
+from starlette.concurrency import run_in_threadpool
 
 from services.contracts import company_standards as schema
 from services.contracts import company_standards_drafts as drafts
@@ -141,7 +142,8 @@ async def propose(
             )
             if why_not is None and company is not None:
                 try:
-                    row = await importer.draft_from_bytes(
+                    row = await run_in_threadpool(
+                        importer.draft_from_bytes,
                         session,
                         nats_client,
                         company,
@@ -190,7 +192,9 @@ async def migrate_every_delivery(nats_client: Any, company_id: int) -> int | Non
         if not commands:
             return None
         try:
-            row = await migration.migrate(session, nats_client, company, commands)
+            row = await run_in_threadpool(
+                migration.migrate, session, nats_client, company, commands
+            )
         except importer.ImportUnavailable as exc:
             logger.info(
                 "Every-delivery migration skipped for company=%s: %s",

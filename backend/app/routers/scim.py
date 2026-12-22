@@ -71,8 +71,17 @@ def _authenticated(session: Session, connection_id: int, request: Request):
     return found
 
 
-async def _observed(request: Request) -> tuple[bytes, dict[str, Any]]:
-    """The body, bounded, and what the platform observed of the request."""
+async def _read_body(request: Request) -> bytes | ScimError:
+    """The body, bounded, or why it is refused. A dependency declared before
+    the session: a body that arrives slowly holds no database slot
+    (``request_database``). The refusal waits for the token's check."""
+    try:
+        return await _bounded_body(request)
+    except ScimError as exc:
+        return exc
+
+
+async def _bounded_body(request: Request) -> bytes:
     declared = request.headers.get("Content-Length")
     if declared and declared.isdigit() and int(declared) > wire.MAX_BODY_BYTES:
         raise ScimError(413, f"the body exceeds {wire.MAX_BODY_BYTES} bytes")
@@ -84,12 +93,20 @@ async def _observed(request: Request) -> tuple[bytes, dict[str, Any]]:
         if size > wire.MAX_BODY_BYTES:
             raise ScimError(413, f"the body exceeds {wire.MAX_BODY_BYTES} bytes")
         chunks.append(chunk)
-    raw = b"".join(chunks)
-    return raw, {
+    return b"".join(chunks)
+
+
+def _observed(
+    request: Request, body: bytes | ScimError
+) -> tuple[bytes, dict[str, Any]]:
+    """The body and what the platform observed of the request."""
+    if isinstance(body, ScimError):
+        raise body
+    return body, {
         "method": request.method,
         "path": request.url.path,
-        "sha256": hashlib.sha256(raw).hexdigest(),
-        "bytes": len(raw),
+        "sha256": hashlib.sha256(body).hexdigest(),
+        "bytes": len(body),
     }
 
 
@@ -121,7 +138,7 @@ def _with_etag(body: dict[str, Any], status: int = 200) -> Response:
 
 @router.get("/{connection_id}/ServiceProviderConfig")
 @limiter.limit(_rate_limit)
-async def service_provider_config(
+def service_provider_config(
     request: Request,
     connection_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -135,7 +152,7 @@ async def service_provider_config(
 
 @router.get("/{connection_id}/Users")
 @limiter.limit(_rate_limit)
-async def list_users(
+def list_users(
     request: Request,
     connection_id: int,
     filter: str | None = None,
@@ -156,14 +173,15 @@ async def list_users(
 
 @router.post("/{connection_id}/Users")
 @limiter.limit(_rate_limit)
-async def create_user(
+def create_user(
     request: Request,
     connection_id: int,
+    body: bytes | ScimError = Depends(_read_body),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
     try:
         conn, token = _authenticated(session, connection_id, request)
-        raw, observed = await _observed(request)
+        raw, observed = _observed(request, body)
         changes = wire.parse_user(wire.parse_body(raw))
         row, user = scim_users.provision(session, conn, token, changes, observed)
     except ScimError as exc:
@@ -173,7 +191,7 @@ async def create_user(
 
 @router.get("/{connection_id}/Users/{scim_id}", name=USER_ROUTE)
 @limiter.limit(_rate_limit)
-async def get_user(
+def get_user(
     request: Request,
     connection_id: int,
     scim_id: str,
@@ -187,13 +205,18 @@ async def get_user(
     return _with_etag(_user(session, conn, row, user, request))
 
 
-async def _change(
-    request: Request, session: Session, connection_id: int, scim_id: str, parse
+def _change(
+    request: Request,
+    session: Session,
+    connection_id: int,
+    scim_id: str,
+    body: bytes | ScimError,
+    parse,
 ) -> Response:
     try:
         conn, token = _authenticated(session, connection_id, request)
         row, user = scim_directory.by_id(session, conn, scim_id)
-        raw, observed = await _observed(request)
+        raw, observed = _observed(request, body)
         changes = parse(wire.parse_body(raw))
         # Locked and re-read only now, after the body: If-Match is checked
         # against the resource as it stands, and the write is conditional.
@@ -209,38 +232,41 @@ async def _change(
 
 @router.put("/{connection_id}/Users/{scim_id}")
 @limiter.limit(_rate_limit)
-async def replace_user(
+def replace_user(
     request: Request,
     connection_id: int,
     scim_id: str,
+    body: bytes | ScimError = Depends(_read_body),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
-    return await _change(request, session, connection_id, scim_id, wire.parse_user)
+    return _change(request, session, connection_id, scim_id, body, wire.parse_user)
 
 
 @router.patch("/{connection_id}/Users/{scim_id}")
 @limiter.limit(_rate_limit)
-async def patch_user(
+def patch_user(
     request: Request,
     connection_id: int,
     scim_id: str,
+    body: bytes | ScimError = Depends(_read_body),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
-    return await _change(request, session, connection_id, scim_id, wire.parse_patch)
+    return _change(request, session, connection_id, scim_id, body, wire.parse_patch)
 
 
 @router.delete("/{connection_id}/Users/{scim_id}")
 @limiter.limit(_rate_limit)
-async def delete_user(
+def delete_user(
     request: Request,
     connection_id: int,
     scim_id: str,
+    body: bytes | ScimError = Depends(_read_body),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
     try:
         conn, token = _authenticated(session, connection_id, request)
         row, user = scim_directory.by_id(session, conn, scim_id)
-        _, observed = await _observed(request)
+        _, observed = _observed(request, body)
         expected = scim_users.locked(
             session, conn, row, user, request.headers.get("If-Match")
         )

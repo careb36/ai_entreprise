@@ -17,7 +17,6 @@ marked as a claim. The lint compares each document's input digest with the
 current records, so a stale pack cannot be approved.
 """
 
-import asyncio
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -170,7 +169,7 @@ def _with_lint(
 
 
 @router.get("/v1/companies/{company_id}/documentation")
-async def list_packs(
+def list_packs(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -186,7 +185,7 @@ async def list_packs(
 
 
 @router.post("/v1/companies/{company_id}/documentation", status_code=201)
-async def compile_pack(
+def compile_pack(
     company_id: int,
     req: CompileRequest | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -197,10 +196,8 @@ async def compile_pack(
     snapshot = collect.snapshot(session, company)
     prose = None
     if req is None or req.prose:
-        # Read with the request's session; only the proxy call runs in a thread.
-        prose = await asyncio.to_thread(
-            packs.write_prose, packs.prose_request(session, company, snapshot)
-        )
+        # What it is asked is read first: the call to the proxy uses no session.
+        prose = packs.write_prose(packs.prose_request(session, company, snapshot))
     pack = packs.compile_pack(session, company, snapshot, _actor(user), prose)
     session.flush()
     # The manifest's digest enters the audit chain; this commits the pack too.
@@ -210,7 +207,7 @@ async def compile_pack(
 
 
 @router.get("/v1/documentation/{pack_id}")
-async def get_pack(
+def get_pack(
     pack_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -222,7 +219,7 @@ async def get_pack(
 @router.get(
     "/v1/documentation/{pack_id}/documents/{key}", response_class=PlainTextResponse
 )
-async def get_document(
+def get_document(
     pack_id: int,
     key: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -239,7 +236,7 @@ async def get_document(
 
 
 @router.post("/v1/documentation/{pack_id}/approve")
-async def approve_pack(
+def approve_pack(
     pack_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -270,7 +267,7 @@ async def approve_pack(
 
 
 @router.post("/v1/documentation/{pack_id}/write")
-async def write_pack(
+def write_pack(
     pack_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -288,7 +285,7 @@ async def write_pack(
             detail="Only an approved pack is written to the repository.",
         )
     try:
-        written = await packs.write_pack(
+        written = packs.write_pack(
             getattr(request.app.state, "nats_client", None),
             session,
             pack,
@@ -315,7 +312,7 @@ async def write_pack(
 
 
 @router.get("/v1/companies/{company_id}/doc_language")
-async def get_doc_language(
+def get_doc_language(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -330,7 +327,7 @@ async def get_doc_language(
 
 
 @router.put("/v1/companies/{company_id}/doc_language")
-async def put_doc_language(
+def put_doc_language(
     company_id: int,
     req: LanguageRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

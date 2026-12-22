@@ -53,6 +53,7 @@ from services.management.support_agent import (
 )
 from services.models.model_factory import default_model_for_role
 from services.planning import intake_queue
+from services.platform import locks
 from sqlmodel import Session, func, select, text
 
 router = APIRouter(prefix="/v1/support", tags=["Support"])
@@ -105,6 +106,7 @@ def _next_ticket_num(session: Session) -> str:
     Uses ``MAX(id)`` on the ``bug_reports`` table so that ticket numbers are
     monotonically increasing even if rows are deleted.
     """
+    locks.in_transaction(session, locks.TICKET_NUMBER)
     result = session.exec(
         text("SELECT COALESCE(MAX(id), 0) + 1 FROM bug_reports")
     ).scalar()
@@ -129,7 +131,7 @@ def _known(value: str | None, allowed: tuple[str, ...], field: str) -> str | Non
 
 @router.post("/report_bug")
 @limiter.limit(_report_limit, key_func=caller_key)
-async def report_bug(
+def report_bug(
     req: BugReportRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -146,7 +148,7 @@ async def report_bug(
     """
     user = None
     if req.company_id is not None:
-        user = await current_user_if_required(request, session)
+        user = current_user_if_required(request, session)
         if session.get(Company, req.company_id) is None:
             raise HTTPException(status_code=404, detail="Company not found")
         require_company_role(session, user, req.company_id, "Viewer")
@@ -199,7 +201,7 @@ def _own_email(user: User | None) -> str | None:
 
 
 @router.get("/tickets")
-async def list_tickets(
+def list_tickets(
     reporter_email: str | None = Query(None),
     status: str | None = Query(None),
     severity: str | None = Query(None),
@@ -266,7 +268,7 @@ async def list_tickets(
 
 
 @router.get("/tickets/{ticket_num}")
-async def get_ticket(
+def get_ticket(
     ticket_num: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -319,7 +321,7 @@ async def get_ticket(
 
 
 @router.patch("/tickets/{ticket_num}")
-async def update_ticket_status(
+def update_ticket_status(
     ticket_num: str,
     req: BugStatusUpdateRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -393,7 +395,7 @@ async def update_ticket_status(
 
 
 @router.get("/agent_record")
-async def support_agent_record(
+def support_agent_record(
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
@@ -467,7 +469,7 @@ async def support_chat(
 
 
 @router.get("/logs")
-async def download_support_logs(
+def download_support_logs(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """

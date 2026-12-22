@@ -153,7 +153,7 @@ def get_standard_version(
 
 
 @router.post("/companies/{company_id}/standards/import", status_code=202)
-async def import_standards(
+def import_standards(
     company_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -165,7 +165,7 @@ async def import_standards(
     company = _company(session, company_id)
     person = sod.actor_of(session, user) or sod.Person()
     try:
-        row = await importer.import_draft(
+        row = importer.import_draft(
             session,
             getattr(request.app.state, "nats_client", None),
             company,
@@ -262,7 +262,7 @@ def set_standards_tolerance(
 @router.post(
     "/companies/{company_id}/standards/every_delivery/migrate", status_code=202
 )
-async def migrate_every_delivery(
+def migrate_every_delivery(
     company_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -275,7 +275,7 @@ async def migrate_every_delivery(
     company = _company(session, company_id)
     person = sod.actor_of(session, user) or sod.Person()
     try:
-        row = await migration.migrate(
+        row = migration.migrate(
             session,
             getattr(request.app.state, "nats_client", None),
             company,

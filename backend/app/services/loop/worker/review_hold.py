@@ -30,20 +30,18 @@ NO_FILES_REASON = text_codes.say(
 )
 
 
-async def person_hold(
+def read_hold(
     session: Session,
     item: BacklogItem,
     sprint: Sprint,
     deliverable: str,
     needs_work: bool,
 ) -> tuple[bool, dict[str, Any] | None]:
-    """Whether an approved delivery waits for a person, and the check that says why."""
+    """``person_hold`` where it is called: on a thread, not on an event loop."""
     # Approved, but a high-risk delivery waits for a person at
     # every autonomy level (services/risk.py).
     risk_check = (
-        None
-        if needs_work
-        else await asyncio.to_thread(record._delivery_risk, sprint.company_id, item.id)
+        None if needs_work else record._delivery_risk(sprint.company_id, item.id)
     )
     if risk_check is None and not needs_work:
         # No recorded check (the run was not recorded): unknown is
@@ -56,9 +54,7 @@ async def person_hold(
         # The company hosts the factory under the setting as it is now, which
         # may postdate the verification: the recorded run's paths and the
         # deliverable's are matched again (record._protected_reasons).
-        grader = await asyncio.to_thread(
-            record._protected_reasons, sprint.company_id, item.id, deliverable
-        )
+        grader = record._protected_reasons(sprint.company_id, item.id, deliverable)
         if grader:
             earlier = (risk_check or {}).get("reasons") or []
             risk_check = {"tier": risk.RISK_HIGH, "reasons": [*grader, *earlier][:10]}
@@ -73,9 +69,7 @@ async def person_hold(
     if not needs_work and not risk_hold:
         # An approval of a delivery that wrote no file is the reviewer's word
         # alone, with nothing the Verifier could check: a person decides.
-        files = await asyncio.to_thread(
-            record._delivered_files, sprint.company_id, item.id, deliverable
-        )
+        files = record._delivered_files(sprint.company_id, item.id, deliverable)
         if not files:
             risk_hold = True
             risk_check = {"reasons": [NO_FILES_REASON]}
@@ -85,11 +79,25 @@ async def person_hold(
         # The pinned workflow's approve step asks every time (slice 5).
         risk_hold, risk_check = True, {"reasons": [always]}
     if pin is not None:
-        latest = await asyncio.to_thread(
-            record._latest_task_verification, sprint.company_id, item.id
-        )
+        latest = record._latest_task_verification(sprint.company_id, item.id)
         if guard := workflow_engine.guard_reason(pin, latest):
             kept = dict(risk_check or {}) if risk_hold else {}
             kept["reasons"] = [*(kept.get("reasons") or []), guard]
             risk_hold, risk_check = True, kept
     return risk_hold, risk_check
+
+
+async def person_hold(
+    session: Session,
+    item: BacklogItem,
+    sprint: Sprint,
+    deliverable: str,
+    needs_work: bool,
+) -> tuple[bool, dict[str, Any] | None]:
+    """Whether an approved delivery waits for a person, and the check that says why.
+
+    *session* is used on another thread while this waits, never by two at once.
+    """
+    return await asyncio.to_thread(
+        read_hold, session, item, sprint, deliverable, needs_work
+    )

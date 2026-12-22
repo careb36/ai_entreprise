@@ -81,7 +81,7 @@ def _answer(session: Session, conn: SsoConnection, **extra) -> JSONResponse:
 
 
 @router.get("/companies/{company_id}/sso/group-mappings")
-async def get_group_mappings(
+def get_group_mappings(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -91,7 +91,7 @@ async def get_group_mappings(
 
 
 @router.put("/companies/{company_id}/sso/group-mappings")
-async def put_group_mappings(
+def put_group_mappings(
     company_id: int,
     body: GroupMappingIn,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -129,7 +129,7 @@ def _decided(session: Session, company_id: int, fn, *args) -> JSONResponse:
 @router.post(
     "/companies/{company_id}/sso/group-mappings/approvals/{approval_id}/approve"
 )
-async def approve_pair(
+def approve_pair(
     company_id: int,
     approval_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -142,7 +142,7 @@ async def approve_pair(
 @router.post(
     "/companies/{company_id}/sso/group-mappings/approvals/{approval_id}/reject"
 )
-async def reject_pair(
+def reject_pair(
     company_id: int,
     approval_id: int,
     body: RejectIn,
@@ -158,7 +158,7 @@ async def reject_pair(
 @router.post(
     "/companies/{company_id}/sso/group-mappings/approvals/{approval_id}/withdraw"
 )
-async def withdraw_pair(
+def withdraw_pair(
     company_id: int,
     approval_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -171,7 +171,7 @@ async def withdraw_pair(
 @router.post(
     "/companies/{company_id}/sso/group-mappings/approvals/{approval_id}/confirm-single-owner"
 )
-async def confirm_pair_single_owner(
+def confirm_pair_single_owner(
     company_id: int,
     approval_id: int,
     body: SingleOwnerIn,

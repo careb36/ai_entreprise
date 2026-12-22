@@ -97,7 +97,7 @@ def _summary(relation: TaskRelation) -> dict[str, Any]:
 
 
 @router.get("/tasks/{task_id}/relations")
-async def list_task_relations(
+def list_task_relations(
     task_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -118,7 +118,7 @@ async def list_task_relations(
 
 
 @router.post("/tasks/{task_id}/relations", status_code=201)
-async def add_task_relation(
+def add_task_relation(
     task_id: int,
     req: RelationCreateRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -172,7 +172,7 @@ def _person_change(
 
 
 @router.post("/task_relations/{relation_id}/confirm")
-async def confirm_task_relation(
+def confirm_task_relation(
     relation_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -190,7 +190,7 @@ async def confirm_task_relation(
 
 
 @router.post("/task_relations/{relation_id}/reject")
-async def reject_task_relation(
+def reject_task_relation(
     relation_id: int,
     req: RelationReasonRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -207,7 +207,7 @@ async def reject_task_relation(
 
 
 @router.post("/task_relations/{relation_id}/remove")
-async def remove_task_relation(
+def remove_task_relation(
     relation_id: int,
     req: RelationReasonRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -224,7 +224,7 @@ async def remove_task_relation(
 
 
 @router.get("/sprints/{sprint_id}/relations")
-async def sprint_relations(
+def sprint_relations(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

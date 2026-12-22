@@ -99,6 +99,7 @@ async def run_delivery_tests(
     what the lint and the type check judge (issue #781 point 4), and
     *static_outputs* keeps their outputs to compare with the base's."""
     ctx = Context(nats_client, sprint, evidence, engine)
+    await ctx.read_first()
     # The project's sandbox image first, on its own timeout (issue #766).
     await delivery_commands.prepare_stack_image(ctx)
     await delivery_commands.install_dependencies(ctx)

@@ -26,11 +26,12 @@ import weakref
 from collections.abc import AsyncIterator
 from typing import Any
 
+import database
 from config import settings
 from models import BacklogItem, Company, Sprint
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.integration import WAITS_FOR_A_PERSON, SprintIntegration
-from sqlmodel import Session, create_engine, select
+from sqlmodel import Session, select
 
 from services.loop import delivery_checks
 from services.planning.spec_planning import acceptance_summaries
@@ -154,11 +155,10 @@ def _lock_engine(engine: Any) -> Any:
         return engine
     key = engine.url.render_as_string(hide_password=False)
     if key not in _LOCK_ENGINES:
-        _LOCK_ENGINES[key] = create_engine(
+        _LOCK_ENGINES[key] = database.bounded_engine(
             engine.url,
             pool_size=MAX_CONCURRENT,
             max_overflow=MAX_CONCURRENT,  # the API's loop beside the workers'
-            pool_pre_ping=True,
         )
     return _LOCK_ENGINES[key]
 
@@ -277,8 +277,7 @@ def integration_spec(
         # A conflicted branch's dependents are skipped, the rest still merged (#781).
         "depends_on": integration_queue.depends_on(session, sprint_id),
         "forge_policy": forge_policy_setting.effective(session, company.id),
-        # This attempt's own snapshot worktree on the daemon; a retry gets another.
-        "attempt": secrets.token_hex(8),
+        "attempt": secrets.token_hex(8),  # Its own snapshot worktree there.
         # Committed resolutions: still in the branch's history? (#781 point 7)
         "ancestry": conflict_metrics.resolution_commits(session, sprint_id),
         "lock_files": sandbox.lock_files_request(sandbox.request_for(company)),
@@ -526,28 +525,29 @@ async def attempt(
     job: SprintIntegration | None = None,
 ) -> SprintIntegration:
     """One integration, for a caller that holds ``sprint_lock``."""
-    with Session(engine) as session:
-        spec, context = integration_spec(session, sprint_id)
+    # In threads: a sprint is also integrated on the API's loop (issue #1001).
+    spec, context = await asyncio.to_thread(
+        database.in_session, engine, integration_spec, sprint_id
+    )
+    timeout = INTEGRATE_TIMEOUT_SECONDS + sandbox.lock_files_wait()
     reply = await workspace_daemon.daemon_request(
-        nats_client,
-        "workspace.git.integrate",
-        spec,
-        INTEGRATE_TIMEOUT_SECONDS + sandbox.lock_files_wait(),
+        nats_client, "workspace.git.integrate", spec, timeout
     )
     test_run = None
     if reply.get("ok") and reply.get("commit"):
         test_run = await _run_suite(nats_client, engine, context, reply)
-    with Session(engine) as session:
-        return record(
-            session,
-            spec,
-            context,
-            reply,
-            test_run,
-            trigger=trigger,
-            requested_by=requested_by,
-            job=job,
-        )
+    return await asyncio.to_thread(
+        database.in_session,
+        engine,
+        record,
+        spec,
+        context,
+        reply,
+        test_run,
+        trigger=trigger,
+        requested_by=requested_by,
+        job=job,
+    )
 
 
 # --- what people read --------------------------------------------------------

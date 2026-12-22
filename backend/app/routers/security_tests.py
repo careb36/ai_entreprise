@@ -91,7 +91,7 @@ def _review(r: WstgReview) -> dict[str, Any]:
 
 
 @router.get("/v1/companies/{company_id}/security/wstg")
-async def get_plan(
+def get_plan(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -114,7 +114,7 @@ async def get_plan(
 
 
 @router.get("/v1/companies/{company_id}/security/wstg/reviews")
-async def list_reviews(
+def list_reviews(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -129,7 +129,7 @@ async def list_reviews(
 
 
 @router.post("/v1/companies/{company_id}/security/wstg/reviews", status_code=201)
-async def record_review(
+def record_review(
     company_id: int,
     req: ReviewRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

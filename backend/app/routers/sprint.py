@@ -88,7 +88,7 @@ def _person_id(user: User | None) -> int | None:
 
 
 @router.post("/start_sprint")
-async def start_sprint(
+def start_sprint(
     req: SprintStartRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -301,7 +301,7 @@ def _create_sprint(
 
 
 @router.get("/sprints")
-async def list_sprints(
+def list_sprints(
     company_id: int,
     include_archived: bool = False,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -418,7 +418,7 @@ async def list_sprints(
 
 
 @router.post("/sprints/{sprint_id}/stream_ticket")
-async def glassroom_stream_ticket(
+def glassroom_stream_ticket(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -442,7 +442,7 @@ async def glassroom_stream_ticket(
 
 
 @router.get("/sprints/{sprint_id}/board")
-async def get_sprint_board(
+def get_sprint_board(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -525,7 +525,7 @@ async def get_sprint_board(
 
 
 @router.patch("/backlog/{item_id}")
-async def update_backlog_item(
+def update_backlog_item(
     item_id: int,
     req: BacklogItemUpdate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

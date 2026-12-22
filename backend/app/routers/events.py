@@ -11,7 +11,7 @@ router = APIRouter(prefix="/v1", tags=["Company"])
 
 
 @router.get("/sprints/{sprint_id}/events")
-async def sprint_events(
+def sprint_events(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -37,7 +37,7 @@ async def sprint_events(
 
 
 @router.get("/tasks/{task_id}/events")
-async def task_event_log(
+def task_event_log(
     task_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008

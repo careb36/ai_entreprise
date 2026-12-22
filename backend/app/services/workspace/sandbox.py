@@ -18,6 +18,7 @@ from typing import Any
 
 from config import settings
 from nats_client import NATSClient
+from off_loop import on_loop
 
 from services.contracts.sandbox_report import check_sandbox  # noqa: F401 - re-exported
 
@@ -181,7 +182,7 @@ def project_path(session: Any, company_id: int) -> str | None:
     return discovery.project_path if discovery and discovery.project_path else None
 
 
-async def reset_cache(
+def reset_cache(
     nats_client: NATSClient | None, session: Any, company_id: int, actor: str
 ) -> dict[str, Any]:
     """A person's reset of the project's dependency cache volume, through the
@@ -195,7 +196,8 @@ async def reset_cache(
     if not path:
         raise CacheResetRefused(409, "The company has no project folder")
     try:
-        reply = await daemon_request(
+        reply = on_loop(
+            daemon_request,
             nats_client,
             "workspace.sandbox.reset",
             {"workspace_root": path, "scope": scope_for(company_id)},

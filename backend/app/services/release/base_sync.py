@@ -28,6 +28,7 @@ from __future__ import annotations
 from typing import Any
 
 from models import Company
+from off_loop import on_loop
 from sqlmodel import Session
 
 from services.contracts import forge_policy
@@ -135,7 +136,7 @@ def record(
     )
 
 
-async def sync_company(
+def sync_company(
     nats_client: Any,
     session: Session,
     company: Company,
@@ -154,7 +155,7 @@ async def sync_company(
             "remote_contacted": False,
         }
     policy = forge_policy_setting.effective(session, company.id)
-    observed = await request_sync(nats_client, path, company.git_base_branch, policy)
+    observed = on_loop(request_sync, nats_client, path, company.git_base_branch, policy)
     record(
         session,
         company.id,

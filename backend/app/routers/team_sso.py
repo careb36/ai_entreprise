@@ -56,7 +56,7 @@ def _exclusion(row) -> dict:
 
 
 @router.post("/companies/{company_id}/teams/{team_id}/exclusions", status_code=201)
-async def create_exclusion(
+def create_exclusion(
     company_id: int,
     team_id: int,
     body: ExclusionIn,
@@ -75,7 +75,7 @@ async def create_exclusion(
 
 
 @router.delete("/companies/{company_id}/teams/{team_id}/exclusions/{exclusion_id}")
-async def lift_exclusion(
+def lift_exclusion(
     company_id: int,
     team_id: int,
     exclusion_id: int,
@@ -95,7 +95,7 @@ async def lift_exclusion(
 
 
 @router.post("/companies/{company_id}/teams/{team_id}/membership-source-preview")
-async def membership_source_preview(
+def membership_source_preview(
     company_id: int,
     team_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

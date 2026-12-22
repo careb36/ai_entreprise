@@ -14,6 +14,7 @@ from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request
 from models import Company, User
+from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
 from services.platform import sod
@@ -50,7 +51,7 @@ def _nats(request: Request) -> Any:
 
 
 @router.get("/companies/{company_id}/project_folder")
-async def get_project_folder(
+def get_project_folder(
     company_id: int,
     request: Request,
     check: bool = False,
@@ -62,7 +63,7 @@ async def get_project_folder(
     _company(session, company_id)
     answer = project_folder.view(session, company_id)
     answer["check"] = (
-        await project_folder.check(_nats(request), answer["path"])
+        on_loop(project_folder.check, _nats(request), answer["path"])
         if check and answer["path"]
         else None
     )
@@ -70,7 +71,7 @@ async def get_project_folder(
 
 
 @router.put("/companies/{company_id}/project_folder")
-async def set_project_folder(
+def set_project_folder(
     company_id: int,
     req: ProjectFolderRequest,
     request: Request,
@@ -82,7 +83,9 @@ async def set_project_folder(
     require_company_role(session, user, company_id, "Manager")
     company = _company(session, company_id)
     try:
-        project = await inspect_project(_nats(request), req.path.strip(), snapshot=True)
+        project = on_loop(
+            inspect_project, _nats(request), req.path.strip(), snapshot=True
+        )
     except DaemonIncompatible as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except DaemonUnavailable as exc:
@@ -97,7 +100,7 @@ async def set_project_folder(
         raise HTTPException(
             status_code=422, detail=f"Folder not found on {host}: {req.path.strip()}"
         )
-    stack = await read_stack(project)
+    stack = on_loop(read_stack, project)
     actor = sod.actor_of(session, user)
     try:
         changed = project_folder.change(
@@ -113,5 +116,5 @@ async def set_project_folder(
     except project_folder.FolderRefused as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from exc
     answer = project_folder.view(session, company_id)
-    answer["check"] = await project_folder.check(_nats(request), answer["path"])
+    answer["check"] = on_loop(project_folder.check, _nats(request), answer["path"])
     return answer | {"changed": changed, "git_workflow": company.git_workflow}

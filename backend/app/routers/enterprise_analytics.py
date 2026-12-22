@@ -52,7 +52,7 @@ _ANCHOR_DATE = date(2026, 5, 2)
 
 
 @router.get("/analytics/summary", tags=["Enterprise"])
-async def get_project_health(
+def get_project_health(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -74,7 +74,7 @@ async def get_project_health(
     response_model=OrchestrationHealthResponse,
     tags=["Enterprise"],
 )
-async def get_orchestration_health(
+def get_orchestration_health(
     company_id: int = Query(
         ..., description="Company whose orchestration history will be analysed"
     ),
@@ -265,7 +265,7 @@ _GATE_REFUTATION_DAYS = 56
     response_model=GateRefutationsResponse,
     tags=["Enterprise"],
 )
-async def get_gate_refutations(
+def get_gate_refutations(
     company_id: int = Query(..., description="Company whose task events are read"),
     sprint_id: int | None = Query(None, description="Only this sprint's tasks"),
     since: date | None = Query(None, description="First day, inclusive"),  # noqa: B008 - FastAPI query marker.
@@ -329,7 +329,7 @@ async def get_gate_refutations(
     response_model=MissingModuleMentionsResponse,
     tags=["Enterprise"],
 )
-async def get_missing_module_mentions(
+def get_missing_module_mentions(
     company_id: int = Query(..., description="Company whose task events are read"),
     sprint_id: int | None = Query(None, description="Only this sprint's tasks"),
     cutoff: datetime | None = Query(  # noqa: B008 - FastAPI query marker.
@@ -412,7 +412,7 @@ async def get_missing_module_mentions(
 
 
 @router.get("/enterprise/quota_usage_history", tags=["Enterprise"])
-async def quota_usage_history(
+def quota_usage_history(
     company_id: int,
     days: int = Query(7, ge=1, le=90),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

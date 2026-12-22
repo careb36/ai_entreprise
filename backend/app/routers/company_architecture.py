@@ -52,7 +52,7 @@ def _full(session: Session, arch: Architecture) -> dict:
 
 
 @router.get("/{company_id}/architecture")
-async def get_company_architecture(
+def get_company_architecture(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -72,7 +72,7 @@ async def get_company_architecture(
 
 
 @router.get("/{company_id}/architecture/versions")
-async def list_versions(
+def list_versions(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -88,7 +88,7 @@ async def list_versions(
 
 
 @router.get("/{company_id}/architecture/versions/{version}")
-async def get_version(
+def get_version(
     company_id: int,
     version: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -107,7 +107,7 @@ async def get_version(
 
 
 @router.post("/{company_id}/architecture/revisions", status_code=201)
-async def revise_for_specification(
+def revise_for_specification(
     company_id: int,
     req: RevisionRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

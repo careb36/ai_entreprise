@@ -2,7 +2,7 @@
 
 Called by ``test_replicas.py`` when ``REPLICAS_POSTGRES_URL`` is set. Each
 request is the route's own code in a thread and a session of its own, as two
-replicas would run it.
+replicas would run it: on a loop's worker thread, as FastAPI calls it.
 """
 
 import asyncio
@@ -19,6 +19,7 @@ from schemas import CompanyInitRequest, SprintStartRequest
 from services.management import company_export
 from services.platform import idempotency, locks
 from sqlmodel import Session, func, select
+from starlette.concurrency import run_in_threadpool
 
 REQUESTS = 4
 
@@ -56,7 +57,11 @@ def _import(engine, race):
         },
     }
     req, key = CompanyImportRequest(file=file), secrets.token_hex(8)
-    made = _outcomes(engine, race, lambda s: import_company(req, s, None, key))
+    made = _outcomes(
+        engine,
+        race,
+        lambda s: run_in_threadpool(import_company, req, s, None, key),
+    )
     with Session(engine) as session:
         ids = session.exec(select(Company.id).where(Company.company_name == name)).all()
     _hold(made, len(ids))
@@ -70,7 +75,11 @@ def _every_route(engine, race):
     request = SimpleNamespace(app=app)
     key = secrets.token_hex(8)
     created = _outcomes(
-        engine, race, lambda session: init_company(company, request, session, None, key)
+        engine,
+        race,
+        lambda session: run_in_threadpool(
+            init_company, company, request, session, None, key
+        ),
     )
     with Session(engine) as session:
         ids = session.exec(select(Company.id).where(Company.company_name == name)).all()
@@ -85,7 +94,9 @@ def _every_route(engine, race):
         backlog_items=[{"title": "One"}],
     )
     started = _outcomes(
-        engine, race, lambda session: start_sprint(sprint, session, None, key)
+        engine,
+        race,
+        lambda session: run_in_threadpool(start_sprint, sprint, session, None, key),
     )
     with Session(engine) as session:
         count = session.exec(
@@ -94,7 +105,7 @@ def _every_route(engine, race):
     _hold(started, count)
     # Once they are over, a repeat gets the same result.
     with Session(engine) as session:
-        again = asyncio.run(start_sprint(sprint, session, None, key))
+        again = start_sprint(sprint, session, None, key)
     assert again in started
 
 

@@ -10,6 +10,7 @@ This service is intentionally thin; it delegates heavy lifting to the NATS
 event bus and the LangGraph agents.
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -66,6 +67,20 @@ class AgentService:
     def __init__(self, nats_client: NATSClient | None = None):
         self.nats_client = nats_client
 
+    @staticmethod
+    def _default_unit(session: Session, company_id: int) -> int | None:
+        from models.company import BusinessUnit
+        from sqlmodel import select
+
+        unit = session.exec(
+            select(BusinessUnit).where(BusinessUnit.company_id == company_id)
+        ).first()
+        if not unit:
+            raise ValueError(
+                f"No Business Unit found for company {company_id}. Governance requires a cost centre."
+            )
+        return unit.id
+
     async def generate_package(
         self,
         company_id: int,
@@ -85,18 +100,9 @@ class AgentService:
         if not business_unit_id:
             if not session:
                 raise ValueError("Session required to resolve default Business Unit")
-
-            from models.company import BusinessUnit
-            from sqlmodel import select
-
-            unit = session.exec(
-                select(BusinessUnit).where(BusinessUnit.company_id == company_id)
-            ).first()
-            if not unit:
-                raise ValueError(
-                    f"No Business Unit found for company {company_id}. Governance requires a cost centre."
-                )
-            business_unit_id = unit.id
+            business_unit_id = await asyncio.to_thread(
+                self._default_unit, session, company_id
+            )
 
         interaction_id = interaction_id or str(uuid4())
         await self.nats_client.publish(

@@ -55,7 +55,7 @@ SSO_SESSION_MESSAGE = (
 
 
 @router.post("")
-async def create_api_token(
+def create_api_token(
     req: CreateTokenRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008
@@ -113,7 +113,7 @@ async def create_api_token(
 
 
 @router.get("")
-async def list_api_tokens(
+def list_api_tokens(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -124,7 +124,7 @@ async def list_api_tokens(
 
 
 @router.post("/{token_id}/revoke")
-async def revoke_api_token(
+def revoke_api_token(
     token_id: int,
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008

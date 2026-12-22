@@ -60,7 +60,7 @@ def _answer(session: Session, conn: SsoConnection, **extra) -> JSONResponse:
 
 
 @router.get("/companies/{company_id}/sso/directory-sync")
-async def get_directory_sync(
+def get_directory_sync(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -70,7 +70,7 @@ async def get_directory_sync(
 
 
 @router.put("/companies/{company_id}/sso/directory-sync")
-async def put_directory_sync(
+def put_directory_sync(
     company_id: int,
     body: DirectorySyncIn,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -96,7 +96,7 @@ async def put_directory_sync(
 
 
 @router.delete("/companies/{company_id}/sso/directory-sync", status_code=204)
-async def delete_directory_sync(
+def delete_directory_sync(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -108,7 +108,7 @@ async def delete_directory_sync(
 
 
 @router.post("/companies/{company_id}/sso/directory-sync/release-guard")
-async def release_directory_guard(
+def release_directory_guard(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

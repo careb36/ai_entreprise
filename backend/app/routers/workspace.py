@@ -15,6 +15,7 @@ from auth_policy import (
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from models import User
+from off_loop import on_loop
 from services.workspace import daemon_liveness
 from services.workspace.workspace_daemon import (
     BROWSE_TIMEOUT_SECONDS,
@@ -107,7 +108,7 @@ async def workspace_status(
 
 
 @router.get("/browse")
-async def browse_folders(
+def browse_folders(
     request: Request,
     path: str | None = Query(default=None),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -116,7 +117,8 @@ async def browse_folders(
     """Sub-folders of *path* (default: the home folder) on the daemon's machine."""
     require_folder_access(session, user)
     try:
-        return await daemon_request(
+        return on_loop(
+            daemon_request,
             _nats(request),
             "workspace.browse",
             {"path": path} if path else {},
@@ -127,7 +129,7 @@ async def browse_folders(
 
 
 @router.get("/inspect")
-async def inspect_folder(
+def inspect_folder(
     request: Request,
     path: str = Query(..., min_length=1),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -136,7 +138,7 @@ async def inspect_folder(
     """Canonical path, existence and git remote/branch of a project folder."""
     require_folder_access(session, user)
     try:
-        project = await inspect_project(_nats(request), path)
+        project = on_loop(inspect_project, _nats(request), path)
     except (DaemonUnavailable, DaemonError) as exc:
         _raise_for(exc)
     return without_snapshot(project)

@@ -195,6 +195,7 @@ async def run(
             }
         return
     ctx = Context(nats_client, sprint, {"workspace_root": base_root}, engine)
+    await ctx.read_first()
     await delivery_commands.prepare_stack_image(ctx)
     await delivery_commands.install_dependencies(ctx)
     box, unavailable = await delivery_commands.sandbox_box(ctx)

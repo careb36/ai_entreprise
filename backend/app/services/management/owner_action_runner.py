@@ -39,6 +39,7 @@ from datetime import datetime
 from typing import Any
 
 from models import AuditLog, OwnerActionRun
+from off_loop import start_task
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -264,7 +265,7 @@ async def run(job: Job) -> OwnerActionRun | None:
     status, exit_status, reason, tokens = "failed", None, None, None
     api = job.make_api(job.before_call)
     try:
-        job.before_call()
+        await asyncio.to_thread(job.before_call)
         reply = await job.daemon(
             self_host_snapshot.CHECKOUT,
             {"name": job.params["checkout_name"]},
@@ -318,10 +319,14 @@ async def run(job: Job) -> OwnerActionRun | None:
     observed["exit_status"] = exit_status
     observed["sprint_stopped"] = job.report.get("sprint_stopped", False)
     observed["urgent"] = job.report.get("urgent", False)
-    with job.session_factory() as session:
-        return owner_actions.finish(
-            session, job.run_id, status, exit_status, reason, observed
-        )
+
+    def finish() -> OwnerActionRun | None:
+        with job.session_factory() as session:
+            return owner_actions.finish(
+                session, job.run_id, status, exit_status, reason, observed
+            )
+
+    return await asyncio.to_thread(finish)
 
 
 # --------------------------------------------------------------------------- launch
@@ -339,7 +344,7 @@ def live(run_id: int) -> bool:
 def launch(
     app: Any, nats_client: Any, run: OwnerActionRun, engine: Any
 ) -> asyncio.Task:
-    """Start *run*'s job on the running loop (``POST …/runs``)."""
+    """Start *run*'s job on the event loop (``POST …/runs``)."""
     folder = self_host_snapshot.harness_dir()
     if folder is None:
         raise owner_actions.RunRefused(503, "The self-hosting harness is not available")
@@ -349,7 +354,6 @@ def launch(
         run_id=int(run.id or 0),
         live=lambda: live(int(run.id or 0)),
     )
-    loop = asyncio.get_running_loop()
 
     async def daemon(subject: str, payload: dict[str, Any], timeout: float) -> Any:
         return await workspace_daemon.daemon_request(
@@ -369,8 +373,9 @@ def launch(
         started_at=run.started_at,
         session_factory=session_factory,
         daemon=daemon,
+        # Called by ``run``, on the loop that serves *app*.
         make_api=lambda before: InProcessApi(
-            app, principal, loop, harness.ApiError, before
+            app, principal, asyncio.get_running_loop(), harness.ApiError, before
         ),
         harness=harness,
         state=state,
@@ -385,7 +390,7 @@ def launch(
             with _LIVE_LOCK:
                 _LIVE.discard(job.run_id)
 
-    task = loop.create_task(body())
+    task = start_task(body)
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
     return task

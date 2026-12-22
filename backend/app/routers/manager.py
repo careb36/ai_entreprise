@@ -63,7 +63,7 @@ def serialize_decision(row: ManagerDecision) -> dict:
 
 
 @router.get("/companies/{company_id}/manager_policy")
-async def get_manager_policy(
+def get_manager_policy(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -79,7 +79,7 @@ async def get_manager_policy(
 
 
 @router.put("/companies/{company_id}/manager_policy")
-async def put_manager_policy(
+def put_manager_policy(
     company_id: int,
     payload: dict = Body(...),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -116,7 +116,7 @@ async def put_manager_policy(
 
 
 @router.get("/manager_decisions")
-async def list_manager_decisions(
+def list_manager_decisions(
     company_id: int = Query(...),
     limit: int = Query(50, ge=1, le=500),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -133,7 +133,7 @@ async def list_manager_decisions(
 
 
 @router.post("/manager_decisions/{decision_id}/override")
-async def override_manager_decision(
+def override_manager_decision(
     decision_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -151,7 +151,7 @@ async def override_manager_decision(
 
 
 @router.get("/manager_record")
-async def get_manager_record(
+def get_manager_record(
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -162,7 +162,7 @@ async def get_manager_record(
 
 
 @router.get("/companies/{company_id}/brief")
-async def get_brief(
+def get_brief(
     company_id: int,
     since: datetime | None = Query(None),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

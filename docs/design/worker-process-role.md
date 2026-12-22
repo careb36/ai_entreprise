@@ -63,4 +63,15 @@ This is the process model of the [Twelve-Factor App](https://12factor.net/concur
 - A process with both roles opens two NATS connections.
 - An integration a person asks for while the workers run one of the same sprint gets a 409, as it already did with several replicas; in one process it used to wait.
 - An API started with `BACKEND_ROLES=api` and no worker process has no agents. It says so in its log and in `/health`.
-- **Still open:** request handlers declared `async def` that query the database run on the API's own loop, as does `current_user_if_required`, which reads the signed-in user. A request to one of them while the database hangs still holds the API. That is a change to the routers, not to the workers.
+- **Closed since:** request handlers and `current_user_if_required` also queried the database on the API's loop. See below.
+
+## Amendment: the requests' queries leave the API's loop too
+
+One request that waited for the database still held `/health/live`. Now:
+
+1. **A route or a dependency that uses the database is a `def`.** FastAPI runs it in AnyIO's thread pool ([Concurrency and async / await](https://fastapi.tiangolo.com/async/)). What it must await goes back to the loop with `off_loop.on_loop` (AnyIO's `from_thread.run`), so a session is used by one thread at a time, as SQLAlchemy asks ([Is the Session thread-safe?](https://docs.sqlalchemy.org/en/20/orm/session_basics.html#is-the-session-thread-safe-is-asyncsession-safe-to-share-in-concurrent-tasks)). The alternative, an `async def` that sends each query to a thread, was rejected: an attribute read after a commit is a query too, and nothing in the code shows it.
+2. **Bulkhead.** 15 slots, taken on the loop before the session, are what makes AnyIO's 40 threads and the pool's 25 connections fit: without them, requests that hold a connection wait for a thread, and those with the threads wait for a connection.
+3. **Every wait ends.** The outbox's statement timeout (30 s) applies to a request's transactions. Its lock timeout (5 s) does not: the outbox tries again by itself, a person would lose their work. A stopped server cannot cancel, so after 35 s of silence the socket is shut from this side; libpq has no read timeout of its own.
+4. **It is held** by a static check with no list of exceptions and by a guard over every request the test suite makes.
+
+What it costs: handlers of one process now run at the same time, as they already did across replicas and in the handlers that were `def`. What two of them must not do together needs a lock or a constraint in Postgres, never the loop.

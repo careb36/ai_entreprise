@@ -22,11 +22,16 @@ company's merge-conflict metrics, measured from its recorded integrations
 (``services/release/conflict_metrics.py``, issue #781).
 """
 
+from collections.abc import Callable
+from typing import Any
+
 from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from models import Sprint, User
 from models.integration import SprintIntegration
+from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
 from services.contracts import lock_files
@@ -102,7 +107,7 @@ def _who(user: User | None) -> str:
 
 
 @router.get("/sprints/{sprint_id}/integration")
-async def sprint_integration(
+def sprint_integration(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -146,7 +151,7 @@ async def sprint_integration(
 
 
 @router.get("/companies/{company_id}/integration/conflict_metrics")
-async def company_conflict_metrics(
+def company_conflict_metrics(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -175,7 +180,7 @@ def _refused(exc: Exception) -> HTTPException:
 
 
 @router.post("/sprints/{sprint_id}/integrate", status_code=201)
-async def integrate_sprint(
+def integrate_sprint(
     sprint_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -184,7 +189,8 @@ async def integrate_sprint(
     """Merge the sprint's done task branches now and run the suite on the result."""
     sprint = _sprint(session, user, sprint_id, "Manager")
     try:
-        return await integration.integrate(
+        return on_loop(
+            integration.integrate,
             getattr(request.app.state, "nats_client", None),
             session.get_bind(),
             sprint.id,
@@ -196,7 +202,7 @@ async def integrate_sprint(
 
 
 @router.post("/sprints/{sprint_id}/integration/publish", status_code=201)
-async def publish_sprint_integration(
+def publish_sprint_integration(
     sprint_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -210,7 +216,8 @@ async def publish_sprint_integration(
             status_code=409, detail="This sprint has not been integrated"
         )
     try:
-        reply = await daemon_request(
+        reply = on_loop(
+            daemon_request,
             getattr(request.app.state, "nats_client", None),
             "workspace.git.publish",
             publish_spec(session, row),
@@ -223,7 +230,7 @@ async def publish_sprint_integration(
 
 
 @router.post("/sprints/{sprint_id}/integration/merge", status_code=201)
-async def merge_sprint_integration(
+def merge_sprint_integration(
     sprint_id: int,
     request: Request,
     payload: EmergencyAsked | None = None,
@@ -262,11 +269,12 @@ async def merge_sprint_integration(
         # A company that hosts the factory: its protected paths are matched
         # against the daemon's diff of the integration (``protected_merge``).
         diff = (
-            await integration_review.read_diff(nats_client, session, row)
+            on_loop(integration_review.read_diff, nats_client, session, row)
             if needs_diff(session, row)
             else None
         )
-        reply = await daemon_request(
+        reply = on_loop(
+            daemon_request,
             nats_client,
             "workspace.git.merge",
             integration_merge_spec(session, row, diff, merger=user),
@@ -293,7 +301,7 @@ async def merge_sprint_integration(
     "/sprints/{sprint_id}/integration/{integration_id}/resolutions/{index}/accept",
     status_code=201,
 )
-async def accept_conflict_resolution(
+def accept_conflict_resolution(
     sprint_id: int,
     integration_id: int,
     index: int,
@@ -314,12 +322,8 @@ async def accept_conflict_resolution(
     """
     sprint = _sprint(session, user, sprint_id, "Manager")
     nats_client = getattr(request.app.state, "nats_client", None)
-    engine = session.get_bind()
-    async with integration.sprint_lock(engine, sprint.id) as owned:
-        if not owned:
-            raise HTTPException(
-                status_code=409, detail="An integration of this sprint is running"
-            )
+
+    def accept() -> dict:
         try:
             row, note = resolution_accept.target(session, sprint, integration_id, index)
             edited = _edited(note, payload.edit if payload else None)
@@ -332,7 +336,7 @@ async def accept_conflict_resolution(
                 actor,
                 payload.emergency_reason if payload else None,
             )
-            entry = await resolution_accept.accept(
+            return resolution_accept.accept(
                 nats_client,
                 session,
                 row,
@@ -347,6 +351,32 @@ async def accept_conflict_resolution(
         except (DaemonUnavailable, DaemonError) as exc:
             session.rollback()
             raise _refused(exc) from exc
+
+    return on_loop(
+        _accept_and_integrate,
+        nats_client,
+        session.get_bind(),
+        sprint.id,
+        accept,
+        requested_by=f"human:{_who(user)}",
+    )
+
+
+async def _accept_and_integrate(
+    nats_client: Any,
+    engine: Any,
+    sprint_id: int,
+    accept: Callable[[], dict],
+    requested_by: str,
+) -> dict:
+    """*accept*, on a thread, and the integration that follows, under the
+    sprint's lock, which belongs to the event loop."""
+    async with integration.sprint_lock(engine, sprint_id) as owned:
+        if not owned:
+            raise HTTPException(
+                status_code=409, detail="An integration of this sprint is running"
+            )
+        entry = await run_in_threadpool(accept)
         if entry["status"] != "committed":
             return {"accepted": entry, "integration": None}
         # The suite, the type check and the lint judge the result, as after DevOps's own commit.
@@ -354,9 +384,9 @@ async def accept_conflict_resolution(
             after = await integration.attempt(
                 nats_client,
                 engine,
-                sprint.id,
+                sprint_id,
                 trigger="manual",
-                requested_by=f"human:{_who(user)}",
+                requested_by=requested_by,
             )
         except (integration.IntegrationRefused, DaemonUnavailable, DaemonError) as exc:
             reason = getattr(exc, "detail", None) or getattr(exc, "message", str(exc))

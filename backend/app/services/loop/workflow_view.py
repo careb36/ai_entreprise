@@ -22,7 +22,7 @@ definition applies to a task and where the task stands in it:
 - **The terminal guard.** ``contracts/workflows.terminal_guard`` on the
   latest Verification (``record._latest_task_verification``, what the
   delivery gate reads), QA's verdict and the reasons a person must accept
-  from ``worker/review_hold.person_hold``, the function the review stage
+  from ``worker/review_hold.read_hold``, the function the review stage
   calls, so the guard shown never drifts from the hold applied.
 
 The worker does not read this module; it reads the same pin
@@ -31,7 +31,6 @@ The worker does not read this module; it reads the same pin
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -312,7 +311,7 @@ def _verifications(session: Session, company_id: int, events: list) -> dict[int,
     return {r.id: {"verdict": r.verdict, "checks": r.checks} for r in rows}
 
 
-async def _guard(
+def _guard(
     session: Session,
     item: BacklogItem,
     sprint: Sprint,
@@ -351,9 +350,7 @@ async def _guard(
     if status in ("todo", "in_progress") or not delivered:
         # The attempt's steps before the guard have not handed over yet.
         return {"state": "waiting", "reasons": ["steps_pending"]}
-    latest = await asyncio.to_thread(
-        record._latest_task_verification, sprint.company_id, item.id
-    )
+    latest = record._latest_task_verification(sprint.company_id, item.id)
     verdict = latest.verdict if latest is not None else None
     verdicts = [e for e in attempt if e.get("kind") == "reviewed" and _by_role(e)]
     review_verdict = (
@@ -370,7 +367,7 @@ async def _guard(
     hold_source = "not_read"
     if verdict == "verified" and review_verdict != "needs_work":
         try:
-            held, check = await review_hold.person_hold(
+            held, check = review_hold.read_hold(
                 session, item, sprint, deliverable, False
             )
             hold_reasons = list((check or {}).get("reasons") or []) if held else []
@@ -400,7 +397,7 @@ async def _guard(
     }
 
 
-async def task_workflow(
+def task_workflow(
     session: Session, item: BacklogItem, sprint: Sprint
 ) -> dict[str, Any]:
     """The workflow that applies to *item* and where the task stands in it."""
@@ -423,7 +420,7 @@ async def task_workflow(
         _reviewers(session, item, sprint, definition),
     )
     reviews = [s for s in steps if s["type"] == "review"]
-    guard = await _guard(
+    guard = _guard(
         session, item, sprint, events, bool(reviews), task_record.deliverable(), reviews
     )
     has_review = bool(reviews)

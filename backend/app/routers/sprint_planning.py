@@ -20,12 +20,11 @@ specification, and the team it suggests for the request.
 Included by ``routers/sprint.py``, which starts the sprint the plan describes.
 """
 
-import asyncio
-
 from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request
 from models import Company, User
+from off_loop import on_loop
 from schemas import (
     SCOPE_LIMITS,
     RequestModel,
@@ -128,7 +127,7 @@ async def _listing(request: Request, discovery) -> str:
 
 
 @router.post("/plan_sprint")
-async def plan_sprint(
+def plan_sprint(
     req: SprintPlanRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -148,8 +147,7 @@ async def plan_sprint(
     team = _refused(sprint_team.check_team, req.team, hired)
     if req.specification_id is not None:
         spec = _specification(session, req.company_id, req.specification_id)
-        # What the PO is asked is read here, with the request's session; only
-        # the call to the proxy runs in a thread (a session is not shared).
+        # What the PO is asked is read first: the call to the proxy uses no session.
         request = spec_planning.prepare_plan(
             session,
             spec,
@@ -159,7 +157,7 @@ async def plan_sprint(
             req.prompt,
             team,
         )
-        plan = await asyncio.to_thread(spec_planning.plan_from, request)
+        plan = spec_planning.plan_from(request)
         plan["specification_id"] = spec.id
         # The person's note, whole: their input beside the specification.
         plan["objective"] = req.prompt or None
@@ -175,11 +173,10 @@ async def plan_sprint(
     if not req.prompt.strip():
         raise HTTPException(status_code=422, detail="Prompt is required")
 
-    # In a thread: the PO may read the project through the daemon, which is
-    # reached on this event loop (``planning_reads``).
-    listing = await _listing(request, discovery)
-    plan = await asyncio.to_thread(
-        plan_execution_sprint,
+    # This handler is on a thread, as the planner needs: the PO may read the
+    # project through the daemon, reached on the event loop (``planning_reads``).
+    listing = on_loop(_listing, request, discovery)
+    plan = plan_execution_sprint(
         company_name=company.company_name,
         objective=req.prompt,
         scope_size=scope_size,
@@ -201,7 +198,7 @@ async def plan_sprint(
 
 
 @router.post("/plan_self_improvement_sprint")
-async def plan_self_improvement_sprint(
+def plan_self_improvement_sprint(
     req: SelfImprovementSprintRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -225,9 +222,8 @@ async def plan_self_improvement_sprint(
         detected_stack=discovery.detected_stack if discovery else None,
     )
 
-    listing = await _listing(request, discovery)
-    plan = await asyncio.to_thread(  # In a thread, as plan_sprint's.
-        build_self_improvement_plan,
+    listing = on_loop(_listing, request, discovery)
+    plan = build_self_improvement_plan(
         company_name=company.company_name,
         objective=objective,
         scope_size=scope_size,
@@ -261,7 +257,7 @@ def _company(session: Session, company_id: int) -> Company:
 
 
 @router.get("/companies/{company_id}/team_selection")
-async def get_team_selection(
+def get_team_selection(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -276,7 +272,7 @@ async def get_team_selection(
 
 
 @router.put("/companies/{company_id}/team_selection")
-async def set_team_selection(
+def set_team_selection(
     company_id: int,
     req: TeamSelectionRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

@@ -121,8 +121,8 @@ def test_AC_replay_returns_id_via_endpoint(sqlite_session, monkeypatch):
     monkeypatch.setattr(settings, "SUPPORT_ADMIN_EMAILS", "ops@example.com")
     admin = _User("ops@example.com")
 
-    result = asyncio.run(
-        outbox_admin.replay_outbox_event(event.id, session=sqlite_session, user=admin)
+    result = outbox_admin.replay_outbox_event(
+        event.id, session=sqlite_session, user=admin
     )
 
     assert result["event_id"] == event.id
@@ -140,10 +140,8 @@ def test_AC_replay_returns_id_refuses_a_non_admin(sqlite_session, monkeypatch):
     stranger = _User("someone@example.com")
 
     with pytest.raises(HTTPException) as excinfo:
-        asyncio.run(
-            outbox_admin.replay_outbox_event(
-                event.id, session=sqlite_session, user=stranger
-            )
+        outbox_admin.replay_outbox_event(
+            event.id, session=sqlite_session, user=stranger
         )
     assert excinfo.value.status_code == 403
     # The refused call left the row untouched.

@@ -23,7 +23,6 @@ The ids of modules, interfaces and decisions come from ``services.planning.arch_
 never from a request or a model; the check decides what can be approved.
 """
 
-import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -32,6 +31,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from models import Architecture, Specification, User
+from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
 from services.loop import sod_requesters
@@ -242,7 +242,7 @@ def _no_open_revision(session: Session, base: Architecture) -> None:
 
 
 @router.get("")
-async def list_architectures(
+def list_architectures(
     specification_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -261,7 +261,7 @@ async def list_architectures(
 
 
 @router.get("/{arch_id}")
-async def get_architecture(
+def get_architecture(
     arch_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -271,7 +271,7 @@ async def get_architecture(
 
 
 @router.get("/{arch_id}/document", response_class=PlainTextResponse)
-async def get_document(
+def get_document(
     arch_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -282,7 +282,7 @@ async def get_document(
 
 
 @router.get("/{arch_id}/adrs")
-async def get_adrs(
+def get_adrs(
     arch_id: int,
     first_number: int = Query(default=1, ge=1, le=9999),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -309,7 +309,7 @@ async def get_adrs(
 
 
 @router.post("", status_code=201)
-async def create_architecture(
+def create_architecture(
     req: ArchitectureCreate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -327,7 +327,7 @@ async def create_architecture(
 
 
 @router.put("/{arch_id}")
-async def update_architecture(
+def update_architecture(
     arch_id: int,
     req: ArchitectureBody,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -347,7 +347,7 @@ async def update_architecture(
 
 
 @router.post("/draft")
-async def draft_architecture(
+def draft_architecture(
     req: DraftRequest,
     http_request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -378,14 +378,16 @@ async def draft_architecture(
             session, base, spec, arch_author.ARCHITECT_ROLE, numbered=False
         )
     base_modules = list(existing.modules or []) if existing is not None else []
-    # What the Architect is asked is read here, with the request's session;
-    # only the call to the proxy runs in a thread (a session is not shared).
+    # What the Architect is asked is read first: the call to the proxy uses no
+    # session.
     request = arch_author.prepare(session, spec, existing)
-    request["prompt"] += await repo_map.fetch_section(
-        getattr(http_request.app.state, "nats_client", None), request["project_path"]
+    request["prompt"] += on_loop(
+        repo_map.fetch_section,
+        getattr(http_request.app.state, "nats_client", None),
+        request["project_path"],
     )
     try:
-        content = await asyncio.to_thread(arch_author.draft_from, request)
+        content = arch_author.draft_from(request)
     except arch_author.ArchAuthorError as exc:
         raise HTTPException(
             status_code=502, detail=f"The Architect gave no usable draft: {exc}"
@@ -401,7 +403,7 @@ async def draft_architecture(
 
 
 @router.post("/{arch_id}/questions/{index}")
-async def answer_question(
+def answer_question(
     arch_id: int,
     index: int,
     req: AnswerRequest,
@@ -422,7 +424,7 @@ async def answer_question(
 
 
 @router.post("/{arch_id}/approve")
-async def approve_architecture(
+def approve_architecture(
     arch_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -452,7 +454,7 @@ async def approve_architecture(
 
 
 @router.post("/{arch_id}/revise", status_code=201)
-async def revise_architecture(
+def revise_architecture(
     arch_id: int,
     req: ReviseRequest | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -486,7 +488,7 @@ async def revise_architecture(
 
 
 @router.post("/{arch_id}/write")
-async def write_architecture(
+def write_architecture(
     arch_id: int,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -506,7 +508,7 @@ async def write_architecture(
             detail="Only an approved architecture is written to the repository.",
         )
     try:
-        written = await arch_author.write_document(
+        written = arch_author.write_document(
             getattr(request.app.state, "nats_client", None),
             session,
             arch,

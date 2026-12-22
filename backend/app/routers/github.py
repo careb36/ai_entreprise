@@ -6,7 +6,6 @@ from auth_policy import current_user_if_required, require_company_role
 from crypto import CredentialCryptoError, decrypt_value, encrypt_value
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from models import User
 from models.github import GitHubRepoBinding
 from pydantic import Field
@@ -166,9 +165,18 @@ def create_github_binding(
     }
 
 
+async def _raw_body(request: Request) -> bytes:
+    """The signed bytes. Declared before the session: a body that arrives
+    slowly holds no database slot (``request_database``)."""
+    return await request.body()
+
+
 @router.post("/webhook", status_code=202)
-async def github_webhook(request: Request, session: Session = Depends(get_session)):  # noqa: B008 - FastAPI dependency marker.
-    raw_body = await request.body()
+def github_webhook(
+    request: Request,
+    raw_body: bytes = Depends(_raw_body),
+    session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
+):
     signature = request.headers.get("X-Hub-Signature-256")
     if not signature:
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
@@ -197,8 +205,8 @@ async def github_webhook(request: Request, session: Session = Depends(get_sessio
 
     event = request.headers.get("X-GitHub-Event")
     if event in ("check_suite", "status"):
-        verified = await run_in_threadpool(
-            ci_observation.checks_finished, session, binding, _finished(event, body)
+        verified = ci_observation.checks_finished(
+            session, binding, _finished(event, body)
         )
         return {"verified_runs": verified} if verified else Response(status_code=204)
     if event != "pull_request":
@@ -210,10 +218,10 @@ async def github_webhook(request: Request, session: Session = Depends(get_sessio
     if not isinstance(pr, dict) or "number" not in pr:
         return Response(status_code=204)
 
-    await run_in_threadpool(_require_readable, session, binding)
+    _require_readable(session, binding)
     token = github_token.token_for(binding.company_id, binding.owner, binding.repo)
     try:
-        run, created = await run_in_threadpool(_ingest_pr, session, binding, pr, token)
+        run, created = _ingest_pr(session, binding, pr, token)
     except github_adapter.GitHubRateLimited as exc:
         raise _rate_limited(exc) from exc
     except github_adapter.GitHubNotReadable as exc:

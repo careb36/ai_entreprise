@@ -27,6 +27,7 @@ from services.contracts import company_standards as cs
 from services.planning import company_standards_import as importer
 from services.platform import company_standards_setting as setting
 from sqlmodel import select
+from starlette.concurrency import run_in_threadpool
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vscode-daemon"))
 import git_read_at
@@ -142,8 +143,13 @@ def _company(session, root: Path, base: str | None = None) -> Company:
 
 def _import(session, company, nats):
     return asyncio.run(
-        importer.import_draft(
-            session, nats, company, by="manager@example.test", user_id=None
+        run_in_threadpool(
+            importer.import_draft,
+            session,
+            nats,
+            company,
+            by="manager@example.test",
+            user_id=None,
         )
     )
 

@@ -30,6 +30,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Request
 from logging_config import logger
 from models import BusinessUnit, Company, User
+from off_loop import on_loop
 from schemas import (
     CompanyInitRequest,
     DiscoveryRequest,
@@ -80,7 +81,7 @@ NO_PERMISSIONS = (
 
 
 @router.post("/init_company", tags=["Core"])
-async def init_company(
+def init_company(
     req: CompanyInitRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -90,10 +91,10 @@ async def init_company(
     """Bootstrap a new company (CompanyService); its Git workflow and its foundation sprint follow the folder, as the daemon observed it (``services/release/git_setup.py``, ``services/loop/foundation_setup.py``). With an ``Idempotency-Key``, once (``routers/idempotent.py``)."""
     require_company_creation(session, user)
     with idempotent.once(session, user, "init_company", idempotency_key, req) as once:
-        return once.replay or await _create_company(req, request, session, user, once)
+        return once.replay or _create_company(req, request, session, user, once)
 
 
-async def _create_company(
+def _create_company(
     req: CompanyInitRequest,
     request: Request,
     session: Session,
@@ -105,17 +106,17 @@ async def _create_company(
     # The Owner's forge policy, checked against the ceiling before anything
     # is created; with "Bring my local copy up to date", the local base is
     # fast-forwarded first, so what follows reads the current files (#745).
-    synced = await company_sync.before_creation(nats, req, base)
+    synced = on_loop(company_sync.before_creation, nats, req, base)
     # One inspection of the folder serves both observations — the Git
     # workflow (a repository or not) and the foundation sprint (a repository
     # with code or not). Both are the daemon's; the request's own word only
     # asks for the sprint or declines it.
-    observed = await foundation_setup.observe_folder(nats, req.project_path)
+    observed = on_loop(foundation_setup.observe_folder, nats, req.project_path)
     foundation = foundation_setup.decide(observed, req.foundation_sprint)
     # The wizard's Scan read the folder before the fast-forward: the stack is
     # read again from this inspection, so it matches what the agents read.
-    stack = await company_sync.stack_after_sync(
-        synced, observed["project"], req.detected_stack
+    stack = on_loop(
+        company_sync.stack_after_sync, synced, observed["project"], req.detected_stack
     )
     service = CompanyService(session)
     try:
@@ -165,7 +166,7 @@ async def _create_company(
 
 
 @router.post("/approve_task", tags=["Enterprise"])
-async def approve_task():
+def approve_task():
     raise HTTPException(
         status_code=410,
         detail="POST /v1/approve_task was removed; use POST /v1/agent_runs/{id}/approve (issue #42)",
@@ -173,7 +174,7 @@ async def approve_task():
 
 
 @router.get("/enterprise/quotas", tags=["Enterprise"])
-async def get_quotas(
+def get_quotas(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -185,7 +186,7 @@ async def get_quotas(
 
 
 @router.post("/enterprise/quotas/{bu_id}/reset", tags=["Enterprise"])
-async def reset_quota(
+def reset_quota(
     bu_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -206,7 +207,7 @@ async def reset_quota(
 
 
 @router.get("/capabilities", tags=["Enterprise"])
-async def get_capabilities(
+def get_capabilities(
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ) -> dict[str, bool | int | str | dict[str, int] | None]:
@@ -285,7 +286,7 @@ def _local(path: str) -> str:
 
 
 @router.post("/discover_team", tags=["Enterprise"])
-async def discover_team(
+def discover_team(
     req: DiscoveryRequest,
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -318,7 +319,8 @@ async def discover_team(
     project = None
     daemon_missing = False
     try:
-        project = await inspect_project(
+        project = on_loop(
+            inspect_project,
             getattr(request.app.state, "nats_client", None),
             req.project_path,
             snapshot=True,
@@ -358,17 +360,13 @@ async def discover_team(
             )
 
     try:
-        # In a thread pool, so the event loop stays free during the scan + LLM call.
         if project is not None:
-            discovery, detected_stack, suggested_team = await asyncio.to_thread(
-                _scan_snapshot
-            )
+            discovery, detected_stack, suggested_team = _scan_snapshot()
             project_path = project["path"]
         else:
             # No daemon: a folder this server can see (e.g. a Linux host
             # mounted at the same path) is scanned directly.
-            discovery, detected_stack, suggested_team = await asyncio.to_thread(
-                service.discover_project_team,
+            discovery, detected_stack, suggested_team = service.discover_project_team(
                 company_id=req.company_id,
                 project_path=req.project_path,
             )
@@ -401,7 +399,7 @@ async def discover_team(
 
 
 @router.get("/enterprise/lineage", tags=["Enterprise"])
-async def get_code_lineage(
+def get_code_lineage(
     file_path: str,
     company_id: int | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
