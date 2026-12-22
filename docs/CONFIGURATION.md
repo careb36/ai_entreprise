@@ -27,12 +27,12 @@ Set secrets in `.env` or a secret store, never in `docker-compose.yml`.
 |---|---|---|
 | `DEEPSEEK_API_KEY` | unset | DeepSeek key, read by the proxy only. Required: every default role runs on DeepSeek. |
 | `QWEN_API_KEY` | unset | Qwen key, read by the proxy. Serves `qwen*`, `qwq-*` and `qvq-*` model ids an agent, role variable or policy names. |
-| `POSTGRES_PASSWORD` | `""` | Postgres password. |
-| `NEO4J_PASSWORD` | `""` | Neo4j password. `NEO4J_AUTH=neo4j/<password>` (compose, for the Neo4j container) must match. |
+| `POSTGRES_PASSWORD` | `""` | Postgres password. Compose stops with a message while it is empty. |
+| `NEO4J_PASSWORD` | `""` | Neo4j password. Compose builds the Neo4j container's `NEO4J_AUTH` from it. |
 | `JWT_SECRET_KEY` | unset | Signs access tokens. Unset or too short, login answers 503. |
 | `FERNET_SECRET_KEY` | unset | Encrypts stored credentials, SSO client secrets and chat connections. Unset, credentials are stored with a `plaintext:` prefix and chat connections are refused. |
 | `AUDIT_SIGNING_KEY` | unset | HMAC key for audit rows and each company's audit hash chain. Unset, the chain is unkeyed and says so. |
-| `LLM_PROXY_INTERNAL_TOKEN` | `""` | Shared by backend and proxy. The proxy accepts a company's own provider connection (`conn:<id>:<model>`) only with it. Empty disables company connections. |
+| `LLM_PROXY_INTERNAL_TOKEN` | `""` | Shared by backend and proxy. Set, the proxy asks for it (`X-Internal-Token`, compared in constant time) on every route but `/health` and answers 403 `internal_token_required` without it; the backend sends it on every call. Empty, the proxy answers any caller that reaches it, warns once at start, and refuses a company's own provider connection (`conn:<id>:<model>`). Recommended. |
 | `SMTP_PASSWORD` | `""` | Mail server password. |
 | `GITHUB_TOKEN` | unset | Bearer token for the GitHub adapter's API reads, for rate-limit headroom. The owner action `close_issue` needs it, with permission to write issues on the repository the daemon's `origin` names (fine-grained: Issues read and write); unset, that action is unavailable. |
 | `OPENPROJECT_TOKEN_PO` | unset | The PO's OpenProject token. Without it, tickets are simulated locally. |
@@ -459,9 +459,13 @@ Task events and audit rows are never deleted. Archiving: [`docs/OPERATIONS.md`](
 |---|---|---|
 | `CONTAINER_WORKSPACE_ROOT` | `/workspace` | Where compose mounts this repository in the backend and daemon containers. |
 | `PROJECTS_ROOT` | `$HOME` (or `/tmp`) | Host folder the optional Linux daemon container (`--profile docker-daemon`) mounts at the same path. |
-| `NEO4J_AUTH` | `neo4j/factory` | Neo4j container credentials; must match `NEO4J_PASSWORD`. |
+| `BIND_ADDRESS` | `127.0.0.1` | Host address compose publishes every port on, NATS apart (`NATS_BIND`). Another address also opens the databases, Jaeger and the LLM proxy: prefer `APP_BIND_ADDRESS`. |
+| `APP_BIND_ADDRESS` | `BIND_ADDRESS` | The same for the frontend (5173) and the backend (8000) alone, for an https proxy on another machine ([operations](OPERATIONS.md#use-the-app-from-another-device)). |
+| `VITE_API_SAME_ORIGIN` | `false` | `true`: the page calls the API on its own address and the frontend's server forwards `/v1` and `/health` to the backend, so one address serves the app. |
+| `FRONTEND_ALLOWED_HOSTS` | `""` | Comma-separated host names, besides localhost, the frontend answers under. |
+| `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container stops with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
 
-Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED` (Jaeger), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `HOME`.
+Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED` (Jaeger), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
 
 ## The desktop app
 
