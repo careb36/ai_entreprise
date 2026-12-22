@@ -531,7 +531,7 @@ def test_the_folder_is_checked_recorded_and_audited(
 ):
     project = _git_repo(tmp_path / "shop", None)
     (project / "main.py").write_text("x = 1\n")
-    company, url = _folder_company(sqlite_session)
+    _company, url = _folder_company(sqlite_session)
     client = _with_nats(test_client, _DaemonNATS(daemon))
     empty = client.get(f"{url}?check=true").json()
     assert (empty["path"], empty["check"]) == (None, None)
