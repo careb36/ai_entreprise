@@ -267,7 +267,7 @@ describe('Dashboard Spanish localization', () => {
 
     const group = screen.getByRole('group', { name: 'Traer de vuelta tareas bloqueadas' })
     // What earlier second attempts did, beside the ScrumMaster's advice.
-    expect(within(group).getByText('Hasta ahora se completaron 2 de 3 segundos intentos; con la consigna del ScrumMaster, 2 de 2.')).toBeInTheDocument()
+    expect(within(group).getByText('Hasta ahora se completaron 2 de 3 segundos intentos; con la consigna del Scrum Master, 2 de 2.')).toBeInTheDocument()
     const box = within(group).getByRole('checkbox', { name: 'Create testing strategy · Sprint 0' })
     expect(within(group).queryByRole('checkbox', { name: /Frozen one/ })).not.toBeInTheDocument()
     expect(box).not.toBeChecked()
@@ -275,8 +275,8 @@ describe('Dashboard Spanish localization', () => {
     expect(box).toBeChecked()
     // The ScrumMaster's triage sits under each task; the one it recommends
     // retrying starts ticked, the one it left to a person does not.
-    expect(within(group).getByText('ScrumMaster: otro intento. Cut short, not wrong.')).toBeInTheDocument()
-    expect(within(group).getByText('ScrumMaster: que lo decida una persona. It needs a decision the team cannot make.')).toBeInTheDocument()
+    expect(within(group).getByText('Scrum Master: otro intento. Cut short, not wrong.')).toBeInTheDocument()
+    expect(within(group).getByText('Scrum Master: que lo decida una persona. It needs a decision the team cannot make.')).toBeInTheDocument()
     expect(within(group).getByRole('checkbox', { name: /Write the parser/ })).toBeChecked()
     expect(within(group).getByRole('checkbox', { name: /Needs a budget/ })).not.toBeChecked()
 

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, BookCheck, CheckCircle2, PauseOctagon, RefreshCw, ShieldAlert, ShieldCheck, Undo2 } from 'lucide-react'
 import { useAgentRuns, useCurrentRole, useInbox, useReviewerRecord, useSprints, useUpdateBacklogItem } from '../hooks/useQueries'
+import { useRoleLabel } from '../lib/sprintTeam'
 import { secondAttempts } from '../lib/learningTrend'
 import { ACCEPT_COMMENT, SEND_BACK_PREFIX, SEND_BACK_REASON_MAX } from '../lib/sendBack'
 import { useAppStore } from '../store/useAppStore'
@@ -36,6 +37,7 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
   const { t } = useTranslation()
   const update = useUpdateBacklogItem()
   const accept = useUpdateBacklogItem()
+  const roleLabel = useRoleLabel()
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
   const sendBack = () => update.mutate({
@@ -56,7 +58,7 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
         </Link>
         <p className="text-xs text-fg-subtle">
           {task.sprint_name}
-          {task.assignee && ` · ${task.assignee}`}
+          {task.assignee && ` · ${roleLabel(task.assignee)}`}
           {task.frozen && ` · ${t('inbox.frozen', { defaultValue: 'frozen by an operator' })}`}
         </p>
         {task.risk_hold && (
@@ -132,7 +134,8 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
 
 function Proposal({ proposal }: { proposal: InboxProposal }) {
   const { t } = useTranslation()
-  const role = proposal.role === ALL_ROLES ? t('procedures.everyRole', { defaultValue: 'Every role' }) : proposal.role
+  const roleLabel = useRoleLabel()
+  const role = proposal.role === ALL_ROLES ? t('procedures.everyRole', { defaultValue: 'Every role' }) : roleLabel(proposal.role)
   return (
     <Card as="article" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
@@ -150,6 +153,7 @@ function Proposal({ proposal }: { proposal: InboxProposal }) {
 
 function PendingRuns({ companyId }: { companyId: number }) {
   const { t } = useTranslation()
+  const roleLabel = useRoleLabel()
   // The company's own runs are decided by the review loop; only other
   // producers' runs wait for a person. The server leaves them out (one list of
   // in-house producers, the same the inbox counts by).
@@ -193,13 +197,13 @@ function PendingRuns({ companyId }: { companyId: number }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-base text-fg-muted">{runs.length} {t('governance.pendingRuns')}</p>
       {recordLine}
       {runs.map((run: AgentRunListItem) => (
         <Card as="article" key={run.id} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="text-base font-semibold text-fg">{run.producer}{run.agent_role ? ` · ${run.agent_role}` : ''}</p>
-            <p className="truncate font-mono text-xs text-fg-subtle">{run.external_ref}</p>
+            {/* What was delivered names the row; who delivered it is the same on many. */}
+            <p className="truncate text-base font-semibold text-fg">{run.external_ref}</p>
+            <p className="text-xs text-fg-subtle">{run.producer}{run.agent_role ? ` · ${roleLabel(run.agent_role)}` : ''}</p>
             {/* A suggestion is a claim: the decision is taken on the evidence page. */}
             {run.reviewed_by && (
               <p className="mt-1 text-xs text-fg-muted">
@@ -268,19 +272,16 @@ function Inbox({ companyId }: { companyId: number }) {
           </>
         )}
       </Section>
-      <Section id="proposals" title={t('inbox.proposalsTitle', { defaultValue: 'Procedure proposals waiting for a decision' })} count={proposals.length}>
-        {inbox.isLoading ? null : proposals.length === 0 ? (
-          <p className="text-base text-fg-subtle">{t('inbox.noProposals', { defaultValue: 'No proposal is waiting.' })}</p>
-        ) : (
-          <>
-            <p className="flex items-center gap-1.5 text-xs text-fg-subtle">
-              <BookCheck size={12} aria-hidden="true" />
-              {t('inbox.proposalsHint', { defaultValue: 'The ScrumMaster proposed these after a sprint with rework or blocked tasks; the board\'s numbers will judge them.' })}
-            </p>
-            {proposals.map(proposal => <Proposal key={proposal.id} proposal={proposal} />)}
-          </>
-        )}
-      </Section>
+      {/* Shown only while there is one to decide on. */}
+      {proposals.length > 0 && (
+        <Section id="proposals" title={t('inbox.proposalsTitle', { defaultValue: 'Procedure proposals waiting for a decision' })} count={proposals.length}>
+          <p className="flex items-center gap-1.5 text-xs text-fg-subtle">
+            <BookCheck size={12} aria-hidden="true" />
+            {t('inbox.proposalsHint', { defaultValue: 'The ScrumMaster proposed these after a sprint with rework or blocked tasks; the board\'s numbers will judge them.' })}
+          </p>
+          {proposals.map(proposal => <Proposal key={proposal.id} proposal={proposal} />)}
+        </Section>
+      )}
       <Section id="runs" title={t('inbox.runsTitle', { defaultValue: 'Runs awaiting a decision' })} count={inbox.data?.pending_runs ?? 0}>
         <PendingRuns companyId={companyId} />
       </Section>

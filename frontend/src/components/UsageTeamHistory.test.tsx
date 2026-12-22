@@ -13,8 +13,8 @@ describe('UsageTeamHistory', () => {
       />,
     )
     const note = screen.getByTestId('usage-team-history')
-    expect(note.textContent).toContain('2026-11-01')
-    expect(note.textContent).toContain('2026-11-05T00:00:00Z')
+    expect(note.textContent).toContain('Nov 1, 2026')
+    expect(note.textContent).toContain(new Date('2026-11-05T00:00:00Z').toLocaleString('en'))
   })
 
   it('says the teams are those at the time when the history covers the range', () => {
