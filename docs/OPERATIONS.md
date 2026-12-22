@@ -22,6 +22,12 @@ is in [`CONFIGURATION.md`](CONFIGURATION.md).
 4. Check `GET /health` and the model keys (below). Register the first user
    and create a company.
 
+Every service restarts after a crash or a reboot, except one you stopped
+(`docker compose stop`), and keeps at most 30 MB of container logs.
+`docker compose ps` shows each one's health. `up` stops with
+`dependency failed to start` when the backend cannot: read
+`docker compose logs backend`.
+
 Also:
 
 - Serve the frontend and API over https on one site (sessions use
@@ -106,13 +112,39 @@ identities at one provider. Nothing changed.
    the backend now runs as UID 10001 and cannot write the audit log's
    volume a root process created. Hand it over:
    `docker compose run --rm --no-deps --user 0 --entrypoint chown backend -R 10001:10001 /app/.factory`.
-4. `docker compose up -d`. With several replicas, start one first: Alembic
-   takes no lock.
+4. `docker compose up -d`. With several replicas, start them together: one
+   migrates while the others wait, up to 10 minutes, then start on the new
+   schema. One that waited longer logs `another process has been migrating
+   this database`, changes nothing and is restarted.
 5. Check `GET /health/deep`, a running sprint, and the startup log for
    `is set but no longer does anything` (remove those settings).
 
 Roll back: stop everything, `scripts/backup.sh restore <file> --yes`, check
 out the previous release, build and start.
+
+### On Kubernetes
+
+`deployment/k8s/backend.yaml` replaces one replica at a time. The first new
+one migrates while the old ones keep serving (`schema: ahead` in
+`/health/ready`). A release whose migration removes something the old code
+reads needs the old replicas stopped first: `kubectl scale
+deployment/fabrique-backend --replicas=0`, then apply.
+
+The startup probe allows 15 minutes for the migration and the start. Before a
+longer migration, raise its `failureThreshold` and
+`progressDeadlineSeconds`; otherwise the pod is killed, Postgres rolls the
+migration back, and it starts over.
+
+### Stopping a backend
+
+On SIGTERM the backend finishes open requests for up to 10 s (a live stream is
+cut, and the page reconnects), stops its workers, releases their locks and
+closes the bus. A task it was running is not lost: it returns to `todo` and
+another replica, or this one when it starts again, takes it within a review
+cycle. The model call in progress is thrown away and paid for, and while it
+lasts the process stays until the grace period ends (30 s in compose, 45 s in
+Kubernetes) and is then killed; by that time everything else is closed. A
+migration in progress is rolled back.
 
 ## Releasing
 
@@ -370,9 +402,15 @@ side by side with other reads.
 | Endpoint | Meaning |
 |---|---|
 | `GET /health` | Liveness. `nats.state`: `connecting` or `connected`, with `jetstream`, `authenticated`, `tls`. |
+| `GET /health/live` | The process answers. Nothing else is asked. For a liveness probe. |
+| `GET /health/ready` | 200: this backend can serve. 503 with a `reason`: `postgres_unreachable`, `postgres_timeout` or `schema_behind` (the migrations have not run). `nats` is information: without the bus agents pause and the board still works. `schema: ahead` means a newer replica migrated. For a load balancer or a readiness probe; the cause is in the log. |
 | `GET /health/deep` | `down`: Postgres or LLM proxy unreachable. `degraded`: NATS, or Neo4j while enabled. Each component has a `reason`. |
 | `capabilities` in `/health/deep` | Each `on`, `off` or `degraded` with a reason. Off by configuration is not a fault. |
 | `GET /metrics` | Prometheus text, per replica: scrape all and add up. |
+
+**The janitor is `unhealthy`.** Its last cycle failed, or the next is
+overdue: `docker compose logs janitor`. It tries a failed cycle again every
+five minutes.
 
 With DeepSeek alone expect `llm.embeddings: on`, `memory: on` and
 `llm.failover: on, same_provider`. If embeddings are `degraded`, memory still

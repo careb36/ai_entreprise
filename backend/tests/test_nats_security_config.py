@@ -226,6 +226,28 @@ def test_start_sh_turns_tls_on_when_certificates_exist(tmp_path):
     assert "--tls --tlscert" in run.stdout and "--tlsverify" in run.stdout
 
 
+def test_start_sh_serves_monitoring_on_loopback_only_when_asked(tmp_path):
+    users = {"NATS_BACKEND_PASSWORD": SECRET, "NATS_DAEMON_PASSWORD": "x"}
+    asked = {"NATS_MONITORING": "true"}
+    assert "/monitoring.conf" in _start(asked, tmp_path).stdout
+    assert "/monitoring-users.conf" in _start({**asked, **users}, tmp_path).stdout
+    assert "monitoring" not in _start(users, tmp_path).stdout
+    rules = {
+        name: [
+            line
+            for line in (REPO / "nats" / name).read_text().splitlines()
+            if line and not line.startswith("#")
+        ]
+        for name in ("monitoring.conf", "monitoring-users.conf")
+    }
+    # It has no authentication: never on the container's network address.
+    assert rules["monitoring.conf"] == ['http: "127.0.0.1:8222"']
+    assert rules["monitoring-users.conf"] == [
+        'include "monitoring.conf"',
+        'include "nats-server.conf"',
+    ]
+
+
 def _certs(tmp_path: Path, *names: str) -> None:
     (tmp_path / "certs").mkdir(exist_ok=True)
     for name in names:

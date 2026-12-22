@@ -461,7 +461,7 @@ Task events and audit rows are never deleted. Archiving: [`docs/OPERATIONS.md`](
 | `PROJECTS_ROOT` | `$HOME` (or `/tmp`) | Host folder the optional Linux daemon container (`--profile docker-daemon`) mounts at the same path. |
 | `NEO4J_AUTH` | `neo4j/factory` | Neo4j container credentials; must match `NEO4J_PASSWORD`. |
 
-Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED` (Jaeger), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `HOME`.
+Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED`, `SPAN_STORAGE_TYPE` and `MEMORY_MAX_TRACES` (Jaeger keeps the latest 10,000 traces in memory), `NATS_MONITORING` (NATS serves its monitoring endpoint on the container's loopback, for the healthcheck), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `HOME`.
 
 ## The desktop app
 

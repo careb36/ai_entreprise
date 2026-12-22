@@ -22,6 +22,16 @@ Each workload in ``deployment/k8s/`` meets the Pod Security Standards'
 
 and the folder holds a default-deny NetworkPolicy for ingress and egress.
 
+What runs for as long as the stack does also comes back and says how it is
+(issue #962):
+
+- each service of ``docker-compose.yml``, opt-in profiles included, has a
+  restart policy, a healthcheck that is not a version check, and a size and
+  file limit on its logs; one that runs once and ends is named in
+  ``ONE_SHOT`` and needs only the log limits;
+- each container of a Deployment, StatefulSet or DaemonSet has a startup, a
+  liveness and a readiness probe.
+
 Exit status 0 when every rule holds, 1 otherwise, with one line per finding.
 Run from anywhere: paths are resolved from the repository root.
 """
@@ -52,7 +62,15 @@ POD_KINDS = {
     "Job",
     "CronJob",
 }
+COMPOSE = "docker-compose.yml"
+# Compose services that run once and end: no restart policy or healthcheck.
+ONE_SHOT: frozenset[str] = frozenset()
+RESTARTS = {"unless-stopped", "always"}
+LONG_LIVED_KINDS = {"Deployment", "StatefulSet", "DaemonSet"}
+PROBES = ("startupProbe", "livenessProbe", "readinessProbe")
 
+# A healthcheck that prints a version says nothing about the running service.
+_VERSION_CHECK = re.compile(r"(^|\s)(-v|-V|--version|version)$")
 _DIGEST = re.compile(r"@sha256:[0-9a-f]{64}$")
 _VERSION_TAG = re.compile(
     r":v?\d+(\.\d+)*([-+.][0-9A-Za-z.-]+)?(@sha256:[0-9a-f]{64})?$"
@@ -191,6 +209,39 @@ def manifests_findings(docs: list[tuple[str, dict]]) -> list[str]:
     return findings
 
 
+def service_findings(name: str, spec: dict, one_shot: bool = False) -> list[str]:
+    """What the compose service *name* lacks to come back and be observed."""
+    findings = []
+    options = (spec.get("logging") or {}).get("options") or {}
+    if not {"max-size", "max-file"} <= set(options):
+        findings.append(f"{COMPOSE} {name}: logs have no max-size and max-file")
+    if one_shot:
+        return findings
+    if spec.get("restart") not in RESTARTS:
+        findings.append(f"{COMPOSE} {name}: no restart policy")
+    healthcheck = spec.get("healthcheck") or {}
+    test = healthcheck.get("test") or []
+    command = test if isinstance(test, str) else " ".join(map(str, test))
+    if not command or command == "NONE" or healthcheck.get("disable"):
+        findings.append(f"{COMPOSE} {name}: no healthcheck")
+    elif _VERSION_CHECK.search(command):
+        findings.append(f"{COMPOSE} {name}: the healthcheck only prints a version")
+    return findings
+
+
+def probe_findings(where: str, doc: dict) -> list[str]:
+    """The probes the long-lived workload *doc* lacks."""
+    if doc.get("kind") not in LONG_LIVED_KINDS:
+        return []
+    name = f"{where} {doc['kind']}/{(doc.get('metadata') or {}).get('name')}"
+    return [
+        f"{name} container {container.get('name')}: no {probe}"
+        for container in (_pod_spec(doc) or {}).get("containers") or []
+        for probe in PROBES
+        if not container.get(probe)
+    ]
+
+
 def main() -> int:
     findings = []
     for name in DOCKERFILES:
@@ -200,6 +251,11 @@ def main() -> int:
         where = str(path.relative_to(ROOT))
         docs += [(where, d) for d in yaml.safe_load_all(path.read_text()) if d]
     findings += manifests_findings(docs)
+    for where, doc in docs:
+        findings += probe_findings(where, doc)
+    services = yaml.safe_load((ROOT / COMPOSE).read_text())["services"]
+    for name, spec in services.items():
+        findings += service_findings(name, spec, name in ONE_SHOT)
     for line in findings:
         print(line)
     print(
