@@ -35,15 +35,6 @@ const PRIORITY_LABELS = {
   critical: 'Critical',
 }
 
-export const ROLE_DISPLAY: Record<string, { label: string; initials: string; color: string; bg: string }> = {
-  PO:          { label: 'Product Owner', initials: 'PO', color: 'text-accent', bg: 'bg-accent-emphasis'  },
-  ScrumMaster: { label: 'Scrum Master',  initials: 'SM', color: 'text-info',   bg: 'bg-info-emphasis'    },
-  Developer:   { label: 'Developer',     initials: 'DV', color: 'text-success',  bg: 'bg-success-emphasis'   },
-  QA:          { label: 'QA Engineer',   initials: 'QA', color: 'text-accent',   bg: 'bg-accent-emphasis'    },
-  DevOps:      { label: 'DevOps',        initials: 'DO', color: 'text-warning', bg: 'bg-warning-emphasis'  },
-  Architect:   { label: 'Architect',     initials: 'AR', color: 'text-accent', bg: 'bg-accent-emphasis'  },
-}
-
 // ── Quick Launch ──────────────────────────────────────────────────────────────
 
 /**
@@ -429,9 +420,7 @@ export function QuickLaunch({ onSuccess, headingLevel = 3 }: { onSuccess: (id: n
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-xs text-accent">
-                      {ROLE_DISPLAY[task.assignee]
-                        ? t(`dashboard.roles.${task.assignee}.label`, { defaultValue: ROLE_DISPLAY[task.assignee].label })
-                        : roleLabel(task.assignee)}
+                      {roleLabel(task.assignee)}
                     </p>
                     <p className="text-xs text-fg-subtle mt-1">
                       {t(`dashboard.priorities.${task.priority}`, { defaultValue: PRIORITY_LABELS[task.priority] ?? task.priority })}

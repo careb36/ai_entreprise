@@ -122,8 +122,8 @@ backend is not redispatched forever (issue #901). A sprint closes once.
 
 ### A repeated creation (`Idempotency-Key`)
 
-`idempotency.py` (issue #998): `POST /v1/init_company` and
-`POST /v1/start_sprint` accept an `Idempotency-Key` header
+`idempotency.py` (issue #998): `POST /v1/init_company`,
+`POST /v1/companies/import` and `POST /v1/start_sprint` accept an `Idempotency-Key` header
 (`routers/idempotent.py`), and the same request sent again with it gets the
 first result. Without the header nothing changes. It follows the IETF draft
 `draft-ietf-httpapi-idempotency-key-header-09` and Stripe's idempotent requests.
@@ -144,7 +144,7 @@ first result. Without the header nothing changes. It follows the IETF draft
 - **Retention:** at least 24 hours; the janitor deletes older rows once a day,
   and a company's rows go with the company. A key sent after that is new.
 
-`test_replicas.py` races both routes on Postgres (the e2e workflow), with the
+`test_replicas.py` races the three routes on Postgres (the e2e workflow), with the
 lock and without it.
 
 ### Memory architecture
@@ -352,7 +352,8 @@ Each is a column read and changed by one module, audited only on a change.
   Manager agent never changes it (`ALWAYS_ESCALATE`). What it does is
   [evidence](evidence.md)'s.
 - `forge_policy_setting.py`: `none`, `fetch` or `publish`, capped by
-  `FORGE_POLICY_MAX`; a refused publication is a 409 `forge_disabled`.
+  `FORGE_POLICY_MAX`; a refused publication, or a refused
+  import of pull requests, is a 409 `forge_disabled`.
 - `run_window_setting.py`: when work that can wait may start, with holiday
   calendars from `holiday_calendars/<name>/<year>.json` (each cites its
   source). The gate is [loop](loop.md#the-run-window).

@@ -11,6 +11,7 @@ from models.github import GitHubRepoBinding
 from pydantic import Field
 from schemas import RequestModel
 from services.evidence.agent_run_service import ArtifactTooLargeError, ingest_agent_run
+from services.platform import forge_policy_setting
 from services.producers import ci_observation, github_adapter, github_token
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
@@ -78,6 +79,16 @@ def _not_readable(
         status_code=502,
         detail=github_token.not_readable(exc.status, with_token=bool(token)),
     )
+
+
+def _require_readable(session: Session, binding: GitHubRepoBinding) -> None:
+    """409 ``forge_disabled`` unless the company's policy lets GitHub be read."""
+    try:
+        forge_policy_setting.require_fetch(
+            session, binding.company_id, "read pull requests from GitHub"
+        )
+    except forge_policy_setting.ForgePolicyRefused as refused:
+        raise HTTPException(refused.status, refused.detail) from refused
 
 
 def _ingest_pr(
@@ -207,6 +218,7 @@ def github_webhook(
     if not isinstance(pr, dict) or "number" not in pr:
         return Response(status_code=204)
 
+    _require_readable(session, binding)
     token = github_token.token_for(binding.company_id, binding.owner, binding.repo)
     try:
         run, created = _ingest_pr(session, binding, pr, token)
@@ -237,6 +249,7 @@ def backfill_github_repository(
     )
     if binding is None:
         raise HTTPException(status_code=404, detail="Repository binding not found")
+    _require_readable(session, binding)
     token = github_token.token_for(binding.company_id, binding.owner, binding.repo)
 
     try:

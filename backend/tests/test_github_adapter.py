@@ -12,6 +12,7 @@ from pathlib import Path
 
 import crypto
 import pytest
+from config import settings
 from cryptography.fernet import Fernet
 from models.agent_run import AgentRun
 from models.audit import AuditLog
@@ -32,8 +33,8 @@ def _fixture(name):
     return json.loads((FIXTURES / name).read_text())
 
 
-def _make_company(session, name="GitHub adapter test"):
-    company = Company(company_name=name)
+def _make_company(session, name="GitHub adapter test", forge_policy="fetch"):
+    company = Company(company_name=name, forge_policy=forge_policy)
     session.add(company)
     session.commit()
     session.refresh(company)
@@ -520,6 +521,41 @@ def test_company_cannot_backfill_another_companys_repository(
     response = _backfill(test_client, company_b, repo=f"le-fabrique-{company_a}")
 
     assert response.status_code == 404
+
+
+def _refuse_every_read(monkeypatch):
+    def contacted(*args, **kwargs):
+        raise AssertionError("GitHub was contacted")
+
+    for read in ("fetch_pull_requests", "fetch_pr_commits", "fetch_pr_diff"):
+        monkeypatch.setattr(github_adapter, read, contacted)
+
+
+@pytest.mark.parametrize("stored, ceiling", [("none", "publish"), ("publish", "none")])
+@pytest.mark.parametrize("through", ["backfill", "webhook"])
+def test_an_import_keeps_to_the_forge_policy(
+    sqlite_session, test_client, monkeypatch, stored, ceiling, through
+):
+    company_id = _make_company(sqlite_session, forge_policy=stored)
+    monkeypatch.setattr(settings, "FORGE_POLICY_MAX", ceiling)
+    _bind(test_client, company_id)
+    _refuse_every_read(monkeypatch)
+
+    if through == "backfill":
+        response = _backfill(test_client, company_id)
+    else:
+        response = _webhook(
+            test_client,
+            _fixture("pr27.json"),
+            repository=f"careb36/le-fabrique-{company_id}",
+        )
+
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert detail["code"] == "forge_disabled"
+    assert detail["forge_policy"] == "none"
+    assert "'fetch'" in detail["message"]
+    _no_ingestion(sqlite_session, company_id)
 
 
 def test_rate_limit_returns_503_with_reset_time(

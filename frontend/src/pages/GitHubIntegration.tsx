@@ -200,6 +200,7 @@ function BackfillForm({ companyId }: { companyId: number }) {
   const errorMessage = backfill.error instanceof ApiError && backfill.error.status === 404
     ? t('github.notBound', { defaultValue: 'Connect that repository first.' })
     : refusal === 'github_not_readable' ? t('github.notReadable')
+    : refusal === 'forge_disabled' ? t('github.forgeDisabled')
     : refusal === 'github_token_refused' ? t('github.tokenRefused')
     : t('github.backfillError', { message: errorDetail(backfill.error), defaultValue: 'The import failed: {{message}}' })
 

@@ -165,4 +165,13 @@ describe('GitHubIntegration', () => {
     fireEvent.click(within(section).getByRole('button', { name: 'Import' }))
     expect(await within(section).findByRole('alert')).toHaveTextContent('Ask the operator to list it for this company in GITHUB_TOKEN_REPOSITORIES.')
   })
+
+  it('says that the forge policy refuses the import', async () => {
+    stubApi({ '/v1/integrations/github/backfill': [() => response(409, { detail: { code: 'forge_disabled', message: 'x' } })] })
+    renderAs('Manager')
+    const section = screen.getByRole('region', { name: 'Import past pull requests' })
+    fillRepo(section)
+    fireEvent.click(within(section).getByRole('button', { name: 'Import' }))
+    expect(await within(section).findByRole('alert')).toHaveTextContent("The company's forge policy does not allow reading from GitHub.")
+  })
 })

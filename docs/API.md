@@ -214,9 +214,9 @@ Only the chunks of the object store that the range touches are read. A store who
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/v1/integrations/github/webhook` | HMAC-signed; public. `pull_request` records a run; `check_suite` (completed) and `status` have the platform read the commit's checks and verify its runs (202 `verified_runs`, or 204) |
+| `POST` | `/v1/integrations/github/webhook` | HMAC-signed; public. `pull_request` records a run (409 `forge_disabled` when the company's forge policy is `none`); `check_suite` (completed) and `status` have the platform read the commit's checks and verify its runs (202 `verified_runs`, or 204) |
 | `POST` | `/v1/integrations/github/bindings` | Link a repo to a company, with its own webhook secret; another company may link the same one |
-| `POST` | `/v1/integrations/github/backfill` | Pull historical runs. 502 `github_not_readable` or `github_token_refused` when GitHub does not let the repository be read |
+| `POST` | `/v1/integrations/github/backfill` | Pull historical runs. 409 `forge_disabled` when the company's forge policy is `none`; 502 `github_not_readable` or `github_token_refused` when GitHub does not let the repository be read |
 
 ### Support — `routers/support.py`
 
@@ -271,8 +271,8 @@ curl -X POST http://localhost:8000/v1/init_company \
   -d '{"company_name": "Acme", "autonomy_level": 2, "project_path": "/home/you/acme"}'
 ```
 
-Add `-H 'Idempotency-Key: "<a UUID>"'` to this request or the next one to make
-it safe to repeat: for at least 24 hours, the same request with the same key
+Add `-H 'Idempotency-Key: "<a UUID>"'` to this request, to
+`POST /v1/companies/import` or to the next one to make it safe to repeat: for at least 24 hours, the same request with the same key
 returns the first result instead of creating a second one. The same key with
 other content is a 422, and a repeat while the first still runs is a 409
 ([platform](contexts/platform.md#a-repeated-creation-idempotency-key)).
