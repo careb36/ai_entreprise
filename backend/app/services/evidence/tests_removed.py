@@ -28,6 +28,10 @@ A test file the delivery modified or deleted without a diff in the report
 (too large, cut for the reply's size, binary, an older daemon) cannot be
 counted: the check is ``unverifiable`` and names it.
 
+**A test newly marked skipped, todo or expected to fail** counts as lost too
+(``skipped``, ``tests_skipped``, for every supported stack): it keeps its name
+and stops saying anything. It is held for a person like a removed one.
+
 **A test the task wrote itself.** A name the task's own earlier attempts
 added (on balance: added minus removed, over the diffs the daemon observed for
 the earlier versions of the same run, ``born_in_task``) is not lost when a
@@ -66,7 +70,7 @@ from typing import Any
 from models.agent_run import AgentRun, Verification
 from sqlmodel import Session, select
 
-from services.evidence import file_shrink
+from services.evidence import file_shrink, tests_skipped
 
 CHECK_NAME = "tests_removed"
 HOLD_AREA = "tests"
@@ -244,16 +248,20 @@ def check(
     is refuted) unless the task's text (*subject*) asks to remove tests; every
     other lost name is ``held`` for a person.
 
+    A test that existed and the delivery marked not to count (``skipped``,
+    ``tests_skipped``) is held too.
+
     ``None`` when the daemon reported no write or deletion of a test file.
     """
-    files = _test_writes(evidence)
-    if not files:
+    files = _test_writes(evidence) or []
+    marked = tests_skipped.find(evidence, born)
+    if not files and not marked["skipped"] and not marked["uncounted"]:
         return None
     removed: Counter[str] = Counter()
     added: Counter[str] = Counter()
     removed_from: dict[str, str] = {}
     removed_in: dict[str, set[str]] = {}
-    uncounted: list[dict[str, str]] = []
+    uncounted: list[dict[str, str]] = list(marked["uncounted"])
     for write in files:
         path = write["path"]
         reason = _uncounted_reason(write)
@@ -280,6 +288,8 @@ def check(
     rewritten = set() if asked else _rewritten_paths(evidence, files)
     sent_back = [t for t in listed if removed_in[t["name"]] <= rewritten]
     held = [t for t in listed if t not in sent_back]
+    # One already listed as removed (``it`` turned into ``xit``) is told once.
+    skipped = [t for t in marked["skipped"] if t["name"] not in lost]
     parts = []
     if sent_back:
         parts.append(
@@ -292,9 +302,15 @@ def check(
             f"{sum(t['count'] for t in held)} test definition(s) removed and not "
             f"added back anywhere in the delivery, a person decides: {_shown(held)}"
         )
-    if not listed:
+    if skipped:
         parts.append(
-            f"no test lost in {len(files) - len(uncounted)} test file(s): "
+            f"{len(skipped)} existing test(s) newly marked skipped, todo or "
+            f"expected to fail, a person decides: {_shown(skipped)}"
+        )
+    if files and not listed and not skipped:
+        counted = len(files) + len(marked["uncounted"]) - len(uncounted)
+        parts.append(
+            f"no test lost in {counted} test file(s): "
             f"{sum(removed.values())} definition(s) removed, "
             f"{sum(added.values())} added"
         )
@@ -319,10 +335,11 @@ def check(
         "observation": "; ".join(parts),
         "removed": listed,
         "sent_back": sent_back,
+        "skipped": skipped,
         "task_asks_removal": asked,
         "task_born": task_born,
         "uncounted": uncounted,
-        "held": bool(held),
+        "held": bool(held or skipped),
     }
 
 
@@ -340,9 +357,12 @@ def hold_reason(result: dict[str, Any] | None) -> str | None:
     if not result or not result.get("held"):
         return None
     sent = {t["name"] for t in result.get("sent_back") or []}
-    names = [t["name"] for t in result.get("removed") or [] if t["name"] not in sent]
-    return (
-        "tests removed by the delivery: "
+    removed = [t["name"] for t in result.get("removed") or [] if t["name"] not in sent]
+    skipped = [f"{t['name']} ({t['path']})" for t in result.get("skipped") or []]
+    return "; ".join(
+        f"tests {what} by the delivery: "
         + ", ".join(names[:5])
         + (f" (and {len(names) - 5} more)" if len(names) > 5 else "")
+        for what, names in (("removed", removed), ("newly skipped", skipped))
+        if names
     )

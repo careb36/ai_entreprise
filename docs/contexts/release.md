@@ -160,6 +160,13 @@ the daemon observed.
   (`only_base_failures`, the integration reads as tested and names them).
   Anything else is `unverifiable` and the exit status decides, as before.
   The record keeps each report's sha256, size and counts, never its cases.
+  A suite that exits 0 is compared too: a test that passed at the base and is
+  skipped (`skipped_here`) or did not run (`missing_here`, unless it passes
+  under the same name elsewhere) gives `tests_lost`, said on the integration
+  and in the pull request's body; the status stays the suite's, since each
+  such test already held its own delivery for a person. The base's suite so
+  runs in every integration whose command is one pytest run. A suite that
+  exits 0 without one passing test is `untested` (`evidence/test_counts`).
 - `suite_report.py`: decodes the daemon's `test_report` (base64, gzip
   inflated within 16 MiB), hashes the bytes it inflated and reads each
   `<testcase>` with `expat`, every DTD and entity refused before expansion.

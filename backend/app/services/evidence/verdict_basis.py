@@ -52,6 +52,8 @@ from services.evidence import (
     out_of_scope,
     secops_checks,
     security_probe,
+    test_counts,
+    test_harness,
     tests_removed,
     wstg_tests,
 )
@@ -64,6 +66,8 @@ NOTHING_OBSERVED = "nothing_observed"
 SUPPLIED_EVIDENCE = "supplied_evidence"
 
 
+# How the workspace names itself in the ``ci`` it restates a test run as.
+WORKSPACE_DAEMON = "workspace daemon"
 _ON_DISK = ("written", "deleted", "deleted_folder")
 
 
@@ -74,8 +78,27 @@ def _daemon_wrote(evidence: dict[str, Any]) -> bool:
     )
 
 
+def _tests_ran(evidence: dict[str, Any]) -> bool:
+    """Whether the run shows that a test ran: one passed, or it did not exit 0
+    (its failures were read). An exit 0 with no count shows only an exit 0."""
+    return test_counts.shows_tests(evidence.get("test_run"))
+
+
+def _commands_ran(evidence: dict[str, Any]) -> bool:
+    """Whether a required command shows something: a suite as ``_tests_ran``,
+    any other command by its exit status."""
+    return any(
+        r.get("kind") != "suite" or test_counts.shows_tests(r)
+        for r in evidence.get("command_runs") or []
+        if isinstance(r, dict)
+    )
+
+
 def _ci_concluded(evidence: dict[str, Any]) -> bool:
     ci = evidence.get("ci")
+    if isinstance(ci, dict) and ci.get("source") == WORKSPACE_DAEMON:
+        # The delivery's own test run restated: worth what that run shows.
+        return _tests_ran(evidence)
     return isinstance(ci, dict) and ci.get("conclusion") in (
         "success",
         "failure",
@@ -86,9 +109,9 @@ def _ci_concluded(evidence: dict[str, Any]) -> bool:
 OBSERVATIONS: dict[str, Callable[[dict[str, Any]], bool] | None] = {
     "files_written": _daemon_wrote,
     "claimed_tests_evidenced": _ci_concluded,
-    "tests_run": None,
+    "tests_run": _tests_ran,
     "console_run": None,
-    command_runs.CHECK_NAME: None,
+    command_runs.CHECK_NAME: _commands_ran,
     app_check.CHECK_INSTALL: None,
     app_check.CHECK_APP: None,
     app_check.CHECK_E2E: None,
@@ -115,6 +138,7 @@ CONTEXT = frozenset(
         doc_links.CHECK_CODE_PATHS,
         company_standards_check.CHECK_NAME,
         tests_removed.CHECK_NAME,
+        test_harness.CHECK_NAME,
         file_shrink.CHECK_NAME,
         out_of_scope.CHECK_NAME,
     }

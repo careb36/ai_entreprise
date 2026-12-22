@@ -15,6 +15,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from services.evidence import test_counts
+
 ACCEPTANCE_KIND = "acceptance_tests"
 CHECK_CRITERIA = "criteria_tests"
 CHECK_UNTOUCHED = "acceptance_tests_untouched"
@@ -165,6 +167,8 @@ def failing_tests(output: str) -> list[str]:
     )
 
 
+# How many failing tests a record keeps by name.
+FAILURES_KEPT = 50
 # How many failing tests a refuted run's observation quotes. A suite that broke
 # broadly still says how many it left out, but the first names come first.
 FAILING_TESTS_QUOTED = 20
@@ -285,7 +289,8 @@ def record_results(evidence: dict[str, Any], output: str) -> None:
     """Add to ``evidence["test_run"]`` what the runner's output says per
     criterion (``criteria``), which tests failed (``failing_tests``, at most
     50), how many did (``failing_count``, uncapped) and why, per its summary
-    line (``failure_reasons``).
+    line (``failure_reasons``), and how many passed (``counts``,
+    ``test_counts.record``).
 
     The failing tests and their reasons are kept for every run, not only an
     acceptance task's: they are what a send-back leads with
@@ -295,9 +300,8 @@ def record_results(evidence: dict[str, Any], output: str) -> None:
     test_run = evidence.get("test_run")
     if not isinstance(test_run, dict):
         return
-    names = failing_tests(output)
-    test_run["failing_tests"] = names[:50]
-    test_run["failing_count"] = len(names)
+    record_failures(test_run, output)
+    test_counts.record(evidence, output)
     test_run["failure_reasons"] = failure_reasons(output)
     test_run["logged_errors"] = logged_errors(output)
     acceptance = evidence.get("acceptance")
@@ -305,12 +309,41 @@ def record_results(evidence: dict[str, Any], output: str) -> None:
         test_run["criteria"] = results_from_output(output, acceptance.get("all") or [])
 
 
+def record_failures(run: dict[str, Any], output: str) -> None:
+    """The tests that failed on a recorded *run* (a test run or a folder's
+    suite): at most ``FAILURES_KEPT`` names, and how many there were."""
+    names = failing_tests(output)
+    run["failing_tests"] = names[:FAILURES_KEPT]
+    run["failing_count"] = len(names)
+
+
+def complete_failures(run: dict[str, Any] | None) -> list[str]:
+    """The run's failing tests when the list is known to hold every one of
+    them, else ``[]``: a failure nobody can name cannot be excused. The list
+    is not whole when ``failing_count`` says otherwise, when a record without
+    that count is as long as the cut, or when the runner's own summary counts
+    more failures than the output named."""
+    run = run or {}
+    names = [n for n in run.get("failing_tests") or [] if isinstance(n, str) and n]
+    count = run.get("failing_count")
+    if count is None:
+        if len(names) >= FAILURES_KEPT:
+            return []
+    elif isinstance(count, bool) or count != len(names):
+        return []
+    counts = run.get("counts")
+    stated = counts.get("failed") if isinstance(counts, dict) else None
+    if isinstance(stated, int) and stated > len(names):
+        return []
+    return names
+
+
 def excused_failures(evidence: dict[str, Any]) -> tuple[bool, list[str]]:
     """Whether every failing test is an acceptance test of an excused criterion,
-    and those criteria. A run whose failures could not be read excuses none."""
+    and those criteria. A run whose failures could not be read, or whose list
+    of them is not whole (``complete_failures``), excuses none."""
     return excused_among(
-        (evidence.get("test_run") or {}).get("failing_tests") or [],
-        evidence.get("acceptance") or {},
+        complete_failures(evidence.get("test_run")), evidence.get("acceptance") or {}
     )
 
 

@@ -21,10 +21,16 @@ from config import settings
 from models import Company, CompanyMember, User
 from models.agent_run import IN_HOUSE_PRODUCERS, AgentRun, Verification
 from models.audit import AuditLog
-from services.evidence import diff_paths, required_checks, verdict_basis
+from services.evidence import (
+    diff_paths,
+    required_checks,
+    test_harness,
+    tests_removed,
+    verdict_basis,
+)
 from services.evidence.evidence_origin import PLATFORM
 from services.evidence.review_changes import run_changes
-from services.evidence.verification import verify_agent_run
+from services.evidence.verification import check_tests_run, verify_agent_run
 from services.platform import api_tokens
 from sqlmodel import select
 from verification_helpers import _ingest, _make_company, _payload, _verify
@@ -144,8 +150,8 @@ def _settled(name, evidence=None, outcome="pass", origin=PLATFORM):
 @pytest.mark.parametrize(
     ("name", "evidence"),
     [
-        ("tests_run", {}),
-        ("required_commands", {}),
+        ("tests_run", {"test_run": {"exit_code": 0, "output_tail": "3 passed"}}),
+        ("required_commands", {"command_runs": [{"kind": "static", "exit_code": 0}]}),
         ("application_started", {}),
         ("docs_build", {}),
         ("files_written", {"workspace_writes": [{"path": "a", "status": "written"}]}),
@@ -167,6 +173,9 @@ def test_an_observation_the_platform_made_verifies(name, evidence):
         ("files_written", {"workspace_writes": [{"path": "a", "status": "refused"}]}),
         ("claimed_tests_evidenced", {}),
         ("claimed_tests_evidenced", {"ci": {"conclusion": None}}),
+        ("tests_run", {}),
+        ("tests_run", {"test_run": {"exit_code": 0, "output_tail": "all good"}}),
+        ("required_commands", {}),
         # What the producer sent, a record or a classification.
         ("claimed_files_present", {}),
         ("standards", {}),
@@ -502,3 +511,38 @@ def test_a_row_from_before_the_origin_stays_unknown(sqlite_session, test_client)
     # Only the loop ever verified the factory's runs, so those still read as
     # the daemon's report; another producer's do not.
     assert sources == {"copilot": "artifact", "le-fabrique-task-worker": "workspace"}
+
+
+# A test run counts towards ``verified`` only when it shows that a test ran (#975).
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "output", "verdict"),
+    [
+        (0, "3 passed in 0.1s", "verified"),
+        (0, "all good", "unverifiable"),  # How many passed is unknown.
+        (0, "> Task :test", "unverifiable"),  # Ran, without saying how many passed.
+        (0, "3 skipped in 0.1s", "unverifiable"),
+        (1, "1 failed in 0.1s", "refuted"),
+    ],
+)
+def test_a_test_run_counts_only_when_it_shows_a_test_ran(exit_code, output, verdict):
+    run = {"command": "x", "exit_code": exit_code, "output_tail": output}
+    evidence = {"test_run": run}
+    checks = [check_tests_run(evidence)]
+    assert verdict_basis.settle(checks, evidence, PLATFORM) == verdict
+    # The run restated as the workspace's own CI conclusion adds nothing to it.
+    evidence["ci"] = {"source": "workspace daemon", "conclusion": "success"}
+    claimed = {"name": "claimed_tests_evidenced", "outcome": "pass"}
+    assert verdict_basis.observes(claimed, evidence) is (verdict != "unverifiable")
+    # Nor does the same suite run in its folder.
+    suite = {"command_runs": [{"kind": "suite", "folder": "a", **run}]}
+    required = {"name": "required_commands", "outcome": "pass"}
+    assert verdict_basis.observes(required, suite) is (verdict != "unverifiable")
+    lint = {"command_runs": [{"kind": "static", "exit_code": 0}]}
+    assert verdict_basis.observes(required, lint)
+
+
+def test_the_guards_that_hold_a_delivery_are_classified_as_context():
+    names = {test_harness.CHECK_NAME, tests_removed.CHECK_NAME}
+    assert names <= verdict_basis.CONTEXT

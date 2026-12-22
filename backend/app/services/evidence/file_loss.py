@@ -1,4 +1,4 @@
-"""The Verifier's two loss guards wired into one helper (issue #782).
+"""The Verifier's guards that hold a delivery for a person, in one helper (issue #782).
 
 ``tests_removed`` counts test definitions a delivery lost; ``file_shrink``
 counts whole-file rewrites that removed most of a file. Both records are
@@ -11,7 +11,10 @@ sends the delivery back with their names (``tests_removed``, ``sent_back``). Thi
 Verifier's body stays under its line limit and neither guard is forgotten
 when the other changes.
 
-It imports only ``tests_removed``, ``file_shrink`` and ``out_of_scope`` and nothing that calls
+``test_harness`` (what the delivery changed of how its own tests run) joins
+them for the same reason: it holds, and never refutes.
+
+It imports only those guards and ``out_of_scope``, and nothing that calls
 the daemon, the loop, the tools or a producer. ``out_of_scope`` reads the task's
 title and description and the acceptance criteria the task covers
 (``scope_text``), read from the specification row: what the task asks for is
@@ -27,7 +30,7 @@ from models.agent_run import AgentRun
 from models.specification import Specification
 from sqlmodel import Session
 
-from services.evidence import file_shrink, out_of_scope, tests_removed
+from services.evidence import file_shrink, out_of_scope, test_harness, tests_removed
 
 
 def checks_and_holds(
@@ -67,10 +70,14 @@ def checks_and_holds(
     }
     unasked = out_of_scope.check(rest, scope_text(session, run, subject))
 
-    checks = [c for c in (lost_tests, shrunk_files, unasked) if c]
+    # What the delivery changed of how its own tests run (``test_harness``).
+    harness = test_harness.check(evidence, test_harness.attempts_in_place(session, run))
+    checks = [c for c in (lost_tests, harness, shrunk_files, unasked) if c]
     holds: list[tuple[str, str]] = []
     if reason := tests_removed.hold_reason(lost_tests):
         holds.append((reason, tests_removed.HOLD_AREA))
+    if reason := test_harness.hold_reason(harness):
+        holds.append((reason, test_harness.HOLD_AREA))
     if reason := file_shrink.hold_reason(shrunk_files):
         holds.append((reason, file_shrink.HOLD_AREA))
     if reason := out_of_scope.hold_reason(unasked):

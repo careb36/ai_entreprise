@@ -7,8 +7,8 @@ module's docstring has the detail.
 
 - **Folder:** `backend/app/services/evidence/`
 - **May import:** [contracts](contracts.md), [platform](platform.md). Nothing else: it reads the daemon's reply as data and never calls the daemon, the loop, the tools or a producer.
-- **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `evidence_origin`, `fitness`, `manifests`, `out_of_scope`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `touched`, `verification`, `wstg_tests`.
-- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `tests_removed`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
+- **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `evidence_origin`, `fitness`, `manifests`, `out_of_scope`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `test_counts`, `touched`, `verification`, `wstg_tests`.
+- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `harness_configs`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `test_counts`, `test_harness`, `tests_removed`, `tests_skipped`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
 
 ## How it works
 
@@ -48,11 +48,14 @@ observations recorded at delivery.
 - `verification.py`: the Verifier's checks and verdict.
 - `verdict_basis.py` (issue #957): what each check rests on, and the verdict.
   Checks are classified by name. `OBSERVATIONS` (`files_written` with a write
-  or deletion the daemon reported, `tests_run`, `required_commands`,
-  `claimed_tests_evidenced` with a CI conclusion, `console_run`, the install,
+  or deletion the daemon reported, `tests_run` and a folder's suite in
+  `required_commands` when the run shows that a test ran
+  (`test_counts.shows_tests`: an exit 0 with an unknown count does not),
+  `claimed_tests_evidenced` with a CI conclusion (the workspace's own only
+  under that same rule), `console_run`, the install,
   application, e2e, probe, criteria, documentation build, changelog, metric
   and SecOps checks) count towards `verified`. `CONTEXT` (tool calls, reads,
-  registry names, documentation links, tests removed, scope, the sandbox) are
+  registry names, documentation links, tests removed, the test harness, scope, the sandbox) are
   records or comparisons and do not. Any other name, a new check included,
   reads what the producer sent and does not count until it is classified. A
   check that counts carries `basis: "observation"`. When an observation is all
@@ -96,6 +99,33 @@ observations recorded at delivery.
 - `claimed_paths.py`: the producer's declared paths, read the same way at
   delivery and at a later re-match.
 
+### What a test run that exited 0 says
+
+An exit 0 says that nothing failed, not that a test passed.
+`test_counts.py` reads how many passed, failed and were skipped from the
+runner's own summary in the output the daemon sent (every runner of
+`workspace/stack_profiles.py` and the usual JavaScript ones; the list is in
+its docstring), or, at a sprint's integration, from the JUnit report the
+daemon read back. The counts are kept on the record (`counts`) and
+`tests_run`, like `required_commands` for a folder's suite, says:
+
+| What was read | Outcome |
+|---|---|
+| at least one test passed | `pass`, with the counts |
+| none passed, the delivery changes code | `unverifiable`, `cause` `no_test_passed` (all skipped) or `no_tests_ran` (none) |
+| none passed, only documentation changed | `pass`, saying that no test passed |
+| no count (a custom command, a quiet runner) | `pass`, and the observation says the count is unknown; it does not count towards `verified` (`verdict_basis.py`), which then rests on another observation |
+
+`no_tests_ran` is not held for a person as `no_tests` is (a command that
+looked in the wrong place, below): Go, Cargo and Gradle exit 0 in a project
+with no suite yet, which is treated like a Python or Node project where no
+test command is detected: unverifiable, and QA sees it. When no test passed
+the platform's own `ci` conclusion is `neutral`, so it evidences no claim.
+`go test` runs with `-v` and Maven without `-q`, since neither prints counts
+otherwise. The delivery's run is not asked for a JUnit report: the same
+process writes both, and asking changes the environment the project's tests
+run in.
+
 ### What a failed test run says
 
 `verification.check_tests_run` with `criteria_tests.failure_summary`: when
@@ -124,7 +154,11 @@ failing test that already failed in the folder's latest run for another task
 (`evidence["test_baseline"]`, recorded by `loop/folder_baseline.py`) when it is
 in a file this delivery did not write. `tests_run` then passes and names that
 run. A test file the delivery wrote, a cut list of failures or a baseline
-without test names excuses nothing.
+without test names excuses nothing. No excuse, here or for the acceptance
+tests of criteria not implemented yet, in the root's run or a folder's suite,
+applies to a list of failures that is not whole
+(`criteria_tests.complete_failures`: `failing_count` or the runner's own
+count of failures is larger than the names kept).
 
 In QA's acceptance-test task, `unwritten_code.explain` also excuses a test
 that names no criterion when it is in a file the delivery wrote, every
@@ -340,6 +374,11 @@ the names in `removed` and raises the `risk_tier` check to `high` (area
 `tests`), so a person decides, as for a protected path: a test may be removed
 on purpose. A test moved to another file of the same delivery is not lost. A
 test file modified or deleted with no diff in the report is `unverifiable`.
+A test that existed and the delivery marks skipped, todo or expected to fail
+(`skipped`, `tests_skipped.py`, for every supported stack; `.only` and a
+module-level mark count for the whole file) is held the same way. A new test
+that arrives skipped, a mark whose reason was reworded and a test moved with
+its mark are not counted.
 A name the task's own earlier attempts added (on balance, over the daemon's
 diffs recorded for the earlier versions of the same run, `born_in_task`) is
 not lost when a later attempt renames or drops it; it is listed in
@@ -360,6 +399,34 @@ blocks. When the task's title or description asks to remove tests
 from the backlog item; a claim of intent that only ever keeps the hold), or
 a name was lost through an edit block, the edit tool or a deleted file, it
 stays held for a person (`held`, `hold_reason`).
+
+### A delivery that changes how its own tests run
+
+`test_harness.py`: the `test_harness_changed` check, for every company, wired
+in `file_loss.py`. The party being recorded does not supply the measure: a
+delivery that changes what its own test run does is held for a person (tier
+`high`, area `test harness`, the files named in the reason) and never refuted.
+Counted, from the paths and diffs the daemon reported: runner configuration
+and setup files whatever changed in them (`conftest.py`, `pytest.ini`, Jest,
+Vitest, Playwright, Karma, `.cargo/config.toml`, `phpunit.xml`…), a file the
+test command names or runs, a Go `TestMain`, and in a file that holds other
+things too only the part the test command reads (`harness_configs.py`): the
+scripts of `package.json` it runs with what they call and their `pre` and
+`post`, the pytest sections of `pyproject.toml`, `setup.cfg` and `tox.ini`,
+the targets of a Makefile or justfile with their prerequisites and variables,
+Surefire, Gradle's test task, Vite's `test`. That part is compared before and
+after: the daemon sends such a file's earlier text (`previous_text`,
+PROTOCOL.md §5.1.4), so a new dependency or a lint section does not hold.
+From an older daemon the changed lines decide; with no diff at all it is held
+and `unverifiable`.
+
+Not held, and said so in the check: the first test setup of a project (or of
+a new folder of it, or its first browser tests) with no test or test
+configuration before the task, by the daemon's listing, when the run that
+exited 0 came from a runner whose summary was recognised. A foundation sprint
+meets that once: a later delivery that adds a `conftest.py` waits for a
+person. The attempts of one task are judged on their sum, so a change made in
+an attempt that was sent back still counts in the next.
 
 `file_shrink.py`: the `file_shrink` check (issue #782). A whole-file write
 that removes more than both `SHRINK_RATIO` of an existing file's lines and

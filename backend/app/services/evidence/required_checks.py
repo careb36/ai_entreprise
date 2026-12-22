@@ -34,6 +34,11 @@ Policy ``v3`` (issue #957) requires no other check, and the verdict asks for
 one more thing: ``verified`` needs at least one check that rests on an
 observation the platform made (``verdict_basis.settle``).
 
+Policy ``v4`` (issue #975) requires no other check either: a test run that
+exited 0 is ``unverifiable`` when no test passed and the delivery changes
+code, and is no observation of the tests when its count is not known
+(``test_counts``).
+
 Pure: no database, no I/O. ``policy`` returns what was required, so the
 verification row says which rule produced its verdict.
 """
@@ -45,7 +50,7 @@ from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
 
-POLICY_VERSION = "v3"
+POLICY_VERSION = "v4"
 TESTS_RUN = "tests_run"
 STATIC_CHECKS = "static_checks"
 AUTOFIX_COMMITTED = "autofix_committed"
