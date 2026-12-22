@@ -320,6 +320,8 @@ class Settings(BaseSettings):
     # Shared with the LLM proxy: it accepts a company's own provider
     # connection (issue #356) only with this token. Empty disables them.
     LLM_PROXY_INTERNAL_TOKEN: str = ""
+    # Private hosts (host or host:port) a connection may name: Ollama... (#955)
+    PROVIDER_PRIVATE_HOSTS: str = ""
     MODELS_CATALOG_URL: str = "https://models.dev/api.json"
     MODELS_CATALOG_REFRESH_HOURS: float = 24.0
     RESEARCH_TOOLS_ENABLED: bool = True
@@ -464,10 +466,10 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------------------------
     AUDIT_SIGNING_KEY: str | None = None
 
-    # ---------------------------------------------------------------------------
-    # GitHub integration — optional token for API rate-limit headroom
-    # ---------------------------------------------------------------------------
+    # GitHub integration — an optional token, sent only for the repositories
+    # listed as "<company id>:<owner>/<repo>" (or <owner>/*), by commas (#955).
     GITHUB_TOKEN: str | None = None
+    GITHUB_TOKEN_REPOSITORIES: str = ""
     # Address GitHub uses to reach this backend (webhook Payload URL), e.g. a
     # tunnel or the public host. Reported by /v1/capabilities for the frontend.
     PUBLIC_API_URL: str | None = None
@@ -479,9 +481,7 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------------------------
     SUPPORT_ADMIN_EMAILS: str = ""
 
-    # ---------------------------------------------------------------------------
     # LLM API Keys
-    # ---------------------------------------------------------------------------
     GEMINI_API_KEY: str | None = None
     DEEPSEEK_API_KEY: str | None = None
     QWEN_API_KEY: str | None = None

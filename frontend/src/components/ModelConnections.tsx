@@ -59,6 +59,7 @@ export default function ModelConnections({ companyId, canManage }: { companyId: 
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-fg">{row.name}</span>
                   <span className="chip">{row.provider}</span>
+                  {!row.api_key_set && <span className="chip">{t('models.connections.noKey')}</span>}
                   {!row.enabled && <StatusBadge icon={CirclePower} label={t('models.connections.off')} />}
                 </div>
                 <div className="text-meta mt-0.5 truncate font-mono">{row.base_url}</div>

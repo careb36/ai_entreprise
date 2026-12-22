@@ -196,13 +196,17 @@ function BackfillForm({ companyId }: { companyId: number }) {
   }
 
   const result = backfill.data
+  const refusal = backfill.error instanceof ApiError ? (backfill.error.data as { code?: string } | undefined)?.code : undefined
   const errorMessage = backfill.error instanceof ApiError && backfill.error.status === 404
     ? t('github.notBound', { defaultValue: 'Connect that repository first.' })
+    : refusal === 'github_not_readable' ? t('github.notReadable')
+    : refusal === 'github_token_refused' ? t('github.tokenRefused')
     : t('github.backfillError', { message: errorDetail(backfill.error), defaultValue: 'The import failed: {{message}}' })
 
   return (
     <Panel title={t('github.backfillTitle', { defaultValue: 'Import past pull requests' })}>
       <div className="space-y-3 p-3">
+        {capabilities?.github && <p className="text-xs text-fg-muted">{t('github.tokenScope')}</p>}
         {capabilities && !capabilities.github && (
           <p className="flex items-start gap-1.5 text-xs text-warning">
             <TriangleAlert size={13} aria-hidden="true" className="mt-px flex-shrink-0" />

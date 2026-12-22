@@ -106,6 +106,15 @@ identities at one provider. Nothing changed.
    the backend now runs as UID 10001 and cannot write the audit log's
    volume a root process created. Hand it over:
    `docker compose run --rm --no-deps --user 0 --entrypoint chown backend -R 10001:10001 /app/.factory`.
+   Once, when upgrading past issue #955, set in `.env` before starting:
+   - `GITHUB_TOKEN_REPOSITORIES`, if companies import pull requests of private
+     repositories: `<company id>:<owner>/<repo>` for each one
+     (`SELECT company_id, owner, repo FROM github_repo_bindings`).
+   - `PROVIDER_PRIVATE_HOSTS`, if a company uses a model server on this
+     computer or network: its `host:port`
+     (`SELECT company_id, name, base_url FROM provider_connections`).
+   Build backend and llm-proxy together: the proxy refuses a connection from
+   an older backend.
 4. `docker compose up -d`. With several replicas, start one first: Alembic
    takes no lock.
 5. Check `GET /health/deep`, a running sprint, and the startup log for

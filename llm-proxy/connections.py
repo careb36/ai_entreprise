@@ -3,7 +3,7 @@
 The backend (``services/provider_connections.py``) stores each company's
 provider keys encrypted and, when an agent uses a model of one of them, sends
 the connection with the request in ``X-Provider-Connection`` (base64 JSON:
-``base_url``, ``api_key``, ``headers``, ``name``). The proxy then calls that
+``base_url``, ``api_key``, ``headers``, ``name``, ``destination``). The proxy then calls that
 OpenAI-compatible endpoint with that key instead of its own, and the company's
 token budget still applies (``X-Business-Unit-ID``).
 
@@ -13,16 +13,24 @@ proxy's port can be reached from outside the backend, and without that check
 anyone reaching it could make it call any URL with any key. With no token
 configured, connections are refused. The key never reaches a log line or a
 response.
+
+``destination`` is the backend's decision on where that endpoint may be
+(``services/models/provider_destination.py``, issue #955): the one public
+address it resolved to, which the proxy connects to (``pinned.py``), or that
+the operator allowed the host. A connection without one is refused, and a
+redirect is never followed.
 """
 
 from __future__ import annotations
 
 import base64
 import hmac
+import ipaddress
 import json
 import os
 from urllib.parse import urlparse
 
+import pinned
 import thinking
 from upstream import UpstreamError, check_openai_answer
 from usage import openai_reported_count, openai_text, with_usage
@@ -37,6 +45,19 @@ class ConnectionRefused(Exception):
 
 def configured_token() -> str:
     return os.getenv("LLM_PROXY_INTERNAL_TOKEN", "").strip()
+
+
+def _address(conn: dict) -> str | None:
+    """The address to connect to, or ``None`` for a host the operator allowed."""
+    destination = conn.get("destination")
+    if not isinstance(destination, dict):
+        raise ConnectionRefused("the connection's destination was not checked: run the same release of the backend and the proxy")
+    if destination.get("operator_allowed") is True:
+        return None
+    try:
+        return str(ipaddress.ip_address(str(destination.get("address") or "")))
+    except ValueError as exc:
+        raise ConnectionRefused("the connection's destination is not an address") from exc
 
 
 def from_headers(headers) -> dict | None:
@@ -67,6 +88,7 @@ def from_headers(headers) -> dict | None:
         "base_url": base_url,
         "api_key": str(conn.get("api_key") or ""),
         "headers": {str(k): str(v) for k, v in extra.items()},
+        "address": _address(conn),
     }
 
 
@@ -95,11 +117,13 @@ def call(conn: dict, model: str, data: dict, post, timeout: float) -> tuple[dict
     host = (urlparse(conn["base_url"]).hostname or "").lower()
     flavour = "deepseek" if host == "deepseek.com" or host.endswith(".deepseek.com") else "connection"
     payload = {**thinking.prepare(flavour, data), "model": model}
+    url = f"{conn['base_url']}/chat/completions"
+    headers = request_headers(conn)
+    send = pinned.sender(url, conn["address"])
+    if conn["address"] is not None:
+        url, headers["Host"] = pinned.pin(url, conn["address"])
     try:
-        status, result = post(
-            conn["name"], model, f"{conn['base_url']}/chat/completions",
-            request_headers(conn), payload, timeout,
-        )
+        status, result = post(conn["name"], model, url, headers, payload, timeout, send=send)
     except UpstreamError as exc:
         # The reason and the billed tokens travel on: dropping them turned a
         # named ``upstream_timeout`` into an anonymous failure (issue #916).

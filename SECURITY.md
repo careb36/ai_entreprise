@@ -166,6 +166,15 @@ secrets. CORS never uses `*` with credentials.
   stored with a `plaintext:` prefix and the backend warns; an SSO directory
   credential is refused instead (`services/platform/sso_directory.py`).
   Tokens the platform issues (API, SCIM) are kept as sha256 only.
+- Where a stored credential is sent (issue #955). The deployment's
+  `GITHUB_TOKEN` goes only for the company and repository pairs in
+  `GITHUB_TOKEN_REPOSITORIES` (`services/producers/github_token.py`) and for
+  the owner action `close_issue`, on the repository the daemon's own checkout
+  names. A provider key goes only to the scheme, host and port it was entered
+  for: changing them clears it (`services/models/provider_connections.py`).
+  The host is a public address, or one the operator lists in
+  `PROVIDER_PRIVATE_HOSTS` (`services/models/provider_destination.py`), and
+  the LLM proxy connects to the address the backend checked.
 - Detection: gitleaks with `.gitleaks.toml` runs in the pre-commit hook, on
   every pull request's commits and weekly over the full history. A
   confirmed exposure starts the incident process (§9).
@@ -586,6 +595,7 @@ Before the stack serves anyone but the person running it (variables in
 - [ ] **Exposure.** `API_DOCS_ENABLED` false where the API faces the internet; `TRUSTED_PROXY_IPS` lists exactly your reverse proxies; `/metrics` and `/health/deep` internal only; `ERROR_REPORT_URL` unset or an https endpoint you control; the ingress sends the §3.3 headers; `JWT_ISSUER`/`JWT_AUDIENCE` distinct from any deployment sharing the key.
 - [ ] **Single sign-on.** `SSO_CALLBACK_URL` and `SSO_FRONTEND_URL` are public https addresses; `SSO_BREAK_GLASS_EMAILS` names an Owner before any company requires SSO; `SSO_ALLOW_PRIVATE_ISSUERS` off.
 - [ ] **Secrets at rest.** `FERNET_SECRET_KEY` set; `AUDIT_SIGNING_KEY` set.
+- [ ] **Outbound credentials.** `GITHUB_TOKEN_REPOSITORIES` lists only repositories the named company may read; `PROVIDER_PRIVATE_HOSTS` lists model servers by `host:port`, nothing else on the network.
 - [ ] **MCP servers.** `MCP_STDIO_ALLOWED_COMMANDS` empty, or only fixed server binaries in a directory the backend cannot write, never an interpreter, package runner or shell; `MCP_HTTP_ALLOWED_HOSTS` empty unless a server cannot speak https (§8.7).
 - [ ] **Sandbox.** With `DELIVERY_TESTS_ENABLED`, `DELIVERY_SANDBOX=container` (or each company's mode) and `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine.
 

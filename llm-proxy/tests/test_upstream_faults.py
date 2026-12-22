@@ -231,7 +231,8 @@ def test_a_connection_failure_keeps_its_reason(faults, monkeypatch):
     monkeypatch.setenv("LLM_PROXY_INTERNAL_TOKEN", TOKEN)
     with faults([Step("stall", seconds=30)], budget=1.5) as (server, call):
         conn = base64.b64encode(json.dumps({"name": "acme", "base_url": server.base_url,
-                                            "api_key": "company-value"}).encode()).decode()
+                                            "api_key": "company-value",
+                                                "destination": {"operator_allowed": True}}).encode()).decode()
         status, body, seconds = call("company-model", {"X-Provider-Connection": conn,
                                                        "X-Internal-Token": TOKEN})
 
