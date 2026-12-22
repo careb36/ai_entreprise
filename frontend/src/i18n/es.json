@@ -207,32 +207,6 @@
       "integrating": "Integrando",
       "integration_failed": "Integración fallida"
     },
-    "roles": {
-      "PO": {
-        "label": "Responsable de producto",
-        "initials": "RP"
-      },
-      "ScrumMaster": {
-        "label": "Facilitador Scrum",
-        "initials": "FS"
-      },
-      "Developer": {
-        "label": "Desarrollador",
-        "initials": "DE"
-      },
-      "QA": {
-        "label": "Ingeniero de calidad",
-        "initials": "CC"
-      },
-      "DevOps": {
-        "label": "Desarrollo y operaciones",
-        "initials": "DO"
-      },
-      "Architect": {
-        "label": "Arquitecto",
-        "initials": "AR"
-      }
-    },
     "priorities": {
       "low": "Baja",
       "medium": "Media",
@@ -4638,7 +4612,7 @@
       "who": "Quién",
       "role": "Rol",
       "formerMember": "Antiguo miembro",
-      "allWithRole": "Todos los {{role}}",
+      "allWithRole": "Todos los que tienen el rol {{role}}",
       "agent": "Agente",
       "both": "pide y aprueba",
       "refusals_one": "La regla rechazó {{count}} aprobación.",
