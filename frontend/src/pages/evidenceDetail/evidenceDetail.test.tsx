@@ -145,4 +145,36 @@ describe('the evidence page, made readable (issue #793, phase 6)', () => {
     expect(within(unknown).getAllByRole('listitem').map(item => item.textContent)).toEqual(['tracker.create: outcome unknown — not retried'])
     expect(es.evidence.outcomeUnknown).toBe('{{tool}}: resultado desconocido — no se reintentó')
   })
+
+  it('says who supplied the evidence of each verification, and that an earlier one is unknown', () => {
+    const history = [
+      verification(1, []),
+      { ...verification(2, []), evidence_origin: { kind: 'platform' as const } },
+      { ...verification(3, []), evidence_origin: { kind: 'user' as const, id: 3, supplied: true } },
+      { ...verification(4, []), evidence_origin: { kind: 'api_token' as const, id: 9, supplied: false } },
+    ]
+    render(<VerificationHistory verifications={history} isError={false} verifying={false} verifyFailed={false} />)
+    const rows = within(screen.getByRole('list', { name: 'Verification history' })).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('Origin of the evidence not recorded')
+    expect(rows[1]).toHaveTextContent('Observed by the platform')
+    expect(rows[2]).toHaveTextContent('Evidence supplied by user #3')
+    expect(rows[3]).toHaveTextContent('Requested by API token #9, with no evidence')
+    // Without onVerify (the factory's own run) nobody is offered to verify it.
+    expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument()
+  })
+
+  it('marks a check on supplied evidence and words why nothing was observed, in both languages', async () => {
+    const checks = [
+      { name: 'tests_run', outcome: 'pass' as const, observation: '`pytest` passed', basis: 'supplied' as const },
+      { name: 'observed_by_platform', outcome: 'unverifiable' as const, observation: 'raw text', cause: 'supplied_evidence' },
+    ]
+    const { rerender } = render(<CheckList checks={checks} />)
+    expect(screen.getByText('On supplied evidence')).toBeInTheDocument()
+    expect(screen.getByText(/it can refute this run, not verify it/)).toBeInTheDocument()
+    await i18n.changeLanguage('es')
+    rerender(<CheckList checks={[...checks]} />)
+    expect(screen.getByText(es.evidence.suppliedCheck)).toBeInTheDocument()
+    expect(screen.getByText(es.evidence.notObserved.supplied_evidence)).toBeInTheDocument()
+    expect(screen.queryByText('raw text')).not.toBeInTheDocument()
+  })
 })

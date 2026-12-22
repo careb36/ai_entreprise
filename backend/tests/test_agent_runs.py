@@ -343,9 +343,7 @@ def test_list_filters_and_requires_company_id(
     assert missing_company.status_code == 422
 
 
-def test_list_can_leave_out_the_companys_own_runs(
-    sqlite_session, test_client, monkeypatch, tmp_path
-):
+def test_list_can_leave_out_the_companys_own_runs(sqlite_session, test_client):
     """The Review page asks only for the runs a person decides: the task
     worker's deliveries and the kickoff transcripts are decided by the loop."""
     company_id = _make_company(sqlite_session, "In-house runs")
@@ -354,12 +352,17 @@ def test_list_can_leave_out_the_companys_own_runs(
         ("task-1", "le-fabrique-task-worker"),
         ("graph:abc", "le-fabrique-graph"),
     ):
-        _ingest(
-            test_client,
-            monkeypatch,
-            tmp_path,
-            _payload(company_id, external_ref=ref, producer=producer),
+        # Stored directly: the route takes no in-house producer name (#957).
+        sqlite_session.add(
+            AgentRun(
+                company_id=company_id,
+                external_ref=ref,
+                producer=producer,
+                artifact_digest="d",
+                artifact_size=0,
+            )
         )
+    sqlite_session.commit()
 
     every = test_client.get("/v1/agent_runs", params={"company_id": company_id})
     external = test_client.get(

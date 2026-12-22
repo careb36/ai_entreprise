@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-Seed the evidence layer with one run per verdict, for the demo.
+Seed the evidence layer with runs a caller can record, for the demo.
 
-Three runs land in `/evidence`: `verified`, `refuted` and `unverifiable`. The
-point of the screen is that the three exist and are distinguishable, so the
-seed produces all three rather than a happy path.
+Three runs land in `/evidence`: one `refuted` and two `unverifiable`. None is
+`verified`, because this script is a caller: the evidence it sends is its own
+claim, which can refute a run and never verify it (issue #957). A `verified`
+run comes from the factory's own delivery, when the workspace daemon wrote the
+files and ran the tests: start a sprint to see one beside these.
 
 Idempotent by construction: each run carries a fixed ``external_ref`` and
 ingestion de-duplicates on it, and a run that already has a verification is
@@ -39,12 +41,13 @@ METRICS_SOURCE = "def metrics():\n    return {'tasks_done': 0}\n"
 REPORT_SOURCE = "def report(sprint_id):\n    return {'sprint_id': sprint_id}\n"
 
 
-# Each entry is one scenario: a claim, an artifact, and the observations the
-# platform gathers on its own. The verdict is a consequence of those, never an
-# input — that is the property the demo screen is there to show.
+# Each entry is one scenario: a claim, an artifact, and the evidence this script
+# supplies. The verdict is a consequence of those, never an input — that is the
+# property the demo screen is there to show.
 SCENARIOS = [
     {
-        "external_ref": "demo/verified-health-endpoint",
+        # Everything agrees, and all of it is this script's word: not verified.
+        "external_ref": "demo/supplied-health-endpoint",
         "agent_role": "Developer",
         "subject": {"title": "Add a /health endpoint", "sprint": "demo"},
         "claims": {
@@ -67,14 +70,14 @@ SCENARIOS = [
             "ci": {
                 "source": "github-actions",
                 "conclusion": "success",
-                "ref": "demo-run-verified",
+                "ref": "demo-run-supplied",
             },
             "test_run": {"command": "pytest -q", "exit_code": 0},
         },
-        "expect": "verified",
+        "expect": "unverifiable",
     },
     {
-        # The agent says it wrote a file; the daemon looked and it was not there.
+        # The agent says it wrote a file; the evidence says it is not there.
         "external_ref": "demo/refuted-missing-file",
         "agent_role": "Developer",
         "subject": {"title": "Emit SprintMetrics", "sprint": "demo"},
@@ -93,7 +96,7 @@ SCENARIOS = [
         "expect": "refuted",
     },
     {
-        # The daemon confirms the file, but nothing independent reports on the
+        # The evidence confirms the file, but nothing in it reports on the
         # tests the agent claims. Not knowing is its own verdict.
         "external_ref": "demo/unverifiable-no-ci",
         "agent_role": "Developer",
@@ -243,7 +246,7 @@ def main() -> int:
         for failure in failures:
             print(f"  - {failure}", file=sys.stderr)
         return 1
-    print("\nAll three verdicts are in place. Open /evidence in the frontend.")
+    print("\nThe demo runs are in place. Open /evidence in the frontend.")
     return 0
 
 

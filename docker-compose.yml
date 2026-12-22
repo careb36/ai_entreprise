@@ -2,12 +2,31 @@
 # APP_BIND_ADDRESS only the frontend and the backend, NATS_BIND only the broker
 # (docs/OPERATIONS.md, "Use the app from another device").
 # scripts/check_containers.py refuses a port with no address.
+#
+# Every service here runs for as long as the stack does: it comes back after a
+# crash or a reboot (unless someone stopped it) and keeps at most 30 MB of
+# logs. scripts/check_containers.py refuses a service without this block or
+# without a healthcheck.
+x-long-lived: &long-lived
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
   jaeger:
-    image: jaegertracing/all-in-one:latest
+    <<: *long-lived
+    # The last v1 release, what `latest` named. Dependabot moves tag and digest.
+    image: jaegertracing/all-in-one:1.76.0@sha256:ab6f1a1f0fb49ea08bcd19f6b84f6081d0d44b364b6de148e1798eb5816bacac
     container_name: factory-jaeger
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
+      # Traces live in memory, unbounded by default: keep the latest ones
+      # (the image's --memory.max-traces).
+      SPAN_STORAGE_TYPE: memory
+      MEMORY_MAX_TRACES: "10000"
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:16686:16686"   # Jaeger UI
       - "${BIND_ADDRESS:-127.0.0.1}:4318:4318"     # OTLP/HTTP receiver
@@ -20,6 +39,7 @@ services:
       retries: 5
 
   nats:
+    <<: *long-lived
     # The alpine image has a shell for nats/start.sh.
     image: nats:2.15-alpine
     container_name: factory-nats
@@ -35,6 +55,9 @@ services:
       # Explicit TLS: nats/start.sh refuses to start if a certificate is missing.
       NATS_TLS: ${NATS_TLS:-false}
       NATS_TLS_VERIFY: ${NATS_TLS_VERIFY:-false}
+      # nats-server's monitoring endpoint on the container's own loopback,
+      # for the healthcheck below; never published.
+      NATS_MONITORING: "true"
     ports:
       # The workspace daemon on this computer connects here. Only this machine
       # by default: anything that reaches NATS can ask the daemon to run commands.
@@ -45,12 +68,14 @@ services:
     networks:
       - factory-network
     healthcheck:
-      test: ["CMD", "nats-server", "-v"]
+      # 503 when JetStream is off or a stream cannot be written (a full disk).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   postgres:
+    <<: *long-lived
     image: pgvector/pgvector:pg15
     container_name: factory-postgres
     environment:
@@ -65,7 +90,9 @@ services:
     networks:
       - factory-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U factory"]
+      # Over TCP: the temporary server that runs the first start's init
+      # scripts listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -76,11 +103,12 @@ services:
   # lineage says "not recorded"):
   #   NEO4J_ENABLED=false docker compose up -d --scale neo4j=0
   neo4j:
+    <<: *long-lived
     image: neo4j:5.26-enterprise
     container_name: factory-neo4j
     environment:
       # Built from NEO4J_PASSWORD. With neither set the image refuses this text
-      # and stops ("Invalid value for NEO4J_AUTH"); it is not a `:?` error, so
+      # and exits ("Invalid value for NEO4J_AUTH"); it is not a `:?` error, so
       # the stack still starts without Neo4j and without its password.
       NEO4J_AUTH: "${NEO4J_AUTH:-${NEO4J_PASSWORD:+neo4j/}${NEO4J_PASSWORD:-NEO4J_PASSWORD is not set in .env}}"
       NEO4J_ACCEPT_LICENSE_AGREEMENT: "eval"
@@ -104,6 +132,7 @@ services:
       start_period: 30s
 
   llm-proxy:
+    <<: *long-lived
     build:
       context: ./llm-proxy
       dockerfile: Dockerfile
@@ -152,6 +181,7 @@ services:
       start_period: 60s
 
   backend:
+    <<: *long-lived
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -286,15 +316,28 @@ services:
       - ./:${CONTAINER_WORKSPACE_ROOT:-/workspace}:rw
     networks:
       - factory-network
+    # On SIGTERM: 10 s for open requests, then the workers and the bus
+    # (docs/OPERATIONS.md, Stopping a backend).
+    stop_grace_period: 30s
+    healthcheck:
+      # Ready: Postgres answers and the schema is not behind the code.
+      test: ["CMD", "curl", "-fsS", "-m", "5", "-o", "/dev/null", "http://127.0.0.1:8000/health/ready"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      # The migrations run first (alembic upgrade head).
+      start_period: 300s
     depends_on:
-      llm-proxy:
-        condition: service_healthy
-      nats:
-        condition: service_healthy
       postgres:
         condition: service_healthy
-      jaeger:
+      # A model call that finds no proxy uses up one of a task's retries.
+      llm-proxy:
         condition: service_healthy
+      # The backend serves without these two and connects when they answer.
+      nats:
+        condition: service_started
+      jaeger:
+        condition: service_started
 
   # The workspace daemon normally runs natively on your computer
   # (scripts/start-daemon.sh or scripts/start-daemon.ps1), where it sees your
@@ -304,6 +347,7 @@ services:
   # It mounts PROJECTS_ROOT at the same path, so host paths stay valid. Run
   # one daemon, not both.
   vscode-daemon:
+    <<: *long-lived
     image: python:3.12-slim
     container_name: factory-vscode-daemon
     profiles: ["docker-daemon"]
@@ -333,11 +377,21 @@ services:
       - ./nats/certs:/etc/fabrique-nats/certs:ro
     networks:
       - factory-network
+    healthcheck:
+      # An established connection to the broker (port 4222, 107E in hex). The
+      # broker drops a client that stops answering its pings, so a daemon that
+      # hangs loses it. The first start installs its requirements.
+      test: ["CMD-SHELL", "cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | grep -q ':107E 01 '"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 180s
     depends_on:
       nats:
         condition: service_healthy
 
   janitor:
+    <<: *long-lived
     build:
       context: .
       dockerfile: backend/janitor/Dockerfile
@@ -356,11 +410,22 @@ services:
       RETENTION_NOTIFICATIONS_DAYS: ${RETENTION_NOTIFICATIONS_DAYS:-90}
     networks:
       - factory-network
+    healthcheck:
+      # The last cycle finished and the next one is not overdue.
+      test: ["CMD", "python", "heartbeat.py"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     depends_on:
       postgres:
         condition: service_healthy
+      # Its queries read the tables the backend's migrations create.
+      backend:
+        condition: service_healthy
 
   frontend:
+    <<: *long-lived
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -380,6 +445,12 @@ services:
       - ./frontend/index.html:/app/index.html
     networks:
       - factory-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
     depends_on:
       - backend
 

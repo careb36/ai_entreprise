@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, CheckCircle2, HelpCircle } from 'lucide-react'
+import { AlertCircle, CheckCircle2, HelpCircle, UserRound } from 'lucide-react'
 import type { AgentRunStatus, VerificationCheck } from '../../services/api'
 import { Verdict } from '../../components/Verdict'
 import { Badge, MachineName, type BadgeTone } from '../../components/ui'
@@ -64,6 +64,7 @@ export function VerdictSummary({ verdict, checks, observedAt }: {
 
 /** The Verifier's checks, refuted first, each named in words with its raw name beside it as code. */
 export function CheckList({ checks }: { checks: readonly VerificationCheck[] }) {
+  const { t } = useTranslation()
   return (
     <ul className="data-list">
       {checksBySeverity(checks).map((check, index) => (
@@ -71,8 +72,12 @@ export function CheckList({ checks }: { checks: readonly VerificationCheck[] }) 
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <MachineName vocabulary="check" name={check.name} className="text-sm font-semibold text-fg" />
             <CheckOutcome outcome={check.outcome} />
+            {check.basis === 'supplied' && <Badge tone="warning" icon={UserRound}>{t('evidence.suppliedCheck')}</Badge>}
           </div>
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-fg-muted">{check.observation}</p>
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-fg-muted">
+            {check.name === 'observed_by_platform' && check.cause
+              ? t(`evidence.notObserved.${check.cause}`, { defaultValue: check.observation }) : check.observation}
+          </p>
           <UnknownOutcomes check={check} />
         </li>
       ))}

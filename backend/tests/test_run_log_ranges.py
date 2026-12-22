@@ -152,7 +152,11 @@ def _run_with_log(session, client, monkeypatch, tmp_path, size=FULL):
         }
     }
     row = Verification(
-        company_id=company.id, agent_run_id=run["id"], verdict="x", evidence=evidence
+        company_id=company.id,
+        agent_run_id=run["id"],
+        verdict="x",
+        evidence=evidence,
+        evidence_origin={"kind": "platform"},
     )
     session.add(row)
     session.commit()

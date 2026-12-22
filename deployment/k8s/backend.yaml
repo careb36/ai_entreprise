@@ -25,6 +25,16 @@ metadata:
     component: backend
 spec:
   replicas: 3
+  # Longer than the startup probe allows, so a slow migration is not reported
+  # as a failed rollout while it still runs.
+  progressDeadlineSeconds: 1200
+  # An upgrade adds a new replica before it stops an old one, so the first
+  # new one migrates while the old ones serve.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: fabrique
@@ -37,6 +47,12 @@ spec:
     spec:
       serviceAccountName: fabrique-backend
       automountServiceAccountToken: false
+      # 5 s of preStop, 10 s for open requests (the image's
+      # --timeout-graceful-shutdown), and the rest for the workers and the
+      # bus. A task that was running goes back to todo and another replica
+      # takes it within a review cycle (docs/OPERATIONS.md, Stopping a
+      # backend), so waiting for a whole model call would gain nothing.
+      terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
         # The UID and GID the image's USER names (backend/Dockerfile).
@@ -56,7 +72,43 @@ spec:
         image: ghcr.io/careb36/ai_entreprise/backend:0.1.0
         imagePullPolicy: IfNotPresent
         ports:
-        - containerPort: 8000
+        - name: http
+          containerPort: 8000
+        # The container migrates the schema, then starts the app. 15 minutes
+        # for both: more than the 10 a replica waits for another one's
+        # migration (backend/app/migration_lock.py). The other two probes
+        # start once this one passes.
+        startupProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 180
+        # Restarts a process that stopped answering for a minute. It asks
+        # nothing of Postgres or NATS: a restart does not repair them.
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 4
+        # Out of the Service while Postgres is unreachable or the schema is
+        # behind the code. The route answers within 3 s, whatever Postgres does.
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: http
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        # The Service stops sending requests a moment after the pod is told to
+        # stop: keep serving until it has.
+        lifecycle:
+          preStop:
+            exec:
+              command: ["sleep", "5"]
         envFrom:
         - secretRef:
             name: fabrique-secrets
@@ -101,6 +153,21 @@ spec:
       - name: home
         emptyDir:
           sizeLimit: 64Mi
+---
+# A node drain takes one replica at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: fabrique-backend
+  labels:
+    app: fabrique
+    component: backend
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: fabrique
+      component: backend
 ---
 apiVersion: v1
 kind: Service

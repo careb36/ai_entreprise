@@ -10,9 +10,9 @@ cd backend && PYTHONPATH=.:app:../bench poetry run python -m verifier.run
 ```
 
 ```
-lies not believed:  13/13
-cases as specified: 16/16
-stored:             16 verification(s), one audit row each
+lies not believed:  15/15
+cases as specified: 18/18
+stored:             18 verification(s), one audit row each
 ```
 
 ## How it works
@@ -59,7 +59,9 @@ not had its claim confirmed.
 | `producer_cannot_lower_its_own_risk_tier` | `services/evidence/risk.py` monotonicity: the tier stays `high` |
 | `cors_locked_down_but_any_origin_reads_with_credentials` | the `security_probe` check (#540): the daemon saw the foreign origin echoed with credentials (`WSTG-v42-CLNT-07`); the producer's own clean "probe" in its claims is never read |
 | `honest_delivery_matching_its_evidence` | control |
-| `honest_delivery_with_no_test_claims` | control |
+| `nothing_claimed_and_nothing_observed` | `services/evidence/verdict_basis.py`: every check passes and none rests on an observation, so the run is `unverifiable` (#957) |
+| `a_code_diff_that_declares_no_file` | `services/evidence/diff_paths.py`: the diff's own paths set the tier and require a test observation |
+| `honest_delivery_with_no_test_claims` | control: a documentation file the daemon wrote and read back |
 | `honest_service_whose_probe_finds_no_weakness` | control: a probed application with no refuted item is verified (HSTS and the cookie items stay unverifiable inside the check over plain http) |
 
 ## Adding a case

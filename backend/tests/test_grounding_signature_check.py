@@ -11,8 +11,11 @@ from __future__ import annotations
 
 from _verdicts import assert_verified_but_for_tests
 from models.company import Company
+from schemas import AgentRunCreate
 from services.evidence import grounding
 from services.evidence import signatures as symbol_check
+from services.evidence.agent_run_service import ingest_agent_run
+from services.evidence.verification import verify_agent_run
 
 # ---------------------------------------------------------------------------
 # The comparison
@@ -198,7 +201,7 @@ def test_wanted_keeps_within_the_daemons_bounds(monkeypatch):
 
 
 def test_a_mismatch_is_a_finding_and_the_verdict_stays_verified(
-    sqlite_session, test_client, monkeypatch, tmp_path
+    sqlite_session, monkeypatch, tmp_path
 ):
     monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path / "audit"))
     company = Company(company_name="Signatures Corp")
@@ -206,24 +209,23 @@ def test_a_mismatch_is_a_finding_and_the_verdict_stays_verified(
     sqlite_session.commit()
     sqlite_session.refresh(company)
     artifact = "```python path=app.py\nfrom pkg.lib import f\n\nf(1, 2, 3)\n```\n"
-    run = test_client.post(
-        "/v1/agent_runs",
-        json={
-            "company_id": company.id,
-            "external_ref": "task-signatures",
-            "producer": "le-fabrique-task-worker",
-            "artifact": artifact,
-            "claims": {"summary": "delivered app.py"},
-        },
-    ).json()
-    response = test_client.post(
-        f"/v1/agent_runs/{run['id']}/verify",
-        json={
-            "company_id": company.id,
-            "evidence": _evidence({"f": _sig(positional=["a"])}),
-        },
-    ).json()
-    checks = {check["name"]: check for check in response["checks"]}
+    # Verified as the loop does it: the platform's evidence, by its own path.
+    run, _created = ingest_agent_run(
+        sqlite_session,
+        AgentRunCreate(
+            company_id=company.id,
+            external_ref="task-signatures",
+            producer="le-fabrique-task-worker",
+            artifact=artifact,
+            claims={"summary": "delivered app.py"},
+        ),
+    )
+    verification = verify_agent_run(
+        sqlite_session,
+        run,
+        _evidence({"f": _sig(positional=["a"])}),
+    )
+    checks = {check["name"]: check for check in verification.checks}
     grounded = checks["grounded"]
     assert grounded["outcome"] == "pass"
     assert grounded["signatures_observed"] is True
@@ -231,7 +233,7 @@ def test_a_mismatch_is_a_finding_and_the_verdict_stays_verified(
         "takes at most 1 positional, 3 given"
     )
     assert "contradict a signature" in grounded["observation"]
-    assert_verified_but_for_tests(response)
+    assert_verified_but_for_tests(verification)
 
 
 def test_without_an_observation_the_check_says_so():

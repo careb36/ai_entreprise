@@ -30,6 +30,10 @@ stayed on disk without a commit (``evidence["autofix"]["not_committed"]``,
 ``loop/delivery_autofix.py``) is unverifiable too (``autofix_committed``):
 the tests judged files the task's branch does not hold.
 
+Policy ``v3`` (issue #957) requires no other check, and the verdict asks for
+one more thing: ``verified`` needs at least one check that rests on an
+observation the platform made (``verdict_basis.settle``).
+
 Pure: no database, no I/O. ``policy`` returns what was required, so the
 verification row says which rule produced its verdict.
 """
@@ -41,7 +45,7 @@ from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
 
-POLICY_VERSION = "v2"
+POLICY_VERSION = "v3"
 TESTS_RUN = "tests_run"
 STATIC_CHECKS = "static_checks"
 AUTOFIX_COMMITTED = "autofix_committed"

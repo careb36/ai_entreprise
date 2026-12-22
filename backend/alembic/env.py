@@ -19,6 +19,7 @@ for entry in (_BACKEND, _BACKEND / "app"):
         sys.path.insert(0, str(entry))
 
 import models  # noqa: F401 - registers every table on SQLModel.metadata
+from migration_lock import held
 from migrations import database_url, include_object
 from sqlmodel import SQLModel
 
@@ -60,6 +61,12 @@ def run_migrations_online() -> None:
 
 
 def _run(connection) -> None:
+    # One replica migrates at a time; the others wait and find nothing to do.
+    with held(connection):
+        _migrate(connection)
+
+
+def _migrate(connection) -> None:
     context.configure(
         connection=connection,
         target_metadata=target_metadata,

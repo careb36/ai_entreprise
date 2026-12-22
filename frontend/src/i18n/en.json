@@ -1196,6 +1196,22 @@
       "aria": "Evidence by verdict",
       "all": "All"
     },
+    "checkedSupplied": "Checked on supplied evidence",
+    "suppliedHint": "The Verifier's checks on evidence a caller sent: that caller's claim, not an observation. It can refute the run, never verify it.",
+    "suppliedCheck": "On supplied evidence",
+    "origin": {
+      "platform": "Observed by the platform",
+      "unknown": "Origin of the evidence not recorded",
+      "supplied": "Evidence supplied by {{who}}",
+      "requested": "Requested by {{who}}, with no evidence",
+      "user": "user #{{id}}",
+      "api_token": "API token #{{id}}",
+      "anonymous": "an unauthenticated caller"
+    },
+    "notObserved": {
+      "nothing_observed": "The platform observed nothing of this run: no file written, no test or command run, no CI conclusion. What it holds is the producer's own account.",
+      "supplied_evidence": "A caller supplied the evidence and the platform did not observe it: it can refute this run, not verify it."
+    },
     "claimedHint": "What the producer reported about its own run: a claim, not a check.",
     "observedHint": "What the Verifier observed itself, from what the run delivered.",
     "chooseDecision": "Choose a decision…",
@@ -6083,6 +6099,7 @@
       "artifact_nonempty": "Delivery is not empty",
       "claimed_files_present": "Claimed files exist",
       "claimed_tests_evidenced": "Claimed tests have evidence",
+      "observed_by_platform": "Observed by the platform",
       "files_written": "Files written as claimed",
       "risk_tier": "Risk tier",
       "tests_run": "Tests run",

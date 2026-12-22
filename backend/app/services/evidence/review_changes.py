@@ -24,6 +24,8 @@ from typing import Any
 from models.agent_run import AgentRun, Verification
 from sqlmodel import Session, select
 
+from services.evidence.evidence_origin import holds_reports
+
 # More than this and a review is not the right tool; the rest is counted.
 MAX_FILES = 300
 MAX_PATCH_CHARS = 200_000
@@ -133,6 +135,8 @@ def workspace_file(write: dict[str, Any]) -> dict[str, Any]:
 
 
 def latest_workspace_report(session: Session, run: AgentRun) -> Verification | None:
+    """The run's latest verification with the daemon's report of its writes;
+    evidence a caller supplied is never one."""
     verifications = session.exec(
         select(Verification)
         .where(
@@ -143,7 +147,7 @@ def latest_workspace_report(session: Session, run: AgentRun) -> Verification | N
     ).all()
     for verification in verifications:
         writes = (verification.evidence or {}).get("workspace_writes")
-        if isinstance(writes, list):
+        if isinstance(writes, list) and holds_reports(run, verification):
             return verification
     return None
 

@@ -6,6 +6,7 @@ from models.agent_run import AgentRun, Verification
 from schemas import AgentRunCreate
 from sqlmodel import Session, select
 
+from services.evidence import evidence_origin
 from services.platform.agent_service import AgentService
 
 MAX_ARTIFACT_SIZE_BYTES = 2 * 1024 * 1024
@@ -137,6 +138,7 @@ def record_verification_failure(
         verdict="unverifiable",
         checks=[check],
         evidence=dict(evidence) if isinstance(evidence, dict) else {},
+        evidence_origin=dict(evidence_origin.PLATFORM),
     )
     run.status = "unverifiable"
     session.add(verification)

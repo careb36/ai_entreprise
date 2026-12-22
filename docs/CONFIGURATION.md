@@ -212,6 +212,7 @@ Model choice, most specific first: an agent's own model, the company's model for
 | `MAX_REWORKS` | unset (3) | Reworks a task gets, every cause together, before it is blocked. A company may set 0–10. |
 | `AUTOPILOT_MAX_REWORK_CYCLES` | unset | Deprecated old name of `MAX_REWORKS`, read with a warning when that is unset. |
 | `AUTOPILOT_QA_REWORK_ENABLED` | `true` | QA's "needs rework" sends the task back on its own. |
+| `REVIEW_CYCLE_SECONDS` | `30` | Pause between two of the task worker's review cycles: delivered tasks reviewed, blocked ones retried, finished sprints closed. The end-to-end run uses `1`. |
 | `DISPATCH_REQUEUE_COOLDOWN_SECONDS` | `90` | Minimum delay before a To do item is dispatched again. |
 | `TASK_RECOVERY_LIMIT` | `3` | Times an in-progress task no live worker holds is returned to To do with no progress between; the next time it is blocked for a person (a task that crashes the backend). Below 1: no limit. |
 | `INTEGRATION_RETRY_SECONDS` | `60` | How often a sprint's integration the daemon could not take is retried. |
@@ -466,9 +467,9 @@ Task events and audit rows are never deleted. Archiving: [`docs/OPERATIONS.md`](
 | `APP_BIND_ADDRESS` | `BIND_ADDRESS` | The same for the frontend (5173) and the backend (8000) alone, for an https proxy on another machine ([operations](OPERATIONS.md#use-the-app-from-another-device)). |
 | `VITE_API_SAME_ORIGIN` | `false` | `true`: the page calls the API on its own address and the frontend's server forwards `/v1` and `/health` to the backend, so one address serves the app. |
 | `FRONTEND_ALLOWED_HOSTS` | `""` | Comma-separated host names, besides localhost, the frontend answers under. |
-| `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container stops with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
+| `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container keeps restarting with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
 
-Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED` (Jaeger), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
+Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED`, `SPAN_STORAGE_TYPE` and `MEMORY_MAX_TRACES` (Jaeger keeps the latest 10,000 traces in memory), `NATS_MONITORING` (NATS serves its monitoring endpoint on the container's loopback, for the healthcheck), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
 
 ## The desktop app
 
