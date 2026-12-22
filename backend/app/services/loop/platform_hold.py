@@ -31,9 +31,8 @@ spending rounds).
 
 from __future__ import annotations
 
-from typing import Any
-
 from models import BacklogItem, Sprint, TaskEvent
+from nats_client import NATSClient
 from sqlmodel import Session, select
 
 from services.evidence import delivery_gate
@@ -128,7 +127,11 @@ def hold(
 
 
 async def publish(
-    nats_client: Any, sprint: Sprint, item: BacklogItem, problem: str, paused: bool
+    nats_client: NATSClient,
+    sprint: Sprint,
+    item: BacklogItem,
+    problem: str,
+    paused: bool,
 ) -> None:
     """The hold, and the pause when there was one, on the sprint's Glassroom."""
     await publish_glassroom(

@@ -35,6 +35,7 @@ import uuid
 from typing import Any
 
 from config import settings
+from nats_client import NATSClient
 
 from services.workspace import daemon_liveness
 
@@ -63,7 +64,7 @@ class _Hasher:
         return len(data)
 
 
-def request_spec(nats_client: Any) -> dict[str, Any]:
+def request_spec(nats_client: NATSClient | None) -> dict[str, Any]:
     """``{"bucket", "name"}`` for the next run's request, or ``{"reason"}``
     when no full log can be asked for."""
     if not settings.DELIVERY_FULL_LOGS:
@@ -101,7 +102,7 @@ def _missing_reason(subject: str) -> str:
 
 
 async def observe(
-    nats_client: Any,
+    nats_client: NATSClient | None,
     spec: dict[str, Any],
     reply: Any,
     subject: str = "workspace.execute",
@@ -136,7 +137,7 @@ async def observe(
 
 
 async def _read_all(
-    nats_client: Any, spec: dict[str, Any], entries: list[dict[str, Any]]
+    nats_client: NATSClient | None, spec: dict[str, Any], entries: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     store = await nats_client.js.object_store(spec["bucket"])
     cap = max(int(settings.DELIVERY_FULL_LOG_MAX_MB or 0), 1) * MIB

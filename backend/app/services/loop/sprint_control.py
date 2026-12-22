@@ -22,6 +22,7 @@ from typing import Any
 from uuid import uuid4
 
 from models import BacklogItem, OutboxEvent, Sprint
+from nats_client import NATSClient
 from sqlmodel import Session, select
 
 from services.platform.glassroom import publish_glassroom
@@ -132,7 +133,9 @@ def pause_task_for_credit(
         session.commit()
 
 
-async def publish_credit_pause(nats_client: Any, sprint_id: int, provider: str) -> None:
+async def publish_credit_pause(
+    nats_client: NATSClient, sprint_id: int, provider: str
+) -> None:
     await publish_glassroom(
         nats_client,
         sprint_id,

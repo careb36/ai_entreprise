@@ -18,6 +18,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from config import settings
+from nats_client import NATSClient
 
 from services.workspace import daemon_liveness, stack_profiles
 
@@ -72,7 +73,10 @@ class DaemonError(Exception):
 
 
 async def daemon_request(
-    nats_client: Any, subject: str, payload: dict[str, Any], timeout: float
+    nats_client: NATSClient | None,
+    subject: str,
+    payload: dict[str, Any],
+    timeout: float,
 ) -> dict[str, Any]:
     if nats_client is None:
         raise DaemonUnavailable("NATS is not connected")
@@ -98,7 +102,7 @@ async def daemon_request(
     return reply
 
 
-async def daemon_presence(nats_client: Any) -> dict[str, Any]:
+async def daemon_presence(nats_client: NATSClient | None) -> dict[str, Any]:
     """Whether a daemon is ``connected``, ``absent``, ``unknown`` or ``incompatible``, and why.
 
     Unknown is not absent: when NATS cannot be reached, no reply arrives in
@@ -157,7 +161,7 @@ async def daemon_presence(nats_client: Any) -> dict[str, Any]:
 
 
 async def inspect_project(
-    nats_client: Any, path: str, snapshot: bool = False
+    nats_client: NATSClient | None, path: str, snapshot: bool = False
 ) -> dict[str, Any]:
     return await daemon_request(
         nats_client,
@@ -286,7 +290,7 @@ _NPM_DEFAULT_TEST = stack_profiles.NPM_DEFAULT_TEST
 
 
 async def detect_project_test_command(
-    nats_client: Any, workspace_root: str
+    nats_client: NATSClient | None, workspace_root: str
 ) -> str | None:
     """``detect_test_command`` on the project's machine.
 

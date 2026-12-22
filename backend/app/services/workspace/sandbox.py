@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 from config import settings
+from nats_client import NATSClient
 
 from services.contracts.sandbox_report import check_sandbox  # noqa: F401 - re-exported
 
@@ -165,7 +166,7 @@ def project_path(session: Any, company_id: int) -> str | None:
 
 
 async def reset_cache(
-    nats_client: Any, session: Any, company_id: int, actor: str
+    nats_client: NATSClient | None, session: Any, company_id: int, actor: str
 ) -> dict[str, Any]:
     """A person's reset of the project's dependency cache volume, through the
     daemon (``workspace.sandbox.reset``): the daemon removes only its own

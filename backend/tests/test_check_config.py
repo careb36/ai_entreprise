@@ -2,7 +2,8 @@
 
 Under ``backend/app`` only ``config.py`` reads the environment; the files
 that still do are listed with their count, which may shrink but never grow;
-and every field of ``Settings`` is named in ``docs/CONFIGURATION.md``. These
+every field of ``Settings`` is named in ``docs/CONFIGURATION.md``; and one that
+``.env.example`` sets reaches the backend under Docker Compose. These
 tests run the check on the repository (it must pass today) and its parts on
 small sources of their own.
 """
@@ -78,3 +79,41 @@ def test_a_setting_missing_from_the_document_is_found():
     assert check_config.undocumented(fields, "`DOCUMENTED` does X; NOT_THERE_ALSO") == [
         "NOT_THERE"
     ]
+
+
+def test_a_setting_of_the_example_compose_does_not_forward_is_found():
+    example = "REACHES=1\n# ALSO_REACHES=2\nLOST=3\n#COMMENTED_LOST=4\nPROXY_ONLY=5\n"
+    compose = """\
+services:
+  llm-proxy:
+    environment:
+      LOST: ${LOST:-}
+      PROXY_ONLY: ${PROXY_ONLY:-}
+  backend:
+    build:
+      context: ./backend
+    environment:
+      REACHES: ${REACHES:-}
+      # LOST: a comment is not an entry
+      ALSO_REACHES: ${ALSO_REACHES:-}
+    volumes:
+      COMMENTED_LOST: x
+  janitor:
+    environment:
+      COMMENTED_LOST: ${COMMENTED_LOST:-}
+"""
+    fields = ["REACHES", "ALSO_REACHES", "LOST", "COMMENTED_LOST", "NOT_IN_EXAMPLE"]
+    assert check_config.forwarded(compose) == {"REACHES", "ALSO_REACHES"}
+    assert check_config.not_forwarded(fields, example, compose) == [
+        "LOST",
+        "COMMENTED_LOST",
+    ]
+
+
+def test_a_key_only_the_proxy_reads_is_not_asked_of_the_backend():
+    assert (
+        check_config.not_forwarded(
+            ["DEEPSEEK_API_KEY"], "DEEPSEEK_API_KEY=\n", "services:\n"
+        )
+        == []
+    )

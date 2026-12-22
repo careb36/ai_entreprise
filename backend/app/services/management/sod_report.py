@@ -66,6 +66,10 @@ from services.platform.sod import Person, Requester
 DUTIES = ("request", "plan", "deliver", "verify", "approve", "release")
 AGENT_ACTORS_SKIPPED = {"system", "gate", "person"}
 REFUSALS_LIMIT = 100
+# Action, subject kind and id, approver, requesters, when, the subject's label.
+_Approval = tuple[
+    str, str, int | None, Person, list[Requester], datetime | None, str | None
+]
 
 
 def status_of(
@@ -117,9 +121,9 @@ def _person(p: Person) -> dict[str, Any]:
     return {"user_id": p.user_id, "label": p.label or p.email or None}
 
 
-def _approvals(session: Session, company_id: int) -> list[dict[str, Any]]:
+def _approvals(session: Session, company_id: int) -> list[_Approval]:
     """``(action, subject_kind, subject_id, approver, requesters, at, label)`` rows."""
-    out = []
+    out: list[_Approval] = []
     for review in session.exec(
         select(RunReview).where(
             RunReview.company_id == company_id,
@@ -252,9 +256,9 @@ def _approvals(session: Session, company_id: int) -> list[dict[str, Any]]:
     return out
 
 
-def _accepted_resolutions(session: Session, row: SprintIntegration) -> list[tuple]:
+def _accepted_resolutions(session: Session, row: SprintIntegration) -> list[_Approval]:
     """A held conflict resolution a person accepted and the daemon committed (#781)."""
-    out = []
+    out: list[_Approval] = []
     for index, note in enumerate((row.details or {}).get("resolutions") or []):
         accepted = note.get("accepted") if isinstance(note, dict) else None
         if not isinstance(accepted, dict) or accepted.get("status") != "committed":
@@ -438,7 +442,7 @@ def report(session: Session, company_id: int) -> dict[str, Any]:
     excepted = _exceptions(session, company_id)
     covering = emergency_changes.index_of(session, company_id)
     raw = _approvals(session, company_id)
-    approvals = []
+    approvals: list[dict[str, Any]] = []
     for action, kind, subject_id, approver, requesters, at, label in raw:
         status, conflicts = status_of(
             approver,

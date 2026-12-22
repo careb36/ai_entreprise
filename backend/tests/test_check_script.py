@@ -14,7 +14,10 @@ UID (CIS Docker Benchmark 4.1).
 
 Its rule step ``silent excepts`` runs ``scripts/check_silent_excepts.py``
 (issue #901): a file's count of S110 and BLE001 sites, ``noqa`` included,
-never grows past its baseline entry; the end of this file tests the rule.
+never grows past its baseline entry. ``type errors`` runs
+``scripts/check_types.py`` (issue #968), which holds mypy's errors per file
+and code to a baseline in the same way. The end of this file tests both, and
+runs the second on the repository.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -41,6 +45,7 @@ RULE_STEPS = [
     "changelog fragments",
     "container hardening",
     "silent excepts",
+    "type errors",
 ]
 
 
@@ -332,3 +337,62 @@ def test_update_lowers_and_drops_entries_and_never_raises_one():
     baseline = {"a.py": 3, "b.py": 1, "c.py": 2}
     found = {"a.py": 1, "c.py": 5, "d.py": 4}
     assert silent.lowered(found, baseline) == {"a.py": 1, "c.py": 2}
+
+
+# --- type errors (scripts/check_types.py) --------------------------------------
+
+_types_spec = importlib.util.spec_from_file_location(
+    "check_types", REPO / "scripts" / "check_types.py"
+)
+assert _types_spec and _types_spec.loader
+types = importlib.util.module_from_spec(_types_spec)
+_types_spec.loader.exec_module(types)
+
+MYPY_OUTPUT = """\
+app/a.py:3: error: Missing return statement  [return]
+app/a.py:9: error: Missing return statement  [return]
+app/a.py:9: note: a note is not an error
+app/b.py:1: error: Unexpected keyword argument "headers" for "publish" of "NATSClient"  [call-arg]
+app/m.py:5: error: Unexpected keyword argument "table" for "__init_subclass__" of "object"  [call-arg]
+app/m.py:6: error: "int" has no attribute "in_"  [attr-defined]
+app/m.py:7: error: Item "None" of "int | None" has no attribute "desc"  [union-attr]
+app/m.py:8: error: Argument 1 to "f" has incompatible type "int | None"; expected "int"  [arg-type]
+"""
+
+
+def test_type_errors_are_counted_by_file_and_code_without_the_orm_noise():
+    assert types.counts(types.errors(MYPY_OUTPUT)) == {
+        "backend/app/a.py": {"return": 2},
+        "backend/app/b.py": {"call-arg": 1},
+    }
+
+
+def test_a_count_of_type_errors_never_grows_and_a_new_code_may_not_start():
+    baseline = {"a.py": {"return": 2}, "b.py": {"misc": 1}}
+    assert types.problems({"a.py": {"return": 1}}, baseline) == []
+    assert types.problems(
+        {"a.py": {"return": 3, "index": 1}, "c.py": {"misc": 1}}, baseline
+    ) == [("a.py", "return", 3, 2), ("a.py", "index", 1, 0), ("c.py", "misc", 1, 0)]
+
+
+def test_update_lowers_type_error_entries_and_never_raises_one():
+    baseline = {"a.py": {"return": 3, "misc": 1}, "b.py": {"misc": 1}}
+    found = {"a.py": {"return": 5}, "c.py": {"misc": 4}}
+    assert types.lowered(found, baseline) == {"a.py": {"return": 3}}
+
+
+def test_a_mypy_that_did_not_check_the_code_is_not_a_pass(monkeypatch, capsys):
+    broken = [sys.executable, "-c", "raise SystemExit('no such option')"]
+    monkeypatch.setattr(types, "mypy_command", lambda: broken)
+    assert types.main([]) == 2
+    assert "no such option" in capsys.readouterr().err
+
+
+def test_the_backend_has_no_type_error_over_the_baseline(monkeypatch, capsys):
+    """The check itself, with the mypy of this environment."""
+    installed = [sys.executable, "-m", "mypy"]
+    if not types._is_pinned(installed):
+        pytest.skip(f"mypy {types.MYPY_VERSION} is not installed here")
+    monkeypatch.setattr(types, "mypy_command", lambda: installed)
+    status = types.main([])
+    assert status == 0, capsys.readouterr().out

@@ -15,10 +15,12 @@ import logging
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from audit_chain import seal_audit_row
 from models import AuditLog
+from nats_client import NATSClient
 from sqlalchemy import event
 from sqlalchemy.orm import Session as OrmSession
 from sqlmodel import Session
@@ -61,7 +63,7 @@ class AgentService:
                      is not available.
     """
 
-    def __init__(self, nats_client=None):
+    def __init__(self, nats_client: NATSClient | None = None):
         self.nats_client = nats_client
 
     async def generate_package(
@@ -71,7 +73,7 @@ class AgentService:
         constraints: str,
         business_unit_id: int | None = None,
         interaction_id: str | None = None,
-        session: Session = None,
+        session: Session | None = None,
     ) -> str:
         """
         Trigger an AI package generation workflow by publishing to NATS.
@@ -112,12 +114,12 @@ class AgentService:
     def audit_interaction(
         self,
         session: Session,
-        interaction_id: str,
-        agent_id: int,
+        interaction_id: str | None,
+        agent_id: str | None,
         action: str,
-        details: str,
-        result: str,
-        decision_signature: str,
+        details: Any,
+        result: Any,
+        decision_signature: str | None,
         cost_tokens: int,
         company_id: int | None = None,
         commit: bool = True,
