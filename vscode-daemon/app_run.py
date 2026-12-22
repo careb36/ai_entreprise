@@ -49,6 +49,7 @@ from typing import Any, Dict, Optional
 
 import browser_probe
 import command_policy
+import host_process
 import run_logs
 import sandbox
 import sandbox_cache
@@ -200,14 +201,11 @@ def _run_host(req: Dict[str, Any], box: Dict[str, Any]) -> Dict[str, Any]:
     env.update({"PORT": str(port), "APP_URL": req["app_url"]})
     out: Dict[str, Any] = {"sandbox": sandbox.report(box)}
     with tempfile.TemporaryFile() as log:
-        process = subprocess.Popen(
-            shell_exec.build_shell_command(req["start"]),
-            cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT,
-            start_new_session=not _WINDOWS,
-            creationflags=win_job.creationflags(),
+        # A session (a kill-on-close job on Windows) of its own, killed with
+        # the daemon if it is stopped during the check (``host_process``).
+        process, job = host_process.start(
+            shell_exec.build_shell_command(req["start"]), cwd, env, stdout=log, stderr=subprocess.STDOUT,
         )
-        # Windows: contained in a kill-on-close job before it may start anything.
-        job = win_job.contain(process)
         out["started"] = True
         began = time.monotonic()
         try:
@@ -230,13 +228,15 @@ def _run_host(req: Dict[str, Any], box: Dict[str, Any]) -> Dict[str, Any]:
                     if req["browser_probe"]:
                         out["browser_probe"] = browser_probe.on_host(cwd, env)
                     # Its own group: a timed-out runner's children go with it.
-                    run = sandbox.run_bounded(
+                    run = host_process.run(
                         shell_exec.build_shell_command(req["e2e"]), req["e2e_seconds"],
-                        cwd=cwd, env=env, own_group=True, keep_full=req["keep_full"],
+                        cwd=cwd, env=env, keep_full=req["keep_full"],
                     )
                     out["e2e"] = _e2e_record(req, run, out)
         finally:
-            out["stopped"] = _stop_host(process, port, job)
+            # A job ``host_process.kill_all`` already ended is not ended twice.
+            tracked = host_process.forget(process) is not None
+            out["stopped"] = _stop_host(process, port, job if tracked else None)
         if req["keep_full"]:
             run_logs.keep(out, "log", run_logs.spool_of_file(log))
         log.seek(0, os.SEEK_END)

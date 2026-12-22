@@ -161,11 +161,17 @@ def ran(daemon, monkeypatch):
     """The commands that reached the shell."""
     seen = []
 
-    def fake_run(argv, **kwargs):
+    def fake_run(argv, timeout, **kwargs):
         seen.append(argv[-1])
-        return SimpleNamespace(returncode=0, stdout="ok", stderr="")
+        return {
+            "exit_code": 0,
+            "stdout": "ok",
+            "stderr": "",
+            "timed_out": False,
+            "output_truncated": False,
+        }
 
-    monkeypatch.setattr(daemon.shell_exec.subprocess, "run", fake_run)
+    monkeypatch.setattr(daemon.shell_exec.host_process, "run", fake_run)
     monkeypatch.delenv(command_policy.LOCAL_DENY_ENV, raising=False)
     return seen
 

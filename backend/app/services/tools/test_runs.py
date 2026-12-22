@@ -15,21 +15,49 @@ there and the model sees its output, never a test run that could only fail
 on a missing package.
 
 Everything here is a request to the daemon and its reply: what the model
-says about a run is a claim; the delivery's own run is the evidence.
+says about a run is a claim; the delivery's own run is the evidence. What
+the install and the run printed reaches the model with every secret-looking
+line redacted (``redact_output``), as a program run's is (``program_runs``):
+a test can print the environment it ran in (issue #900).
 """
 
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Callable
 from typing import Any
 
 from config import settings
 
+from services.evidence.context_read import redact_secrets
 from services.workspace import sandbox
 from services.workspace.project_profile import Context
 
 ROOT = ""
+
+
+REDACTED = "[line redacted: it looks like a secret]"
+# A variable as ``env``, ``printenv`` or ``export -p`` print it, whose name
+# looks like a credential (DeepSeek Harness's ``SENSITIVE_ENV_PATTERN``, MIT,
+# Copyright (c) 2026 DeepSeek), and a URL carrying a user and a password.
+_ENV_DUMP = re.compile(
+    r"^\s*(?:export\s+|declare\s+-x\s+)?[A-Za-z_]\w*"
+    r"(?i:key|password|passwd|secret|token|credential)\w*=(?!\$)\S.{2,}$"
+)
+_URL_CREDENTIALS = re.compile(r"://[^/\s@:]+:[^/\s@]+@")
+
+
+def redact_output(what: str, output: str) -> str:
+    """What a command printed, for the model: every line a read would redact
+    (``context_read.redact_secrets``), a credential-named variable as ``env``
+    prints it and a URL with a password, each replaced; its last newline kept."""
+    lines = redact_secrets(what, output).split("\n")
+    shown = "\n".join(
+        REDACTED if _ENV_DUMP.match(line) or _URL_CREDENTIALS.search(line) else line
+        for line in lines
+    )
+    return shown + "\n" if output.endswith("\n") and not shown.endswith("\n") else shown
 
 
 def detect(
@@ -104,7 +132,9 @@ def install_first(
         },
         timeout + sandbox.REPLY_MARGIN_SECONDS,
     )
-    output = f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
+    output = redact_output(
+        "install", f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
+    )
     return {
         "folder": folder,
         "command": command,
@@ -150,7 +180,9 @@ def execute(box: Any, command: str, extra: dict[str, Any]) -> tuple[Any, str, bo
     if isinstance(reply.get("sandbox"), dict):
         extra["sandbox"] = reply["sandbox"]
     extra["timed_out"] = bool(reply.get("timed_out"))
-    output = f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
+    output = redact_output(
+        "test run", f"{reply.get('stdout') or ''}{reply.get('stderr') or ''}"
+    )
     if reply.get("error") and exit_code is None and not reply.get("timed_out"):
         raise RuntimeError(str(reply["error"]))
     return exit_code, output, bool(reply.get("timed_out"))

@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import secrets
 import subprocess
 from pathlib import Path
 
@@ -294,3 +295,47 @@ def test_the_evaluation_budget_is_three_runs(repo, announced):
     observation, _text = _call(box, {"program": "evaluate"})
     assert "evaluation budget is spent" in observation["program_run"]["refused"]
     assert len(daemon.executed()) == 3
+
+
+def test_command_output_hides_credentials_a_test_or_program_printed():
+    """Issue #900: a run that prints its environment shows the model no
+    credential, as a read would not; what is not one stays."""
+    from services.tools import test_runs
+
+    # Names and values built at run time: no credential-shaped literal here.
+    bus, service, mirror = (secrets.token_hex(8) for _ in range(3))
+    printed = (
+        f"NATS_{'PASS' + 'WORD'}={bus}\n"
+        f"export SERVICE_API_{'KEY'}={service}\n"
+        f"MIRROR=https://someone:{mirror}@mirror.example/simple\n"
+        "TOKEN=$FROM_SHELL\n"
+        "tests/test_auth.py::test_req_1_2_password_is_hashed PASSED\n"
+        "1 passed\n"
+    )
+    shown = test_runs.redact_output("test run", printed)
+    assert bus not in shown and service not in shown
+    assert mirror not in shown
+    assert shown.count(test_runs.REDACTED) == 3
+    assert "TOKEN=$FROM_SHELL" in shown
+    assert "test_req_1_2_password_is_hashed PASSED" in shown
+    assert shown.endswith("1 passed\n")
+
+
+def test_the_developer_s_test_run_output_is_redacted():
+    from types import SimpleNamespace
+
+    from services.tools import test_runs
+
+    value = secrets.token_hex(8)
+    reply = {
+        "exit_code": 0,
+        "stdout": f"NATS_{'PASS' + 'WORD'}={value}\nok\n",
+        "stderr": "",
+    }
+    box = SimpleNamespace(
+        workspace_root="/w", sandbox=None, requester=lambda subject, body, wait: reply
+    )
+    extra: dict = {}
+    exit_code, output, timed_out = test_runs.execute(box, "pytest -q", extra)
+    assert (exit_code, timed_out) == (0, False)
+    assert output == f"{test_runs.REDACTED}\nok\n"

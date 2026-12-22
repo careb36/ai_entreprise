@@ -94,33 +94,31 @@ async def test_capabilities_ignores_paths_and_shell_syntax(daemon, monkeypatch):
 
 
 def _fake_run(daemon, monkeypatch, **kwargs):
+    """The host runner (``host_process.run``) replaced: what it was given, and
+    the run *kwargs* describe (``timed_out``, ``returncode``, ``raises``)."""
     seen = {}
 
-    def fake(*args, **inner):
-        seen.update(inner)
-        seen["argv"] = args[0] if args else None
+    def fake(argv, timeout, **inner):
+        seen.update(inner, argv=argv, timeout=timeout)
         outcome = kwargs.get("raises")
         if outcome is not None:
             raise outcome
-        return SimpleNamespace(
-            returncode=kwargs.get("returncode", 0), stdout="", stderr=""
-        )
+        timed_out = kwargs.get("timed_out", False)
+        return {
+            "exit_code": None if timed_out else kwargs.get("returncode", 0),
+            "stdout": kwargs.get("stdout", ""),
+            "stderr": "",
+            "timed_out": timed_out,
+            "output_truncated": False,
+        }
 
-    monkeypatch.setattr(daemon.subprocess, "run", fake)
+    monkeypatch.setattr(daemon.shell_exec.host_process, "run", fake)
     return seen
 
 
 def test_execute_reports_a_timeout_as_timed_out_with_its_output(daemon, monkeypatch):
     """The backend must be able to tell 'hung' from 'ran and failed'."""
-    import subprocess
-
-    seen = _fake_run(
-        daemon,
-        monkeypatch,
-        raises=subprocess.TimeoutExpired(
-            cmd="sleep 999", timeout=120, output="partial"
-        ),
-    )
+    seen = _fake_run(daemon, monkeypatch, timed_out=True, stdout="partial")
 
     result = daemon.execute_shell_command("sleep 999", "/tmp")
 
