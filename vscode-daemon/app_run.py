@@ -49,6 +49,7 @@ from typing import Any, Dict, Optional
 
 import browser_probe
 import command_policy
+import git_boundary
 import host_process
 import run_logs
 import sandbox
@@ -414,7 +415,13 @@ def check_application(data: Dict[str, Any], keep_full: bool = False) -> Dict[str
         box = sandbox.normalize(data.get("sandbox"))
         if box["mode"] == "bwrap":
             raise sandbox.SandboxUnavailable("the application check runs in host or container mode, not bwrap")
-        result = _run_container(req, box) if box["mode"] == "container" else _run_host(req, box)
+        if box["mode"] == "container":
+            with git_boundary.during(cwd) as restored:
+                result = _run_container(req, box)
+            if restored:
+                result["sandbox"]["git_restored"] = restored
+        else:
+            result = _run_host(req, box)
     except sandbox.SandboxUnavailable as exc:
         return {"error": f"sandbox unavailable: {exc}"}
     except (OSError, subprocess.SubprocessError) as exc:
