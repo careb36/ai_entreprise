@@ -35,6 +35,7 @@ from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.audit import AuditLog
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.platform.agent_service import AgentService
 from services.platform.orchestration_metrics import VERDICT_REFUTED
 from services.workspace.workspace_daemon import (
@@ -50,11 +51,12 @@ WORKER = "system:task-worker"
 UNDONE_PREFIX = "Refuted delivery undone"
 # What the next attempt is told instead of ``qa_review.EDIT_INSTRUCTION``: its
 # earlier attempt is no longer in the folder, so it delivers in full.
-UNDONE_INSTRUCTION = (
+UNDONE_INSTRUCTION = text_codes.say(
+    "instruction.undone",
     "Your last attempt was refuted and undone: the files are as they were "
     "before it. Deliver again every change this task needs: a new file in full, "
     "as a path= block; a change to an existing file as edit blocks, never by "
-    "rewriting the whole file."
+    "rewriting the whole file.",
 )
 KEPT_PREFIX = "The refuted delivery stays in the folder"
 
@@ -112,9 +114,13 @@ def _comment(result: dict[str, Any]) -> str:
     restored, removed = len(result["restored"]), len(result["removed"])
     unchanged = len(result["unchanged"])
     already = f" ({unchanged} already as before)" if unchanged else ""
-    return (
+    return text_codes.say(
+        "delivery.undone",
         f"{UNDONE_PREFIX}: {restored} file(s) put back and {removed} removed"
-        f"{already}; the folder is as it was before this attempt."
+        f"{already}; the folder is as it was before this attempt.",
+        restored=restored,
+        removed=removed,
+        unchanged=unchanged,
     )
 
 
@@ -140,13 +146,20 @@ async def undo_refuted(
             nats_client, "workspace.undo", spec, timeout=UNDO_TIMEOUT_SECONDS
         )
     except (DaemonUnavailable, DaemonError) as exc:
-        return f"{KEPT_PREFIX}: it could not be undone ({exc})."
+        return text_codes.say(
+            "delivery.kept",
+            f"{KEPT_PREFIX}: it could not be undone ({exc}).",
+            quote=str(exc),
+        )
     if (
         not reply.get("ok")
         or not isinstance(reply.get("restored"), list)
         or not isinstance(reply.get("removed"), list)
     ):
-        return f"{KEPT_PREFIX}: the workspace daemon sent an unreadable answer."
+        return text_codes.say(
+            "delivery.kept",
+            f"{KEPT_PREFIX}: the workspace daemon sent an unreadable answer.",
+        )
     with Session(engine) as session:
         result = record(session, company_id, item_id, run_id, reply)
     return _comment(result)

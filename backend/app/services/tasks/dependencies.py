@@ -23,6 +23,7 @@ from models import BacklogItem, Sprint
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.contracts.task_dependencies import depends_on_of
 from services.tasks import task_events, task_projection
 
@@ -149,11 +150,17 @@ def _blocked_by_dependency(
     )
 
 
+def _named(deps: list[BacklogItem]) -> str:
+    return ", ".join(f'{d.id} ("{d.title}")' for d in deps)
+
+
 def waiting_note(deps: list[BacklogItem]) -> str:
-    return (
+    return text_codes.say(
+        "dependency.waiting",
         f"{WAITING_PREFIX}{'s' if len(deps) > 1 else ''} "
-        + ", ".join(f'{d.id} ("{d.title}")' for d in deps)
-        + " to be done first."
+        f"{_named(deps)} to be done first.",
+        count=len(deps),
+        tasks=_named(deps),
     )
 
 
@@ -243,9 +250,13 @@ def settle(session: Session, sprint_id: int) -> dict[str, list[int]]:
                 ]
                 write(
                     item,
-                    f"{BLOCKED_BY_DEPENDENCY_PREFIX}{'s' if len(holding) > 1 else ''} "
-                    + ", ".join(f'{d.id} ("{d.title}")' for d in holding)
-                    + ", which waits for a person.",
+                    text_codes.say(
+                        "dependency.blocked",
+                        f"{BLOCKED_BY_DEPENDENCY_PREFIX}{'s' if len(holding) > 1 else ''} "
+                        f"{_named(holding)}, which waits for a person.",
+                        count=len(holding),
+                        tasks=_named(holding),
+                    ),
                     kind="blocked",
                     status="blocked",
                     payload={"hold": task_projection.DEPENDENCY_HOLD},
@@ -261,13 +272,24 @@ def settle(session: Session, sprint_id: int) -> dict[str, list[int]]:
             ):
                 # Its wait ended: the tasks got done, or are back in work (a
                 # person sent one back); the worker queues it once they are done.
-                plural = "s" if len(depends_on_of(item)) > 1 else ""
+                waited = len(depends_on_of(item))
+                plural = "s" if waited > 1 else ""
+                back = [items[d] for d in pending if d in items]
                 write(
                     item,
-                    f"{RELEASED_PREFIX}{plural} it waited for got done."
+                    text_codes.say(
+                        "dependency.done",
+                        f"{RELEASED_PREFIX}{plural} it waited for got done.",
+                        count=waited,
+                    )
                     if not pending
-                    else f"{RELEASED_PREFIX}{plural} it waited for are back in work; "
-                    + waiting_note([items[d] for d in pending if d in items]),
+                    else text_codes.say(
+                        "dependency.back_in_work",
+                        f"{RELEASED_PREFIX}{plural} it waited for are back in work; "
+                        f"{waiting_note(back)}",
+                        count=len(back),
+                        tasks=_named(back),
+                    ),
                     kind="released",
                     status="todo",
                 )

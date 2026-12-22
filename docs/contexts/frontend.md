@@ -32,6 +32,18 @@ has, else English (`browserLanguage`); a stored choice comes before it.
 The worker's live-view messages carry a `message_key` the Glassroom translates
 (`lib/agentEvents.ts`); stored records keep the English text.
 
+What the platform stores for a person to read (a hold's reason, the gates' and
+the system's notes, a gate's message) carries a code too, `message_key` with
+`message_params` (`services/contracts/text_codes.py`), worded under
+`serverText`. `components/ServerText.tsx` (`lib/serverText.ts` where only a
+string fits) shows it: the words in the interface language, then
+`message_quote`, what the sentence quotes, as written and set apart. A text
+with no code (an agent's, a person's, an older record's) or with one this build
+does not know shows as stored: never translate or paraphrase it. A code with no
+words in either file fails `backend/tests/test_agent_language.py` and
+`src/i18n/serverText.test.ts`. Plurals are i18next's (`_one`, `_other`, by
+Unicode CLDR), on `count`.
+
 ## The dependency rule between layers
 
 `frontend/src` is divided into layers, listed from the bottom up in
@@ -75,8 +87,8 @@ in `backend/tests/test_check_frontend_architecture.py`).
   have done. A write opts in with `once: false`, and only where its endpoint
   gives the same result twice; today `markNotificationRead` and
   `previewRunWindow`. A read that should have one try passes `once: true`.
-- **A creation carries a key, so the person can send it again.** `useInitCompany`
-  and `useStartSprint` send an `Idempotency-Key`
+- **A creation carries a key, so the person can send it again.** `useInitCompany`,
+  `useCompanyImport` and `useStartSprint` send an `Idempotency-Key`
   (`services/api/idempotency.ts`), and the server answers a repeat with the
   first result ([platform](platform.md#a-repeated-creation-idempotency-key)).
   The key is one per intention: the same while the same content is sent, a new

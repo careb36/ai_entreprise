@@ -5,8 +5,15 @@ import type { AccessReviewReminder, EmergencyChange } from './duties'
 export const MESSAGE_KINDS = ['question', 'answer', 'handoff', 'request', 'decision', 'escalation', 'retrospective', 'proposal'] as const
 export type MessageKind = typeof MESSAGE_KINDS[number]
 
+/** The code of a text the platform wrote (`contracts/text_codes.py`), worded by `lib/serverText.ts`; absent on any other text. */
+export interface CodedText {
+  message_key?: string | null
+  message_params?: Record<string, unknown> | null
+  message_quote?: string | null
+}
+
 /** One message between the company's agents. A claim, never evidence. */
-export interface AgentMessage {
+export interface AgentMessage extends CodedText {
   id: number
   sprint_id: number | null
   backlog_item_id: number | null
@@ -77,7 +84,7 @@ export interface Procedure {
 }
 
 /** A task blocked until a person acts: the worker will not move it on its own. */
-export interface InboxBlockedTask {
+export interface InboxBlockedTask extends CodedText {
   id: number
   title: string
   assignee: string | null

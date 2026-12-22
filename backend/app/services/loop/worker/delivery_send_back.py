@@ -23,6 +23,7 @@ from models import BacklogItem, Sprint
 from nats_client import NATSClient
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.evidence import acceptance, delivery_gate
 from services.loop import refuted_undo, repeat_delivery, workflow_engine
 from services.loop.worker import messages, qa_review
@@ -33,10 +34,14 @@ from services.tasks.board import DELIVERY_GATE_AUTHOR, SCRUM_MASTER_ROLE
 # QA's acceptance tests fail before the code by design: telling QA to "fix the
 # code" contradicted its task, and in the bench of 2026-11-22 (spec 05, issue
 # #774) QA argued with the instruction instead of fixing its tests.
-TESTS_FIRST_INSTRUCTION = (
+TESTS_FIRST_INSTRUCTION = text_codes.say(
+    "instruction.tests_first",
     "Your tests may fail only because the code they test is not written yet "
     "(its import fails): fix each test that fails for any other reason, name "
-    "each test after its criterion, and do not write the implementation. "
+    "each test after its criterion, and do not write the implementation. ",
+)
+FIX_CODE_INSTRUCTION = text_codes.say(
+    "instruction.fix_code", "Fix the code so the project's checks pass. "
 )
 
 
@@ -47,7 +52,7 @@ def _code_instruction(item: Any, problem: str) -> str:
         return ""
     if acceptance.is_acceptance_task(item):
         return TESTS_FIRST_INSTRUCTION
-    return "Fix the code so the project's checks pass. "
+    return FIX_CODE_INSTRUCTION
 
 
 async def _send_back_from_delivery_gate(
@@ -73,11 +78,13 @@ async def _send_back_from_delivery_gate(
         else None
     )
     rework = previous_gate_reworks < limit and same is None
-    instruction = _code_instruction(item, problem) + (
+    asked = [
+        _code_instruction(item, problem),
         refuted_undo.UNDONE_INSTRUCTION
         if refuted_undo.undone(session, sprint.company_id, item.id)
-        else qa_review.EDIT_INSTRUCTION
-    )
+        else qa_review.EDIT_INSTRUCTION,
+    ]
+    named = text_codes.problem(problem)
     gate_event = task_events.record(
         session,
         item,
@@ -86,12 +93,24 @@ async def _send_back_from_delivery_gate(
         author=DELIVERY_GATE_AUTHOR,
         status="todo" if rework else "blocked",
         text=(
-            f"NEEDS WORK: {problem} — {observation}. {instruction}"
+            text_codes.say(
+                "gate.delivery_rework",
+                f"NEEDS WORK: {problem} — {observation}. {''.join(asked)}",
+                quote=observation,
+                problem=named,
+                instruction=[a for a in asked if a],
+            )
             if rework
             else repeat_delivery.blocked_text(problem, same, observation)
             if same
-            else f"{problem.capitalize()} after {previous_gate_reworks} "
-            f"rework(s) — blocked for manual triage: {observation}"
+            else text_codes.say(
+                "gate.delivery_blocked",
+                f"{problem.capitalize()} after {previous_gate_reworks} "
+                f"rework(s) — blocked for manual triage: {observation}",
+                quote=observation,
+                count=previous_gate_reworks,
+                problem=named,
+            )
         ),
     )
     gate_text = gate_event.payload["text"]
@@ -133,7 +152,7 @@ async def _send_back_from_delivery_gate(
             "message": f"🧱 {problem.capitalize()} for {item.title}: {observation}",
             "message_key": "glassroom.events.delivery_gate",
             "message_params": {
-                "problem": problem,
+                "problem": text_codes.nested(named),
                 "task": item.title,
                 "detail": observation,
             },

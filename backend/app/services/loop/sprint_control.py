@@ -25,6 +25,7 @@ from models import BacklogItem, OutboxEvent, Sprint
 from nats_client import NATSClient
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.platform.glassroom import publish_glassroom
 from services.tasks import task_events
 
@@ -39,7 +40,9 @@ OPEN_STATUSES = (ACTIVE, "needs_split", PLANNED, PAUSED)
 
 # The autonomy level at which every approved task waits for a person.
 HUMAN_LED_LEVEL = 1
-HUMAN_LED_REASON = "autonomy level 1: every approved task waits for a person"
+HUMAN_LED_REASON = text_codes.say(
+    "reason.human_led", "autonomy level 1: every approved task waits for a person"
+)
 
 # Words a provider uses when the account has run out of money or quota, as
 # opposed to a transient rate limit.
@@ -86,9 +89,11 @@ def credit_failure(result: dict[str, Any]) -> str | None:
 
 
 def credit_reason(provider: str) -> str:
-    return (
+    return text_codes.say(
+        "reason.no_credit",
         f"No credit at {provider}: the provider refused the call for lack of "
-        "balance or quota. Top up the account, then resume the sprint."
+        "balance or quota. Top up the account, then resume the sprint.",
+        provider=provider,
     )
 
 
@@ -97,7 +102,7 @@ def pause(session: Session, sprint: Sprint, reason: str | None = None) -> bool:
     if sprint.status not in (ACTIVE, "needs_split"):
         return False
     sprint.status = PAUSED
-    sprint.pause_reason = reason
+    sprint.pause_reason = None if reason is None else str(reason)
     session.add(sprint)
     return True
 
@@ -128,7 +133,7 @@ def pause_task_for_credit(
                 "paused",
                 task_events.SYSTEM,
                 status="todo",
-                text=f"Paused: {credit_reason(provider)}",
+                text=text_codes.paused(credit_reason(provider)),
             )
         session.commit()
 
@@ -145,6 +150,7 @@ async def publish_credit_pause(
             "source": "task_worker",
             "task_status": PAUSED,
             "message": f"⏸ {credit_reason(provider)}",
+            **text_codes.fields(text_codes.paused(credit_reason(provider))),
         },
     )
 
@@ -206,7 +212,10 @@ def stop(session: Session, sprint: Sprint) -> int:
             "blocked",
             task_events.SYSTEM,
             status="blocked",
-            text="Stopped: a Manager stopped the sprint; nothing more runs on it.",
+            text=text_codes.say(
+                "sprint.stopped",
+                "Stopped: a Manager stopped the sprint; nothing more runs on it.",
+            ),
             payload={"stopped_by": "person"},
             created_at=now.isoformat(),
             company_id=sprint.company_id,
@@ -230,7 +239,8 @@ def person_acceptance_reason(
         return HUMAN_LED_REASON
     from services.evidence import browser_smoke
 
-    return browser_smoke.unobserved_reason(engine, company_id, item_id)
+    reason = browser_smoke.unobserved_reason(engine, company_id, item_id)
+    return text_codes.say("reason.browser_unobserved", reason) if reason else None
 
 
 def workflow_approvers(session: Any, task_id: int | None) -> str | list[str] | None:

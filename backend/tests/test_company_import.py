@@ -4,6 +4,7 @@ machine or an Owner's audited settings, routines arrive off, and the
 backend's own digest is recorded beside the file's claim."""
 
 import copy
+import secrets
 
 import pytest
 import test_agent_access
@@ -171,3 +172,39 @@ def test_a_routine_for_a_role_the_file_does_not_hire_is_left_out(
 
     assert body["created"]["routines"] == 0
     assert any(s["what"] == "routines[0]" for s in body["skipped"])
+
+
+def _named(session, name):
+    return session.exec(select(Company).where(Company.company_name == name)).all()
+
+
+def test_a_repeated_import_returns_the_first_company(
+    test_client, sqlite_session, company, exported
+):
+    headers = {**company["outsider"], "Idempotency-Key": secrets.token_hex(8)}
+
+    first = _import(test_client, headers, exported, company_name="Acme once")
+    again = _import(test_client, headers, exported, company_name="Acme once")
+    other = _import(test_client, headers, exported, company_name="Acme twice")
+
+    assert (first.status_code, again.status_code) == (201, 201), first.text
+    assert again.json() == first.json()
+    assert first.json()["created"]["routines"] == 1
+    assert len(_named(sqlite_session, "Acme once")) == 1
+    assert other.status_code == 422
+    assert other.json()["detail"]["code"] == "idempotency_key_reused"
+    assert _named(sqlite_session, "Acme twice") == []
+
+
+def test_an_import_that_fails_half_way_leaves_nothing(
+    sqlite_session, exported, monkeypatch
+):
+    def fail(*args, **kwargs):
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(company_import.routines, "create", fail)
+    with pytest.raises(RuntimeError):
+        company_import.import_company(sqlite_session, exported, None, None, "Acme half")
+    sqlite_session.rollback()
+
+    assert _named(sqlite_session, "Acme half") == []

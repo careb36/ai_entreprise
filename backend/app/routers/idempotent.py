@@ -1,6 +1,7 @@
 """The ``Idempotency-Key`` header of the routes that create something once.
 
-``POST /v1/init_company`` and ``POST /v1/start_sprint`` take it. The header is
+``POST /v1/init_company``, ``POST /v1/companies/import`` and
+``POST /v1/start_sprint`` take it. The header is
 optional; without it a route behaves as if this module did not exist. A
 refusal is ``{"code", "message"}``: 400 for a malformed key, 409 while the
 first request runs, 422 when the key came with other content before

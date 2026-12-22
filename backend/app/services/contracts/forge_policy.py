@@ -6,9 +6,10 @@ holds the project. Contact with an outside forge (GitHub, GitLab,
 Bitbucket...) is a recorded decision, ``companies.forge_policy``:
 
 - ``none``: never contacts a remote. The base is not fetched before a new
-  branch, and publishing is refused (409 ``forge_disabled``).
-- ``fetch``: reads the base from its remote before a new branch. Publishing
-  is refused.
+  branch, pull requests are not imported, and publishing is refused (409
+  ``forge_disabled``).
+- ``fetch``: reads the base from its remote before a new branch, and the pull
+  requests of a repository the company bound. Publishing is refused.
 - ``publish``: fetch, plus the Manager's publish actions (push, open the
   request, read its comments back).
 
@@ -57,14 +58,17 @@ def allows_publish(policy: Any) -> bool:
     return parse(policy) == PUBLISH
 
 
-def refusal(policy: Any, action: str = "publish to a remote") -> dict[str, Any]:
-    """The 409 body of an action the policy does not allow."""
+def refusal(
+    policy: Any, action: str = "publish to a remote", needed: str = PUBLISH
+) -> dict[str, Any]:
+    """The 409 body of an action the policy does not allow; *needed* is the
+    lowest policy that allows it."""
     current = parse(policy)
     return {
         "code": FORGE_DISABLED,
         "forge_policy": current,
         "message": (
             f"This company's forge policy is {current!r}: it does not {action}. "
-            "An Owner can set it to 'publish' in the company's settings."
+            f"An Owner can set it to {needed!r} in the company's settings."
         ),
     }

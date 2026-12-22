@@ -9,6 +9,7 @@ releases.
 
 from __future__ import annotations
 
+from services.contracts import text_codes
 from services.tasks import task_events
 from task_views_helpers import _company, _sprint, _task
 
@@ -112,3 +113,51 @@ def test_a_paused_sprint_says_why_on_the_board(test_client, sqlite_session):
     board = test_client.get(f"/v1/sprints/{sprint.id}/board").json()
     assert board["sprint"]["pause_kind"] == "nothing_done"
     assert board["sprint"]["pause_reason"].startswith("No task of this sprint")
+
+
+def test_the_platform_s_reason_carries_its_code_and_an_older_one_none(
+    test_client, sqlite_session
+):
+    company = _company(sqlite_session)
+    sprint = _sprint(sqlite_session, company)
+    reason = text_codes.say("reason.abrupt_end", "Output appears to end abruptly")
+    text = f"Pre-review quality gate failed after 2 rework(s) — manual triage: {reason}"
+    coded = _blocked(
+        sqlite_session,
+        sprint,
+        text_codes.say("gate.text_blocked", text, count=2, reason=reason),
+    )
+    older = _blocked(sqlite_session, sprint, text)
+
+    cards = _cards(test_client, sprint)
+    said = {
+        "message_key": "serverText.gate.text_blocked",
+        "message_params": {
+            "count": 2,
+            "reason": {
+                "text": "Output appears to end abruptly",
+                "message_key": "serverText.reason.abrupt_end",
+                "message_params": {},
+            },
+        },
+    }
+    # The English sentence stays as it was, with the code beside it.
+    hold = {"kind": "person", "reason": text}
+    assert cards[coded.id]["observed"]["hold"] == hold | said
+    assert cards[older.id]["observed"]["hold"] == hold
+    comment = cards[coded.id]["comments"][-1]
+    assert comment["text"] == text
+    assert {k: comment[k] for k in said} == said
+    # The event holds the same, inside its hash; an event without a code still verifies.
+    event = task_events.for_task(sqlite_session, coded.id)[-1]
+    assert {k: event.payload[k] for k in ("text", *said)} == {"text": text, **said}
+    for item in (coded, older):
+        assert task_events.verify_chain(sqlite_session, item.id)["status"] == "intact"
+
+    inbox = test_client.get("/v1/inbox", params={"company_id": company.id}).json()
+    listed = {row["id"]: row for row in inbox["blocked_tasks"]}
+    assert {k: listed[coded.id][k] for k in ("reason", *said)} == {
+        "reason": text,
+        **said,
+    }
+    assert "message_key" not in listed[older.id]

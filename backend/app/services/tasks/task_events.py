@@ -75,6 +75,7 @@ from models import BacklogItem, BoardColumn, Sprint, TaskEvent
 from sqlalchemy import text as sql_text
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.tasks import board
 
 KINDS = frozenset(
@@ -297,7 +298,8 @@ def record(
 
     *status*, when given, is the task's status after the transition. *text*
     is the comment people read (none for an event without one, such as an
-    escalation whose text is the message). The caller commits.
+    escalation whose text is the message); one said with ``text_codes.say``
+    leaves its code beside it on both. The caller commits.
     """
     if kind not in KINDS:
         raise UnknownEventKind(kind)
@@ -316,6 +318,8 @@ def record(
     # A person's text is kept whole (a review body and its line comments are
     # the Developer's instructions); only what the platform writes is capped.
     rendered = (text if actor == PERSON else text[:TEXT_LIMIT]) if text else None
+    # The quote is kept as whole as the text is.
+    coded = text_codes.fields(text, None if actor == PERSON else TEXT_LIMIT)
     if rendered:
         comment_author = author or _DEFAULT_AUTHORS.get(actor, actor)
         implied = actor_for(comment_author)
@@ -324,7 +328,9 @@ def record(
             # author; the two must name the same party.
             raise ValueError(f"actor {actor!r} cannot sign as {comment_author!r}")
         body.setdefault("author", comment_author)
-        body["text"] = rendered
+        body["text"] = str(rendered)
+        # The platform's own sentence also carries its code (``text_codes``).
+        body.update(coded)
         for name, value in flags_for(comment_author, rendered).items():
             body.setdefault(name, value)
     for name, value in (flags or {}).items():
@@ -364,7 +370,8 @@ def record(
             *board.comment_list(item.comments),
             {
                 "author": body["author"],
-                "text": rendered,
+                "text": body["text"],
+                **coded,
                 "created_at": created_at or datetime.now(UTC).isoformat(),
                 "event_id": event.id,
                 # Who, for a person's comment (board_moves.person_fields).

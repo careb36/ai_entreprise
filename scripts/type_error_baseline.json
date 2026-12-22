@@ -235,8 +235,7 @@
       "union-attr": 1
     },
     "backend/app/services/loop/workflow_engine.py": {
-      "operator": 3,
-      "union-attr": 2
+      "operator": 3
     },
     "backend/app/services/loop/workflow_proposals.py": {
       "union-attr": 1

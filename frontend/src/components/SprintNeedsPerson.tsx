@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight, CircleCheck, GitMerge } from 'lucide-react'
 import type { BacklogItem, SprintBoard } from '../services/api'
 import { HoldBadge } from './board/HoldBadge'
+import { ServerText } from './ServerText'
 import { CountPill, Panel, StatusBadge } from './ui'
 
 /** Where the integration panel is on the Overview (`pages/SprintWorkspace.tsx`). */
@@ -16,7 +17,7 @@ function waitingTasks(columns: Record<string, BacklogItem[]>): BacklogItem[] {
 /**
  * What the sprint needs a person for, first on its Overview: the tasks the
  * backend says only a person moves (`observed.waits_for_person`), each with
- * the kind of hold and the reason as recorded, and an integration that
+ * the kind of hold and the recorded reason, and an integration that
  * failed. Nothing waiting is one quiet line.
  */
 export function SprintNeedsPerson({ sprint, columns }: { sprint: SprintBoard['sprint']; columns: Record<string, BacklogItem[]> }) {
@@ -45,7 +46,7 @@ export function SprintNeedsPerson({ sprint, columns }: { sprint: SprintBoard['sp
                   <HoldBadge hold={task.observed?.hold} />
                 </span>
                 {task.observed?.hold?.reason && (
-                  <span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted">{task.observed.hold.reason}</span>
+                  <span className="mt-0.5 line-clamp-2 block text-xs text-fg-muted"><ServerText message={task.observed.hold} stored={task.observed.hold.reason} /></span>
                 )}
               </span>
               <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-fg-muted" />

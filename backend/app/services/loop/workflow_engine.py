@@ -72,7 +72,7 @@ from models import BacklogItem, Sprint, TaskEvent, TaskWorkflowRun, WorkflowDefi
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
-from services.contracts import workflow_plan, workflows
+from services.contracts import text_codes, workflow_plan, workflows
 from services.loop import workflow_bindings
 from services.platform.agent_service import AgentService
 from services.tasks import board, task_events, task_projection
@@ -350,8 +350,13 @@ def refuse(session: Session, item: BacklogItem, error: CannotRun) -> None:
         "blocked",
         task_events.SYSTEM,
         status="blocked",
-        text=f"Workflow {named} cannot run ({error.reason}): {error.detail}. "
-        "Blocked for manual triage.",
+        text=text_codes.say(
+            "workflow.cannot_run",
+            f"Workflow {named} cannot run ({error.reason}): {error.detail}. "
+            "Blocked for manual triage.",
+            quote=f"{error.reason}: {error.detail}",
+            name=named if who.get("name") else "—",
+        ),
         payload={"reason": f"workflow {error.reason}", "workflow": who},
         flags=PERSON_FLAGS,
     )
@@ -406,12 +411,21 @@ def guard_reason(pin: TaskWorkflowRun | None, verification: Any) -> str | None:
     )
     if reading["decision"] != workflows.GUARD_REFUSE:
         return None
-    why = (
-        "no Verification of this delivery is recorded"
-        if verdict is None
-        else f"its latest Verification is {verdict}, not verified"
+    guard = f"the terminal guard of workflow {pin.name} v{pin.version}"
+    if verdict is None:
+        return text_codes.say(
+            "reason.guard_unrecorded",
+            f"{guard}: no Verification of this delivery is recorded",
+            name=pin.name,
+            version=pin.version,
+        )
+    return text_codes.say(
+        "reason.guard_verdict",
+        f"{guard}: its latest Verification is {verdict}, not verified",
+        name=pin.name,
+        version=pin.version,
+        verdict=text_codes.verdict(verdict),
     )
-    return f"the terminal guard of workflow {pin.name} v{pin.version}: {why}"
 
 
 def approve_of(pin: TaskWorkflowRun | None) -> dict[str, Any] | None:
@@ -438,9 +452,12 @@ def approve_always_reason(pin: TaskWorkflowRun | None) -> str | None:
     """Why the pinned ``approve`` step holds every delivery for acceptance,
     or ``None`` when it asks only when the guard does."""
     step = approve_of(pin)
-    if step is None or step["when"] != "always":
+    if pin is None or step is None or step["when"] != "always":
         return None
-    return (
+    return text_codes.say(
+        "reason.approve_always",
         f"the approve step of workflow {pin.name} v{pin.version} asks for "
-        "acceptance of every delivery"
+        "acceptance of every delivery",
+        name=pin.name,
+        version=pin.version,
     )

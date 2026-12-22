@@ -54,6 +54,11 @@ compose the tools from them.
   version stays verifiable; a vector is never edited to make a test pass.
 - The thread is re-read under the chain's lock before a comment is appended,
   so a stale writer never drops a comment committed meanwhile.
+- The platform's own text is said with its code (`contracts/text_codes.say`):
+  `record` stores `message_key`, `message_params` and `message_quote` on the
+  event, inside its hash, and on the comment. These are added fields: no
+  stored row is rewritten, and an event without them still verifies. The
+  readers go on matching the English `text`.
 - A person's text is kept whole; text the platform writes is capped at
   `TEXT_LIMIT` (4000).
 - A person's change carries who made it (`PERSON_FIELDS`: `by`, `user_id`,

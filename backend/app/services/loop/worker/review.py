@@ -36,6 +36,7 @@ from models import Agent, BacklogItem, Sprint
 from nats_client import NATSClient
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.evidence import delivery_gate
 from services.loop import (
     in_flight,
@@ -402,7 +403,10 @@ async def _block_missing_deliverable(
         "blocked",
         "system",
         status="blocked",
-        text="QA review aborted: no deliverable found in task comments.",
+        text=text_codes.say(
+            "review.no_deliverable",
+            "QA review aborted: no deliverable found in task comments.",
+        ),
     )
     session.commit()
 
@@ -475,7 +479,10 @@ async def _recover_to_review(
         "recovered",
         "system",
         status="in_review",
-        text="Autonomous recovery detected a blocked task with an existing deliverable and no explicit block reason. Returning it to QA review.",
+        text=text_codes.say(
+            "review.recovered",
+            "Autonomous recovery detected a blocked task with an existing deliverable and no explicit block reason. Returning it to QA review.",
+        ),
     )
 
     sprint = session.get(Sprint, item.sprint_id)
@@ -515,7 +522,9 @@ async def _requeue_blocked(
         "retried",
         "system",
         status="todo",
-        text="Automatic retry — re-queuing blocked task.",
+        text=text_codes.say(
+            "review.retried", "Automatic retry — re-queuing blocked task."
+        ),
     )
 
     sprint = session.get(Sprint, item.sprint_id)

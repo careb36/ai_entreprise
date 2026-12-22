@@ -1,6 +1,7 @@
 import i18n from '../../i18n'
 import type { BacklogItem } from '../../services/api'
 import type { Translate } from '../../i18n/translate'
+import { serverTextLine } from '../../lib/serverText'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -80,7 +81,7 @@ export function extractBlockedReason(comments: BacklogItem['comments'] | undefin
       lowered.includes('missing deliverable') ||
       lowered.includes('freeze after')
     ) {
-      return text
+      return serverTextLine(entries[index], text)
     }
   }
   return undefined

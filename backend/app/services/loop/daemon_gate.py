@@ -34,6 +34,7 @@ from models import BacklogItem, Sprint
 from nats_client import NATSClient
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.contracts.tool_calls import WORKSPACE_SERVER
 from services.loop import sprint_control
 from services.platform.agent_service import AgentService
@@ -42,11 +43,12 @@ from services.tasks import task_events
 from services.workspace import daemon_liveness, workspace_daemon
 
 ACTION = "sprint_daemon_absent"
-REASON = (
+REASON = text_codes.say(
+    "reason.daemon_absent",
     "The workspace daemon is not answering (NATS: no responders), so no agent "
     "can read or change the project. Start it on the computer that holds the "
     "projects with ./scripts/start-daemon.sh (.\\scripts\\start-daemon.ps1 on "
-    "Windows), then resume the sprint."
+    "Windows), then resume the sprint.",
 )
 
 
@@ -102,7 +104,7 @@ def hold(engine: Any, item_id: int, observed: str) -> int | None:
                 "paused",
                 task_events.SYSTEM,
                 status="todo",
-                text=f"Paused: {REASON}",
+                text=text_codes.paused(REASON),
             )
         session.commit()
         return sprint.id if paused else None
@@ -121,5 +123,6 @@ async def publish(nats_client: NATSClient | None, sprint_id: int) -> None:
             "role": "System",
             "task_status": sprint_control.PAUSED,
             "message": f"⏸ {REASON}",
+            **text_codes.fields(text_codes.paused(REASON)),
         },
     )

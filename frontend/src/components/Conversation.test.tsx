@@ -133,6 +133,34 @@ describe('Conversation', () => {
     expect(screen.getByText(/Carried over from task 3/)).toBeInTheDocument()
   })
 
+  it("words the platform's notes and a gate's message, and leaves a role's words as said", async () => {
+    const gate = {
+      ...MESSAGES[1], id: 9, from_name: 'Verifier', from_role: 'Verifier', body: 'NEEDS WORK: tests failed — 1 failed. Fix it.',
+      message_key: 'serverText.gate.delivery_rework', message_quote: `1 failed ${'x'.repeat(600)}`,
+      message_params: {
+        problem: { text: 'tests failed', message_key: 'serverText.problem.tests_failed', message_params: {} },
+        instruction: [{ text: 'Fix it.', message_key: 'serverText.instruction.fix_code', message_params: {} }],
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, { messages: [MESSAGES[0], gate] })))
+    const comments = [{
+      author: 'System', text: 'Automatic retry — re-queuing blocked task.', created_at: '2026-10-18T09:00:00Z',
+      message_key: 'serverText.review.retried', message_params: {},
+    }]
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter><Conversation companyId={4} taskId={31} comments={comments} /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const items = await screen.findAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Retried on its own: back in the queue.')
+    expect(items[1]).toHaveTextContent('Delivered "Login form"')
+    expect(items[2]).toHaveTextContent("Sent back for another attempt: the tests failed. The agent is asked to fix the code so the project's checks pass.")
+    // Its long quote is cut with a button for the rest, like any long text.
+    fireEvent.click(within(items[2]).getByRole('button', { name: 'Show more' }))
+    expect(items[2]).toHaveTextContent('x'.repeat(600))
+  })
+
   it("joins a task's board comments that no message says, in time order, once each", async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, { messages: MESSAGES.slice(0, 2) })))
     const comments = [

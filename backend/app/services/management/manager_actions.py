@@ -31,6 +31,7 @@ from models.manager import ManagerDecision
 from sqlalchemy import update
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.learning import procedures
 from services.loop import run_review
 from services.loop.carry_over import carried_over
@@ -143,8 +144,14 @@ def act(session: Session, row: ManagerDecision, rule: str) -> str:
         _accept(
             session,
             item,
-            f"{ACCEPTED_PREFIX} under the company's policy (rule {rule}, "
-            f"decision #{row.id}): {reason}",
+            text_codes.say(
+                "manager.accepted",
+                f"{ACCEPTED_PREFIX} under the company's policy (rule {rule}, "
+                f"decision #{row.id}): {reason}",
+                quote=reason,
+                rule=rule,
+                decision=row.id,
+            ),
         )
         outcome = "accepted"
     elif row.category == "adopt_procedure":
@@ -291,8 +298,13 @@ def _override(session: Session, row: ManagerDecision, actor: str) -> dict[str, A
             "moved",
             task_events.PERSON,
             status="blocked",
-            text=f"{OVERRIDE_PREFIX} {actor} took back the Manager agent's acceptance "
-            f"(decision #{row.id}); the delivery waits for a person again.",
+            text=text_codes.say(
+                "person.took_back_acceptance",
+                f"{OVERRIDE_PREFIX} {actor} took back the Manager agent's acceptance "
+                f"(decision #{row.id}); the delivery waits for a person again.",
+                by=actor,
+                decision=row.id,
+            ),
         )
         outcome = "waits_for_a_person"
     elif row.category == "adopt_procedure":

@@ -70,7 +70,9 @@ async def request_sync(
         return {
             "ok": False,
             "outcome": forge_policy.FORGE_DISABLED,
-            "reason": forge_policy.refusal(policy, "read the remote")["message"],
+            "reason": forge_policy.refusal(
+                policy, "read the remote", needed=forge_policy.FETCH
+            )["message"],
             "forge_policy": policy,
             "remote_contacted": False,
         }

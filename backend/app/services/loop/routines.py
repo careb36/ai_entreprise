@@ -172,7 +172,10 @@ def create(
     payload: dict[str, Any],
     actor: dict[str, Any] | None,
     now: datetime | None = None,
+    commit: bool = True,
 ) -> Routine:
+    """A new routine. A refusal comes before anything is written, so a caller
+    with *commit* off keeps its transaction and may go on."""
     missing = [k for k in ("title", "assignee", "schedule") if not payload.get(k)]
     if missing:
         raise RoutineRefused(422, f"missing: {', '.join(missing)}")
@@ -188,6 +191,8 @@ def create(
     session.flush()
     routine_revisions.write(session, routine, "Created", actor)
     _audit(session, routine, "routine_created", {"routine": view(routine)}, actor)
+    if not commit:
+        return routine
     session.commit()
     session.refresh(routine)
     return routine

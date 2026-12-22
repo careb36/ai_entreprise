@@ -33,7 +33,7 @@ from models import BacklogItem, Sprint
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
-from services.contracts import workflow_plan
+from services.contracts import text_codes, workflow_plan
 from services.loop import workflow_engine
 from services.platform.agent_service import AgentService
 from services.tasks import task_events
@@ -80,9 +80,14 @@ def hold(engine: Engine, item_id: int, cli: str | None, reason: str) -> None:
             "blocked",
             task_events.SYSTEM,
             status="blocked",
-            text=f"Workflow {named} requires a console producer, and none could "
-            f"run: {reason}. The model does not produce it in its place. "
-            "Blocked for a person: move it back to To do once the CLI can run.",
+            text=text_codes.say(
+                "workflow.no_console",
+                f"Workflow {named} requires a console producer, and none could "
+                f"run: {reason}. The model does not produce it in its place. "
+                "Blocked for a person: move it back to To do once the CLI can run.",
+                quote=reason,
+                name=named if who else "—",
+            ),
             payload={
                 "reason": f"workflow {UNAVAILABLE}",
                 "workflow": who,

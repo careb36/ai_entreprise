@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useSodReport } from '../hooks/useDuties'
 import { Bot, CircleHelp, ShieldAlert, ShieldCheck, ShieldX, Siren, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { errorDetail, type SodApproval, type SodReport } from '../services/api'
+import { useRoleLabel } from '../lib/sprintTeam'
 import { Panel, StatusBadge, type StatusTone, TABLE, TD, TH, TR } from './ui'
 
 const STATUSES = ['separated', 'exception', 'emergency', 'violation', 'unattributed', 'not_a_person'] as const
@@ -105,10 +106,12 @@ function Approvals({ rows, label }: { rows: SodApproval[]; label: string }) {
 
 function Matrix({ matrix }: { matrix: SodReport['matrix'] }) {
   const { t } = useTranslation()
+  const agentRole = useRoleLabel()
+  const memberRole = (role: string) => t(`members.roles.${role}`, { defaultValue: role })
   const rows = [
-    ...matrix.members.map(m => ({ key: `m${m.user_id}`, name: m.label, role: m.effective_role ?? t('duties.report.formerMember'), flag: m.holds_request_and_approval, counts: m })),
-    ...matrix.roles.map(r => ({ key: `r${r.role}`, name: t('duties.report.allWithRole', { role: r.role }), role: r.role, flag: false, counts: r })),
-    ...matrix.agents.map(a => ({ key: `a${a.role}`, name: a.role, role: t('duties.report.agent'), flag: false, counts: a })),
+    ...matrix.members.map(m => ({ key: `m${m.user_id}`, name: m.label, role: m.effective_role ? memberRole(m.effective_role) : t('duties.report.formerMember'), flag: m.holds_request_and_approval, counts: m })),
+    ...matrix.roles.map(r => ({ key: `r${r.role}`, name: t('duties.report.allWithRole', { role: memberRole(r.role) }), role: memberRole(r.role), flag: false, counts: r })),
+    ...matrix.agents.map(a => ({ key: `a${a.role}`, name: agentRole(a.role), role: t('duties.report.agent'), flag: false, counts: a })),
   ]
   return (
     <div className="overflow-x-auto">

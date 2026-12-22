@@ -1,5 +1,6 @@
 import { fetchApi, type Http } from './client'
 import { idempotencyHeaders } from './idempotency'
+import type { CodedText } from './messages'
 import type { RunWindowHold } from './runWindow'
 import { timeLimitMs } from './timeLimits'
 
@@ -12,7 +13,7 @@ export interface BacklogItem {
   priority: 'low' | 'medium' | 'high' | 'critical'
   assignee?: string
   /** `by`/`identified`: who made a person's change, from the signed-in session (issue #767). */
-  comments: { author: string; text: string; created_at: string; by?: string | null; identified?: boolean }[]
+  comments: ({ author: string; text: string; created_at: string; by?: string | null; identified?: boolean } & CodedText)[]
   created_at: string
   updated_at: string
   covers?: string[]; kind?: 'acceptance_tests' | null // Criteria ids the task covers; QA's test-writing task of a requirement.
@@ -41,7 +42,7 @@ export interface ObservedFacts {
 
 /** What holds a task back, read from its record by the backend. */
 export type TaskHoldKind = 'person' | 'dependency' | 'retry_pending' | 'review_pending' | 'frozen' | 'risk_hold' | 'run_window'
-export interface TaskHold {
+export interface TaskHold extends CodedText {
   kind: TaskHoldKind
   /** The latest verdict's text (person, retry_pending) or the hold's note (risk_hold). */
   reason?: string

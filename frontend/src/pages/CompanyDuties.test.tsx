@@ -62,7 +62,7 @@ const report = {
   matrix: {
     duties: ['request', 'plan', 'deliver', 'verify', 'approve', 'release'],
     members: [{ user_id: 11, label: 'Ana', effective_role: 'Manager', member: true, request: 2, plan: 0, deliver: 0, verify: 0, approve: 1, release: 0, holds_request_and_approval: true }],
-    roles: [],
+    roles: [{ role: 'Manager', request: 2, plan: 0, deliver: 0, verify: 0, approve: 1, release: 0 }],
     agents: [{ role: 'QA', request: 0, plan: 0, deliver: 0, verify: 2, approve: 0, release: 0 }],
   },
 }
@@ -141,7 +141,8 @@ describe('CompanyDuties', () => {
     const matrix = within(section).getByRole('table', { name: 'Who did which duty' })
     const ana = within(matrix).getByText('Ana').closest('tr') as HTMLElement
     expect(within(ana).getByText('requests and approves')).toBeInTheDocument()
-    expect(within(matrix).getByText('QA')).toBeInTheDocument()
+    expect(within(matrix).getByText('QA Engineer')).toBeInTheDocument()
+    expect(within(matrix).getByText('Everyone with the Manager role')).toBeInTheDocument()
   })
 
   it('flags a missed review and sends a decision for every account', async () => {

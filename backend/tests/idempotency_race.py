@@ -12,9 +12,11 @@ from types import SimpleNamespace
 
 from fastapi import HTTPException
 from models import Company, Sprint
+from routers.company_export import CompanyImportRequest, import_company
 from routers.enterprise import init_company
 from routers.sprint import start_sprint
 from schemas import CompanyInitRequest, SprintStartRequest
+from services.management import company_export
 from services.platform import idempotency, locks
 from sqlmodel import Session, func, select
 
@@ -41,7 +43,27 @@ def _hold(outcomes, results):
     assert results == 1
 
 
-def _both_routes(engine, race):
+def _import(engine, race):
+    name = f"Import {secrets.token_hex(4)}"
+    routine = {"title": "Daily", "assignee": "Developer"}
+    routine["schedule"] = {"every": "day", "at": "09:00", "timezone": "UTC"}
+    file = {
+        "manifest": {"format": company_export.FORMAT},
+        "content": {
+            "company": {"company_name": name},
+            "agents": [{"role": "Developer"}],
+            "routines": [routine],
+        },
+    }
+    req, key = CompanyImportRequest(file=file), secrets.token_hex(8)
+    made = _outcomes(engine, race, lambda s: import_company(req, s, None, key))
+    with Session(engine) as session:
+        ids = session.exec(select(Company.id).where(Company.company_name == name)).all()
+    _hold(made, len(ids))
+
+
+def _every_route(engine, race):
+    _import(engine, race)
     name = f"Race {secrets.token_hex(4)}"
     company = CompanyInitRequest(company_name=name, agents=[{"role": "PO"}])
     app = SimpleNamespace(state=SimpleNamespace(nats_client=None))
@@ -77,7 +99,7 @@ def _both_routes(engine, race):
 
 
 def check(engine, race, monkeypatch):
-    _both_routes(engine, race)
+    _every_route(engine, race)
 
     @contextmanager
     def no_lock(session, name, ident=0):
@@ -85,4 +107,4 @@ def check(engine, race, monkeypatch):
 
     # The unique constraint alone holds: the lock only spares the work.
     monkeypatch.setattr(locks, "held_by_transaction", no_lock)
-    _both_routes(engine, race)
+    _every_route(engine, race)

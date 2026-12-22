@@ -36,6 +36,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from models import AgentRun, AgentRunApproval, BacklogItem, Procedure, Sprint, User
 from models.agent_run import IN_HOUSE_PRODUCERS
 from models.manager import ManagerDecision
+from services.contracts import text_codes
 from services.learning import scrum_master
 from services.loop import run_window_gate, sprint_archive
 from services.loop.carry_over import carried_over, carry_mark
@@ -178,7 +179,9 @@ async def inbox(
                 "sprint_id": sprint.id,
                 "sprint_name": sprint.sprint_name,
                 "sprint_status": sprint.status,
-                "reason": records[item.id].block_reason()[:REASON_LIMIT],
+                "reason": (why := records[item.id].block_reason())[:REASON_LIMIT],
+                # Its code when it is the platform's own text (``text_codes``).
+                **text_codes.fields_in(records[item.id].comments, why),
                 # The ScrumMaster's answer to the escalation, a claim for the
                 # person to weigh: another attempt (with a brief) or a person.
                 "triage": triages.get(item.id),
@@ -192,7 +195,7 @@ async def inbox(
                 "marked_for_carry_over": carry_mark(item, records[item.id]) is True,
                 "updated_at": item.updated_at.isoformat() if item.updated_at else None,
                 # A step only the owner takes that the app can run (#701).
-                **_owner_action_of(f"{item.title} {records[item.id].block_reason()}"),
+                **_owner_action_of(f"{item.title} {why}"),
             }
         )
 
