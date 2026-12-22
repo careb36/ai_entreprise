@@ -108,7 +108,7 @@ describe('company creation profile refresh', () => {
         nextSpanishStep()
         expect(screen.getByText('· Product Management & Backlog')).toBeInTheDocument()
         expect(screen.getByText('· Pruebas automatizadas')).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'Inicializar Fábrica' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Crear empresa' }))
         await waitFor(() => expect(init).toHaveBeenCalledOnce())
         const payload = init.mock.calls[0][0]
         const agents = payload.agents ?? []
@@ -144,7 +144,7 @@ describe('company creation profile refresh', () => {
         expect(screen.getByDisplayValue('Automated Testing')).toBeInTheDocument()
         expect(screen.queryByDisplayValue('Pruebas automatizadas')).not.toBeInTheDocument()
         nextSpanishStep()
-        fireEvent.click(screen.getByRole('button', { name: 'Inicializar Fábrica' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Crear empresa' }))
         await waitFor(() => expect(init).toHaveBeenCalledOnce())
         expect(init.mock.calls[0][0].agents).toEqual([
           expect.objectContaining({ role: 'PO', specialty: 'Product Management & Backlog', persona: 'External persona' }),
@@ -154,13 +154,13 @@ describe('company creation profile refresh', () => {
 
       it('localizes all five steps, validation, generated team defaults, options, and review', async () => {
         await renderSpanishWizard()
-        expect(screen.getByRole('heading', { name: 'Nueva Fábrica' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Nueva empresa' })).toBeInTheDocument()
         for (const step of ['Proyecto', 'Empresa', 'Autonomía', 'Equipo', 'Revisión']) {
           expect(screen.getByText(step)).toBeInTheDocument()
         }
         expect(screen.getByLabelText('Carpeta del proyecto')).toHaveAttribute('placeholder', '~/code/mi-app')
-        expect(screen.getByText('Daemon del espacio de trabajo conectado en ana-mbp (macOS)')).toBeInTheDocument()
-        expect(screen.getByText('Aún no se ha analizado ningún proyecto.')).toBeInTheDocument()
+        expect(screen.getByText('Conectado al equipo ana-mbp (macOS)')).toBeInTheDocument()
+        expect(document.body.textContent).not.toMatch(/fábrica|compañía|FABRIQUE_/i)
         nextSpanishStep()
         expect(screen.getByRole('heading', { name: 'Detalles de la empresa' })).toBeInTheDocument()
         fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'A' } })
@@ -185,13 +185,13 @@ describe('company creation profile refresh', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Añadir agente' }))
         expect(screen.getAllByTitle('Eliminar')).toHaveLength(5)
         nextSpanishStep()
-        expect(screen.getByRole('heading', { name: 'Revisar e inicializar' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Revisar y crear' })).toBeInTheDocument()
         expect(screen.getByText('Equipo — 5 agentes')).toBeInTheDocument()
         expect(screen.getByText(/Sprints de alcance M/)).toBeInTheDocument()
         expect(screen.getByText('Nivel 1')).toBeInTheDocument()
         expect(screen.getByText('5.5 M de tokens/mes')).toBeInTheDocument()
         expect(screen.getAllByRole('button', { name: 'Editar' })).toHaveLength(4)
-        expect(screen.getByRole('button', { name: 'Inicializar Fábrica' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Crear empresa' })).toBeInTheDocument()
         // No folder was given: the review says what that means.
         expect(screen.getByText(/Sin carpeta de proyecto.*no arrancan/)).toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/companyNew\./)
@@ -274,13 +274,13 @@ describe('company creation profile refresh', () => {
         nextSpanishStep()
         fireEvent.change(screen.getByPlaceholderText('Acme Corp'), { target: { value: 'Mi Fábrica' } })
         for (let step = 1; step < 4; step++) nextSpanishStep()
-        fireEvent.click(screen.getByRole('button', { name: 'Inicializar Fábrica' }))
-        await waitFor(() => expect(alert).toHaveBeenCalledWith(`Error al inicializar la fábrica: ${expected}`))
+        fireEvent.click(screen.getByRole('button', { name: 'Crear empresa' }))
+        await waitFor(() => expect(alert).toHaveBeenCalledWith(`No se pudo crear la empresa: ${expected}`))
         // Nothing the backend does not enforce is asked for or sent (issue #966).
         for (const field of ['permissions', 'governance', 'description', 'timezone']) {
           expect(init.mock.calls[0][0]).not.toHaveProperty(field)
         }
-        if (message) expect(await screen.findByText(`Error al inicializar la fábrica: ${message}`)).toBeInTheDocument()
+        if (message) expect(await screen.findByText(`No se pudo crear la empresa: ${message}`)).toBeInTheDocument()
         expect(init.mock.calls[0][0]).toEqual(expect.objectContaining({
           company_name: 'Mi Fábrica', default_scope_size: 'M',
           agents: expect.arrayContaining([expect.objectContaining({ role: 'Dev', seniority: 'Mid' })]),
@@ -325,7 +325,7 @@ describe('company creation profile refresh', () => {
     for (let step = 1; step < 4; step++) {
       fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     }
-    fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Create company/ }))
     expect(await screen.findByRole('status')).toBeInTheDocument()
     expect(me).toHaveBeenCalledOnce()
     expect(useAppStore.getState().companyId).toBe(14)
@@ -381,7 +381,7 @@ describe('company creation profile refresh', () => {
     for (let step = 1; step < 4; step++) {
       fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     }
-    fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Create company/ }))
     await waitFor(() => expect(alert).toHaveBeenCalledWith(
       'No foundation sprint was planned: the workspace daemon observed an existing repository with code in the project folder.',
     ))

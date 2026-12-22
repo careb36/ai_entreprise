@@ -86,7 +86,7 @@ describe('project folder on the user\'s computer', () => {
     expect(input).toHaveValue('')
     expect(input).toHaveAttribute('placeholder', '~/code/my-app')
     expect(screen.getByRole('button', { name: 'Scan' })).toBeDisabled()
-    expect(screen.getByText('Workspace daemon connected on ana-mbp (macOS)')).toBeInTheDocument()
+    expect(screen.getByText('Connected to the computer ana-mbp (macOS)')).toBeInTheDocument()
   })
 
   it('says it cannot tell when the daemon state is unknown, and shows how to start it only when absent', () => {
@@ -261,7 +261,7 @@ describe('project folder on the user\'s computer', () => {
     for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     // The review says that nobody checked it (issue #966).
     expect(screen.getByText('Nobody checked this folder: Workspace daemon not connected')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Create company/ }))
     await waitFor(() => expect(init).toHaveBeenCalledOnce())
     expect(init.mock.calls[0][0].project_path).toBe('C:\\Users\\ana\\source\\repos\\la-fabrique')
     // Nothing observed the folder: the Git workflow is not asked for.
@@ -290,7 +290,7 @@ describe('project folder on the user\'s computer', () => {
 
     expect(screen.getByRole('checkbox', { name: /Git branch per task/ })).toBeChecked()
     expect(screen.getByLabelText('Base branch task branches start from')).toHaveValue('main')
-    fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Create company/ }))
     await waitFor(() => expect(init).toHaveBeenCalledOnce())
     // A repository without a remote: the Owner's policy defaults to none, recorded at creation (#745).
     expect(init.mock.calls[0][0]).toMatchObject({ git_workflow: true, git_base_branch: 'main', doc_language: 'en', forge_policy: 'none', sync_base: false })
@@ -326,7 +326,7 @@ describe('project folder on the user\'s computer', () => {
     await scan('/home/ana/other')
     for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole('button', { name: 'Next →' }))
     expect(screen.getByLabelText('Base branch task branches start from')).toHaveValue('trunk')
-    fireEvent.click(screen.getByRole('button', { name: /Initialize Factory/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Create company/ }))
     await waitFor(() => expect(init).toHaveBeenCalledOnce())
     expect(init.mock.calls[0][0]).toMatchObject({ project_path: '/home/ana/other', git_workflow: true, git_base_branch: 'trunk' })
   })

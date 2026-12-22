@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2, Wand2 } from 'lucide-react'
 import { useGenerateAgentPrompt } from '../../hooks/useQueries'
 import type { ModelCatalogEntry } from '../../services/api'
+import { useRoleLabel } from '../../lib/sprintTeam'
 import type { AgentDraft } from './drafts'
 import { AUTO_RECOMMENDED_MODEL_IDS, recommendModelForRole } from './recommendation'
 import { COMMON_ROLES, SENIORITIES } from './display'
@@ -18,6 +19,7 @@ export function DraftFields({
   models: ModelCatalogEntry[]
 }) {
   const { t } = useTranslation()
+  const roleLabel = useRoleLabel()
   const id = useId()
   const generatePrompt = useGenerateAgentPrompt()
   const roleOptions = COMMON_ROLES.includes(draft.role) ? COMMON_ROLES : [draft.role, ...COMMON_ROLES]
@@ -76,7 +78,7 @@ export function DraftFields({
             value={draft.role}
             onChange={e => handleRoleChange(e.target.value)}
           >
-            {roleOptions.map(role => <option key={role} value={role}>{t(`teamRoles.${role}`, { defaultValue: role })}</option>)}
+            {roleOptions.map(role => <option key={role} value={role}>{roleLabel(role)}</option>)}
           </select>
         </div>
         <div>

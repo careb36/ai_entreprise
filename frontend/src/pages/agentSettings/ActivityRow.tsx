@@ -16,9 +16,9 @@ export function ActivityRow({
     )
   }
   return (
-    <div className={`flex items-center gap-3 text-xs text-fg-muted flex-wrap ${className}`}>
+    <div className={`flex flex-wrap items-center gap-x-1.5 text-xs text-fg-muted ${className}`}>
       <span className="tabular-nums text-fg">
-        {activity.total_tasks} {activity.total_tasks === 1 ? t('agentsConfig.taskSingular') : t('agentsConfig.taskPlural')}
+        {t('agentsConfig.workedOn', { count: activity.total_tasks })}
       </span>
       {/* The activity record keeps tokens, not money: a cost of 0 means "not tracked", never "free". */}
       {activity.total_cost_usd ? (
@@ -27,8 +27,12 @@ export function ActivityRow({
           <span className="tabular-nums text-fg">{formatCost(activity.total_cost_usd)}</span>
         </>
       ) : null}
-      <span aria-hidden="true">·</span>
-      <span>{formatRelativeTime(activity.last_run_at, t)}</span>
+      {activity.last_run_at && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span>{t('agentsConfig.lastWorked', { time: formatRelativeTime(activity.last_run_at, t) })}</span>
+        </>
+      )}
       {activity.last_model && (
         <>
           <span aria-hidden="true">·</span>

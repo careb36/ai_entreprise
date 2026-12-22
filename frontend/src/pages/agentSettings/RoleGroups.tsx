@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { ManagedAgent, ModelCatalogEntry } from '../../services/api'
 import { ChevronRight } from 'lucide-react'
 import { CountPill, Panel } from '../../components/ui'
+import { useRoleLabel } from '../../lib/sprintTeam'
 import type { AgentDraft } from './drafts'
 import { AgentCard } from './AgentCard'
 
@@ -34,6 +35,7 @@ export function RoleGroups({
   handleDuplicate: (agent: ManagedAgent) => void
 }) {
   const { t } = useTranslation()
+  const roleLabel = useRoleLabel()
   const card = (agent: ManagedAgent) => (
     <AgentCard
       key={agent.id}
@@ -79,7 +81,7 @@ export function RoleGroups({
                   aria-hidden="true"
                   className={`text-fg-muted transition-transform group-hover:text-fg motion-reduce:transition-none ${isCollapsed ? '' : 'rotate-90'}`}
                 />
-                {role}
+                {roleLabel(role)}
               </button>
             }
             count={<CountPill count={groupAgents.length} label={t('agentsConfig.agentCount', { count: groupAgents.length })} />}

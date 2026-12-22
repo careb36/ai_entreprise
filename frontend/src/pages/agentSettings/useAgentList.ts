@@ -3,7 +3,7 @@ import type { ManagedAgent } from '../../services/api'
 import { sortRoles } from './display'
 
 /** The list's search, role filter, grouping by role, and which cards and groups are open. */
-export function useAgentList(allAgents: ManagedAgent[]) {
+export function useAgentList(allAgents: ManagedAgent[], roleLabel: (role: string) => string) {
   const [searchQuery, setSearchQuery] = useState('')
   const [activeRoleFilter, setActiveRoleFilter] = useState<string | null>(null)
   const [expandedAgents, setExpandedAgents] = useState<Set<number>>(() => new Set())
@@ -28,6 +28,8 @@ export function useAgentList(allAgents: ManagedAgent[]) {
       const haystack = [
         agent.name,
         agent.role,
+        // What the page shows for the role is what a person types.
+        agent.role && roleLabel(agent.role),
         agent.specialty,
         agent.model,
         agent.seniority,
@@ -38,7 +40,7 @@ export function useAgentList(allAgents: ManagedAgent[]) {
         .toLowerCase()
       return haystack.includes(q)
     })
-  }, [allAgents, activeRoleFilter, searchQuery])
+  }, [allAgents, activeRoleFilter, searchQuery, roleLabel])
 
   const groupedByRole = useMemo(() => {
     const groups: Record<string, ManagedAgent[]> = {}

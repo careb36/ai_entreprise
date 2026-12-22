@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, RefreshCw, Search, X } from 'lucide-react'
+import { useRoleLabel } from '../../lib/sprintTeam'
 import { Button, Input, SegmentedFilter, Toolbar as BarGroup, type SegmentedOption } from '../../components/ui'
 
 const ALL = '__all__'
@@ -23,9 +24,10 @@ export function Toolbar({
   roleCounts: Map<string, number>
 }) {
   const { t } = useTranslation()
+  const roleLabel = useRoleLabel()
   const options: SegmentedOption<string>[] = [
     { value: ALL, label: t('agentsConfig.filterAll'), count: allAgentsCount },
-    ...filterChips.map(role => ({ value: role, label: role, count: roleCounts.get(role) })),
+    ...filterChips.map(role => ({ value: role, label: roleLabel(role), count: roleCounts.get(role) })),
   ]
   return (
     <BarGroup label={t('agentsConfig.toolbarLabel')} sticky>

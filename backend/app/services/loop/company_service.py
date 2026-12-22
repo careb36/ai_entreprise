@@ -28,7 +28,7 @@ from models import (
 from sqlmodel import Session, func, select
 
 from services.loop import agent_config_history, preconditions, sprint_control
-from services.models import company_models
+from services.models import company_models, run_cost
 from services.planning.sprint_planner import plan_foundation_sprint
 from services.platform.memory_graph import graph_enabled
 
@@ -338,19 +338,18 @@ class CompanyService:
         return [self._serialize_agent(agent, activity=activity) for agent in agents]
 
     def _load_agent_activity(self, company_id: int) -> dict[str, dict[str, Any]]:
-        """Aggregate audit_log into per-agent activity stats for the company."""
-        # Activity is aggregated per company from the audit log; sprints are
-        # not required for it (a company with no sprints has no activity).
-
+        """Per-agent activity from the audit log: the tasks an agent's turns belong to."""
+        # One row is one model turn, and a task takes several: tasks are counted
+        # by their correlation id (``task-<id>``), so a tool loop never inflates it.
         rows = self.session.exec(
             select(
                 AuditLog.agent_id,
-                func.count(AuditLog.id),
+                func.count(func.distinct(AuditLog.interaction_id)),
                 func.max(AuditLog.created_at),
                 func.coalesce(func.sum(AuditLog.cost_tokens), 0),
             )
             .where(AuditLog.company_id == company_id)
-            .where(AuditLog.action == "task.execute")
+            .where(AuditLog.action.in_(run_cost.TURN_ACTIONS))
             .group_by(AuditLog.agent_id)
         ).all()
 

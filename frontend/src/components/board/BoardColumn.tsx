@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, rectSortingStrategy, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import {
   AlertTriangle, ArrowRight, CheckCircle2, ChevronsLeft, ChevronsRight, Circle, GitPullRequest, Inbox, UserRoundCheck, XCircle,
 } from 'lucide-react'
@@ -67,11 +67,22 @@ export function BoardColumn(props: BoardColumnProps) {
   const attentionLabel = t('kanbanBoard.column.needsPerson', { count: attention })
   const dropRing = isOver ? 'ring-2 ring-focus ring-offset-0' : ''
 
-  if (collapsed) {
+  // A column with no card to show is a strip until it is opened: it stays a
+  // drop target as tall as the board, and its button stays in the tab order.
+  const [opened, setOpened] = useState(false)
+  const empty = items.length === 0
+  const strip = collapsed || (empty && !opened)
+  const toggle = () => {
+    if (empty) setOpened(strip)
+    if (collapsed || !empty) onToggleCollapse(key)
+  }
+
+  if (strip) {
+    const dropping = empty && activeItemId !== null
     return (
       <section aria-labelledby={headingId}
-        className={`flex max-h-full w-11 flex-shrink-0 flex-col items-center gap-2.5 panel py-2 transition-shadow motion-reduce:transition-none ${dropRing}`}>
-        <button type="button" data-column-toggle={key} onClick={() => onToggleCollapse(key)} aria-expanded={false}
+        className={`flex w-9 flex-shrink-0 snap-start sm:w-11 flex-col items-center gap-2.5 panel py-2 transition-shadow motion-reduce:transition-none ${dropRing} ${dropping ? 'border-dashed border-accent' : ''}`}>
+        <button type="button" data-column-toggle={key} onClick={toggle} aria-expanded={false}
           aria-label={t('kanbanBoard.column.expand', { column: title })} title={t('kanbanBoard.column.expand', { column: title })}
           className="btn-ghost h-7 w-7 rounded-md p-0">
           <ChevronsRight size={14} aria-hidden="true" />
@@ -86,7 +97,7 @@ export function BoardColumn(props: BoardColumnProps) {
           </span>
         )}
         <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
-          <div ref={setNodeRef} className="flex min-h-[3rem] w-full flex-col items-center gap-1.5 overflow-y-auto px-0.5 pb-1">
+          <div ref={setNodeRef} className="flex min-h-[3rem] w-full flex-1 flex-col items-center gap-1.5 px-0.5 pb-1">
             {items.map(item => <CollapsedCard key={item.id} item={item} sprintId={sprintId} />)}
           </div>
         </SortableContext>
@@ -95,10 +106,10 @@ export function BoardColumn(props: BoardColumnProps) {
   }
 
   return (
-    <section aria-labelledby={headingId}
-      className={`flex w-[85vw] max-w-[20rem] flex-shrink-0 snap-start flex-col panel transition-shadow motion-reduce:transition-none sm:w-72 lg:w-auto lg:min-w-[11.5rem] lg:max-w-none lg:flex-1 ${dropRing}`}>
+    <section aria-labelledby={headingId} data-column-open={empty ? undefined : ''}
+      className={`flex w-[85vw] max-w-[20rem] flex-shrink-0 snap-start flex-col panel transition-shadow motion-reduce:transition-none sm:w-72 lg:w-auto lg:min-w-[15rem] lg:max-w-none lg:flex-1 ${dropRing}`}>
       <header className="sticky top-0 z-10 flex h-11 items-center gap-1 rounded-t-xl border-b border-surface-700 bg-surface-900/95 pl-1 pr-2 backdrop-blur-sm">
-        <button type="button" data-column-toggle={key} onClick={() => onToggleCollapse(key)} aria-expanded={true}
+        <button type="button" data-column-toggle={key} onClick={toggle} aria-expanded={true}
           aria-label={t('kanbanBoard.column.collapse', { column: title })} title={t('kanbanBoard.column.collapse', { column: title })}
           className="btn-ghost h-7 w-6 flex-shrink-0 rounded-md p-0">
           <ChevronsLeft size={14} aria-hidden="true" />
@@ -114,10 +125,11 @@ export function BoardColumn(props: BoardColumnProps) {
         )}
       </header>
 
-      <SortableContext items={items.map(i => i.id)} strategy={verticalListSortingStrategy}>
-        <div ref={setNodeRef} className="flex min-h-[7rem] flex-1 flex-col gap-2 p-2">
+      <SortableContext items={items.map(i => i.id)} strategy={rectSortingStrategy}>
+        {/* A wide column sets its cards side by side, in reading order. */}
+        <div ref={setNodeRef} className="grid min-h-[7rem] flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] content-start gap-2 p-2">
           {items.length === 0 ? (
-            <div className={`flex flex-1 flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-6 text-center text-xs transition-colors motion-reduce:transition-none ${
+            <div className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-6 text-center text-xs transition-colors motion-reduce:transition-none ${
               isOver ? 'border-accent bg-accent-subtle text-accent' : 'border-surface-700 text-fg-subtle'}`}>
               <Inbox size={16} aria-hidden="true" />
               <span>{filtered ? t('kanbanBoard.column.emptyFiltered') : t('kanban.empty')}</span>

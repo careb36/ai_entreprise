@@ -183,7 +183,7 @@ describe('AgentSettings list', () => {
     const list = screen.getByRole('list', { name: 'Current agents' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
     // No role heading repeats the chip on each card.
-    expect(screen.queryByRole('button', { name: 'QA', expanded: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'QA Engineer', expanded: true })).not.toBeInTheDocument()
   })
 
   it('groups by role once a role has more than one agent', () => {
@@ -208,7 +208,7 @@ describe('AgentSettings list', () => {
     expect(screen.queryByText('Dev Ana')).not.toBeInTheDocument()
     expect(screen.getByDisplayValue('Review every test.')).toBeInTheDocument()
     expect(screen.getByText('Unsaved')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'QA', expanded: true })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'QA Engineer', expanded: true })).toBeInTheDocument()
   })
 
   it('says what the activity counts, and names the default model instead of a dash', () => {
@@ -218,11 +218,34 @@ describe('AgentSettings list', () => {
     ]
     render(<AgentSettings />)
     const [ana, quinn] = within(screen.getByRole('list', { name: 'Current agents' })).getAllByRole('listitem')
-    expect(ana).toHaveTextContent('2 task runs')
+    expect(ana).toHaveTextContent('Worked on 2 tasks')
     // The record keeps tokens, not money: no "$0" as if the runs were free.
     expect(ana).not.toHaveTextContent('$0')
-    expect(quinn).toHaveTextContent('No task run recorded yet')
+    expect(quinn).toHaveTextContent('Has not worked on a task yet')
     expect(quinn).toHaveTextContent('Default for role')
     expect(quinn).not.toHaveTextContent('—')
+  })
+
+  it('names each role as every other page does, and finds an agent by that name', () => {
+    catalogue.agents = [agent(1, 'Ana', 'BackendDeveloper'), agent(2, 'Quinn', 'QA')]
+    render(<AgentSettings />)
+    const list = screen.getByRole('list', { name: 'Current agents' })
+    expect(within(list).getByText('Backend Developer')).toBeInTheDocument()
+    expect(within(list).queryByText('BackendDeveloper')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'qa eng' } })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(list).getByText('Quinn')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 2 agents shown')
+  })
+
+  it('shows the agents first, and explains how a change takes effect only when asked', () => {
+    catalogue.agents = [agent(1, 'Dev Ana', 'Developer')]
+    render(<AgentSettings />)
+    const toggle = screen.getByRole('button', { name: 'How a change takes effect' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('list', { name: 'Current agents' }).compareDocumentPosition(toggle)
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(toggle)
+    expect(screen.getByText('qwen3.6-flash')).toBeInTheDocument()
   })
 })

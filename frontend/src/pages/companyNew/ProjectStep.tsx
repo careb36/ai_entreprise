@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { CircleCheck, Code2, Database, FolderSearch, Gauge, ListChecks, Puzzle, Search, Server, Sparkles } from 'lucide-react'
+import { CircleCheck, Code2, Database, Gauge, ListChecks, Puzzle, Search, Server, Sparkles } from 'lucide-react'
 import type { DetectedStack } from '../../services/api'
-import { EmptyState, Spinner, StatusBadge, type StatusTone } from '../../components/ui'
+import { Spinner, StatusBadge, type StatusTone } from '../../components/ui'
 import { FolderField } from './FolderField'
 import type { ProjectFolder } from './useProjectFolder'
 
@@ -73,10 +73,6 @@ export function ProjectStep({ folder, discoveryResult, discoverPending, handleDi
           </div>
         </div>
       </section>
-    )}
-
-    {!discoveryResult && (
-      <EmptyState icon={FolderSearch} dashed title={t('companyNew.noProject')} description={t('companyNew.manualTeamHint')} />
     )}
   </div>
   )

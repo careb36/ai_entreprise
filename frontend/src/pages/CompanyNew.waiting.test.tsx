@@ -8,7 +8,7 @@ import { api, ApiError, type InitCompanyResponse } from '../services/api'
 
 const STILL = /^Still working\./
 const alerts = () => screen.getAllByRole('alert').map(alert => alert.textContent).join('\n')
-const button = () => screen.getByRole('button', { name: /Initializ/ })
+const button = () => screen.getByRole('button', { name: /Creat(e|ing) (the )?company/ })
 
 /** The wizard at its last step, with the creation just sent. */
 function submit() {
@@ -60,7 +60,7 @@ describe('a company that takes long to create (issue #965)', () => {
     const me = vi.spyOn(api, 'me').mockResolvedValue({ user_id: 1, email: 'a@example.com', full_name: 'A', memberships: [] })
     submit()
     await pass(10)
-    expect(alerts()).toMatch(/it is not known whether the factory was created/)
+    expect(alerts()).toMatch(/it is not known whether the company was created/)
     expect(screen.queryByText(STILL)).toBeNull()
     expect(alert).not.toHaveBeenCalled()
     const list = screen.getByRole('link', { name: 'Check your company list' })
@@ -74,7 +74,7 @@ describe('a company that takes long to create (issue #965)', () => {
     vi.spyOn(api, 'initCompany').mockRejectedValue(new ApiError(422, 'generic', 'forge_policy is not allowed here'))
     submit()
     await pass(10)
-    expect(alerts()).toContain('Failed to initialize factory: forge_policy is not allowed here')
+    expect(alerts()).toContain('Could not create the company: forge_policy is not allowed here')
     expect(screen.queryByRole('link', { name: 'Check your company list' })).toBeNull()
   })
 })

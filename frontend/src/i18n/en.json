@@ -282,9 +282,9 @@
     "agentsSeen": "Agents seen in this sprint"
   },
   "companyNew": {
-    "title": "Initialize Factory",
-    "subtitle": "Configure your AI software factory",
-    "companyName": "Company Name",
+    "title": "New company",
+    "subtitle": "Set up your company of AI agents",
+    "companyName": "Company name",
     "companyNamePlaceholder": "Acme Corp",
     "projectPath": "Project Repository Path",
     "projectPathPlaceholder": "/home/user/my-project",
@@ -325,14 +325,13 @@
     "permAllowDeploy": "Allow deployments",
     "permAllowDrop": "Allow database drops",
     "permRequireApproval": "Require human approval for critical tasks",
-    "submit": "Initialize Factory",
-    "submitting": "Initializing Factory...",
-    "success": "Factory initialized successfully!",
-    "error": "Failed to initialize factory",
+    "submit": "Create company",
+    "submitting": "Creating the company…",
+    "success": "Company created",
+    "error": "Could not create the company",
     "minAgentError": "At least one agent is required",
     "detectionError": "Auto-detection failed. Please configure agents manually.",
-    "newFactory": "New Factory",
-    "wizardDescription": "Set up your AI-powered software factory in 5 steps.",
+    "wizardDescription": "Your project, your team of agents and how much they decide on their own, in 5 steps.",
     "steps": {
       "Project": "Project",
       "Company": "Company",
@@ -343,15 +342,15 @@
     "back": "Back",
     "next": "Next",
     "edit": "Edit",
-    "scanTitle": "Scan your project",
-    "scanDescription": "Point La Fabrique at your repository. We'll detect the stack and suggest an optimal AI team. You can skip this and configure manually.",
+    "scanTitle": "Your project",
+    "scanDescription": "Choose the folder of your code and La Fabrique suggests a team for it. No project yet? Go to the next step and choose the team yourself.",
     "browse": "Browse",
     "scan": "Scan",
     "scanning": "Scanning…",
     "discoveryError": "Project scan failed: {{message}}",
-    "initializationError": "Failed to initialize factory: {{message}}",
+    "initializationError": "Could not create the company: {{message}}",
     "stillWorking": "Still working. Reading the folder and planning a first sprint can take a few minutes. Keep this page open.",
-    "outcomeUnknown": "No answer came back in time, so it is not known whether the factory was created. Look in your company list before you try again: a second attempt could create it twice.",
+    "outcomeUnknown": "No answer came back in time, so it is not known whether the company was created. Look in your company list before you try again: a second attempt could create it twice.",
     "checkCompanies": "Check your company list",
     "unknownError": "Unknown error",
     "stackDetected": "Stack detected",
@@ -378,11 +377,8 @@
       "Medium": "Medium",
       "Low": "Low"
     },
-    "noProject": "No project scanned yet.",
-    "manualTeamHint": "You can also configure the team manually in Step 4.",
     "companyDetails": "Company details",
-    "companyDescription": "Basic information about your AI software factory.",
-    "factoryName": "Company / Factory name",
+    "companyDescription": "Its name and the size of its sprints.",
     "nameTooShort": "Name must be at least 2 characters.",
     "scopes": {
       "S": "Small — up to 4 tasks, single concern",
@@ -420,7 +416,7 @@
       }
     },
     "teamTitle": "Build your AI team",
-    "teamDescription": "Configure the AI agents that will work in your factory.",
+    "teamDescription": "The AI agents that will work in your company.",
     "suggestedTeamDescription": "Team suggested based on detected stack. Customize as needed.",
     "addTeamAgent": "Add agent",
     "teamBudget": "Team token budget",
@@ -429,8 +425,8 @@
     "millionTokensMonthly": "{{amount}}M tokens/mo",
     "thousandTokens": "{{count}}K tokens",
     "budgetHint": "Budgets are soft limits — alerts fire at 80% usage. Hard caps can be set post-creation.",
-    "reviewTitle": "Review & initialize",
-    "reviewDescription": "Everything looks good? Hit Initialize to create your factory.",
+    "reviewTitle": "Review and create",
+    "reviewDescription": "Check your choices, then create the company.",
     "scopeSummary": "Scope {{scope}} sprints",
     "level": "Level {{level}}",
     "teamSummary_one": "Team — {{count}} agent",
@@ -465,51 +461,39 @@
     },
     "roles": {
       "PO": {
-        "label": "Product Owner",
         "description": "Defines features and priorities"
       },
       "SM": {
-        "label": "Scrum Master",
         "description": "Facilitates agile delivery"
       },
       "Architect": {
-        "label": "Solution Architect",
         "description": "Designs system structure"
       },
       "Dev": {
-        "label": "Developer",
         "description": "Writes and reviews code"
       },
       "QA": {
-        "label": "QA Engineer",
         "description": "Tests and validates quality"
       },
       "DevOps": {
-        "label": "DevOps / SRE Engineer",
         "description": "CI/CD and infrastructure"
       },
       "Security": {
-        "label": "Security Engineer",
         "description": "Vulnerability and compliance"
       },
       "Data": {
-        "label": "Data Engineer / DBA",
         "description": "Pipelines and analytics"
       },
       "BackendDeveloper": {
-        "label": "Backend Developer",
         "description": "Server-side logic, APIs and services"
       },
       "FrontendDeveloper": {
-        "label": "Frontend Developer",
         "description": "User interfaces in the browser"
       },
       "Designer": {
-        "label": "UX/UI Designer",
         "description": "UX flows, UI specs and accessibility"
       },
       "TechWriter": {
-        "label": "Technical Writer",
         "description": "Project and API documentation"
       }
     },
@@ -575,7 +559,6 @@
     "expandSidebar": "Expand sidebar",
     "noSprint": "No active sprint",
     "noSprintDesc": "Start a sprint to begin working",
-    "boardOpsHint": "Drag tasks to change status or reassign",
     "pauseSprint": "Pause",
     "resumeSprint": "Resume",
     "dispatchSprint": "Dispatch pending",
@@ -666,20 +649,23 @@
   },
   "kanbanBoard": {
     "toolbar": {
-      "total_one": "{{count}} task",
-      "total_other": "{{count}} tasks",
       "compact": "Compact cards",
       "collapseAll": "Collapse all",
       "expandAll": "Expand all",
       "activity": "Activity",
       "search": "Search tasks",
       "searchPlaceholder": "Title or #number",
-      "role": "Filter by role",
+      "role": "Role",
       "allRoles": "All roles",
       "presets": "Presets",
       "clear": "Clear filters",
       "showing_one": "{{shown}} of {{count}} task shown",
-      "showing_other": "{{shown}} of {{count}} tasks shown"
+      "showing_other": "{{shown}} of {{count}} tasks shown",
+      "label": "Search, filters and view of the board",
+      "filters": "Filters",
+      "filtersActive_one": "{{count}} active filter",
+      "filtersActive_other": "{{count}} active filters",
+      "view": "View"
     },
     "preset": {
       "all": "All",
@@ -698,7 +684,7 @@
       "needsPerson_other": "{{count}} tasks need a person",
       "collapse": "Collapse {{column}}",
       "expand": "Expand {{column}}",
-      "emptyFiltered": "No matching tasks",
+      "emptyFiltered": "No task matches",
       "dropHere": "Drop the task here"
     },
     "card": {
@@ -773,7 +759,8 @@
       "dropped": "Dropped {{task}} on the {{column}} column.",
       "droppedNowhere": "Dropped {{task}} outside the columns; it stays where it was.",
       "cancelled": "Moving {{task}} was cancelled; it stays where it was."
-    }
+    },
+    "dragHint": "Drag a task to another column to change its status."
   },
   "kanban": {
     "title": "Sprint Board",
@@ -1502,14 +1489,13 @@
   },
   "agentsConfig": {
     "title": "Agents",
-    "subtitle": "Update agents, models, and prompts while the factory keeps running.",
-    "subtitleWithCompany": "Update agents, models, and prompts for {{company}} while the factory keeps running.",
-    "factory": "Factory",
+    "subtitle": "Who works in the company: each agent’s role, model and instructions.",
+    "subtitleWithCompany": "Who works in {{company}}: each agent’s role, model and instructions.",
     "orchestrator": "Recommended orchestrator model",
-    "noCompany": "Initialize a factory first to manage its agents.",
-    "runtimeNoteTitle": "Runtime behavior",
+    "noCompany": "Create a company first to manage its agents.",
+    "runtimeNoteTitle": "How a change takes effect",
     "runtimeNote": "Changing an agent updates the next task execution or review that claims that role. Work already in progress keeps the model and prompt it started with.",
-    "shardingNote": "If you create multiple agents with the same role, La Fabrique shards tasks deterministically across them instead of always picking the first one.",
+    "shardingNote": "With several agents in one role, their tasks are shared out between them by a fixed rule, never always to the first.",
     "searchPlaceholder": "Search by name, role, specialty, or model…",
     "refresh": "Refresh",
     "newAgent": "New agent",
@@ -1522,7 +1508,7 @@
     "loading": "Loading agents…",
     "loadError": "Failed to load agent registry.",
     "emptyFiltered": "No agents match your search or filter.",
-    "emptyNoAgents": "This factory has no agents yet. Use “New agent” to add the first one.",
+    "emptyNoAgents": "This company has no agents yet. Use “New agent” to add the first one.",
     "unnamedAgent": "Unnamed agent",
     "unsaved": "Unsaved",
     "duplicate": "Duplicate",
@@ -1535,9 +1521,7 @@
     "discard": "Discard",
     "save": "Save changes",
     "saving": "Saving…",
-    "noActivity": "No task run recorded yet",
-    "taskSingular": "task run",
-    "taskPlural": "task runs",
+    "noActivity": "Has not worked on a task yet",
     "never": "never",
     "timeJustNow": "just now",
     "timeMinutesAgo": "{{n}} min ago",
@@ -1591,7 +1575,10 @@
     "agentCount_other": "{{count}} agents",
     "shownCount": "{{shown}} of {{total}} agents shown",
     "toolbarLabel": "Search and filter agents",
-    "roleFilterLabel": "Filter by role"
+    "roleFilterLabel": "Filter by role",
+    "workedOn_one": "Worked on {{count}} task",
+    "workedOn_other": "Worked on {{count}} tasks",
+    "lastWorked": "last time {{time}}"
   },
   "mcp": {
     "title": "MCP servers",
@@ -1748,8 +1735,10 @@
       "other": "Git",
       "none": "Not a git repository"
     },
-    "roots": "This daemon works in folders under: {{roots}}. Whoever runs it changes them with FABRIQUE_PROJECT_ROOTS.",
-    "noRoots": "This daemon has no project folder allowed. Whoever runs it sets them with FABRIQUE_PROJECT_ROOTS."
+    "roots": "You can use folders inside: {{roots}}",
+    "noRoots": "No project folder is allowed on this computer yet.",
+    "rootsHelpTitle": "Use a folder somewhere else",
+    "rootsHelp": "Whoever runs the workspace daemon on that computer sets the allowed folders in FABRIQUE_PROJECT_ROOTS and starts it again."
   },
   "folderPicker": {
     "title": "Choose a project folder",
@@ -1770,7 +1759,7 @@
     "home": "Go to the home folder"
   },
   "workspaceDaemon": {
-    "connected": "Workspace daemon connected on {{hostname}} ({{platform}})",
+    "connected": "Connected to the computer {{hostname}} ({{platform}})",
     "notConnected": "The workspace daemon is not connected.",
     "startHint": "Start it on the computer where your repositories are cloned:",
     "unixLabel": "macOS / Ubuntu",
@@ -3209,7 +3198,19 @@
     "FrontendDeveloper": "Frontend Developer",
     "DevOps": "DevOps / SRE",
     "Designer": "UX/UI Designer",
-    "DataEngineer": "Data Engineer / DBA"
+    "DataEngineer": "Data Engineer / DBA",
+    "SM": "Scrum Master",
+    "Dev": "Developer",
+    "Security": "Security (SecOps)",
+    "Data": "Data Engineer / DBA",
+    "BackendDev": "Backend Developer",
+    "FrontendDev": "Frontend Developer",
+    "FullstackDev": "Full-stack Developer",
+    "MobileDev": "Mobile Developer",
+    "MLEngineer": "ML Engineer",
+    "UXResearcher": "UX Researcher",
+    "Support": "Support",
+    "Other": "Other"
   },
   "sprintTeam": {
     "title": "Sprint team",

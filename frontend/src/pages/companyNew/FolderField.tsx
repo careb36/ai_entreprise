@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FolderOpen } from 'lucide-react'
-import { Spinner } from '../../components/ui'
+import { Disclosure, Spinner } from '../../components/ui'
 import { FolderPicker } from '../../components/FolderPicker'
 import { WorkspaceDaemonHelp } from '../../components/WorkspaceDaemonHelp'
 import { DaemonStatusLine } from './DaemonStatusLine'
@@ -62,11 +62,19 @@ export function FolderField({ id, folder, busy, onEnter, unavailableHint }: {
           error={workspaceStatus.error}
           fallbackPlatform={hostPlatform} />
         {workspaceStatus.data?.connected && workspaceStatus.data.project_roots && (
-          <p className="break-words text-xs text-fg-muted">
-            {workspaceStatus.data.project_roots.roots.length > 0
-              ? t('projectFolder.roots', { roots: workspaceStatus.data.project_roots.roots.join(', ') })
-              : t('projectFolder.noRoots')}
-          </p>
+          workspaceStatus.data.project_roots.roots.length > 0 ? (
+            <>
+              <p className="break-words text-xs text-fg-muted">
+                {t('projectFolder.roots', { roots: workspaceStatus.data.project_roots.roots.join(', ') })}
+              </p>
+              <Disclosure variant="inline" summary={t('projectFolder.rootsHelpTitle')}>
+                <p className="break-words pl-6 text-xs text-fg-muted">{t('projectFolder.rootsHelp')}</p>
+              </Disclosure>
+            </>
+          ) : (
+            // Nothing can be chosen until this is done, so the help is not hidden.
+            <p className="break-words text-xs text-warning">{t('projectFolder.noRoots')} {t('projectFolder.rootsHelp')}</p>
+          )
         )}
       </div>
 

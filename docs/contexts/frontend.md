@@ -176,9 +176,17 @@ in `backend/tests/test_check_frontend_architecture.py`).
   `styles/theme.css` (below). Restyle a page with these; add a primitive
   only when a second page needs it.
 - **The sprint board:** `components/KanbanBoard.tsx` and `components/board/`;
-  saved views and filters in `SprintTaskViews`. A card's signals keep
+  saved views and filters in `SprintTaskViews`, which extends the board's one
+  toolbar (`BoardToolbar`, `BoardExtension`): the search, a Filters panel whose
+  button counts what applies, and a View panel (`ToolbarPanel`). The toolbar
+  stays mounted while a list or a server-filtered result replaces the columns,
+  and the search narrows that result too. A column with no card to show is a
+  narrow strip: still a drop target, and one stop of a keyboard drag
+  (`board/keyboardDrag.ts`). A card starts with its title; its signals keep
   **Observed** and **Reported** apart; its status is its column, and its
   actions menu (`CardMenu`) moves it.
+- **A role's name** is `teamRoles` in en/es, read with `useRoleLabel`
+  (`lib/sprintTeam.ts`): a new view uses it instead of labels of its own.
 - **The Sprints list:** `pages/Sprints.tsx`. One compact row per sprint: name,
   status, goal, done of total, tasks blocked, the cost only when the backend
   priced it, and the start date written the reader's way (`lib/calendarDate.ts`).
@@ -277,8 +285,9 @@ in `backend/tests/test_check_frontend_architecture.py`).
   empty list carries its way to fill it inside the `EmptyState` (Compile from
   the records, New page, Write one yourself, the self-improvement settings);
   the Agents page lists one agent per role as one list and groups by role only
-  once a role has two, says "task runs" (what its activity counts) and shows
-  no cost the record does not keep; a specification or architecture that
+  once a role has two, says how many tasks each agent worked on (from the
+  worker's turns in the audit log) and shows no cost the record does not keep,
+  with how a change takes effect in a `Disclosure` under the list; a specification or architecture that
   cannot be shown is still a page, with its trail, the reason and the way back.
 - **The desktop app:** `frontend/electron/`, outside the layers. The packaged
   app serves `dist/` on `127.0.0.1` and forwards `/v1/*` to the backend, so the

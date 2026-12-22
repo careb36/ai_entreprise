@@ -1,10 +1,11 @@
 /** Helpers for a sprint's team (components/SprintTeam.tsx). */
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
-/** A role's display name: the catalogue's label, else the stored name. */
+/** A role's display name, the same on every page: the catalogue's label, else the stored name. */
 export function useRoleLabel(): (role: string) => string {
   const { t } = useTranslation()
-  return (role: string) => t(`teamRoles.${role}`, { defaultValue: role })
+  return useCallback((role: string) => t(`teamRoles.${role}`, { defaultValue: role }), [t])
 }
 
 /** Whether every task's assignee is on *team*: otherwise the plan must be made again. */

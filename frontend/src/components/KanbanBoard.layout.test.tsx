@@ -46,6 +46,8 @@ function renderBoard() {
   )
 }
 
+const openPanel = (name: 'Filters' | 'View') => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }))
+
 function cardOf(title: string) {
   return screen.getByRole('link', { name: title }).closest('.card') as HTMLElement
 }
@@ -126,30 +128,61 @@ describe('The board redesign', () => {
     unmount()
     renderBoard()
     expect(screen.getByRole('button', { name: 'Expand Done' })).toBeInTheDocument()
+    openPanel('View')
     fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
     expect(screen.getAllByRole('button', { name: /^Expand / })).toHaveLength(6)
     expect(screen.getByRole('link', { name: 'Task 2: Tune the grader (needs a person)' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
     expect(screen.getByRole('link', { name: 'Rotate keys' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Expand / })).not.toBeInTheDocument()
+    // Only the two columns without a task stay as strips.
+    expect(screen.getAllByRole('button', { name: /^Expand / }).map(b => b.getAttribute('aria-label')))
+      .toEqual(['Expand In Progress', 'Expand In Review'])
   })
 
-  it('filters the cards by text and by preset, and says when a column has none', () => {
+  it('keeps a column without tasks as a strip that the keyboard reaches and opens', () => {
     renderBoard()
-    expect(screen.getAllByText('No tasks')).toHaveLength(2)
+    const strip = screen.getByRole('button', { name: 'Expand In Review' })
+    expect(strip).toHaveAttribute('aria-expanded', 'false')
+    const column = strip.closest('section') as HTMLElement
+    expect(column).toHaveAccessibleName('In Review')
+    expect(within(column).getByRole('img', { name: '0 tasks' })).toBeInTheDocument()
+
+    fireEvent.click(strip)
+    expect(screen.getByText('No tasks')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse In Review' }))
+    expect(screen.queryByText('No tasks')).not.toBeInTheDocument()
+    // Opening an empty column is for now; only a fold the person chose is remembered.
+    expect(localStorage.getItem('fabrique-board:7')).toBeNull()
+  })
+
+  it('filters the cards by text and by preset, and says how many filters apply', () => {
+    renderBoard()
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search tasks' }), { target: { value: 'docs' } })
     expect(screen.getByRole('link', { name: 'Write docs' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Rotate keys' })).not.toBeInTheDocument()
-    expect(screen.getAllByText('No matching tasks')).toHaveLength(4)
+    // The columns the search empties become strips that say what they hide.
+    expect(within(screen.getByRole('button', { name: 'Expand Done' }).closest('section') as HTMLElement)
+      .getByRole('img', { name: '0 of 1 task shown' })).toBeInTheDocument()
     expect(screen.getByText('1 of 3 tasks shown')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }))
+    openPanel('Filters')
     const needsPerson = screen.getByRole('button', { name: /^Needs a person/ })
     expect(needsPerson).toHaveTextContent('1')
     fireEvent.click(needsPerson)
     expect(needsPerson).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('link', { name: 'Tune the grader' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Write docs' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Role' }), { target: { value: 'TechWriter' } })
+    expect(screen.getByRole('button', { name: 'Filters, 2 active filters' })).toBeInTheDocument()
+    expect(screen.getByText('No task matches')).toBeInTheDocument()
+
+    // Escape closes the panel and gives focus back to its button; the filters stay.
+    fireEvent.keyDown(needsPerson, { key: 'Escape' })
+    expect(screen.queryByRole('combobox', { name: 'Role' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filters, 2 active filters' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }))
+    expect(screen.getByRole('link', { name: 'Write docs' })).toBeInTheDocument()
   })
 
   it('focuses the search with "/" and shows compact cards on demand', () => {
@@ -158,6 +191,7 @@ describe('The board redesign', () => {
     expect(screen.getByRole('searchbox', { name: 'Search tasks' })).toHaveFocus()
 
     expect(within(cardOf('Write docs')).getByRole('button', { name: 'Actions for Write docs' })).toBeInTheDocument()
+    openPanel('View')
     const compact = screen.getByRole('button', { name: 'Compact cards' })
     fireEvent.click(compact)
     expect(compact).toHaveAttribute('aria-pressed', 'true')
@@ -169,9 +203,8 @@ describe('The board redesign', () => {
 
   it('lists the latest task messages as claims in the activity panel', () => {
     renderBoard()
-    const toggle = screen.getByRole('button', { name: 'Activity' })
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    openPanel('View')
+    fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
     const panel = screen.getByRole('complementary', { name: 'Activity' })
     expect(within(panel).getByRole('heading', { name: 'Activity' })).toHaveFocus()
     expect(within(panel).getByText('NEEDS WORK: thresholds too loose')).toBeInTheDocument()

@@ -6,6 +6,7 @@ import { draftFromAgent, isDraftDirty, type AgentDraft } from './drafts'
 import { ActivityRow } from './ActivityRow'
 import { DraftFields } from './DraftFields'
 import { ConfigHistory } from './ConfigHistory'
+import { useRoleLabel } from '../../lib/sprintTeam'
 import { Badge, Button } from '../../components/ui'
 
 export function AgentCard({
@@ -34,6 +35,7 @@ export function AgentCard({
   onDuplicate: (agent: ManagedAgent) => void
 }) {
   const { t } = useTranslation()
+  const roleLabel = useRoleLabel()
   const [draft, setDraft] = useState<AgentDraft>(() => draftFromAgent(agent))
 
   useEffect(() => {
@@ -63,7 +65,7 @@ export function AgentCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="truncate text-sm font-semibold text-fg">{name}</span>
-              <span className="chip">{agent.role || '—'}</span>
+              <span className="chip">{agent.role ? roleLabel(agent.role) : '—'}</span>
               <span className="text-meta">{agent.seniority}</span>
               <span className="text-fg-muted" aria-hidden="true">·</span>
               {agent.model
@@ -78,10 +80,13 @@ export function AgentCard({
         {!readOnly && (
           <div className="flex flex-shrink-0 items-center gap-1">
             <Button variant="ghost" size="sm" icon={Copy} onClick={() => onDuplicate(agent)} title={t('agentsConfig.duplicateTooltip')}>
-              {t('agentsConfig.duplicate')}
+              <span className="sr-only sm:not-sr-only">{t('agentsConfig.duplicate')}</span>
             </Button>
             <Button variant={confirmingDelete ? 'danger' : 'ghost'} size="sm" icon={Trash2} onClick={() => onDelete(agent.id)} loading={deleting}>
-              {confirmingDelete ? t('agentsConfig.deleteConfirm') : t('agentsConfig.delete')}
+              {/* On a phone the icon alone, until the press that asks to confirm. */}
+              <span className={confirmingDelete ? '' : 'sr-only sm:not-sr-only'}>
+                {confirmingDelete ? t('agentsConfig.deleteConfirm') : t('agentsConfig.delete')}
+              </span>
             </Button>
           </div>
         )}

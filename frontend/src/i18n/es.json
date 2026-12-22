@@ -76,7 +76,7 @@
     "mobileNavigation": "Navegación móvil",
     "openMenu": "Abrir menú",
     "closeMenu": "Cerrar menú",
-    "newCompany": "Nueva compañía",
+    "newCompany": "Nueva empresa",
     "evidence": "Evidencia",
     "memory": "Memoria",
     "generate": "Generar",
@@ -282,9 +282,9 @@
     "agentsSeen": "Agentes vistos en este sprint"
   },
   "companyNew": {
-    "title": "Inicializar Fábrica",
-    "subtitle": "Configura tu fábrica de software IA",
-    "companyName": "Nombre de la Empresa",
+    "title": "Nueva empresa",
+    "subtitle": "Configura tu empresa de agentes de IA",
+    "companyName": "Nombre de la empresa",
     "companyNamePlaceholder": "Acme Corp",
     "projectPath": "Ruta del Repositorio",
     "projectPathPlaceholder": "/home/usuario/mi-proyecto",
@@ -325,14 +325,13 @@
     "permAllowDeploy": "Permitir despliegues",
     "permAllowDrop": "Permitir eliminación de bases de datos",
     "permRequireApproval": "Requerir aprobación humana para tareas críticas",
-    "submit": "Inicializar Fábrica",
-    "submitting": "Inicializando Fábrica...",
-    "success": "¡Fábrica inicializada correctamente!",
-    "error": "Error al inicializar la fábrica",
+    "submit": "Crear empresa",
+    "submitting": "Creando la empresa…",
+    "success": "Empresa creada",
+    "error": "No se pudo crear la empresa",
     "minAgentError": "Se requiere al menos un agente",
     "detectionError": "La detección automática falló. Por favor configura los agentes manualmente.",
-    "newFactory": "Nueva Fábrica",
-    "wizardDescription": "Configura tu fábrica de software con IA en 5 pasos.",
+    "wizardDescription": "Tu proyecto, tu equipo de agentes y cuánto deciden por su cuenta, en 5 pasos.",
     "steps": {
       "Project": "Proyecto",
       "Company": "Empresa",
@@ -343,15 +342,15 @@
     "back": "Atrás",
     "next": "Siguiente",
     "edit": "Editar",
-    "scanTitle": "Analiza tu proyecto",
-    "scanDescription": "Indica a La Fabrique dónde está tu repositorio. Detectaremos las tecnologías y sugeriremos un equipo de IA óptimo. Puedes omitir este paso y configurarlo manualmente.",
+    "scanTitle": "Tu proyecto",
+    "scanDescription": "Elige la carpeta de tu código y La Fabrique te sugiere un equipo para trabajar en ella. ¿Aún no tienes un proyecto? Pasa al siguiente paso y elige tú el equipo.",
     "browse": "Examinar",
     "scan": "Analizar",
     "scanning": "Analizando…",
     "discoveryError": "Error al analizar el proyecto: {{message}}",
-    "initializationError": "Error al inicializar la fábrica: {{message}}",
+    "initializationError": "No se pudo crear la empresa: {{message}}",
     "stillWorking": "Sigue en curso. Leer la carpeta y planificar un primer sprint puede tardar unos minutos. Mantén esta página abierta.",
-    "outcomeUnknown": "No llegó respuesta a tiempo, así que no se sabe si la fábrica se creó. Mira tu lista de empresas antes de volver a intentarlo: un segundo intento podría crearla dos veces.",
+    "outcomeUnknown": "No llegó respuesta a tiempo, así que no se sabe si la empresa se creó. Mira tu lista de empresas antes de volver a intentarlo: un segundo intento podría crearla dos veces.",
     "checkCompanies": "Revisa tu lista de empresas",
     "unknownError": "Error desconocido",
     "stackDetected": "Tecnologías detectadas",
@@ -368,7 +367,7 @@
       "folder_without_code": "Se planificó el Sprint 0 — Foundations: el daemon no observó un repositorio existente con código en la carpeta.",
       "no_folder": "Se planificó el Sprint 0 — Foundations: no hay ninguna carpeta de proyecto que observar.",
       "daemon_unobserved": "Se planificó el Sprint 0 — Foundations: no se pudo contactar al daemon del espacio de trabajo, por lo que la carpeta no fue observada.",
-      "unknown": "La compañía se creó sin un sprint de fundamentos."
+      "unknown": "La empresa se creó sin un sprint de fundamentos."
     },
     "aiSuggestion": "Equipo sugerido por IA",
     "rulesSuggestion": "Sugerencia basada en reglas",
@@ -378,11 +377,8 @@
       "Medium": "media",
       "Low": "baja"
     },
-    "noProject": "Aún no se ha analizado ningún proyecto.",
-    "manualTeamHint": "También puedes configurar el equipo manualmente en el paso 4.",
     "companyDetails": "Detalles de la empresa",
-    "companyDescription": "Información básica sobre tu fábrica de software con IA.",
-    "factoryName": "Nombre de la empresa / fábrica",
+    "companyDescription": "Su nombre y el tamaño de sus sprints.",
     "nameTooShort": "El nombre debe tener al menos 2 caracteres.",
     "scopes": {
       "S": "Pequeño — hasta 4 tareas, un solo objetivo",
@@ -420,7 +416,7 @@
       }
     },
     "teamTitle": "Crea tu equipo de IA",
-    "teamDescription": "Configura los agentes de IA que trabajarán en tu fábrica.",
+    "teamDescription": "Los agentes de IA que trabajarán en tu empresa.",
     "suggestedTeamDescription": "Equipo sugerido según las tecnologías detectadas. Personalízalo según tus necesidades.",
     "addTeamAgent": "Añadir agente",
     "teamBudget": "Presupuesto de tokens del equipo",
@@ -429,8 +425,8 @@
     "millionTokensMonthly": "{{amount}} M de tokens/mes",
     "thousandTokens": "{{count}} mil tokens",
     "budgetHint": "Los presupuestos son límites orientativos: se emiten alertas al alcanzar el 80 % de uso. Los límites estrictos se pueden configurar después de la creación.",
-    "reviewTitle": "Revisar e inicializar",
-    "reviewDescription": "¿Todo listo? Pulsa Inicializar para crear tu fábrica.",
+    "reviewTitle": "Revisar y crear",
+    "reviewDescription": "Comprueba lo que elegiste y crea la empresa.",
     "scopeSummary": "Sprints de alcance {{scope}}",
     "level": "Nivel {{level}}",
     "teamSummary_one": "Equipo — {{count}} agente",
@@ -465,51 +461,39 @@
     },
     "roles": {
       "PO": {
-        "label": "Responsable de producto",
         "description": "Define funcionalidades y prioridades"
       },
       "SM": {
-        "label": "Facilitador ágil",
         "description": "Facilita la entrega ágil"
       },
       "Architect": {
-        "label": "Arquitecto de soluciones",
         "description": "Diseña la estructura del sistema"
       },
       "Dev": {
-        "label": "Desarrollador",
         "description": "Escribe y revisa código"
       },
       "QA": {
-        "label": "Ingeniero de calidad",
         "description": "Prueba y valida la calidad"
       },
       "DevOps": {
-        "label": "Ingeniero DevOps / SRE",
         "description": "CI/CD e infraestructura"
       },
       "Security": {
-        "label": "Ingeniero de seguridad",
         "description": "Vulnerabilidades y cumplimiento normativo"
       },
       "Data": {
-        "label": "Ingeniero de datos / DBA",
         "description": "Canalizaciones y análisis"
       },
       "BackendDeveloper": {
-        "label": "Desarrollador backend",
         "description": "Lógica de servidor, APIs y servicios"
       },
       "FrontendDeveloper": {
-        "label": "Desarrollador frontend",
         "description": "Interfaces de usuario en el navegador"
       },
       "Designer": {
-        "label": "Diseñador UX/UI",
         "description": "Flujos UX, especificaciones de UI y accesibilidad"
       },
       "TechWriter": {
-        "label": "Redactor técnico",
         "description": "Documentación del proyecto y de la API"
       }
     },
@@ -575,11 +559,10 @@
     "expandSidebar": "Expandir barra lateral",
     "noSprint": "Sin sprint activo",
     "noSprintDesc": "Inicia un sprint para comenzar a trabajar",
-    "boardOpsHint": "Arrastra tareas para cambiar estado o reasignar",
     "pauseSprint": "Pausar",
     "resumeSprint": "Reanudar",
     "dispatchSprint": "Despachar pendientes",
-    "dispatchPausedHint": "Reanudá el sprint para despachar tareas",
+    "dispatchPausedHint": "Reanuda el sprint para despachar tareas",
     "dispatched": "{{count}} tarea(s) enviadas a los agentes",
     "nothingToDispatch": "No hay tareas pendientes para despachar",
     "sprintActionFailed": "No se pudo completar la acción: {{message}}"
@@ -666,20 +649,23 @@
   },
   "kanbanBoard": {
     "toolbar": {
-      "total_one": "{{count}} tarea",
-      "total_other": "{{count}} tareas",
       "compact": "Tarjetas compactas",
       "collapseAll": "Plegar todo",
       "expandAll": "Desplegar todo",
       "activity": "Actividad",
       "search": "Buscar tareas",
       "searchPlaceholder": "Título o #número",
-      "role": "Filtrar por rol",
+      "role": "Rol",
       "allRoles": "Todos los roles",
       "presets": "Vistas rápidas",
       "clear": "Quitar filtros",
       "showing_one": "Se muestra {{shown}} de {{count}} tarea",
-      "showing_other": "Se muestran {{shown}} de {{count}} tareas"
+      "showing_other": "Se muestran {{shown}} de {{count}} tareas",
+      "label": "Búsqueda, filtros y vista del tablero",
+      "filters": "Filtros",
+      "filtersActive_one": "{{count}} filtro activo",
+      "filtersActive_other": "{{count}} filtros activos",
+      "view": "Vista"
     },
     "preset": {
       "all": "Todas",
@@ -687,7 +673,7 @@
       "highRisk": "Riesgo alto",
       "waiting": "Esperan otras tareas"
     },
-    "keyboardHint": "Para mover una tarea, enfocala y apretá Alt con la flecha izquierda o derecha: pasa a la columna anterior o siguiente. Apretá / para buscar en el tablero.",
+    "keyboardHint": "Para mover una tarea con el teclado, enfócala y presiona Alt con la flecha izquierda o derecha: pasa a la columna anterior o siguiente. Presiona / para buscar en el tablero.",
     "columnsRegion": "Columnas del tablero",
     "column": {
       "count_one": "{{count}} tarea",
@@ -699,7 +685,7 @@
       "collapse": "Plegar {{column}}",
       "expand": "Desplegar {{column}}",
       "emptyFiltered": "Ninguna tarea coincide",
-      "dropHere": "Soltá la tarea acá"
+      "dropHere": "Suelta aquí"
     },
     "card": {
       "observed": "Observado",
@@ -773,13 +759,14 @@
       "dropped": "Soltaste la {{task}} en la columna {{column}}.",
       "droppedNowhere": "Soltaste la {{task}} fuera de las columnas; queda donde estaba.",
       "cancelled": "Se canceló el movimiento de la {{task}}; queda donde estaba."
-    }
+    },
+    "dragHint": "Arrastra una tarea a otra columna para cambiar su estado."
   },
   "kanban": {
-    "title": "Tablero del Sprint",
-    "todo": "Por Hacer",
-    "inProgress": "En Progreso",
-    "review": "En Revisión",
+    "title": "Tablero del sprint",
+    "todo": "Por hacer",
+    "inProgress": "En progreso",
+    "review": "En revisión",
     "done": "Terminado",
     "blocked": "Bloqueado",
     "dragToReorder": "Arrastrar para reordenar",
@@ -787,16 +774,16 @@
     "refresh": "Actualizar",
     "loading": "Cargando tablero...",
     "error": "Error al cargar el tablero",
-    "noActiveSprint": "Todavia no hay un sprint activo.",
+    "noActiveSprint": "Todavía no hay un sprint activo.",
     "empty": "Sin tareas",
     "item": "Ítem",
     "items": "items",
     "assignee": "Responsable",
     "priority": "Prioridad",
     "status": {
-      "todo": "Por Hacer",
-      "in_progress": "En Progreso",
-      "in_review": "En Revisión",
+      "todo": "Por hacer",
+      "in_progress": "En progreso",
+      "in_review": "En revisión",
       "done": "Terminado",
       "blocked": "Bloqueado",
       "discarded": "Descartada"
@@ -832,7 +819,7 @@
       "needs_split": "requiere división"
     },
     "discarded": "Descartada",
-    "discardFromTask": "Una tarea se descarta desde su página, con el motivo: abrí la tarea y usá Descartar."
+    "discardFromTask": "Una tarea se descarta desde su página, con el motivo: abre la tarea y usa Descartar."
   },
   "glassroom": {
     "title": "Sala de Cristal",
@@ -1502,14 +1489,13 @@
   },
   "agentsConfig": {
     "title": "Agentes",
-    "subtitle": "Actualiza agentes, modelos e instrucciones mientras la fábrica sigue funcionando.",
-    "subtitleWithCompany": "Actualiza agentes, modelos e instrucciones de {{company}} mientras la fábrica sigue funcionando.",
-    "factory": "Fábrica",
+    "subtitle": "Quién trabaja en la empresa: el rol, el modelo y las instrucciones de cada agente.",
+    "subtitleWithCompany": "Quién trabaja en {{company}}: el rol, el modelo y las instrucciones de cada agente.",
     "orchestrator": "Modelo recomendado para orquestación",
-    "noCompany": "Inicializa primero una fábrica para gestionar sus agentes.",
-    "runtimeNoteTitle": "Comportamiento en ejecución",
+    "noCompany": "Crea primero una empresa para gestionar sus agentes.",
+    "runtimeNoteTitle": "Cómo se aplica un cambio",
     "runtimeNote": "Cambiar un agente afecta la próxima ejecución o revisión que tome ese rol. El trabajo que ya está en curso conserva el modelo y las instrucciones con los que empezó.",
-    "shardingNote": "Si creas varios agentes con el mismo rol, La Fabrique reparte las tareas entre ellos de forma determinista en lugar de elegir siempre el primero.",
+    "shardingNote": "Si hay varios agentes con el mismo rol, las tareas se reparten entre ellos con una regla fija, nunca siempre al primero.",
     "searchPlaceholder": "Buscar por nombre, rol, especialidad o modelo…",
     "refresh": "Actualizar",
     "newAgent": "Nuevo agente",
@@ -1522,7 +1508,7 @@
     "loading": "Cargando agentes…",
     "loadError": "No se pudo cargar el registro de agentes.",
     "emptyFiltered": "Ningún agente coincide con tu búsqueda o filtro.",
-    "emptyNoAgents": "Esta fábrica todavía no tiene agentes. Usa “Nuevo agente” para añadir el primero.",
+    "emptyNoAgents": "Esta empresa todavía no tiene agentes. Usa “Nuevo agente” para añadir el primero.",
     "unnamedAgent": "Agente sin nombre",
     "unsaved": "Sin guardar",
     "duplicate": "Duplicar",
@@ -1535,9 +1521,7 @@
     "discard": "Descartar",
     "save": "Guardar cambios",
     "saving": "Guardando…",
-    "noActivity": "Todavía no hay ejecuciones de tareas registradas",
-    "taskSingular": "ejecución de tarea",
-    "taskPlural": "ejecuciones de tareas",
+    "noActivity": "Todavía no ha trabajado en ninguna tarea",
     "never": "nunca",
     "timeJustNow": "hace un momento",
     "timeMinutesAgo": "hace {{n}} min",
@@ -1591,7 +1575,10 @@
     "agentCount_other": "{{count}} agentes",
     "shownCount": "{{shown}} de {{total}} agentes mostrados",
     "toolbarLabel": "Buscar y filtrar agentes",
-    "roleFilterLabel": "Filtrar por rol"
+    "roleFilterLabel": "Filtrar por rol",
+    "workedOn_one": "Trabajó en {{count}} tarea",
+    "workedOn_other": "Trabajó en {{count}} tareas",
+    "lastWorked": "última vez {{time}}"
   },
   "mcp": {
     "title": "Servidores MCP",
@@ -1748,8 +1735,10 @@
       "other": "Git",
       "none": "No es un repositorio git"
     },
-    "roots": "Este daemon trabaja en carpetas dentro de: {{roots}}. Quien lo ejecuta las cambia con FABRIQUE_PROJECT_ROOTS.",
-    "noRoots": "Este daemon no tiene ninguna carpeta de proyecto permitida. Quien lo ejecuta las define con FABRIQUE_PROJECT_ROOTS."
+    "roots": "Puedes usar carpetas dentro de: {{roots}}",
+    "noRoots": "Aún no hay ninguna carpeta de proyecto permitida en este equipo.",
+    "rootsHelpTitle": "Usar una carpeta de otro lugar",
+    "rootsHelp": "Quien ejecuta el daemon del espacio de trabajo en ese equipo define las carpetas permitidas en FABRIQUE_PROJECT_ROOTS y lo vuelve a iniciar."
   },
   "folderPicker": {
     "title": "Elige la carpeta del proyecto",
@@ -1770,7 +1759,7 @@
     "home": "Ir a la carpeta personal"
   },
   "workspaceDaemon": {
-    "connected": "Daemon del espacio de trabajo conectado en {{hostname}} ({{platform}})",
+    "connected": "Conectado al equipo {{hostname}} ({{platform}})",
     "notConnected": "El daemon del espacio de trabajo no está conectado.",
     "startHint": "Inícialo en el equipo donde clonaste tus repositorios:",
     "unixLabel": "macOS / Ubuntu",
@@ -2480,7 +2469,7 @@
       "2": "El trabajo de rutina se cierra con la aprobación de QA; las entregas de alto riesgo esperan a una persona.",
       "3": "Además abre el sprint siguiente y adopta procedimientos por su cuenta cuando un sprint cierra."
     },
-    "startNow": "Iniciar el Sprint 0 apenas se cree la empresa",
+    "startNow": "Iniciar el Sprint 0 en cuanto se cree la empresa",
     "startNowHint": "Déjalo sin marcar para revisar el plan primero e iniciarlo desde la página del sprint.",
     "startNowHumanLed": "En el nivel 1 siempre lo inicias tú.",
     "git": "Rama de Git por tarea",
@@ -3209,7 +3198,19 @@
     "FrontendDeveloper": "Desarrollador frontend",
     "DevOps": "DevOps / SRE",
     "Designer": "Diseñador UX/UI",
-    "DataEngineer": "Ingeniero de datos / DBA"
+    "DataEngineer": "Ingeniero de datos / DBA",
+    "SM": "Scrum Master",
+    "Dev": "Desarrollador",
+    "Security": "Seguridad (SecOps)",
+    "Data": "Ingeniero de datos / DBA",
+    "BackendDev": "Desarrollador backend",
+    "FrontendDev": "Desarrollador frontend",
+    "FullstackDev": "Desarrollador full-stack",
+    "MobileDev": "Desarrollador móvil",
+    "MLEngineer": "Ingeniero de ML",
+    "UXResearcher": "Investigador UX",
+    "Support": "Soporte",
+    "Other": "Otro"
   },
   "sprintTeam": {
     "title": "Equipo del sprint",
