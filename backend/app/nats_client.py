@@ -42,6 +42,7 @@ from logging_config import setup_logger
 from nats.errors import TimeoutError as NATSTimeoutError
 from nats.js import api as js_api
 from nats.js.errors import BadRequestError
+from nats_connection import CONNECTED, ConnectionWatch
 
 logger = setup_logger("fabrique-nats")
 
@@ -71,6 +72,10 @@ DURABLE_SUBJECTS = frozenset(
 # daemon writes each run's whole output there, the backend reads it back and
 # hashes it. Its user may write here and nowhere else (scripts/nats_config.py).
 RUN_LOG_BUCKET = "FABRIQUE_RUN_LOGS"
+# The id a message was enqueued with (the outbox's), read by the task worker.
+CORRELATION_HEADER = "X-Correlation-Id"
+# ``Nats-Msg-Id``: JetStream stores a repeated one once.
+MSG_ID_HEADER = "Nats-Msg-Id"
 
 
 def _namespace() -> str:
@@ -173,6 +178,18 @@ class NATSClient:
         self.run_logs_bucket: str | None = None
         # How the connection authenticates and whether it uses TLS; no secret.
         self.security = nats_auth.describe()
+        # Follows the connection for ``/health`` (``nats_connection``).
+        self.watch = ConnectionWatch(self.nats_url)
+
+    @property
+    def state(self) -> str:
+        """``connecting``, ``connected``, ``disconnected`` or ``closed``."""
+        return self.watch.state
+
+    @property
+    def connected(self) -> bool:
+        """Whether the broker can be reached now."""
+        return self.watch.state == CONNECTED
 
     async def connect(self):
         """
@@ -181,16 +198,24 @@ class NATSClient:
         Credentials and TLS come from the environment (``nats_auth``): a user
         and password, a ``.creds`` file or an nkey seed, never logged.
 
+        While the server is unreachable or refuses the credentials this waits,
+        trying again and logging why (``nats_connection``); cancelling it ends
+        the wait.
+
         Raises:
-            Exception: Propagated from the ``nats`` library if the server is
-                       unreachable or authentication fails.
+            Exception: Propagated from the ``nats`` library when it gives up.
             nats_auth.NATSConfigError: The settings name a missing file or
                        are incomplete.
         """
         options = nats_auth.connect_options()
         self.security = nats_auth.describe()
         try:
-            self.nc = await nats.connect(self.nats_url, **options)
+            self.nc = await nats.connect(
+                self.nats_url,
+                **self.watch.options(),
+                **options,
+            )
+            self.watch.connected()
             logger.info(
                 "Connected to NATS at %s (auth: %s, TLS: %s)",
                 nats_auth.safe_url(self.nats_url),
@@ -263,8 +288,13 @@ class NATSClient:
         return run_log_bucket()
 
     async def publish(
-        self, subject: str, payload: dict[str, Any], *, msg_id: str | None = None
-    ):
+        self,
+        subject: str,
+        payload: dict[str, Any],
+        *,
+        msg_id: str | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         """
         Publish a JSON-serialisable payload to a NATS subject.
 
@@ -277,6 +307,7 @@ class NATSClient:
             subject: NATS subject string (e.g. ``"task.assign"``).
             payload: Dictionary that will be JSON-encoded before sending.
             msg_id:  Optional de-duplication id for durable subjects.
+            headers: Optional message headers, sent with *msg_id*'s own.
 
         Raises:
             RuntimeError: If called before ``connect()``.
@@ -285,9 +316,13 @@ class NATSClient:
             raise RuntimeError("NATS not connected")
 
         data = json.dumps(payload).encode()
+        sent = dict(headers or {})
+        if msg_id:
+            sent[MSG_ID_HEADER] = msg_id
         if self.js is not None and subject in DURABLE_SUBJECTS:
-            headers = {"Nats-Msg-Id": msg_id} if msg_id else None
-            ack = await self.js.publish(_scoped_subject(subject), data, headers=headers)
+            ack = await self.js.publish(
+                _scoped_subject(subject), data, headers=sent or None
+            )
             # Durable payloads can carry whole files; log the receipt only.
             logger.info(
                 "Stored %s in %s (seq=%s%s)",
@@ -297,7 +332,7 @@ class NATSClient:
                 ", duplicate" if ack.duplicate else "",
             )
             return
-        await self.nc.publish(subject, data)
+        await self.nc.publish(subject, data, headers=sent or None)
         logger.info(f"Published to {subject}: {payload}")
 
     async def consume(
@@ -320,10 +355,22 @@ class NATSClient:
         *max_deliver* times).  While *callback* runs the message is kept
         claimed, so slow work is not redelivered to another replica.  Without
         JetStream it is a core subscription in queue group *durable*.
+
+        A consumer already running here is kept: a worker that is restarted
+        must not leave two of them taking messages side by side.
         """
         if not self.nc:
             raise RuntimeError("NATS not connected")
         stream = next((s.name for s in DURABLE_STREAMS if subject in s.subjects), None)
+        key = (
+            subject
+            if self.js is None or stream is None
+            else f"{_scoped_subject(subject)}#{_scoped(durable)}"
+        )
+        running = self.subscriptions.get(key)
+        if running is not None and not running.done():
+            logger.info("Already consuming %s", key)
+            return
         if self.js is None or stream is None:
             await self.subscribe(subject, callback, queue=_scoped(durable))
             return
@@ -344,7 +391,7 @@ class NATSClient:
         task = asyncio.create_task(
             self._consume(psub, callback, ack_wait_seconds, max_deliver)
         )
-        self.subscriptions[f"{scoped_subject}#{scoped_durable}"] = task
+        self.subscriptions[key] = task
         logger.info(
             "Consuming %s from %s as %s", scoped_subject, scoped_stream, scoped_durable
         )
@@ -362,7 +409,14 @@ class NATSClient:
                 await asyncio.sleep(2)
                 continue
             for msg in msgs:
-                await self._handle_durable(msg, callback, ack_wait_seconds, max_deliver)
+                try:
+                    await self._handle_durable(
+                        msg, callback, ack_wait_seconds, max_deliver
+                    )
+                except Exception:
+                    # An acknowledgement the connection lost: the message comes
+                    # back after ack_wait, and the consumer goes on.
+                    logger.exception("Message on %s not settled", msg.subject)
 
     async def _handle_durable(self, msg, callback, ack_wait_seconds, max_deliver):
         try:
@@ -494,6 +548,7 @@ class NATSClient:
         Cancels every listener task before draining the connection, ensuring
         that in-flight messages are not silently dropped.
         """
+        self.watch.closing = True
         for task in self.subscriptions.values():
             task.cancel()
         if self.nc:
