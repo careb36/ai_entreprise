@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdict_gaps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -174,6 +174,10 @@ written.
   settles a fence the reply left open: a file block the reply was cut off in
   is dropped with a note naming the file, never closed and written as the
   whole file; any other open fence is closed.
+- `verdict_gaps.py` (issue #997): what a verdict did not check, as stable
+  codes, and what it rests on, read from the recorded checks; the
+  `nothing_to_check` field and how a text words an empty pass. It decides no
+  outcome ([evidence](evidence.md)).
 - `verdicts.py`, `tool_calls.py`, `sandbox_report.py`,
   `task_dependencies.py`: shared shapes of a run and a task.
 - `tool_demand.py`: the sprint's tool demand counted from tool-call

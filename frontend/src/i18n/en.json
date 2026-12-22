@@ -1133,7 +1133,8 @@
     "checkOutcome": {
       "pass": "Pass",
       "refuted": "Refuted",
-      "unverifiable": "Unverifiable"
+      "unverifiable": "Unverifiable",
+      "nothing": "Nothing to check"
     },
     "verificationHistory": "Verification history",
     "verify": "Verify",
@@ -1221,7 +1222,9 @@
       "unverifiable_one": "{{count}} unverifiable",
       "unverifiable_other": "{{count}} unverifiable",
       "pass_one": "{{count}} passed",
-      "pass_other": "{{count}} passed"
+      "pass_other": "{{count}} passed",
+      "nothing_one": "{{count}} with nothing to check",
+      "nothing_other": "{{count}} with nothing to check"
     },
     "history": {
       "became": "became",
@@ -1246,9 +1249,31 @@
     "group": {
       "noted": "Passed, with something to read",
       "passed_one": "{{count}} check passed",
-      "passed_other": "{{count}} checks passed"
+      "passed_other": "{{count}} checks passed",
+      "empty_one": "{{count}} check had nothing to check",
+      "empty_other": "{{count}} checks had nothing to check"
     },
-    "humanReviewInHouse": "The review loop decides this company's own runs. Record your decision here if you want to add one."
+    "humanReviewInHouse": "The review loop decides this company's own runs. Record your decision here if you want to add one.",
+    "restsOn": "Rests on what the platform observed: {{checks}}",
+    "notChecked": "What this verdict did not check",
+    "gapUnknown": "Something this page has no words for yet ({{code}}).",
+    "gap": {
+      "verifier_error": "The Verifier stopped with an error, so the checks did not finish.",
+      "nothing_observed": "The platform observed nothing of this run.",
+      "supplied_evidence": "The evidence came from a caller; the platform did not observe it.",
+      "no_tests_run": "No test run is recorded.",
+      "no_test_passed": "The test command ran, but no test passed.",
+      "tests_uncounted": "How many tests passed is not recorded.",
+      "criteria_unmeasured": "Acceptance criteria with no test result: {{items}}.",
+      "ran_unisolated": "The code ran outside a sandbox.",
+      "isolation_unknown": "The record does not say whether the code ran in a sandbox.",
+      "unverifiable_checks": "Could not be checked: {{checks}}.",
+      "nothing_claimed": "The producer claimed no file and no test result, so there was no claim to compare.",
+      "nothing_to_check_for": "There was nothing to check for: {{checks}}.",
+      "faults_not_planted": "Whether the tests notice broken code was not measured.",
+      "emptiness_not_recorded": "This record does not say whether these checks had anything to check: {{checks}}.",
+      "no_checks_recorded": "This verdict records no checks."
+    }
   },
   "analytics": {
     "title": "Analytics",

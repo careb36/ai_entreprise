@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from services.contracts import protected_paths
+from services.contracts.verdict_gaps import NOTHING_TO_CHECK
 from services.evidence import claimed_paths
 
 CHECK_NAME = "protected_paths"
@@ -136,6 +137,7 @@ def check(
     return {
         "name": CHECK_NAME,
         "outcome": "pass",
+        NOTHING_TO_CHECK: not (seen or _strings(declared)),
         "observation": observation,
         "matches": matched,
         "observed": observed is not None,

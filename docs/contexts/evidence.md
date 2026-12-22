@@ -64,6 +64,23 @@ observations recorded at delivery.
   a run with no file written and no command run: a text-only answer of the
   factory (QA still reviews it; a workflow with no review and the Manager
   agent leave it to a person) and any run of another producer.
+- What a verdict did not check (issue #997): `contracts/verdict_gaps.py`, pure.
+  A check that compares two things and can find neither records
+  `nothing_to_check` (`true` or `false`, policy `v6`; the names are
+  `MAY_HAVE_NOTHING`, the field is set by the check and completed by
+  `verdict_basis.settle`). It changes no outcome and no verdict. A check
+  without it is from an older record, which does not say. The verification
+  routes serve two lists computed from the recorded checks and stored nowhere:
+  `not_checked`, entries `{code, checks}` with stable codes (`CODES`: nothing
+  claimed, no test run, the code ran unisolated, a criterion with no result,
+  faults not planted, an older record that does not say…), and `rests_on`, the
+  checks with `basis: "observation"` that had something to compare. A text that
+  lists outcomes (a pull request's body, a review prompt, the Manager's facts,
+  a task's records) writes "nothing to check" for an empty pass
+  (`outcome_word`). After the verdict of anthropics/rattle (Apache-2.0), which
+  lists what a proof rests on. A new check that can pass with nothing to
+  compare adds its name there. A task whose criteria have no test task at all
+  records no `criteria_tests` check, so the list does not name them.
 - `evidence_origin.py` (issue #957): who observed the evidence, computed by
   the backend and kept on the verification (`evidence_origin`) and its audit
   entry: `platform`, or the caller of `POST /v1/agent_runs/{id}/verify` (`user`
