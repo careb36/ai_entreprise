@@ -90,7 +90,8 @@ cadence anchor covers alerts nobody. Design:
 `outbox_service.py`: stores `task.assign` and delivers every event above. A
 NATS message carries its row's id (`Nats-Msg-Id`) and correlation id
 (`X-Correlation-Id`). While NATS is disconnected its rows wait without
-spending a try. Rows that failed:
+spending a try. Its queries run on a thread of its own, each bounded by a
+lock and a statement timeout. Rows that failed:
 [operations](../OPERATIONS.md#outbox-messages-that-failed).
 
 ## See also

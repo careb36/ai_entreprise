@@ -1,0 +1,3 @@
+Changed
+
+* **Jaeger v2 (issue #1007).** `docker-compose.yml` runs `jaegertracing/jaeger` 2.23.0, by tag and digest, in place of v1, which ended on 2025-12-31. The ports, the loopback binding and the 10,000 traces in memory are unchanged; the settings moved from environment variables to `jaeger/config.yaml`, in the OpenTelemetry Collector's format. The container runs on a read-only root filesystem with every capability dropped, and its healthcheck asks Jaeger's own health endpoint. **Upgrade:** `docker compose up -d`; traces in memory are lost, as on any restart. A script of yours that reads Jaeger's `/api/services` or searches `/api/traces` must use `/api/v3/`, which replaced them.

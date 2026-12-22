@@ -185,7 +185,8 @@ def test_startup_logs_the_warning(monkeypatch):
     app = type("App", (), {"state": type("State", (), {})()})()
     with (
         patch("lifecycle.prepare_database"),
-        patch("lifecycle._connect_nats_and_start_workers", new=_never),
+        patch("lifecycle._connect_nats_and_listen", new=_never),
+        patch("lifecycle.WorkerRuntime"),
         patch("lifecycle.get_neo4j_driver", side_effect=Exception("stubbed")),
         patch.object(lifecycle.logger, "warning") as warn,
     ):

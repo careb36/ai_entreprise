@@ -130,8 +130,9 @@ def plan(session: Session, sprint_id: int) -> dict[str, Any]:
 INTEGRATE_TIMEOUT_SECONDS = 150.0
 TRIGGERS = ("sprint_closed", "manual")
 # One integration of a sprint at a time: merge, test and record together.
-# In this process an asyncio lock; across replicas a Postgres advisory lock.
-_LOCKS: dict[int, asyncio.Lock] = {}
+# On one event loop an asyncio lock (it belongs to its loop: the API and the
+# workers have one each); across loops and replicas a Postgres advisory lock.
+_LOCKS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 # Integrations running at once in this process, each holding a lock connection.
 MAX_CONCURRENT = max(1, settings.INTEGRATION_MAX_CONCURRENT)
 _SLOTS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
@@ -156,7 +157,7 @@ def _lock_engine(engine: Any) -> Any:
         _LOCK_ENGINES[key] = create_engine(
             engine.url,
             pool_size=MAX_CONCURRENT,
-            max_overflow=0,
+            max_overflow=MAX_CONCURRENT,  # the API's loop beside the workers'
             pool_pre_ping=True,
         )
     return _LOCK_ENGINES[key]
@@ -186,6 +187,12 @@ async def _database_lock(engine: Any, sprint_id: int) -> AsyncIterator[bool]:
         await asyncio.to_thread(held.__exit__, None, None, None)
 
 
+def _loop_lock(sprint_id: int) -> asyncio.Lock:
+    """The running loop's lock for the sprint's integration."""
+    locks_here = _LOCKS.setdefault(asyncio.get_running_loop(), {})
+    return locks_here.setdefault(sprint_id, asyncio.Lock())
+
+
 def _slots() -> asyncio.Semaphore:
     loop = asyncio.get_running_loop()
     if loop not in _SLOTS:
@@ -200,7 +207,7 @@ async def sprint_lock(engine: Any, sprint_id: int) -> AsyncIterator[bool]:
     At most ``MAX_CONCURRENT`` integrations run at a time in this process.
     """
     async with (
-        _LOCKS.setdefault(sprint_id, asyncio.Lock()),
+        _loop_lock(sprint_id),
         _slots(),
         _database_lock(engine, sprint_id) as owned,
     ):

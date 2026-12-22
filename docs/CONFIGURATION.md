@@ -60,6 +60,7 @@ The factory holds `AUDIT_SIGNING_KEY`, so anchor the chain's head outside it: an
 | `POSTGRES_PORT` | `5432` | Postgres port. |
 | `POSTGRES_USER` | `factory` | Postgres user. |
 | `POSTGRES_DB` | `factory` | Postgres database. |
+| `BACKEND_ROLES` | `api,workers` | What the process does: `api` (the HTTP API), `workers` (the agents, the outbox and the schedules) or both. `api` alone needs a worker process beside it ([operations](OPERATIONS.md#run-the-workers-in-their-own-process)). An unknown role stops the start. |
 | `DB_AUTO_UPGRADE` | `false` | Run Alembic migrations to head at startup, for a local database. The backend refuses to start on a database behind head. |
 | `NEO4J_ENABLED` | `true` | The optional knowledge graph. Off, memory runs on pgvector alone and graph readers answer "not recorded". See [platform](contexts/platform.md). |
 | `NEO4J_URI` | `bolt://localhost:7687` | Neo4j address. `.env.example`: `bolt://neo4j:7687`. |
@@ -480,7 +481,7 @@ Task events and audit rows are never deleted. Archiving: [`docs/OPERATIONS.md`](
 | `FRONTEND_ALLOWED_HOSTS` | `""` | Comma-separated host names, besides localhost, the frontend answers under. |
 | `NEO4J_AUTH` | `neo4j/<NEO4J_PASSWORD>` | Neo4j container credentials, only to override what `NEO4J_PASSWORD` gives; both must name the same password. With neither set the Neo4j container keeps restarting with `Invalid value for NEO4J_AUTH: 'NEO4J_PASSWORD is not set in .env'`; the rest of the stack starts, and so does one without Neo4j. |
 
-Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `COLLECTOR_OTLP_ENABLED`, `SPAN_STORAGE_TYPE` and `MEMORY_MAX_TRACES` (Jaeger keeps the latest 10,000 traces in memory), `NATS_MONITORING` (NATS serves its monitoring endpoint on the container's loopback, for the healthcheck), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`.
+Fixed in `docker-compose.yml` for third-party containers, not meant for `.env`: `NATS_MONITORING` (NATS serves its monitoring endpoint on the container's loopback, for the healthcheck), `NEO4J_ACCEPT_LICENSE_AGREEMENT` and `NEO4J_PLUGINS` (Neo4j), `API_PROXY_TARGET` (the backend's address for the frontend's server; `http://localhost:8000` outside compose), `HOME`. Jaeger is configured by a file, [`jaeger/config.yaml`](../jaeger/config.yaml): OTLP over HTTP on 4318, the UI and its API on 16686, and the latest 10,000 traces in memory.
 
 ## The desktop app
 
