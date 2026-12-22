@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import { useInbox } from '../../hooks/useQueries'
-import { useNotificationCount } from '../../hooks/useNotifications'
 import { CompanySwitcher } from './CompanySwitcher'
 import { trapTab, useIsPhone } from './useIsPhone'
 import { activeItem, type NavBadge, type NavGroup, type NavItem } from './navItems'
@@ -28,8 +27,7 @@ export interface SidebarProps {
 function useBadgeCounts(): Record<NavBadge, number> {
   const companyId = useAppStore(state => state.companyId)
   const inbox = useInbox(companyId)
-  const unread = useNotificationCount(true)
-  return { review: inbox.data?.total ?? 0, notifications: unread.isError ? 0 : unread.data?.unread ?? 0 }
+  return { review: inbox.data?.total ?? 0 }
 }
 
 function SidebarLink({ item, current, collapsed, count, onChoose }: {
@@ -39,9 +37,7 @@ function SidebarLink({ item, current, collapsed, count, onChoose }: {
 }) {
   const { t } = useTranslation()
   const Icon = item.icon
-  const countLabel = item.badge === 'review'
-    ? t('inbox.navCount', { count, defaultValue: '{{count}} waiting for you' })
-    : t('personalNotifications.bellUnread', { count })
+  const countLabel = t('inbox.navCount', { count, defaultValue: '{{count}} waiting for you' })
   return (
     <Link to={item.to} aria-current={current ? 'page' : undefined} title={collapsed ? item.label : undefined} onClick={onChoose}
       className={`sidebar-link ${current ? 'sidebar-link-current' : ''} ${collapsed ? 'justify-center px-0' : ''}`}>
@@ -62,8 +58,8 @@ function SidebarLink({ item, current, collapsed, count, onChoose }: {
 
 /**
  * The app's navigation (Linear's and Vercel's sidebar): the company switcher,
- * a search button for the command palette, then the destinations in named
- * groups, each foldable. On a desktop it collapses to icons; on a phone it is
+ * a search button for the command palette, then the daily destinations, the
+ * rest in named groups, each foldable, and Settings as one entry. On a desktop it collapses to icons; on a phone it is
  * a drawer over the page that Escape, the close button or the backdrop close.
  */
 export function Sidebar(props: SidebarProps) {
@@ -117,14 +113,15 @@ export function Sidebar(props: SidebarProps) {
         {groups.filter(group => group.items.length > 0).map((group, index) => {
           // A folded group still opens when the current page is in it.
           const holdsCurrent = group.items.some(item => item === current)
-          const open = iconsOnly || holdsCurrent || !closedGroups.includes(group.id)
+          const open = iconsOnly || group.flat || holdsCurrent || !closedGroups.includes(group.id)
           const listId = `sidebar-group-${group.id}`
           // A group, not a landmark: the navigation is the landmark, and a
           // region per group would repeat a name the Settings sub-navigation
           // also uses ("Company"), WCAG 2.2 SC 1.3.1.
           return (
-            <div role="group" key={group.id} className="mt-3 first:mt-1" aria-labelledby={`${listId}-label`}>
-              {iconsOnly ? (
+            <div role="group" key={group.id} aria-labelledby={`${listId}-label`}
+              className={`mt-3 first:mt-1 ${group.id === 'settings' && !iconsOnly ? 'border-t border-border pt-3' : ''}`}>
+              {iconsOnly || group.flat ? (
                 <h2 id={`${listId}-label`} className="sr-only">{group.label}</h2>
               ) : (
                 <h2 id={`${listId}-label`} className="mb-0.5">

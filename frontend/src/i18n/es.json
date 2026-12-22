@@ -9,7 +9,64 @@
       "es": "ES, cambiar a inglés"
     }
   },
+  "home": {
+    "lead_one": "{{count}} asunto necesita tu decisión.",
+    "lead_other": "{{count}} asuntos necesitan tu decisión.",
+    "lead_zero": "Nada necesita tu decisión.",
+    "attention": {
+      "title": "Necesita tu atención",
+      "all": "Abrir Revisión",
+      "none": "Nada te espera. Los agentes siguen por su cuenta.",
+      "daemon": "El equipo donde está tu proyecto no está conectado",
+      "daemonHint": "Hasta que se conecte, los agentes no pueden trabajar en los sprints abiertos.",
+      "emergencies_one": "{{count}} cambio de emergencia por aprobar",
+      "emergencies_other": "{{count}} cambios de emergencia por aprobar",
+      "moreBlocked_one": "{{count}} tarea bloqueada más",
+      "moreBlocked_other": "{{count}} tareas bloqueadas más",
+      "runs_one": "{{count}} ejecución espera una decisión",
+      "runs_other": "{{count}} ejecuciones esperan una decisión",
+      "proposals_one": "{{count}} propuesta de procedimiento por decidir",
+      "proposals_other": "{{count}} propuestas de procedimiento por decidir",
+      "intake_one": "{{count}} solicitud nueva por decidir",
+      "intake_other": "{{count}} solicitudes nuevas por decidir",
+      "accessReview": "Toca revisar quién tiene acceso"
+    },
+    "blocked": {
+      "riskHold": "Riesgo alto, aprobada por QA: acéptala o devuélvela",
+      "frozen": "Congelada por un operador",
+      "stopped": "Bloqueada: los agentes no pueden seguir solos"
+    },
+    "running": {
+      "title": "Sprints abiertos",
+      "none": "No hay ningún sprint abierto."
+    },
+    "finished": {
+      "title": "Sprints terminados",
+      "all": "Todos los sprints"
+    },
+    "steps": {
+      "title": "Llega a tu primer sprint",
+      "done": "Hecho",
+      "computer": {
+        "title": "Conecta el equipo donde está tu proyecto",
+        "hint": "Los agentes solo leen y escriben archivos ahí, en la carpeta que elijas.",
+        "connected": "Tu equipo está conectado. Comprueba que la carpeta del proyecto sea la correcta.",
+        "action": "Elegir la carpeta"
+      },
+      "models": {
+        "title": "Elige quién hace el trabajo",
+        "hint": "Agrega el proveedor de modelos que usarán los agentes.",
+        "action": "Configurar modelos"
+      },
+      "sprint": {
+        "title": "Planifica el primer sprint",
+        "hint": "Escribe lo que quieres con tus palabras y revisa el plan antes de que empiece.",
+        "action": "Planificar un sprint"
+      }
+    }
+  },
   "nav": {
+    "home": "Inicio",
     "review": "Revisión",
     "sprints": "Sprints",
     "quotas": "Cuotas",
@@ -58,9 +115,10 @@
     "ownerActions": "Acciones del propietario",
     "group": {
       "work": "Trabajo",
-      "plan": "Planificación",
+      "plan": "Conocimiento",
+      "team": "Agentes y procesos",
       "insight": "Análisis",
-      "company": "Compañía",
+      "company": "Administración",
       "settings": "Configuración"
     },
     "inbox": "Notificaciones",

@@ -19,7 +19,8 @@ type Modality = 'keyboard' | 'pointer'
  * WCAG 2.2 SC 2.4.3 Focus Order, 4.1.3 Status Messages), after GOV.UK's
  * guidance for single-page apps and Gatsby's and Next.js's route announcers.
  * When the path changes, focus moves to the new page's `<h1>` in `<main>`
- * (or to `<main>` itself when the page has none within HEADING_WAIT_MS), and
+ * (or to `<main>` itself when the page has none within HEADING_WAIT_MS;
+ * a link into a section of the page moves to that section's heading), and
  * the page's name is announced in a polite live region that is always in the
  * page, so the region exists before its message does.
  *
@@ -99,7 +100,9 @@ function settleRoute(announce: (page: string) => void, showRing: boolean): () =>
     const active = document.activeElement
     if (active?.closest('[role="tablist"]')) return
     const pageFocusedField = active instanceof HTMLElement && current.contains(active) && active.matches(FIELD)
-    if (!pageFocusedField) focusTarget(heading ?? current, showRing)
+    const section = sectionOf(window.location.hash, current)
+    if (!pageFocusedField) focusTarget(section?.querySelector<HTMLElement>('h2, h3') ?? heading ?? current, showRing)
+    section?.scrollIntoView()
     announce(heading?.textContent?.trim() || document.title)
   }
   const observer = new MutationObserver(() => {
@@ -119,6 +122,12 @@ function settleRoute(announce: (page: string) => void, showRing: boolean): () =>
     done = true
     stop()
   }
+}
+
+/** The part of the new page a link named (`/sprints#plan-sprint`): the router changes the page, but never scrolls to it. */
+function sectionOf(hash: string, main: HTMLElement): HTMLElement | null {
+  const section = hash.length > 1 ? document.getElementById(hash.slice(1)) : null
+  return section !== main && main.contains(section) ? section : null
 }
 
 /**

@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-do
 import { useAppStore } from '../store/useAppStore'
 import ProtectedRoute from '../components/ProtectedRoute'
 import AgentSettings from '../pages/AgentSettings'
+import Home from '../pages/Home'
 import Sprints from '../pages/Sprints'
 import CompanyNew from '../pages/CompanyNew'
 import CompanySelect from '../pages/CompanySelect'
@@ -122,7 +123,7 @@ export function AppRoutes() {
       <Route path="/register" element={<Register />} />
       <Route path="/login/sso" element={<SsoComplete />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<Navigate to="/evidence" replace />} />
+        <Route path="/" element={<Home />} />
         <Route path="/sprints" element={<Sprints />} />
         <Route path="/sprints/:id" element={<SprintWorkspace />} />
         <Route path="/sprints/:id/:tab" element={<SprintWorkspace />} />
