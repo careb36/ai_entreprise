@@ -59,6 +59,7 @@ from services.evidence import (
     command_runs,
     criteria_tests,
     protected_check,
+    test_counts,
     wstg_tests,
 )
 from services.evidence.acceptance import test_sources_of
@@ -129,6 +130,8 @@ async def _run_tests(
     if evidence.get("acceptance"):
         # Per-test lines, so the criteria's tests can be told apart.
         command = criteria_tests.verbose_command(command)
+    # A runner whose default output has no counts is asked for them.
+    command = test_counts.counted_command(command)
     output = await delivery_commands.run_tests(ctx, command)
     if output is None:
         return

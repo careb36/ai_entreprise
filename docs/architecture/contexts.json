@@ -117,6 +117,7 @@
         "signatures",
         "sources",
         "standards",
+        "test_counts",
         "touched",
         "verification",
         "wstg_tests"

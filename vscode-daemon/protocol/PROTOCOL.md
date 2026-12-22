@@ -385,6 +385,13 @@ like a write, and an undo writes the file back. A daemon announces both as
 features: `"workspace.edit": ["delete", "move"]` and `"delete"` on
 `workspace.generate`; the backend offers neither to a daemon that does not.
 
+A changed file that holds a project's test setup beside other things
+(`package.json`, `pyproject.toml`, `setup.cfg`, `Makefile`…;
+`file_diff.MIXED_SETUP_FILES`) also carries `previous_text`, the file as the
+daemon read it before the write, up to 64 KiB of text: the backend compares
+only the part the tests read (`test_harness_changed`). Additive; without it
+the backend judges by the changed lines.
+
 ### 5.1.5 The task's worktree for the Developer's tools (additive, issue #766)
 
 `workspace.console.prepare` takes `private_git`: `false` prepares the task's

@@ -33,6 +33,7 @@ from services.evidence import (
     standards,
     test_baseline,
     test_collection,
+    test_counts,
     unwritten_code,
     wstg_tests,
 )
@@ -239,8 +240,8 @@ def check_tests_run(evidence: dict) -> dict:
     """
     The project's tests as run by the workspace daemon after delivery.
 
-    Exit 0 passes, any other exit code refutes. A command that hung refutes too,
-    and says so: it was asked to finish and did not. Only a run that never
+    Exit 0 passes unless no test did (``test_counts``), any other exit refutes. A
+    command that hung refutes too, and says so. Only a run that never
     happened (no test command, daemon silent, command error) is unverifiable —
     the code was not shown to work, which is different from it failing, as is
     one that found no tests (``test_collection``).
@@ -279,11 +280,9 @@ def check_tests_run(evidence: dict) -> dict:
     exit_code = run.get("exit_code")
     if isinstance(exit_code, int) and not isinstance(exit_code, bool):
         if exit_code == 0:
-            return {
-                "name": "tests_run",
-                "outcome": "pass",
-                "observation": f"{target} passed{truncated}",
-            }
+            said = test_counts.judge(run, evidence, target)
+            said["observation"] += truncated
+            return {"name": "tests_run", **said}
         all_excused, excused = criteria_tests.excused_failures(evidence)
         if all_excused:
             # An acceptance test fails before its implementation, by design;

@@ -14,7 +14,10 @@ claim, and it is not read here.
   command policy, no exit status) leaves the delivery unverifiable, and so
   does a suite that found no tests (``test_collection``);
 - a suite whose only failures are the acceptance tests of criteria not
-  implemented yet passes, as ``tests_run`` excuses them;
+  implemented yet passes, as ``tests_run`` excuses them, only when the list
+  of its failures is whole (``criteria_tests.complete_failures``);
+- a suite that exited 0 without one passing test is unverifiable when the
+  delivery changed code in its folder (``test_counts.judge``);
 - an every-delivery command whose own file the delivery changed refutes,
   whatever it exited: a check the delivery rewrote is not evidence about
   that delivery (POSITIONING: the party being recorded does not supply the
@@ -38,7 +41,12 @@ import shlex
 from typing import Any
 
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
-from services.evidence import criteria_tests, protected_check, test_collection
+from services.evidence import (
+    criteria_tests,
+    protected_check,
+    test_collection,
+    test_counts,
+)
 
 CHECK_NAME = "required_commands"
 # What a shell or an interpreter prints when the program itself is missing.
@@ -187,6 +195,9 @@ def outcome_of(
     if not isinstance(code, int) or isinstance(code, bool):
         reason = record.get("reason") or "no exit status reported"
         return VERDICT_UNVERIFIABLE, f"{target} not run: {reason}"
+    if code == 0 and record.get("kind") == "suite":
+        said = test_counts.judge(record, evidence, target)
+        return said["outcome"], said["observation"]
     if code == 0:
         return "pass", f"{target} exited 0"
     if unavailable(record):
@@ -209,7 +220,8 @@ def outcome_of(
         return VERDICT_UNVERIFIABLE, f"{target}: {why}"
     if record.get("kind") == "suite":
         excused_all, excused = criteria_tests.excused_among(
-            record.get("failing_tests") or [], (evidence or {}).get("acceptance") or {}
+            criteria_tests.complete_failures(record),
+            (evidence or {}).get("acceptance") or {},
         )
         if excused_all:
             return "pass", (

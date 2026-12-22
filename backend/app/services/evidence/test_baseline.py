@@ -31,7 +31,7 @@ def _names(values: Any) -> list[str]:
 
 def _complete(run: dict[str, Any]) -> list[str] | None:
     """The run's failing tests when the list is the whole of them."""
-    names = _names(run.get("failing_tests"))
+    names = criteria_tests.complete_failures(run)
     count = run.get("failing_count")
     if not names or isinstance(count, bool) or count != len(names):
         return None

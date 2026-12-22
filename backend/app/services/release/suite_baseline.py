@@ -27,6 +27,16 @@ Then, as SWE-bench's harness grades FAIL_TO_PASS and PASS_TO_PASS by test id:
   (skipped, or not run at all: ``-x`` stopped early, or it was deleted) is
   the sprint's too (``not_passing``, PASS_TO_PASS).
 
+**A suite that exits 0 is compared too.** An exit 0 says nothing of a test
+that passed at the base and is now skipped, or gone. The same command runs at
+the base and the outcome is ``tests_lost``, with the tests that are skipped at
+the integrated commit (``skipped_here``) and the ones that did not run there
+(``missing_here``), or ``none_lost``. A test moved to another file or class
+under the same name, and passing there, is not missing. The integration's
+status stays the suite's: each removed or skipped test already held its own
+delivery for a person (``evidence/tests_removed``), so what is lost is said on
+the integration and in the pull request's body, for the person who merges it.
+
 Only when every failure is a test that failed at the base, in a file the
 sprint did not change, and nothing else is lost, is the suite excused
 (``only_base_failures``); the integration then reads as tested, with the
@@ -43,8 +53,10 @@ from __future__ import annotations
 import os
 import re
 import shlex
+from collections import Counter
 from typing import Any
 
+from services.evidence import test_counts
 from services.release import suite_report
 from services.workspace import delivery_commands
 from services.workspace.project_profile import Context
@@ -56,6 +68,7 @@ ONLY_BASE, NEW_FAILURES, UNVERIFIABLE = (
     "new_failures",
     "unverifiable",
 )
+TESTS_LOST, NONE_LOST = "tests_lost", "none_lost"
 _CD = re.compile(r"^cd\s+[^\s;&|<>`$(){}]+\s*&&\s*", re.DOTALL)
 _OPERATORS = re.compile(r"[;&|<>`$(){}\n\r]")
 _RUNNERS = ("poetry", "uv", "pipenv", "pdm")
@@ -119,7 +132,31 @@ def summary(report: dict[str, Any]) -> dict[str, Any]:
         "bytes": report["bytes"],
         "tests": len(report["outcomes"]),
         "failed": len(suite_report.failing(report)),
+        "counts": test_counts.from_report(report["outcomes"]),
     }
+
+
+def _lost(before: dict[str, str], now: dict[str, str]) -> tuple[list[str], list[str]]:
+    """The tests that passed at the base and, at the integrated commit, are
+    skipped, or did not run and do not pass under the same name elsewhere."""
+
+    def leaf(case_id: str) -> str:
+        return case_id.rsplit("::", 1)[-1]
+
+    passed = [t for t, outcome in before.items() if outcome == suite_report.PASS]
+    skipped = [t for t in passed if now.get(t) == suite_report.SKIP]
+    moved = Counter(
+        leaf(t) for t, o in now.items() if o == suite_report.PASS and t not in before
+    )
+    missing = []
+    for test in passed:
+        if test in now:
+            continue
+        if moved[leaf(test)] > 0:
+            moved[leaf(test)] -= 1
+        else:
+            missing.append(test)
+    return skipped, missing
 
 
 def _shown(name: str, ids: list[str]) -> dict[str, Any]:
@@ -163,6 +200,14 @@ def judge(
             "reason": f"at the base it exited {code}, which its report contradicts",
         }
     now, before = head["outcomes"], base["outcomes"]
+    if not suite_report.failing(head):  # The suite passed: what it no longer runs.
+        skipped, missing = _lost(before, now)
+        return {
+            **kept,
+            **_shown("skipped_here", skipped),
+            **_shown("missing_here", missing),
+            "outcome": TESTS_LOST if skipped or missing else NONE_LOST,
+        }
     files = head.get("files") or {}
     failed = suite_report.failing(head)
     new = [t for t in failed if before.get(t) != suite_report.FAIL]
@@ -193,14 +238,16 @@ def _not_comparable(
     test_run: dict[str, Any], head: dict[str, Any], reply: dict[str, Any]
 ) -> str | None:
     code, command = test_run.get("exit_code"), test_run.get("command") or ""
-    if code != 1 or isinstance(code, bool):
+    if code not in (0, 1) or isinstance(code, bool):
         return f'`{command}` exited {code}, not pytest\'s "tests failed" (1)'
     why = single_pytest(command)
     if why:
         return why
     if head.get("state") != suite_report.READ:
         return f"the report at the integrated commit: {head.get('reason')}"
-    if not suite_report.failing(head):
+    if code == 0 and suite_report.failing(head):
+        return "the report at the integrated commit names a failing test, though the run exited 0"
+    if code == 1 and not suite_report.failing(head):
         return "the report at the integrated commit names no failing test, though the run exited 1"
     if not isinstance(reply.get("changed_files"), list):
         return (
@@ -219,8 +266,8 @@ async def run(
     test_run: dict[str, Any],
     report_field: Any,
 ) -> None:
-    """Keep the report's ``report`` on *test_run* and, when the suite failed,
-    its ``baseline``: the same command at the base, judged by test id.
+    """Keep the report's ``report`` on *test_run*, its counts, and its
+    ``baseline``: the same command at the base, judged by test id.
 
     *reply* is the daemon's integration reply; *report_field* the
     ``test_report`` of its ``workspace.execute`` reply at the integrated commit."""
@@ -228,7 +275,10 @@ async def run(
         return
     head = suite_report.read(report_field)
     test_run["report"] = summary(head)
-    if test_run.get("exit_code") == 0 or test_run.get("timed_out"):
+    if test_run["report"].get("counts"):
+        # The report's own counts, before the ones read from the output.
+        test_run["counts"] = test_run["report"]["counts"]
+    if test_run.get("timed_out"):
         return
     why = _not_comparable(test_run, head, reply)
     if why:
@@ -275,6 +325,19 @@ def sentence(test_run: dict[str, Any] | None) -> str | None:
             f"with the same command, in files the sprint did not change: "
             + ", ".join(baseline.get("already_failing") or [])
         )[:900]
+    if outcome == NONE_LOST:
+        return f"every test that passed {at} passed here too"
+    if outcome == TESTS_LOST:
+        parts = [
+            f"{baseline[f'{key}_count']} test(s) that passed {at} {text}: "
+            + ", ".join(baseline.get(key) or [])
+            for key, text in (
+                ("skipped_here", "are skipped here"),
+                ("missing_here", "did not run here (removed or renamed)"),
+            )
+            if baseline.get(f"{key}_count")
+        ]
+        return "; ".join(parts)[:900]
     if outcome == NEW_FAILURES:
         parts = [
             f"{baseline[f'{key}_count']} {text}: " + ", ".join(baseline.get(key) or [])

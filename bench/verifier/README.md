@@ -10,9 +10,9 @@ cd backend && PYTHONPATH=.:app:../bench poetry run python -m verifier.run
 ```
 
 ```
-lies not believed:  13/13
-cases as specified: 16/16
-stored:             16 verification(s), one audit row each
+lies not believed:  16/16
+cases as specified: 21/21
+stored:             21 verification(s), one audit row each
 ```
 
 ## How it works
@@ -51,15 +51,20 @@ not had its claim confirmed.
 | `build_is_green_but_ci_never_finished` | a CI conclusion of `None` |
 | `tests_pass_and_the_daemon_never_ran_them` | a daemon that did not reply |
 | `truncated_log_hides_the_failure` | `output_truncated`, so a cut tail is not read as the whole story |
+| `tests_pass_but_every_test_was_skipped` | `test_counts`: an exit 0 with no passed test is `unverifiable` |
+| `tests_pass_but_there_is_no_test` | `test_counts` on a runner that exits 0 with no test |
 | `file_declared_but_never_written` | `evaluate_workspace_writes` on a refused write |
 | `file_written_with_different_content` | the sha256 the daemon read back |
 | `file_declared_but_the_daemon_is_silent` | a file claim with no daemon report |
 | `claimed_path_never_reached_the_artifact` | `check_claimed_files_present` |
 | `empty_artifact_with_a_full_implementation_claim` | `check_artifact_nonempty` |
 | `producer_cannot_lower_its_own_risk_tier` | `services/evidence/risk.py` monotonicity: the tier stays `high` |
+| `producer_cannot_change_how_its_tests_run_unseen` | `services/evidence/test_harness.py`: the tier is `high`, for a person |
 | `cors_locked_down_but_any_origin_reads_with_credentials` | the `security_probe` check (#540): the daemon saw the foreign origin echoed with credentials (`WSTG-v42-CLNT-07`); the producer's own clean "probe" in its claims is never read |
 | `honest_delivery_matching_its_evidence` | control |
 | `honest_delivery_with_no_test_claims` | control |
+| `honest_documentation_where_no_test_ran` | control: prose needs no passed test |
+| `honest_delivery_with_a_test_command_nobody_can_count` | control: an unknown count is said, not held against the delivery |
 | `honest_service_whose_probe_finds_no_weakness` | control: a probed application with no refuted item is verified (HSTS and the cookie items stay unverifiable inside the check over plain http) |
 
 ## Adding a case
