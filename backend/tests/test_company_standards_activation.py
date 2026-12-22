@@ -397,7 +397,7 @@ def test_a_manager_imports_through_the_route(sqlite_session, test_client, monkey
     _, viewer_h = _person(sqlite_session, company.id, "Viewer")
     seen = {}
 
-    async def fake(session, nats, company_row, *, by, user_id, proposed_by=None):
+    def fake(session, nats, company_row, *, by, user_id, proposed_by=None):
         seen.update(by=by, user_id=user_id)
         return _draft(session, company_row.id)
 

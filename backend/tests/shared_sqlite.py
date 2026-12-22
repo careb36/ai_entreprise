@@ -36,14 +36,31 @@ the code under test do.
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 import threading
+import traceback
+from pathlib import Path
 from typing import Any
+
+import request_database
 
 # How long a write waits for another checkout's transaction before failing:
 # a wait that long is a test holding a transaction open while it waits on
 # the thread that wants to write.
 WAIT_SECONDS = 30.0
+
+
+# Statements a request ran on its event loop, which every other request waits
+# for (issue #1001). ``_preconditions.requests_query_off_the_loop`` fails the test.
+ON_THE_LOOP: list[str] = []
+
+
+def _note_the_thread(statement: str) -> None:
+    if request_database.in_request() and asyncio._get_running_loop() is not None:
+        frames = [f for f in traceback.extract_stack() if "/app/" in f.filename]
+        where = " < ".join(f"{Path(f.filename).name}:{f.lineno}" for f in frames[-4:])
+        ON_THE_LOOP.append(f"{where}: {statement[:80]}")
 
 
 class SerializedConnection(sqlite3.Connection):
@@ -132,6 +149,7 @@ def install(engine: Any) -> None:
 
     def executing(original: Any) -> Any:
         def execute(cursor: Any, statement: str, *args: Any) -> Any:
+            _note_the_thread(statement)
             raw = cursor.connection
             if not isinstance(raw, SerializedConnection):
                 return original(cursor, statement, *args)

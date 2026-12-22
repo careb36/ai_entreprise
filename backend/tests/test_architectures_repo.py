@@ -13,6 +13,7 @@ from services.planning import (
     arch_author,
     arch_check,
 )
+from starlette.concurrency import run_in_threadpool
 
 
 def test_the_approved_architecture_is_written_to_the_repository_with_the_daemons_hash(
@@ -109,4 +110,8 @@ def test_writing_needs_a_project_folder(sqlite_session):
     sqlite_session.add(arch)
     sqlite_session.commit()
     with pytest.raises(arch_author.ArchAuthorError, match="no project folder"):
-        asyncio.run(arch_author.write_document(_Daemon({}), sqlite_session, arch, 1.0))
+        asyncio.run(
+            run_in_threadpool(
+                arch_author.write_document, _Daemon({}), sqlite_session, arch, 1.0
+            )
+        )
