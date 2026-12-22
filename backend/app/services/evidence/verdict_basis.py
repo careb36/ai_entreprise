@@ -32,6 +32,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from services.contracts import verdict_gaps
 from services.contracts.verdicts import (
     VERDICT_REFUTED,
     VERDICT_UNVERIFIABLE,
@@ -219,7 +220,10 @@ def settle(
     checks: list[dict], evidence: dict[str, Any] | None, origin: dict[str, Any]
 ) -> str:
     """The run's verdict over *checks*, each marked with what it rests on; adds
-    ``observed_by_platform`` when that is all that keeps it from ``verified``."""
+    ``observed_by_platform`` when that is all that keeps it from ``verified``.
+    Each check that may have had nothing to compare says whether it did
+    (``contracts/verdict_gaps``), which changes no outcome."""
+    verdict_gaps.record_emptiness(checks)
     _mark(checks, evidence, origin)
     verdict = aggregate_verdict(checks)
     if verdict != VERDICT_VERIFIED or any(

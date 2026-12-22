@@ -1,4 +1,5 @@
 import type { VerificationCheck } from '../services/api'
+import { NOTHING_TO_CHECK, shownOutcome } from './verificationDiff'
 
 /**
  * Fields a passing check fills when it still has something for a person to
@@ -55,14 +56,17 @@ export interface CheckGroups {
   open: VerificationCheck[]
   /** A pass that carries something to read. */
   noted: VerificationCheck[]
-  /** A plain pass. */
+  /** A plain pass; an older record's too, which does not say whether it had anything to check. */
   passed: VerificationCheck[]
+  /** It passed because there was nothing to compare: not a pass to count. */
+  empty: VerificationCheck[]
 }
 
 export function groupChecks(checks: readonly VerificationCheck[]): CheckGroups {
-  const groups: CheckGroups = { open: [], noted: [], passed: [] }
+  const groups: CheckGroups = { open: [], noted: [], passed: [], empty: [] }
   for (const check of checks) {
     if (check.outcome !== 'pass') groups.open.push(check)
+    else if (shownOutcome(check) === NOTHING_TO_CHECK) groups.empty.push(check)
     else if (passNeedsReading(check)) groups.noted.push(check)
     else groups.passed.push(check)
   }

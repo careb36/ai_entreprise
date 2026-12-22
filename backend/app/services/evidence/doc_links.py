@@ -52,6 +52,7 @@ import re
 from typing import Any
 from urllib.parse import unquote
 
+from services.contracts.verdict_gaps import NOTHING_TO_CHECK
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 from services.evidence import context_read, markdown_refs
 
@@ -306,6 +307,8 @@ def _result(
     }
     if findings:
         result["findings"] = findings
+    if not (count or broken or unchecked or findings):
+        result[NOTHING_TO_CHECK] = True
     if broken:
         result.update(
             outcome=VERDICT_REFUTED,

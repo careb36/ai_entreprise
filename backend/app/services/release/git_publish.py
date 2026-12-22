@@ -28,6 +28,7 @@ from models.agent_run import AgentRun, Verification
 from models.review import RunPublication
 from sqlmodel import Session, select
 
+from services.contracts import verdict_gaps
 from services.evidence.review_changes import run_changes
 from services.loop.run_review import task_of
 from services.planning.spec_planning import acceptance_summary
@@ -101,7 +102,7 @@ def request_body(session: Session, run: AgentRun, changes: dict[str, Any]) -> st
         if checks:
             lines += ["", "| Check | Outcome | Observation |", "| --- | --- | --- |"]
             lines += [
-                f"| {_cell(c.get('name'))} | {_cell(c.get('outcome'))} | {_cell(c.get('observation'))} |"
+                f"| {_cell(c.get('name'))} | {_cell(verdict_gaps.outcome_word(c))} | {_cell(c.get('observation'))} |"
                 for c in checks
             ]
     acceptance = acceptance_summary(session, task_of(session, run))

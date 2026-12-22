@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from auth_policy import current_user_if_required, require_company_role
 from database import get_session
@@ -14,6 +15,7 @@ from models.agent_run import (
     Verification,
 )
 from schemas import AgentRunApprovalRequest, AgentRunCreate, AgentRunVerificationRequest
+from services.contracts import verdict_gaps
 from services.evidence import evidence_origin
 from services.evidence.agent_run_service import ArtifactTooLargeError, ingest_agent_run
 from services.evidence.review_changes import run_changes
@@ -44,6 +46,16 @@ def _subject_sprint_id_equals(sprint_id: int):
     would on Postgres, and keeps the comparison type-strict on both engines.
     """
     return cast(AgentRun.subject["sprint_id"], String) == str(sprint_id)
+
+
+def _with_gaps(verification: Verification) -> dict[str, Any]:
+    """The verification with what its verdict rests on and did not check, both
+    computed here from the recorded checks (``contracts/verdict_gaps``)."""
+    return {
+        **verification.model_dump(),
+        "rests_on": verdict_gaps.rests_on(verification.checks),
+        "not_checked": verdict_gaps.of(verification.checks),
+    }
 
 
 @router.post("")
@@ -214,7 +226,7 @@ def verify_run(
     if evidence_origin.is_in_house(run.producer):
         raise HTTPException(status_code=409, detail=evidence_origin.IN_HOUSE_RUN)
     origin = evidence_origin.of_caller(user, payload.evidence)
-    return verify_agent_run(session, run, payload.evidence, origin)
+    return _with_gaps(verify_agent_run(session, run, payload.evidence, origin))
 
 
 @router.get("/{run_id}/verifications")
@@ -242,7 +254,7 @@ def list_run_verifications(
         )
         .order_by(Verification.observed_at, Verification.id)
     ).all()
-    return {"verifications": verifications}
+    return {"verifications": [_with_gaps(v) for v in verifications]}
 
 
 @router.post("/{run_id}/approve", status_code=201)

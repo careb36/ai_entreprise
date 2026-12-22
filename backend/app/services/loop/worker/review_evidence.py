@@ -23,6 +23,7 @@ from typing import Any
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from sqlmodel import Session, select
 
+from services.contracts import verdict_gaps
 from services.evidence import changelog_diff, company_standards_verdict
 
 OBSERVATION_CHARS = 300
@@ -78,7 +79,7 @@ def render(verdict: str | None, checks: list[Any], evidence: dict[str, Any]) -> 
         limit = FIRST_CHECKS.get(str(check.get("name")), OBSERVATION_CHARS)
         observation = str(check.get("observation") or "")[:limit]
         lines.append(
-            f"- {check.get('name')}: {check.get('outcome')}"
+            f"- {check.get('name')}: {verdict_gaps.outcome_word(check)}"
             + (f" — {observation}" if observation else "")
         )
     if len(rows) > MAX_CHECKS:

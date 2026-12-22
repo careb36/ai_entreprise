@@ -54,6 +54,7 @@ from sqlmodel import Session
 from services.contracts import company_standards as schema
 from services.contracts import roles as role_catalogue
 from services.contracts.standards_catalogue import DISCIPLINES
+from services.contracts.verdict_gaps import NOTHING_TO_CHECK
 from services.evidence import claimed_paths, context_read
 from services.evidence import company_standards_check as judge
 from services.platform import company_standards_setting as setting
@@ -293,6 +294,8 @@ def verdict(entries: list[dict], summary: dict[str, Any]) -> dict[str, Any]:
     return {
         "name": CHECK_NAME,
         "outcome": outcome,
+        # Every standard of the set was skipped: none applied to the delivery.
+        NOTHING_TO_CHECK: len(by["skipped"]) == len(entries),
         "observation": text,
         "set": summary,
         "failed": failed,

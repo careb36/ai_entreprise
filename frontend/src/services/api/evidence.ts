@@ -77,6 +77,18 @@ export interface VerificationCheck {
   cause?: string
   /** A record that never refutes and still found something (`sandbox`: the code ran unisolated). */
   finding?: boolean
+  /** True: it passed because there was nothing to compare. Absent on a check that always has something, and on older records, which do not say. */
+  nothing_to_check?: boolean
+}
+
+/** One thing a verdict did not check, computed by the server from the recorded checks (`contracts/verdict_gaps.py`). */
+export interface VerdictGap {
+  /** Stable; the page words it under `evidence.gap`. */
+  code: string
+  /** The checks it speaks for. */
+  checks: string[]
+  /** The acceptance criteria with no test result (`criteria_unmeasured`). */
+  items?: string[]
 }
 
 /** Who observed a verification's evidence, computed by the backend: the platform, or the caller of the verify route. */
@@ -88,6 +100,10 @@ export interface AgentRunVerification {
   id: number
   verdict: Exclude<AgentRunStatus, 'ingested'>
   checks: VerificationCheck[] | null
+  /** The checks whose outcome is the platform's own observation. Absent from an older server. */
+  rests_on?: string[]
+  /** What the verdict did not check, most weighty first. Absent from an older server. */
+  not_checked?: VerdictGap[]
   evidence: Record<string, unknown> | null
   /** Null on a verification from before the origin was recorded: unknown. */
   evidence_origin?: EvidenceOrigin | null

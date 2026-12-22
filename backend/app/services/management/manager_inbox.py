@@ -17,6 +17,7 @@ from models.agent_run import IN_HOUSE_PRODUCERS, TASK_WORKER_PRODUCER, Verificat
 from models.company import BusinessUnit
 from sqlmodel import Session, select
 
+from services.contracts import verdict_gaps
 from services.evidence import out_of_scope, protected_check
 from services.loop.carry_over import carried_over, carry_mark, is_carry_over
 from services.loop.sprint_control import HUMAN_LED_REASON, workflow_approvers
@@ -122,7 +123,7 @@ def run_facts(run: AgentRun | None, verification: Verification | None) -> dict:
     known = [paths for paths in sources if paths is not None]
     facts["files"] = len({p for paths in known for p in paths}) if known else None
     facts["checks"] = [
-        f"{c.get('name')}: {c.get('outcome')} — {str(c.get('observation') or '')[:200]}"
+        f"{c.get('name')}: {verdict_gaps.outcome_word(c)} — {str(c.get('observation') or '')[:200]}"
         for c in checks
     ]
     return facts

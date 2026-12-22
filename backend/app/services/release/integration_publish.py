@@ -31,6 +31,7 @@ from models import AgentRun, BacklogItem, Sprint, Verification
 from models.integration import PUBLISHABLE, SprintIntegration
 from sqlmodel import Session
 
+from services.contracts import verdict_gaps
 from services.evidence.review_changes import run_changes, workspace_file
 from services.platform.agent_service import AgentService
 from services.release import integration_checks, suite_baseline
@@ -206,7 +207,8 @@ def _task_lines(
         observed.append(
             "Checks: "
             + ", ".join(
-                f"{_cell(c.get('name'))} {_cell(c.get('outcome'))}" for c in checks
+                f"{_cell(c.get('name'))} {_cell(verdict_gaps.outcome_word(c))}"
+                for c in checks
             )
         )
     # As it stood at integration, never the specification's coverage now.
