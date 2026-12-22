@@ -12,7 +12,12 @@ import history_check
 import pytest
 from acceptance_helpers import SPEC
 from models.agent_run import AgentRun, Verification
-from services.evidence import acceptance, criteria_tests, file_loss
+from services.evidence import (
+    acceptance,
+    criteria_tests,
+    file_loss,
+    planted_faults,
+)
 
 # --- reading the runner's output ---------------------------------------------
 
@@ -219,6 +224,59 @@ def test_what_the_rule_leaves_alone():
     # A cut or missing listing never says that the project has no code.
     cut = criteria_tests.check_criteria(_test_task(BOTH, truncated=True))
     assert (cut["outcome"], cut["held"]) == ("pass", True)
+
+
+# --- faults planted in the delivered code -------------------------------------
+
+
+def _fault(line, **end):
+    return {
+        "path": "shop/cart.py",
+        "line": line,
+        "before": "<",
+        "after": "<=",
+        **(end or {"exit_code": 0}),
+    }
+
+
+def _planted(*faults, **record):
+    return {"planted_faults": {"criteria": ["REQ-1.1"], "faults": [*faults], **record}}
+
+
+def test_the_share_of_faults_noticed_is_recorded_and_the_others_named():
+    evidence = _planted(_fault(3, exit_code=1), _fault(4, timed_out=True), _fault(9))
+    check = planted_faults.check(evidence)
+    assert (check["outcome"], check["noticed"], check["planted"]) == ("pass", 2, 3)
+    assert "noticed 2 of 3 faults" in check["observation"]
+    assert "shop/cart.py:9 (`<` to `<=`)" in check["observation"]
+    assert file_loss.checks_and_holds(None, AgentRun(), evidence)[1] == []
+
+
+def test_tests_that_notice_no_fault_wait_for_a_person():
+    evidence = _planted(_fault(3), _fault(4), _fault(9))
+    _checks, holds = file_loss.checks_and_holds(None, AgentRun(), evidence)
+    [(reason, area)] = holds
+    assert area == "acceptance tests" and "noticed 0 of 3" in reason
+    # Two faults are too few to say so.
+    few = planted_faults.check(_planted(_fault(3), _fault(4)))
+    assert planted_faults.hold_reason(few) is None
+
+
+@pytest.mark.parametrize(
+    ("record", "why"),
+    [
+        ({"reason": "the test command is not a single pytest run"}, "single pytest"),
+        ({"control": {"exit_code": 1}}, "nothing planted"),
+        ({"not_run": 4, "control": {"exit_code": 0}}, "no time"),
+        ({"possible": 0}, "knows how to break"),
+    ],
+)
+def test_faults_not_planted_are_not_measured_and_never_praise_the_tests(record, why):
+    check = planted_faults.check(_planted(**record))
+    assert check["observation"].startswith("not measured: ")
+    assert why in check["observation"]
+    assert planted_faults.hold_reason(check) is None
+    assert planted_faults.check({}) is None
 
 
 # --- the independent check ---------------------------------------------------

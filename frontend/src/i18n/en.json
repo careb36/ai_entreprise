@@ -6087,6 +6087,7 @@
       "risk_tier": "Risk tier",
       "tests_run": "Tests run",
       "tests_removed": "No tests removed or skipped",
+      "planted_faults": "Faults noticed by the tests",
       "test_harness_changed": "Test setup changed",
       "acceptance_tests": "Acceptance tests",
       "acceptance_tests_untouched": "Acceptance tests left unchanged",

@@ -56,7 +56,7 @@ FOLDER_SUBJECTS = ("workspace.browse", "workspace.inspect")
 # Subjects the daemon serves in its default folder when the request names none.
 DEFAULTED_SUBJECTS = ("workspace.generate", "workspace.execute")
 DEFAULT_WORKSPACE = "~/factory-workspaces"
-COMMAND_SUBJECTS = ("workspace.execute", "workspace.app.check")
+COMMAND_SUBJECTS = ("workspace.execute", "workspace.app.check", "workspace.faults")
 # Replies that report a failure in their own shape (PROTOCOL.md §4).
 OK_ERROR_SUBJECTS = ("workspace.console.prepare", "workspace.console.collect", "workspace.git.prepare")
 # Per-user application data, kept in folders the platform does not mark hidden.

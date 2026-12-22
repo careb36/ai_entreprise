@@ -50,6 +50,7 @@ from services.evidence import (
     file_shrink,
     metric_matches,
     out_of_scope,
+    planted_faults,
     secops_checks,
     security_probe,
     test_counts,
@@ -139,6 +140,7 @@ CONTEXT = frozenset(
         company_standards_check.CHECK_NAME,
         tests_removed.CHECK_NAME,
         test_harness.CHECK_NAME,
+        planted_faults.CHECK_NAME,
         file_shrink.CHECK_NAME,
         out_of_scope.CHECK_NAME,
     }

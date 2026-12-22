@@ -169,6 +169,7 @@ class Settings(BaseSettings):
     DELIVERY_APP_CHECK_ENABLED: bool = False
     DELIVERY_APP_READY_TIMEOUT_SECONDS: float = 60.0
     DELIVERY_E2E_TIMEOUT_SECONDS: float = 300.0
+    DELIVERY_PLANTED_FAULTS: int = 0  # Per delivery; 0 is off (issue #981).
 
     # ---------------------------------------------------------------------------
     # Autonomous improvement

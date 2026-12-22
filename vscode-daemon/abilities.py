@@ -39,6 +39,7 @@ SUBJECTS = (
     "workspace.edit",
     "workspace.edit.finish",
     "workspace.execute",
+    "workspace.faults",
     "workspace.find",
     "workspace.generate",
     "workspace.git.base_status",

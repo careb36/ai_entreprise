@@ -6087,6 +6087,7 @@
       "risk_tier": "Nivel de riesgo",
       "tests_run": "Pruebas ejecutadas",
       "tests_removed": "No se quitaron ni omitieron pruebas",
+      "planted_faults": "Fallos que detectan las pruebas",
       "test_harness_changed": "Cambio en la configuración de pruebas",
       "acceptance_tests": "Pruebas de aceptación",
       "acceptance_tests_untouched": "Pruebas de aceptación sin cambios",

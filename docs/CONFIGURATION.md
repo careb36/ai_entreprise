@@ -386,6 +386,7 @@ Agent-written code runs on the daemon's machine. What each check records: [evide
 | `DELIVERY_E2E_COMMAND` | `""` | Overrides the e2e command. |
 | `DELIVERY_APP_PORT` | `0` | Application port. `0`: the profile's. |
 | `DELIVERY_APP_PROBE_PATH` | `/` | Path probed once the app is up. |
+| `DELIVERY_PLANTED_FAULTS` | `0` | Small faults planted per delivery in the Python code it wrote, in the sandbox only, to see whether the tests of its criteria notice them (up to 20). Each is another run of those tests. `0`: off. |
 | `DELIVERY_APP_CHECK_ENABLED` | `false` | Start the app in the sandbox, probe it, run the security probe and e2e. Off: it runs agent code. |
 | `DELIVERY_APP_READY_TIMEOUT_SECONDS` | `60` | Wait for the app's port. |
 | `DELIVERY_E2E_TIMEOUT_SECONDS` | `300` | One e2e run. |

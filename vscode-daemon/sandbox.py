@@ -52,6 +52,7 @@ import subprocess
 import tempfile
 import threading
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 import run_logs
@@ -95,6 +96,8 @@ _BWRAP_RO = ("/usr", "/bin", "/lib", "/lib64", "/lib32", "/etc", "/opt", "/sbin"
 # PROTOCOL.md §5.12): container only, network off, the worktree read-only.
 PURPOSES = ("test", "install", "check", "assistant", "program")
 PROGRAM = "program"
+# Files of the host mounted read-only over the worktree's: ``(host path, path in the sandbox)``.
+Overlay = Sequence[tuple[str, str]]
 
 
 class SandboxUnavailable(RuntimeError):
@@ -272,7 +275,7 @@ def container_command(
     return [*args, *(extra or []), box["image"], "/bin/sh", "-c", command]
 
 
-def bwrap_command(box: dict[str, Any], command: str, cwd: str) -> list[str]:
+def bwrap_command(box: dict[str, Any], command: str, cwd: str, over: Overlay = ()) -> list[str]:
     """The ``bwrap`` invocation for one sandboxed command."""
     path = shutil.which("bwrap")
     if not path:
@@ -286,7 +289,7 @@ def bwrap_command(box: dict[str, Any], command: str, cwd: str) -> list[str]:
     args += [
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--bind", os.path.abspath(cwd), CONTAINER_WORKDIR,
-        *(a for host, inside in git_protected(cwd) for a in ("--ro-bind", host, inside)),
+        *(a for host, inside in [*git_protected(cwd), *over] for a in ("--ro-bind", host, inside)),
         "--chdir", CONTAINER_WORKDIR, "--clearenv",
     ]
     for key, value in sandbox_env(box["env"]).items():
@@ -492,19 +495,20 @@ def unavailable(runtime: str, why: str, stderr: str) -> SandboxUnavailable:
     )
 
 
-def run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full: bool = False) -> dict[str, Any]:
+def run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full: bool = False, over: Overlay = ()) -> dict[str, Any]:
     """``_run_sandboxed`` between the two checks of what git reads in *cwd*
-    (``git_boundary.during``); what had to be put right is the report's ``git_restored``."""
+    (``git_boundary.during``); what had to be put right is the report's ``git_restored``.
+    *over* comes from this daemon's code only, never from a request."""
     import git_boundary
 
     with git_boundary.during(cwd) as restored:
-        result = _run_sandboxed(command, cwd, request, timeout, keep_full)
+        result = _run_sandboxed(command, cwd, request, timeout, keep_full, over)
     if restored:
         result["sandbox"]["git_restored"] = restored
     return result
 
 
-def _run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full: bool) -> dict[str, Any]:
+def _run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full: bool, over: Overlay) -> dict[str, Any]:
     """Run *command* in *cwd* as the request's sandbox says; the result carries
     ``sandbox`` (what was applied). Host mode is the caller's own runner.
     With *keep_full* it also keeps each stream whole for the full log
@@ -534,10 +538,11 @@ def _run_sandboxed(command: str, cwd: str, request: Any, timeout: int, keep_full
         # The environment's variables last: they win over the cache's for Go.
         extra = [*(cache or {}).get("args", []), *(env or {}).get("args", [])]
         launch = ContainerLaunch(runtime, name)
+        extra += [a for host, inside in over for a in ("-v", f"{host}:{inside}:ro")]
         argv = container_command(runtime, run_box, command, cwd, name, [*extra, *launch.args()])
         argv.remove("--rm")  # Kept until the runtime says whether it started; removed below.
     else:
-        argv = bwrap_command(box, command, cwd)
+        argv = bwrap_command(box, command, cwd, over)
     applied = report(box, runtime)
     if stack is not None:
         applied["stack_image"] = stack
