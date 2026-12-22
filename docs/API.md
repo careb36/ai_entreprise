@@ -214,9 +214,9 @@ Only the chunks of the object store that the range touches are read. A store who
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/v1/integrations/github/webhook` | HMAC-signed; public. `pull_request` records a run; `check_suite` (completed) and `status` have the platform read the commit's checks and verify its runs (202 `verified_runs`, or 204) |
+| `POST` | `/v1/integrations/github/webhook` | HMAC-signed; public. `pull_request` records a run (409 `forge_disabled` when the company's forge policy is `none`); `check_suite` (completed) and `status` have the platform read the commit's checks and verify its runs (202 `verified_runs`, or 204) |
 | `POST` | `/v1/integrations/github/bindings` | Link a repo to a company, with its own webhook secret; another company may link the same one |
-| `POST` | `/v1/integrations/github/backfill` | Pull historical runs. 502 `github_not_readable` or `github_token_refused` when GitHub does not let the repository be read |
+| `POST` | `/v1/integrations/github/backfill` | Pull historical runs. 409 `forge_disabled` when the company's forge policy is `none`; 502 `github_not_readable` or `github_token_refused` when GitHub does not let the repository be read |
 
 ### Support — `routers/support.py`
 

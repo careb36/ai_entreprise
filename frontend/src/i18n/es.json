@@ -1885,6 +1885,7 @@
     "noToken": "El backend no tiene GITHUB_TOKEN: solo se pueden importar repositorios públicos, con un límite de consultas bajo.",
     "tokenScope": "Un repositorio privado solo se importa si el operador lo incluyó en la lista para esta empresa (GITHUB_TOKEN_REPOSITORIES). Los demás se leen sin token: solo los públicos, con un límite de consultas bajo.",
     "notReadable": "GitHub no permitió leer este repositorio sin token: es privado o no existe. Pide al operador que lo incluya para esta empresa en GITHUB_TOKEN_REPOSITORIES.",
+    "forgeDisabled": "La política de forja de la empresa no permite leer de GitHub. Un Owner puede cambiarla a «Leer la base de su remoto» en los ajustes de la empresa.",
     "tokenRefused": "GitHub rechazó el token del despliegue para este repositorio. Pide al operador que revise sus permisos.",
     "since": "Actualizados desde (opcional)",
     "import": "Importar",
@@ -3376,11 +3377,11 @@
     "hint": "Si el git de esta empresa puede contactar una forja externa (GitHub, GitLab, Bitbucket…). Las ramas de las tareas, la integración del sprint, sus pruebas y la fusión local siempre se ejecutan en la computadora que tiene el proyecto. Solo un Owner la cambia; cada cambio queda auditado.",
     "none": {
       "label": "Solo local",
-      "hint": "Nunca se contacta un remoto: la base no se trae antes de una rama nueva y la publicación se rechaza."
+      "hint": "Nunca se contacta un remoto: la base no se trae antes de una rama nueva, no se importan pull requests y la publicación se rechaza."
     },
     "fetch": {
       "label": "Leer la base de su remoto",
-      "hint": "La rama base se trae de su remoto antes de empezar una rama nueva. La publicación se rechaza."
+      "hint": "La rama base se trae de su remoto antes de empezar una rama nueva. Se pueden importar pull requests de GitHub. La publicación se rechaza."
     },
     "publish": {
       "label": "Leer y publicar",

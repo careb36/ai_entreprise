@@ -342,7 +342,8 @@ Each is a column read and changed by one module, audited only on a change.
   Manager agent never changes it (`ALWAYS_ESCALATE`). What it does is
   [evidence](evidence.md)'s.
 - `forge_policy_setting.py`: `none`, `fetch` or `publish`, capped by
-  `FORGE_POLICY_MAX`; a refused publication is a 409 `forge_disabled`.
+  `FORGE_POLICY_MAX`; a refused publication, or a refused
+  import of pull requests, is a 409 `forge_disabled`.
 - `run_window_setting.py`: when work that can wait may start, with holiday
   calendars from `holiday_calendars/<name>/<year>.json` (each cites its
   source). The gate is [loop](loop.md#the-run-window).

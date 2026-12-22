@@ -34,8 +34,8 @@ def signing_key(monkeypatch):
     return key
 
 
-def _make_company(session, name="Integration Test Corp"):
-    company = Company(company_name=name)
+def _make_company(session, name="Integration Test Corp", forge_policy="none"):
+    company = Company(company_name=name, forge_policy=forge_policy)
     session.add(company)
     session.commit()
     session.refresh(company)
@@ -397,7 +397,7 @@ class TestGitHubToVerificationPipeline:
         from pathlib import Path
 
         monkeypatch.setenv("AUDIT_LOG_PATH", str(tmp_path))
-        company_id = _make_company(sqlite_session)
+        company_id = _make_company(sqlite_session, forge_policy="fetch")
 
         # Load fixture
         fixture_path = Path(__file__).parent / "fixtures" / "github" / "pr27.json"
