@@ -242,7 +242,7 @@ def _no_open_revision(session: Session, base: Architecture) -> None:
 
 
 @router.get("")
-async def list_architectures(
+def list_architectures(
     specification_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -261,7 +261,7 @@ async def list_architectures(
 
 
 @router.get("/{arch_id}")
-async def get_architecture(
+def get_architecture(
     arch_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -271,7 +271,7 @@ async def get_architecture(
 
 
 @router.get("/{arch_id}/document", response_class=PlainTextResponse)
-async def get_document(
+def get_document(
     arch_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -282,7 +282,7 @@ async def get_document(
 
 
 @router.get("/{arch_id}/adrs")
-async def get_adrs(
+def get_adrs(
     arch_id: int,
     first_number: int = Query(default=1, ge=1, le=9999),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -309,7 +309,7 @@ async def get_adrs(
 
 
 @router.post("", status_code=201)
-async def create_architecture(
+def create_architecture(
     req: ArchitectureCreate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -327,7 +327,7 @@ async def create_architecture(
 
 
 @router.put("/{arch_id}")
-async def update_architecture(
+def update_architecture(
     arch_id: int,
     req: ArchitectureBody,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -401,7 +401,7 @@ async def draft_architecture(
 
 
 @router.post("/{arch_id}/questions/{index}")
-async def answer_question(
+def answer_question(
     arch_id: int,
     index: int,
     req: AnswerRequest,
@@ -422,7 +422,7 @@ async def answer_question(
 
 
 @router.post("/{arch_id}/approve")
-async def approve_architecture(
+def approve_architecture(
     arch_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -452,7 +452,7 @@ async def approve_architecture(
 
 
 @router.post("/{arch_id}/revise", status_code=201)
-async def revise_architecture(
+def revise_architecture(
     arch_id: int,
     req: ReviseRequest | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

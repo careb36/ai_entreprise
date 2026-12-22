@@ -109,7 +109,7 @@ async def _render(
 
 
 @router.get("/v1/documentation/exports")
-async def export_formats(
+def export_formats(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Which export formats this deployment can produce, and why one cannot."""

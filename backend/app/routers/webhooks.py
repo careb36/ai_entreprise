@@ -28,7 +28,7 @@ class WebhookRequest(RequestModel):
 
 
 @router.get("/companies/{company_id}/webhook")
-async def get_webhook(
+def get_webhook(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -42,7 +42,7 @@ async def get_webhook(
 
 
 @router.put("/companies/{company_id}/webhook")
-async def put_webhook(
+def put_webhook(
     company_id: int,
     req: WebhookRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -64,7 +64,7 @@ async def put_webhook(
 
 
 @router.delete("/companies/{company_id}/webhook")
-async def delete_webhook(
+def delete_webhook(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -79,7 +79,7 @@ async def delete_webhook(
 
 
 @router.post("/companies/{company_id}/webhook/ping")
-async def ping_webhook(
+def ping_webhook(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

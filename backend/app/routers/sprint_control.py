@@ -40,7 +40,7 @@ router = APIRouter(prefix="/v1", tags=["Core"])
 
 
 @router.post("/sprints/{sprint_id}/dispatch")
-async def dispatch_sprint_tasks(
+def dispatch_sprint_tasks(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -90,7 +90,7 @@ def require_preconditions(session: Session, company_id: int) -> None:
 
 
 @router.post("/sprints/{sprint_id}/start")
-async def start_planned_sprint(
+def start_planned_sprint(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -111,7 +111,7 @@ async def start_planned_sprint(
 
 
 @router.post("/sprints/{sprint_id}/stop")
-async def stop_sprint(
+def stop_sprint(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -128,7 +128,7 @@ async def stop_sprint(
 
 
 @router.post("/sprints/{sprint_id}/pause")
-async def pause_sprint(
+def pause_sprint(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -144,7 +144,7 @@ async def pause_sprint(
 
 
 @router.post("/sprints/{sprint_id}/resume")
-async def resume_sprint(
+def resume_sprint(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -163,7 +163,7 @@ async def resume_sprint(
 
 
 @router.get("/sprints/{sprint_id}/live_state")
-async def sprint_live_state(
+def sprint_live_state(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -181,7 +181,7 @@ class AutonomyRequest(RequestModel):
 
 
 @router.get("/companies/{company_id}/autonomy")
-async def get_autonomy(
+def get_autonomy(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -195,7 +195,7 @@ async def get_autonomy(
 
 
 @router.put("/companies/{company_id}/autonomy")
-async def set_autonomy(
+def set_autonomy(
     company_id: int,
     req: AutonomyRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -248,7 +248,7 @@ def _research_payload(company: Company) -> dict:
 
 
 @router.get("/companies/{company_id}/research")
-async def get_research_hosts(
+def get_research_hosts(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -263,7 +263,7 @@ async def get_research_hosts(
 
 
 @router.put("/companies/{company_id}/research")
-async def set_research_hosts(
+def set_research_hosts(
     company_id: int,
     req: ResearchHostsRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -312,7 +312,7 @@ def _sandbox_payload(company: Company) -> dict:
 
 
 @router.get("/companies/{company_id}/sandbox")
-async def get_sandbox(
+def get_sandbox(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -326,7 +326,7 @@ async def get_sandbox(
 
 
 @router.put("/companies/{company_id}/sandbox")
-async def set_sandbox(
+def set_sandbox(
     company_id: int,
     req: SandboxRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -413,7 +413,7 @@ def _stack_profile_payload(company: Company) -> dict:
 
 
 @router.get("/companies/{company_id}/stack_profile")
-async def get_stack_profile(
+def get_stack_profile(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -428,7 +428,7 @@ async def get_stack_profile(
 
 
 @router.put("/companies/{company_id}/stack_profile")
-async def set_stack_profile(
+def set_stack_profile(
     company_id: int,
     req: StackProfileRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -474,7 +474,7 @@ async def get_git_workflow(
 
 
 @router.put("/companies/{company_id}/git")
-async def set_git_workflow(
+def set_git_workflow(
     company_id: int,
     req: GitWorkflowRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

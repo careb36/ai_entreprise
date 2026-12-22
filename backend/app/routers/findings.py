@@ -44,7 +44,7 @@ def _serialize(finding: Finding, *, with_text: bool = False) -> dict:
 
 
 @router.get("/findings")
-async def list_findings(
+def list_findings(
     company_id: int,
     status: str | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -62,7 +62,7 @@ async def list_findings(
 
 
 @router.get("/findings/{finding_id}")
-async def get_finding(
+def get_finding(
     finding_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

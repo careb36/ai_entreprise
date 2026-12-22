@@ -165,7 +165,7 @@ async def _create_company(
 
 
 @router.post("/approve_task", tags=["Enterprise"])
-async def approve_task():
+def approve_task():
     raise HTTPException(
         status_code=410,
         detail="POST /v1/approve_task was removed; use POST /v1/agent_runs/{id}/approve (issue #42)",
@@ -173,7 +173,7 @@ async def approve_task():
 
 
 @router.get("/enterprise/quotas", tags=["Enterprise"])
-async def get_quotas(
+def get_quotas(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -185,7 +185,7 @@ async def get_quotas(
 
 
 @router.post("/enterprise/quotas/{bu_id}/reset", tags=["Enterprise"])
-async def reset_quota(
+def reset_quota(
     bu_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -206,7 +206,7 @@ async def reset_quota(
 
 
 @router.get("/capabilities", tags=["Enterprise"])
-async def get_capabilities(
+def get_capabilities(
     request: Request,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ) -> dict[str, bool | int | str | dict[str, int] | None]:
@@ -401,7 +401,7 @@ async def discover_team(
 
 
 @router.get("/enterprise/lineage", tags=["Enterprise"])
-async def get_code_lineage(
+def get_code_lineage(
     file_path: str,
     company_id: int | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

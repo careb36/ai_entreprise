@@ -72,7 +72,7 @@ def _load(
 
 
 @router.get("/mcp/servers")
-async def list_servers(
+def list_servers(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -107,7 +107,7 @@ async def put_servers(
 
 
 @router.patch("/mcp/servers/{server_id}")
-async def patch_server(
+def patch_server(
     server_id: int,
     req: McpServerPatch,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -131,7 +131,7 @@ async def patch_server(
 
 
 @router.delete("/mcp/servers/{server_id}", status_code=204)
-async def delete_server(
+def delete_server(
     server_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

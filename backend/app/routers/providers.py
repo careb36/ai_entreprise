@@ -85,7 +85,7 @@ def _clean_name(name: str | None, fallback: str) -> str:
 
 
 @router.get("/companies/{company_id}/providers")
-async def list_providers(
+def list_providers(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -103,7 +103,7 @@ async def list_providers(
 
 
 @router.post("/companies/{company_id}/providers", status_code=201)
-async def create_provider(
+def create_provider(
     company_id: int,
     req: ProviderCreate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -137,7 +137,7 @@ async def create_provider(
 
 
 @router.patch("/companies/{company_id}/providers/{provider_id}")
-async def patch_provider(
+def patch_provider(
     company_id: int,
     provider_id: int,
     req: ProviderPatch,
@@ -178,7 +178,7 @@ async def patch_provider(
 
 
 @router.delete("/companies/{company_id}/providers/{provider_id}", status_code=204)
-async def delete_provider(
+def delete_provider(
     company_id: int,
     provider_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -206,7 +206,7 @@ async def validate_provider(
 
 
 @router.get("/models/catalog")
-async def model_catalog_providers():
+def model_catalog_providers():
     """The providers the catalogue knows (models.dev; public, no company data)."""
     return {
         "origin": model_catalog.origin(),
@@ -215,7 +215,7 @@ async def model_catalog_providers():
 
 
 @router.get("/models/catalog/{provider_id}")
-async def model_catalog_models(provider_id: str):
+def model_catalog_models(provider_id: str):
     """One provider's models and what each can do (public)."""
     entry = model_catalog.provider(provider_id)
     if entry is None:
@@ -229,7 +229,7 @@ async def model_catalog_models(provider_id: str):
 
 
 @router.get("/companies/{company_id}/models")
-async def company_models(
+def company_models(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

@@ -199,7 +199,7 @@ def _own_email(user: User | None) -> str | None:
 
 
 @router.get("/tickets")
-async def list_tickets(
+def list_tickets(
     reporter_email: str | None = Query(None),
     status: str | None = Query(None),
     severity: str | None = Query(None),
@@ -266,7 +266,7 @@ async def list_tickets(
 
 
 @router.get("/tickets/{ticket_num}")
-async def get_ticket(
+def get_ticket(
     ticket_num: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -319,7 +319,7 @@ async def get_ticket(
 
 
 @router.patch("/tickets/{ticket_num}")
-async def update_ticket_status(
+def update_ticket_status(
     ticket_num: str,
     req: BugStatusUpdateRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -393,7 +393,7 @@ async def update_ticket_status(
 
 
 @router.get("/agent_record")
-async def support_agent_record(
+def support_agent_record(
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
@@ -467,7 +467,7 @@ async def support_chat(
 
 
 @router.get("/logs")
-async def download_support_logs(
+def download_support_logs(
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """

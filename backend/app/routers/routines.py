@@ -104,7 +104,7 @@ def _refused(exc: routines.RoutineRefused) -> HTTPException:
 
 
 @router.get("/companies/{company_id}/routines")
-async def list_routines(
+def list_routines(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -118,7 +118,7 @@ async def list_routines(
 
 
 @router.post("/companies/{company_id}/routines", status_code=201)
-async def create_routine(
+def create_routine(
     company_id: int,
     req: RoutineCreateRequest,
     session: Session = Depends(get_session),  # noqa: B008
@@ -136,7 +136,7 @@ async def create_routine(
 
 
 @router.patch("/routines/{routine_id}")
-async def update_routine(
+def update_routine(
     routine_id: int,
     req: RoutineUpdateRequest,
     session: Session = Depends(get_session),  # noqa: B008
@@ -154,7 +154,7 @@ async def update_routine(
 
 
 @router.delete("/routines/{routine_id}")
-async def delete_routine(
+def delete_routine(
     routine_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -166,7 +166,7 @@ async def delete_routine(
 
 
 @router.post("/routines/{routine_id}/run")
-async def run_routine(
+def run_routine(
     routine_id: int,
     req: RoutineRunRequest | None = None,
     session: Session = Depends(get_session),  # noqa: B008
@@ -183,7 +183,7 @@ async def run_routine(
 
 
 @router.get("/routines/{routine_id}/revisions")
-async def routine_revisions(
+def routine_revisions(
     routine_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -198,7 +198,7 @@ async def routine_revisions(
 
 
 @router.post("/routines/{routine_id}/revisions/{number}/restore")
-async def restore_routine_revision(
+def restore_routine_revision(
     routine_id: int,
     number: int,
     session: Session = Depends(get_session),  # noqa: B008

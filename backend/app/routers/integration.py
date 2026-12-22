@@ -101,7 +101,7 @@ def _who(user: User | None) -> str:
 
 
 @router.get("/sprints/{sprint_id}/integration")
-async def sprint_integration(
+def sprint_integration(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -143,7 +143,7 @@ async def sprint_integration(
 
 
 @router.get("/companies/{company_id}/integration/conflict_metrics")
-async def company_conflict_metrics(
+def company_conflict_metrics(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

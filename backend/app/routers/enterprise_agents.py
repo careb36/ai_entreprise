@@ -66,7 +66,7 @@ def _agent_company(session: Session, agent_id: int) -> int:
 
 
 @router.get("/agents", tags=["Enterprise"])
-async def list_agents(
+def list_agents(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -81,7 +81,7 @@ async def list_agents(
 
 
 @router.post("/agents", tags=["Enterprise"])
-async def create_agent(
+def create_agent(
     req: AgentCreateRequest,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -98,7 +98,7 @@ async def create_agent(
 
 
 @router.post("/agents/generate_prompt", tags=["Enterprise"])
-async def generate_agent_prompt(
+def generate_agent_prompt(
     req: AgentPromptRequest,
     user: User | None = Depends(current_user_if_required),  # noqa: B008
 ):
@@ -117,7 +117,7 @@ async def generate_agent_prompt(
 
 
 @router.patch("/agents/{agent_id}", tags=["Enterprise"])
-async def update_agent(
+def update_agent(
     agent_id: int,
     req: AgentUpdateRequest,
     session: Session = Depends(get_session),  # noqa: B008
@@ -148,7 +148,7 @@ class RollbackRequest(RequestModel):
 
 
 @router.get("/agents/{agent_id}/config-revisions", tags=["Enterprise"])
-async def agent_config_revisions(
+def agent_config_revisions(
     agent_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -165,7 +165,7 @@ async def agent_config_revisions(
 @router.post(
     "/agents/{agent_id}/config-revisions/{revision_id}/rollback", tags=["Enterprise"]
 )
-async def rollback_agent_config(
+def rollback_agent_config(
     agent_id: int,
     revision_id: int,
     req: RollbackRequest | None = None,
@@ -190,7 +190,7 @@ async def rollback_agent_config(
 
 
 @router.delete("/agents/{agent_id}", tags=["Enterprise"])
-async def delete_agent(
+def delete_agent(
     agent_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008

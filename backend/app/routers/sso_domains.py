@@ -34,7 +34,7 @@ def _rate_limit() -> str:
 
 
 @router.get("/companies/{company_id}/sso/domains")
-async def list_domains(
+def list_domains(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

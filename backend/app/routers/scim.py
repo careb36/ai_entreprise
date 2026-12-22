@@ -121,7 +121,7 @@ def _with_etag(body: dict[str, Any], status: int = 200) -> Response:
 
 @router.get("/{connection_id}/ServiceProviderConfig")
 @limiter.limit(_rate_limit)
-async def service_provider_config(
+def service_provider_config(
     request: Request,
     connection_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -135,7 +135,7 @@ async def service_provider_config(
 
 @router.get("/{connection_id}/Users")
 @limiter.limit(_rate_limit)
-async def list_users(
+def list_users(
     request: Request,
     connection_id: int,
     filter: str | None = None,
@@ -173,7 +173,7 @@ async def create_user(
 
 @router.get("/{connection_id}/Users/{scim_id}", name=USER_ROUTE)
 @limiter.limit(_rate_limit)
-async def get_user(
+def get_user(
     request: Request,
     connection_id: int,
     scim_id: str,

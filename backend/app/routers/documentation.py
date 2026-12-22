@@ -170,7 +170,7 @@ def _with_lint(
 
 
 @router.get("/v1/companies/{company_id}/documentation")
-async def list_packs(
+def list_packs(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -210,7 +210,7 @@ async def compile_pack(
 
 
 @router.get("/v1/documentation/{pack_id}")
-async def get_pack(
+def get_pack(
     pack_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -222,7 +222,7 @@ async def get_pack(
 @router.get(
     "/v1/documentation/{pack_id}/documents/{key}", response_class=PlainTextResponse
 )
-async def get_document(
+def get_document(
     pack_id: int,
     key: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -239,7 +239,7 @@ async def get_document(
 
 
 @router.post("/v1/documentation/{pack_id}/approve")
-async def approve_pack(
+def approve_pack(
     pack_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -315,7 +315,7 @@ async def write_pack(
 
 
 @router.get("/v1/companies/{company_id}/doc_language")
-async def get_doc_language(
+def get_doc_language(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -330,7 +330,7 @@ async def get_doc_language(
 
 
 @router.put("/v1/companies/{company_id}/doc_language")
-async def put_doc_language(
+def put_doc_language(
     company_id: int,
     req: LanguageRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

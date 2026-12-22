@@ -34,7 +34,7 @@ def _task_company(session: Session, task_id: int) -> int | None:
 
 
 @router.post("")
-async def create_run_secret(
+def create_run_secret(
     req: CreateSecretRequest,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -55,7 +55,7 @@ async def create_run_secret(
 
 
 @router.get("")
-async def list_run_secrets(
+def list_run_secrets(
     task_id: int,
     session: Session = Depends(get_session),  # noqa: B008
     user: User | None = Depends(current_user_if_required),  # noqa: B008
@@ -71,7 +71,7 @@ async def list_run_secrets(
 
 
 @router.delete("/{secret_id}")
-async def delete_run_secret(
+def delete_run_secret(
     secret_id: int,
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008

@@ -373,7 +373,7 @@ def _write_company(session, user, company_id, context, interaction_id=None):
 
 
 @router.post("/audit")
-async def audit(
+def audit(
     req: AuditRequest,
     company_id: int | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -409,7 +409,7 @@ async def audit(
 
 
 @router.get("/audit/verify")
-async def verify_audit(
+def verify_audit(
     interaction_id: str = Query(...),
     company_id: int | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -457,7 +457,7 @@ async def verify_audit(
 
 
 @router.get("/audit/chain")
-async def verify_audit_chain(
+def verify_audit_chain(
     company_id: int = Query(...),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -481,7 +481,7 @@ async def verify_audit_chain(
 
 
 @router.get("/memory/search")
-async def search_memory(
+def search_memory(
     request: Request,
     query: str = Query(...),
     limit: int = Query(10, ge=1, le=100),
@@ -510,7 +510,7 @@ async def search_memory(
 
 
 @router.post("/memory/store")
-async def store_memory(
+def store_memory(
     request: Request,
     content: str,
     metadata: dict | None = None,

@@ -147,7 +147,7 @@ def _only_draft(spec: Specification) -> None:
 
 
 @router.get("")
-async def list_specifications(
+def list_specifications(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -163,7 +163,7 @@ async def list_specifications(
 
 
 @router.get("/{spec_id}")
-async def get_specification(
+def get_specification(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -173,7 +173,7 @@ async def get_specification(
 
 
 @router.post("", status_code=201)
-async def create_specification(
+def create_specification(
     req: SpecificationCreate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -189,7 +189,7 @@ async def create_specification(
 
 
 @router.put("/{spec_id}")
-async def update_specification(
+def update_specification(
     spec_id: int,
     req: SpecificationBody,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -264,7 +264,7 @@ async def draft_specification(
 
 
 @router.post("/{spec_id}/questions/{index}")
-async def answer_question(
+def answer_question(
     spec_id: int,
     index: int,
     req: AnswerRequest,
@@ -288,7 +288,7 @@ async def answer_question(
 
 
 @router.post("/{spec_id}/approve")
-async def approve_specification(
+def approve_specification(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -324,7 +324,7 @@ async def approve_specification(
 
 
 @router.get("/{spec_id}/diff")
-async def diff_specification(
+def diff_specification(
     spec_id: int,
     against: int | None = Query(default=None),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -362,7 +362,7 @@ async def diff_specification(
 
 
 @router.get("/{spec_id}/impact")
-async def specification_impact(
+def specification_impact(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -373,7 +373,7 @@ async def specification_impact(
 
 
 @router.post("/{spec_id}/revise", status_code=201)
-async def revise_specification(
+def revise_specification(
     spec_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

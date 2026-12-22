@@ -101,7 +101,7 @@ def _audit(session: Session, company_id: int, actor: User, action: str, **result
 
 
 @router.get("/companies/{company_id}/sso")
-async def get_sso(
+def get_sso(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -121,7 +121,7 @@ async def get_sso(
 
 
 @router.put("/companies/{company_id}/sso")
-async def put_sso(
+def put_sso(
     company_id: int,
     req: SsoConnectionIn,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -234,7 +234,7 @@ async def test_sso(
 
 
 @router.delete("/companies/{company_id}/sso", status_code=204)
-async def delete_sso(
+def delete_sso(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

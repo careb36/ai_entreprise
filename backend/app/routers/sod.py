@@ -96,7 +96,7 @@ def _refused(exc: sod.PolicyRefused) -> HTTPException:
 
 
 @router.get("/companies/{company_id}/sod/policy")
-async def get_policy(
+def get_policy(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -106,7 +106,7 @@ async def get_policy(
 
 
 @router.put("/companies/{company_id}/sod/policy")
-async def update_policy(
+def update_policy(
     company_id: int,
     req: PolicyUpdate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -126,7 +126,7 @@ async def update_policy(
 
 
 @router.post("/companies/{company_id}/sod/exception")
-async def grant_exception(
+def grant_exception(
     company_id: int,
     req: ExceptionGrant,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -151,7 +151,7 @@ async def grant_exception(
 
 
 @router.delete("/companies/{company_id}/sod/exception")
-async def withdraw_exception(
+def withdraw_exception(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -164,7 +164,7 @@ async def withdraw_exception(
 
 
 @router.get("/companies/{company_id}/sod/report")
-async def get_report(
+def get_report(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -178,7 +178,7 @@ async def get_report(
 
 
 @router.get("/companies/{company_id}/sod/emergencies")
-async def list_emergencies(
+def list_emergencies(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -196,7 +196,7 @@ async def list_emergencies(
 
 
 @router.post("/companies/{company_id}/sod/emergencies/{change_id}/approve")
-async def approve_emergency(
+def approve_emergency(
     company_id: int,
     change_id: int,
     req: EmergencyApproval | None = None,

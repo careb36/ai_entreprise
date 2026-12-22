@@ -261,7 +261,7 @@ def _company(session: Session, company_id: int) -> Company:
 
 
 @router.get("/companies/{company_id}/team_selection")
-async def get_team_selection(
+def get_team_selection(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -276,7 +276,7 @@ async def get_team_selection(
 
 
 @router.put("/companies/{company_id}/team_selection")
-async def set_team_selection(
+def set_team_selection(
     company_id: int,
     req: TeamSelectionRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

@@ -26,7 +26,7 @@ router = APIRouter(prefix="/v1/admin/outbox-events", tags=["Support"])
 
 
 @router.post("/{event_id}/replay")
-async def replay_outbox_event(
+def replay_outbox_event(
     event_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

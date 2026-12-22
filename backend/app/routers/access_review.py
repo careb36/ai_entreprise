@@ -43,7 +43,7 @@ class ReviewCompletion(RequestModel):
 
 
 @router.get("/companies/{company_id}/access-review")
-async def get_access_review(
+def get_access_review(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -62,7 +62,7 @@ async def get_access_review(
 
 
 @router.post("/companies/{company_id}/access-review", status_code=201)
-async def complete_access_review(
+def complete_access_review(
     company_id: int,
     req: ReviewCompletion,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -90,7 +90,7 @@ async def complete_access_review(
 
 
 @router.get("/companies/{company_id}/service-accounts")
-async def get_service_accounts(
+def get_service_accounts(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

@@ -65,13 +65,13 @@ def _actor(user: User | None) -> str:
 
 
 @router.get("/standards")
-async def list_standards():
+def list_standards():
     """The factory's quality standards: a fixed catalogue, the same for every company."""
     return {"standards": standards.catalogue(), "areas": list(standards.AREAS)}
 
 
 @router.get("/procedures")
-async def list_procedures(
+def list_procedures(
     company_id: int,
     status: str | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -92,7 +92,7 @@ async def list_procedures(
 
 
 @router.post("/procedures", status_code=201)
-async def create_procedure(
+def create_procedure(
     req: ProcedureCreateRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -137,7 +137,7 @@ def _decide(
 
 
 @router.post("/procedures/{procedure_id}/adopt")
-async def adopt_procedure(
+def adopt_procedure(
     procedure_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -150,7 +150,7 @@ async def adopt_procedure(
 
 
 @router.post("/procedures/{procedure_id}/reject")
-async def reject_procedure(
+def reject_procedure(
     procedure_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -163,7 +163,7 @@ async def reject_procedure(
 
 
 @router.post("/procedures/{procedure_id}/retire")
-async def retire_procedure(
+def retire_procedure(
     procedure_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

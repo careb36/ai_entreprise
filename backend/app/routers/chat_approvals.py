@@ -85,7 +85,7 @@ def _audit(session: Session, company_id: int, actor: User, action: str, **result
 
 
 @router.get("/companies/{company_id}/chat")
-async def get_chat(
+def get_chat(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -102,7 +102,7 @@ async def get_chat(
 
 
 @router.put("/companies/{company_id}/chat/{provider}")
-async def put_chat(
+def put_chat(
     company_id: int,
     provider: str,
     req: ChatConnectionIn,
@@ -165,7 +165,7 @@ async def test_chat(
 
 
 @router.delete("/companies/{company_id}/chat/{provider}")
-async def delete_chat(
+def delete_chat(
     company_id: int,
     provider: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -186,7 +186,7 @@ async def delete_chat(
 
 
 @router.get("/companies/{company_id}/chat/links")
-async def get_links(
+def get_links(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -204,7 +204,7 @@ async def get_links(
 
 
 @router.post("/companies/{company_id}/chat/links/{provider}/code")
-async def link_code(
+def link_code(
     company_id: int,
     provider: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -227,7 +227,7 @@ async def link_code(
 
 
 @router.delete("/companies/{company_id}/chat/links/{provider}")
-async def unlink(
+def unlink(
     company_id: int,
     provider: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

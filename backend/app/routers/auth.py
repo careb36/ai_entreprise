@@ -91,7 +91,7 @@ def _login_limit() -> str:
 
 @router.post("/auth/register")
 @limiter.limit(_register_limit)
-async def register_user(
+def register_user(
     request: Request,
     req: UserCreateRequest,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -171,7 +171,7 @@ def _refuse_credentials(request: Request, email: str, user: User | None):
 
 @router.post("/auth/login")
 @limiter.limit(_login_limit)
-async def login(
+def login(
     request: Request,
     req: LoginRequest,
     response: Response,
@@ -325,7 +325,7 @@ def csrf_token(request: Request, response: Response):
 
 
 @router.get("/auth/me")
-async def get_me(
+def get_me(
     user: User = Depends(get_current_user),  # noqa: B008 - FastAPI dependency marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
 ):
@@ -452,7 +452,7 @@ def change_password(
 
 
 @router.delete("/company/{company_id}/members/{user_id}", status_code=204)
-async def remove_member(
+def remove_member(
     company_id: int,
     user_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

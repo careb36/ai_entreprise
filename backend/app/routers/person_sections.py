@@ -155,7 +155,7 @@ def _record(
 
 
 @router.get("/v1/companies/{company_id}/documentation/person-sections")
-async def list_sections(
+def list_sections(
     company_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
@@ -182,7 +182,7 @@ async def list_sections(
 @router.get(
     "/v1/companies/{company_id}/documentation/person-sections/{section}/history"
 )
-async def section_history(
+def section_history(
     company_id: int,
     section: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -201,7 +201,7 @@ async def section_history(
 
 
 @router.put("/v1/companies/{company_id}/documentation/person-sections/{section}")
-async def write_section(
+def write_section(
     company_id: int,
     section: str,
     req: StatementRequest,
@@ -224,7 +224,7 @@ async def write_section(
 
 
 @router.delete("/v1/companies/{company_id}/documentation/person-sections/{section}")
-async def withdraw_section(
+def withdraw_section(
     company_id: int,
     section: str,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.

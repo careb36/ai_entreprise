@@ -89,7 +89,7 @@ def _discovery(request: Request, session: Session, connection_id: int, build, on
 
 @router.get("/{connection_id}/Schemas")
 @limiter.limit(_rate_limit)
-async def list_schemas(
+def list_schemas(
     request: Request,
     connection_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -99,7 +99,7 @@ async def list_schemas(
 
 @router.get("/{connection_id}/Schemas/{schema_id}")
 @limiter.limit(_rate_limit)
-async def get_schema(
+def get_schema(
     request: Request,
     connection_id: int,
     schema_id: str,
@@ -110,7 +110,7 @@ async def get_schema(
 
 @router.get("/{connection_id}/ResourceTypes")
 @limiter.limit(_rate_limit)
-async def list_resource_types(
+def list_resource_types(
     request: Request,
     connection_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -122,7 +122,7 @@ async def list_resource_types(
 
 @router.get("/{connection_id}/ResourceTypes/{type_id}")
 @limiter.limit(_rate_limit)
-async def get_resource_type(
+def get_resource_type(
     request: Request,
     connection_id: int,
     type_id: str,
@@ -135,7 +135,7 @@ async def get_resource_type(
 
 @router.get("/{connection_id}/Groups")
 @limiter.limit(_rate_limit)
-async def list_groups(
+def list_groups(
     request: Request,
     connection_id: int,
     filter: str | None = None,
@@ -178,7 +178,7 @@ async def create_group(
 
 @router.get("/{connection_id}/Groups/{scim_id}", name=GROUP_ROUTE)
 @limiter.limit(_rate_limit)
-async def get_group(
+def get_group(
     request: Request,
     connection_id: int,
     scim_id: str,

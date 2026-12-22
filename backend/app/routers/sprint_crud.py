@@ -80,7 +80,7 @@ def _serialize(sprint: Sprint) -> dict:
 
 
 @router.patch("/sprints/{sprint_id}")
-async def update_sprint(
+def update_sprint(
     sprint_id: int,
     req: SprintUpdate,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -102,7 +102,7 @@ async def update_sprint(
 
 
 @router.delete("/sprints/{sprint_id}")
-async def delete_sprint(
+def delete_sprint(
     sprint_id: int,
     req: SprintRemoval | None = Body(default=None),  # noqa: B008 - FastAPI body marker.
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
@@ -123,7 +123,7 @@ async def delete_sprint(
 
 
 @router.post("/sprints/{sprint_id}/unarchive")
-async def unarchive_sprint(
+def unarchive_sprint(
     sprint_id: int,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.

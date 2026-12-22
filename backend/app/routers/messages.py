@@ -20,7 +20,7 @@ router = APIRouter(prefix="/v1", tags=["Agents"])
 
 
 @router.get("/messages")
-async def list_messages(
+def list_messages(
     company_id: int,
     sprint_id: int | None = None,
     backlog_item_id: int | None = None,
