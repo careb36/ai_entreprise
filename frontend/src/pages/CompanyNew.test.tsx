@@ -159,7 +159,7 @@ describe('company creation profile refresh', () => {
           expect(screen.getByText(step)).toBeInTheDocument()
         }
         expect(screen.getByLabelText('Carpeta del proyecto')).toHaveAttribute('placeholder', '~/code/mi-app')
-        expect(screen.getByText('Conectado al equipo ana-mbp (macOS)')).toBeInTheDocument()
+        expect(screen.getByText('Conectado a la computadora ana-mbp (macOS)')).toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/fábrica|compañía|FABRIQUE_/i)
         nextSpanishStep()
         expect(screen.getByRole('heading', { name: 'Detalles de la empresa' })).toBeInTheDocument()
