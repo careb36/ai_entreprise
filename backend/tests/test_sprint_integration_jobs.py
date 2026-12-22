@@ -405,7 +405,8 @@ def test_lock_connections_come_from_a_small_pool_of_their_own():
 
     assert lock_engine is integration._lock_engine(app)
     assert lock_engine.pool.size() == integration.MAX_CONCURRENT
-    assert lock_engine.pool._max_overflow == 0
+    # The API and the workers each run up to MAX_CONCURRENT on a loop of their own.
+    assert lock_engine.pool._max_overflow == integration.MAX_CONCURRENT
     assert lock_engine.url.password == "p"
     # SQLite has no advisory locks: the same engine, never a pool.
     sqlite = type("E", (), {"dialect": type("D", (), {"name": "sqlite"})()})()

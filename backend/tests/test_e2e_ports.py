@@ -346,3 +346,27 @@ def test_the_wiki_step_reads_observations_never_a_pages_account_of_itself():
     assert "e2e-unobserved" in text and "= 422" in text
     # What the model compiled is checked as a proposal, never in force or in a prompt.
     assert "'proposed'" in text and "grep -c '(wiki:glossary, v'" in text
+
+
+def test_the_run_ends_by_checking_that_the_outbox_sent_its_events():
+    """Issue #1001: the review cycle queues the tasks of a broken outbox again,
+    so the sprints close without it."""
+    text = RUN_SH.read_text()
+    assert 'scripts/e2e/outbox_check.py"' in text
+    assert 'test "$OUTBOX" = sent' in text
+    spec = importlib.util.spec_from_file_location(
+        "outbox_check", REPO / "scripts" / "e2e" / "outbox_check.py"
+    )
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    # published, assigned, unsent, retried, late, other kinds never tried
+    assert check.problems((9, 4, 0, 0, 0, 0)) == []
+    for broken in (
+        (0, 0, 0, 0, 0, 0),
+        (5, 0, 0, 0, 0, 0),
+        (9, 4, 4, 0, 0, 0),
+        (9, 4, 0, 1, 0, 0),
+        (9, 4, 0, 0, 1, 0),
+        (9, 4, 0, 0, 0, 1),
+    ):
+        assert len(check.problems(broken)) == 1, broken

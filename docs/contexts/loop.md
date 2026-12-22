@@ -212,8 +212,9 @@ statuses from the records (issue #766).
   `needs_split`. `in_flight.py` registers an assignee's run of a claimed task
   (`kind: task`, around `task_run._run_claimed_task`) and QA's review
   (`kind: review`, around `qa_review._qa_review`) for as long as the call is on
-  this process's stack; an `in_progress` task whose lock another replica holds
-  (`locks.is_held`, read from `pg_locks`) counts too, with `since: null`.
+  this process's stack; what another process runs is seen through the lock it
+  holds (`pg_locks`), an `in_progress` task's or a review's
+  (`locks.TASK_REVIEW`), with `since: null`.
 - `pause_kind`: why a paused sprint is paused, read from the reason its pauser
   wrote: `person` (none, or "Paused by"), `no_credit`, `nothing_done`,
   `budget`, `acknowledgement`, `project_folder`, `daemon`, `tests_not_found`, else `other`. The board's sprint has

@@ -20,6 +20,8 @@ from services.producers.graph import run_fabrique_workflow
 
 logger = logging.getLogger("fabrique-worker")
 
+AGENT_GRAPH_GROUP = "agent-graph"
+
 
 def _mark_sprint_needs_split(sprint_id: int) -> None:
     """Update sprint status to needs_split in DB.
@@ -222,6 +224,7 @@ async def process_agent_tasks(nats_client: NATSClient) -> None:
                 f"{type(e).__name__}: {e}",
             )
 
+    # A queue group: of several processes that run the workers, one takes each kickoff.
     logger.info("Agent Worker subscribing to workspace.generate")
-    await nats_client.subscribe("workspace.generate", task_callback)
+    await nats_client.consume("workspace.generate", AGENT_GRAPH_GROUP, task_callback)
     logger.info("Agent Worker subscribed to workspace.generate — ready.")

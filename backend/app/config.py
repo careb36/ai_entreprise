@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     POSTGRES_USER: str = "factory"
     POSTGRES_PASSWORD: str = ""
     POSTGRES_DB: str = "factory"
+    # What this process does: api, workers or both (process_roles.py).
+    BACKEND_ROLES: str = "api,workers"
 
     # ---------------------------------------------------------------------------
     # Neo4j — Temporal Knowledge Graph for episodic memory (Engrams)
@@ -39,16 +41,14 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------------------------
     OPENPROJECT_URL: str = "http://localhost:8080"
     OPENPROJECT_TOKEN_PO: str | None = None  # Product Owner API token
-    # Never read; kept declared so a .env that still sets it does not stop the
-    # backend (the settings refuse unknown keys from that file).
+    # Never read; declared so a .env that still sets it does not stop the backend.
     OPENPROJECT_TOKEN_DEV: str | None = None
 
     # ---------------------------------------------------------------------------
     # LLM Proxy — routes to DeepSeek (the default team), Gemini, Qwen, Nebius
     # ---------------------------------------------------------------------------
     LLM_PROXY_URL: str = "http://localhost:5100"
-    # One chat request's budget at the proxy (llm-proxy/timeouts.py reads the
-    # same variable); the backend waits it plus a margin (llm_proxy_client.py).
+    # One chat request's budget, the proxy's too; the backend waits a margin more.
     LLM_UPSTREAM_TIMEOUT_SECONDS: float = 300.0
     # Thinking (auto, on, off), its reserve, and the reasoning effort ("", auto,
     # low, high, max; JSON per role) (services/models/thinking.py).

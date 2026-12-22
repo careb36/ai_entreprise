@@ -60,6 +60,7 @@ The factory holds `AUDIT_SIGNING_KEY`, so anchor the chain's head outside it: an
 | `POSTGRES_PORT` | `5432` | Postgres port. |
 | `POSTGRES_USER` | `factory` | Postgres user. |
 | `POSTGRES_DB` | `factory` | Postgres database. |
+| `BACKEND_ROLES` | `api,workers` | What the process does: `api` (the HTTP API), `workers` (the agents, the outbox and the schedules) or both. `api` alone needs a worker process beside it ([operations](OPERATIONS.md#run-the-workers-in-their-own-process)). An unknown role stops the start. |
 | `DB_AUTO_UPGRADE` | `false` | Run Alembic migrations to head at startup, for a local database. The backend refuses to start on a database behind head. |
 | `NEO4J_ENABLED` | `true` | The optional knowledge graph. Off, memory runs on pgvector alone and graph readers answer "not recorded". See [platform](contexts/platform.md). |
 | `NEO4J_URI` | `bolt://localhost:7687` | Neo4j address. `.env.example`: `bolt://neo4j:7687`. |

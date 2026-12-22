@@ -224,9 +224,7 @@ async def _review_task(
         return
     if step:
         reviewer_dict = _reviewer_of(session, sprint, item, step["role"])
-    with in_flight.running(
-        sprint.id, item.id, reviewer_dict.get("role"), in_flight.REVIEW
-    ):
+    with in_flight.reviewing(engine, sprint.id, item.id, reviewer_dict.get("role")):
         await qa_review._qa_review(
             session,
             nats_client,
@@ -258,9 +256,7 @@ async def _review_branches(
     with contextlib.ExitStack() as stack:
         for reviewer in reviewers:
             stack.enter_context(
-                in_flight.running(
-                    sprint.id, item.id, reviewer["role"], in_flight.REVIEW
-                )
+                in_flight.reviewing(engine, sprint.id, item.id, reviewer["role"])
             )
         await review_branches.run(
             session,

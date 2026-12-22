@@ -68,13 +68,15 @@
 #  10. Every task's history is legal, read by app/history_check.py, which
 #      shares no code with the readers it checks.
 #  11. QA only reviewed delivered work (the fake model's order check).
+#  12. The outbox sent every event the run wrote (scripts/e2e/outbox_check.py):
+#      a broken one is otherwise hidden, the review cycle queues the tasks again.
 #
 # The steps are three parts that need nothing from each other, so a job can run
 # one of them (E2E_PARTS), each on its own stack; all three run by default:
 #   loop       steps 1 to 8 (loop_steps.sh)
 #   delivery   steps 9, 9b, 9c (delivery_steps.sh), 9e and 9f
 #   self-host  step 9d
-# Steps 10 and 11 read what the parts that ran left, whichever they are.
+# Steps 10 to 12 read what the parts that ran left, whichever they are.
 #
 # Environment (defaults in brackets):
 #   E2E_PARTS [loop delivery self-host]  the parts to run, space separated
@@ -89,6 +91,9 @@
 #                                  backend is authenticated
 #   E2E_NATS_PORT [14222]          that broker's port
 #   E2E_BACKEND_PORT [18000]       E2E_LLM_PORT [15100]
+#   E2E_SPLIT_WORKERS [0]          1 runs the background workers in a process of
+#                                  their own (app.worker) beside the API
+#   E2E_WORKER_PORT [a free port]  that process's health and metrics
 #   E2E_PYTHON [python]            the backend's interpreter (poetry env)
 #   E2E_WORKDIR [mktemp]           logs and the project folder
 #   E2E_TIMEOUT [300]              seconds to wait for each sprint to close
@@ -127,6 +132,7 @@ TIMEOUT=${E2E_TIMEOUT:-300}
 WEB_PORT=${E2E_WEB_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')}
 WORK=${E2E_WORKDIR:-$(mktemp -d -t fabrique-e2e-XXXXXX)}
 rm -rf "$WORK/project" "$WORK/web" "$WORK/snapshots" "$WORK/audit"  # a reused E2E_WORKDIR starts empty: old files reach the prompts
+rm -f "$WORK/worker.log"
 mkdir -p "$WORK/project" "$WORK/audit"
 echo "# E2E project" > "$WORK/project/README.md"
 API=http://127.0.0.1:$BACKEND_PORT
@@ -230,7 +236,7 @@ mkdir -p "$WORK/no-browsers"
 env $DAEMON_NATS_ENV PLAYWRIGHT_BROWSERS_PATH="$WORK/no-browsers" \
   FABRIQUE_PROJECT_ROOTS="$WORK" FABRIQUE_SANDBOX_REQUIRED="$([ "$SANDBOX" = host ] && echo host)" \
   NATS_URL=$NATS_URL NATS_NAMESPACE=$NATS_NAMESPACE WORKSPACE_ROOT="$WORK/project" FABRIQUE_SNAPSHOT_STATE="$WORK/snapshots" FABRIQUE_HEARTBEAT_SECONDS=2 "$PY" "$REPO/vscode-daemon/daemon.py" > "$WORK/daemon.log" 2>&1 & DPID=$!
-cleanup() { kill ${BPID:-} $DPID $LPID ${NPID:-} 2>/dev/null; wait 2>/dev/null; }
+cleanup() { kill ${BPID:-} ${WPID:-} $DPID $LPID ${NPID:-} 2>/dev/null; wait 2>/dev/null; }
 trap cleanup EXIT
 # The daemon is up before the backend starts.
 for _ in $(seq 1 30); do grep -q "Daemon ready" "$WORK/daemon.log" 2>/dev/null && break; sleep 1; done
@@ -242,8 +248,8 @@ grep -q "Daemon ready" "$WORK/daemon.log" || { echo "daemon did not come up; see
     "$PY" -m alembic upgrade head && env POSTGRES_HOST=$PG_HOST POSTGRES_PORT=$PG_PORT POSTGRES_USER=$PG_USER POSTGRES_PASSWORD=$PG_PASSWORD POSTGRES_DB=$PG_DB ALEMBIC_QUIET=1 \
     "$PY" -m alembic check
 ) > "$WORK/alembic.log" 2>&1 || { echo "the migrations did not apply cleanly, or the models and the migrations disagree; see $WORK/alembic.log"; cat "$WORK/alembic.log"; exit 2; }
-(
-  cd "$REPO/backend" && exec env $BACKEND_NATS_ENV \
+backend_process() {  # backend_process <module> <port> <roles>: the API and the workers read the same settings
+  cd "$REPO/backend" && exec env $BACKEND_NATS_ENV BACKEND_ROLES="$3" \
     POSTGRES_HOST=$PG_HOST POSTGRES_PORT=$PG_PORT POSTGRES_USER=$PG_USER POSTGRES_PASSWORD=$PG_PASSWORD POSTGRES_DB=$PG_DB \
     NATS_URL=$NATS_URL NATS_NAMESPACE=$NATS_NAMESPACE LLM_PROXY_URL=http://127.0.0.1:$LLM_PORT NEO4J_URI=bolt://127.0.0.1:1 \
     AUTH_REQUIRED=false JWT_SECRET_KEY=e2e-secret-e2e-secret-e2e-secret-e2e \
@@ -254,12 +260,24 @@ grep -q "Daemon ready" "$WORK/daemon.log" || { echo "daemon did not come up; see
     MANAGER_AGENT_ENABLED=true MANAGER_AGENT_INTERVAL_SECONDS=2 \
     RESEARCH_ALLOWED_HOSTS=127.0.0.1 RESEARCH_PYPI_URL=http://127.0.0.1:$LLM_PORT/pypi \
     AUTO_SELF_IMPROVEMENT_ENABLED=false AGENT_GRAPH_ENABLED=false AUDIT_LOG_PATH="$WORK/audit" \
-    PYTHONPATH=.:app "$PY" -m uvicorn app.main:app --host 127.0.0.1 --port "$BACKEND_PORT"
-) > "$WORK/backend.log" 2>&1 & BPID=$!
+    PYTHONPATH=.:app "$PY" -m uvicorn "$1" --host 127.0.0.1 --port "$2"
+}
+ROLES=api,workers
+if [ "${E2E_SPLIT_WORKERS:-0}" = 1 ]; then
+  ROLES=api
+  WORKER_PORT=${E2E_WORKER_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')}
+  (backend_process app.worker:app "$WORKER_PORT" workers) > "$WORK/worker.log" 2>&1 & WPID=$!
+fi
+(backend_process app.main:app "$BACKEND_PORT" $ROLES) > "$WORK/backend.log" 2>&1 & BPID=$!
 
 for _ in $(seq 1 60); do healthy && break; sleep 1; done
 healthy || { echo "backend did not come up; see $WORK/backend.log"; exit 2; }
 echo "stack up: $API (logs in $WORK; parts: $PARTS)"
+if [ -n "${WPID:-}" ]; then
+  worker_ready() { curl -s -o /dev/null -m 5 -w '%{http_code}' "http://127.0.0.1:$WORKER_PORT/health/ready"; }
+  for _ in $(seq 1 60); do [ "$(worker_ready)" = 200 ] && break; sleep 1; done
+  check "the workers' own process is ready and the API runs none" test "$(worker_ready) $(curl -s "$API/health" | "$PY" -c 'import sys, json; print(json.load(sys.stdin)["workers"]["state"])')" = "200 elsewhere"
+fi
 if [ "$SANDBOX" = host ]; then
   check "/health says degraded on the host, with the host sandbox as its reason" test "$(curl -s "$API/health" | "$PY" -c 'import sys, json; d = json.load(sys.stdin); print(d["status"], d["verification"]["sandbox_default"], "without isolation" in " ".join(d["verification"]["reasons"]))')" = "degraded host True"
 fi
@@ -316,6 +334,12 @@ echo "11. the loop's order, seen from the model"
 check "QA only reviewed delivered work, the files that delivery wrote" test ! -s "$VIOLATIONS"
 [ -s "$VIOLATIONS" ] && sed 's/^/       /' "$VIOLATIONS"
 
-echo "backend errors (Neo4j aside): $(grep '"level": "ERROR"' "$WORK/backend.log" | grep -vc Neo4j)"
+echo "12. the outbox, read in the database"
+OUTBOX=$(POSTGRES_HOST=$PG_HOST POSTGRES_PORT=$PG_PORT POSTGRES_USER=$PG_USER \
+  POSTGRES_PASSWORD=$PG_PASSWORD POSTGRES_DB=$PG_DB "$PY" "$REPO/scripts/e2e/outbox_check.py" 2>&1)
+check "every event the run wrote was sent, at the first attempt" test "$OUTBOX" = sent
+[ "$OUTBOX" = sent ] || echo "$OUTBOX" | sed 's/^/       /'
+
+echo "backend errors (Neo4j aside): $(cat "$WORK/backend.log" "$WORK/worker.log" 2>/dev/null | grep '"level": "ERROR"' | grep -vc Neo4j)"
 if [ "$FAILED" = 0 ]; then echo "E2E PASSED ($PARTS)"; else echo "E2E FAILED (logs in $WORK)"; fi
 exit $FAILED

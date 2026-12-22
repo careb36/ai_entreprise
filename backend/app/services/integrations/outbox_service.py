@@ -20,6 +20,15 @@ Concurrency safety:
 ``SELECT ... FOR UPDATE SKIP LOCKED`` acquires row-level locks so that multiple
 worker replicas running in Kubernetes never process the same event simultaneously.
 
+Off the event loop:
+-------------------
+Every query, the commit and the deliveries that are not NATS publishes run on
+``_DATABASE``, a thread of this module's own: a database that hangs holds that
+thread and never the workers' loop, and the default executor may be full of
+model calls. One thread, so a round never uses its session from two. On
+Postgres each statement is bounded by ``STATEMENT_TIMEOUT_MS`` and a wait for
+a lock by ``LOCK_TIMEOUT_MS`` (issue #1001).
+
 Correlation:
 ------------
 Each row carries a ``correlation_id`` (a UUID) generated exactly once at
@@ -48,10 +57,14 @@ message under the same ``Nats-Msg-Id``; nothing that created the row runs again.
 import asyncio
 import json
 import uuid
-from typing import Any
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from typing import Any, TypeVar
 
 from database import engine
 from logging_config import logger
+from metrics import OUTBOX_EVENTS, OUTBOX_LAST_ROUND
 from models.sprint import OutboxEvent
 from nats_client import CORRELATION_HEADER, NATSClient
 from sqlalchemy import case, func, update
@@ -64,6 +77,12 @@ from services.integrations import (
     person_notices,
     webhooks,
 )
+
+T = TypeVar("T")
+
+LOCK_TIMEOUT_MS = 5_000
+STATEMENT_TIMEOUT_MS = 30_000
+_DATABASE = ThreadPoolExecutor(1, thread_name_prefix="outbox")
 
 # A row waits this long, times its failures squared, before the next attempt.
 _BACKOFF = "NOW() - (retry_count * retry_count) * INTERVAL '10 seconds'"
@@ -139,6 +158,22 @@ def replay_event(session: Session, event_id: int) -> OutboxEvent:
     return event
 
 
+async def _off_loop(fn: Callable[..., T], *args: Any, **kwargs: Any) -> T:
+    """Run *fn* on the outbox's own thread."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(_DATABASE, partial(fn, *args, **kwargs))
+
+
+def _bound_statements(session: Session) -> None:
+    """Bound each statement of this round's transaction (Postgres only)."""
+    if session.get_bind().dialect.name == "postgresql":
+        connection = session.connection()
+        connection.execute(text(f"SET LOCAL lock_timeout = {LOCK_TIMEOUT_MS}"))
+        connection.execute(
+            text(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}")
+        )
+
+
 def _due_events(session: Session, *, publish: bool = True) -> list[OutboxEvent]:
     """Up to 10 rows due now, oldest first, locked against other replicas;
     without the ``nats_publish`` ones when *publish* is off."""
@@ -164,35 +199,51 @@ def _due_events(session: Session, *, publish: bool = True) -> list[OutboxEvent]:
 async def _deliver(
     session: Session, nats_client: NATSClient, event: OutboxEvent
 ) -> None:
-    """Send one row where its kind goes; raises when it could not."""
+    """Send one row where its kind goes; raises when it could not. A publish
+    needs the loop the bus is connected on; the other kinds read and write
+    their own rows, so they run whole on the outbox's thread."""
+    if event.event_type == "nats_publish":
+        await _publish(nats_client, event)
+    else:
+        await _off_loop(lambda: asyncio.run(_post(session, event)))
+
+
+async def _publish(nats_client: NATSClient, event: OutboxEvent) -> None:
+    """A ``nats_publish`` row, on its subject."""
     payload: Any = (
         json.loads(event.payload) if isinstance(event.payload, str) else event.payload
     )
     correlation_id = event.ensure_correlation_id()
 
-    if event.event_type == "nats_publish":
-        subject = payload["subject"]
-        message = payload["message"]
-        # Stable id travels with the message so the worker can set it on spans
-        # and AgentRun. Never regenerate.
-        message["correlation_id"] = str(correlation_id)
-        logger.info(
-            "Outbox dispatching event_id=%s subject=%s sprint_id=%s item_id=%s correlation_id=%s",
-            event.id,
-            subject,
-            message.get("sprint_id"),
-            message.get("backlog_item_id"),
-            correlation_id,
-        )
-        # Durable subjects return only once JetStream has stored the message;
-        # the id makes a retry after a lost acknowledgement a no-op.
-        await nats_client.publish(
-            subject,
-            message,
-            msg_id=f"outbox-{event.id}",
-            headers={CORRELATION_HEADER: str(correlation_id)},
-        )
-    elif event.event_type == webhooks.EVENT_TYPE:
+    subject = payload["subject"]
+    message = payload["message"]
+    # Stable id travels with the message so the worker can set it on spans
+    # and AgentRun. Never regenerate.
+    message["correlation_id"] = str(correlation_id)
+    logger.info(
+        "Outbox dispatching event_id=%s subject=%s sprint_id=%s item_id=%s correlation_id=%s",
+        event.id,
+        subject,
+        message.get("sprint_id"),
+        message.get("backlog_item_id"),
+        correlation_id,
+    )
+    # Durable subjects return only once JetStream has stored the message;
+    # the id makes a retry after a lost acknowledgement a no-op.
+    await nats_client.publish(
+        subject,
+        message,
+        msg_id=f"outbox-{event.id}",
+        headers={CORRELATION_HEADER: str(correlation_id)},
+    )
+
+
+async def _post(session: Session, event: OutboxEvent) -> None:
+    """A row of any other kind, posted or mailed by the module that owns it."""
+    payload: Any = (
+        json.loads(event.payload) if isinstance(event.payload, str) else event.payload
+    )
+    if event.event_type == webhooks.EVENT_TYPE:
         await webhooks.deliver(session, payload, event.id)
     elif event.event_type in anchoring.EVENT_TYPES:
         # Audit anchors (issue #542): taken, posted or timestamped.
@@ -221,20 +272,24 @@ def _mark(session: Session, event_id: int | None, **values: Any) -> None:
 
 async def deliver_due(nats_client: NATSClient) -> None:
     """One round: the due rows sent, each marked ``completed`` or for another try."""
-    with Session(engine) as session:
-        rows = _due_events(session, publish=nats_client.connected)
+    session = Session(engine)
+    try:
+        await _off_loop(_bound_statements, session)
+        rows = await _off_loop(_due_events, session, publish=nats_client.connected)
         if rows:
             logger.debug("Outbox: processing %d pending event(s)", len(rows))
         for event in rows:
             try:
                 await _deliver(session, nats_client, event)
-                _mark(session, event.id, status="completed")
+                await _off_loop(_mark, session, event.id, status="completed")
+                OUTBOX_EVENTS.labels(outcome="completed").inc()
                 logger.debug(
                     "Outbox event_id=%s correlation_id=%s marked completed",
                     event.id,
                     event.correlation_id,
                 )
             except Exception as row_e:  # noqa: BLE001 - Retain failed rows for retry without stopping delivery.
+                OUTBOX_EVENTS.labels(outcome="error").inc()
                 logger.error(
                     "Failed to process outbox event_id=%s correlation_id=%s (retry=%d): %s",
                     event.id,
@@ -244,7 +299,8 @@ async def deliver_due(nats_client: NATSClient) -> None:
                     exc_info=True,
                 )
                 # Increment retry counter; mark as failed after 5 attempts.
-                _mark(
+                await _off_loop(
+                    _mark,
                     session,
                     event.id,
                     retry_count=OutboxEvent.retry_count + 1,
@@ -252,7 +308,10 @@ async def deliver_due(nats_client: NATSClient) -> None:
                         (OutboxEvent.retry_count >= 5, "failed"), else_="pending"
                     ),
                 )
-        session.commit()
+        await _off_loop(session.commit)
+    finally:
+        await _off_loop(session.close)
+    OUTBOX_LAST_ROUND.set_to_current_time()
 
 
 async def process_outbox(nats_client: NATSClient | None) -> None:
@@ -260,7 +319,7 @@ async def process_outbox(nats_client: NATSClient | None) -> None:
     Background coroutine that drains the ``outbox_events`` table into NATS.
 
     Intended to run for the entire application lifetime as an ``asyncio.Task``
-    (started in ``main.startup``).
+    (started in ``lifecycle._start_workers``).
 
     Args:
         nats_client: The ``NATSClient`` used for publishing. The loop sleeps

@@ -32,12 +32,16 @@ def _build_database_url() -> str:
     )
 
 
+CONNECT_TIMEOUT_SECONDS = 10
+DEAD_PEER_SECONDS = 60
+
+
 # Connection pool sized for moderate multi-tenant load:
 # - pool_size=5  : permanent connections kept alive.
 # - max_overflow=10: temporary connections allowed beyond the pool.
 # - pool_pre_ping=True: validates connections before use to catch stale sockets.
-def _connect_args(url: str) -> dict[str, str]:
-    """Pin a Postgres session to UTC.
+def _connect_args(url: str) -> dict[str, str | int]:
+    """Pin a Postgres session to UTC and bound the wait for a vanished server.
 
     The models write aware UTC datetimes into ``timestamp`` columns and the
     board's comments carry naive UTC text. Postgres converts an aware value
@@ -45,8 +49,22 @@ def _connect_args(url: str) -> dict[str, str]:
     zone would keep the two in different clocks, and every comparison
     between them (a triage against a person's send-back, for one) would be
     off by the offset.
+
+    libpq waits for ever by default (``connect_timeout``, the TCP timeouts):
+    a server whose host is gone is given up after ``CONNECT_TIMEOUT_SECONDS``
+    or about ``DEAD_PEER_SECONDS``. A server that is up and slow is not cut:
+    the caller that must not wait sets its own ``statement_timeout``.
     """
-    return {"options": "-c timezone=utc"} if url.startswith("postgresql") else {}
+    if not url.startswith("postgresql"):
+        return {}
+    return {
+        "options": "-c timezone=utc",
+        "connect_timeout": CONNECT_TIMEOUT_SECONDS,
+        "tcp_user_timeout": DEAD_PEER_SECONDS * 1000,
+        "keepalives_idle": DEAD_PEER_SECONDS // 2,
+        "keepalives_interval": DEAD_PEER_SECONDS // 6,
+        "keepalives_count": 3,
+    }
 
 
 _DATABASE_URL = _build_database_url()

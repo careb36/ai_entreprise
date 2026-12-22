@@ -13,17 +13,26 @@ Run with:
 """
 
 import asyncio
+import threading
 import time
 from contextlib import ExitStack
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import lifecycle
 import nats
 import nats_connection
+import process_roles
 import pytest
+import worker_runtime
+import yaml
 from nats_client import NATSClient
+from services.loop.worker import deliver, intake
+from services.planning import planning_reads
 from services.platform import healthcheck
+from services.producers.agent_worker import process_agent_tasks
+from services.tools import developer_tools
 
 
 class _FlakyNATSClient:
@@ -100,11 +109,14 @@ async def test_workers_start_once_after_connect_retries():
         await asyncio.sleep(0.05)
 
         assert started, "workers never started after NATS became reachable"
-        assert client.connect_calls == 3
+        # The API's connection and the workers' retry side by side on one fake:
+        # two failures, then one success each.
+        assert client.connect_calls == 4
         for name, worker in workers.items():
             assert worker.await_count == 1, f"{name} started {worker.await_count}x"
         assert app.state.nats_client is client
         assert app.state.nats_state == "connected"
+        assert app.state.worker_runtime.state.nats_client is client
 
         await lifecycle.shutdown(app)
 
@@ -120,7 +132,7 @@ async def test_shutdown_during_backoff_cancels_cleanly():
         workers = _patch_startup(stack, client, base_delay=30.0)
         await lifecycle.startup(app)
 
-        assert await _wait_until(lambda: client.connect_calls >= 1)
+        assert await _wait_until(lambda: client.connect_calls >= 2)
         assert getattr(app.state, "nats_state", None) == "connecting"
         assert app.state.nats_client is None
 
@@ -128,7 +140,7 @@ async def test_shutdown_during_backoff_cancels_cleanly():
         await asyncio.wait_for(lifecycle.shutdown(app), timeout=1.0)
 
         assert app.state.nats_connect_task.cancelled()
-        assert client.connect_calls == 1
+        assert client.connect_calls == 2  # the API's and the workers', once each
         for worker in workers.values():
             worker.assert_not_awaited()
     assert not lifecycle._background_tasks
@@ -384,3 +396,200 @@ async def test_a_restarted_worker_keeps_the_consumer_it_already_has():
 async def _never():
     await asyncio.Event().wait()
     yield
+
+
+# --- the workers' own loop, and a process of their own (issue #1001) -----------
+
+
+async def _nothing(_runtime):
+    pass
+
+
+@pytest.mark.asyncio
+async def test_a_worker_that_blocks_its_loop_leaves_the_api_s_alone(monkeypatch):
+    """A synchronous query that hangs in a worker: the API's loop turns, and
+    the workers are reported as stalled until it answers."""
+    monkeypatch.setattr(worker_runtime, "STALLED_SECONDS", 0.05)
+    monkeypatch.setattr(worker_runtime, "BEAT_SECONDS", 0.01)
+    blocked, answer = threading.Event(), threading.Event()
+
+    async def begin(_runtime):
+        await asyncio.sleep(0.02)
+        blocked.set()
+        answer.wait(10)
+
+    runtime = worker_runtime.WorkerRuntime(begin, _nothing, with_api=True)
+    runtime.start()
+    try:
+        assert await _wait_until(blocked.is_set)
+        assert await _wait_until(lambda: runtime.health()["state"] == "stalled")
+        assert runtime.alive()
+        # Stopping gives up on it instead of waiting for the database.
+        assert await runtime.stop(timeout=0.01) is False
+    finally:
+        answer.set()
+    assert await runtime.stop(timeout=5) is True
+    assert runtime.health()["state"] == "stopped"
+
+
+@pytest.mark.asyncio
+async def test_a_worker_loop_that_fails_to_start_is_stopped_and_logged(caplog):
+    async def begin(_runtime):
+        raise RuntimeError("boom")
+
+    runtime = worker_runtime.WorkerRuntime(begin, _nothing, with_api=True)
+    runtime.start()
+    assert await runtime.stop(timeout=5)
+    assert "boom" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("value", "roles"),
+    [
+        ("api,workers", {"api", "workers"}),
+        ("", {"api", "workers"}),
+        (" API ", {"api"}),
+        ("workers", {"workers"}),
+    ],
+)
+def test_the_roles_a_setting_names(value, roles):
+    assert process_roles.parse(value) == roles
+
+
+def test_an_entry_point_refuses_roles_it_does_not_serve():
+    for refused in (
+        lambda: process_roles.parse("api,worker"),
+        lambda: process_roles.of_api_process("workers"),
+        lambda: process_roles.of_worker_process("api"),
+    ):
+        with pytest.raises(process_roles.RolesError, match="BACKEND_ROLES"):
+            refused()
+    # The default names both: each entry point then does its own part.
+    assert process_roles.of_api_process("api,workers") == process_roles.ALL
+    assert process_roles.of_worker_process("api,workers") == {"workers"}
+
+
+@pytest.mark.asyncio
+async def test_an_api_process_starts_no_worker():
+    client = _FlakyNATSClient(failures=0)
+    app = SimpleNamespace(state=SimpleNamespace(roles=frozenset({"api"})))
+    with ExitStack() as stack:
+        workers = _patch_startup(stack, client, base_delay=0.001)
+        await lifecycle.startup(app)
+        listener = workers.pop("_listen_to_nats")
+        assert await _wait_until(lambda: listener.await_count == 1)
+        await lifecycle.shutdown(app)
+    assert client.connect_calls == 1
+    for worker in workers.values():
+        worker.assert_not_awaited()
+    assert worker_runtime.health_of(app.state) == {"state": "elsewhere"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("roles", [{"api"}, {"api", "workers"}])
+async def test_the_authors_a_request_starts_read_the_project(monkeypatch, roles):
+    """The PO's plan and the specification's and architecture's authors run in
+    the API: they reach the daemon with no worker in the process too."""
+    client = _FlakyNATSClient(failures=0)
+    asked = []
+
+    async def request(subject, payload, timeout=5.0):
+        asked.append((subject, payload["workspace_root"]))
+        return {"entries": [], "files": [], "truncated": False}
+
+    client.request = request
+    monkeypatch.setattr(deliver, "_resolve_workspace_root", lambda _company: "/project")
+    app = SimpleNamespace(state=SimpleNamespace(roles=frozenset(roles)))
+
+    def read():  # as the routes do, in a thread
+        box = planning_reads.toolbox(4)
+        if box is None:
+            return None
+        call = {"id": "1", "function": {"name": "workspace__list", "arguments": "{}"}}
+        try:
+            return box.call(call, 1)
+        finally:
+            box.close()
+
+    with ExitStack() as stack:
+        workers = _patch_startup(stack, client, base_delay=0.001)
+        # The real worker binds its own connection, then loops for ever.
+        workers["process_backlog_tasks"].side_effect = intake.bind_daemon_tools
+        await lifecycle.startup(app)
+        assert await _wait_until(lambda: "nats" in developer_tools._bridge)
+        observed = await asyncio.wait_for(asyncio.to_thread(read), timeout=5)
+        await lifecycle.shutdown(app)
+
+    assert observed is not None, "the author was offered no read of the project"
+    assert ("workspace.list", "/project") in asked
+    # Nothing is left bound to a loop that ended.
+    assert await asyncio.to_thread(read) is None
+
+
+def test_the_worker_process_serves_its_health_and_metrics_and_no_api(monkeypatch):
+    import worker
+    from fastapi.testclient import TestClient
+
+    ready = {"status": "ready", "postgres": "up", "schema": "at_head"}
+    monkeypatch.setattr(worker.readiness, "check", AsyncMock(return_value=ready))
+    client = _FlakyNATSClient(failures=0)
+    with ExitStack() as stack:
+        workers = _patch_startup(stack, client, base_delay=0.001)
+        http = stack.enter_context(TestClient(worker.app))
+        deadline = time.monotonic() + 5
+        while not workers["process_outbox"].await_count:
+            assert time.monotonic() < deadline, "the workers never started"
+            time.sleep(0.005)
+        workers["_listen_to_nats"].assert_not_awaited()
+
+        health = http.get("/health").json()
+        assert health["roles"] == ["workers"]
+        assert health["workers"]["state"] == "running"
+        assert health["nats"]["state"] == "connected"
+        assert http.get("/health/live").status_code == 200
+        assert http.get("/health/ready").status_code == 200
+        assert "fabrique_worker_loop_lag_seconds" in http.get("/metrics").text
+        assert http.get("/v1/enterprise/companies").status_code == 404
+
+        runtime = worker.app.state.worker_runtime
+        monkeypatch.setattr(runtime, "health", lambda: {"state": "stalled"})
+        refused = http.get("/health/ready")
+        assert (refused.status_code, refused.json()["reason"]) == (
+            503,
+            "workers_stalled",
+        )
+        monkeypatch.setattr(runtime, "alive", lambda: False)
+        assert http.get("/health/live").status_code == 503
+        monkeypatch.undo()
+
+
+@pytest.mark.asyncio
+async def test_a_kickoff_goes_to_one_of_the_processes_that_run_the_workers(monkeypatch):
+    monkeypatch.delenv("NATS_NAMESPACE", raising=False)
+    client = NATSClient("nats://test")
+    subscribed = AsyncMock(return_value=SimpleNamespace(messages=_never()))
+    client.nc = SimpleNamespace(subscribe=subscribed, close=AsyncMock())
+    await process_agent_tasks(client)
+    subscribed.assert_awaited_once_with("workspace.generate", queue="agent-graph")
+    await client.close()
+
+
+def test_compose_runs_the_workers_apart_only_when_asked():
+    root = Path(__file__).resolve().parents[2]
+    services = yaml.safe_load((root / "docker-compose.yml").read_text())["services"]
+    backend, worker = services["backend"], services["backend-worker"]
+    # As before for everyone: one container with both roles.
+    assert backend["environment"]["BACKEND_ROLES"] == "${BACKEND_ROLES:-api,workers}"
+    assert "profiles" not in backend
+    assert worker["profiles"] == ["workers"]
+    # The same image and settings, but its role; it never migrates or is published.
+    assert worker["build"] == backend["build"]
+    differs = {
+        name
+        for name, value in worker["environment"].items()
+        if backend["environment"].get(name) != value
+    }
+    assert differs == {"BACKEND_ROLES", "DB_AUTO_UPGRADE"}
+    assert set(worker["environment"]) == set(backend["environment"])
+    assert "alembic" not in " ".join(worker["command"])
+    assert "ports" not in worker
