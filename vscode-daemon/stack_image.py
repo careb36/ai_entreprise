@@ -38,6 +38,8 @@ import threading
 import time
 from typing import Any
 
+import exit_cleanup
+
 BASE = "python:3.12-slim-bookworm"
 NODE_IMAGE = "node:22-bookworm-slim"
 GO_IMAGE = "golang:1.23-bookworm"
@@ -153,10 +155,7 @@ def ensure(runtime: str, root: str) -> dict[str, Any]:
             return {**report, "image": tag, "built": False}
         started = time.monotonic()
         try:
-            done = subprocess.run(
-                [runtime, "build", "-t", tag, "-"],
-                input=text.encode("utf-8"), capture_output=True, timeout=build_seconds(), check=False,
-            )
+            done = exit_cleanup.call([runtime, "build", "-t", tag, "-"], build_seconds(), input=text.encode("utf-8"))
         except subprocess.TimeoutExpired:
             return {**report, "error": f"the stack image build took longer than {build_seconds()}s"}
         except OSError as exc:

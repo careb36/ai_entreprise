@@ -1,0 +1,3 @@
+Fixed
+
+* **A daemon that stops leaves nothing running, and stops at once (issue #927).** On SIGTERM, SIGINT, SIGHUP or any other exit the workspace daemon now also ends sandboxed runs, the application check, image builds and landings, and removes their containers by name (`vscode-daemon/exit_cleanup.py`). It then answers before it leaves (`vscode-daemon/daemon_stop.py`): a run it cut short is reported as "the daemon is stopping", without an exit code, and the queued delivery it was writing reports its result. The 30 s wait at every stop is gone: the NATS client was waiting for the queued deliveries' subscription, which could never finish draining.

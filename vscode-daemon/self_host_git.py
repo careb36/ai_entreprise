@@ -46,6 +46,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import exit_cleanup
 import git_env
 from git_local import remote_url
 from git_workspace import GitError, run_git
@@ -237,7 +238,7 @@ def land_env(land_owner: bool, root: Path, environ=os.environ) -> Dict[str, str]
 
 def _run(argv: List[str], root: Path, env: Dict[str, str], timeout: float) -> tuple[int, str]:
     posix = hasattr(os, "killpg")
-    proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell.
+    proc = exit_cleanup.popen(
         argv, cwd=str(root), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, start_new_session=posix)
     try:
@@ -248,7 +249,10 @@ def _run(argv: List[str], root: Path, env: Dict[str, str], timeout: float) -> tu
         else:
             proc.kill()
         out, _ = proc.communicate()
+        exit_cleanup.forget(proc)
         return -1, (out or "") + f"\nland: stopped by the daemon after {timeout:g} s"
+    if exit_cleanup.forget(proc) is None:
+        return -1, (out or "") + "\nland: stopped because the daemon is stopping"
     return proc.returncode, out or ""
 
 

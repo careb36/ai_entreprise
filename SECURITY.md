@@ -414,7 +414,9 @@ whether it runs and the sandbox decides where.
   daemon's bus credentials, its own settings or anything credential-shaped
   (`FABRIQUE_HOST_ENV_ALLOW` names exceptions), and a process tree of its own
   that is killed at the timeout, when the shell exits and when the daemon
-  stops (`vscode-daemon/host_process.py`, issue #900). The files the daemon's
+  stops (`vscode-daemon/host_process.py`, issue #900). The daemon's exit also
+  ends sandboxed runs and removes their containers
+  (`vscode-daemon/exit_cleanup.py`, issue #927). The files the daemon's
   user can read stay readable.
 - `container`: an ephemeral container with only the worktree mounted,
   network off by default, resource limits, every capability dropped,

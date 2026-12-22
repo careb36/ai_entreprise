@@ -47,10 +47,27 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   (`FABRIQUE_HOST_ENV_ALLOW` names exceptions, never the daemon's own), and a
   process tree of its own (a session on POSIX, a kill-on-close Job Object on
   Windows). The run ends when its process exits, not when its pipes close;
-  the whole tree is killed at the timeout and once the shell exits, and
-  every live tree when the daemon gets SIGTERM, SIGINT or SIGHUP or exits
-  (issue #900). Host mode is still not isolation: the command reads what the
+  the whole tree is killed at the timeout and once the shell exits (issue
+  #900). Host mode is still not isolation: the command reads what the
   daemon's user can read.
+- When the daemon stops, nothing it started for a request keeps running
+  (`exit_cleanup.py`, issue #927). Every process tree and every container is
+  registered before it starts; SIGTERM, SIGINT, SIGHUP and any other end of
+  `daemon.main` kill the trees, then remove the containers by name (`rm -f`,
+  10 s at most for all). A new long-running command goes through
+  `exit_cleanup.popen` or `call`, a new container through
+  `exit_cleanup.container` (or `sandbox.ContainerLaunch`, which does it). A
+  run cut short raises `Stopping`: the reply says the daemon is stopping and
+  carries no exit code, so it is never read as the command's own failure.
+  Short calls (git, the runtime's volume and inspect calls) are not killed:
+  they end on their own timeouts and the process waits for them.
+- The daemon answers before it leaves (`daemon_stop.py`): the first signal
+  ends what runs, then requests in flight reply, the queued delivery being
+  written reports its result, and the NATS connection drains, within 30 s
+  in all and at once when the broker is gone. The deliveries' pull
+  subscription is left before the drain, because nats-py 2.17.0 never
+  finishes draining one that discarded a stale status. A second signal leaves
+  at once.
 - Host git never takes its git dir or configuration from a file sandboxed code
   can write (`git_boundary.py`, issue #958, `SECURITY.md` §8.3). Every git
   command is built by `git_boundary.argv` (or `run_on` for a repository the
@@ -248,8 +265,9 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   policy), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `host_process.py` (host
-  runs: the scrubbed environment, the process tree, the kill on the daemon's
-  exit; ported in part from DeepSeek Harness, MIT), `sandbox.py`,
+  runs: the scrubbed environment, the process tree; ported in part from
+  DeepSeek Harness, MIT), `exit_cleanup.py` (what to end when the daemon
+  stops), `daemon_stop.py` (the order of a stop), `sandbox.py`,
   `sandbox_image.py` (which image ran, by content ID), `sandbox_cache.py`
   (per-project cache and environment volumes, quarantine), `stack_image.py`,
   `win_job.py` (Windows process trees), `run_logs.py` (full logs to the object
