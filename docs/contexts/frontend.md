@@ -179,10 +179,26 @@ in `backend/tests/test_check_frontend_architecture.py`).
   saved views and filters in `SprintTaskViews`. A card's signals keep
   **Observed** and **Reported** apart; its status is its column, and its
   actions menu (`CardMenu`) moves it.
-- **The sprint Overview:** `pages/Dashboard.tsx`. The health score is the
-  backend's (`get_project_health`); its words come from the board's counts
+- **The Sprints list:** `pages/Sprints.tsx`. One compact row per sprint: name,
+  status, goal, done of total, tasks blocked, the cost only when the backend
+  priced it, and the start date written the reader's way (`lib/calendarDate.ts`).
+  Running sprints come first, then those that wait for something
+  (`lib/sprintOrder.ts`). Edit, Delete (with its confirmation) and Unarchive
+  are in the row's menu (`components/SprintAdminActions.tsx`). The section
+  `#plan-sprint` and its heading are always rendered: Home links to it.
+- **The sprint Overview:** `pages/Dashboard.tsx`, in `pages/SprintWorkspace.tsx`,
+  whose header says the sprint's name, status, size, start and goal. First what
+  needs a person (`components/SprintNeedsPerson.tsx`: the tasks the backend
+  marks `waits_for_person`, a failed integration), then the progress with each
+  count once (`components/SprintHealthChart.tsx`), claimed against verified, and
+  the integration; beside them the team, without the system, the Verifier or the
+  gate, and the company's autonomy level. The cost, tokens, prompt weight and
+  rework requests open on demand (`components/SprintCostPanel.tsx`), like the
+  events, the workflow and the relations. The planner is not here: a sprint is
+  planned on the Sprints page. The health score is the backend's
+  (`get_project_health`); its words come from the board's counts
   (`lib/sprintHealth.ts`), so a sprint with a blocked task is never called
-  healthy, and the score's inputs are written beside it.
+  healthy, and how the score is made is one click away.
 - **A task's conversation:** `components/Conversation.tsx` with `comments`:
   the board comments no message already says join the messages in time order
   (`lib/threadNotes.ts`); a person's comments stay in `TaskComments`, whose
@@ -507,7 +523,7 @@ the sources; the logic is in `components/glassroom/liveStatus.ts` and
 | Needs a person | `observed.waits_for_person` | Only a person releases the hold (person, risk hold, frozen); a dependency wait is not one. |
 | left edge | `status` and the hold | Danger for blocked, warning for blocked by a dependency, info for a pending retry or review. |
 | paused banner | `pause_kind`, `pause_reason` | The kind's title and what to do, then the reason as recorded. |
-| `x / y done`, blocked, rework requests (Sprints list) | `GET /v1/sprints` | Done and total tasks, tasks blocked now, and every rework request made over the sprint. |
+| `x / y done`, blocked (Sprints list), rework requests (the Overview's cost panel) | `GET /v1/sprints` | Done and total tasks, tasks blocked now, and every rework request made over the sprint. |
 
 `reassigned_from` is not a record field: the planner writes the reassignment
 into the task's description, which the task page shows.

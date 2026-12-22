@@ -1,0 +1,3 @@
+Changed
+
+* **The Sprints list and a sprint's Overview say each thing once, what needs a person first (issue #984).** A row of the list is one compact line: name, status, goal, done of total, blocked tasks, a readable date, and the cost only when it is known; edit and delete are in a row menu, and running and blocked sprints come first. The Overview opens with the tasks and the failed integration that wait for a person, then the progress with each count once; the planner no longer shows inside an existing sprint, the team lists only agents, and the cost, tokens, prompt weight and rework requests open on demand. The requirements table is reachable from the keyboard on a phone.

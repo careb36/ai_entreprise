@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SprintProgress } from './SprintProgress'
@@ -98,6 +98,10 @@ describe('SprintProgress', () => {
     expect(screen.getByText('Live, from the task events')).toBeInTheDocument()
     expect(String(fetch.mock.calls[0][0])).toContain('/v1/sprints/8/progress')
     expect(screen.getByText('Refuted').nextSibling).toHaveTextContent('2')
+    // The two lines over time open on demand.
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Over time' }))
+    expect(screen.getByRole('img')).toHaveAccessibleName('3 of 3 tasks claimed delivered, 1 verified')
   })
 
   it('shows a closed sprint as sealed, or says when the seal does not verify', async () => {
@@ -130,6 +134,8 @@ describe('SprintProgress', () => {
     renderProgress(5)
 
     const row = (await screen.findByText('REQ-2')).closest('tr')!
+    // It scrolls sideways on a phone: the keyboard reaches it (axe scrollable-region-focusable).
+    expect(screen.getByRole('region', { name: /Requirements across/ })).toHaveAttribute('tabindex', '0')
     expect(row).toHaveTextContent('Uncovered')
     expect(screen.getByText('REQ-1').closest('tr')).toHaveTextContent('Verified')
   })

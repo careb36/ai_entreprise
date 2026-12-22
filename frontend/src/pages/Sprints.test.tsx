@@ -56,26 +56,28 @@ describe('Sprints list', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders each sprint with status, progress and start date, active first, linking to its page', async () => {
+  it('renders each sprint with status, progress and start date, running ones first, linking to its page', async () => {
     const list = vi.spyOn(api, 'listSprints').mockResolvedValue(sprints)
     renderPage()
     const table = await screen.findByRole('list', { name: 'Sprints' })
     const rows = within(table).getAllByRole('listitem')
-    expect(rows.map(row => within(row).getByRole('link').textContent)).toEqual(['Hardening', 'Docs polish', 'Foundation'])
+    expect(rows.map(row => within(row).getByRole('link').textContent)).toEqual(['Hardening', 'Foundation', 'Docs polish'])
     expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/sprints/9')
-    expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', '/sprints/12')
-    expect(within(rows[2]).getByRole('link')).toHaveAttribute('href', '/sprints/4')
+    expect(within(rows[1]).getByRole('link')).toHaveAttribute('href', '/sprints/4')
+    expect(within(rows[2]).getByRole('link')).toHaveAttribute('href', '/sprints/12')
     expect(rows[0]).toHaveTextContent('Active')
     expect(rows[0]).toHaveTextContent('3 / 8 done')
-    expect(rows[0]).toHaveTextContent('38%')
-    expect(rows[0]).toHaveTextContent('1 blocked · 2 rework requests')
-    expect(rows[1]).not.toHaveTextContent('blocked')
-    expect(rows[0]).toHaveTextContent('2026-10-01')
+    expect(rows[0]).toHaveTextContent('Close audit gaps')
+    expect(rows[0]).toHaveTextContent('1 blocked')
+    // Rework requests are on the sprint's Overview, not on every row.
+    expect(rows[0]).not.toHaveTextContent('rework')
+    expect(rows[2]).not.toHaveTextContent('blocked')
+    expect(rows[0]).toHaveTextContent('Oct 1, 2026')
     expect(rows[0]).toHaveTextContent('Last opened')
-    expect(rows[1]).toHaveTextContent('Completed')
-    expect(rows[1]).toHaveTextContent('4 / 4 done')
-    expect(rows[2]).toHaveTextContent('Needs Split')
-    expect(rows[2]).toHaveTextContent('Not started')
+    expect(rows[2]).toHaveTextContent('Completed')
+    expect(rows[2]).toHaveTextContent('4 / 4 done')
+    expect(rows[1]).toHaveTextContent('Needs Split')
+    expect(rows[1]).toHaveTextContent('Not started')
     expect(list).toHaveBeenCalledWith(42)
   })
 
@@ -97,7 +99,7 @@ describe('Sprints list', () => {
     expect(screen.getAllByRole('link', { name: 'See the bench' })[0]).toHaveAttribute('href', '/bench')
   })
 
-  it("shows each sprint's tokens and cost, and price unknown when it could not be priced", async () => {
+  it("shows a sprint's cost only when it is known, and leaves the tokens to its Overview", async () => {
     const cost: CostSummary = {
       turns: 3, reported_turns: 3, estimated_turns: 0, unavailable_turns: 0, reported_tokens: 4000,
       input_tokens: 3000, output_tokens: 1000, estimated_tokens: 0, cost_cents: 42, reason: null,
@@ -112,14 +114,16 @@ describe('Sprints list', () => {
     const table = await screen.findByRole('list', { name: 'Sprints' })
     const [hardening, docs] = within(table).getAllByRole('listitem')
     expect(docs).toHaveTextContent('$0.42')
-    expect(docs).toHaveTextContent('3.0k in · 1.0k out tokens')
-    expect(hardening).toHaveTextContent('price unknown')
+    expect(docs).not.toHaveTextContent('tokens')
+    expect(hardening).not.toHaveTextContent('price unknown')
     expect(hardening).not.toHaveTextContent('$')
   })
 
   it('offers a new company and sprint planning when the company has no sprints', async () => {
     vi.spyOn(api, 'listSprints').mockResolvedValue([])
     renderPage()
+    // Home links to /sprints#plan-sprint: the section and its heading are there before the list is.
+    expect(document.querySelector('#plan-sprint h2')).toBeInTheDocument()
     expect(await screen.findByText('No sprints yet')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'New company' })).toHaveAttribute('href', '/companies/new')
     expect(screen.getByRole('link', { name: 'Plan a sprint' })).toHaveAttribute('href', '#plan-sprint')

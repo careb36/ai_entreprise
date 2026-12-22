@@ -1,13 +1,15 @@
 /**
- * A sprint's edit, delete and unarchive actions on the Sprints page.
+ * A sprint's edit, delete and unarchive actions on the Sprints page, behind
+ * one menu button at the row's end (after Carbon's overflow menu, as the
+ * board's `CardMenu`).
  *
  * A Manager (or Owner) edits the name, goal and duration; only an Owner
  * deletes, and a sprint with recorded work is archived instead, its evidence
  * kept; an Owner unarchives it. A Viewer sees none of them.
  */
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArchiveRestore, Pencil, Trash2 } from 'lucide-react'
+import { ArchiveRestore, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { errorDetail } from '../services/api'
 import {
   REMOVABLE_STATUSES,
@@ -17,7 +19,7 @@ import {
   type ManagedSprint,
 } from '../services/sprintAdmin'
 import { useToast } from '../store/toastStore'
-import { Button } from './ui'
+import { useMenuButton } from './shell/useMenuButton'
 
 const MAX_DURATION_DAYS = 90
 
@@ -29,6 +31,9 @@ function EditForm({ sprint, companyId, onDone }: { sprint: ManagedSprint; compan
   const [goal, setGoal] = useState(sprint.goal ?? '')
   const [duration, setDuration] = useState(sprint.duration_days ? String(sprint.duration_days) : '')
   const [error, setError] = useState<string | null>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  // Opened from the row's menu, which is gone: the keyboard continues here.
+  useEffect(() => nameRef.current?.focus(), [])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -56,10 +61,10 @@ function EditForm({ sprint, companyId, onDone }: { sprint: ManagedSprint; compan
 
   return (
     <form noValidate onSubmit={submit} aria-label={t('sprintAdmin.editTitle', { defaultValue: 'Edit sprint' })}
-      className="mt-3 grid gap-2 rounded-card border border-surface-700 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_7rem_auto] sm:items-end">
+      className="mt-1 grid gap-2 rounded-card border border-surface-700 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_7rem_auto] sm:items-end">
       <label className="text-xs text-fg-muted">
         {t('sprintAdmin.name', { defaultValue: 'Name' })}
-        <input className="input mt-1 w-full" value={name} maxLength={255} onChange={e => setName(e.target.value)} />
+        <input ref={nameRef} className="input mt-1 w-full" value={name} maxLength={255} onChange={e => setName(e.target.value)} />
       </label>
       <label className="text-xs text-fg-muted">
         {t('sprintAdmin.goal', { defaultValue: 'Goal' })}
@@ -94,10 +99,12 @@ export function SprintAdminActions({ sprint, companyId, role }: {
   const [failure, setFailure] = useState<string | null>(null)
   const remove = useRemoveSprint(companyId)
   const unarchive = useUnarchiveSprint(companyId)
+  const { open, close, buttonProps, menuProps } = useMenuButton(`sprint-menu-${sprint.id}`)
   const isOwner = role === 'Owner'
   const canEdit = isOwner || role === 'Manager'
   const archived = Boolean(sprint.archived_at)
-  if (!canEdit) return null
+  // An archived sprint has one action, the Owner's.
+  if (!canEdit || (archived && !isOwner)) return null
 
   const removable = REMOVABLE_STATUSES.includes(sprint.status)
   const onDelete = () => {
@@ -121,31 +128,52 @@ export function SprintAdminActions({ sprint, companyId, role }: {
     })
   }
 
-  // Row actions as quiet icon buttons at the row's end (Carbon's data table):
-  // no red "Delete" shouting on every row; the edit form spans the whole row.
-  const editLabel = t('sprintAdmin.edit', { defaultValue: 'Edit' })
-  const deleteLabel = t('sprintAdmin.delete', { defaultValue: 'Delete' })
-  const unarchiveLabel = t('sprintAdmin.unarchive', { defaultValue: 'Unarchive' })
+  const choose = (action: () => void) => () => { close(true); action() }
+  const menuLabel = t('sprintAdmin.actions', { name: sprint.sprint_name })
   return (
     <div className="contents">
-      <div className="flex items-center justify-end gap-0.5">
-        {!archived && (
-          <Button size="sm" variant="ghost" icon={Pencil} aria-label={editLabel} title={editLabel}
-            aria-expanded={editing} onClick={() => setEditing(v => !v)} />
-        )}
-        {isOwner && !archived && (
-          <Button size="sm" variant="ghost" icon={Trash2} aria-label={deleteLabel} className="hover:text-danger"
-            disabled={!removable || remove.isPending} onClick={onDelete}
-            title={removable ? deleteLabel : t('sprintAdmin.stopFirst', { defaultValue: 'Stop the sprint first' })} />
-        )}
-        {isOwner && archived && (
-          <Button size="sm" variant="ghost" icon={ArchiveRestore} aria-label={unarchiveLabel} title={unarchiveLabel}
-            disabled={unarchive.isPending} onClick={onUnarchive} />
+      <div className="relative col-start-2 row-start-1 lg:col-start-auto lg:row-start-auto">
+        <button {...buttonProps} aria-label={menuLabel}
+          className="focus-ring flex h-7 w-7 items-center justify-center rounded text-fg-muted hover:bg-surface-hover hover:text-fg">
+          <MoreHorizontal size={16} aria-hidden="true" />
+        </button>
+        {open && (
+          <div {...menuProps} aria-label={menuLabel}
+            className="absolute right-0 top-8 z-20 w-52 rounded-md border border-border bg-surface-raised p-1 shadow-raised">
+            {!archived && (
+              <button role="menuitem" type="button" tabIndex={-1} className="menu-item flex items-center gap-2"
+                onClick={choose(() => setEditing(true))}>
+                <Pencil size={13} aria-hidden="true" className="text-fg-muted" />
+                {t('sprintAdmin.edit', { defaultValue: 'Edit' })}
+              </button>
+            )}
+            {isOwner && !archived && (
+              // aria-disabled, not disabled: the keyboard still reaches it and reads why.
+              <button role="menuitem" type="button" tabIndex={-1} aria-disabled={!removable || remove.isPending}
+                className="menu-item flex items-start gap-2 aria-disabled:cursor-not-allowed aria-disabled:text-fg-muted"
+                onClick={() => { if (removable && !remove.isPending) choose(onDelete)() }}>
+                <Trash2 size={13} aria-hidden="true" className={`mt-1 shrink-0 ${removable ? 'text-danger' : 'text-fg-muted'}`} />
+                <span>
+                  {t('sprintAdmin.delete', { defaultValue: 'Delete' })}
+                  {!removable && <span className="block text-xs">{t('sprintAdmin.stopFirst', { defaultValue: 'Stop the sprint first' })}</span>}
+                </span>
+              </button>
+            )}
+            {isOwner && archived && (
+              <button role="menuitem" type="button" tabIndex={-1} aria-disabled={unarchive.isPending} className="menu-item flex items-center gap-2"
+                onClick={() => { if (!unarchive.isPending) choose(onUnarchive)() }}>
+                <ArchiveRestore size={13} aria-hidden="true" className="text-fg-muted" />
+                {t('sprintAdmin.unarchive', { defaultValue: 'Unarchive' })}
+              </button>
+            )}
+          </div>
         )}
       </div>
-      {failure && <p role="alert" className="text-xs text-danger sm:col-span-full">{failure}</p>}
+      {failure && <p role="alert" className="col-span-full text-xs text-danger">{failure}</p>}
       {editing && !archived && (
-        <div className="sm:col-span-full"><EditForm sprint={sprint} companyId={companyId} onDone={() => setEditing(false)} /></div>
+        <div className="col-span-full">
+          <EditForm sprint={sprint} companyId={companyId} onDone={() => { setEditing(false); buttonProps.ref.current?.focus() }} />
+        </div>
       )}
     </div>
   )

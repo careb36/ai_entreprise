@@ -46,7 +46,7 @@ export function SprintIntegration({ sprintId, companyId, canReview = false, canC
               <li key={b.task_id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
                 <span className="w-5 text-right tabular-nums text-fg-muted">{i + 1}.</span>
                 <code className="font-mono text-fg">{b.branch}</code>
-                <span className="text-fg-muted">— {b.title} ({b.status})</span>
+                <span className="text-fg-muted">— {b.title} ({t(`dashboard.taskStatus.${b.status}`, { defaultValue: b.status })})</span>
               </li>
             ))}
           </ol>
