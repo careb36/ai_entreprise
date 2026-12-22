@@ -79,7 +79,7 @@ class _Model:
         self.answers = list(answers)
         self.requests = []
 
-    def chat(self, messages, model, role, bu_id=None, tools=None):
+    def chat(self, messages, model, role, bu_id=None, tools=None, tool_choice=None):
         self.requests.append({"messages": list(messages), "tools": tools})
         return self.answers.pop(0)
 
@@ -188,7 +188,7 @@ def test_with_zero_every_result_stays_whole_and_the_exhausted_loop_compresses_to
         model, [{"role": "user", "content": "go"}], "m", "QA", box
     )
     last = model.requests[-1]
-    assert last["tools"] is None
+    assert last["tools"] == model.requests[0]["tools"]  # The prefix kept (#938).
     assert last["messages"][-1]["content"] == mcp_tools.ROUNDS_EXHAUSTED_NOTE
     summarized = [
         m["content"].startswith(tool_history.PREFIX) for m in _tool_messages(last)

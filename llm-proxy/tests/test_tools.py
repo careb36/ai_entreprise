@@ -183,3 +183,27 @@ def test_a_signature_in_an_older_call_id_is_still_sent_back(client, upstream):
         ],
     )
     assert upstream.calls[-1]["json"]["contents"][1]["parts"][0]["thoughtSignature"] == "sig-old"
+
+
+def _text(provider_body):
+    return FakeResponse(200, provider_body)
+
+
+def test_tool_choice_none_reaches_the_provider_with_the_tools_kept(client, upstream):
+    """The tool loop's last request (issue #938): same tools, no calls."""
+    upstream.set("deepseek", _text({"choices": [{"message": {"role": "assistant", "content": "done"}, "finish_reason": "stop"}]}))
+    body = {"model": "deepseek-flash", "messages": [{"role": "user", "content": "hi"}], "tools": TOOLS, "tool_choice": "none"}
+    assert client.post("/v1/chat/completions", json=body).status_code == 200
+    sent = upstream.calls[0]["json"]
+    assert sent["tools"] == TOOLS and sent["tool_choice"] == "none"
+
+
+def test_gemini_gets_tool_choice_none_as_function_calling_mode_none(client, upstream):
+    upstream.set("gemini", _text({"candidates": [{"content": {"parts": [{"text": "done"}]}, "finishReason": "STOP"}]}))
+    body = {"model": "gemini-3.8-flash", "messages": [{"role": "user", "content": "hi"}], "tools": TOOLS, "tool_choice": "none"}
+    assert client.post("/v1/chat/completions", json=body).status_code == 200
+    sent = upstream.calls[0]["json"]
+    assert sent["toolConfig"] == {"functionCallingConfig": {"mode": "NONE"}}
+    assert sent["tools"][0]["functionDeclarations"][0]["name"] == "tracker__search"
+    _chat(client, "gemini-3.8-flash", [{"role": "user", "content": "hi"}])
+    assert "toolConfig" not in upstream.calls[1]["json"]

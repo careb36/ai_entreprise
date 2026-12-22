@@ -12,7 +12,9 @@ offered tools: the calls go to ``tool_calls``, the prose before them stays
 as ``content``, ``finish_reason`` becomes ``tool_calls`` and
 ``inline_tool_calls`` on the answer says it was translated. When the request
 offered no tools the model asked for tools it does not have
-(``exec_command``, ``Read``), and nothing can run them: ``normalize`` raises
+(``exec_command``, ``Read``), and nothing can run them; so with
+``tool_choice: "none"``, the tool loop's last request (issue #938). Then
+``normalize`` raises
 ``INLINE_TOOL_CALLS_WITHOUT_TOOLS`` and ``providers.call_provider`` asks once
 more with ``NO_TOOLS_NOTE``.
 """
@@ -26,7 +28,7 @@ import upstream
 
 INLINE_TOOL_CALLS_WITHOUT_TOOLS = "inline_tool_calls_without_tools"
 NO_TOOLS_NOTE = (
-    "This request offers no tools: do not write tool calls. Answer now with "
+    "No tool can be called for this answer: do not write tool calls. Answer now with "
     "the complete result from what the request already gives you."
 )
 
@@ -82,13 +84,13 @@ def normalize(provider: str, model: str, status: int, result: dict, request: dic
     if message.get("tool_calls") or not has_markup(text):
         return
     prose, calls = parse(text)
-    if not request.get("tools"):
+    if not request.get("tools") or request.get("tool_choice") == "none":
         raise upstream.UpstreamError(
             provider,
             model,
             status,
             f"{INLINE_TOOL_CALLS_WITHOUT_TOOLS}: the answer writes {len(calls)} tool call(s) "
-            "as text and the request offered no tools",
+            "as text and the request offered no tools (or tool_choice none)",
             retriable=True,
             reason=INLINE_TOOL_CALLS_WITHOUT_TOOLS,
         )

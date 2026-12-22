@@ -78,7 +78,7 @@ class _Model:
         self.answers = list(answers)
         self.requests = []
 
-    def chat(self, messages, model, role, bu_id=None, tools=None):
+    def chat(self, messages, model, role, bu_id=None, tools=None, tool_choice=None):
         self.requests.append({"messages": list(messages), "tools": tools})
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         return answer
@@ -296,13 +296,13 @@ def test_the_rounds_are_capped_and_the_last_request_carries_no_tools(toolbox):
         model, [], "m", "Developer", toolbox, max_rounds=2
     )
     assert len(observations) == 2
-    assert [r["tools"] is not None for r in model.requests] == [True, True, False]
+    assert [r["tools"] is not None for r in model.requests] == [True, True, True]
     assert model.requests[-1]["messages"][-1] == {
         "role": "user",
         "content": mcp_tools.ROUNDS_EXHAUSTED_NOTE,
     }
-    # The capped answer is whatever the model said last, tool calls included.
-    assert mcp_tools.tool_calls_of(result)
+    # Calls made despite tool_choice "none" are dropped, not run (issue #938).
+    assert not mcp_tools.tool_calls_of(result)
 
 
 def test_an_unreachable_server_is_named_and_the_task_goes_on_without_tools():

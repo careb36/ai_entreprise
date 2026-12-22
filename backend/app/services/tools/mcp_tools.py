@@ -7,7 +7,8 @@ left out and named in ``unavailable``, and the task goes on without it.
 
 ``chat_with_tools`` runs the loop: ask the model, run every tool call it
 makes, give it the results, ask again, at most ``max_rounds`` times; the last
-request carries no tools, so the loop always ends in an answer. Each call is
+request keeps the tools with ``tool_choice: "none"`` (``budget_end``), so the
+loop always ends in an answer and the provider's cached prefix still holds. Each call is
 recorded as an observation the backend made itself — which tool, with which
 arguments, whether it erred, how long it took, the sha256 of what came back
 — and the Verifier shows them (``tools_used``); a tool the company does not
@@ -57,6 +58,7 @@ from services.contracts.tool_calls import (
 )
 from services.evidence.context_read import redact_secrets
 from services.tools import (
+    budget_end,
     mcp_client,
     mcp_config,
     mcp_instructions,
@@ -126,13 +128,15 @@ def loop_record(
     rounds: int,
     exhausted: bool,
     repeat_chain: dict[str, Any] | None = None,
+    calls_after_budget: list[str] | None = None,
 ) -> dict[str, Any]:
     """*result* with ``tool_loop``: the rounds the loop ran with tool calls,
     its limit and whether the limit was reached (the backend's own count),
     and ``not_a_deliverable`` when the final answer is only a tool call typed
     out as text (``tool_calls.written_as_text``), which the worker treats as
     an empty answer (``loop.answers.llm_failure``); ``repeat_chain`` when
-    the guard counted a repeated call (``repeat_guard.RepeatGuard.record``)."""
+    the guard counted a repeated call (``repeat_guard.RepeatGuard.record``);
+    ``calls_after_budget``: calls made despite ``tool_choice: "none"``, not run."""
     record: dict[str, Any] = {
         "rounds_used": used,
         "rounds_max": rounds,
@@ -148,6 +152,10 @@ def loop_record(
         record["not_a_deliverable"] = (
             f"{TOOL_CALL_AS_TEXT}; {BUDGET_SPENT}" if exhausted else TOOL_CALL_AS_TEXT
         )
+    if calls_after_budget:
+        record["calls_after_budget"] = calls_after_budget
+        if not (isinstance(content, str) and content.strip()):
+            record["not_a_deliverable"] = budget_end.CALL_AFTER_BUDGET
     if isinstance(result, dict):
         result["tool_loop"] = record
     return result
@@ -581,5 +589,11 @@ def _rounds(
             )
     tool_history.compress(history, results, rounds + 1, keep, budget, watermark)
     history.append({"role": "user", "content": exhausted_note})
-    final = client.chat(messages=history, model=model, role=role, **billing)
-    return loop_record(final, rounds, rounds, True, guard.record()), observations
+    final = client.chat(  # Same prefix, no calls (``budget_end``, issue #938).
+        messages=history, model=model, role=role, tools=schemas,
+        tool_choice=budget_end.TOOL_CHOICE_NONE, **billing,
+    )  # fmt: skip
+    ignored = budget_end.drop_calls(final)
+    return loop_record(
+        final, rounds, rounds, True, guard.record(), ignored
+    ), observations

@@ -184,7 +184,7 @@ def test_spent_rounds_ask_for_the_verdict_without_tools(
 
     assert _review(company_id=3, sprint_id=5, backlog_item_id=7).startswith("APPROVED:")
     last = client.sent[-1]
-    assert last["tools"] is None
+    assert last["tools"] == client.sent[0]["tools"]  # Kept, none callable (#938).
     assert last["messages"][-1]["content"] == qa_review_reads.EXHAUSTED_NOTE
 
 

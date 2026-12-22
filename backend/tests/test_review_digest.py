@@ -78,7 +78,7 @@ def test_the_developer_prompt_runs_from_stable_to_variable(monkeypatch):
         def __init__(self, base_url=None):
             pass
 
-        def chat(self, messages, model, role, bu_id=None, tools=None):
+        def chat(self, messages, model, role, bu_id=None, tools=None, tool_choice=None):
             seen["prompt"] = messages[-1]["content"]
             return {"choices": [{"message": {"content": "ok"}}]}
 

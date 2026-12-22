@@ -59,8 +59,8 @@ class _Model:
         self.answers = list(answers_)
         self.requests = []
 
-    def chat(self, messages, model, role, bu_id=None, tools=None):
-        self.requests.append({"tools": tools})
+    def chat(self, messages, model, role, bu_id=None, tools=None, tool_choice=None):
+        self.requests.append({"tools": tools, "tool_choice": tool_choice})
         return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
 
 
@@ -164,6 +164,26 @@ def test_a_loop_that_reaches_its_limit_records_it_exhausted():
     assert len(observations) == 2
     assert result["tool_loop"]["rounds_used"] == 2
     assert result["tool_loop"]["rounds_exhausted"] is True
+    # The last request keeps the tools, none callable (issue #938); a call
+    # made anyway is not run, and with no text it is no deliverable.
+    assert [r["tool_choice"] for r in model.requests] == [None, None, "none"]
+    assert result["tool_loop"]["calls_after_budget"] == ["research__fetch"]
+    assert "budget ran out" in answers.llm_failure(result, "m")
+
+
+def test_a_call_after_the_budget_is_dropped_and_the_text_delivered():
+    last = _with_calls(_call("research__fetch", url="https://x.invalid/"))
+    last["choices"][0]["message"]["content"] = "The deliverable."
+    model = _Model(
+        [_with_calls(_call("research__fetch", url="https://x.invalid/"))] + [last]
+    )
+    result, _obs = mcp_tools.chat_with_tools(
+        model, [], "m", "Architect", _research(), max_rounds=1
+    )
+    assert (
+        not mcp_tools.tool_calls_of(result) and answers.llm_failure(result, "m") is None
+    )
+    assert result["tool_loop"]["calls_after_budget"] == ["research__fetch"]
 
 
 def test_the_rounds_go_on_the_run_s_evidence():
@@ -199,7 +219,7 @@ def test_a_tool_call_written_as_text_after_the_limit_is_not_a_deliverable():
     result, _obs = mcp_tools.chat_with_tools(
         model, [], "m", "Developer", _research(), max_rounds=2
     )
-    assert model.requests[-1]["tools"] is None
+    assert model.requests[-1]["tools"] == model.requests[0]["tools"]
     reason = result["tool_loop"]["not_a_deliverable"]
     assert reason == (
         "the model's last answer was a tool call written as text; "
@@ -492,7 +512,7 @@ class _Recorder:
     def __init__(self, answers_):
         self.answers, self.requests = list(answers_), []
 
-    def chat(self, messages, model, role, bu_id=None, tools=None):
+    def chat(self, messages, model, role, bu_id=None, tools=None, tool_choice=None):
         self.requests.append({"messages": list(messages), "tools": tools})
         return self.answers.pop(0)
 

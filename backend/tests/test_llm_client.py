@@ -167,3 +167,18 @@ def test_no_status_is_retried(monkeypatch, status):
     calls = _posting(monkeypatch, [_Response(status, {"error": "x"})])
     LLMProxyClient("http://p").chat([{"role": "user", "content": "q"}], model="m")
     assert len(calls) == 1
+
+
+def test_tool_choice_travels_with_the_tools_only(monkeypatch):
+    """The tool loop's last request keeps its tools with ``tool_choice: none``
+    (issue #938); without tools there is no choice to send."""
+    ok = {"choices": [{"message": {"content": "hi"}}]}
+    calls = _posting(monkeypatch, [_Response(200, ok), _Response(200, ok)])
+    client = LLMProxyClient("http://p")
+    tools = [{"type": "function", "function": {"name": "t", "parameters": {}}}]
+    asked = [{"role": "user", "content": "q"}]
+    client.chat(asked, model="m", role="QA", tools=tools, tool_choice="none")
+    assert calls[0]["json"]["tools"] == tools
+    assert calls[0]["json"]["tool_choice"] == "none"
+    client.chat(asked, model="m", role="QA", tool_choice="none")
+    assert "tool_choice" not in calls[1]["json"] and "tools" not in calls[1]["json"]
