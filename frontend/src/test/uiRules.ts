@@ -1,7 +1,8 @@
 /**
  * The checks behind `src/uiRules.test.ts`: user-facing text and accessibility
  * rules the i18next lint rule (`eslint.config.mjs`) cannot see, read from the
- * TypeScript syntax tree of every view in `pages/` and `components/`.
+ * TypeScript syntax tree of every view in `pages/` and `components/`, and the
+ * sentences in the `.ts` modules that make a page's messages.
  *
  * - `text/template`: a template literal shown as JSX text, or given to an
  *   attribute a person reads or hears, with words outside its `${…}`.
@@ -16,6 +17,9 @@
  * - `a11y/click-keyboard`: a `div`, `span`, `li`, … with `onClick` that a
  *   keyboard cannot reach or use (no key handler, or neither `role` nor
  *   `tabIndex`).
+ * - `text/source`: a sentence written in a `.ts` module of `services/`,
+ *   `store/`, `hooks/` or `lib/`, where the lint rule sees no JSX:
+ *   `new Error('Could not …')`, a status text.
  * - `text/lint-disabled`: an `eslint-disable` comment that turns the
  *   i18next rule off (by name, or every rule at once).
  *
@@ -275,6 +279,48 @@ export function checkSource(file: string, source: string): Violation[] {
 export function checkViews(src: string): Violation[] {
   return ['pages', 'components'].flatMap(folder => sourceFiles(join(src, folder)))
     .flatMap(path => checkSource(relative(src, path).split('\\').join('/'), readFileSync(path, 'utf8')))
+}
+
+// A sentence: a capital, then at least two more words, the first of them in
+// lower case. Class lists, keys, units and enum labels are not sentences.
+const SENTENCE = /^[A-Z][a-z]+[,']?\s+[a-z]+[\s\S]*?[\s.,:;]+\S/
+
+/** The sentences a `.ts` module holds: a person would read them in English whatever the language. */
+export function checkText(file: string, source: string): Violation[] {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const out: Violation[] = []
+  const visit = (node: ts.Node) => {
+    if (isTranslateCall(node) || ts.isTypeNode(node)) return
+    // The console is for developers.
+    if (ts.isCallExpression(node) && node.expression.getText(tree).startsWith('console.')) return
+    if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
+      const text = ts.isTemplateExpression(node) ? templateText(node).join('0') : node.text
+      if (SENTENCE.test(text.trim())) {
+        const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1
+        out.push({ file, rule: 'text/source', line, text: node.getText(tree).replace(/\s+/g, ' ').slice(0, 100) })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(tree)
+  return out
+}
+
+const TEXT_FOLDERS = ['services', 'store', 'hooks', 'lib']
+/** Text the backend reads back word for word (`services/tasks/board.py`), so never translated. */
+const WIRE_TEXT = new Set(['lib/sendBack.ts'])
+
+/** `text/source` in the `.ts` modules of `TEXT_FOLDERS`. */
+export function checkModules(src: string): Violation[] {
+  const modules = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return modules(path)
+    return /\.ts$/.test(entry.name) && !/\.(test|d)\.ts$/.test(entry.name) ? [path] : []
+  })
+  return TEXT_FOLDERS.flatMap(folder => modules(join(src, folder)))
+    .map(path => ({ path, file: relative(src, path).split('\\').join('/') }))
+    .filter(({ file }) => !WIRE_TEXT.has(file))
+    .flatMap(({ path, file }) => checkText(file, readFileSync(path, 'utf8')))
 }
 
 /** The violations counted by `file: rule`, the allowlist's shape. */

@@ -255,7 +255,7 @@ export function normalizeSSEEvent(raw: Record<string, unknown>): AgentEvent | nu
       return {
         ...base,
         kind: 'system',
-        content: message || 'Memory retrieved from past sprints.',
+        content: message || i18n.t('glassroom.events.memory_retrieved_fallback'),
       }
     }
 
@@ -265,13 +265,13 @@ export function normalizeSSEEvent(raw: Record<string, unknown>): AgentEvent | nu
         kind: 'nodeStart',
         agentRole: role,
         nodeName: task || 'status',
-        status: message || task || `${role} updated status`,
+        status: message || task || i18n.t('glassroom.events.status_fallback', { agent: role }),
       }
     }
     return {
       ...base,
       kind: 'system',
-      content: message || task || 'System status update',
+      content: message || task || i18n.t('glassroom.events.system_status_fallback'),
     }
   }
 

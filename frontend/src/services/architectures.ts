@@ -13,7 +13,8 @@
  * reads the current version and the history.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, api, fetchApi, fetchText } from './api'
+import { ApiError, api, errorDetail, fetchApi, fetchText } from './api'
+import { timeLimitMs } from './api/timeLimits'
 import type { Check, Finding, Question, Source } from './specifications'
 
 export type ArchitectureStatus = 'draft' | 'approved' | 'superseded'
@@ -162,7 +163,7 @@ async function postDecision<T>(endpoint: string): Promise<T> {
       const structured = error.data as { message?: string; findings?: Finding[]; architecture_id?: number }
       throw new ArchitectureConflict(
         error.status,
-        structured.message ?? error.message,
+        structured.message ?? errorDetail(error),
         Array.isArray(structured.findings) ? structured.findings : [],
         typeof structured.architecture_id === 'number' ? structured.architecture_id : null,
       )
@@ -184,9 +185,9 @@ export const architecturesApi = {
   create: (specificationId: number, body: ArchitectureBody) =>
     api.post<Architecture>('/v1/architectures', { specification_id: specificationId, ...body }),
   update: (id: number, body: ArchitectureBody) => api.put<Architecture>(`/v1/architectures/${id}`, body),
-  /** The Architect drafts or revises: an LLM call, sent once and waited on. */
+  /** The Architect drafts or revises: an LLM call, sent once and waited on past the server's own limit. */
   draft: (request: ArchitectureDraftRequest) =>
-    fetchApi<Architecture>('/v1/architectures/draft', { method: 'POST', body: JSON.stringify(request), once: true, timeoutMs: 240_000 }),
+    fetchApi<Architecture>('/v1/architectures/draft', { method: 'POST', body: JSON.stringify(request), timeoutMs: timeLimitMs('draft_architecture') }),
   answer: (id: number, index: number, answer: string) =>
     api.post<Architecture>(`/v1/architectures/${id}/questions/${index}`, { answer }),
   approve: (id: number) => postDecision<Architecture>(`/v1/architectures/${id}/approve`),

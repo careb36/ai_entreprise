@@ -7,7 +7,7 @@
  */
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api } from './api'
-import { ApiError, fetchWithHeaders } from './api/client'
+import { ApiError, errorDetail, fetchWithHeaders } from './api/client'
 
 /** `unverified`: a piece of the log, which cannot be checked against the whole log's sha256. */
 export type LogIntegrity = 'matched' | 'mismatched' | 'missing' | 'unavailable' | 'unverified'
@@ -75,7 +75,7 @@ export function refusalOf(error: unknown): RefusedLog {
   const integrity = (detail as { integrity?: { status?: unknown; reason?: unknown; recorded_sha256?: unknown } } | undefined)?.integrity
   return {
     integrity: integrity ? asIntegrity(integrity.status) : 'unavailable',
-    reason: typeof integrity?.reason === 'string' ? integrity.reason : error instanceof Error ? error.message : String(error),
+    reason: typeof integrity?.reason === 'string' ? integrity.reason : errorDetail(error),
     recordedSha256: typeof integrity?.recorded_sha256 === 'string' ? integrity.recorded_sha256 : null,
   }
 }

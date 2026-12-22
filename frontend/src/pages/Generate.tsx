@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../store/useAppStore'
 import { copyText } from '../lib/copyText'
+import { errorDetail } from '../services/api'
 import { useGenerate } from '../hooks/useQueries'
 import { Building2, Code2, Loader2, ArrowRight, CheckCircle2, Copy, Check } from 'lucide-react'
 import { PageHeader, Panel } from '../components/ui'
@@ -27,7 +28,7 @@ export default function Generate() {
   const generateMutation = useGenerate()
 
   const loading = generateMutation.isPending
-  const error = (generateMutation.error as any)?.message || null
+  const error = generateMutation.error ? errorDetail(generateMutation.error) : null
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
