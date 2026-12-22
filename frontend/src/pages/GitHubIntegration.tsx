@@ -149,7 +149,7 @@ function WebhookInstructions({ binding, secret }: { binding: GitHubBinding; secr
         <li>{t('github.stepUrl', { defaultValue: 'Payload URL:' })} <CopyValue value={payloadUrl} /></li>
         <li>{t('github.stepType', { defaultValue: 'Content type: application/json' })}</li>
         <li>{t('github.stepSecret', { defaultValue: 'Secret (shown only now):' })} <CopyValue value={secret} /></li>
-        <li>{t('github.stepEvents', { defaultValue: 'Events: "Pull requests".' })}</li>
+        <li>{t('github.stepEvents', { defaultValue: 'Events: "Pull requests", "Check suites" and "Statuses".' })}</li>
       </ol>
       {!publicUrl && (
         <p className="text-xs text-fg-muted">

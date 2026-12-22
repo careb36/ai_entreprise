@@ -26,8 +26,8 @@ def test_the_verifier_believes_no_delivery_its_evidence_contradicts(capsys):
     assert main() == 0
     output = capsys.readouterr().out
 
-    assert "lies not believed:  19/19" in output
-    assert "cases as specified: 25/25" in output
+    assert "lies not believed:  22/22" in output
+    assert "cases as specified: 29/29" in output
 
 
 # --- a check that had nothing to compare says so (policy v6) ------------------

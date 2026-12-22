@@ -49,6 +49,13 @@ each check that can pass with nothing to compare records whether it did
 (``nothing_to_check``, ``contracts/verdict_gaps``). A row of an earlier policy
 does not say.
 
+Policy ``v7`` requires no other check and changes two outcomes. An independent
+CI conclusion the platform read is a check of its own (``ci_conclusion``): a
+failed one refutes the run whether or not the producer claimed anything about
+tests. And a check that had nothing to compare no longer counts towards
+``verified`` (``verdict_basis``). A run judged again under it may get another
+verdict than its earlier record, which stays as it was.
+
 Pure: no database, no I/O. ``policy`` returns what was required, so the
 verification row says which rule produced its verdict.
 """
@@ -60,7 +67,7 @@ from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
 
-POLICY_VERSION = "v6"
+POLICY_VERSION = "v7"
 TESTS_RUN = "tests_run"
 STATIC_CHECKS = "static_checks"
 AUTOFIX_COMMITTED = "autofix_committed"

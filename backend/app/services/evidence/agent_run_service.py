@@ -1,5 +1,6 @@
 import hashlib
 import json
+from typing import Any
 from uuid import UUID
 
 from models.agent_run import AgentRun, Verification
@@ -31,6 +32,22 @@ def _correlation_id(payload: AgentRunCreate) -> UUID | None:
         return None
 
 
+def _head_commit(subject: Any) -> Any:
+    return subject.get("head_sha") if isinstance(subject, dict) else None
+
+
+def _sent_again(run: AgentRun, payload: AgentRunCreate, artifact_digest: str) -> bool:
+    """Whether *payload* is *run* once more: the same artifact and claims, on
+    the same commit when they name one (a rebase may keep both, and what CI
+    said of one commit is not said of another)."""
+    return (
+        run.artifact_digest == artifact_digest
+        and json.dumps(run.claims, sort_keys=True)
+        == json.dumps(payload.claims, sort_keys=True)
+        and _head_commit(run.subject) == _head_commit(payload.subject)
+    )
+
+
 def ingest_agent_run(
     session: Session, payload: AgentRunCreate
 ) -> tuple[AgentRun, bool]:
@@ -39,24 +56,20 @@ def ingest_agent_run(
         raise ArtifactTooLargeError("artifact exceeds the 2 MiB limit")
 
     artifact_digest = hashlib.sha256(payload.artifact.encode("utf-8")).hexdigest()
-    latest = session.exec(
-        select(AgentRun)
-        .where(
-            AgentRun.company_id == payload.company_id,
-            AgentRun.external_ref == payload.external_ref,
-        )
-        .order_by(AgentRun.version.desc())
-    ).first()
-
-    if latest is not None:
-        claims_match = json.dumps(latest.claims, sort_keys=True) == json.dumps(
-            payload.claims, sort_keys=True
-        )
-        if latest.artifact_digest == artifact_digest and claims_match:
-            return latest, False
-        version = latest.version + 1
-    else:
-        version = 1
+    recorded = select(AgentRun).where(
+        AgentRun.company_id == payload.company_id,
+        AgentRun.external_ref == payload.external_ref,
+    )
+    newest_first = AgentRun.version.desc()  # type: ignore[attr-defined]
+    latest = session.exec(recorded.order_by(newest_first)).first()
+    # The versions of a reference are numbered together, but what was sent
+    # again is looked for among the same producer's: another producer's work
+    # is another run, whatever it holds.
+    same_producer = recorded.where(AgentRun.producer == payload.producer)
+    previous = session.exec(same_producer.order_by(newest_first)).first()
+    if previous is not None and _sent_again(previous, payload, artifact_digest):
+        return previous, False
+    version = latest.version + 1 if latest is not None else 1
 
     run = AgentRun(
         company_id=payload.company_id,
