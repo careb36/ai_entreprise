@@ -6618,5 +6618,208 @@
     "hide": "Hide",
     "loading": "Loading the cost…",
     "loadError": "Could not load the cost: {{message}}"
-  }
+  },
+  "serverText": {
+    "gate": {
+      "text_rework": "Sent back for another attempt: {{reason}}. {{instruction}}",
+      "text_blocked_one": "Blocked for a person after {{count}} rework: {{reason}}.",
+      "text_blocked_other": "Blocked for a person after {{count}} reworks: {{reason}}.",
+      "delivery_rework": "Sent back for another attempt: {{problem}}. {{instruction}}",
+      "delivery_blocked_one": "Blocked for a person after {{count}} rework: {{problem}}.",
+      "delivery_blocked_other": "Blocked for a person after {{count}} reworks: {{problem}}.",
+      "repeat_blocked_one": "Blocked for a person: {{problem}}, and run #{{run}} sent the same {{count}} file, byte for byte, as run #{{same_as}}, which was refuted.",
+      "repeat_blocked_other": "Blocked for a person: {{problem}}, and run #{{run}} sent the same {{count}} files, byte for byte, as run #{{same_as}}, which was refuted.",
+      "platform_blocked": "Blocked for a person, with no rework spent: {{problem}}."
+    },
+    "instruction": {
+      "edit": "The agent is asked to change only what the problem needs and to deliver only the files it changes.",
+      "fix_code": "The agent is asked to fix the code so the project's checks pass.",
+      "tests_first": "The agent is asked to fix the tests that fail for any reason other than the code not being written yet, to name each test after its criterion and not to write the implementation.",
+      "undone": "The refuted attempt was undone and the files are as they were before it: the agent is asked to deliver every change again."
+    },
+    "reason": {
+      "empty_output": "the agent delivered nothing",
+      "too_short_one": "the deliverable is too short ({{count}} word, minimum {{minimum}})",
+      "too_short_other": "the deliverable is too short ({{count}} words, minimum {{minimum}})",
+      "no_sections": "a document was asked for and the deliverable has no sections",
+      "unbalanced_fences": "a code block is left open, so the output was probably cut",
+      "abrupt_end": "the output seems to end halfway",
+      "high_tier": "high risk",
+      "human_led": "at autonomy level 1 a person accepts every approved task",
+      "no_files": "the delivery wrote no file, so nothing was verified",
+      "browser_unobserved": "its browser checks could not run, so no browser observed it",
+      "scope_open": "the task branch has changes the task does not ask for, and no reviewer decides them",
+      "approve_always": "the approve step of workflow {{name}} v{{version}} asks a person to accept every delivery",
+      "guard_unrecorded": "workflow {{name}} v{{version}} does not close a delivery with no recorded verification",
+      "guard_verdict": "workflow {{name}} v{{version}} does not close it: its latest verification is {{verdict}}",
+      "daemon_absent": "the workspace daemon does not answer, so no agent can read or change the project. Start it on the computer that holds the projects (./scripts/start-daemon.sh, or .\\scripts\\start-daemon.ps1 on Windows), then resume the sprint",
+      "no_folder": "the company has no project folder. A Manager sets it in Settings > Project folder",
+      "missing_acknowledgement": "an Owner's acknowledgement is missing ({{kinds}})",
+      "no_credit": "{{provider}} refused the call for lack of credit or quota. Top up the account, then resume the sprint",
+      "budget_reached": "it spent {{spent}} of its {{budget}} budget. An Owner can raise the sprint budget, then resume the sprint",
+      "budget_unpriced": "it has a {{budget}} budget and its cost cannot be priced ({{why}}). Add the model's price or remove the budget, then resume the sprint",
+      "none_recorded": "no reason was recorded"
+    },
+    "problem": {
+      "delivery_refuted": "the delivery was refuted",
+      "delivery_unconfirmed": "the delivery was not confirmed",
+      "tests_failed": "the tests failed",
+      "acceptance_tests_failed": "the acceptance tests failed",
+      "acceptance_test_edited": "an acceptance test was edited",
+      "standards_violated": "a quality standard is not met",
+      "company_standard_violated": "a company standard is not met",
+      "security_scan_failed": "the security scan failed",
+      "invented_dependency_or_import": "a dependency or an import does not exist",
+      "dependency_install_failed": "the dependencies could not be installed",
+      "application_failed_to_start": "the application did not start",
+      "end_to_end_tests_failed": "the end-to-end tests failed",
+      "security_probe_refuted": "a security test found a problem",
+      "required_command_failed": "a required command failed",
+      "broken_documentation_links": "the documentation has broken links",
+      "documentation_cites_missing_paths": "the documentation names paths that do not exist",
+      "documentation_build_failed": "the documentation could not be built",
+      "changelog_claims_what_the_diff_does_not_show": "the changelog claims what the diff does not show",
+      "claimed_metric_refuted_by_the_observed_one": "the claimed metric does not match the observed one",
+      "metric_outside_its_declared_threshold": "a metric is outside its threshold",
+      "tests_lost_in_a_whole_file_rewrite": "tests were lost when a whole file was rewritten",
+      "test_command_found_no_tests": "the test command found no tests",
+      "the_verifier_failed": "the Verifier stopped with an error"
+    },
+    "hold": {
+      "high_risk": "Approved by QA, waiting for a person to accept it: {{reasons}}. Mark it done to accept it, or send it back to work.",
+      "no_reviewer": "Verified, but its workflow has no reviewer; waiting for a person to accept it: {{reasons}}. Mark it done to accept it, or send it back to work."
+    },
+    "verdict": {
+      "verified": "verified",
+      "refuted": "refuted",
+      "unverifiable": "unverifiable"
+    },
+    "risk": {
+      "grader": "touches a protected path",
+      "scope": "changes the task does not ask for",
+      "files": "file content was lost",
+      "tests": "tests were removed or skipped",
+      "acceptance_tests": "the acceptance tests need a person's look",
+      "test_harness": "changes how its own tests run",
+      "changelog": "the changelog could not be checked",
+      "company_standard": "a company standard needs a person's look",
+      "authentication": "touches authentication",
+      "secrets": "touches secrets",
+      "payments": "touches payments",
+      "ci_pipeline": "touches the CI pipeline",
+      "shell_script": "touches a shell script",
+      "database_migration": "touches a database migration",
+      "dependencies": "touches the dependencies",
+      "containers_and_infrastructure": "touches containers or infrastructure",
+      "raised_by_the_producer": "the producer raised the risk",
+      "modified_without_reading_first": "changed files it had not read",
+      "mcp_tools_not_listed_as_read_only_ran": "ran tools not listed as read-only"
+    },
+    "review": {
+      "rework_scheduled": "Goes back to work after QA's feedback: attempt {{attempt}} of {{limit}}.",
+      "blocked": "QA did not accept it and no attempts are left: blocked until a person acts.",
+      "failed": "QA's review failed; it is retried on its own.",
+      "no_deliverable": "QA could not review it: the task has no deliverable.",
+      "recovered": "It was blocked with a deliverable and no recorded reason: back to QA's review.",
+      "retried": "Retried on its own: back in the queue."
+    },
+    "worker": {
+      "recovered": "Back to To do to run again: it was in progress and no live worker held it (a backend restarted or stopped).",
+      "crash_loop_one": "Blocked for a person: it went back to To do {{count}} time with no progress, because no live worker held it. It may be stopping the backend that runs it.",
+      "crash_loop_other": "Blocked for a person: it went back to To do {{count}} times with no progress between them, because no live worker held it. It may be stopping the backend that runs it.",
+      "platform_failed_one": "Blocked for a person: the platform failed {{count}} time on this task (step: {{step}}). The backend's log has the details.",
+      "platform_failed_other": "Blocked for a person: the platform failed {{count}} times in a row on this task (step: {{step}}). The backend's log has the details.",
+      "model_retry": "The model did not answer; back in the queue (retry {{attempt}} of {{limit}}).",
+      "tool_text_retry": "The final answer was a tool call written as text; back in the queue (retry {{attempt}} of {{limit}}).",
+      "model_failed": "The model call failed.",
+      "agent_error": "The agent's run stopped with an error."
+    },
+    "delivery": {
+      "delivered": "Delivered to {{root}}. {{notes}}",
+      "refuted": "The delivery was refuted. {{notes}}",
+      "queued": "The delivery waits for the workspace daemon. {{notes}}",
+      "unconfirmed": "The delivery was not confirmed. {{notes}}",
+      "from_queue": "From the delivery queue: {{delivery}}",
+      "run": "Evidence run #{{run}}: {{verdict}}.",
+      "undone": "The refuted delivery was undone and the folder is as it was before (files put back: {{restored}}; removed: {{removed}}; already as before: {{unchanged}}).",
+      "kept": "The refuted delivery stays in the folder: it could not be undone.",
+      "without_git_undo": "Delivered with no task branch: the files are in the folder, with a snapshot to undo them.",
+      "without_git_no_undo": "Delivered with no task branch: the files are in the folder and this delivery cannot be undone.",
+      "autofixed": "The platform's autofix changed some files.",
+      "not_fixed": "The platform's autofix could not be committed."
+    },
+    "sprint": {
+      "paused": "The sprint paused before this task ran: {{reason}}.",
+      "stopped": "A Manager stopped the sprint: nothing more runs on this task.",
+      "budget_warning": "The sprint spent {{spent}}, {{percent}}% or more of its {{budget}} budget.",
+      "task_moved": "A person moved this task to another sprint: the new task carries the work and this one stays here."
+    },
+    "window": {
+      "waiting": "Waits for the run window until {{time}} on {{date}} ({{zone}}).",
+      "opened": "The run window opened at {{time}} ({{zone}}): the task can start.",
+      "urgent": "A Manager marked the sprint urgent: the task does not wait for the run window.",
+      "removed": "The company's run window was turned off or changed: the task can start."
+    },
+    "dependency": {
+      "waiting_one": "Waits until this task is done: {{tasks}}.",
+      "waiting_other": "Waits until these {{count}} tasks are done: {{tasks}}.",
+      "blocked_one": "Blocked: it waits for a task that waits for a person: {{tasks}}.",
+      "blocked_other": "Blocked: it waits for {{count}} tasks that wait for a person: {{tasks}}.",
+      "done_one": "Released: the task it waited for is done.",
+      "done_other": "Released: the {{count}} tasks it waited for are done.",
+      "back_in_work_one": "Released: the task it waited for is back in work. It starts when this is done: {{tasks}}.",
+      "back_in_work_other": "Released: the {{count}} tasks it waited for are back in work. It starts when these are done: {{tasks}}."
+    },
+    "team": {
+      "outside": "Blocked for a person: {{role}} is not on this sprint's team ({{team}}). Assign the task to a role on the team and send it back to work."
+    },
+    "carry": {
+      "from": "Another attempt at task {{task}} of “{{sprint}}”, which was blocked: {{reason}}",
+      "to": "{{by}} carried it into sprint {{sprint_id}} (“{{sprint}}”) as task {{task}}.",
+      "duplicate": "Not queued: it looks like task {{task}} (“{{title}}”, title similarity {{score}}). Confirm that it is a duplicate to keep it closed, or reject that and move this task to To do."
+    },
+    "integration": {
+      "merged": "Integration #{{id}} of sprint {{sprint}}: merged into {{branch}} (merge commit {{commit}}).",
+      "already_merged": "Integration #{{id}} of sprint {{sprint}}: nothing to do, its branch was already in {{branch}}.",
+      "conflict": "Integration #{{id}} of sprint {{sprint}}: a conflict stopped the merge of its branch into {{branch}}.",
+      "missing": "Integration #{{id}} of sprint {{sprint}}: its branch {{task_branch}} was not found.",
+      "refused": "Integration #{{id}} of sprint {{sprint}}: its branch {{task_branch}} was refused.",
+      "skipped": "Integration #{{id}} of sprint {{sprint}}: skipped, because it builds on a branch that stopped at a conflict ({{after}})."
+    },
+    "overlap": {
+      "own_delivery": "After this task's delivery, merging its branch with task {{other}}'s ({{branch}}) would conflict. Nothing was merged: the later of the two should build on the other's change.",
+      "other_delivery": "After task {{other}}'s delivery, merging this task's branch with its branch ({{branch}}) would conflict. Nothing was merged: the later of the two should build on the other's change.",
+      "merged": "Before this attempt, {{branch}} (at {{source}}) was merged into this task's branch as {{commit}}: the two overlapped, and this task builds on that change.",
+      "merged_by_rule": "Before this attempt, {{branch}} (at {{source}}) was merged into this task's branch as {{commit}}, its conflict resolved by rule ({{by}}). This task builds on that change.",
+      "merged_by_role": "Before this attempt, {{branch}} (at {{source}}) was merged into this task's branch as {{commit}}, its conflict resolved by {{by}} and verified by the daemon. This task builds on that change.",
+      "conflict": "Merging {{branch}} (at {{source}}) into this task's branch before this attempt conflicted. Nothing was written: the sprint's integration will meet the conflict.",
+      "unresolved": "Merging {{branch}} (at {{source}}) into this task's branch before this attempt conflicted, and DevOps did not resolve it ({{status}}). Nothing was written: the sprint's integration will meet the conflict."
+    },
+    "person": {
+      "edited": "A person edited the task ({{fields}}).",
+      "sent_back": "Sent back to work by a person.",
+      "accepted": "A person accepted the high-risk delivery.",
+      "took_back_acceptance": "{{by}} took back the Manager agent's acceptance (decision #{{decision}}): the delivery waits for a person again.",
+      "took_back_send_back": "{{by}} took back the Manager agent's send-back (decision #{{decision}}): the task waits for a person again.",
+      "took_back_mark": "{{by}} took back the carry-over mark (decision #{{decision}}): the task waits for a person."
+    },
+    "field": {
+      "title": "title",
+      "description": "description"
+    },
+    "workflow": {
+      "cannot_run": "Blocked for a person: its workflow cannot run ({{name}}).",
+      "no_console": "Blocked for a person: its workflow ({{name}}) asks for a console agent and none could run. Move it back to To do once one can.",
+      "closed_on_evidence": "Closed on evidence: workflow {{name}} v{{version}} has no review, and verification {{verification}} is verified."
+    },
+    "manager": {
+      "accepted": "Accepted by the Manager agent under the company's policy (rule {{rule}}, decision #{{decision}}).",
+      "sent_back": "Sent back to work by the Manager agent under the company's policy (rule {{rule}}, decision #{{decision}}).",
+      "marked": "The Manager agent marked it for the next sprint under the company's policy (rule {{rule}}, decision #{{decision}})."
+    },
+    "intake": {
+      "created": "Created from request #{{request}} ({{source}}), accepted by {{by}}."
+    }
+  },
+  "serverQuote": "As recorded:"
 }

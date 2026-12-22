@@ -26,6 +26,7 @@ from uuid import uuid4
 from models import AgentMessage, BacklogItem, OutboxEvent, Sprint
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.learning import scrum_master
 from services.planning import sprint_team
 from services.tasks import dependencies, relations, task_events, task_projection
@@ -207,10 +208,17 @@ def carry_over(
             clone,
             "carried_over",
             task_events.SYSTEM,
-            text=(
+            text=text_codes.say(
+                "carry.from",
                 f'{CARRIED_FROM_PREFIX} task {item.id} ("{sprint.sprint_name}"), '
                 f"which was blocked: {reason or 'no reason recorded'}"
-                + (f"\n{scrum_master.BRIEF_PREFIX}{brief}" if brief else "")
+                + (f"\n{scrum_master.BRIEF_PREFIX}{brief}" if brief else ""),
+                quote=brief,
+                task=item.id,
+                sprint=sprint.sprint_name,
+                reason=text_codes.again(record.comments, record.block_reason())
+                if reason
+                else text_codes.say("reason.none_recorded", "no reason recorded"),
             ),
             payload={"direction": "from", "task": item.id, "by": by},
             created_at=now.isoformat(),
@@ -227,7 +235,14 @@ def carry_over(
             item,
             "carried_over",
             task_events.SYSTEM,
-            text=f'{CARRIED_TO_PREFIX} {new_sprint.id} ("{new_sprint.sprint_name}") as task {clone.id} by {by}.',
+            text=text_codes.say(
+                "carry.to",
+                f'{CARRIED_TO_PREFIX} {new_sprint.id} ("{new_sprint.sprint_name}") as task {clone.id} by {by}.',
+                sprint_id=new_sprint.id,
+                sprint=new_sprint.sprint_name,
+                task=clone.id,
+                by=by,
+            ),
             payload={"direction": "to", "task": clone.id, "sprint": new_sprint.id},
             created_at=now.isoformat(),
         )
@@ -310,11 +325,15 @@ def _hold_as_duplicate(
         "blocked",
         task_events.SYSTEM,
         status="blocked",
-        text=(
+        text=text_codes.say(
+            "carry.duplicate",
             f'{DUPLICATE_HOLD_PREFIX} task {other.id} ("{other.title}", title '
             f"similarity {score:.2f}): not queued, so the work is done once. "
             "Confirm the duplicate relation to keep it closed, or reject it and "
-            "move this task to To do."
+            "move this task to To do.",
+            task=other.id,
+            title=other.title,
+            score=f"{score:.2f}",
         ),
         created_at=now.isoformat(),
     )

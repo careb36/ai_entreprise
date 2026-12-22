@@ -9,14 +9,46 @@ Messages are what roles said to each other (claims). What happened to a task
 is in the board and its AgentRun evidence.
 """
 
+from typing import Any
+
 from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
 from models import AgentMessage, BacklogItem, User
 from models.agent_message import MESSAGE_KINDS
+from services.contracts import text_codes
+from services.tasks import board
 from sqlmodel import Session, select
 
 router = APIRouter(prefix="/v1", tags=["Agents"])
+# The gates sign their messages with their own name; every other is a role.
+_PLATFORM_ROLES = (board.QUALITY_GATE_AUTHOR, board.DELIVERY_GATE_AUTHOR)
+
+
+def _gate_threads(session: Session, messages: list[AgentMessage]) -> dict[int, Any]:
+    """The board comments of the tasks a gate wrote a message on, each read
+    once; nothing is read when no gate did."""
+    tasks = {
+        m.backlog_item_id
+        for m in messages
+        if m.from_role in _PLATFORM_ROLES and m.backlog_item_id is not None
+    }
+    if not tasks:
+        return {}
+    rows = session.exec(
+        select(BacklogItem.id, BacklogItem.comments).where(
+            BacklogItem.id.in_(tasks)  # type: ignore[union-attr]
+        )
+    ).all()
+    return {task: board.comment_list(comments) for task, comments in rows}
+
+
+def _code_of(message: AgentMessage, threads: dict[int, Any]) -> dict[str, Any]:
+    if message.from_role not in _PLATFORM_ROLES:
+        return {}
+    return text_codes.fields_in(
+        threads.get(message.backlog_item_id or 0, []), message.body
+    )
 
 
 @router.get("/messages")
@@ -52,6 +84,7 @@ async def list_messages(
             limit
         )
     ).all()
+    threads = _gate_threads(session, [message for message, _ in rows])
     return {
         "messages": [
             {
@@ -64,6 +97,9 @@ async def list_messages(
                 "to_role": message.to_role,
                 "kind": message.kind,
                 "body": message.body,
+                # The code of a text the platform wrote on the task's board too
+                # (``text_codes``); a role's own words have none.
+                **_code_of(message, threads),
                 "created_at": message.created_at.isoformat()
                 if message.created_at
                 else None,

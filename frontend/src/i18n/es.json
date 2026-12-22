@@ -6618,5 +6618,208 @@
     "hide": "Ocultar",
     "loading": "Cargando el costo…",
     "loadError": "No se pudo cargar el costo: {{message}}"
-  }
+  },
+  "serverText": {
+    "gate": {
+      "text_rework": "Devuelta para otro intento: {{reason}}. {{instruction}}",
+      "text_blocked_one": "Bloqueada hasta que actúe una persona, después de {{count}} retrabajo: {{reason}}.",
+      "text_blocked_other": "Bloqueada hasta que actúe una persona, después de {{count}} retrabajos: {{reason}}.",
+      "delivery_rework": "Devuelta para otro intento: {{problem}}. {{instruction}}",
+      "delivery_blocked_one": "Bloqueada hasta que actúe una persona, después de {{count}} retrabajo: {{problem}}.",
+      "delivery_blocked_other": "Bloqueada hasta que actúe una persona, después de {{count}} retrabajos: {{problem}}.",
+      "repeat_blocked_one": "Bloqueada hasta que actúe una persona: {{problem}}, y la ejecución #{{run}} envió el mismo archivo ({{count}}), byte por byte, que la ejecución #{{same_as}}, que fue refutada.",
+      "repeat_blocked_other": "Bloqueada hasta que actúe una persona: {{problem}}, y la ejecución #{{run}} envió los mismos {{count}} archivos, byte por byte, que la ejecución #{{same_as}}, que fue refutada.",
+      "platform_blocked": "Bloqueada hasta que actúe una persona, sin gastar retrabajos: {{problem}}."
+    },
+    "instruction": {
+      "edit": "Se pide al agente que cambie solo lo que el problema necesita y que entregue solo los archivos que cambia.",
+      "fix_code": "Se pide al agente que corrija el código para que pasen los chequeos del proyecto.",
+      "tests_first": "Se pide al agente que corrija las pruebas que fallan por algo distinto de que el código todavía no esté escrito, que nombre cada prueba según su criterio y que no escriba la implementación.",
+      "undone": "El intento refutado se deshizo y los archivos están como antes: se pide al agente que entregue de nuevo todos los cambios."
+    },
+    "reason": {
+      "empty_output": "el agente no entregó nada",
+      "too_short_one": "el entregable es demasiado corto ({{count}} palabra, mínimo {{minimum}})",
+      "too_short_other": "el entregable es demasiado corto ({{count}} palabras, mínimo {{minimum}})",
+      "no_sections": "se pidió un documento y el entregable no tiene secciones",
+      "unbalanced_fences": "quedó un bloque de código sin cerrar, así que es probable que la salida se haya cortado",
+      "abrupt_end": "la salida parece terminar a la mitad",
+      "high_tier": "riesgo alto",
+      "human_led": "en el nivel de autonomía 1 una persona acepta cada tarea aprobada",
+      "no_files": "la entrega no escribió ningún archivo, así que no se verificó nada",
+      "browser_unobserved": "sus chequeos en el navegador no se pudieron ejecutar, así que ningún navegador la observó",
+      "scope_open": "la rama de la tarea tiene cambios que la tarea no pide, y nadie que revise los decide",
+      "approve_always": "el paso de aprobación del flujo {{name}} v{{version}} pide que una persona acepte cada entrega",
+      "guard_unrecorded": "el flujo {{name}} v{{version}} no cierra una entrega sin verificación registrada",
+      "guard_verdict": "el flujo {{name}} v{{version}} no la cierra: su última verificación es {{verdict}}",
+      "daemon_absent": "el daemon del workspace no responde, así que ningún agente puede leer ni cambiar el proyecto. Inícialo en la computadora que tiene los proyectos (./scripts/start-daemon.sh, o .\\scripts\\start-daemon.ps1 en Windows) y reanuda el sprint",
+      "no_folder": "la empresa no tiene carpeta de proyecto. Un Manager la indica en Configuración > Carpeta del proyecto",
+      "missing_acknowledgement": "falta la confirmación de un Owner ({{kinds}})",
+      "no_credit": "{{provider}} rechazó la llamada por falta de crédito o de cuota. Recarga la cuenta y reanuda el sprint",
+      "budget_reached": "gastó {{spent}} de su presupuesto de {{budget}}. Un Owner puede subir el presupuesto y reanudar el sprint",
+      "budget_unpriced": "tiene un presupuesto de {{budget}} y no se puede calcular su costo ({{why}}). Agrega el precio del modelo o quita el presupuesto y reanuda el sprint",
+      "none_recorded": "no se registró un motivo"
+    },
+    "problem": {
+      "delivery_refuted": "la entrega fue refutada",
+      "delivery_unconfirmed": "la entrega no se confirmó",
+      "tests_failed": "fallaron las pruebas",
+      "acceptance_tests_failed": "fallaron las pruebas de aceptación",
+      "acceptance_test_edited": "se modificó una prueba de aceptación",
+      "standards_violated": "no se cumple un estándar de calidad",
+      "company_standard_violated": "no se cumple un estándar de la empresa",
+      "security_scan_failed": "falló el análisis de seguridad",
+      "invented_dependency_or_import": "una dependencia o un import no existe",
+      "dependency_install_failed": "no se pudieron instalar las dependencias",
+      "application_failed_to_start": "la aplicación no arrancó",
+      "end_to_end_tests_failed": "fallaron las pruebas de extremo a extremo",
+      "security_probe_refuted": "una prueba de seguridad encontró un problema",
+      "required_command_failed": "falló un comando obligatorio",
+      "broken_documentation_links": "la documentación tiene enlaces rotos",
+      "documentation_cites_missing_paths": "la documentación nombra rutas que no existen",
+      "documentation_build_failed": "no se pudo construir la documentación",
+      "changelog_claims_what_the_diff_does_not_show": "el changelog afirma algo que el diff no muestra",
+      "claimed_metric_refuted_by_the_observed_one": "la métrica declarada no coincide con la observada",
+      "metric_outside_its_declared_threshold": "una métrica está fuera de su umbral",
+      "tests_lost_in_a_whole_file_rewrite": "se perdieron pruebas al reescribir un archivo completo",
+      "test_command_found_no_tests": "el comando de pruebas no encontró pruebas",
+      "the_verifier_failed": "el Verificador se detuvo con un error"
+    },
+    "hold": {
+      "high_risk": "Aprobada por QA, espera que una persona la acepte: {{reasons}}. Márcala como terminada para aceptarla o devuélvela al trabajo.",
+      "no_reviewer": "Verificada, pero su flujo no tiene quien la revise; espera que una persona la acepte: {{reasons}}. Márcala como terminada para aceptarla o devuélvela al trabajo."
+    },
+    "verdict": {
+      "verified": "verificada",
+      "refuted": "refutada",
+      "unverifiable": "no verificable"
+    },
+    "risk": {
+      "grader": "toca una ruta protegida",
+      "scope": "cambios que la tarea no pide",
+      "files": "se perdió contenido de archivos",
+      "tests": "se quitaron u omitieron pruebas",
+      "acceptance_tests": "las pruebas de aceptación necesitan que una persona las mire",
+      "test_harness": "cambia cómo se ejecutan sus propias pruebas",
+      "changelog": "no se pudo comprobar el changelog",
+      "company_standard": "un estándar de la empresa necesita que una persona lo mire",
+      "authentication": "toca la autenticación",
+      "secrets": "toca secretos",
+      "payments": "toca los pagos",
+      "ci_pipeline": "toca la integración continua",
+      "shell_script": "toca un script de shell",
+      "database_migration": "toca una migración de la base de datos",
+      "dependencies": "toca las dependencias",
+      "containers_and_infrastructure": "toca contenedores o infraestructura",
+      "raised_by_the_producer": "el productor elevó el riesgo",
+      "modified_without_reading_first": "cambió archivos que no había leído",
+      "mcp_tools_not_listed_as_read_only_ran": "ejecutó herramientas que no figuran como de solo lectura"
+    },
+    "review": {
+      "rework_scheduled": "Vuelve al trabajo después de los comentarios de QA: intento {{attempt}} de {{limit}}.",
+      "blocked": "QA no la aceptó y no quedan intentos: bloqueada hasta que actúe una persona.",
+      "failed": "Falló la revisión de QA; se reintenta sola.",
+      "no_deliverable": "QA no pudo revisarla: la tarea no tiene entregable.",
+      "recovered": "Estaba bloqueada con un entregable y sin un motivo registrado: vuelve a la revisión de QA.",
+      "retried": "Reintento automático: vuelve a la cola."
+    },
+    "worker": {
+      "recovered": "Vuelve a Por hacer para ejecutarse de nuevo: estaba en curso y ningún worker activo la tenía (un backend se reinició o se detuvo).",
+      "crash_loop_one": "Bloqueada hasta que actúe una persona: volvió a Por hacer {{count}} vez sin avanzar, porque ningún worker activo la tenía. Es posible que detenga el backend que la ejecuta.",
+      "crash_loop_other": "Bloqueada hasta que actúe una persona: volvió a Por hacer {{count}} veces sin avanzar, porque ningún worker activo la tenía. Es posible que detenga el backend que la ejecuta.",
+      "platform_failed_one": "Bloqueada hasta que actúe una persona: la plataforma falló {{count}} vez en esta tarea (paso: {{step}}). El registro del backend tiene el detalle.",
+      "platform_failed_other": "Bloqueada hasta que actúe una persona: la plataforma falló {{count}} veces seguidas en esta tarea (paso: {{step}}). El registro del backend tiene el detalle.",
+      "model_retry": "El modelo no respondió; vuelve a la cola (reintento {{attempt}} de {{limit}}).",
+      "tool_text_retry": "La respuesta final fue una llamada a una herramienta escrita como texto; vuelve a la cola (reintento {{attempt}} de {{limit}}).",
+      "model_failed": "Falló la llamada al modelo.",
+      "agent_error": "La ejecución del agente se detuvo con un error."
+    },
+    "delivery": {
+      "delivered": "Entregada en {{root}}. {{notes}}",
+      "refuted": "La entrega fue refutada. {{notes}}",
+      "queued": "La entrega espera al daemon del workspace. {{notes}}",
+      "unconfirmed": "La entrega no se confirmó. {{notes}}",
+      "from_queue": "Desde la cola de entregas: {{delivery}}",
+      "run": "Ejecución de evidencia #{{run}}: {{verdict}}.",
+      "undone": "La entrega refutada se deshizo y la carpeta está como antes (archivos repuestos: {{restored}}; quitados: {{removed}}; ya estaban como antes: {{unchanged}}).",
+      "kept": "La entrega refutada sigue en la carpeta: no se pudo deshacer.",
+      "without_git_undo": "Entregada sin rama de tarea: los archivos están en la carpeta, con una copia para deshacerlos.",
+      "without_git_no_undo": "Entregada sin rama de tarea: los archivos están en la carpeta y esta entrega no se puede deshacer.",
+      "autofixed": "La corrección automática de la plataforma cambió algunos archivos.",
+      "not_fixed": "No se pudo confirmar en Git la corrección automática de la plataforma."
+    },
+    "sprint": {
+      "paused": "El sprint se pausó antes de ejecutar esta tarea: {{reason}}.",
+      "stopped": "Un Manager detuvo el sprint: nada más se ejecuta en esta tarea.",
+      "budget_warning": "El sprint gastó {{spent}}, el {{percent}} % o más de su presupuesto de {{budget}}.",
+      "task_moved": "Una persona movió esta tarea a otro sprint: la tarea nueva lleva el trabajo y esta se queda aquí."
+    },
+    "window": {
+      "waiting": "Espera la ventana de ejecución hasta las {{time}} del {{date}} ({{zone}}).",
+      "opened": "La ventana de ejecución se abrió a las {{time}} ({{zone}}): la tarea puede empezar.",
+      "urgent": "Un Manager marcó el sprint como urgente: la tarea no espera la ventana de ejecución.",
+      "removed": "La ventana de ejecución de la empresa se desactivó o cambió: la tarea puede empezar."
+    },
+    "dependency": {
+      "waiting_one": "Espera a que termine esta tarea: {{tasks}}.",
+      "waiting_other": "Espera a que terminen estas {{count}} tareas: {{tasks}}.",
+      "blocked_one": "Bloqueada: espera una tarea que espera a una persona: {{tasks}}.",
+      "blocked_other": "Bloqueada: espera {{count}} tareas que esperan a una persona: {{tasks}}.",
+      "done_one": "Liberada: terminó la tarea que esperaba.",
+      "done_other": "Liberada: terminaron las {{count}} tareas que esperaba.",
+      "back_in_work_one": "Liberada: la tarea que esperaba volvió al trabajo. Empieza cuando termine: {{tasks}}.",
+      "back_in_work_other": "Liberada: las {{count}} tareas que esperaba volvieron al trabajo. Empieza cuando terminen: {{tasks}}."
+    },
+    "team": {
+      "outside": "Bloqueada hasta que actúe una persona: {{role}} no está en el equipo de este sprint ({{team}}). Asigna la tarea a un rol del equipo y devuélvela al trabajo."
+    },
+    "carry": {
+      "from": "Otro intento de la tarea {{task}} de «{{sprint}}», que estaba bloqueada: {{reason}}",
+      "to": "{{by}} la llevó al sprint {{sprint_id}} («{{sprint}}») como tarea {{task}}.",
+      "duplicate": "No se puso en cola: se parece a la tarea {{task}} («{{title}}», similitud del título {{score}}). Confirma que es un duplicado para dejarla cerrada, o recházalo y mueve esta tarea a Por hacer."
+    },
+    "integration": {
+      "merged": "Integración #{{id}} del sprint {{sprint}}: fusionada en {{branch}} (commit de fusión {{commit}}).",
+      "already_merged": "Integración #{{id}} del sprint {{sprint}}: nada que hacer, su rama ya estaba en {{branch}}.",
+      "conflict": "Integración #{{id}} del sprint {{sprint}}: un conflicto detuvo la fusión de su rama en {{branch}}.",
+      "missing": "Integración #{{id}} del sprint {{sprint}}: no se encontró su rama {{task_branch}}.",
+      "refused": "Integración #{{id}} del sprint {{sprint}}: se rechazó su rama {{task_branch}}.",
+      "skipped": "Integración #{{id}} del sprint {{sprint}}: omitida, porque se apoya en una rama que se detuvo en un conflicto ({{after}})."
+    },
+    "overlap": {
+      "own_delivery": "Después de la entrega de esta tarea, fusionar su rama con la de la tarea {{other}} ({{branch}}) daría un conflicto. No se fusionó nada: la última de las dos debería apoyarse en el cambio de la otra.",
+      "other_delivery": "Después de la entrega de la tarea {{other}}, fusionar la rama de esta tarea con la suya ({{branch}}) daría un conflicto. No se fusionó nada: la última de las dos debería apoyarse en el cambio de la otra.",
+      "merged": "Antes de este intento, {{branch}} (en {{source}}) se fusionó en la rama de esta tarea como {{commit}}: las dos se superponían, y esta tarea se apoya en ese cambio.",
+      "merged_by_rule": "Antes de este intento, {{branch}} (en {{source}}) se fusionó en la rama de esta tarea como {{commit}}, con el conflicto resuelto por regla ({{by}}). Esta tarea se apoya en ese cambio.",
+      "merged_by_role": "Antes de este intento, {{branch}} (en {{source}}) se fusionó en la rama de esta tarea como {{commit}}, con el conflicto resuelto por {{by}} y verificado por el daemon. Esta tarea se apoya en ese cambio.",
+      "conflict": "Fusionar {{branch}} (en {{source}}) en la rama de esta tarea antes de este intento dio un conflicto. No se escribió nada: la integración del sprint se encontrará con él.",
+      "unresolved": "Fusionar {{branch}} (en {{source}}) en la rama de esta tarea antes de este intento dio un conflicto, y DevOps no lo resolvió ({{status}}). No se escribió nada: la integración del sprint se encontrará con él."
+    },
+    "person": {
+      "edited": "Una persona editó la tarea ({{fields}}).",
+      "sent_back": "Una persona la devolvió al trabajo.",
+      "accepted": "Una persona aceptó la entrega de alto riesgo.",
+      "took_back_acceptance": "{{by}} revirtió la aceptación del agente Manager (decisión #{{decision}}): la entrega vuelve a esperar a una persona.",
+      "took_back_send_back": "{{by}} revirtió la devolución del agente Manager (decisión #{{decision}}): la tarea vuelve a esperar a una persona.",
+      "took_back_mark": "{{by}} quitó la marca para el próximo sprint (decisión #{{decision}}): la tarea espera a una persona."
+    },
+    "field": {
+      "title": "título",
+      "description": "descripción"
+    },
+    "workflow": {
+      "cannot_run": "Bloqueada hasta que actúe una persona: su flujo no se puede ejecutar ({{name}}).",
+      "no_console": "Bloqueada hasta que actúe una persona: su flujo ({{name}}) pide un agente de consola y ninguno se pudo ejecutar. Muévela a Por hacer cuando uno pueda.",
+      "closed_on_evidence": "Cerrada por la evidencia: el flujo {{name}} v{{version}} no tiene revisión, y la verificación {{verification}} está verificada."
+    },
+    "manager": {
+      "accepted": "La aceptó el agente Manager según la política de la empresa (regla {{rule}}, decisión #{{decision}}).",
+      "sent_back": "El agente Manager la devolvió al trabajo según la política de la empresa (regla {{rule}}, decisión #{{decision}}).",
+      "marked": "El agente Manager la marcó para el próximo sprint según la política de la empresa (regla {{rule}}, decisión #{{decision}})."
+    },
+    "intake": {
+      "created": "Creada a partir de la solicitud #{{request}} ({{source}}), aceptada por {{by}}."
+    }
+  },
+  "serverQuote": "Tal como se registró:"
 }

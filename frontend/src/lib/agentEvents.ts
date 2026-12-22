@@ -1,4 +1,5 @@
 import i18n from '../i18n'
+import { serverTextLine, wordedParams } from './serverText'
 
 export type AgentFsmState = 'idle' | 'active' | 'waiting' | 'error'
 
@@ -122,12 +123,10 @@ function coerceNumber(value: unknown): number | undefined {
  */
 function localizedMessage(raw: Record<string, unknown>): string {
   const key = coerceText(raw.message_key)
-  if (!key || !i18n.exists(key)) return ''
-  const params =
-    raw.message_params && typeof raw.message_params === 'object'
-      ? (raw.message_params as Record<string, unknown>)
-      : {}
-  return i18n.t(key, params)
+  if (!key || !i18n.exists(key, wordedParams(raw.message_params))) return ''
+  // A board text said live too (a pause, a delivery) has its quote as well (`lib/serverText.ts`).
+  if (key.startsWith('serverText.')) return serverTextLine(raw, '')
+  return i18n.t(key, wordedParams(raw.message_params))
 }
 
 function extractMessage(raw: Record<string, unknown>): string {

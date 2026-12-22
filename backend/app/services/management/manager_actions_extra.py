@@ -40,6 +40,7 @@ from models.integration import SprintIntegration
 from models.manager import ManagerDecision
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.loop import preconditions, sprint_control
 from services.loop.carry_over import (
     CARRY_MARK_PREFIX,
@@ -214,8 +215,14 @@ def _blocked_task(
             "sent_back",
             AGENT,
             status="todo",
-            text=f"{SEND_BACK_MARKER} by the Manager agent under the company's "
-            f"policy (rule {rule}, decision #{row.id}). {BRIEF_PREFIX}{brief}",
+            text=text_codes.say(
+                "manager.sent_back",
+                f"{SEND_BACK_MARKER} by the Manager agent under the company's "
+                f"policy (rule {rule}, decision #{row.id}). {BRIEF_PREFIX}{brief}",
+                quote=brief,
+                rule=rule,
+                decision=row.id,
+            ),
         )
         return "sent_back", {"brief": brief}
     task_events.record(
@@ -223,9 +230,15 @@ def _blocked_task(
         item,
         "note",
         AGENT,
-        text=f"{CARRY_MARK_PREFIX} under the company's policy (rule {rule}, "
-        f"decision #{row.id}): the next sprint planned gives it another attempt. "
-        f"{reason}",
+        text=text_codes.say(
+            "manager.marked",
+            f"{CARRY_MARK_PREFIX} under the company's policy (rule {rule}, "
+            f"decision #{row.id}): the next sprint planned gives it another attempt. "
+            f"{reason}",
+            quote=reason,
+            rule=rule,
+            decision=row.id,
+        ),
         payload={"carry_mark": True},
     )
     return "marked_for_carry_over", {}
@@ -339,8 +352,13 @@ def _undo_send_back(session: Session, row: ManagerDecision, actor: str) -> str:
         "moved",
         task_events.PERSON,
         status="blocked",
-        text=f"{OVERRIDE_PREFIX} {actor} took back the Manager agent's send-back "
-        f"(decision #{row.id}); the task waits for a person again.",
+        text=text_codes.say(
+            "person.took_back_send_back",
+            f"{OVERRIDE_PREFIX} {actor} took back the Manager agent's send-back "
+            f"(decision #{row.id}); the task waits for a person again.",
+            by=actor,
+            decision=row.id,
+        ),
     )
     return "waits_for_a_person"
 
@@ -354,8 +372,13 @@ def _undo_mark(session: Session, row: ManagerDecision, actor: str) -> str:
         item,
         "note",
         task_events.PERSON,
-        text=f"{CARRY_UNMARK_PREFIX} by {actor} (decision #{row.id}); the task "
-        "waits for a person.",
+        text=text_codes.say(
+            "person.took_back_mark",
+            f"{CARRY_UNMARK_PREFIX} by {actor} (decision #{row.id}); the task "
+            "waits for a person.",
+            by=actor,
+            decision=row.id,
+        ),
         payload={"carry_mark": False},
     )
     return "waits_for_a_person"

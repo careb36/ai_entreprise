@@ -5,6 +5,7 @@ import { useCurrentRole, useUpdateBacklogItem } from '../hooks/useQueries'
 import { errorDetail, type BacklogItem } from '../services/api'
 import { Button, CountPill, Disclosure, EmptyPanel, Field, Panel, Textarea } from './ui'
 import { commentAuthor } from '../lib/commentAuthor'
+import { ServerText } from './ServerText'
 
 /** The thread's comments a person wrote (author ``user``), newest last. */
 export function personComments(task: BacklogItem) {
@@ -106,7 +107,7 @@ export function TaskComments({ task }: { task: BacklogItem }) {
         <ul className="data-list" aria-label={t('taskComments.listLabel')}>
           {comments.map((comment, index) => (
             <li key={`${comment.created_at}-${index}`} className="px-3 py-2">
-              <p className="whitespace-pre-wrap text-sm text-fg">{comment.text}</p>
+              <p className="whitespace-pre-wrap text-sm text-fg"><ServerText message={comment} stored={comment.text} block /></p>
               <p className="text-meta mt-0.5 tabular-nums">
                 {commentAuthor(comment, t)}
                 {comment.created_at && ` · ${comment.created_at.replace('T', ' ').slice(0, 16)}`}

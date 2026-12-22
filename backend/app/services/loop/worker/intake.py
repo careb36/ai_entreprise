@@ -42,6 +42,7 @@ from models import BacklogItem, Sprint
 from nats_client import CORRELATION_HEADER, NATSClient
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.evidence import delivery_gate
 from services.loop import (
     daemon_gate,
@@ -334,6 +335,7 @@ TOOL_CALL_AS_TEXT_RETRY_PREFIX = (
     "tool budget"
 )
 MAX_TOOL_CALL_AS_TEXT_RETRIES = 1
+RETRY_CODES = text_codes.retries(TRANSIENT_RETRY_PREFIX, TOOL_CALL_AS_TEXT_RETRY_PREFIX)
 
 
 def is_transient_llm_failure(message: str) -> bool:
@@ -375,19 +377,26 @@ def requeue_after_transient_failure(item_id: int, message: str) -> bool:
             "retried",
             task_events.SYSTEM,
             status="todo",
-            text=f"{prefix} ({done + 1}/{limit}): {message[:400]}",
+            text=text_codes.quoting(
+                RETRY_CODES[prefix],
+                f"{prefix} ({done + 1}/{limit}): ",
+                message[:400],
+                attempt=done + 1,
+                limit=limit,
+            ),
         )
         session.commit()
     logger.warning("Model failure on item=%s (%s); queued again", item_id, prefix)
     return True
 
 
-def blocked_reason(message: str) -> str:
-    """The block's text for a failed model call: a tool call written as text
-    after its one retry says it happened again."""
+def blocked_reason(message: str, model_call: bool = True) -> str:
+    """The block's text; a tool call written as text after its one retry says so."""
+    if not model_call:
+        return text_codes.quoting("worker.agent_error", "Agent error: ", message[:500])
     if mcp_tools.TOOL_CALL_AS_TEXT in message:
-        message = f"{message} (again, after one retry with a fresh tool budget)"
-    return message[:500]
+        message += " (again, after one retry with a fresh tool budget)"
+    return text_codes.quoting("worker.model_failed", "", message[:500])
 
 
 async def _record_failure(
@@ -434,10 +443,8 @@ async def _record_failure(
                 board_writes._update_item_status,
                 data["backlog_item_id"],
                 "blocked",
-                comment_text=(
-                    blocked_reason(str(e))
-                    if isinstance(e, execute.LLMCallError)
-                    else f"Agent error: {str(e)[:500]}"
+                comment_text=blocked_reason(
+                    str(e), isinstance(e, execute.LLMCallError)
                 ),
                 comment_author="System",
                 kind="blocked",

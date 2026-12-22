@@ -42,7 +42,7 @@ from logging_config import setup_logger
 from models import BacklogItem, OutboxEvent, Sprint, TaskEvent
 from sqlmodel import Session, select
 
-from services.contracts import run_window
+from services.contracts import run_window, text_codes
 from services.loop import sprint_control
 from services.platform import locks
 from services.platform import run_window_setting as setting
@@ -161,10 +161,14 @@ def defer_task(
         item,
         WAIT,
         task_events.SYSTEM,
-        text=(
+        text=text_codes.say(
+            "window.waiting",
             f"Waiting for the run window until {local[11:16]} "
             f"({zone}, {local[:10]}): work that can wait starts "
-            "in the company's window."
+            "in the company's window.",
+            time=local[11:16],
+            date=local[:10],
+            zone=zone,
         ),
         payload={
             "window": run_window.describe(window) if window else None,
@@ -255,9 +259,20 @@ def release_sprint(
     waited = _aware(sprint.run_window_wait_until)
     at = run_window.local_iso({"timezone": zone}, now)[11:16]
     texts = {
-        "window_open": f"Released by the run window at {at} ({zone}).",
-        "urgent": "Released: a Manager marked the sprint urgent; the run window is bypassed.",
-        "window_removed": "Released: the company's run window was turned off or changed.",
+        "window_open": text_codes.say(
+            "window.opened",
+            f"Released by the run window at {at} ({zone}).",
+            time=at,
+            zone=zone,
+        ),
+        "urgent": text_codes.say(
+            "window.urgent",
+            "Released: a Manager marked the sprint urgent; the run window is bypassed.",
+        ),
+        "window_removed": text_codes.say(
+            "window.removed",
+            "Released: the company's run window was turned off or changed.",
+        ),
     }
     released = 0
     for task_id in _open_waits(session, sprint.id):

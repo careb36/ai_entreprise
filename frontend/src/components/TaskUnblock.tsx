@@ -4,6 +4,7 @@ import { Ban, CheckCircle2, ShieldAlert, Snowflake, Undo2 } from 'lucide-react'
 import { useUpdateBacklogItem } from '../hooks/useQueries'
 import { errorDetail, type BacklogItem } from '../services/api'
 import { ACCEPT_COMMENT, SEND_BACK_PREFIX, SEND_BACK_REASON_MAX } from '../lib/sendBack'
+import { ServerText } from './ServerText'
 import { Button, Field, Textarea } from './ui'
 
 /**
@@ -86,10 +87,10 @@ export function UnblockPanel({ unblock }: { unblock: Unblock }) {
         {heading}
       </p>
       {personDecides && <p className="mt-1 text-sm text-fg">{t('taskUnblock.nextStep')}</p>}
-      {/* The record's own text, in the language it was written: no code names it to translate. */}
+      {/* The platform's reason in the interface language; a reason with no code, as recorded. */}
       {why && (
         <p className="mt-1 whitespace-pre-wrap break-words text-sm text-fg-muted">
-          <span className="font-medium">{t('taskUnblock.recordedReason')}</span> <span>{why}</span>
+          <span className="font-medium">{t('taskUnblock.recordedReason')}</span> <ServerText message={task.observed?.hold ?? {}} stored={why} block />
         </p>
       )}
       {sendBack.isError && (

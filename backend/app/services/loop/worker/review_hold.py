@@ -18,13 +18,16 @@ from database import engine
 from models import BacklogItem, Company, Sprint
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.contracts.manifest import parse_file_manifest
 from services.evidence import risk
 from services.loop import sprint_control, workflow_engine
 from services.loop.worker import record
 from services.platform import protected_paths_setting
 
-NO_FILES_REASON = "the delivery wrote no file, so nothing was verified"
+NO_FILES_REASON = text_codes.say(
+    "reason.no_files", "the delivery wrote no file, so nothing was verified"
+)
 
 
 async def person_hold(

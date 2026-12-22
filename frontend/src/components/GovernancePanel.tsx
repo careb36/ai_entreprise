@@ -12,6 +12,7 @@ import type { InboxWithManager, ManagerDecision } from '../services/manager'
 import { ClientBriefCard, ManagerDecisions, ManagerSuggestion } from './ManagerDecisions'
 import { ClientRequestBox } from './ClientRequestBox'
 import { IntakeQueue } from './IntakeQueue'
+import { ServerText } from './ServerText'
 import { AccessReviewReminderNotice, InboxEmergencies } from './DutiesInbox'
 import { Badge, Button, ButtonLink, Card, EmptyState, Field, PageHeader, Textarea } from './ui'
 
@@ -67,7 +68,7 @@ function BlockedTask({ task, canManage }: { task: InboxBlockedTask & { suggestio
             {t('inbox.riskHold', { defaultValue: 'Approved by QA, but high risk: a person accepts it or sends it back.' })}
           </p>
         )}
-        {task.reason && <p className="break-words text-xs text-fg-muted">{task.reason}</p>}
+        {task.reason && <p className="break-words text-xs text-fg-muted"><ServerText message={task} stored={task.reason} block /></p>}
         {task.owner_action && (
           <Link to="/company/owner-actions" className="text-xs font-semibold text-info underline">
             {t('ownerActions.runFromApp')}

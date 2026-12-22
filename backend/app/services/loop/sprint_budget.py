@@ -38,7 +38,7 @@ from models.audit import AuditLog
 from nats_client import NATSClient
 from sqlmodel import Session, select
 
-from services.contracts import company_limits
+from services.contracts import company_limits, text_codes
 from services.loop import sprint_control
 from services.models import run_cost
 from services.platform import company_limits_setting
@@ -83,17 +83,23 @@ def _dollars(cents: float) -> str:
 
 
 def reason_reached(spent_cents: float, budget: int) -> str:
-    return (
+    return text_codes.say(
+        "reason.budget_reached",
         f"The sprint spent {_dollars(spent_cents)} of its {_dollars(budget)} budget. "
-        "An Owner can raise the company's sprint budget, then resume the sprint."
+        "An Owner can raise the company's sprint budget, then resume the sprint.",
+        spent=_dollars(spent_cents),
+        budget=_dollars(budget),
     )
 
 
 def reason_unknown(why: str, budget: int) -> str:
-    return (
+    return text_codes.say(
+        "reason.budget_unpriced",
         f"The sprint has a {_dollars(budget)} budget but its cost cannot be priced "
         f"({why}): an unknown cost is not under the budget. Add the model's price "
-        "or remove the budget, then resume the sprint."
+        "or remove the budget, then resume the sprint.",
+        budget=_dollars(budget),
+        why=why,
     )
 
 
@@ -152,9 +158,13 @@ def check(session: Session, sprint: Sprint) -> dict[str, Any] | None:
     if cents >= budget * warn_percent / 100 and not _audited(
         session, sprint.company_id, sprint.id, WARNING_ACTION
     ):
-        text = (
+        text = text_codes.say(
+            "sprint.budget_warning",
             f"The sprint spent {_dollars(cents)}, {warn_percent}% or more of its "
-            f"{_dollars(budget)} budget."
+            f"{_dollars(budget)} budget.",
+            spent=_dollars(cents),
+            percent=warn_percent,
+            budget=_dollars(budget),
         )
         _audit(
             session, sprint, WARNING_ACTION, {**figures, "warn_percent": warn_percent}
@@ -181,7 +191,7 @@ def hold(engine: Any, item_id: int) -> dict[str, Any] | None:
                         "paused",
                         task_events.SYSTEM,
                         status="todo",
-                        text=f"Paused: {verdict['pause']}",
+                        text=text_codes.paused(verdict["pause"]),
                     )
             else:
                 verdict = None
@@ -206,5 +216,8 @@ async def publish(nats_client: NATSClient, verdict: dict[str, Any]) -> None:
             "task_status": sprint_control.PAUSED if paused else None,
             "message": ("⏸ " if paused else "⚠ ")
             + verdict["pause" if paused else "warn"],
+            **text_codes.fields(
+                text_codes.paused(verdict["pause"]) if paused else verdict["warn"]
+            ),
         },
     )

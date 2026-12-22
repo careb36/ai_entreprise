@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Clock, Hourglass, Lock, RefreshCw, ShieldAlert, Snowflake, UserRound } from 'lucide-react'
+import { serverTextLine } from '../../lib/serverText'
 import type { TaskHold } from '../../services/api'
 
 /*
@@ -34,7 +35,7 @@ export function HoldBadge({ hold }: { hold?: TaskHold | null }) {
   const { icon: Icon, tone } = LOOK[hold.kind]
   const label = holdLabel(t, hold)
   const hint = t(`taskHold.hint.${hold.kind}`)
-  const title = hold.reason ? `${hint} — ${hold.reason}` : hint
+  const title = hold.reason ? `${hint} — ${serverTextLine(hold, hold.reason)}` : hint
   return (
     <span data-hold={hold.kind} title={title}
       className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${tone}`}>

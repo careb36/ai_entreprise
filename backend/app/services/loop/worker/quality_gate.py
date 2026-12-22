@@ -18,6 +18,7 @@ from logging_config import setup_logger
 from nats_client import NATSClient
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.contracts.manifest import parse_file_manifest
 from services.loop import workflow_engine
 from services.loop.worker import board_writes, messages, qa_review
@@ -69,25 +70,38 @@ def _validate_minimum_deliverable(
     if delivered(tool_edits) and text.count("```") % 2 == 0:
         return True, "ok"
     if not text:
-        return False, "Empty output from agent"
+        return False, text_codes.say("reason.empty_output", "Empty output from agent")
 
     word_count = len(re.findall(r"\b\w+\b", text))
     doc_like = _reads_as_documentation(item, text)
     min_words = MIN_DOC_DELIVERABLE_WORDS if doc_like else MIN_DELIVERABLE_WORDS
     if word_count < min_words:
-        return False, f"Too short ({word_count} words, minimum {min_words})"
+        return False, text_codes.say(
+            "reason.too_short",
+            f"Too short ({word_count} words, minimum {min_words})",
+            count=word_count,
+            minimum=min_words,
+        )
 
     heading_count = len(re.findall(r"(?m)^#{1,6}\s+", text))
     if doc_like and heading_count < 2:
-        return False, "Documentation-like deliverable missing structured sections"
+        return False, text_codes.say(
+            "reason.no_sections",
+            "Documentation-like deliverable missing structured sections",
+        )
 
     code_fence_count = text.count("```")
     if code_fence_count % 2 != 0:
-        return False, "Unbalanced code fences (likely truncated output)"
+        return False, text_codes.say(
+            "reason.unbalanced_fences",
+            "Unbalanced code fences (likely truncated output)",
+        )
 
     tail = text[-180:].strip()
     if tail.endswith((":", ",", ";", " and", " or", " the", " to", " with")):
-        return False, "Output appears to end abruptly"
+        return False, text_codes.say(
+            "reason.abrupt_end", "Output appears to end abruptly"
+        )
 
     return True, "ok"
 
@@ -130,10 +144,20 @@ async def _send_back_from_quality_gate(
     )
     rework = previous_reworks < limit
     text = (
-        f"NEEDS WORK: {reason}. {qa_review.EDIT_INSTRUCTION}"
+        text_codes.say(
+            "gate.text_rework",
+            f"NEEDS WORK: {reason}. {qa_review.EDIT_INSTRUCTION}",
+            reason=reason,
+            instruction=qa_review.EDIT_INSTRUCTION,
+        )
         if rework
-        else f"Pre-review quality gate failed after {previous_reworks} rework(s) "
-        f"— blocked for manual triage: {reason}"
+        else text_codes.say(
+            "gate.text_blocked",
+            f"Pre-review quality gate failed after {previous_reworks} rework(s) "
+            f"— blocked for manual triage: {reason}",
+            count=previous_reworks,
+            reason=reason,
+        )
     )
     message_id = await asyncio.to_thread(
         messages._post_message,
@@ -186,7 +210,10 @@ async def _send_back_from_quality_gate(
             ),
             "message_key": "glassroom.events."
             + ("gate_rework" if rework else "gate_blocked"),
-            "message_params": {"task": item["title"], "detail": reason},
+            "message_params": {
+                "task": item["title"],
+                "detail": text_codes.nested(reason),
+            },
             "preview": deliverable[:200] if deliverable else "",
         },
     )

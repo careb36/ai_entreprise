@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UnblockActions, UnblockPanel, useTaskUnblock } from './TaskUnblock'
 import { useUpdateBacklogItem } from '../hooks/useQueries'
 import { SEND_BACK_PREFIX, ACCEPT_COMMENT } from '../lib/sendBack'
 import type { BacklogItem, TaskHold } from '../services/api'
+import i18n from '../i18n'
 
 vi.mock('../hooks/useQueries', () => ({ useUpdateBacklogItem: vi.fn() }))
 const mutate = vi.fn()
@@ -42,6 +43,23 @@ describe('unblocking a task from its header (issue #793, phase 6)', () => {
       { itemId: 5, data: { status: 'todo', comment: `${SEND_BACK_PREFIX}Write at least 180 words` } },
       expect.anything(),
     )
+  })
+
+  it("says the platform's reason in Spanish and keeps what it quotes as written", async () => {
+    await act(async () => { await i18n.changeLanguage('es') })
+    try {
+      render(<Harness item={task('blocked', {
+        kind: 'person', reason: 'Tests failed after 2 rework(s) — blocked for manual triage: 1 failed',
+        message_key: 'serverText.gate.delivery_blocked', message_quote: '1 failed: test_b',
+        message_params: { count: 2, problem: { text: 'tests failed', message_key: 'serverText.problem.tests_failed', message_params: {} } },
+      })} />)
+      const why = screen.getByRole('region', { name: 'Por qué espera esta tarea' })
+      expect(why).toHaveTextContent('después de 2 retrabajos: fallaron las pruebas.')
+      expect(why).not.toHaveTextContent('manual triage')
+      expect(screen.getByText('1 failed: test_b')).toHaveAttribute('data-quote')
+    } finally {
+      await act(async () => { await i18n.changeLanguage('en') })
+    }
   })
 
   it('offers Accept for a high-risk delivery QA approved', () => {
