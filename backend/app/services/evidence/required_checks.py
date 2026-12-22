@@ -41,7 +41,7 @@ code, and is no observation of the tests when its count is not known
 
 Policy ``v5`` (issue #981) requires no other check: an acceptance test that
 passes before anyone implemented its criterion refutes the task that wrote it
-in a project with no code, and may hold it for a person in one with code
+(once) in a project with no code, and may hold it for a person in one with code
 (``criteria_tests``).
 
 Pure: no database, no I/O. ``policy`` returns what was required, so the

@@ -40,6 +40,7 @@ def test_req_2_3_unreadable_input(tmp_path):
     result = _salesjob(str(tmp_path / "missing.csv"))
     assert result.returncode == 1
     assert result.stdout == ""
+    assert "missing.csv" in result.stderr
 
 
 def test_req_2_4_csv(tmp_path):

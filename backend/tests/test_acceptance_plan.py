@@ -198,6 +198,17 @@ def test_a_test_that_passes_with_no_code_in_the_project_is_sent_back(results):
     assert criteria_tests.hold_reason(check) is None
 
 
+def test_a_test_that_still_passes_after_qa_was_told_waits_for_a_person():
+    evidence = _test_task(ONE)
+    evidence["acceptance"]["told"] = ["REQ-1.1"]
+    check = criteria_tests.check_criteria(evidence)
+    assert (check["outcome"], check["held"]) == ("pass", True)
+    assert "after it was written again" in check["observation"]
+    # Another criterion nobody was told about is sent back first.
+    evidence["test_run"]["criteria"] = BOTH
+    assert criteria_tests.check_criteria(evidence)["outcome"] == "refuted"
+
+
 def test_in_a_project_with_code_a_person_decides_only_when_every_test_passes():
     evidence = _test_task(BOTH, ("shop/cart.py",))
     check = criteria_tests.check_criteria(evidence)

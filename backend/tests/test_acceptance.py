@@ -144,6 +144,46 @@ def _deliver(nats, item, sprint, files):
     )
 
 
+EMPTY_TESTS = """def test_req_1_1_lists():
+    assert True
+
+
+def test_req_1_2_other():
+    assert True
+"""
+
+
+def test_tests_that_pass_with_no_code_go_back_once_and_then_wait_for_a_person(
+    factory, tmp_path, monkeypatch
+):
+    session, _spec, sprint, nats, tests_task, _board, _move = factory
+    ask = nats.request
+
+    async def with_listing(subject, payload, timeout=5.0):
+        reply = await ask(subject, payload, timeout)
+        if subject == "workspace.generate":
+            root = tmp_path / "project"
+            files = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
+            reply["project_files"] = {"files": files, "truncated": False}
+        return reply
+
+    monkeypatch.setattr(nats, "request", with_listing)
+    _deliver(nats, tests_task, sprint, {"tests/test_req_1.py": EMPTY_TESTS})
+    verification, checks = _checks(session, tests_task)
+    assert checks["criteria_tests"]["passed_first"] == ["REQ-1.1", "REQ-1.2"]
+    assert verification.verdict == "refuted"
+    problem, why = worker_record._delivery_gate(sprint.company_id, tests_task.id)
+    assert problem == "acceptance tests failed" and "no code yet" in why
+
+    # The same again: QA was told, so no other rework is spent on it.
+    again = EMPTY_TESTS.replace("other", "again")
+    _deliver(nats, tests_task, sprint, {"tests/test_req_1.py": again})
+    verification, checks = _checks(session, tests_task)
+    assert worker_record._delivery_gate(sprint.company_id, tests_task.id) is None
+    assert checks["risk_tier"]["tier"] == "high"
+    assert "after it was written again" in checks["risk_tier"]["observation"]
+
+
 def test_failing_tests_first_then_the_implementation_that_verifies_the_criteria(
     factory,
 ):
