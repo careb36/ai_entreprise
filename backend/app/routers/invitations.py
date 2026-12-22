@@ -3,7 +3,7 @@
 - ``POST   /v1/company/invite``                             invite an address (Manager; up to the inviter's role)
 - ``GET    /v1/invitations``                                the signed-in person's pending invitations
 - ``POST   /v1/invitations/accept``                         accept by the token of a link
-- ``POST   /v1/invitations/{id}/accept``                    accept one of mine
+- ``POST   /v1/invitations/{id}/accept``                    accept one of mine (an address single sign-on verified)
 - ``POST   /v1/invitations/{id}/decline``                   decline one of mine
 - ``GET    /v1/companies/{id}/invitations``                 the company's pending invitations (Manager)
 - ``DELETE /v1/companies/{id}/invitations/{invitation_id}`` revoke one (Manager; up to their role)
@@ -12,7 +12,10 @@ The invite answers 202 with the same body whether or not the address has an
 account, and adds nobody: the invitee accepts, and only then is a member.
 Every route needs a signed-in person; an API token is refused, since an
 invitation grants a role. An invitation that is not the caller's, or no
-longer pending, is a 404 that says nothing more.
+longer pending, is a 404 that says nothing more. La Fabrique sends no
+confirmation mail, so matching the invited address is not proof of holding
+it: an account accepts with the token of its link, unless an identity
+provider verified the address (``registration.email_proved``, issue #952).
 """
 
 from __future__ import annotations
@@ -22,16 +25,20 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Response
 from models import CompanyInvitation, User
 from schemas import InvitationTokenRequest, InviteMemberRequest
-from services.platform import invitations, teams
+from services.platform import invitations, registration, teams
 from sqlmodel import Session
 
 router = APIRouter(prefix="/v1", tags=["Company"])
 
 INVITED = (
-    "If this address can be invited, an invitation is waiting for it: the person "
-    "accepts it after signing in with that address."
+    "If this address can be invited, an invitation is waiting for it. Send the "
+    "person its link: they accept with it after signing in with that address."
 )
 NOT_FOUND = "No pending invitation"
+LINK_NEEDED = {
+    "code": "invitation_link_needed",
+    "message": "Accept this invitation with the link you were sent.",
+}
 
 
 def _person(user: User | None) -> User:
@@ -95,9 +102,10 @@ async def my_invitations(
 ):
     """The pending invitations addressed to the signed-in person's email."""
     person = _person(user)
+    needs_link = not registration.email_proved(session, person)
     return {
         "invitations": [
-            invitations.serialize(invitation, name)
+            {**invitations.serialize(invitation, name), "needs_link": needs_link}
             for invitation, name in invitations.pending_for(session, person.email)
         ]
     }
@@ -150,6 +158,13 @@ async def accept_invitation(
 ):
     person = _person(user)
     invitation = session.get(CompanyInvitation, invitation_id)
+    if (
+        invitations.addressed_to(invitation, person)
+        and invitation.status == invitations.PENDING
+        and not invitations.is_expired(invitation)
+        and not registration.email_proved(session, person)
+    ):
+        raise HTTPException(status_code=403, detail=LINK_NEEDED)
     return _respond(session, invitation, person, True)
 
 

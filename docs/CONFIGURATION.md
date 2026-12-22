@@ -95,12 +95,13 @@ Read by `nats/start.sh`, the backend (`app/nats_auth.py`) and the daemon (`vscod
 | `REFRESH_REUSE_GRACE_SECONDS` | `10` | A refresh token reused this soon after rotation (two tabs) gets 409 without revoking the session. |
 | `SESSION_COOKIE_SECURE` | `true` | Session cookies are `Secure`. Set `false` only to develop over plain http on a host other than localhost. |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000` | Allowed frontend origins. With `*`, no credentials are allowed, so sign-in from another origin fails. |
+| `REGISTRATION_MODE` | `invite` | Who may create an account. `invite`: the first account of an empty instance, then only with the link of a pending invitation. `open`: anyone who reaches the instance. `closed`: nobody registers, not even the first account; people come in through a company's single sign-on or SCIM. With `invite` and `closed`, only an Owner of a company or the instance's first account creates companies, and only they or a Manager read folders on the daemon's computer outside a company. Any other value stops startup. |
 | `PASSWORD_MIN_LENGTH` | `12` | Shortest password a person may set. Not checked at sign-in. |
 | `LOGIN_FAILURES_BEFORE_BACKOFF` | `5` | Failures within the window before the per-account backoff starts. |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | `900` | Window for counting failures. |
 | `LOGIN_BACKOFF_MAX_SECONDS` | `900` | Longest lock; each further failure doubles it up to this. |
 | `INVITATION_TTL_HOURS` | `168` | How long an invitation to a company stays valid. |
-| `SUPPORT_ADMIN_EMAILS` | `""` | Comma-separated accounts that triage every support ticket and download support logs. |
+| `SUPPORT_ADMIN_EMAILS` | `""` | Comma-separated accounts that triage every support ticket and download support logs. Name an address once its account exists. |
 | `OPERATOR_EMAILS` | `""` | Comma-separated accounts that operate this deployment: the only ones who may run the owner actions on its own repository (`land_branch`, `push_main`, `close_issue`, `self_host_container_run`), in a company they own. Empty: those actions are unavailable and the page says so. Where the email's domain is verified by DNS for an enabled SSO connection, the account must also be linked to that provider. Register the account before others can reach the backend ([`SECURITY.md`](../SECURITY.md) §3.2). |
 
 Design: [`docs/archive/design/SESSIONS.md`](archive/design/SESSIONS.md).

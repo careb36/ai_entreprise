@@ -80,8 +80,9 @@ Then:
    TOKEN=$(grep '^LLM_PROXY_INTERNAL_TOKEN=' .env | cut -d= -f2-)
    curl -s -H "X-Internal-Token: $TOKEN" localhost:5100/v1/providers
    ```
-3. Open `http://localhost:5173`, register and create a **New company**. Pick a
-   project folder on the daemon's computer, such as `/home/you/src/app`.
+3. Open `http://localhost:5173`, register (the first account needs no
+   invitation) and create a **New company**. Pick a project folder on the
+   daemon's computer, such as `/home/you/src/app`.
 4. Write a specification or plan a sprint, and follow it on the board.
 
 Every port is published on this computer only. To open the app from another

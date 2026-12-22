@@ -47,12 +47,19 @@ export function PendingInvitations({ showEmpty = false }: { showEmpty?: boolean 
               <p className="text-meta mt-0.5 tabular-nums">
                 {t('invitations.expires', { date: new Date(invitation.expires_at + 'Z').toLocaleDateString() })}
               </p>
+              {invitation.needs_link && (
+                <p className="mt-0.5 text-xs text-fg-muted">
+                  {t('invitations.needsLink', { inviter: invitation.invited_by || '—' })}
+                </p>
+              )}
             </div>
             <div className="flex gap-2">
-              <button type="button" className="btn-primary btn-sm" disabled={respond.isPending}
-                onClick={() => respond.mutate({ kind: 'accept', invitationId: invitation.id })}>
-                <Check size={13} aria-hidden="true" />{t('invitations.accept')}
-              </button>
+              {!invitation.needs_link && (
+                <button type="button" className="btn-primary btn-sm" disabled={respond.isPending}
+                  onClick={() => respond.mutate({ kind: 'accept', invitationId: invitation.id })}>
+                  <Check size={13} aria-hidden="true" />{t('invitations.accept')}
+                </button>
+              )}
               <button type="button" className="btn-tool border border-surface-700" disabled={respond.isPending}
                 onClick={() => respond.mutate({ kind: 'decline', invitationId: invitation.id })}>
                 <X size={13} aria-hidden="true" />{t('invitations.decline')}

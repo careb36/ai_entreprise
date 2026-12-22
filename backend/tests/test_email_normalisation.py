@@ -14,6 +14,7 @@ import secrets
 import auth_tokens
 import migrations
 import pytest
+from config import settings
 from models import User
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
@@ -26,6 +27,8 @@ PASSWORD = "correct-horse-battery"
 def signing_key(monkeypatch):
     key = secrets.token_urlsafe(48)
     monkeypatch.setattr(auth_tokens, "_configured_key", lambda: key)
+    # Several people register: the mode is chosen here, not the default.
+    monkeypatch.setattr(settings, "REGISTRATION_MODE", "open")
 
 
 def _register(client, email, password=PASSWORD):

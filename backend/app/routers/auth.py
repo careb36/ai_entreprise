@@ -2,8 +2,9 @@
 Auth router — human user registration and company membership management.
 
 Endpoints:
-- ``POST /v1/auth/register``  — create a new platform user account; the
-  answer does not say whether the email already had one.
+- ``POST /v1/auth/register``  — create a new platform user account, as
+  ``REGISTRATION_MODE`` allows; the answer does not say whether the email
+  already had one.
 - ``POST /v1/auth/login``     — authenticate; start a browser session in
   cookies, or (``token_delivery: "bearer"``) return a Bearer access token.
 - ``POST /v1/auth/refresh``   — rotate the session's refresh token (cookies).
@@ -48,10 +49,12 @@ from pydantic import Field
 from schemas import STRICT, LoginRequest, RequestModel, UserCreateRequest
 from security import limiter
 from services.platform import (
+    company_creation,
     locks,
     login_signals,
     login_throttle,
     password_change,
+    registration,
     scim_marks,
     sessions,
     sso_flow,
@@ -76,6 +79,12 @@ def _register_limit() -> str:
     return settings.REGISTER_RATE_LIMIT
 
 
+def _registration_refused(exc: registration.RegistrationRefused) -> HTTPException:
+    return HTTPException(
+        status_code=403, detail={"code": exc.code, "message": exc.message}
+    )
+
+
 def _login_limit() -> str:
     return settings.LOGIN_RATE_LIMIT
 
@@ -98,8 +107,21 @@ async def register_user(
     ``PASSWORD_MIN_LENGTH`` characters; it is hashed with bcrypt and the raw
     value is never stored.
     Rate-limited per client address (``REGISTER_RATE_LIMIT``).
+
+    ``REGISTRATION_MODE`` decides who may register
+    (``services/platform/registration.py``, issue #952). A refusal (403 with
+    a ``code``) comes before the account lookup and never depends on it.
     """
+    try:
+        first = registration.check(session, req.email, req.invitation_token)
+    except registration.RegistrationRefused as exc:
+        raise _registration_refused(exc) from exc
     password_hash = hash_password(req.password)
+    if first:
+        try:
+            registration.claim_first(session)
+        except registration.RegistrationRefused as exc:
+            raise _registration_refused(exc) from exc
     # The insert is attempted for a taken address too, and the unique index
     # refuses it: both paths do the same work (one bcrypt hash, one INSERT,
     # one transaction), so neither the answer nor its timing says which
@@ -332,6 +354,8 @@ async def get_me(
         # none), and the rule a new one follows, for the account page.
         "has_password": bool(user.password_hash),
         "password_min_length": int(settings.PASSWORD_MIN_LENGTH),
+        # Whether this person may create a company here (issue #952).
+        "can_create_company": company_creation.may_create(session, user),
         "memberships": [
             {
                 "company_id": membership.company_id,

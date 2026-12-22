@@ -26,6 +26,8 @@ PASSWORD = "correct-horse-battery"
 def signing_key(monkeypatch):
     key = secrets.token_urlsafe(48)
     monkeypatch.setattr(auth_tokens, "_configured_key", lambda: key)
+    # Several people register: the mode is chosen here, not the default.
+    monkeypatch.setattr(settings, "REGISTRATION_MODE", "open")
 
 
 def _email():

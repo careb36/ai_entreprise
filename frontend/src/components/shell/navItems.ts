@@ -39,6 +39,7 @@ export function useShellDestinations(): { groups: NavGroup[]; personal: NavItem[
   const role = useCurrentRole()
   const user = useAuthStore(state => state.user)
   const memberships = useAuthStore(state => state.memberships)
+  const canCreateCompany = useAuthStore(state => state.canCreateCompany)
   const capabilities = useCapabilities()
   const canManage = role === 'Owner' || role === 'Manager'
   const owner = role === 'Owner'
@@ -98,7 +99,7 @@ export function useShellDestinations(): { groups: NavGroup[]; personal: NavItem[
     { to: '/account', label: nav('account', 'Account'), icon: UserRound },
     { to: '/invitations', label: nav('invitations', 'Invitations'), icon: Mail },
     ...when(memberships.length > 1, { to: '/companies/select', label: t('auth.switchCompany', { defaultValue: 'Switch company' }), icon: ArrowLeftRight }),
-    { to: '/companies/new', label: nav('newCompany', 'New company'), icon: Plus },
+    ...when(canCreateCompany, { to: '/companies/new', label: nav('newCompany', 'New company'), icon: Plus }),
   ]
   // The palette offers every settings page by name, not only the groups.
   const palette: NavGroup[] = groups.map(group => group.id === 'settings'

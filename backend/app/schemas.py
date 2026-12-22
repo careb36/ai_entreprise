@@ -363,6 +363,7 @@ class UserCreateRequest(RequestModel):
     email: str
     full_name: str
     password: str  # Plain-text; hashed with bcrypt before storage
+    invitation_token: str | None = Field(None, min_length=16, max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -372,8 +373,7 @@ class UserCreateRequest(RequestModel):
     @field_validator("password")
     @classmethod
     def _check_password_rule(cls, value: str) -> str:
-        # PASSWORD_MIN_LENGTH characters at least, bcrypt's 72 bytes at most
-        # (passwords.check_new_password).
+        # PASSWORD_MIN_LENGTH characters to bcrypt's 72 bytes (passwords.py).
         return check_new_password(value)
 
 

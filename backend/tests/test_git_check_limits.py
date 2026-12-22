@@ -3,8 +3,8 @@ The New company form's folder check, and the stack read after the sync (issue #7
 
 ``POST /v1/workspace/git_check`` runs before its caller belongs to the company
 being created, so it is held to rules of its own (``services/release/
-folder_check.py``): on a deployment with several accounts only a company
-member or the first account may call it, each account is rate limited, each
+folder_check.py``): on a deployment with several accounts only a company's
+Manager or the first account may call it, each account is rate limited, each
 "Check remote" is audited with the account and the folder (never a URL),
 and the answer carries only the counts, branches and flags the form shows.
 When "Bring my local copy up to date" moved the base, ``init_company`` reads
@@ -80,9 +80,12 @@ def test_with_several_accounts_only_a_member_or_the_first_account_may_check(
 
     stranger = _member(sqlite_session, None, "Viewer")
     company = _company(sqlite_session)
-    member = _member(sqlite_session, company.id, "Viewer")
+    member = _member(sqlite_session, company.id, "Manager")
+    viewer = _member(sqlite_session, company.id, "Viewer")
     refused = test_client.post(URL, json=body, headers=stranger)
     assert refused.status_code == 403 and "first account" in refused.text
+    # A Viewer runs nothing and chooses no folder (issue #952).
+    assert test_client.post(URL, json=body, headers=viewer).status_code == 403
     assert test_client.post(URL, json=body, headers=member).status_code == 200
     assert test_client.post(URL, json=body, headers=first).status_code == 200
     assert test_client.post(URL, json=body).status_code == 401
@@ -96,7 +99,7 @@ def test_each_account_is_rate_limited(
     monkeypatch.setattr(settings, "GIT_CHECK_RATE_LIMIT", "2/minute")
     company = _company(sqlite_session)
     one = _member(sqlite_session, company.id, "Owner")
-    other = _member(sqlite_session, company.id, "Viewer")
+    other = _member(sqlite_session, company.id, "Manager")
     body = {"project_path": str(clone)}
 
     codes = [

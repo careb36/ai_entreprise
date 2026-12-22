@@ -537,7 +537,8 @@
       }
     },
     "stepsLabel": "Wizard steps",
-    "stepDone": "(done)"
+    "stepDone": "(done)",
+    "notAllowed": "On this instance, a company is created by an Owner of one or by the first account. To work here, ask for an invitation to an existing company."
   },
   "sprintBoard": {
     "title": "Start New Sprint",
@@ -1471,7 +1472,16 @@
     "yourCompanies": "Your companies",
     "companyCount_one": "{{count}} company",
     "companyCount_other": "{{count}} companies",
-    "productName": "La Fabrique"
+    "productName": "La Fabrique",
+    "registration": {
+      "invite": "New accounts here need an invitation: open the link you were sent by the person who invited you.",
+      "closed": "This instance does not take registrations. Sign in with your company's single sign-on, or ask whoever runs it.",
+      "first": "This is the first account of this instance. Later ones will need an invitation.",
+      "invited": "You are accepting an invitation: use the address it was sent to. After you log in, you join the company.",
+      "invalid": "This invitation cannot be used with this address: it was sent to another one, was already used or has expired. Ask for a new link.",
+      "loginToAccept": "Log in with the invited address to accept the invitation, or register if you have no account yet.",
+      "passwordRule": "At least {{min}} characters, and at most 72 bytes."
+    }
   },
   "agentsConfig": {
     "title": "Agents",
@@ -1776,10 +1786,10 @@
     },
     "invite": "Invite",
     "inviting": "Inviting…",
-    "invited": "An invitation is waiting for {{email}} as {{role}}. They join once they accept it after signing in with that address.",
+    "invited": "An invitation is waiting for {{email}} as {{role}}. Send them this link: they join when they open it and log in with that address.",
     "inviteError": "Could not invite: {{message}}",
     "managersOnly": "Only managers and owners can invite members. Your role here is {{role}}.",
-    "inviteLink": "Link you can send them (it works only for that address)",
+    "inviteLink": "Their link (shown once; it works only for that address)",
     "roleTooHigh": "Your role cannot invite with this role: a manager invites viewers and managers; only an owner invites an owner.",
     "pendingTitle": "Pending invitations",
     "pendingNone": "No pending invitations.",
@@ -4933,7 +4943,8 @@
     "tokenExpired": "This invitation has expired. Ask for a new one.",
     "subtitle": "Invitations to join a company, waiting for your answer.",
     "count_one": "{{count}} invitation",
-    "count_other": "{{count}} invitations"
+    "count_other": "{{count}} invitations",
+    "needsLink": "Open the link {{inviter}} sent you to accept it."
   },
   "findings": {
     "title": "Findings",
