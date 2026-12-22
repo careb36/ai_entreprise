@@ -60,6 +60,9 @@ _WORDS = {
         ("warning", "warnings", "deselected", "rerun", "total", "expected fail"), None
     ),
 }
+# A summary line is short; a longer one is not matched, so its cost is bounded.
+MAX_LINE = 400
+_BLANKS = re.compile(r"\s+")
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _COUNT = r"\d+ [a-z][a-z ]*?"
 # ``1 passed, 2 skipped in 0.04s``, ``  1 passing (1ms)``, ``  1 passed (6s)``,
@@ -272,8 +275,9 @@ def read(output: str | None) -> dict[str, int | None] | None:
     progress = ""
     for raw in re.split(r"[\r\n]+", _ANSI.sub("", output or "")):
         line = raw.rstrip()
-        if not line:
+        if not line or len(line) > MAX_LINE:
             continue
+        line = _BLANKS.sub(" ", line)
         found = None
         if _NONE.match(line):
             none = True

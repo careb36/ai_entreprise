@@ -35,6 +35,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
+MAX_LINE = 2000  # What of a line is read, so its cost is bounded.
+REACH = 300  # How many lines away a mark's test is looked for.
 BEFORE, INLINE, BODY, FILE = "before", "inline", "body", "file"
 _JS = r"[cm]?[jt]sx?"
 _QUOTED = r"\s*\(\s*(?P<q>[\"'`])(?P<name>.+?)(?P=q)"
@@ -175,7 +177,7 @@ def _hunks(diff: str, sign: str) -> list[list[tuple[str, bool]]]:
         if line.startswith("@@"):
             hunks.append([])
         elif hunks and line[:1] in (" ", sign):
-            hunks[-1].append((line[1:], line[0] == sign))
+            hunks[-1].append((line[1:MAX_LINE], line[0] == sign))
     return hunks
 
 
@@ -199,7 +201,8 @@ def _marks(stack: _Stack, diff: str, sign: str) -> list[tuple[str | None, str, b
                     found.append((name, text, True))
                     continue
                 place = BODY  # ``test.skip(condition)`` inside a test.
-            after, above = range(index + 1, len(hunk)), range(index, -1, -1)
+            after = range(index + 1, min(index + REACH, len(hunk)))
+            above = range(index, max(index - REACH, -1), -1)
             defined = next(
                 (
                     (name, hunk[i][1])

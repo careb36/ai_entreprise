@@ -73,7 +73,7 @@ _JS = r"\.[cm]?[jt]sx?"
 # Files whose whole purpose is how tests run, by path.
 _OWN_FILES = re.compile(
     r"(?:^|/)(?:"
-    r"conftest\.py|\.?pytest\.(?:ini|toml)|noxfile\.py|\.noserc|sitecustomize\.py|usercustomize\.py|[^/]+\.pth"
+    r"conftest\.py|\.?pytest\.(?:ini|toml)|noxfile\.py|\.noserc|sitecustomize\.py|usercustomize\.py"
     rf"|(?:jest|vitest|karma|ava|jasmine|web-test-runner)\.(?:config|conf|setup|workspace|projects)(?:\.[\w-]+)*(?:{_JS}|\.json)"
     rf"|vitest\.[\w-]+\.config{_JS}|jest\.[\w-]+\.config{_JS}|setupTests{_JS}|\.mocharc(?:\.\w+)?|\.taprc|jasmine\.json|bunfig\.toml"
     r"|\.cargo/config(?:\.toml)?|nextest\.toml|\.mvn/(?:maven|jvm)\.config|[^/]+\.runsettings|testconfig\.json|xunit\.runner\.json"
@@ -86,10 +86,10 @@ _BROWSER_TESTS = re.compile(
     r"(?:^|/)(?:e2e|cypress|playwright)/|\.(?:spec|e2e|cy)\.[cm]?[jt]sx?$"
 )
 # A module in the folder tests run from is imported before an installed one.
-_STAND_IN = re.compile(r"^(?:_?pytest|unittest|pluggy|nose2?)(?:\.py$|/)")
+_STAND_IN = re.compile(r"^(?:_?pytest|unittest|pluggy|nose2?)(?:\.py|/__init__\.py)$")
 # Files that reach tests outside their own folder.
 _REACHES_OUT = re.compile(
-    r"(?:^|/)(?:conftest\.py|(?:site|user)customize\.py|[^/]+\.pth"
+    r"(?:^|/)(?:conftest\.py|(?:site|user)customize\.py"
     r"|(?:\.venv|venv|site-packages|node_modules|vendor/bin)/.+)$"
 )
 _TASK_FILES = {

@@ -23,8 +23,11 @@ import shlex
 import tomllib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from itertools import islice
 from typing import Any
 
+# A file past these is not compared by its parts, so the cost is bounded.
+MAX_TEXT, MAX_LINE, MAX_BLOCKS = 256 * 1024, 4000, 50
 # The ``test`` script ``npm init`` writes: it says that there is no suite.
 _NPM_PLACEHOLDER = "no test specified"
 _RUNNER_PREFIXES = {
@@ -289,7 +292,7 @@ def _ini(text: str, _entries: set[str]) -> dict[str, Any]:
 
 
 _RULE = re.compile(
-    r"^(?P<names>[^\s:#=][^:=#]*?)\s*(?:\([^)]*\))?:{1,2}(?!=)\s*(?P<deps>[^#]*)"
+    r"^(?P<names>[^\s:#=(][^:=#(]*)(?:\([^)]*\) ?)?:{1,2}(?!=)\s*(?P<deps>[^#]*)"
 )
 _VARIABLE = re.compile(
     r"^(?:export\s+|override\s+)*(?P<name>[\w.-]+)\s*(?:[:?+!]{0,3}=)\s*(?P<value>.*)$"
@@ -359,7 +362,6 @@ def _targets(text: str, entries: set[str]) -> dict[str, Any]:
     return setup | _closure([e or first for e in entries], reach, value)
 
 
-_PLUGIN = re.compile(r"<plugin>.*?</plugin>", re.DOTALL)
 _SKIPS = re.compile(
     r"<(maven\.test\.\w+(?:\.\w+)?|skip(?:Tests|ITs|UnitTests)|testFailureIgnore|surefire\.[\w.]+|testSourceDirectory)>([^<]*)<"
 )
@@ -368,7 +370,7 @@ _SKIPS = re.compile(
 def _pom(text: str, _entries: set[str]) -> dict[str, Any]:
     plugins = [
         re.sub(r"\s+", " ", p)
-        for p in _PLUGIN.findall(text)
+        for p in (part.partition("</plugin>")[0] for part in text.split("<plugin>")[1:])
         if re.search(r"surefire|failsafe", p)
     ]
     return ({"surefire": plugins} if plugins else {}) | dict(_SKIPS.findall(text))
@@ -377,7 +379,7 @@ def _pom(text: str, _entries: set[str]) -> dict[str, Any]:
 def _blocks(text: str, header: re.Pattern[str]) -> list[str]:
     """Each brace block whose opening line matches *header*, spaces folded."""
     found = []
-    for match in header.finditer(text):
+    for match in islice(header.finditer(text), MAX_BLOCKS):
         depth, end = 0, len(text)
         for index in range(match.end() - 1, len(text)):
             depth += {"{": 1, "}": -1}.get(text[index], 0)
@@ -513,6 +515,8 @@ def test_setup(path: str, text: str, entries: set[str]) -> dict[str, Any] | None
     reader = _reader(path)
     if reader is None:
         return {}
+    if len(text) > MAX_TEXT or any(len(x) > MAX_LINE for x in text.splitlines()):
+        return None
     try:
         return reader[0](text, entries)
     except (ValueError, TypeError, AttributeError, configparser.Error, RecursionError):

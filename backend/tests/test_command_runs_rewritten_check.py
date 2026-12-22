@@ -570,3 +570,8 @@ def test_the_verifier_raises_the_tier_and_names_the_file(sqlite_session):
     # Another task is not.
     other = _verify(sqlite_session, company, plain, ref="task-8")
     assert {c["name"]: c for c in other.checks}["risk_tier"]["tier"] == "low"
+
+
+def test_a_project_file_that_only_looks_like_one_of_a_runner_does_not_hold():
+    for path in ("models/best.pth", "unittest/test_a.py", "src/pytest_tools.py"):
+        assert _held(_evidence(_write(path, None, "x\n"))) == [], path
