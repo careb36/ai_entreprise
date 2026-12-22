@@ -45,7 +45,7 @@ def test_a_request_without_a_sandbox_is_contained_by_the_floor(
     result = shell_exec.execute_shell_command("echo advice", str(tmp_path))
     assert result["success"] and result["stdout"] == "advice\n"
     args = fake_runtime.read_text().splitlines()
-    assert args[:2] == ["run", "--rm"] and "none" in args  # network off
+    assert args[0] == "run" and "--cidfile" in args and "none" in args  # network off
     assert result["sandbox"]["mode"] == "container"
     assert result["sandbox"]["forced_by_daemon"] is True
     assert result["sandbox"]["isolated"] is True

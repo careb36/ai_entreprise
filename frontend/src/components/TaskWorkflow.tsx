@@ -10,6 +10,7 @@ import {
   useTaskWorkflow, type GuardState, type ProducedItem, type StepState, type TaskWorkflow as Projection,
   type WorkflowGuard, type WorkflowStep,
 } from '../services/workflows'
+import { ReleaseRuns } from './ReleaseRuns'
 import { Badge, LoadError, LoadingRows, Panel, StatusBadge, type StatusLook } from './ui'
 
 const STEP_LOOK: Record<StepState, StatusLook> = {
@@ -131,9 +132,15 @@ function WorkflowBody({ data }: { data: Projection }) {
         </dl>
       </div>
       <ol className="data-list" aria-label={t('workflow.stepsLabel')}>
-        {data.steps.map(step => <StepRow key={step.key} step={step} />)}
+        {data.steps.map(step => <StepRow key={step.key} step={step} beside={sideBySide(data.steps, step)} />)}
         <GuardRow guard={data.guard} />
       </ol>
+      {data.after_done && (
+        <section className="border-t border-surface-700 px-3 py-2.5" aria-label={t('workflow.release.afterDone')}>
+          <h4 className="mb-1.5 text-xs font-medium text-fg">{t('workflow.release.afterDone')}</h4>
+          <ReleaseRuns applies={data.after_done.applies} runs={data.after_done.runs} none={t('workflow.release.afterDoneNone')} />
+        </section>
+      )}
     </>
   )
 }
@@ -155,7 +162,17 @@ function Produced({ items }: { items: ProducedItem[] }) {
   )
 }
 
-function StepRow({ step }: { step: WorkflowStep }) {
+/**
+ * The other reviews that run side by side with *step* (docs/WORKFLOWS.md
+ * §3.3, slice 7): reviews of one ready set, joined by the platform from each
+ * one's recorded verdict.
+ */
+function sideBySide(steps: WorkflowStep[], step: WorkflowStep): string[] {
+  if (step.type !== 'review') return []
+  return steps.filter(s => s.type === 'review' && s.ready_set === step.ready_set && s.key !== step.key).map(s => s.key)
+}
+
+function StepRow({ step, beside }: { step: WorkflowStep, beside: string[] }) {
   const { t } = useTranslation()
   const look = STEP_LOOK[step.state] ?? STEP_LOOK.not_projected
   const who = step.type === 'review' ? step.reviewer : null
@@ -174,6 +191,9 @@ function StepRow({ step }: { step: WorkflowStep }) {
           {step.verdict && step.tests?.outcome && ' · '}
           {step.tests?.outcome && t('workflow.tests', { outcome: step.tests.outcome })}
         </p>
+      )}
+      {beside.length > 0 && (
+        <p className="text-fg-muted">{t('workflow.sideBySide', { steps: beside.join(', ') })}</p>
       )}
       {step.type === 'approve' && <ApproveRule config={step.config} />}
       {step.detail && <p className="line-clamp-3 whitespace-pre-wrap break-words text-fg">{step.detail}</p>}

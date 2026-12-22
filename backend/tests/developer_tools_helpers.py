@@ -102,8 +102,10 @@ class _Model:
         self.answers = list(answers)
         self.requests = []
 
-    def chat(self, messages, model, role, bu_id=None, tools=None):
-        self.requests.append({"messages": list(messages), "tools": tools})
+    def chat(self, messages, model, role, bu_id=None, tools=None, tool_choice=None):
+        self.requests.append(
+            {"messages": list(messages), "tools": tools, "tool_choice": tool_choice}
+        )
         return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
 
 

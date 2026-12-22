@@ -22,10 +22,16 @@ answers whether the task worker can run it as written, and how:
   and nothing waits for it (§3.4), so a step whose ``after`` names one is
   refused, and so is one that follows the ``approve`` step, which finishes
   only when the task closes: notifying then is the after-done workflow's
-  (slice 8), and the webhook's ``task_done`` already says it.
-- ``reviews``: the ``review`` steps in order, each with its ``key`` and the
-  ``role`` it names (slice 5: one or more, each by another role; the run
-  time rule that no role reviews its own work is ``worker/review_steps``).
+  (slice 8, ``workflow_release_plan``), and the webhook's ``task_done``
+  already says it.
+- ``reviews``: the ``review`` steps in order, each with its ``key``, the
+  ``role`` it names and its ``group`` (slice 5: one or more, each by another
+  role; the run time rule that no role reviews its own work is
+  ``worker/review_steps``). Since slice 7 reviews that become ready together
+  share a group and run in parallel: a fan-out over the current delivery,
+  then a join that every step after them waits for (§3.3). A group whose
+  join some later step does not wait for is refused (``engine_join``), and
+  so is a step of another type beside a review (``engine_order``).
 - ``approve``: the ``approve`` step's ``when`` and ``approver`` (slice 5):
   ``person_only`` or a subset of the Manager policy's accept rules, which
   only ever narrows the policy (I9); ``None`` without one.
@@ -40,11 +46,14 @@ whether QA's review is in it (§9 decision 1), and whether an ``approve``
 step is written out (the guard asks a person either way, I2). Slice 5 adds
 its budgets, reviews by any catalogue role in sequence, and an ``approve``
 step that asks for acceptance every time or narrows who may accept, its
-``notify`` steps and a rework budget per source. Every other field must say
-what today's loop does; the rest comes with slices 7, 8 and 9.
+``notify`` steps and a rework budget per source; slice 7, reviews side by
+side. Every other field must say what today's loop does; the console
+producer comes with slice 9. Since slice 8 an after-done or sprint-close
+definition is planned by ``workflow_release_plan``.
 
 Pure: no I/O. Taken from Aixle Flow (Apache 2.0), read as data only:
-ready-set scheduling with an unsatisfiable graph treated as a failure.
+ready-set scheduling with an unsatisfiable graph treated as a failure, and
+parallel steps as the steps of one ready set joined by every step after.
 """
 
 from __future__ import annotations
@@ -52,6 +61,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from services.contracts import workflow_release_plan
 from services.contracts.workflows import (
     ACCEPTANCE_TESTS_KIND,
     APPROVE_RULES,
@@ -86,9 +96,9 @@ _LATER: dict[str, int | None] = {
     "type": None,
     "config": 5,
     "count": None,
-    "order": 7,
-    "lifecycle": 8,
-    "after_done": 8,
+    "order": None,
+    "join": None,
+    "after_done": None,
     "console": 9,
 }
 
@@ -134,13 +144,12 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
     """Whether the engine runs *definition* as written: ``runs``, the
     ``order`` of its steps, ``has_review`` and the ``refusals``."""
     refusals: list[dict] = []
+    if definition.get("lifecycle") in workflow_release_plan.RELEASE_LIFECYCLES:
+        # After-done and sprint-close workflows (slice 8).
+        return workflow_release_plan.plan(definition)
     if definition.get("lifecycle") != WORK:
         refusals.append(
-            _refusal(
-                "engine_lifecycle",
-                "after-done and sprint-close workflows are recorded, not run yet",
-                "lifecycle",
-            )
+            _refusal("engine_lifecycle", "not a lifecycle the engine runs", "type")
         )
         return _result(refusals, [], False)
     kind = (definition.get("applies_to") or {}).get("kind")
@@ -189,16 +198,21 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
     order = [key for ready in sets for key in ready]
     types = [next(s["type"] for s in steps if s["key"] == k) for k in order]
     ranks = [STAGES.index(t) for t in types if t in STAGES]
-    if any(len(ready) > 1 for ready in sets) or ranks != sorted(ranks):
+    by_key = {s["key"]: s for s in steps}
+    side = [r for r in sets if len(r) > 1]
+    if ranks != sorted(ranks) or any(
+        by_key[k]["type"] != "review" for r in side for k in r
+    ):
         refusals.append(
             _refusal(
                 "engine_order",
                 "the steps must follow one another in the order "
                 + " → ".join(STAGES)
-                + "; parallel steps are not run yet",
+                + "; only reviews run side by side",
                 "order",
             )
         )
+    refusals += _joins(steps, sets)
     for required in ("produce", "verify"):
         if required not in seen:
             refusals.append(
@@ -208,9 +222,17 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
                     "count",
                 )
             )
-    by_key = {s["key"]: s for s in steps}
+    group = {
+        k: i
+        for i, keys in enumerate(s for s in sets if _reviews_in(s, by_key))
+        for k in keys
+    }
     reviews = [
-        {"key": k, "role": by_key[k]["config"].get("role", "QA")}
+        {
+            "key": k,
+            "role": by_key[k]["config"].get("role", "QA"),
+            "group": group[k],
+        }
         for k in order
         if by_key[k]["type"] == "review"
     ]
@@ -227,6 +249,33 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
         None,
     )
     return _result(refusals, order, bool(reviews), reviews, approve, notify)
+
+
+def _reviews_in(keys: list[str], by_key: Mapping[str, Mapping[str, Any]]) -> bool:
+    return any(by_key[k]["type"] == "review" for k in keys)
+
+
+def _joins(steps: list[dict[str, Any]], sets: list[list[str]]) -> list[dict]:
+    """A set of reviews side by side is a fan-out; every step that becomes
+    ready after it must wait for each of its branches (the join, §3.3)."""
+    before = ancestors(steps)
+    out: list[dict] = []
+    for index, ready in enumerate(sets):
+        if len(ready) < 2:
+            continue
+        for later in (k for keys in sets[index + 1 :] for k in keys):
+            missed = [k for k in ready if k not in before.get(later, set())]
+            if missed:
+                out.append(
+                    _refusal(
+                        "engine_join",
+                        f"{later} does not wait for {', '.join(missed)}: every step "
+                        "after reviews side by side waits for all of them",
+                        "join",
+                        later,
+                    )
+                )
+    return out
 
 
 def _notify_steps(steps: list[dict[str, Any]]) -> tuple[list[dict], list[dict]]:
@@ -247,8 +296,9 @@ def _notify_steps(steps: list[dict[str, Any]]) -> tuple[list[dict], list[dict]]:
                     _refusal(
                         "engine_notify_after_close",
                         "a notify step after the approve step would run when the "
-                        "task closes: that is the after-done workflow's, and the "
-                        "webhook's task_done event already says it",
+                        "task closes: bind an after-done workflow with a notify "
+                        "step to the done column, or rely on the webhook's "
+                        "task_done event",
                         "after_done",
                         step["key"],
                     )

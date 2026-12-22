@@ -8,11 +8,22 @@ those comments to the run: the workspace daemon reads them with the person's
 ``source``, its id there and its page. Reading again updates a comment that
 was edited there while it still waits here, and never duplicates one.
 
-They are a person's words, like any comment written here: they appear on
+They are a reviewer's words, like any comment written here: they appear on
 the lines they are about, and the next review a Manager submits carries the
 open ones to whoever must act. A review submitted on the platform decides
 nothing here; its state (``CHANGES_REQUESTED``, ``APPROVED``) is kept beside
 its text.
+
+What the forge says about a comment's thread is kept as the forge answered it
+(issue #920, PROTOCOL.md §5.18), each field empty when the daemon did not say
+(an older daemon, GitLab's missing flags), which keeps today's behaviour:
+
+- ``external_resolved``: resolved there, so no review carries it as rework;
+- ``external_outdated``: the code changed since; its ``line`` is the line it
+  was written on, at ``external_anchor_commit``, and it is carried marked so,
+  never moved to whatever today's code has at that line;
+- ``external_author_type``: ``bot`` or ``user``. A bot's comment is kept and
+  carried (its finding may still matter), labelled as the bot's.
 
 Reading the forge is contact with it: only a company whose forge policy is
 ``publish`` reads comments back (issue #727; 409 ``forge_disabled`` otherwise).
@@ -20,6 +31,7 @@ Reading the forge is contact with it: only a company whose forge policy is
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from models.agent_run import AgentRun
@@ -31,6 +43,8 @@ from services.platform import forge_policy_setting
 
 SOURCES = ("github", "gitlab")
 MAX_BODY_CHARS = 4000
+AUTHOR_TYPES = ("bot", "user")
+_COMMIT = re.compile(r"^[0-9a-f]{7,64}$")
 
 
 class SyncRefused(Exception):
@@ -76,6 +90,26 @@ def _body(item: dict[str, Any]) -> str:
     return body[:MAX_BODY_CHARS]
 
 
+def _flag(item: dict[str, Any], key: str) -> bool | None:
+    value = item.get(key)
+    return value if isinstance(value, bool) else None
+
+
+def thread_state(item: dict[str, Any]) -> dict[str, Any]:
+    """The forge's thread state of one daemon item, each field ``None`` when unsaid."""
+    outdated = _flag(item, "outdated")
+    commit = str(item.get("anchor_commit") or "").lower()
+    kind = item.get("author_type")
+    return {
+        "external_resolved": _flag(item, "resolved"),
+        "external_outdated": outdated,
+        "external_anchor_commit": commit
+        if outdated and _COMMIT.match(commit)
+        else None,
+        "external_author_type": kind if kind in AUTHOR_TYPES else None,
+    }
+
+
 def import_comments(
     session: Session, run: AgentRun, publication: RunPublication, reply: dict[str, Any]
 ) -> dict[str, Any]:
@@ -119,6 +153,7 @@ def import_comments(
             if str(item.get("url") or "").startswith("https://")
             else None,
             "external_state": str(item["state"]) if item.get("state") else None,
+            **thread_state(item),
         }
         comment = existing.get(external_id)
         if comment is None:
@@ -150,4 +185,8 @@ def import_comments(
         "added": added,
         "updated": updated,
         "truncated": bool(reply.get("truncated")),
+        # Whether the daemon read the threads' state (``None``: it did not say).
+        "thread_state": reply.get("thread_state")
+        if isinstance(reply.get("thread_state"), bool)
+        else None,
     }

@@ -33,13 +33,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from models import BacklogItem, Company, Sprint
+from models import BacklogItem, Sprint
 from models.audit import AuditLog
 from sqlmodel import Session, select
 
 from services.contracts import company_limits
 from services.loop import sprint_control
 from services.models import run_cost
+from services.platform import company_limits_setting
 from services.platform.agent_service import AgentService
 from services.platform.glassroom import publish_glassroom
 from services.tasks import task_events
@@ -50,8 +51,7 @@ REACHED_ACTION = "sprint_budget_reached"
 
 def budget_of(session: Session, company_id: int) -> tuple[int, int]:
     """The company's sprint budget in cents (``0``: none) and its warning percent."""
-    company = session.get(Company, company_id)
-    limits = company_limits.parse(company.limits if company else None)
+    limits = company_limits_setting.stored(session, company_id)
     return (
         int(limits.get("sprint_budget_cents") or 0),
         int(

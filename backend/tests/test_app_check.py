@@ -583,22 +583,22 @@ def test_an_application_that_never_listens_is_stopped_at_the_bound(tmp_path):
     )
 
 
-def test_a_server_error_on_the_probe_is_refuted(tmp_path):
+@pytest.mark.parametrize("code, outcome", [(500, "refuted"), (404, "unverifiable")])
+def test_a_server_or_client_error_on_the_probe_is_not_a_pass(tmp_path, code, outcome):
+    server = """
+        import http.server, os
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(CODE); self.end_headers()
+        http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), H).serve_forever()
+        """
     (tmp_path / "server.py").write_text(
-        textwrap.dedent(
-            """
-            import http.server, os
-            class H(http.server.BaseHTTPRequestHandler):
-                def do_GET(self):
-                    self.send_response(500); self.end_headers()
-            http.server.HTTPServer(("127.0.0.1", int(os.environ["PORT"])), H).serve_forever()
-            """
-        )
+        textwrap.dedent(server.replace("CODE", str(code)))
     )
     port, reply = _check(tmp_path, start=f"{PY} server.py")
-    assert reply["probe"]["status"] == 500
     check = app_check.check_app({"app_run": {"command": "x", "port": port, **reply}})
-    assert check["outcome"] == "refuted" and "answered 500" in check["observation"]
+    assert (check["outcome"], check["probe_status"]) == (outcome, code)
+    assert f"answered {code}" in check["observation"]
 
 
 def test_the_e2e_command_runs_against_the_running_application(tmp_path):

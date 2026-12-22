@@ -16,7 +16,7 @@ const server = (id: number, name: string, extra: Record<string, unknown> = {}) =
   roles: [], enabled: true, description: null, timeout_seconds: 30, created_by: null, created_at: null, updated_at: null,
   start_refused: null, env_keys: [], header_names: ['Authorization'], secrets_readable: true, ...extra,
 })
-const servers = [server(1, 'docs'), server(2, 'local', { transport: 'stdio', url: null, command: 'npx', args: ['tool'], enabled: false, start_refused: 'npx is not on MCP_STDIO_ALLOWED_COMMANDS' })]
+const servers = [server(1, 'docs', { read_only_tools: ['search', 'get'] }), server(2, 'local', { transport: 'stdio', url: null, command: 'npx', args: ['tool'], enabled: false, start_refused: 'npx is not on MCP_STDIO_ALLOWED_COMMANDS' })]
 
 function routed() {
   return vi.fn(async (url: string, init?: RequestInit) => {
@@ -56,6 +56,9 @@ describe('McpServers', () => {
     expect(within(list).getByText('docs')).toBeInTheDocument()
     expect(within(list).getAllByText(/Secrets: Authorization/)).toHaveLength(2)
     expect(within(list).getByText(/would not start it: npx is not on/)).toBeInTheDocument()
+    // The company's read-only list, not the server's hints (issue #934).
+    expect(within(list).getByText("Read-only by the company's list: search, get")).toBeInTheDocument()
+    expect(within(list).getByText('No tool listed as read-only: every call raises the risk tier')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 

@@ -8,7 +8,7 @@ code and the research tools. Read this before changing
 - **Folder:** `backend/app/services/tools/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [evidence](evidence.md), [workspace](workspace.md).
 - **Interface:** `board_tools`, `code_graph`, `code_level`, `developer_tools`, `edit_lint`, `mcp_tools`, `registry_lookup`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `workspace_edits`.
-- **Modules:** `board_tools`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_policy`, `mcp_tools`, `program_runs`, `registry_lookup`, `repo_map`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
+- **Modules:** `board_tools`, `budget_end`, `check_scripts`, `code_graph`, `code_graph_edges`, `code_graph_names`, `code_graph_neo4j`, `code_graph_runs`, `code_graph_store`, `code_graph_tasks`, `code_level`, `developer_tool_replies`, `developer_tool_schemas`, `developer_tools`, `docs_write_policy`, `edit_lint`, `lsp_navigation`, `mcp_client`, `mcp_config`, `mcp_instructions`, `mcp_outcome`, `mcp_policy`, `mcp_sessions`, `mcp_tools`, `parallel_calls`, `program_runs`, `registry_lookup`, `repeat_guard`, `repo_map`, `research_charset`, `research_http`, `research_registries`, `research_schemas`, `research_tools`, `result_spill`, `review_tools`, `signature_lookup`, `task_worktree`, `test_commands`, `test_runs`, `tool_history`, `tool_names`, `workspace_docs_build`, `workspace_documents`, `workspace_edits`, `workspace_facts`, `workspace_git`, `workspace_lint`, `workspace_navigation`, `workspace_reads`.
 - **HTTP adapters:** `mcp_client` (the MCP transports), `research_http` (`default_http`, raising `ResearchFetchError`). Only these import an HTTP library; they return data and raise named errors.
 
 ## How it works
@@ -24,14 +24,19 @@ the research tools (S, allowed hosts only); a step without X or W never gets
 those tools, whatever the role. The run's `tools_offered` names the tools,
 those withheld and why, and the `step` and its `families`. The worker then
 runs `mcp_tools.chat_with_tools`: at most a bounded number of rounds, then one
-request without tools, so a task always ends in a deliverable. Tools are
+request that keeps the same tools with `tool_choice: "none"`, so a task always
+ends in a deliverable and the provider's cached prefix (tool schemas
+included) still matches (`budget_end`, issue #938, after DeepSeek Harness).
+Calls the model makes in that answer anyway are not run: they are dropped and
+named in `tool_loop.calls_after_budget`, and an answer with no text left is no
+deliverable. Tools are
 offered as `<server>__<tool>`; `workspace`, `research` and `board` are reserved
 server names. Each call is recorded on the Verifier's evidence as `tool_calls`.
 
 The loop counts its own rounds: the answer carries `tool_loop`, and the run's
 evidence `rounds_used` (rounds in which the model called tools), `rounds_max`
-and `rounds_exhausted` (the limit was reached and the last request went
-without tools). When the final answer is only a tool call typed out as text
+and `rounds_exhausted` (the limit was reached and the last request allowed no
+tool call). When the final answer is only a tool call typed out as text
 (`contracts.tool_calls.written_as_text`), `tool_loop.not_a_deliverable` says
 so, and the worker takes it like an empty answer (`loop/answers.llm_failure`):
 no delivery. The worker queues the task again once, with a fresh tool budget
@@ -52,9 +57,17 @@ call written as text; the tool budget had run out" if it happens again.
   pauses the sprint (`loop/daemon_gate.py`).
 - The repository map, the related code and the stored code graph are context,
   never evidence.
-- A tool without a read-only annotation raises the delivery's risk tier to at
-  least `medium`; so does a modified file never read while the tools were in
-  use.
+- A tool call La Fabrique does not know to be read-only raises the
+  delivery's risk tier to at least `medium` (`evidence/risk.py`), and so does
+  a call whose outcome is unknown; a server's `readOnlyHint` is its claim
+  (`server_annotations`) and never counts. Only the built-in reads and the
+  tools a Manager lists in the server's `readOnlyTools` (audited) count as
+  read-only. So does a modified file never read while the tools were in use.
+- An MCP call's `outcome` is the backend's: `completed` (the server
+  answered), `not_run` (nothing was sent) or `unknown` (sent, no answer: a
+  timeout or a connection that closed in flight). An unknown outcome is
+  never resent, and the model is told it may have taken effect and to check
+  before calling again.
 - MCP servers are the operator's to allow (`mcp_policy.py`, SECURITY.md §8.7).
   Stdio only for a command whose absolute path is on
   `MCP_STDIO_ALLOWED_COMMANDS` (empty by default, so off), spawned without a
@@ -63,7 +76,8 @@ call written as text; the tool budget had run out" if it happens again.
   every start and again on connect. Every stdio start is audited before it
   happens, and a start that cannot be audited does not happen.
 - MCP secrets are Fernet-encrypted; the API returns only their names. Results
-  are masked for the server's secrets and cut.
+  are masked for the server's secrets and fitted to the result budget
+  (`result_spill`).
 - The workspace tools never reach outside the project, into VCS metadata, a
   file that may hold secrets or a symlink that leads out. Secret-looking lines
   are redacted before the model sees them (`context_read.redact_secrets`).
@@ -85,6 +99,40 @@ call written as text; the tool budget had run out" if it happens again.
 
 ## Components
 
+### Long results and repeated calls (issue #897)
+
+- `result_spill.py`: a result over the box's `result_max_chars`, in every
+  toolbox (workspace, MCP, research, board), is shown as its head, `[...]`,
+  its tail and a notice naming a handle, all within the budget (`fit`). The
+  whole text, as the model would have seen it (an MCP server's secrets
+  masked, a read redacted), is kept in the backend's memory for the turn's
+  tool loop (`run_scope`, opened by `chat_with_tools`), keyed by the run, the
+  call's sequence and the sha256; never on the user's disk or through the
+  daemon. `results__read` (handle, offset, length; offered by
+  `chat_with_tools` from the first round, read-only) gives any part of it
+  back, at most the result budget per call, only within the same loop. The
+  observation of the cut call carries `spill` (handle, sha256, characters
+  kept and shown); a `results__read` carries `spill_read`. The store holds at
+  most `TOOL_RESULT_SPILL_MAX_CHARS` characters (oldest dropped first; `0`:
+  off), nothing older than an hour, and drops a loop's texts when it ends.
+  When the text cannot be kept the cut is head-only as before; the
+  observation's `result_sha256` is always the whole text's. An old result
+  summarized by `tool_history` names its handle. `results` is a reserved
+  server name. The head-and-tail fitting is ported from DeepSeek Harness's
+  spill policy (MIT).
+- `repeat_guard.py`: inside one `chat_with_tools` loop, the run of calls in a
+  row with the same tool name and the same arguments (deep key sort). At each
+  count of `TOOL_REPEAT_THRESHOLDS` (3, 5, 8) a reminder is appended to that
+  call's result, the newest message (older ones are never edited, so the
+  prefix a provider caches stays): a short one first, then one naming the
+  tool, the count and the arguments (500 characters at most). Advisory: no
+  call is refused or changed. A successful call to a polling tool
+  (`*__wait*`, `*__poll*`) ends the run. The observation of a repeated call
+  carries `repeat_count`; `tool_loop.repeat_chain` (the longest run and each
+  reminder, with the arguments' sha256) goes on the run's evidence
+  (`workspace_edits.observe_tools`), the backend's own count. Ported from
+  DeepSeek Harness's `repeat-tool-reminder` (MIT).
+
 ### MCP tools
 
 - `mcp_tools.py`: `Toolbox.load` for a role, `chat_with_tools`, the observations.
@@ -94,6 +142,33 @@ call written as text; the tool budget had run out" if it happens again.
 - `mcp_policy.py`: what may be saved and started (`normalize_server`).
 - `mcp_client.py`: the transports on the official `mcp` package, with the
   pinned HTTP transport.
+- `mcp_sessions.py` (issue #934): one connection per server for a toolbox's
+  tool loop, opened at discovery and closed when `chat_with_tools` ends
+  (stdio servers end; a server keeps its state between calls). A server gets
+  `MCP_RECONNECT_BUDGET` new connections after its first, each audited like
+  the first; then its calls are refused unsent (`not_run`). A request goes
+  out again only when it provably did not run: the connection was already
+  closed before sending, or the server answered "session terminated" (once).
+- `mcp_outcome.py`: `completed`, `not_run` or `unknown` from what was raised,
+  and what the model is told. Ported from DeepSeek Harness's MCP diagnostics
+  (`MCP_TIMEOUT`, `MCP_CONNECTION_CLOSED`, `MCP_SERVER_UNAVAILABLE`; MIT).
+- `parallel_calls.py`: a round's consecutive concurrency-safe calls run in a
+  pool of `TOOL_CALLS_MAX_PARALLEL` threads, every other call alone as a
+  barrier; results go back in the model's order. Safe is the platform's
+  knowledge only: `workspace__list`, `read`, `search`, `find_file`,
+  `research__*`, `board__*`, `results__read`, and MCP tools on the company's
+  `readOnlyTools`; never a `readOnlyHint` alone. After DeepSeek Harness's
+  parallel tool-call execution (MIT).
+- `mcp_instructions.py`: the `instructions` a server returns when it
+  initialises go to the model at the end of the system prompt, after La
+  Fabrique's rules, one block per server attributed by name and framed as
+  the server's claim that never widens what the model may do; secrets
+  masked; a text over `MCP_INSTRUCTIONS_MAX_CHARS` is withheld whole. The
+  answer's `tool_loop.mcp_instructions` records each server's characters
+  and sha256, or why it was withheld. After DeepSeek Harness's MCP
+  instructions section (MIT).
+- `tool_names.py`: `resolve_tool_name`, `call_name`, `unknown_tool_note`
+  (re-exported by `mcp_tools`).
 
 ### The research tools
 
@@ -105,6 +180,15 @@ call written as text; the tool budget had run out" if it happens again.
   architecture; `sources.check_sources` is the Verifier's `sources` check.
 - `research_registries.py`: PyPI, npm, crates.io, the Go proxy, OSV.
 - `research_schemas.py`: the tool schemas. `research_http.py`: the fetch.
+- `research_charset.py`: the encoding of a fetched page (issue #929): a byte
+  order mark, then the `Content-Type` charset (RFC 9110), then an HTML
+  `<meta>` in the first 1024 bytes, else UTF-8; labels resolved by the WHATWG
+  Encoding Standard's table onto Python's codecs, decoded strictly. An unknown
+  charset or bytes that do not decode under it fail the fetch by name
+  (`CharsetError`, the observation's `charset_refused`) rather than reach the
+  model as substituted characters; the text is context, never evidence. A
+  malformed list naming UTF-8 (`utf-8,gbk`) is read as strict UTF-8, after
+  DeepSeek Harness (MIT). The observation records `charset` and `charset_from`.
 
 ### The record tools (family E)
 
@@ -401,7 +485,17 @@ call written as text; the tool budget had run out" if it happens again.
   deletion of a folder holding it, no later read covering
   them) stays whole while all the results fit `TOOL_HISTORY_MAX_CHARS`; past
   it the oldest reads go, each line naming the path, the lines and the
-  `workspace__read` call that shows them again (issue #766).
+  `workspace__read` call that shows them again (issue #766). Compaction
+  happens only at a high watermark (issue #933): while the results together
+  stay within `TOOL_HISTORY_COMPACT_AT_CHARS` nothing is changed and the
+  history is only appended to, round notes included, so every request starts
+  with the one before it byte for byte and a provider's prefix cache
+  (DeepSeek's, counted as `cache_hit_tokens`) serves all of it. Past the
+  watermark every round older than the last `TOOL_HISTORY_KEEP_ROUNDS` is
+  compacted at once, and the still-current reads stay whole only within half
+  the watermark, so the next compaction is at least that far away. A round
+  note goes with its round's compaction. Design from DeepSeek Harness (MIT;
+  its `thresholdRatio` and stepped high watermark), no code.
 
 ### The repository map and the code graph
 
@@ -416,6 +510,11 @@ call written as text; the tool budget had run out" if it happens again.
   cannot be read leaves one line naming the cause. Design:
   [`CODE_GRAPH.md`](../archive/design/CODE_GRAPH.md),
   [`code-graph-context.md`](../design/code-graph-context.md).
+- `code_graph_names.py`: the names a task's text mentions (identifiers,
+  bare file names) resolved to the one stored file each names, as extra
+  seeds (`code_graph.name_seeds`, origin `task_names`); a name with more than
+  one candidate gives none. Never asks the daemon. `CODE_GRAPH_TASK_NAMES`
+  turns it off. Design: [`code-graph-context.md`](../design/code-graph-context.md).
 - `code_graph_store.py`, `code_graph_neo4j.py`: the stored graph (Postgres or
   Neo4j, `CODE_GRAPH_STORE`), synced in the background from `workspace.graph`
   for the project folder only; `edges` reads the stored record edges by the
@@ -448,7 +547,7 @@ call written as text; the tool budget had run out" if it happens again.
 
 ## See also
 
-- Settings (`MCP_*`, `DEVELOPER_TOOLS_ENABLED`, `REPO_MAP_MAX_CHARS`, `CODE_GRAPH_*`, `EDIT_LINT_*`, `TOOL_HISTORY_KEEP_ROUNDS`, `TOOL_HISTORY_MAX_CHARS`, `RESEARCH_*`, `GROUNDING_*`): [configuration](../CONFIGURATION.md).
+- Settings (`MCP_*`, `DEVELOPER_TOOLS_ENABLED`, `REPO_MAP_MAX_CHARS`, `CODE_GRAPH_*`, `EDIT_LINT_*`, `TOOL_HISTORY_KEEP_ROUNDS`, `TOOL_HISTORY_MAX_CHARS`, `TOOL_HISTORY_COMPACT_AT_CHARS`, `TOOL_RESULT_SPILL_MAX_CHARS`, `TOOL_REPEAT_THRESHOLDS`, `RESEARCH_*`, `GROUNDING_*`): [configuration](../CONFIGURATION.md).
 - The daemon side (`vscode-daemon/workspace_read.py`, `workspace_edit.py`, `repo_map.py`, `code_graph.py`, `signatures.py`): [workspace](workspace.md).
 - The evidence side (`context_read`, `grounding`, `sources`, `risk`): [evidence](evidence.md).
 - How the context was moved into its folder: [the migration record](../architecture/MIGRATION.md#step-7-tools).

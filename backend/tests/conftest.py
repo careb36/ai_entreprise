@@ -232,13 +232,13 @@ PROCESS_STATE = {
     "services.loop.in_flight._runs": "agent runs in flight, by registration id",
     "services.management.manager_observe._last_credit_probe": "by company id",
     "services.management.manager_observe._bridge": "a test's NATS, loop, requester",
-    # A background integration that an earlier test's event loop dropped
-    # mid-attempt never released its lock, so a later test's sprint 1 found
-    # it held and was never integrated.
+    # A background integration an earlier test's loop dropped mid-attempt kept
+    # its lock, so a later test's sprint 1 found it held and was never integrated.
     "services.platform.locks._local_held": "by sprint or task id",
     "services.platform.login_throttle._records": "sign-in failures by account",
     "services.platform.oidc._discovery_cache": "by issuer, reused by each fake IdP",
     "services.platform.oidc._jwks_cache": "by JWKS URL, holding another test's keys",
+    "services.platform.company_limits_setting._reported": "logged once, by company id",
     "services.models.routing_policy._warned": "warned once: a later test sees none",
     "services.release.integration._LOCKS": "by sprint id",
     "services.release.integration_jobs._RUNNING": "integrations, each of a sprint id",
@@ -393,6 +393,9 @@ def no_scrum_master_proxy(monkeypatch):
     when_loaded("services.learning.wiki_compile", no_proxy)  # the wiki at close (#445)
 
 
+# SCIM (#717), directory sync (#716), board columns (#829 slice 4), and the
+# workflow tables a sprint's close and a task page read (#829 slice 8).
+_PREFIXES = ("scim_", "sso_directory_sync", "board_columns", "workflow_", "release_")
 SQLModel.metadata.create_all(
     _engine,
     tables=[
@@ -440,13 +443,7 @@ SQLModel.metadata.create_all(
         SsoFlowState.__table__,
         SsoDomain.__table__,
         SsoDomainCheck.__table__,
-        Company.metadata.tables["scim_tokens"],  # issue #717
-        Company.metadata.tables["scim_users"],
-        Company.metadata.tables["scim_groups"],  # issue #717, Groups
-        Company.metadata.tables["scim_group_members"],
-        Company.metadata.tables["sso_directory_syncs"],  # issue #716
-        Company.metadata.tables["sso_directory_sync_runs"],
-        Company.metadata.tables["board_columns"],  # issue #829, slice 4
+        *(t for n, t in Company.metadata.tables.items() if n.startswith(_PREFIXES)),
         DocumentationPack.__table__,
         DocumentationLogo.__table__,  # issue #694
         SessionFamily.__table__,

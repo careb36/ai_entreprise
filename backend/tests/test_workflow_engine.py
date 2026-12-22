@@ -219,7 +219,7 @@ def test_a_workflow_without_review_runs_and_says_so():
                 {"key": "ping", "type": "notify", "after": ["accept"]}
             ),
             "engine_notify_after_close",
-            8,
+            None,
         ),
         (
             lambda g: (
@@ -242,7 +242,8 @@ def test_a_workflow_without_review_runs_and_says_so():
             9,
         ),
         (lambda g: g["steps"][1]["config"].update(criteria="run"), "engine_config", 5),
-        (lambda g: g["steps"][-1].update(after=["verify"]), "engine_order", 7),
+        # An approve step beside a review: only reviews run side by side.
+        (lambda g: g["steps"][-1].update(after=["verify"]), "engine_order", None),
     ],
 )
 def test_what_this_engine_cannot_run_is_refused_by_name(change, reason, slice_):

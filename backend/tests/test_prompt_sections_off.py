@@ -146,6 +146,18 @@ def test_a_removed_setting_in_the_environment_is_named_once_and_does_not_stop_st
     assert isinstance(current.CLAUDE_CLI_DEFAULT_COOLDOWN_MINUTES, int)
 
 
+def test_every_removed_setting_stays_declared_so_an_old_env_file_loads():
+    """The settings refuse an unknown key in .env: a removed name that is not
+    declared would stop the backend on a value that no longer does anything
+    (CONTRIBUTING.md §6). CONSOLE_ASSISTANT_EXCERPT_CHARS was read with
+    os.getenv until issue #750 and is named like its siblings."""
+    import config
+    from removed_settings import REMOVED_SETTINGS
+
+    assert set(REMOVED_SETTINGS) <= set(config.Settings.model_fields)
+    assert "CONSOLE_ASSISTANT_EXCERPT_CHARS" in REMOVED_SETTINGS
+
+
 def test_lifecycle_logs_the_warning_at_startup(monkeypatch):
     logged = []
     monkeypatch.setattr(prompt_budget.settings, "PROMPT_SECTIONS_OFF", "nope")

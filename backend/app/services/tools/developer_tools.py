@@ -70,6 +70,7 @@ from services.tools import (
     mcp_tools,
     repo_map,
     research_tools,
+    result_spill,
     task_worktree,
     test_commands,
     test_runs,
@@ -211,10 +212,7 @@ class WorkspaceToolbox:
         )
         observation["read_only"] = tool not in WRITES
         observation.update(extra)
-        if len(text) > self.result_max_chars:
-            observation["truncated"] = True
-            text = text[: self.result_max_chars] + "\n[result cut here]"
-        return observation, text
+        return observation, result_spill.fit(text, self.result_max_chars, observation)
 
     def _run(self, tool: str, arguments: dict[str, Any], extra: dict[str, Any]) -> str:
         root = self.workspace_root

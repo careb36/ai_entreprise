@@ -47,14 +47,24 @@ follow a delivery of that task, one review per delivery at most, and must
 show QA the files that delivery wrote. A request that breaks the order is
 answered as usual and written to ``FAKE_LLM_VIOLATIONS``; the run fails if
 that file is not empty.
+
+With ``FAKE_LLM_REPLAY`` naming a recording's directory it answers no prompt
+itself: every chat call gets the recorded answer of its role
+(``X-Agent-Role``) in call order (``llm_replay.py``, issue #892), and a call
+the recording cannot answer is a violation. ``GET /replay/remaining`` lists
+the recorded calls not made yet.
 """
 
 import base64
 import json
 import os
 import re
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import llm_replay  # beside this script, which runs as a file
 
 PADDING = (
     "The change is small, self-contained and follows the existing layout for "
@@ -71,6 +81,7 @@ VIOLATIONS_LOG = os.environ.get("FAKE_LLM_VIOLATIONS", "fake_llm.violations.log"
 CONNECTIONS_LOG = os.environ.get("FAKE_LLM_CONNECTIONS", "fake_llm.connections.log")
 INTERNAL_TOKEN = os.environ.get("FAKE_LLM_INTERNAL_TOKEN", "")
 PROVIDER_KEY = "e2e-provider-key"
+REPLAY = llm_replay.from_env()
 # The module each requirement's implementation task writes (its slug), by the
 # requirement's title, so QA's acceptance tests, written first, import what
 # the Developer will deliver. The last three are the self-hosting run's
@@ -417,12 +428,31 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def _replay(self, body):
+        """The recorded answer of the caller's role; never one made up."""
+        try:
+            served = REPLAY.serve(self.headers.get("X-Agent-Role") or "unknown", body)
+        except llm_replay.ReplayError as exc:
+            _violation(f"replay: {exc}")
+            return self._send(500, {"error": exc.code, "message": exc.message})
+        if served.hang_seconds:
+            if served.ready_file:
+                with open(served.ready_file, "w") as ready:
+                    ready.write("hanging\n")
+            REPLAY.release.wait(served.hang_seconds)
+            self.close_connection = True
+            return None
+        return self._send(served.status, served.body)
+
     def do_GET(self):
         # A PyPI look-alike for the research tools (RESEARCH_PYPI_URL points here).
         if self.path == "/pypi/pytest/json":
             return self._send(200, PYPI_RECORD)
         if self.path.startswith("/pypi/"):
             return self._send(404, {"message": "Not Found"})
+        if self.path == "/replay/remaining" and REPLAY is not None:
+            left = REPLAY.remaining()
+            return self._send(409 if left else 200, {"remaining": left})
         if self.path == "/provider/v1/models":
             if self.headers.get("Authorization") != f"Bearer {PROVIDER_KEY}":
                 return self._send(401, {"error": "invalid key"})
@@ -438,6 +468,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(length) or b"{}")
+        if self.path.startswith("/v1/chat/completions") and REPLAY is not None:
+            return self._replay(body)
         if self.path.startswith("/v1/chat/completions"):
             messages = body.get("messages") or [{}]
             prompt = next(

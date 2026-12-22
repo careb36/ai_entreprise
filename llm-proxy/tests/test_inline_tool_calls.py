@@ -109,3 +109,13 @@ def test_a_second_answer_with_written_calls_is_a_named_retriable_error(client, u
     assert attempts[0]["reason"] == inline_tool_calls.INLINE_TOOL_CALLS_WITHOUT_TOOLS
     # Retriable: the fallback model was tried too.
     assert len(attempts) > 1
+
+
+def test_with_tool_choice_none_written_calls_are_asked_once_more(client, upstream):
+    """The tools are offered but none may be called (issue #938): no tool_calls."""
+    upstream.set("deepseek", [_deepseek(SEARCH_AND_READ), _deepseek("The complete answer.")])
+    body = _chat(client, tools=TOOLS, tool_choice="none").get_json()
+    assert body["choices"][0]["message"]["content"] == "The complete answer."
+    assert "tool_calls" not in body["choices"][0]["message"]
+    assert body["inline_tool_calls_retry"]["reason"] == inline_tool_calls.INLINE_TOOL_CALLS_WITHOUT_TOOLS
+    assert upstream.calls[1]["json"]["tool_choice"] == "none"

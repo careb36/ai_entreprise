@@ -23,6 +23,13 @@ may also raise the tier itself with ``claims["risk"] = {"tier": ..., "reason":
 ...}``; a lower tier there is ignored. The daemon reports neither file modes
 nor deletions, so executable bits and removed files are not classified.
 
+Tool calls raise the tier too (``raise_for_tool_calls``): a call La Fabrique
+does not know to be read-only that may have changed something, including one
+whose outcome is unknown, makes it at least ``medium``. An MCP server's
+``readOnlyHint`` is that server's claim and never keeps the tier down; the
+company's list of read-only tools (``mcp_servers.read_only_tools``) does
+(issue #934).
+
 A high tier sends an approved task to a person at every autonomy level
 (``services/loop/task_worker.py``): autonomy decides how much routine work goes
 without a person, and this is not routine.
@@ -227,37 +234,79 @@ def raise_for_unread_changes(
     return {"tier": tier, "reasons": reasons}
 
 
-def raise_for_tool_calls(result: dict[str, Any], tool_calls: Any) -> dict[str, Any]:
-    """At least ``medium`` when an MCP tool ran without a read-only annotation.
+# A tool call's ``outcome`` (``services/tools/mcp_outcome.py``): nothing was
+# sent, or it was sent and no answer came.
+OUTCOME_NOT_RUN = "not_run"
+OUTCOME_UNKNOWN = "unknown"
 
-    The backend made the calls (``services/mcp_tools.py``), so they are
-    observations; a tool its server does not mark read-only may have changed
-    something outside the project, which is not routine. The tier never goes
-    down here.
+
+def _may_have_written(call: dict[str, Any]) -> bool:
+    """Whether a recorded tool call may have changed something.
+
+    ``read_only`` is La Fabrique's classification (a built-in read, or a tool
+    the company lists for its server); a server's ``readOnlyHint`` is kept
+    apart as its claim (``server_annotations``) and never counts. A call that
+    was not sent (``not_run``) changed nothing; one whose outcome is unknown
+    (a timeout) may have; a call the server answered may have, whatever its
+    answer says (an error result is the server's word). A record without an
+    ``outcome`` (built-in tools, older runs) keeps the earlier rule: an error
+    did not write.
+    """
+    if call.get("read_only"):
+        return False
+    # The workspace edit tool's changes reach the disk only through the
+    # delivery (``services/tools/workspace_edits.py``), classified by its paths.
+    if (call.get("server"), call.get("tool")) == ("workspace", "edit"):
+        return False
+    outcome = call.get("outcome")
+    if outcome == OUTCOME_NOT_RUN:
+        return False
+    if outcome is not None:
+        return True
+    return not call.get("is_error")
+
+
+def raise_for_tool_calls(result: dict[str, Any], tool_calls: Any) -> dict[str, Any]:
+    """At least ``medium`` when a tool call La Fabrique does not know to be
+    read-only may have changed something (``_may_have_written``).
+
+    The backend made the calls (``services/tools/mcp_tools.py``), so they are
+    observations; such a tool may have changed something outside the
+    project, which is not routine. A call whose outcome is unknown (it timed
+    out after it was sent) counts: the change may have happened. The tier
+    never goes down here.
     """
     if not isinstance(tool_calls, list):
         return result
+    calls = [c for c in tool_calls if isinstance(c, dict) and _may_have_written(c)]
     writers = sorted(
         {
-            f"{call.get('server')}.{call.get('tool')}"
-            for call in tool_calls
-            if isinstance(call, dict)
-            and not call.get("read_only")
-            and not call.get("is_error")
-            # The workspace edit tool's changes reach the disk only through the
-            # delivery (``services/workspace_edits.py``), classified by its paths.
-            and (call.get("server"), call.get("tool")) != ("workspace", "edit")
+            f"{c.get('server')}.{c.get('tool')}"
+            for c in calls
+            if c.get("outcome") != OUTCOME_UNKNOWN
         }
     )
-    if not writers:
+    unknown = sorted(
+        {
+            f"{c.get('server')}.{c.get('tool')}"
+            for c in calls
+            if c.get("outcome") == OUTCOME_UNKNOWN
+        }
+    )
+    if not writers and not unknown:
         return result
     tier = result["tier"]
     if _RANK[RISK_MEDIUM] > _RANK[tier]:
         tier = RISK_MEDIUM
     reasons = list(result["reasons"])
-    if len(reasons) < _MAX_REASONS:
+    if writers and len(reasons) < _MAX_REASONS:
         reasons.append(
-            "MCP tools without a read-only annotation ran: " + ", ".join(writers[:5])
+            "MCP tools not listed as read-only ran: " + ", ".join(writers[:5])
+        )
+    if unknown and len(reasons) < _MAX_REASONS:
+        reasons.append(
+            "MCP calls with an unknown outcome (sent, no answer): "
+            + ", ".join(unknown[:5])
         )
     return {"tier": tier, "reasons": reasons}
 

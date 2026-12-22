@@ -2,8 +2,8 @@
 (``docs/WORKFLOWS.md`` §3.2 and §7.5, slice 5; issue #829).
 
 A work workflow may name more than one ``review``, each by a catalogue role,
-in sequence (``contracts/workflow_plan`` reads them; parallel reviews are
-slice 7). The review stage (``workflow_stage.next_review``) asks
+in sequence, or side by side since slice 7 (``contracts/workflow_plan``
+reads them). The review stage (``workflow_stage.next_review``) asks
 ``next_step`` which one reads the delivery now:
 
 - **Who reviews.** Each step's role, except that no role reviews its own
@@ -21,6 +21,10 @@ slice 7). The review stage (``workflow_stage.next_review``) asks
   reviewer's message and a Glassroom event; the task stays ``in_review``
   for the next reviewer. Only the last review's approval meets the hold
   check and the terminal guard (``qa_review``), so no review closes alone.
+
+- **Reviews side by side** (slice 7, ``review_branches``): the step names
+  its ``branches``, every review of its group whose reviewer has not
+  approved the current delivery, and the ``group`` they join in.
 
 A built-in, or a pinned workflow with one review by QA, runs today's
 review: the same reviewer, events and messages (the golden sequences of
@@ -99,14 +103,25 @@ def next_step(
         )
     done = approved_roles(session, item) if len(who) > 1 else set()
     index = next((i for i, role in enumerate(who) if role not in done), len(who) - 1)
-    return {
+    groups = [int(r.get("group", i)) for i, r in enumerate(reviews)]
+    members = [i for i, g in enumerate(groups) if g == groups[index]]
+    step = {
         "key": reviews[index]["key"],
         "role": who[index],
         "index": index,
         "count": len(who),
-        "last": index == len(who) - 1,
+        "last": groups[index] == max(groups),
         "workflow": workflow_engine.described(pin),
     }
+    if len(members) > 1:
+        # Reviews side by side (slice 7): every branch whose reviewer has not
+        # approved the current delivery runs now; the join is the platform's.
+        pending = [i for i in members if who[i] not in done] or members[-1:]
+        step["branches"] = [
+            {"key": reviews[i]["key"], "role": who[i], "index": i} for i in pending
+        ]
+        step["group"] = [{"key": reviews[i]["key"], "role": who[i]} for i in members]
+    return step
 
 
 async def passed(

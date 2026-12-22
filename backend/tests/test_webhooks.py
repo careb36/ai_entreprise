@@ -26,8 +26,10 @@ from models import (
     Company,
     CompanyWebhook,
     OutboxEvent,
+    ReleaseWorkflowRun,
     Sprint,
     Verification,
+    WorkflowDefinition,
 )
 from services.integrations import webhooks
 from services.platform import egress
@@ -223,6 +225,63 @@ def test_a_workflow_s_notify_step_is_queued_whatever_the_events_asked_for(
     _notified(sqlite_session, item, sprint)
     sqlite_session.commit()
     assert len(_queued(sqlite_session, hook)) == 1
+
+
+def test_an_after_done_notify_step_is_queued_once_when_it_finishes(sqlite_session):
+    """Issue #829 slice 8: an after-done or sprint run records its notify
+    step on its own row; the watcher queues the step that this flush
+    finishes, with the outcomes of the steps it follows, and never again."""
+    company = _company(sqlite_session)
+    hook = _hook(sqlite_session, company, events=[])
+    sprint, item = _sprint_with_task(sqlite_session, company)
+    row = WorkflowDefinition(
+        company_id=company.id,
+        name="acme.after",
+        version=1,
+        lifecycle="after_done",
+        graph={},
+        graph_sha256="0" * 64,
+        created_by="o",
+    )
+    sqlite_session.add(row)
+    sqlite_session.commit()
+    pending = [
+        {"key": "publish", "type": "publish", "after": [], "state": "pending"},
+        {"key": "ping", "type": "notify", "after": ["publish"], "state": "pending"},
+    ]
+    run = ReleaseWorkflowRun(
+        company_id=company.id,
+        lifecycle="after_done",
+        sprint_id=sprint.id,
+        task_id=item.id,
+        definition_id=row.id,
+        name=row.name,
+        version=1,
+        graph_sha256=row.graph_sha256,
+        trigger=f"after_done:{item.id}:1",
+        steps=pending,
+    )
+    sqlite_session.add(run)
+    sqlite_session.commit()
+    published = {"outcome": "published", "url": "https://example.com/pr/1"}
+    run.steps = [{**pending[0], "state": "done", "outcome": published}, pending[1]]
+    sqlite_session.commit()
+    assert _queued(sqlite_session, hook) == []
+    notified = {"outcome": "notified", "follows": {"publish": published}}
+    run.steps = [run.steps[0], {**pending[1], "state": "done", "outcome": notified}]
+    sqlite_session.commit()
+    run.state = "done"
+    sqlite_session.commit()
+    [queued] = _queued(sqlite_session, hook)
+    body = queued.payload["body"]
+    assert body["event"] == webhooks.WORKFLOW_NOTIFY
+    assert (body["lifecycle"], body["task_id"], body["step"]) == (
+        "after_done",
+        item.id,
+        "ping",
+    )
+    assert body["follows"] == {"publish": published}
+    assert body["workflow"]["run_id"] == run.id
 
 
 def test_the_delivery_is_signed_and_recorded(sqlite_session):

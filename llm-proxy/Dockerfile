@@ -42,7 +42,7 @@ RUN pip install --no-cache-dir gunicorn 'setuptools<81'
 # 'upstream'` and the container dies before serving a single request.
 # A new top-level module in llm-proxy/ has to be added here too.
 COPY app.py catalogue.py connections.py embedding.py gemini.py inline_tool_calls.py local_model.py provider_keys.py provider_status.py \
-     providers.py quota.py routing.py telemetry.py thinking.py timeouts.py upstream.py usage.py gunicorn.conf.py \
+     providers.py quota.py recording.py routing.py sse.py telemetry.py thinking.py timeouts.py upstream.py usage.py gunicorn.conf.py \
      embedding_model.json /app/
 
 # The model files, verified again by local_model.py before it loads them.

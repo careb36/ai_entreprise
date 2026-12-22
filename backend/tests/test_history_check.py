@@ -11,6 +11,7 @@ from pathlib import Path
 
 import database
 import history_check
+import history_check_workflows
 from history_check import check_task
 from models import AgentMessage, AgentRun, BacklogItem, Company, Sprint, TaskWorkflowRun
 
@@ -176,6 +177,7 @@ def test_the_database_is_read_the_same_way(sqlite_session, monkeypatch):
 
 def test_it_imports_none_of_the_readers_it_checks():
     source = Path(history_check.__file__).read_text()
+    source += "\n" + Path(history_check_workflows.__file__).read_text()
     imported = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
@@ -196,7 +198,7 @@ CLOSE_TEXT = {"author": "System", "text": "Closed on evidence: workflow acme.lea
 
 
 def _close_on_evidence(graph=NO_REVIEW, *, actor="system", before=("delivered",)):
-    sha = history_check._sha256(graph)
+    sha = history_check_workflows._sha256(graph)
     events = [{"id": i, "kind": k, "actor": "system"} for i, k in enumerate(before)]
     close = {
         "id": 99,
@@ -264,8 +266,8 @@ TWO_REVIEWS = {
 }
 
 
-def _reviewed(id_, actor, status=None, step=None):
-    payload = {"verdict": "approved", **({"workflow_step": step} if step else {})}
+def _reviewed(id_, actor, status=None, step=None, verdict="approved"):
+    payload = {"verdict": verdict, **({"workflow_step": step} if step else {})}
     return {
         "id": id_,
         "kind": "reviewed",
@@ -360,3 +362,41 @@ def test_a_review_before_the_last_never_dates_the_close_of_a_dependency():
     ]
     # Without the events, the thread alone reads the first approval, as before.
     assert check_task(counter, [], [], {18: {**dependency, "events": []}}) == []
+
+
+# --- reviews side by side (docs/WORKFLOWS.md slice 7) ------------------------
+
+SIDE_BY_SIDE = {
+    **NO_REVIEW,
+    "steps": [
+        *NO_REVIEW["steps"],
+        {"key": "q", "type": "review", "after": ["p"]},
+        {"key": "a", "type": "review", "after": ["p"], "config": {"role": "Architect"}},
+    ],
+}
+
+
+def test_reviews_side_by_side_close_only_on_every_branch_and_no_send_back():
+    pins = [{"graph": SIDE_BY_SIDE, "start_event_id": 1}]
+    task = _task("done", DELIVERABLE, APPROVAL)
+    # The branches answer in any order; the join's close is the last one's.
+    joined = _two_review_events(
+        _reviewed(3, "Architect", step="a"), _reviewed(4, "QA", "done")
+    )
+    assert check_task(task, VERIFIED, [], {}, joined, pins) == []
+    # A close over a branch that sent the work back breaks the join.
+    over = _two_review_events(
+        _reviewed(3, "Architect", step="a", verdict="needs_work"),
+        _reviewed(4, "QA", "done"),
+    )
+    assert check_task(task, VERIFIED, [], {}, over, pins) == [
+        "done_before_every_review: event 4 closes after 1 of 2 reviews approved the delivery",
+        "done_over_needs_work: event 4 closes the delivery Architect sent back",
+    ]
+    # A person decides on her own, as for every rule of the checker.
+    person = {"id": 4, "kind": "approved_by_person", "actor": "person"}
+    mine = _two_review_events(
+        _reviewed(3, "Architect", step="a", verdict="needs_work"),
+        {**person, "task_status": "done"},
+    )
+    assert check_task(task, VERIFIED, [], {}, mine, pins) == []

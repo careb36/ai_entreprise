@@ -14,6 +14,19 @@ comments back to the run they are about:
 Each item carries a stable ``external_id`` and the ``url`` of the comment,
 so reading twice never duplicates anything. Nothing is written to the
 platform.
+
+What the forge says about a comment's thread travels with it, as the forge
+answered it (PROTOCOL.md §5.18, issue #920): ``resolved`` (the thread was
+resolved there), ``outdated`` (the code it was written on has changed since;
+``line`` is then the line it was written on, at ``anchor_commit``, never a
+line of today's code) and ``author_type`` (``bot`` or ``user``). A key the
+forge did not answer is left out, never guessed. On GitHub the line comments
+are read as review threads with ``gh api graphql``, since the REST comments
+carry no resolution; if that read fails, the REST comments are read as before,
+without the thread's state (``thread_state: false``). GitLab's discussions
+carry ``resolved`` but neither an outdated flag nor the author's kind.
+After DeepSeek Harness's ``packages/experimental/forge-github`` (``threads.ts``,
+MIT): the design only, no code taken.
 """
 
 from __future__ import annotations
@@ -32,6 +45,21 @@ import forge_gate
 CLI_TIMEOUT_SECONDS = 60
 MAX_ITEMS = 500
 MAX_BODY_CHARS = 4000
+THREADS_PER_PAGE = 50
+COMMENTS_PER_THREAD = 100
+_COMMIT = re.compile(r"^[0-9a-f]{7,64}$")
+
+# The review threads of one pull request, a page at a time (GitHub GraphQL).
+THREADS_QUERY = """query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviewThreads(first: %d, after: $cursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { isResolved isOutdated path diffSide line originalLine
+        comments(first: %d) { pageInfo { hasNextPage }
+          nodes { databaseId body url createdAt state author { __typename login } originalCommit { oid } } } } } } } }""" % (
+    THREADS_PER_PAGE,
+    COMMENTS_PER_THREAD,
+)
 
 _GITHUB = re.compile(r"^/(?P<owner>[^/]+)/(?P<repo>[^/]+)/pull/(?P<number>\d+)/?$")
 _GITLAB = re.compile(r"^/(?P<project>.+?)/-/merge_requests/(?P<iid>\d+)/?$")
@@ -82,9 +110,79 @@ def _text(value: Any) -> str:
     return str(value or "").strip()[:MAX_BODY_CHARS]
 
 
-def _github(host: str, owner: str, repo: str, number: str, cwd: Path) -> list[dict[str, Any]]:
-    base = ["--hostname", host, "--paginate"]
-    prefix = f"repos/{owner}/{repo}"
+def _author_type(account: Any, key: str) -> dict[str, str]:
+    """``{"author_type": "bot" | "user"}`` from the forge's own account kind, or ``{}``."""
+    kind = (account or {}).get(key) if isinstance(account, dict) else None
+    if not isinstance(kind, str) or not kind:
+        return {}
+    return {"author_type": "bot" if kind == "Bot" else "user"}
+
+
+def _thread_items(thread: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    """One GitHub review thread's comments in the common shape, and whether some were left out."""
+    comments = (thread.get("comments") or {})
+    nodes = [n for n in comments.get("nodes") or [] if isinstance(n, dict)]
+    outdated, resolved = thread.get("isOutdated"), thread.get("isResolved")
+    # An outdated thread keeps the line it was written on, at the commit it was
+    # written on; GitHub's ``line`` is then empty and today's code there differs.
+    root_commit = ((nodes[0].get("originalCommit") or {}).get("oid") if nodes else None) or ""
+    line = thread.get("originalLine") if outdated is True else thread.get("line")
+    items = []
+    for c in nodes:
+        if c.get("state") == "PENDING":
+            continue
+        item = {
+            "external_id": f"github:review_comment:{c.get('databaseId')}",
+            "kind": "line",
+            "path": thread.get("path"),
+            "line": line if isinstance(line, int) and line > 0 else None,
+            "side": "old" if thread.get("diffSide") == "LEFT" else "new",
+            "body": _text(c.get("body")),
+            "author": _text((c.get("author") or {}).get("login")),
+            "url": c.get("url"),
+            "state": None,
+            "created_at": c.get("createdAt"),
+            **_author_type(c.get("author"), "__typename"),
+        }
+        if isinstance(resolved, bool):
+            item["resolved"] = resolved
+        if isinstance(outdated, bool):
+            item["outdated"] = outdated
+            if outdated and _COMMIT.match(root_commit.lower()):
+                item["anchor_commit"] = root_commit.lower()
+        items.append(item)
+    return items, bool((comments.get("pageInfo") or {}).get("hasNextPage"))
+
+
+def _github_threads(host: str, owner: str, repo: str, number: str, cwd: Path) -> tuple[list[dict[str, Any]], bool]:
+    """The line comments of a pull request, read as review threads with their state."""
+    items: list[dict[str, Any]] = []
+    cursor, seen, truncated = None, set(), False
+    while True:
+        args = ["graphql", "--hostname", host, "-f", f"query={THREADS_QUERY}",
+                "-f", f"owner={owner}", "-f", f"name={repo}", "-F", f"number={number}"]
+        if cursor:
+            args += ["-f", f"cursor={cursor}"]
+        pages = _api("gh", args, cwd)
+        data = (pages[0] if pages and isinstance(pages[0], dict) else {}).get("data") or {}
+        pull = ((data.get("repository") or {}).get("pullRequest")) or {}
+        threads = pull.get("reviewThreads")
+        if not isinstance(threads, dict):
+            raise ReviewsError(502, "gh api graphql answered without the pull request's review threads")
+        for thread in threads.get("nodes") or []:
+            if isinstance(thread, dict):
+                more, cut = _thread_items(thread)
+                items.extend(more)
+                truncated = truncated or cut
+        info = threads.get("pageInfo") or {}
+        cursor = info.get("endCursor")
+        if not info.get("hasNextPage") or not cursor or cursor in seen or len(items) >= MAX_ITEMS:
+            return items, truncated or bool(info.get("hasNextPage"))
+        seen.add(cursor)
+
+
+def _github_rest_lines(base: list[str], prefix: str, number: str, cwd: Path) -> list[dict[str, Any]]:
+    """The line comments as REST lists them: no thread state (an older read, kept as a fallback)."""
     items: list[dict[str, Any]] = []
     for c in _api("gh", [*base, f"{prefix}/pulls/{number}/comments"], cwd):
         line = c.get("line") or c.get("original_line")
@@ -99,7 +197,22 @@ def _github(host: str, owner: str, repo: str, number: str, cwd: Path) -> list[di
             "url": c.get("html_url"),
             "state": None,
             "created_at": c.get("created_at"),
+            **_author_type(c.get("user"), "type"),
         })
+    return items
+
+
+def _github(host: str, owner: str, repo: str, number: str, cwd: Path) -> tuple[list[dict[str, Any]], bool, bool]:
+    """Every comment on the pull request, whether some were left out, and whether threads were read."""
+    base = ["--hostname", host, "--paginate"]
+    prefix = f"repos/{owner}/{repo}"
+    try:
+        items, truncated = _github_threads(host, owner, repo, number, cwd)
+        threads = True
+    except ReviewsError as e:
+        if e.status not in (409, 502):
+            raise
+        items, truncated, threads = _github_rest_lines(base, prefix, number, cwd), False, False
     for r in _api("gh", [*base, f"{prefix}/pulls/{number}/reviews"], cwd):
         state = r.get("state")
         if state == "PENDING" or (not _text(r.get("body")) and state not in ("APPROVED", "CHANGES_REQUESTED")):
@@ -113,6 +226,7 @@ def _github(host: str, owner: str, repo: str, number: str, cwd: Path) -> list[di
             "url": r.get("html_url"),
             "state": state,
             "created_at": r.get("submitted_at"),
+            **_author_type(r.get("user"), "type"),
         })
     for c in _api("gh", [*base, f"{prefix}/issues/{number}/comments"], cwd):
         items.append({
@@ -124,8 +238,9 @@ def _github(host: str, owner: str, repo: str, number: str, cwd: Path) -> list[di
             "url": c.get("html_url"),
             "state": None,
             "created_at": c.get("created_at"),
+            **_author_type(c.get("user"), "type"),
         })
-    return items
+    return items, truncated, threads
 
 
 def _gitlab(host: str, project: str, iid: str, url: str, cwd: Path) -> list[dict[str, Any]]:
@@ -149,6 +264,10 @@ def _gitlab(host: str, project: str, iid: str, url: str, cwd: Path) -> list[dict
                 "url": f"{url.split('#')[0]}#note_{note.get('id')}",
                 "state": None,
                 "created_at": note.get("created_at"),
+                # GitLab answers whether a resolvable note's discussion is
+                # resolved; it has no outdated flag and no account kind here.
+                **({"resolved": note["resolved"]}
+                   if note.get("resolvable") and isinstance(note.get("resolved"), bool) else {}),
             })
     return items
 
@@ -168,13 +287,14 @@ def fetch(workspace_root: str, spec: dict[str, Any]) -> dict[str, Any]:
     cwd = folder if folder.is_dir() else Path.home()
     host = parts.hostname
     if (github := _GITHUB.match(parts.path)) and spec.get("provider") == "github":
-        items = _github(host, github["owner"], github["repo"], github["number"], cwd)
+        items, cut, threads = _github(host, github["owner"], github["repo"], github["number"], cwd)
     elif (gitlab := _GITLAB.match(parts.path)) and spec.get("provider") == "gitlab":
-        items = _gitlab(host, gitlab["project"], gitlab["iid"], url, cwd)
+        items, cut, threads = _gitlab(host, gitlab["project"], gitlab["iid"], url, cwd), False, True
     else:
         raise ReviewsError(422, f"not a GitHub pull request or GitLab merge request: {url!r}")
     items = [i for i in items if i["body"] or i["state"]]
-    return {"ok": True, "url": url, "comments": items[:MAX_ITEMS], "truncated": len(items) > MAX_ITEMS}
+    return {"ok": True, "url": url, "comments": items[:MAX_ITEMS],
+            "truncated": cut or len(items) > MAX_ITEMS, "thread_state": threads}
 
 
 def fit(body: dict[str, Any], max_bytes: int) -> dict[str, Any]:

@@ -11,10 +11,16 @@ them (``PUT``), never a Manager and never the Manager agent, since each
 raises or lowers what a task may spend. Each change is audited as
 ``company_limits_changed`` with both values and the account (``user_id``,
 and ``token_id`` for an API token), as ``run_window_changed``.
+
+A stored value outside the current range is clamped toward the strict side
+by ``company_limits.parse`` (issue #925). ``stored`` logs each such value
+once per process, and ``GET`` shows them under ``adjusted`` with what
+applies, so an Owner sees it and can set a value again.
 """
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from config import settings
@@ -25,6 +31,10 @@ from services.contracts import company_limits
 from services.platform.agent_service import AgentService
 
 AUDIT_ACTION = "company_limits_changed"
+
+logger = logging.getLogger(__name__)
+# (company, limit, stored, applied) already logged by this process.
+_reported: set[tuple[int, str, str, str]] = set()
 
 
 class LimitsRefused(ValueError):
@@ -53,14 +63,48 @@ def deployment_defaults() -> dict[str, int]:
 def stored(session: Session, company_id: int | None) -> dict[str, int]:
     """The company's valid limits (``{}`` for none, or an unknown company)."""
     company = session.get(Company, company_id) if company_id is not None else None
-    return company_limits.parse(company.limits if company else None)
+    raw = company.limits if company else None
+    if company_id is not None:
+        _report(company_id, company_limits.adjusted(raw))
+    return company_limits.parse(raw)
+
+
+def _report(company_id: int, adjusted: list[dict[str, Any]]) -> None:
+    """Log each stored value that does not apply as written, once."""
+    for entry in adjusted:
+        seen = (
+            company_id,
+            str(entry["limit"]),
+            repr(entry["stored"]),
+            repr(entry["applied"]),
+        )
+        if seen in _reported:
+            continue
+        _reported.add(seen)
+        if entry["applied"] is None:
+            logger.warning(
+                "Company %s: stored limit %r is not a known limit and applies nothing",
+                company_id,
+                entry["limit"],
+            )
+        else:
+            logger.warning(
+                "Company %s: stored %s=%r is outside the accepted range; %s applies"
+                " (clamped toward the strict side, CONTRIBUTING.md section 6)",
+                company_id,
+                entry["limit"],
+                entry["stored"],
+                entry["applied"],
+            )
 
 
 def state(session: Session, company_id: int) -> dict[str, Any]:
     """What ``GET /v1/companies/{id}/limits`` shows."""
+    company = session.get(Company, company_id)
     return {
         "company_id": company_id,
         "limits": stored(session, company_id) or None,
+        "adjusted": company_limits.adjusted(company.limits if company else None),
         "defaults": deployment_defaults(),
         "floors": dict(company_limits.FLOORS),
         "ceilings": dict(company_limits.CEILINGS),

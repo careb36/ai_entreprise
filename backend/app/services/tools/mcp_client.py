@@ -15,10 +15,12 @@ every request to that pinned address, with the host in ``Host`` and TLS SNI
 DNS answer that changes after the check nor a redirect can reach the
 backend's own network. Environment proxies are not used for these requests.
 
-``list_tools`` and ``call_tool`` open a connection for the one exchange. The
-task worker calls tools from a thread without an event loop, so ``Loop``
-runs a private loop in a daemon thread and hands results back with a
-timeout; a hung server costs the caller the timeout, never the thread.
+``list_tools`` opens a connection for the one exchange (the API's tool
+listing); a task's toolbox keeps one connection per server for its tool loop
+(``mcp_sessions``) and lists on it with ``list_tools_on``. The task worker
+calls tools from a thread without an event loop, so ``Loop`` runs a private
+loop in a daemon thread and hands results back with a timeout; a hung server
+costs the caller the timeout, never the thread.
 """
 
 from __future__ import annotations
@@ -171,18 +173,23 @@ def _tool_dict(tool: Any) -> dict[str, Any]:
     }
 
 
-async def list_tools(spec: dict[str, Any]) -> list[dict[str, Any]]:
-    """The tools the server advertises right now."""
+async def list_tools_on(client: Any) -> list[dict[str, Any]]:
+    """The tools an open connection's server advertises, every page."""
     tools: list[dict[str, Any]] = []
-    async with connect(spec) as client:
-        cursor = None
-        while True:
-            page = await client.list_tools(cursor=cursor)
-            tools.extend(_tool_dict(tool) for tool in page.tools)
-            cursor = page.next_cursor
-            if not cursor:
-                break
+    cursor = None
+    while True:
+        page = await client.list_tools(cursor=cursor)
+        tools.extend(_tool_dict(tool) for tool in page.tools)
+        cursor = page.next_cursor
+        if not cursor:
+            break
     return tools
+
+
+async def list_tools(spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """The tools the server advertises right now, on a connection of its own."""
+    async with connect(spec) as client:
+        return await list_tools_on(client)
 
 
 def result_text(result: Any) -> str:
@@ -199,15 +206,6 @@ def result_text(result: Any) -> str:
 
         parts.append(json.dumps(result.structured_content, ensure_ascii=False))
     return "\n".join(parts)
-
-
-async def call_tool(
-    spec: dict[str, Any], name: str, arguments: dict[str, Any], timeout: float
-) -> dict[str, Any]:
-    """One tool call. Returns ``{"text", "is_error"}``; a failure is an error result."""
-    async with connect(spec) as client:
-        result = await client.call_tool(name, arguments, read_timeout_seconds=timeout)
-    return {"text": result_text(result), "is_error": bool(result.is_error)}
 
 
 class Loop:

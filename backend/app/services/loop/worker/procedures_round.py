@@ -43,28 +43,45 @@ async def learn(
     company_id = retro_metrics["company_id"]
     try:
         await asyncio.to_thread(_measure_workflows, company_id, sprint_id)
-    except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
-        logger.warning("Workflow measurement failed for sprint=%s: %s", sprint_id, exc)
+    except Exception as exc:  # Learning never blocks closing.
+        logger.warning(
+            "Workflow measurement failed for sprint=%s: %s",
+            sprint_id,
+            exc,
+            exc_info=True,
+        )
     try:
         await asyncio.to_thread(_evaluate_procedures, company_id, sprint_id)
-    except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
-        logger.warning("Procedure evaluation failed for sprint=%s: %s", sprint_id, exc)
+    except Exception as exc:  # Learning never blocks closing.
+        logger.warning(
+            "Procedure evaluation failed for sprint=%s: %s",
+            sprint_id,
+            exc,
+            exc_info=True,
+        )
     await standards_round.measure_round(company_id, sprint_id)
     answer = None
     try:
         answer = await asyncio.to_thread(
             _propose_procedures, company_id, sprint_id, retro_metrics
         )
-    except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
-        logger.warning("Procedure proposal failed for sprint=%s: %s", sprint_id, exc)
+    except Exception as exc:  # Learning never blocks closing.
+        logger.warning(
+            "Procedure proposal failed for sprint=%s: %s", sprint_id, exc, exc_info=True
+        )
     await standards_round.run(nats_client, company_id, sprint_id, answer, retro_metrics)
     if answer:
         try:
             await asyncio.to_thread(
                 _propose_workflows, company_id, sprint_id, answer, retro_metrics
             )
-        except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
-            logger.warning("Workflow proposal failed for sprint=%s: %s", sprint_id, exc)
+        except Exception as exc:  # Learning never blocks closing.
+            logger.warning(
+                "Workflow proposal failed for sprint=%s: %s",
+                sprint_id,
+                exc,
+                exc_info=True,
+            )
 
 
 def _say(session: Session, company_id: int, sprint_id: int, text: str) -> None:
@@ -117,9 +134,12 @@ def _evaluate_procedures(company_id: int, sprint_id: int) -> None:
     with Session(engine) as session:
         try:
             decided = resolver_round.evaluate(session, company_id)
-        except Exception as exc:  # noqa: BLE001 - Learning never blocks closing.
+        except Exception as exc:  # Learning never blocks closing.
             logger.warning(
-                "Resolver procedure evaluation failed for sprint=%s: %s", sprint_id, exc
+                "Resolver procedure evaluation failed for sprint=%s: %s",
+                sprint_id,
+                exc,
+                exc_info=True,
             )
             session.rollback()
             return

@@ -18,7 +18,7 @@ scripts/land.sh <branch> # merge with main, run `full` on the merge, fast-forwar
   actionlint for workflow changes, and always the rule checks
   (`check_architecture.py`, `check_frontend_architecture.py`,
   `check_file_sizes.py`, `check_config.py`, `check_changelog.py`,
-  `check_containers.py`).
+  `check_containers.py`, `check_silent_excepts.py`).
 - **`full`** runs the whole backend suite in parallel, ruff, the LLM proxy's
   tests, the whole frontend (`tsc`, lint, tests, build), actionlint and the rule
   checks.
@@ -52,6 +52,12 @@ cd backend && PYTHONPATH=.:app python3 -m pytest tests/test_x.py -n 0  # a few, 
   (`xdist_group("wall_clock")`).
 - **Lint** with the ruff version CI pins: `pip install "ruff==0.17.1"`, then
   `ruff check app tests && ruff format --check app tests`.
+- **Silent excepts.** `scripts/check_silent_excepts.py` counts, per file,
+  the `except …: pass` (S110) and blind `except Exception` (BLE001) sites
+  under `backend/app`, `backend/tests`, `vscode-daemon` and `llm-proxy`, a
+  `# noqa` included, and holds each file to
+  `scripts/silent_except_baseline.json`: a count may shrink, never grow, and
+  a new file starts at zero. `--update` lowers the entries (issue #901).
 - **New dependencies** go in `backend/pyproject.toml` with the refreshed
   `poetry.lock` in the same commit.
 
@@ -114,6 +120,16 @@ python -m pytest llm-proxy/tests -q                                  # the proxy
 cd backend && poetry run python -m pytest ../vscode-daemon/tests -q  # as CI runs it
 ```
 
+The proxy's own handling of transport faults is tested against a real HTTP
+server, `llm-proxy/tests/fault_server.py` (test-only, never shipped), scripted
+one behaviour per request: a reset before any byte or after part of the
+answer, a clean end without `[DONE]`, a stall before or during the answer, an
+empty answer, a 429 with `Retry-After`, a 5xx, and a slow trickle with
+keep-alive comments. `test_upstream_faults.py` points the proxy's DeepSeek URL
+at it and checks each named failure, fallback, charged token count and the
+deadline (issue #916). Design source: DeepSeek Harness (MIT), its scriptable
+LLM wire fault server.
+
 ## End to end
 
 `scripts/e2e/run.sh` starts the backend, the workspace daemon and a fake LLM
@@ -125,6 +141,57 @@ the retrospective and an adopted procedure, carry-over, rework budgets, a web
 project's app check, and self-hosting. CI's `e2e.yml` runs it twice, with the
 host sandbox and the container sandbox. The steps and what each asserts are in
 the script.
+
+### Recorded transcripts
+
+The scripted fake answers by prompt header, so it never produces what a real
+DeepSeek answer carries: `reasoning_content` that must go back on the next
+tool round, tool arguments cut at `finish_reason: length`, the empty answer
+after a length cut, tool calls written as text. Record and replay fills that
+gap without a key (issue #892, after DeepSeek Harness's `llm-replay`, MIT):
+
+- **Record.** Start the proxy with `LLM_RECORD_DIR=<dir>`
+  ([`CONFIGURATION.md`](CONFIGURATION.md), proxy only): each chat exchange is
+  one line of `<dir>/<role>.jsonl` with the request, the proxy's response and
+  each provider answer it got (`llm-proxy/recording.py`). Bodies only, keys
+  redacted, size bounded. Read a recording before committing it: prompts are
+  written as they are.
+- **Replay.** `FAKE_LLM_REPLAY=<dir>` makes `scripts/e2e/fake_llm.py` serve
+  the recording instead of its scripted answers (`scripts/e2e/llm_replay.py`):
+  each role gets its recorded answers in call order. A role with no
+  recording, a call past the end, or a request whose shape differs from the
+  recorded one (the tools offered; per message, its role and whether it
+  carries `reasoning_content` or `tool_calls`) is answered 500 and written to
+  the violations log; an answer is never made up. `GET /replay/remaining`
+  lists the calls not made yet. Calls of one role that run concurrently are
+  replayed in recorded order only.
+- **Impossible results are refused.** A recording whose request carries the
+  loop's unknown-tool reply (`mcp_tools.unknown_tool_note`), or whose answer
+  calls a tool the request did not offer, fails to load
+  (`impossible_recording`): the run that produced it misbehaved, and
+  replaying it would lock the regression in as the expected answer (DeepSeek
+  Harness, postmortem 0002). Record it again.
+- **Inject.** A sidecar, `replay.override.json` in the directory or
+  `FAKE_LLM_REPLAY_OVERRIDE`, patches a role's script for what a recording
+  cannot hold: `{"patches": [{"role", "at", "mode": "replace" | "insert",
+  "entry": {"kind": "empty" | "length_cut" | "http_error" | "hang" |
+  "response", ...}}]}`. `insert` puts a failure before a recorded call, for a
+  retry path; `hang` waits (`seconds`) after writing `ready_file`.
+- **The sample.** `scripts/e2e/replay/deepseek_sample/` was recorded through
+  the real proxy with DeepSeek's documented answer shapes as the upstream (no
+  key): a tool round with `reasoning_content`, cut tool arguments, an empty
+  answer after a length cut (with the fallback model's attempt), and an
+  inline tool call. `llm-proxy/tests/test_recording.py` feeds the proxy the
+  recorded upstream answers again and checks it still makes the recorded
+  responses; `backend/tests/test_tool_observability.py` runs the real client
+  and tool loop against the replay over HTTP. When the loop changes what it
+  sends (a tool offered from the first round, `results__read` for one), the
+  replay refuses the new shape: record the sample again rather than loosen
+  the match.
+
+Mock only the model, the network and the clock; assert on what the code
+under test did, never on what the model said it did. A recording is a test
+fixture, never evidence.
 
 ## The bench
 

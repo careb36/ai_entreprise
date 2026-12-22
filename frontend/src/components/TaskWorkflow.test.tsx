@@ -101,6 +101,35 @@ describe('TaskWorkflow', () => {
     expect(screen.getByText(/the deployment's limit/)).toBeInTheDocument()
   })
 
+  it('shows the after-done workflow bound to Done and each step\'s recorded outcome (slice 8)', async () => {
+    const after_done: Projection['after_done'] = {
+      applies: { binding_id: 2, kind: null, definition_id: 6, name: 'acme.after', version: 2, graph_sha256: 'f'.repeat(64) },
+      runs: [{
+        id: 9, lifecycle: 'after_done', name: 'acme.after', version: 2, graph_sha256: 'f'.repeat(64), intact: true,
+        state: 'done', reason: null, started_at: null, ended_at: null,
+        steps: [
+          { key: 'publish', type: 'publish', after: [], state: 'done', outcome: { outcome: 'not_published', reason: 'forge_disabled' } },
+          { key: 'ping', type: 'notify', after: ['publish'], state: 'done', outcome: { outcome: 'notified' } },
+        ],
+      }],
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, projection({ after_done }))))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    const section = await screen.findByRole('region', { name: 'After done' })
+    expect(section).toHaveTextContent('Runs acme.after, version 2, bound by an Owner.')
+    expect(section).toHaveTextContent('recorded: not_published')
+    expect(section).toHaveTextContent('forge_disabled')
+    expect(section).toHaveTextContent('recorded: notified')
+  })
+
+  it('says nothing runs after done when no workflow is bound there', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, projection({ after_done: { applies: null, runs: [] } }))))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/closing this task runs nothing more/)).toBeInTheDocument()
+  })
+
   it('keeps claims apart from observations in what a step produces', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response(200, projection())))
     renderPanel()
@@ -173,6 +202,23 @@ describe('TaskWorkflow', () => {
     expect(await screen.findByText(/Verifier: 1 of 2 · QA: 1 of 2/)).toBeInTheDocument()
     expect(screen.getByText(/a budget per source/)).toBeInTheDocument()
     expect(screen.getByText('Notify')).toBeInTheDocument()
+  })
+
+  it('shows each branch of reviews side by side with its own verdict', async () => {
+    const body = projection({
+      steps: [
+        step('qa', 'review', { ready_set: 3, state: 'done', reviewer: 'QA', verdict: 'approved' }),
+        step('arch', 'review', { ready_set: 3, state: 'sent_back', reviewer: 'Architect', verdict: 'needs_work' }),
+        step('accept', 'approve', { ready_set: 4 }),
+      ],
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => response(200, body)))
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(await screen.findByText(/Reviews side by side with arch:/)).toBeInTheDocument()
+    expect(screen.getByText(/Reviews side by side with qa:/)).toBeInTheDocument()
+    expect(screen.getByText('Verdict: approved')).toBeInTheDocument()
+    expect(screen.getByText('Verdict: needs_work')).toBeInTheDocument()
   })
 
   it('shows a load error with a retry', async () => {

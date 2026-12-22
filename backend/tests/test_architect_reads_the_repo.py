@@ -93,7 +93,7 @@ def test_the_architect_is_offered_the_read_tools_only(consult, daemon):
     advice, client = consult([_answer("Reuse greet() in src/greet.py.")])
 
     assert advice == "Reuse greet() in src/greet.py."
-    assert _offered(client.calls[0]) == READ_TOOLS
+    assert _offered(client.calls[0]) == [*READ_TOOLS, "results__read"]
     request = client.calls[0]["messages"][-1]["content"]
     assert architect_brief.READ_NOTE.strip() in request
 
@@ -153,7 +153,9 @@ def test_its_reads_stop_at_the_round_limit(consult, daemon, monkeypatch):
     advice, client = consult([list_call, list_call, _answer("Brief.")])
 
     assert advice == "Brief."
-    assert [bool(_offered(c)) for c in client.calls] == [True, True, False]
+    # The last request keeps the tools, none callable (issue #938).
+    assert [bool(_offered(c)) for c in client.calls] == [True, True, True]
+    assert [c.get("tool_choice") for c in client.calls] == [None, None, "none"]
 
 
 def test_without_the_daemon_it_is_one_plain_call(consult, monkeypatch):

@@ -90,6 +90,7 @@ from .webhook import CompanyWebhook
 from .wiki import WikiLink, WikiPage, WikiPageVersion, WikiSettings
 from .workflow import (
     BoardColumn,
+    ReleaseWorkflowRun,
     TaskWorkflowRun,
     WorkflowBinding,
     WorkflowDefinition,
@@ -149,6 +150,7 @@ __all__ = [
     "ProjectDiscovery",
     "ProviderConnection",
     "RefreshToken",
+    "ReleaseWorkflowRun",
     "ReviewComment",
     "Routine",
     "RoutineRevision",

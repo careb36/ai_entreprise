@@ -2,6 +2,7 @@
 (``docs/WORKFLOWS.md`` §5, slices 1 and 2; issue #829).
 
 - ``GET  /v1/tasks/{id}/workflow``              the definition that applies to a task and where it stands (Viewer; ``loop/workflow_view.py``)
+- ``GET  /v1/sprints/{id}/workflow``            the sprint workflow that applies at the close and the sprint's runs (Viewer; ``loop/workflow_release.py``)
 - ``GET  /v1/companies/{id}/workflows``         the company's versions, the built-ins and the closed list of step types (Viewer)
 - ``POST /v1/companies/{id}/workflows``         draft the first version of a new name (Manager)
 - ``GET  /v1/workflows/{id}``                   one version with its graph and the validator's reading (Viewer)
@@ -11,7 +12,7 @@
 - ``POST /v1/workflows/{id}/deactivate``        retire the version in force (a signed-in Owner)
 - ``POST /v1/workflows/{id}/reject``            close a draft (a signed-in Owner)
 - ``GET  /v1/companies/{id}/workflow_bindings`` the company's bindings (Viewer)
-- ``POST /v1/companies/{id}/workflow_bindings`` bind a work workflow to a todo column, for a kind or any (a signed-in Owner)
+- ``POST /v1/companies/{id}/workflow_bindings`` bind a work workflow to a todo column, an after-done one to the done point (for a kind or any) or a sprint one to the sprint's close (a signed-in Owner)
 - ``DELETE /v1/workflow_bindings/{id}``         unbind (a signed-in Owner)
 
 Activation, deactivation, rejection, binding and unbinding are a signed-in
@@ -32,7 +33,7 @@ from schemas import RequestModel
 from services.contracts import workflows
 from services.loop import workflow_bindings as bindings
 from services.loop import workflow_definitions as stored
-from services.loop import workflow_view
+from services.loop import workflow_release, workflow_view
 from sqlmodel import Session
 
 from routers.sod import owner_person
@@ -98,6 +99,19 @@ async def task_workflow(
         raise HTTPException(status_code=404, detail="Task not found")
     require_company_role(session, user, sprint.company_id, "Viewer")
     return await workflow_view.task_workflow(session, item, sprint)
+
+
+@router.get("/sprints/{sprint_id}/workflow")
+def sprint_workflow(
+    sprint_id: int,
+    session: Session = Depends(get_session),  # noqa: B008
+    user: User | None = Depends(current_user_if_required),  # noqa: B008
+):
+    sprint = session.get(Sprint, sprint_id)
+    if sprint is None:
+        raise HTTPException(status_code=404, detail="Sprint not found")
+    require_company_role(session, user, sprint.company_id, "Viewer")
+    return workflow_release.sprint_view(session, sprint)
 
 
 @router.get("/companies/{company_id}/workflows")
@@ -245,8 +259,8 @@ def company_bindings(
             bindings.serialize(session, b)
             for b in bindings.listing(session, company_id)
         ],
-        "points": [bindings.TODO],
-        "later_points": list(bindings.LATER_POINTS),
+        "points": list(bindings.LIFECYCLE_OF),
+        "later_points": [],
     }
 
 

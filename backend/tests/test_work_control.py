@@ -382,7 +382,7 @@ def test_the_execute_call_names_the_provider_without_credit(monkeypatch):
         def __init__(self, base_url=None):
             pass
 
-        def chat(self, messages, model, role, bu_id=None, tools=None):
+        def chat(self, messages, model, role, bu_id=None, tools=None, tool_choice=None):
             return {
                 "error": "HTTP 402",
                 "detail": {

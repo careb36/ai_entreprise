@@ -143,8 +143,8 @@ def kill_all() -> int:
     for process, job in live:
         try:
             kill(process, job)
-        except Exception:  # noqa: BLE001 - one tree that cannot be killed must not spare the others.
-            pass
+        except Exception:  # One tree that cannot be killed must not spare the others.
+            logger.warning("Could not kill process tree %s", process.pid, exc_info=True)
     return len(live)
 
 

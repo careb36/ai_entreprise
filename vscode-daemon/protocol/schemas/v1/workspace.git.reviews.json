@@ -51,11 +51,95 @@
         "comments": {
           "type": "array",
           "items": {
-            "type": "object"
+            "type": "object",
+            "properties": {
+              "external_id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "line",
+                  "review",
+                  "general"
+                ]
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "line": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "For an outdated comment (outdated: true), the line it was written on, at anchor_commit: never a line of today's code."
+              },
+              "side": {
+                "enum": [
+                  "new",
+                  "old"
+                ]
+              },
+              "body": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "resolved": {
+                "type": "boolean",
+                "description": "The forge's answer: the comment's thread is resolved there (GitHub review threads, GitLab resolvable discussions; issue #920, PROTOCOL.md section 5.18). Absent when the forge did not say."
+              },
+              "outdated": {
+                "type": "boolean",
+                "description": "The forge's answer: the code the comment was written on has changed since (GitHub review threads only). Absent when the forge did not say."
+              },
+              "anchor_commit": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{7,64}$",
+                "description": "With outdated: true, the commit the comment's line belongs to."
+              },
+              "author_type": {
+                "enum": [
+                  "bot",
+                  "user"
+                ],
+                "description": "The forge's account kind of the author (GitHub). Absent when the forge did not say."
+              }
+            },
+            "required": [
+              "external_id",
+              "kind",
+              "body"
+            ]
           }
         },
         "truncated": {
           "type": "boolean"
+        },
+        "thread_state": {
+          "type": "boolean",
+          "description": "Whether the line comments were read with their thread's state (false: GitHub's REST fallback, without resolution or outdated flags). Absent from a daemon before issue #920."
         }
       },
       "required": [

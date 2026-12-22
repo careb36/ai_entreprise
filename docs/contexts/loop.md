@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_revert`, `workflow_view`.
+- **Modules:** `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/project_instructions`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_announce`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_branches`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/today`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_release`, `workflow_revert`, `workflow_view`.
 
 ## How it works
 
@@ -64,6 +64,10 @@ finalises a sprint once its tasks settle. The step-by-step flow is
 `run_review.py`: reviews as on a pull request, line comments and a review
 (`comment`, `approve`, `request_changes`). A Manager writes them, a Viewer
 reads them; audited `run_review_<event>` with `via` (`web`, `slack`, `teams`).
+A review carries the comments still open: not resolved here, nor resolved on
+the forge they were brought from (`external_resolved`, issue #920); an
+outdated one is named at the line and commit it was written on, and a bot's
+as the bot's ([release](release.md)).
 On a task-worker run a review acts only where the loop waits for a person
 (`request_changes` sends the task back with a `NEEDS WORK:` comment, `approve`
 accepts a risk hold); anything else is a 409. On another producer's run it
@@ -101,7 +105,9 @@ Paperclip's agent configuration revisions (MIT).
 ### A sprint's budget in money
 
 `sprint_budget.py`: an Owner may set `sprint_budget_cents` (and
-`budget_warn_percent`, default 80) in the company's limits. Before a task's
+`budget_warn_percent`, default 80) in the company's limits, read through
+`platform/company_limits_setting.stored` (an out-of-range stored budget
+keeps the strict side, issue #925). Before a task's
 model turn the worker reads the sprint's cost as the platform priced it from
 the proxy's usage (`services/models/run_cost`), never a figure an agent
 reported. At or past the budget the sprint pauses with the reason, the task
@@ -260,6 +266,26 @@ instead, stays readable by id, and an Owner may unarchive it.
   sprint board's notes share), and `section`, the prompt section with its
   outcome ([design](../design/code-graph-context.md)).
 - `worker/wiki_section`: the company's wiki pages in force for the task.
+- `worker/project_instructions`: the `## Project instructions` section, the
+  project's own `AGENTS.md` / `CLAUDE.md` chain (and `.local` overlays) from
+  the root down to the folders the task names, read by the daemon
+  (`workspace.instructions`, PROTOCOL.md §5.17) within
+  `PROJECT_INSTRUCTIONS_MAX_BYTES`. Framed as the project owner's guidance:
+  untrusted project content, context never evidence, below La Fabrique's
+  rules (it cannot change the role, the tools, the deliverable or the
+  checks), each file in a tagged block its content cannot close, redacted
+  as reads are. After the standards and procedures in the Developer's prompt
+  (stable, cut at priority 3); appended to the Architect's consultation and
+  QA's review (`review_prompt.project_context`). Its outcome (the files with
+  the sha256 the daemon read, what was left out) is on the prompt measure.
+  After DeepSeek Harness's `agent-instructions` (MIT; no code taken). A daemon
+  that announces it does not serve the subject is not asked; no answer leaves
+  the prompt as before.
+- `worker/today`: one line with today's UTC date (no time) from the backend's
+  clock, between the lessons and the task in the Developer's prompt and at
+  the end of the Architect's consultation and QA's review: it changes once a
+  day, so it barely moves the cached prefix. After DeepSeek Harness's
+  `latest-reminder` and `time-context` (MIT; no code taken).
 - `worker/sprint_notes`: writes a delivery's `NOTE … END` blocks to the sprint
   board and puts the relevant notes in the prompt.
 - `task_routing.py`: estimates the task's difficulty and routes its model; the
@@ -615,6 +641,22 @@ each follows (the delivery gate for `produce`, `run_tests` and `verify`; a
 review's approval). The loop never imports `integrations`: the webhook
 watcher turns the event into a delivery, and nothing waits for it.
 
+Since slice 7 (§7.10) reviews that become ready together run side by side.
+`contracts/workflow_plan` gives each review its `group` (one ready set) and
+refuses a later step that does not wait for every branch (`engine_join`).
+`worker/review_steps.next_step` names the group's `branches` whose reviewer
+has not approved the current delivery, and `worker/review_branches` runs
+them: one review session per branch, the model calls concurrent and at most
+`PARALLEL_REVIEWS` (3) at once, every write afterwards in the group's order.
+Each verdict is a `reviewed` event naming its `workflow_step`; the platform
+joins them from those records: any `NEEDS WORK:` decides at once through
+`worker/qa_review._decide` (today's send-back, from the shared budget or
+the asking reviewer's own), every branch's approval lets the last group's
+last approval meet the hold check and the terminal guard, and a failed
+branch leaves the join open for the next cycle. The deciding verdict names
+the join (`workflow_join`). `worker/qa_review_announce` holds the verdict's
+Glassroom announcements, moved out of `worker/qa_review` at its size limit.
+
 ### Bindings: which workflow a column runs
 
 `workflow_bindings.py` (issue #829, [`WORKFLOWS.md`](../WORKFLOWS.md) §7.5,
@@ -629,8 +671,29 @@ it took the card out of (`left_board_column_id`, written by
 from; the pin names its binding. A bound column cannot be removed
 (`column_bound`), a bound workflow cannot be deactivated (`workflow_bound`),
 a binding's kind must fit the workflow's `applies_to`, and a bound name
-takes no part in `kind_taken`. `done` columns and the sprint's close are
-refused (`binding_point_later`) until slice 8.
+takes no part in `kind_taken`. Since slice 8 the `done` point (the Done
+status's own column, where a closing task lands; a custom `done` column is
+`column_not_landing`) takes an after-done workflow and the sprint's close a
+sprint workflow (`resolve_point`), each only of its lifecycle
+(`lifecycle_mismatch`).
+
+### After-done and sprint workflows
+
+`workflow_release.py` (issue #829, [`WORKFLOWS.md`](../WORKFLOWS.md) §7.11,
+slice 8). Only a binding puts one in force. It pins a
+`ReleaseWorkflowRun` (`models/workflow.py`, apart from `task_workflow_runs`):
+an after-done run for each task that closed `done` after the binding and the
+version's activation (`pin_due_after_done`, the `done` event as the unique
+`trigger`), a sprint run on the integration job written at the close
+(`pin_sprint`). `checked` recomputes the pin's sha256 against the pin and the
+stored version and asks the plan again before every step; a mismatch ends
+the run `refused`, audited `workflow_refused`, never half-run, and never
+moves a task. The release context runs the steps (`release/workflow_runs`)
+and reaches this module through `sprint_control` (`pin_sprint_workflow`,
+`pin_due_after_done`, `checked_release_run`). `sprint_view` answers
+`GET /v1/sprints/{id}/workflow` and `task_after_done` the task page's
+after-done section. Nothing bound: nothing is written, and the close runs
+today's integration and draft request.
 
 ### Measuring versions, and the revert
 

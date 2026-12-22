@@ -3,11 +3,6 @@ Application settings for Fabrique Enterprise Backend.
 
 Every value can be overridden by an environment variable of the field's name
 (case-sensitive, the inner ``Config`` class) or a local ``.env`` file.
-
-Usage::
-
-    from config import settings
-    db_url = settings.POSTGRES_HOST
 """
 
 from typing import Any
@@ -164,8 +159,7 @@ class Settings(BaseSettings):
     # With DELIVERY_TESTS_ENABLED: install the dependencies before the tests
     # when a manifest the delivery wrote differs from the last install's
     # (services/workspace/dependency_install.py), in the same sandbox, with
-    # the network open (a registry is needed) unless DELIVERY_INSTALL_NETWORK
-    # is false.
+    # the network open (a registry is needed) unless DELIVERY_INSTALL_NETWORK is false.
     DELIVERY_INSTALL_ENABLED: bool = True
     DELIVERY_INSTALL_TIMEOUT_SECONDS: float = 600.0
     DELIVERY_INSTALL_NETWORK: bool = True
@@ -220,33 +214,33 @@ class Settings(BaseSettings):
     # A console producer's run (services/producers/console_producer.py): the CLI's wall clock
     # on the daemon (which caps a request at 900 s).
     CONSOLE_PRODUCER_TIMEOUT_SECONDS: float = 600.0
-    # MCP tools (``services/mcp_tools.py``): how many rounds of tool calls a
-    # task may make before the model must answer, how long one call and one
-    # connection may take, and how much of a result the model is shown.
+    # MCP tools (``services/tools/mcp_tools.py``): rounds before the answer, one
+    # call's and one connection's time, the result shown; new connections per
+    # server per loop after the first, a server's instructions' cap and how many
+    # safe calls of a round run side by side (``mcp_sessions``, issue #934).
     MCP_MAX_TOOL_ROUNDS: int = 6
     MCP_TOOL_TIMEOUT_SECONDS: float = 60.0
     MCP_CONNECT_TIMEOUT_SECONDS: float = 20.0
     MCP_RESULT_MAX_CHARS: int = 4000
+    MCP_RECONNECT_BUDGET: int = 2
+    MCP_INSTRUCTIONS_MAX_CHARS: int = 4000
+    TOOL_CALLS_MAX_PARALLEL: int = 4
     # Who may run what (``services/tools/mcp_policy.py``), set by the operator
-    # in the environment and never through the API: the absolute paths of the
-    # commands a stdio server may spawn (comma-separated; empty disables stdio
-    # servers), and the hosts an HTTP server may reach over plain http.
+    # in the environment, never through the API: the absolute paths a stdio
+    # server may spawn (comma-separated; empty: no stdio), plain-http hosts.
     MCP_STDIO_ALLOWED_COMMANDS: str = ""
     MCP_HTTP_ALLOWED_HOSTS: str = ""
-    # The Developer's workspace tools (``services/developer_tools.py``): read
-    # the project through the daemon (list, read, search) and run its tests
-    # before delivering, for at most this many rounds. ``run_tests`` is offered
-    # only with ``DELIVERY_TESTS_ENABLED``.
+    # The Developer's workspace tools (``services/developer_tools.py``): read the
+    # project through the daemon and run its tests, for at most this many rounds
+    # (``run_tests`` only with ``DELIVERY_TESTS_ENABLED``).
     DEVELOPER_TOOLS_ENABLED: bool = True
-    # 5, measured in phase D (issue #766): with 8, a third of the runs used
-    # every round, they were verified no more often, and the bench's specs 01
-    # and 02 did not fit a million tokens; with 5 both did, every criterion
-    # passed, and spec 01 cost a third less (DeepSeek) to three fifths less (Qwen).
+    # 5, measured in phase D (issue #766): with 8, a third of the runs used every
+    # round, were verified no more often, and specs 01 and 02 did not fit a
+    # million tokens; with 5 both did, and spec 01 cost a third to 3/5 less.
     DEVELOPER_TOOL_ROUNDS: int = 5
     QA_REVIEW_TOOL_ROUNDS: int = 3  # QA's read-only rounds before its verdict
-    # The read-only rounds of the steps that only read (contracts/tool_steps):
-    # the PO's sprint planning (and its specification drafts, beside research)
-    # and the ScrumMaster's decision on a blocked task. 0: no reads, as before.
+    # Read-only rounds of the steps that only read (contracts/tool_steps): the PO's
+    # planning and specification drafts, the ScrumMaster's decision. 0: no reads.
     PLANNING_TOOL_ROUNDS: int = 3
     SCRUM_TRIAGE_TOOL_ROUNDS: int = 3
     # The record tools (services/tools/board_tools.py): board__task and
@@ -266,11 +260,13 @@ class Settings(BaseSettings):
     # (``services/repo_map.py``): at most this many characters of ranked
     # definitions beside the tree; 0 leaves them out.
     REPO_MAP_MAX_CHARS: int = 3000
-    # The related code in the Developer's prompt (``services/tools/code_graph.py``):
-    # the files around the task's seeds, the recent runs that wrote them and
-    # (TASK_EDGES, ``code_graph_tasks.py``) the tasks around it; 0 leaves it out.
+    # Project AGENTS.md/CLAUDE.md chain in prompts, UTF-8 bytes (project_instructions.py); 0: off.
+    PROJECT_INSTRUCTIONS_MAX_BYTES: int = 12288
+    # Related code (``services/tools/code_graph.py``), 0 leaves it out; TASK_EDGES:
+    # the tasks around it; TASK_NAMES: seeds from the names the task mentions.
     CODE_GRAPH_MAX_CHARS: int = 2500
     CODE_GRAPH_TASK_EDGES: bool = True
+    CODE_GRAPH_TASK_NAMES: bool = True
     # Where the code graph the daemon reports is kept (``code_graph_store.py``):
     # "postgres", "neo4j" (only while NEO4J_ENABLED; else Postgres) or "off"
     # (nothing stored; the section is computed on demand, as before).
@@ -299,11 +295,17 @@ class Settings(BaseSettings):
     # runs among them (the owner's decision 3: three; only the Owner raises it).
     PROGRAM_RUNS_PER_TASK: int = 5
     PROGRAM_EVAL_RUNS_PER_TASK: int = 3
-    # The tool loop (``tools/tool_history.py``): results older than the last KEEP
-    # rounds go to the model as one line (0: none); an old read that is still the
-    # latest view stays whole while all results fit MAX_CHARS (0: no bound).
+    # The tool loop (``tools/tool_history.py``), compacted only past COMPACT_AT chars
+    # (0: every round): results older than KEEP rounds become one line (0: none); a
+    # read still current stays whole while all results fit MAX_CHARS (0: no bound).
     TOOL_HISTORY_KEEP_ROUNDS: int = 3
     TOOL_HISTORY_MAX_CHARS: int = 120000
+    TOOL_HISTORY_COMPACT_AT_CHARS: int = 96000
+    # A result over its budget (``tools/result_spill.py``): the whole text kept for
+    # ``results__read``, at most this many characters in all (0: off); and the
+    # counts of one call repeated at which the loop reminds the model (empty: off).
+    TOOL_RESULT_SPILL_MAX_CHARS: int = 8000000
+    TOOL_REPEAT_THRESHOLDS: str = "3,5,8"
     # Named sections of the Developer's task prompt left out of every prompt,
     # comma-separated (``services/loop/worker/prompt_budget.py``, issue #443):
     # a with/without comparison for the bench. Empty: nothing is off.
@@ -351,11 +353,11 @@ class Settings(BaseSettings):
     # message names no reset time (services/producers/cli_cooldowns.py).
     CLAUDE_CLI_DEFAULT_COOLDOWN_MINUTES: int = 10
 
-    # Removed with the console assistants (issue #750): the team's Architect
-    # gives the second opinion. Never read; declared so a .env that still sets
-    # one does not stop the backend (the settings refuse unknown keys from that
-    # file), and named once at startup (``removed_settings.py``).
+    # Removed with the console assistants (issue #750). Never read; declared so
+    # a .env that sets one still loads (unknown keys from that file are refused),
+    # and named once at startup (removed_settings.py, CONTRIBUTING.md §6).
     CONSOLE_ASSISTANTS_ENABLED: str | None = None
+    CONSOLE_ASSISTANT_EXCERPT_CHARS: str | None = None
     CONSOLE_ASSISTANT_TIMEOUT_SECONDS: str | None = None
     CONSOLE_ASSISTANT_STRATEGY: str | None = None
     CONSOLE_ASSISTANT_ALLOWED_ROLES: str | None = None
@@ -534,12 +536,13 @@ class Settings(BaseSettings):
     SMTP_TIMEOUT_SECONDS: float = 20.0
 
     # ---------------------------------------------------------------------------
-    # Operational values that were read with os.getenv where they are used
-    # (issue #766, phase A of the configuration work): the same names and
-    # defaults, now in one place; the modules keep their floors.
+    # Operational values once read with os.getenv where used (issue #766,
+    # phase A): same names and defaults, in one place; modules keep floors.
     # ---------------------------------------------------------------------------
     # The task worker re-dispatches a To do item no sooner than this.
     DISPATCH_REQUEUE_COOLDOWN_SECONDS: int = 90
+    # Recoveries of an orphaned task with no progress between, then blocked (#901).
+    TASK_RECOVERY_LIMIT: int = 3
     # QA's "needs rework" sends the task back to the Developer on its own.
     AUTOPILOT_QA_REWORK_ENABLED: bool = True
     # A task's one rework budget, every cause together (issue #766); a company
@@ -547,17 +550,14 @@ class Settings(BaseSettings):
     # Unset: AUTOPILOT_MAX_REWORK_CYCLES (its old name, deprecated), else 3.
     MAX_REWORKS: int | None = None
     AUTOPILOT_MAX_REWORK_CYCLES: int | None = None
-    # A close's integration the daemon could not take is retried this often;
-    # this many run at once per process (at least 1).
+    # A close's integration the daemon could not take: retry period; per process at once (>=1).
     INTEGRATION_RETRY_SECONDS: float = 60.0
     INTEGRATION_MAX_CONCURRENT: int = 2
-    # The backend's retries when the LLM proxy cannot be reached.
     LLM_PROXY_MAX_RETRIES: int = 2
     LLM_PROXY_RETRY_BACKOFF_SEC: float = 1.0
     # How long a coding CLI missing from the sandbox is not offered again.
     ASSISTANT_UNAVAILABLE_COOLDOWN_MINUTES: int = 30
-    # The workspace snapshot in the Developer's prompt
-    # (services/workspace/workspace_snapshot.py); each has a floor there.
+    # The workspace snapshot (services/workspace/workspace_snapshot.py); floors there.
     WORKSPACE_SNAPSHOT_ENABLED: bool = True
     WORKSPACE_SNAPSHOT_CACHE_TTL: int = 60
     WORKSPACE_SNAPSHOT_MAX_FILES: int = 4000

@@ -11,7 +11,10 @@ The loop asks the daemon (``services/loop/delivery_checks.py``, with
   ``application_started`` and ``e2e_run`` checks read it.
 
 Every outcome here is the daemon's report; a failure is refuted and the gate
-sends the task back as for a failed test run.
+sends the task back as for a failed test run. ``application_started`` passes
+only on a 2xx or 3xx answer at the probe path; a 4xx is ``unverifiable``,
+named with its status (``probe_status``), never a pass (issue #901, after
+DeepSeek Harness's postmortem "transport ready is not app works").
 """
 
 from __future__ import annotations
@@ -117,11 +120,23 @@ def check_app(evidence: dict[str, Any]) -> dict[str, Any] | None:
     else:
         probe = app.get("probe") or {}
         status = probe.get("status")
-        if isinstance(status, int) and status < 500:
+        answered = isinstance(status, int) and not isinstance(status, bool)
+        if answered and 200 <= status < 400:
             outcome = "pass"
             observation = (
                 f"{target} listened after {app.get('ready_seconds')}s{where}; "
                 f"GET {probe.get('url')} answered {status}"
+            )
+        elif answered and 400 <= status < 500:
+            # The server answers, but not with the application at the probe
+            # path (a 404, a blank router): not shown to work, and not refuted
+            # either, since the path may be one the application never served
+            # (issue #901; RFC 9110 section 15: 4xx is a client error).
+            outcome = VERDICT_UNVERIFIABLE
+            observation = (
+                f"{target} listened after {app.get('ready_seconds')}s{where}, "
+                f"but GET {probe.get('url')} answered {status}, not 2xx or 3xx: "
+                "set the profile's probe_path to a route the application serves"
             )
         else:
             outcome = VERDICT_REFUTED
@@ -136,12 +151,16 @@ def check_app(evidence: dict[str, Any]) -> dict[str, Any] | None:
             )
         if app.get("stopped") is False:
             observation += "; the daemon could not confirm it stopped"
-    return {
+    check = {
         "name": CHECK_APP,
         "outcome": outcome,
         "observation": observation,
         "sandbox": sandbox or None,
     }
+    if app.get("started") and app.get("listening"):
+        # The status the daemon observed, apart from the sentence.
+        check["probe_status"] = (app.get("probe") or {}).get("status")
+    return check
 
 
 def checks(

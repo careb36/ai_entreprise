@@ -32,6 +32,7 @@ import embedding
 import provider_keys
 import provider_status
 import providers
+import recording
 import requests  # noqa: F401 - tests replace requests.post through this module
 import routing
 import telemetry
@@ -65,6 +66,10 @@ NEBIUS_PROXY_URL = os.getenv("NEBIUS_PROXY_URL", "https://api.tokenfactory.nebiu
 # worker timeout and the backend client's wait are this plus a margin, so the
 # proxy answers (with a named ``upstream_timeout`` if need be) first.
 LLM_UPSTREAM_TIMEOUT_SECONDS = timeouts.upstream_timeout_seconds()
+# Streamed answers with an idle timeout between chunks (issue #916): a stalled
+# provider is named ``upstream_stalled`` and the fallback still has budget.
+LLM_UPSTREAM_STREAMING = timeouts.streaming_enabled()
+LLM_STREAM_IDLE_TIMEOUT_SECONDS = timeouts.stream_idle_timeout_seconds()
 # The other providers a failed request may move to, in order (issue #751).
 # Empty, the default: a request stays with its provider (DeepSeek Pro <-> Flash).
 LLM_FALLBACK_PROVIDERS = routing.parse_fallback_providers(os.getenv("LLM_FALLBACK_PROVIDERS", ""))
@@ -211,9 +216,11 @@ def _call_provider(provider: str, model: str, data: dict, timeout: float,
                    structured: bool = False) -> tuple[dict, int]:
     # The key and URL are read here, at call time, so a test can replace them.
     key = _provider_key(provider)
+    idle = LLM_STREAM_IDLE_TIMEOUT_SECONDS if LLM_UPSTREAM_STREAMING else None
     try:
         answer = providers.call_provider(
-            provider, model, data, timeout, api_key=key, base_url=_provider_url(provider), structured=structured)
+            provider, model, data, timeout, api_key=key, base_url=_provider_url(provider), structured=structured,
+            idle_timeout=idle)
     except upstream.UpstreamError as exc:
         # A refusal that names the account is recorded; the error travels on
         # unchanged, so the fallback decides exactly as before.
@@ -249,6 +256,8 @@ threading.Thread(target=lambda: (time.sleep(3600), _refresh_nebius_models()), da
 # --- Governance Middleware ---
 app.before_request(enforce_business_unit_quota)
 app.after_request(add_quota_warning_header)
+# Off unless LLM_RECORD_DIR is set: transcripts for tests, never evidence (recording.py).
+recording.install(app, upstream, lambda: [_configured_key(p) for p in provider_status.PROVIDERS])
 
 
 # --- API Endpoints ---

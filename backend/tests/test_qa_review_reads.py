@@ -139,7 +139,9 @@ def test_a_read_is_answered_and_recorded_on_the_verdicts_turn(client, with_tools
 
     assert verdict.startswith("APPROVED:")
     first, second = client.sent
-    assert {t["function"]["name"] for t in first["tools"]} == READ_ONLY
+    assert {t["function"]["name"] for t in first["tools"]} == READ_ONLY | {
+        "results__read"
+    }
     assert first["structured"] and first["max_tokens"] == qa_review.REVIEW_MAX_TOKENS
     tool_reply = second["messages"][-1]
     assert tool_reply["role"] == "tool" and "return sum(xs)" in tool_reply["content"]
@@ -182,7 +184,7 @@ def test_spent_rounds_ask_for_the_verdict_without_tools(
 
     assert _review(company_id=3, sprint_id=5, backlog_item_id=7).startswith("APPROVED:")
     last = client.sent[-1]
-    assert last["tools"] is None
+    assert last["tools"] == client.sent[0]["tools"]  # Kept, none callable (#938).
     assert last["messages"][-1]["content"] == qa_review_reads.EXHAUSTED_NOTE
 
 

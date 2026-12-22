@@ -9,7 +9,8 @@ names (``loop/worker/related``), the outcome on the run's prompt measure
 (``prompt_budget.fit``, ``section_outcomes``) and its count in the cost views
 (``models/prompt_weight``). Sixth slice: the recent runs read from the stored
 ``touched`` and verdict edges (``code_graph_runs``), with the scan when none
-is stored.
+is stored. Seventh slice: the names a task mentions, resolved through the
+stored graph to the one file each names (``code_graph_names``).
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from services.models import prompt_weight
 from services.tools import (
     code_graph,
     code_graph_edges,
+    code_graph_names,
     code_graph_runs,
     code_graph_store,
     developer_tools,
@@ -258,7 +260,9 @@ def test_the_paths_a_task_names_seed_its_related_code(bound, sqlite_session):
     assert "- tests/test_store.py: Store, get_item" in text
     outcome = measure["section_outcomes"]["related_code"]
     assert outcome["status"] == "included" and outcome["reason"] is None
-    assert outcome["origins"] == {"architecture": 0, "rework": 0, "task_text": 2}
+    assert outcome["origins"] == {
+        "architecture": 0, "rework": 0, "task_text": 2, "task_names": 0,
+    }  # fmt: skip
     assert (outcome["seeds_matched"], outcome["seeds_unmatched"]) == (1, 1)
 
 
@@ -347,6 +351,31 @@ def test_the_cost_views_count_why_the_section_was_left_out():
     assert prompt_weight.summarize([])["outcomes"] == {}
 
 
+def test_the_cost_views_count_the_project_instructions_included():
+    """The project instructions record ``{"included": true}``, not a status:
+    a prompt that carried them is counted in, never left out as "unknown"."""
+    weight = prompt_weight.summarize(
+        [
+            {
+                "tokens": 1,
+                "sections": [],
+                "section_outcomes": {"project_instructions": outcome},
+            }
+            for outcome in (
+                {"included": True, "files": []},
+                {"included": False, "reason": "no_instruction_files"},
+                {"included": False},
+            )
+        ]
+    )
+    assert weight["outcomes"] == {
+        "project_instructions": {
+            "included": 1,
+            "omitted": {"no_instruction_files": 1, "unknown": 1},
+        }
+    }
+
+
 # --- the recent runs from the stored edges (sixth slice) -----------------------
 
 
@@ -413,3 +442,99 @@ def test_the_recent_runs_come_from_the_stored_edges(sqlite_session, monkeypatch)
     monkeypatch.setattr(settings, "CODE_GRAPH_TASK_EDGES", False)
     off, note, found = code_graph_runs.recent(reply, company.id, engine, "/proj", 5)
     assert (note, found) == ("", None) and off == runs
+
+
+# --- the names a task mentions (seventh slice) ---------------------------------
+
+
+class _NamesStore:
+    """The two reads ``code_graph_names`` makes of a stored graph."""
+
+    def __init__(self, files, defines):
+        self.files, self.defines = files, defines
+
+    def known(self, company_id, root):
+        return {path: "0" * 64 for path in self.files}
+
+    def definers(self, company_id, root, names):
+        return [
+            (p, n) for p, names_ in self.defines.items() for n in names_ if n in names
+        ]
+
+
+def test_the_names_a_task_mentions_are_read_from_its_text():
+    text = (
+        "Fix `Store.get_item()` and `pkg/db.py`; the `x` var, `store.py` too.\n"
+        "Rename connect_database in PromptWeight, not Python or the_end. GitHub"
+    )
+    assert code_graph_names.task_names(text) == [
+        "get_item", "connect_database", "PromptWeight", "the_end", "GitHub",
+    ]  # fmt: skip
+    assert code_graph_names.bare_files(["pkg/db.py", "store.py", "README"]) == [
+        "store.py"
+    ]
+
+
+def test_each_name_gives_the_one_file_that_defines_it_or_nothing():
+    store = _NamesStore(
+        ["pkg/db.py", "pkg/store.py", "web/store.py", "pkg/api.py"],
+        {"pkg/db.py": ["connect_database", "run"], "pkg/api.py": ["run"]},
+    )
+    seeds, found = code_graph_names.seeds(
+        store, 1, "/proj", "Use connect_database, not run_all; `run`.",
+        ["api.py", "store.py", "gone.py"],
+    )  # fmt: skip
+    assert seeds == ["pkg/db.py", "pkg/api.py"]
+    assert found == {
+        "names": 3, "files": 3, "resolved": 2, "ambiguous": 2, "unknown": 2,
+        "stored": True,
+    }  # fmt: skip
+    # No store, no folder, nothing stored, nothing named, or a store that fails.
+    assert code_graph_names.seeds(None, 1, "/p", "run_all", [])[0] == []
+    assert code_graph_names.seeds(store, 1, None, "run_all", [])[0] == []
+    empty = _NamesStore([], {})
+    assert code_graph_names.seeds(empty, 1, "/p", "run_all", [])[1]["stored"] is False
+    assert code_graph_names.seeds(store, 1, "/p", "nothing here", []) == (
+        [], {"names": 0, "files": 0, "stored": False},
+    )  # fmt: skip
+
+    class Broken(_NamesStore):
+        def known(self, company_id, root):
+            raise RuntimeError("store gone")
+
+    assert code_graph_names.seeds(Broken([], {}), 1, "/p", "run_all", []) == (
+        [], {"names": 1, "files": 0, "error": True},
+    )  # fmt: skip
+
+
+def test_a_name_the_task_mentions_seeds_its_related_code(
+    bound, sqlite_session, monkeypatch
+):
+    requester, engine = bound
+    company, item = _task(sqlite_session, "Faster", "Make connect_database pool.")
+    store = _NamesStore(["pkg/db.py"], {"pkg/db.py": ["connect_database"]})
+    monkeypatch.setattr(code_graph_store, "store_for", lambda engine: store)
+    monkeypatch.setattr(code_graph, "persist_soon", lambda *a, **k: None)
+    text, outcome = related.related_code(
+        {"id": item.id}, {"role": "Developer"}, company.id, engine=engine
+    )
+    asked = [c[1] for c in requester.calls if c[0] == code_graph.SUBJECT]
+    assert asked[-1]["seeds"] == ["pkg/db.py"]
+    assert "### Starting files\n- pkg/db.py" in text
+    assert outcome["origins"]["task_names"] == 1
+    assert outcome["names"]["resolved"] == 1
+    # Off: the name gives no seed, and the task has none.
+    monkeypatch.setattr(settings, "CODE_GRAPH_TASK_NAMES", False)
+    _text, off = related.related_code(
+        {"id": item.id}, {"role": "Developer"}, company.id, engine=engine
+    )
+    assert off["reason"] == "no_seeds" and "task_names" not in off["origins"]
+    # While a sync of the folder is part way through, no name is resolved.
+    key = (company.id, "/proj")
+    assert code_graph.name_seeds(engine, *key, "connect_database", [])[0] == [
+        "pkg/db.py"
+    ]
+    monkeypatch.setitem(code_graph._SYNCS, key, {"partial": True})
+    assert code_graph.name_seeds(engine, *key, "connect_database", []) == (
+        [], {"stored": False, "sync_running": True},
+    )  # fmt: skip

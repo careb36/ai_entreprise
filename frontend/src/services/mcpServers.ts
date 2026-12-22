@@ -20,6 +20,8 @@ export interface McpServer {
   cwd: string | null
   /** Empty: every role may call it. */
   roles: string[]
+  /** The tools the company holds to be read-only (`readOnlyTools`, issue #934); absent from older backends. */
+  read_only_tools?: string[]
   enabled: boolean
   description: string | null
   timeout_seconds: number | null

@@ -83,6 +83,7 @@ def _payload(
     *,
     role: str | None = None,
     structured: bool = False,
+    tool_choice: str | None = None,
 ) -> dict[str, Any]:
     """The request body, with the call's thinking mode always explicit
     (``services/models/thinking.py``): never DeepSeek's implicit default."""
@@ -94,6 +95,8 @@ def _payload(
     )
     if tools:
         payload["tools"] = tools
+        if tool_choice:  # "none": answer in text, the tools' prefix kept (#938).
+            payload["tool_choice"] = tool_choice
     return payload
 
 
@@ -186,6 +189,7 @@ class LLMProxyClient:
         role: str,
         max_tokens: int | None,
         tools: list[dict[str, Any]] | None,
+        tool_choice: str | None = None,
     ) -> dict[str, Any]:
         return _payload(
             messages,
@@ -194,6 +198,7 @@ class LLMProxyClient:
             tools,
             role=role,
             structured=self.structured,
+            tool_choice=tool_choice,
         )
 
     def chat(
@@ -204,13 +209,15 @@ class LLMProxyClient:
         bu_id: int | None = None,
         max_tokens: int | None = None,
         tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
     ) -> dict[str, Any]:
         """
         Send a multi-turn chat request to the LLM proxy (OpenAI-compatible).
 
         ``max_tokens`` caps the answer; without it the provider's own limit
         applies. ``tools`` is the OpenAI ``tools`` list; the answer may then
-        carry ``tool_calls`` in its message instead of content. Only a request
+        carry ``tool_calls`` in its message instead of content; ``tool_choice``
+        (OpenAI's, e.g. ``"none"``) goes with them. Only a request
         that never reached the proxy is retried: an error the proxy answered
         has already cost its upstream call (and the proxy's own fallbacks), so
         sending it again would bill it again.
@@ -219,7 +226,7 @@ class LLMProxyClient:
         model, refused = self._route(model, headers)
         if refused:
             return refused
-        payload = self._request(messages, model, role, max_tokens, tools)
+        payload = self._request(messages, model, role, max_tokens, tools, tool_choice)
 
         for attempt in range(self.max_retries + 1):
             try:
@@ -284,6 +291,7 @@ class LLMProxyClient:
         bu_id: int | None = None,
         max_tokens: int | None = None,
         tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | None = None,
     ) -> dict[str, Any]:
         """
         Async variant of ``chat()`` used by LangGraph async nodes.
@@ -292,7 +300,7 @@ class LLMProxyClient:
         model, refused = await asyncio.to_thread(self._route, model, headers)
         if refused:
             return refused
-        payload = self._request(messages, model, role, max_tokens, tools)
+        payload = self._request(messages, model, role, max_tokens, tools, tool_choice)
 
         for attempt in range(self.max_retries + 1):
             try:

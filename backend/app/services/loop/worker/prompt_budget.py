@@ -48,7 +48,9 @@ CHARS_PER_TOKEN = 4
 SECTION_NAMES = (
     "output_format",
     "standards_and_procedures",
+    "project_instructions",
     "lessons",
+    "current_date",
     "task",
     "changelog_diff",
     "requirements",

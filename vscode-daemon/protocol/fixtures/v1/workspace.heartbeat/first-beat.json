@@ -42,6 +42,7 @@
         "workspace.graph",
         "workspace.hash",
         "workspace.inspect",
+        "workspace.instructions",
         "workspace.list",
         "workspace.map",
         "workspace.read",
@@ -112,7 +113,8 @@
           "task_branch"
         ],
         "workspace.git.reviews": [
-          "forge_policy"
+          "forge_policy",
+          "thread_state"
         ],
         "workspace.git.sync_base": [
           "forge_policy"

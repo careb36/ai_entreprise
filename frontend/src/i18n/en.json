@@ -983,6 +983,7 @@
       "deliverable_ready": "📦 {{agent}} produced a deliverable for: {{task}}. Running quality checks before QA review.",
       "review_handoff": "🧪 {{task}} moved to QA review.",
       "agent_complete": "✅ {{agent}} completed: {{task}}",
+      "node_error": "Error in {{node}}: {{error}}",
       "architect_consulting": "📐 {{agent}} is consulting the Architect on: {{task}}",
       "architect_consulted": "📐 Architect brief delivered for: {{task}}",
       "failed": "❌ Task failed: {{error}}",
@@ -1004,7 +1005,8 @@
       "workflow_closed_on_evidence": "✅ {{task}} closed on verified evidence: its workflow has no review → done",
       "workflow_awaiting_person": "🛡️ {{task}} is verified but its workflow has no review; waiting for a person to accept it.",
       "workflow_refused": "❌ The workflow of {{task}} cannot run ({{detail}}). Blocked for a person.",
-      "review_step_approved": "✅ {{agent}} approved {{task}}: review {{step}} of {{count}}; the next review follows."
+      "review_step_approved": "✅ {{agent}} approved {{task}}: review {{step}} of {{count}}; the next review follows.",
+      "review_branch_approved": "🔀 {{agent}} approved {{task}}; {{count}} reviews run side by side and the platform joins their verdicts."
     },
     "previousSprintValue": "{{done}}/{{total}} done ({{rate}}%)",
     "daemonState": {
@@ -1198,6 +1200,7 @@
     "claimPaths_other": "{{count}} paths claimed",
     "verdictSummary": "Verdict",
     "noChecksYet": "No checks recorded yet.",
+    "outcomeUnknown": "{{tool}}: outcome unknown — not retried",
     "observedBy": "Observed by the Verifier on {{when}}",
     "notVerifiedYet": "The Verifier has not looked at this run yet.",
     "outcomeCount": {
@@ -1525,6 +1528,8 @@
     "refused": "This deployment would not start it: {{reason}}",
     "roles": "Roles: {{roles}}",
     "allRoles": "Every role",
+    "readOnlyTools": "Read-only by the company's list: {{tools}}",
+    "noReadOnlyTools": "No tool listed as read-only: every call raises the risk tier",
     "secrets": "Secrets: {{names}}",
     "noSecrets": "No secrets",
     "secretsUnreadable": "Its secrets cannot be read with this deployment's key",
@@ -2541,6 +2546,12 @@
         "APPROVED": "Approved",
         "COMMENTED": "Commented",
         "DISMISSED": "Dismissed"
+      },
+      "forge": {
+        "bot": "Bot",
+        "resolved": "Resolved on the forge",
+        "outdated": "Outdated: was line {{line}}",
+        "outdatedAt": "Outdated: was line {{line}} at {{commit}}"
       }
     },
     "panel": {
@@ -4824,7 +4835,32 @@
       "memory": "Memory",
       "completed_tasks": "Completed tasks",
       "console_assistant_notes": "Console notes",
-      "wiki": "Wiki"
+      "wiki": "Wiki",
+      "project_instructions": "Project instructions"
+    },
+    "outcomes": {
+      "title": "Why sections were in the prompt or not",
+      "included_one": "in {{count}} prompt",
+      "included_other": "in {{count}} prompts",
+      "omitted": "left out:",
+      "reasonCount": "{{reason}} ×{{count}}"
+    },
+    "reason": {
+      "disabled": "turned off",
+      "role_without_workspace_tools": "role without workspace tools",
+      "no_daemon_connection": "no connection to the workspace daemon",
+      "seeds_unreadable": "starting files could not be read",
+      "no_seeds": "no starting files",
+      "no_project_folder": "no project folder",
+      "daemon_absent": "no workspace daemon answered",
+      "daemon_timeout": "the daemon did not answer in time",
+      "daemon_error": "the daemon could not walk the project",
+      "reply_not_understood": "the daemon's reply could not be read",
+      "seeds_not_in_project": "starting files not in the project",
+      "not_announced": "the daemon does not offer it",
+      "daemon_did_not_answer": "the daemon did not answer",
+      "no_instruction_files": "no instruction files",
+      "unknown": "no reason recorded"
     }
   },
   "invitations": {
@@ -6107,6 +6143,7 @@
     "sha": "sha256 {{sha}}…",
     "resolvedDefault": "No workflow is configured, so this task follows the built-in default: the loop as it runs today.",
     "resolvedKind": "No workflow is configured, so this task follows the built-in for {{kind}} tasks: the loop as it runs today.",
+    "sideBySide": "Reviews side by side with {{steps}}: each verdict is this branch's own; the platform joins them, and any NEEDS WORK sends the delivery back.",
     "noReview": "No reviewer reads this work: it closes on verified evidence and the guard.",
     "attempt": "Attempt",
     "notStarted": "not started",
@@ -6187,6 +6224,24 @@
       "rules": "A person accepts, or the Manager agent under {{rules}}, only where the company's policy names it too.",
       "always": "Every delivery waits for acceptance.",
       "guard": "Asks for acceptance when the guard does."
+    },
+    "release": {
+      "applies": "Runs {{name}}, version {{version}}, bound by an Owner.",
+      "runs": "Runs",
+      "broken": "Digest broken",
+      "state": {
+        "running": "Running",
+        "done": "Done",
+        "refused": "Refused"
+      },
+      "refused": "Refused: {{reason}}. Nothing was half-run.",
+      "outcome": "recorded: {{outcome}}",
+      "pending": "pending",
+      "request": "Open the request",
+      "sprintTitle": "Sprint workflow",
+      "sprintBuiltin": "Nothing is bound to the sprint's close: it runs the built-in, today's integration and, once it passes its suite and the forge policy allows it, its draft request.",
+      "afterDone": "After done",
+      "afterDoneNone": "No after-done workflow is bound: closing this task runs nothing more."
     }
   },
   "workflows": {
@@ -6196,7 +6251,7 @@
     "loading": "Loading the workflows…",
     "loadingVersion": "Loading the version…",
     "loadError": "Could not load the workflows: {{message}}",
-    "notBound": "A task runs the workflow bound to the To do column it was claimed from, for its kind or any; with no binding, an unbound active task workflow replaces the built-in of the task kind it applies to. Each applies to tasks started after it; after-done and sprint-close versions are recorded but not run yet.",
+    "notBound": "A task runs the workflow bound to the To do column it was claimed from, for its kind or any; with no binding, an unbound active task workflow replaces the built-in of the task kind it applies to. After-done and sprint workflows run only where a binding of the Done point or the sprint's close names them. Each applies to what starts after it.",
     "companyVersions": "Company versions",
     "countLabel_one": "{{count}} version",
     "countLabel_other": "{{count}} versions",
@@ -6249,17 +6304,19 @@
       "revision_mismatch": "A revision keeps the name and the lifecycle of the version it revises.",
       "not_an_object": "A definition is a JSON object.",
       "too_large": "The definition is too large.",
-      "engine_unsupported": "The task worker cannot run this version as written yet, so it cannot be activated.",
+      "engine_unsupported": "The engine cannot run this version as written, so it cannot be activated.",
       "kind_taken": "Another active workflow applies to the same task kind. Deactivate or bind one of them first.",
       "workflow_bound": "This workflow is bound to a column. Unbind it before deactivating it.",
       "binding_kind_mismatch": "The workflow's task kind does not fit this binding's kind.",
       "binding_taken": "This column and task kind already have a binding. Unbind it first.",
-      "binding_point_later": "Done columns and the sprint's close take workflows from a later slice.",
-      "column_not_todo": "Only To do columns take a task workflow; other columns are views over their status.",
+      "column_not_todo": "A column binding names a To do column; other columns are views over their status.",
       "column_not_found": "That column does not exist.",
       "workflow_not_found": "That workflow has no active or draft version.",
-      "lifecycle_mismatch": "A To do column takes a task work workflow.",
-      "kind_invalid": "A task kind is lower case: letters, digits or underscores."
+      "lifecycle_mismatch": "This binding point takes another lifecycle: a To do column a work workflow, Done an after-done one, the sprint's close a sprint one.",
+      "kind_invalid": "A task kind is lower case: letters, digits or underscores.",
+      "column_not_landing": "A task closing done lands in the Done status's own column: bind the Done point with no column.",
+      "column_invalid": "The sprint's close is bound with no column.",
+      "point_invalid": "The binding point must be a To do column, Done or the sprint's close."
     },
     "editor": {
       "newTitle": "New workflow",
@@ -6277,7 +6334,7 @@
       "title": "Bindings",
       "countLabel_one": "{{count}} binding",
       "countLabel_other": "{{count}} bindings",
-      "help": "A task runs the workflow bound to the To do column it was claimed from: a binding for its kind first, then one for any kind, then an unbound active workflow for its kind, then the built-in. A binding applies to tasks started after it; a bound column cannot be removed and a bound workflow cannot be deactivated until it is unbound.",
+      "help": "A task runs the workflow bound to the To do column it was claimed from: a binding for its kind first, then one for any kind, then an unbound active workflow for its kind, then the built-in. A task closing done runs the after-done workflow bound to the Done point, and a closing sprint the one bound to its close; there only a binding puts a workflow in force. A binding applies to what starts after it; a bound column cannot be removed and a bound workflow cannot be deactivated until it is unbound.",
       "none": "No binding yet.",
       "ownColumn": "To do (its own column)",
       "anyKind": "for any kind but acceptance tests",
@@ -6289,7 +6346,13 @@
       "kindPlaceholder": "any",
       "bind": "Bind",
       "unbind": "Unbind",
-      "ownerBinds": "Only an Owner binds or unbinds a workflow."
+      "ownerBinds": "Only an Owner binds or unbinds a workflow.",
+      "point": {
+        "todo": "To do column",
+        "done": "Done (when a task closes)",
+        "sprint_close": "Sprint close"
+      },
+      "pointLabel": "Binding point"
     },
     "measure": {
       "title": "The board's numbers",

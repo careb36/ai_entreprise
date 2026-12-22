@@ -73,6 +73,26 @@ export function CheckList({ checks }: { checks: readonly VerificationCheck[] }) 
             <CheckOutcome outcome={check.outcome} />
           </div>
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-fg-muted">{check.observation}</p>
+          <UnknownOutcomes check={check} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * The MCP calls of a `tools_used` check that were sent and got no answer
+ * (issue #934): the tool may have run, and the backend did not retry it.
+ */
+function UnknownOutcomes({ check }: { check: VerificationCheck }) {
+  const { t } = useTranslation()
+  const unknown = (check.calls ?? []).filter(call => call.outcome === 'unknown')
+  if (unknown.length === 0) return null
+  return (
+    <ul className="mt-1 flex flex-wrap gap-1" data-testid="tool-outcome-unknown">
+      {unknown.map((call, index) => (
+        <li key={`${call.server}.${call.tool}-${index}`}>
+          <Badge tone="warning" icon={HelpCircle}>{t('evidence.outcomeUnknown', { tool: `${call.server}.${call.tool}` })}</Badge>
         </li>
       ))}
     </ul>

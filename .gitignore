@@ -64,6 +64,8 @@ yarn-error.log*
 # --- Audit / JSONL runtime files ---
 *.jsonl
 !backend/app/audit_schema.jsonl.example
+# Recorded model transcripts committed as test fixtures (issue #892).
+!scripts/e2e/replay/**/*.jsonl
 
 # --- Python ---
 __pycache__/

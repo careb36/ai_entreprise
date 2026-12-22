@@ -176,7 +176,88 @@ the migrations leave it alone.
 
 ---
 
-## 6. Writing documentation
+## 6. Removing or narrowing an input
+
+An **input** is a value that La Fabrique reads from a writer upgraded on its
+own: an environment variable or `.env` line, a company setting stored in the
+database, a company export file, a request field the backend sends the
+daemon (or the daemon receives from an older backend), a stored workflow
+definition, a persisted record. An **old value** is one that a released
+version accepted and that a change stops honouring: the change removes or
+renames the field, narrows the values it accepts, makes it required, or
+starts refusing unknown fields. The writer is out of reach (a person's
+`.env`, a file exported last month, a daemon not yet upgraded), so the
+change cannot update it.
+
+For each kind of old value, compare what the released version did with it
+against what happens when the new version ignores it. Each falls into one
+tier, and the tier fixes the outcome:
+
+| Tier | The old value... | The new version |
+|---|---|---|
+| **No effect** | behaved as if the field were absent: an empty list, `false` where off was the default, the old default written out | accepts it and says nothing; it never fails on it |
+| **Lost effect** | asked for something that no longer happens, and nothing it prevented happens now | accepts it and tells the writer once (a startup warning, an entry under `skipped`, a field of the reply) |
+| **Must not be ignored** | switched something off, forbade an action or set a limit, so ignoring it lets that happen; or the program cannot run correctly without it | does not run as if it were absent: it refuses the value, the entry, the request or the start, and names the cause and the replacement |
+
+Classify by effect, not by form: `0`, `false` and `""` have an effect when the
+released version treated them differently from an absent field. An old value
+that a replacement can express is converted where it is read, and its effect
+is kept. Refuse as little as covers the effect: one entry or one request
+before the whole import or the whole start, and say why when it must be more.
+
+In La Fabrique:
+
+- **Environment variables** (`backend/app/config.py`). The settings refuse an
+  unknown key in `.env`, so a removed setting stays declared and unread: a
+  no-effect line must not stop the backend. One whose value lost an effect
+  is also listed in `backend/app/removed_settings.py`, which names it at
+  startup (the console assistants' settings, issue #750); one whose value
+  never did anything is not (`OPENPROJECT_TOKEN_DEV`). The janitor names
+  `RETENTION_GLASSROOM_DAYS` only when it is a positive number of days: `0`
+  deleted nothing, so it had no effect (`backend/janitor/retention.py`). A
+  renamed setting reads the old name when the new one is unset and warns
+  (`AUTOPILOT_MAX_REWORK_CYCLES` for `MAX_REWORKS`). A removed setting that
+  switched a safety check off or set a cap is refused at startup with its
+  replacement, never dropped.
+- **Company settings** (`companies.*`). A stored value that a narrowed check
+  no longer accepts is rewritten by the migration that narrows it, or kept
+  on the strict side (a lower limit, the safer mode). Dropping it falls back
+  to the deployment's value, which can lift a company's limit. The company
+  limits are the model (`services/contracts/company_limits.parse`, issue
+  #925): an out-of-range value is clamped to the nearest allowed value that
+  is not looser than it, a malformed one to the strictest allowed, and each
+  clamp is logged once and shown under `adjusted` by the `GET`.
+- **The company export format** (`la-fabrique.company-export/1`).
+  `services/management/company_import.py` is the model: an empty value of a
+  field it does not take is ignored, a value with an effect is listed under
+  `skipped` with the reason (`NOT_FROM_A_FILE`), and the autonomous level is
+  narrowed to assisted and listed. A field the exporter stops writing is
+  still read from older files in the same way; a file whose meaning changes
+  takes a new format version, and the importer refuses a format it does not
+  know.
+- **The daemon protocol** (`vscode-daemon/protocol/PROTOCOL.md` §7). A
+  reader ignores a field it does not know, which is right only for a field
+  with no effect or a lost one. A request field that restricts something
+  fails closed when missing or unknown (`forge_policy`, §5.3; the sandbox
+  floor, §5.2), and a field whose old values change meaning takes a new
+  protocol version.
+- **Workflow definitions** (`docs/WORKFLOWS.md` §7.3). A pinned definition
+  the engine can no longer run blocks the task for a person; the engine
+  never runs part of it or falls back to the built-in.
+
+The pull request states the tier of each kind of old value and how the writer
+learns of it; a lost effect or a refusal is a breaking change, recorded under
+`Removed` or `Changed` in its changelog fragment (Semantic Versioning 2.0.0).
+The rule follows DeepSeek Harness's guideline G.9, "After changing an input,
+classify each old value by its effect" (MIT): with enough writers, some
+depend on every observable behaviour of an input (Hyrum's law), so whether a
+field is present never decides alone. Whether a value had an effect takes
+judgment, so review enforces it; `backend/tests/test_prompt_sections_off.py`
+checks that every name in `REMOVED_SETTINGS` stays declared.
+
+---
+
+## 7. Writing documentation
 
 Short and current beats complete. A document says what a reader needs to act:
 how to run, what the rule is, where to look next. It does not restate the code.

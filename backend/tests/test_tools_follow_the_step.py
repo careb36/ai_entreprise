@@ -238,7 +238,7 @@ def test_the_po_reads_the_project_before_its_plan(daemon, monkeypatch):
     assert [(r["tool"], r["path"]) for r in reads] == [("read", "src/greet.py")]
     assert reads[0]["sha256"] and reads[0]["read_only"] is True
     offered = {t["function"]["name"] for t in model.requests[0]["tools"]}
-    assert offered == READS | {"board__task", "board__evidence"}  # The board too.
+    assert offered == READS | {"board__task", "board__evidence", "results__read"}
     assert "Reading the project" in model.requests[0]["messages"][-1]["content"]
     # Each reading round is a turn; the final one carries the observations.
     assert [t["action"] for t in turns] == ["plan_read", "plan_read"]
@@ -298,7 +298,7 @@ def test_the_scrum_master_reads_the_task_before_deciding(daemon, monkeypatch):
     text = triage_reads.answer("m", "You are the SM.", "Why blocked?", 1, 7, 3)
     assert scrum_master.decide(text)["decision"] == "retry"
     offered = {t["function"]["name"] for t in model.requests[0]["tools"]}
-    assert offered == READS
+    assert offered == READS | {"results__read"}  # The loop's own (issue #897).
     assert model.requests[0]["messages"][0]["content"] == "You are the SM."
     assert [t["action"] for t in turns] == ["scrum_triage_read"] * 2
     assert turns[-1]["tool_calls"][0]["tool"] == "search"

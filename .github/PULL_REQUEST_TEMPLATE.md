@@ -37,6 +37,7 @@ in; an agent leaves it empty. -->
 - [ ] I have made corresponding changes to the documentation
 - [ ] I recorded the change as a fragment, `changelog.d/<issue>-<slug>.md` (format in `changelog.d/README.md`)
 - [ ] My changes generate no new warnings
+- [ ] A removed, renamed or narrowed input (setting, stored field, file format, request field) states the tier of each kind of old value and how its writer learns of it (`CONTRIBUTING.md` §6)
 - [ ] I have added tests that prove my fix is effective or that my feature works
 - [ ] Any dependent changes have been merged and published
 - [ ] The pull request targets `main`, and its head is green

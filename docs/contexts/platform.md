@@ -50,6 +50,13 @@ also owns the pieces outside `services/` listed under Infrastructure.
   particular). Closed history rows (team periods, access reviews, audit
   chain) are never edited or deleted, except audit rows the operator archived
   below a verified chain checkpoint (`audit_checkpoints`, issue #872).
+- The audit encodings are stored formats: the row signature
+  (`audit_signing.canonical_payload`), the chain (`audit_chain.CHAIN_VERSION`)
+  and the anchor statement (`audit_anchors.STATEMENT_VERSION`) each have
+  known-answer vectors in `test_audit_chain.py` and `test_audit_anchors.py`
+  (issue #901). A change to one needs a new version and its own vector, and
+  every older version stays verifiable; a vector is never edited to make a
+  test pass.
 
 ## Components
 
@@ -78,7 +85,9 @@ replica that does not get it skips, and a dead replica's lock goes with its
 connection. `replicas.py` is a module of [loop](loop.md) that uses it: a task
 is claimed by a conditional `UPDATE … WHERE status = 'todo'`, the task lock
 is the worker's lease, and only unheld `in_progress` tasks are recovered. A
-sprint closes once.
+task recovered `TASK_RECOVERY_LIMIT` times (default 3) with no progress
+between is blocked for manual triage instead, so a task that stops its
+backend is not redispatched forever (issue #901). A sprint closes once.
 
 ### Memory architecture
 
@@ -272,7 +281,9 @@ Each is a column read and changed by one module, audited only on a change.
   calendars from `holiday_calendars/<name>/<year>.json` (each cites its
   source). The gate is [loop](loop.md#the-run-window).
 - `company_limits_setting.py`: the Developer's limits within the floors and
-  ceilings of `contracts/company_limits`.
+  ceilings of `contracts/company_limits`. `stored` logs once per process
+  each stored value that was clamped toward the strict side or names an
+  unknown limit, and `GET` shows them under `adjusted` (issue #925).
 - `company_removal.py`: renaming a company, and deleting it with every row it
   holds (found from the models' foreign keys, children first, in one
   transaction); a signed-in Owner types the name back, a running sprint or

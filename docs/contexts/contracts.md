@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_validation`, `workflows`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `tool_calls`, `tool_demand`, `tool_steps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -111,7 +111,11 @@ found at the default branch; one with none is refused
 - `forge_policy.py`: `none`, `fetch`, `publish`; default `none`. The daemon
   keeps the same values. The setting is [platform](platform.md)'s.
 - `company_limits.py`: the Developer's limits within fixed floors and
-  ceilings.
+  ceilings. A stored value outside them sets a limit, so `parse` never drops
+  it for the deployment's value: it clamps it toward the strict side (every
+  limit is lower-is-stricter, `0` is "none" for `max_output_tokens` and
+  `sprint_budget_cents`, a malformed value takes the strictest allowed), and
+  `adjusted` lists each clamp (issue #925).
 - `run_window.py`: a run window over IANA zones, never fixed offsets, with
   presets and holidays passed in. The gate is [loop](loop.md)'s.
 - `language.py`: the line asking agents to write a person's prose in the
@@ -212,7 +216,7 @@ person for every hold reason it is given. `builtin_for` gives the built-ins,
 equal to today's loop: `fabrique.default` (produce by the assignee,
 `run_tests` while delivery tests run, `verify`, QA's `review`, `approve`
 when the guard says so), `fabrique.acceptance_tests` (its criteria only
-need to run) and `fabrique.sprint_close` (`integrate`); an after-done point
+need to run) and `fabrique.sprint_close` (`integrate`, then `publish`); an after-done point
 runs nothing. They carry no `limits`, so the company's settings apply.
 `workflow_validation.validate` returns every refusal by name (§4: the shape,
 the closed list per lifecycle, the config each type allows, `after`
@@ -226,8 +230,13 @@ each part the engine cannot run yet by name with the slice of §7 that
 brings it. Since slice 5 it also returns the `reviews` in order (several,
 each by a catalogue role) and the `approve` step's `when` and `approver`
 (`approvers`: `person_only` or a subset of the accept rules), and the
-validator refuses two reviews by one role (`review_role_duplicate`). From
-Aixle Flow (Apache 2.0), read as data only.
+validator refuses two reviews by one role (`review_role_duplicate`).
+`workflow_release_plan.plan` (slice 8, which `workflow_plan.plan` hands
+after-done and sprint-close definitions to) plans `publish` and `notify`
+after done and `integrate`, `publish` and `notify` at the sprint's close,
+each step with the steps it waits for, and names what the engine refuses;
+`ready` gives the steps whose predecessors finished. From Aixle Flow
+(Apache 2.0), read as data only.
 
 ## See also
 

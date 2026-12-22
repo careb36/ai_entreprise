@@ -273,7 +273,9 @@ def run(command: str, cwd: str, request: Any, timeout: Any, keep_full: bool = Fa
         env = sandbox_cache.prepare_env(runtime, box["image"], cwd, "test", box["scope"], sandbox.BASE_ENV["PATH"], run_box["image"])
     extra = ["--pull=never", "-v", f"{folder_path}:{ARTIFACTS_MOUNT}:rw", *(env or {}).get("args", [])]
     name = f"fabrique-program-{run_id[:12]}"
-    argv = sandbox.container_command(runtime, run_box, command, cwd, name, extra, read_only=True, folder=folder)
+    launch = sandbox.ContainerLaunch(runtime, name)
+    argv = sandbox.container_command(runtime, run_box, command, cwd, name, [*extra, *launch.args()], read_only=True, folder=folder)
+    argv.remove("--rm")  # Kept until the runtime says whether it started (issue #898).
     applied = sandbox.report(box, runtime)
     applied.update(workdir_mode="ro", purpose=sandbox.PROGRAM)
     if stack is not None:
@@ -281,20 +283,23 @@ def run(command: str, cwd: str, request: Any, timeout: Any, keep_full: bool = Fa
     logger.info("Program (container): %s in %s", command, cwd)
     watch = Watch(runtime, name, folder_path, limit_mb * MIB)
     try:
-        outcome = sandbox.run_bounded(argv, seconds, keep_full=keep_full)
+        try:
+            outcome = sandbox.run_bounded(argv, seconds, keep_full=keep_full)
+        finally:
+            watch.stop()
+        if outcome["timed_out"]:
+            subprocess.run([runtime, "kill", name], capture_output=True, check=False)
+        # Asked of the runtime before the container goes: never the exit code alone.
+        why = None if outcome["timed_out"] or watch.killed else launch.runtime_failure(outcome["exit_code"])
     finally:
-        watch.stop()
-    if outcome["timed_out"]:
-        subprocess.run([runtime, "kill", name], capture_output=True, check=False)
+        launch.close()
     spools = {run_logs.KEY: outcome.pop(run_logs.KEY)} if run_logs.KEY in outcome else {}
     applied["image_identity"] = sandbox_image.observed_after(runtime, box["image"], identity)
     if env is not None:
         applied["environment"] = sandbox_cache.finish_env(runtime, env, "test", outcome["exit_code"] == 0)
-    if outcome["exit_code"] == sandbox.RUNTIME_FAILURE_EXIT and not watch.killed:
+    if why:
         run_logs.discard(spools)
-        raise sandbox.SandboxUnavailable(
-            f"{os.path.basename(runtime)} could not start the container: {outcome['stderr'].strip()[-500:] or 'no message'}"
-        )
+        raise sandbox.unavailable(runtime, why, outcome["stderr"])
     listed = manifest(folder_path)
     program = {
         "run_id": run_id,

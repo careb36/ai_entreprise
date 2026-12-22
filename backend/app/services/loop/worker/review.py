@@ -11,7 +11,8 @@ replica's tasks go back to ``todo`` first (``replicas.recover_stale``), then
   before opinion (``_send_back_from_delivery_gate``; a platform problem such
   as a test command that found no tests is held for a person instead,
   ``platform_hold``), then QA's review or the pinned workflow's next one
-  (``workflow_stage.next_review``, ``qa_review._qa_review``);
+  (``workflow_stage.next_review``, ``qa_review._qa_review``), or its reviews
+  side by side (``review_branches``, slice 7);
 - ``_retry_blocked``: a blocked task with a deliverable and no block reason
   goes back to QA (``_recover_to_review``), and one the worker retries is
   queued again (``_requeue_blocked``);
@@ -23,6 +24,7 @@ replica's tasks go back to ``todo`` first (``replicas.recover_stale``), then
 """
 
 import asyncio
+import contextlib
 from typing import Any
 
 from database import engine
@@ -44,6 +46,7 @@ from services.loop.worker import (
     close,
     qa_review,
     record,
+    review_branches,
     workflow_notify,
     workflow_stage,
 )
@@ -194,6 +197,18 @@ async def _review_task(
     )
     if step is None:
         return
+    if step.get("branches"):  # reviews side by side (slice 7): fan-out, join
+        await _review_branches(
+            session,
+            nats_client,
+            item,
+            sprint,
+            task_record,
+            deliverable,
+            step,
+            (qa_review_failures, quality_gate_blocked_ids),
+        )
+        return
     if step:
         reviewer_dict = _reviewer_of(session, sprint, item, step["role"])
     with in_flight.running(
@@ -215,6 +230,37 @@ async def _review_task(
             step=step,
         )
     # A review that approved makes the notify steps after it due.
+    workflow_notify.fire(session, item, sprint, step.get("run"))
+
+
+async def _review_branches(
+    session, nats_client, item, sprint, task_record, deliverable, step, counts
+) -> None:
+    """The branches of a group of reviews side by side, each in flight, then
+    the platform's join (``review_branches``); the notify steps due after."""
+    failures, blocked_ids = counts
+    reviewers = [
+        _reviewer_of(session, sprint, item, b["role"]) for b in step["branches"]
+    ]
+    with contextlib.ExitStack() as stack:
+        for reviewer in reviewers:
+            stack.enter_context(
+                in_flight.running(
+                    sprint.id, item.id, reviewer["role"], in_flight.REVIEW
+                )
+            )
+        await review_branches.run(
+            session,
+            nats_client,
+            item,
+            sprint,
+            reviewers,
+            task_record,
+            deliverable,
+            failures,
+            blocked_ids,
+            step,
+        )
     workflow_notify.fire(session, item, sprint, step.get("run"))
 
 

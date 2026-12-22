@@ -447,6 +447,15 @@ A Manager registers a company's MCP servers (`services/tools/mcp_policy.py`;
 - **HTTP servers** must be https on public addresses, re-checked before each
   connection. No setting allows a private host.
 - Secrets are encrypted and listed by name only.
+- **A server's word is a claim** (issue #934). Its tools' `readOnlyHint` and
+  its `instructions` come from the server: the hint never lowers a
+  delivery's risk tier (only the Manager's `readOnlyTools` list, audited,
+  does) and never lets a call run beside others; the instructions reach the
+  model size-capped, attributed and framed below La Fabrique's rules.
+- **A call whose outcome is unknown is not repeated.** After a timeout or a
+  connection lost in flight the backend never resends it; the risk tier
+  counts it as a possible write. A connection lives for one tool loop, with
+  a bounded reconnect budget.
 
 ### 8.8 Language servers on the daemon
 

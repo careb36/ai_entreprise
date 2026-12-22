@@ -613,6 +613,9 @@
     "GET /v1/sprints/{sprint_id}/relations": {
       "access": "Viewer"
     },
+    "GET /v1/sprints/{sprint_id}/workflow": {
+      "access": "Viewer"
+    },
     "GET /v1/standards": {
       "access": "public",
       "why": "The quality standards every project is held to (docs/STANDARDS.md)."

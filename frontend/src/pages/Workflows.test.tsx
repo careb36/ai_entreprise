@@ -206,7 +206,29 @@ describe('Workflows', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Bind' }))
     expect(await within(panel).findByRole('alert')).toHaveTextContent('This column and task kind already have a binding.')
     const post = fetch.mock.calls.find(([url, init]) => String(url).endsWith('/v1/companies/4/workflow_bindings') && init?.method === 'POST')
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ workflow_name: 'acme.lean', board_column_id: null, kind: 'chore' })
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ point: 'todo', workflow_name: 'acme.lean', board_column_id: null, kind: 'chore' })
+  })
+
+  it('binds a sprint workflow to the sprint close, with no column and no kind (slice 8)', async () => {
+    const sprint = version({ id: 8, name: 'acme.sprint', lifecycle: 'sprint_close', status: 'active', can_activate: false })
+    const closing: WorkflowBinding = {
+      id: 5, company_id: 4, point: 'sprint_close', board_column_id: null, column_label: null, kind: null,
+      workflow_name: 'acme.sprint', in_force: true, active_version: 1, created_by: 'ana@acme.test', created_at: null,
+    }
+    const fetch = stubApi([version({ status: 'active', can_activate: false }), sprint], {
+      'POST /v1/companies/4/workflow_bindings': () => response(201, closing),
+    }, [closing])
+    renderAs('Owner')
+
+    const panel = await screen.findByRole('region', { name: /Bindings/ })
+    expect(panel).toHaveTextContent('Sprint close')
+    fireEvent.change(within(panel).getByLabelText(/Binding point/), { target: { value: 'sprint_close' } })
+    expect(within(panel).queryByLabelText(/Task kind/)).not.toBeInTheDocument()
+    expect(within(panel).queryByLabelText(/^Column/)).not.toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Bind' }))
+    await waitFor(() => expect(fetch.mock.calls.some(([url, init]) => String(url).endsWith('/workflow_bindings') && init?.method === 'POST')).toBe(true))
+    const post = fetch.mock.calls.find(([url, init]) => String(url).endsWith('/v1/companies/4/workflow_bindings') && init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ point: 'sprint_close', workflow_name: 'acme.sprint', board_column_id: null, kind: null })
   })
 
   it('shows a Viewer the bindings without a way to change them', async () => {

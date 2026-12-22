@@ -1,8 +1,8 @@
 # Workflows per board column: a design
 
 > **Status: proposal, 2026-11-09; slice 1 built, 2026-12-08; slices 2 and 3
-> built, 2026-12-16; slices 4 and 5 built, 2026-12-17; slice 6 built,
-> 2026-12-18 (issue #829).** The owner's decisions are in
+> built, 2026-12-16; slices 4 and 5 built, 2026-12-17; slices 6 and 7
+> built, 2026-12-18; slice 8 built, 2026-12-20 (issue #829).** The owner's decisions are in
 > [§9](#9-decisions) and applied throughout. Code ships in slices (§7).
 > Built: the built-in defaults as data, the closed list of step types, the
 > validator, the terminal guard as a function and a read-only projection
@@ -29,10 +29,15 @@
 > reverted by the platform to the version an Owner had activated before it
 > when clearly worse ([§7.8](#78-what-the-first-part-of-slice-6-built));
 > the ScrumMaster's proposed versions, drafts with their proposer that only
-> an Owner activates ([§7.9](#79-what-the-second-part-of-slice-6-built)).
+> an Owner activates ([§7.9](#79-what-the-second-part-of-slice-6-built));
+> reviews side by side, each branch's verdict recorded with its step and
+> joined by the platform ([§7.10](#710-what-slice-7-built)); after-done and
+> sprint workflows an Owner binds to the `done` point and the sprint's close,
+> pinned on their own runs, each step's outcome recorded and never moving a
+> task ([§7.11](#711-what-slice-8-built)).
 > With nothing bound or active the worker runs the built-in, which is
 > today's loop, byte for byte, and with no column the board is today's.
-> Remaining: slices 7 to 9.
+> Remaining: slice 9, and what §7.11 leaves.
 
 The goal: let a company configure the steps a task goes through, per board
 column, task kind or sprint close, without weakening the rules in
@@ -115,7 +120,7 @@ place, configure or remove it.
 | Lifecycle | Allowed types | Required | May change completion |
 |---|---|---|---|
 | work (`todo` column, kind) | `produce`, `run_tests`, `verify`, `review`, `approve`, `notify` | `produce`, `verify` | only through `close` |
-| after done (`done` column) | `publish`, `notify` (local merge in slice 8) | none | never |
+| after done (`done` column) | `publish`, `notify` (no local merge: §7.11) | none | never |
 | sprint close | `integrate`, `publish`, `notify` | `integrate` | never |
 
 In a work workflow, `review` and `approve` are optional. `run_tests` is
@@ -149,7 +154,8 @@ Two steps with no path between them may run in parallel, if their type
 allows it. `review` and `notify` are read-only and may. `produce` and
 `run_tests` write to or run in the worktree and never run in parallel within
 a task. A join waits for every branch; any `NEEDS WORK:` or refutation sends
-the task back.
+the task back. Since slice 7 the engine runs reviews side by side: the
+reviews of one ready set, which every later step waits for (§7.10).
 
 ### 3.4 Retries with limits
 
@@ -271,7 +277,9 @@ activation is a 409 while any blocks.
   would defeat a composite key.
 - `task_workflow_runs`, `sprint_workflow_runs` and `task_step_runs`: the
   pinned version, state, attempt and timestamps. `(run_id, step_key,
-  attempt)` is unique.
+  attempt)` is unique. (Built: `task_workflow_runs` for work, slice 3, and
+  `release_workflow_runs` for after-done and sprint runs, with their steps,
+  slice 8, §7.11.)
 
 **Events stay the single writer.** Step rows are scheduling state and never
 set a task's status. A finished step calls `workflow_engine.finish_step`,
@@ -603,7 +611,7 @@ slice 3, and the golden event sequences of §7.3 hold unchanged.
   work workflow by name, so its version in force is the name's active one
   and a new version moves every binding of the name, for tasks started
   after it (§3.5). Only `todo` columns take one here; a `done` column or
-  the sprint's close is a 409 `binding_point_later` until slice 8, and a
+  the sprint's close was a 409 `binding_point_later` until slice 8 (§7.11), and a
   column of another status a 409 `column_not_todo` (I11). A binding's kind
   must fit the workflow's `applies_to` (`binding_kind_mismatch`): a
   workflow for one kind binds only for that kind, and one for any kind
@@ -685,7 +693,7 @@ unchanged.
 - **What the engine runs** (`contracts/workflow_plan`). A work definition
   may name more than one `review`, one after another, each by any catalogue
   role (`config.role`); `plan` returns them in order (`reviews`). Reviews
-  side by side stay refused (`engine_order`, slice 7), and a second step of
+  side by side stay refused (`engine_order`, slice 7, built in §7.10), and a second step of
   any other type stays refused (`engine_step_count`, which no slice plans).
   The `approve` step runs with any `when` (`guard` or `always`) and
   `approver` the validator allows; `plan` returns them (`approve`).
@@ -829,7 +837,7 @@ is exempt, as every rule of the checker leaves a person's decision to her.
 
 Not in slice 5: a notify step after the close (slice 8, with after-done
 workflows), notify steps of sprint workflows (slice 8), notify steps side
-by side with reviews in parallel branches (slice 7), and a delivery record
+by side with reviews in parallel branches (slice 7, §7.10), and a delivery record
 read back on the task page (the outbox row is the company webhook's, shown
 on its settings).
 
@@ -966,6 +974,179 @@ measure (ISO/IEC 25010 measurement validity).
 Not in this part: a line in the Manager brief, a Manager agent inbox item
 (the agent may not act on `change_workflow`, so the Owners' notice is the
 inbox), and proposals for after-done and sprint workflows (slice 8).
+
+### 7.10 What slice 7 built
+
+Issue #829. Reviews side by side: a fan-out over the current delivery, then
+a join the platform decides. With nothing bound or active, or a pinned
+definition whose reviews follow one another, the review stage records the
+golden event sequences of §7.3 unchanged.
+
+- **What the engine runs** (`contracts/workflow_plan`). The reviews of one
+  ready set are one `group` and run in parallel; each review in `reviews`
+  names its group. Every step that becomes ready after a group must wait
+  for each of its branches (`engine_join`, which no slice plans: a step
+  after half a fan-out is no join), and only reviews share a ready set
+  (`engine_order`, which no slice plans now). Two reviews by one role are
+  refused at save (`review_role_duplicate`, §7.6), side by side as in
+  sequence. A `notify` step may follow one branch, several or all
+  (`workflow_notify` reads each branch's approval as a step finished).
+- **The fan-out** (`worker/review_branches`, called by `worker/review`
+  when `review_steps.next_step` names `branches`). Every branch of the group
+  whose reviewer has not approved the current delivery is its own review
+  session: its reviewer, prompt and model call. The calls run concurrently,
+  at most `PARALLEL_REVIEWS` (3) at once; the review cycle reviews one task
+  at a time, so the bound holds for the worker. Nothing is written while
+  they run: every write follows, in the group's order, in the cycle's
+  session. An answer that is not a verdict is a failed review of that
+  branch (`review_failed`), counted against the task's review failures as
+  today.
+- **Each verdict recorded.** A branch's verdict is a `reviewed` event by its
+  reviewer naming its `workflow_step` and `workflow_group`, with no status
+  change, and its message to the assignee: the reviewer's claim, kept with
+  the step that asked for it.
+- **The join**, the platform's, from those records and never from an
+  agent's summary. Any `NEEDS WORK:` decides at once, whatever the other
+  branches say or whether they answered: today's send-back
+  (`qa_review._decide`, extracted from `_qa_review`), decided and committed
+  first, the other branches' verdicts recorded after it, so a task never
+  stays in review with a `NEEDS WORK:` it did not act on. The rework is
+  counted as in §7.7: under one shared budget each `NEEDS WORK:` of the
+  round is a rework request and counts; per source, the asking reviewer's
+  own budget, and a branch whose budget is spent decides, so a spent budget
+  always blocks. When every branch of the group approved the current
+  delivery (read back from the task's events, so a branch that approved in
+  an earlier cycle counts), the next group or review follows; at the last,
+  the last branch's approval meets the hold check and the terminal guard,
+  and its `reviewed` event names the join (`workflow_join`: the group and
+  each branch's recorded verdict). A failed branch leaves the join open,
+  and the next cycle runs only the branches still to answer.
+- **No role reviews its own work.** At save, two reviews by one role are
+  refused; at run time a reviewer that is the assignee, or two branches that
+  come to one role, block the task for a person before any branch runs
+  (`review_role`, §7.6).
+- **The history checker** (`history_check.py` with its workflow rules moved
+  to `history_check_workflows.py`, I6; a protected path that lands with the
+  owner's merge). `done_before_every_review` holds side by side as in
+  sequence: a branch's approval names its `workflow_step` and never dates a
+  close, and the join's close follows as many distinct reviewers' approvals
+  as the graph has reviews. A new rule, `done_over_needs_work`: under a
+  pinned graph of several reviews, no close to `done` other than by a person
+  after any review's `NEEDS WORK:` on the current delivery.
+- **Readers.** The task page's Workflow panel shows each branch's own
+  verdict and reviewer and, on each, the reviews it runs side by side with;
+  each review waits only for the reviews of the ready sets before its own.
+  Glassroom says when a branch approved and the join waits for the others
+  (`glassroom.events.review_branch_approved`).
+
+Decisions made while building it: the join reads the recorded verdicts, so
+a branch's answer counts once it is an event and the join survives a
+worker restart (POSITIONING.md: the platform's record, not an agent's
+claim; ISO/IEC 20000-1 change management for the restart). A send-back is
+decided before the other verdicts are written, so a crash between the two
+loses at most a reviewer's message, never the task's state (OWASP ASVS
+4.0.3 V1.4, fail closed). Every `NEEDS WORK:` is a rework request and spends
+a shared budget, as §3.6's rework per task counts requests; two branches
+asking in one round spend two (I7: the task settles sooner, never later).
+Concurrency is bounded per task and the cycle reviews one task at a time
+(OWASP API Security Top 10 2023, API4, unrestricted resource consumption;
+Google SRE, load shedding by a fixed bound). Only reviews run side by side,
+since every other step writes to or decides about the worktree (§3.3,
+Bernstein's conditions).
+
+Not in slice 7: a refutation by a parallel `verify` (one `verify` runs, and
+it precedes every review); cancelling the other branches' model calls once
+one says `NEEDS WORK:` (each call is one turn, already bounded); and a step
+other than a review or a notify side by side (no slice plans it).
+
+### 7.11 What slice 8 built
+
+Issue #829. After-done and sprint workflows, configured. With nothing bound
+to the `done` point or the sprint's close, nothing is written and the close
+runs today's integration and draft request through today's code; the work
+loop is untouched, and the golden event sequences of §7.3 hold unchanged.
+
+- **What the engine runs** (`contracts/workflow_release_plan`, reached from
+  `workflow_plan.plan` for these lifecycles). After done: `publish` (once)
+  and `notify`. At the sprint's close: `integrate` (once, required),
+  `publish` (once, after it) and `notify`. Each step in the order it becomes
+  ready, run once every step it waits for finished, whatever that step's
+  outcome. No step waits for a notify (`engine_after_notify`); a second
+  publish or integrate is `engine_step_count`; another type
+  `engine_step_type`. `POST .../validate` and activation read it, so a
+  version the engine cannot run is a 409 `engine_unsupported`, as for work.
+  The built-in sprint close is written out as it runs today: `integrate`,
+  then `publish`.
+- **Bindings** (`workflow_bindings`). The `done` point takes an after-done
+  workflow, for a kind or any, and `sprint_close` a sprint workflow, for no
+  column and no kind; each only of its lifecycle (`lifecycle_mismatch`).
+  A task closing `done` lands in the Done status's own column, so a custom
+  `done` column is `column_not_landing`: a move between columns of one
+  status runs nothing (I11). Only a binding puts these in force: an unbound
+  `done` point runs nothing, as §3.5 says, and an unbound close runs the
+  built-in. Binding stays a signed-in Owner's (I4); a bound name is not
+  deactivated (`workflow_bound`).
+- **The run** (`loop/workflow_release`, the table `release_workflow_runs`,
+  migration `0082_release_workflow_runs`, apart from `task_workflow_runs`,
+  which the history checker and the measurement read as the version a task
+  worked under). It pins the definition's id, name, version, graph and the
+  backend's sha256 with the binding and what started it (`trigger`, unique:
+  two replicas never start one run twice). An after-done run starts at the
+  `done` event of a task that closed after the binding and the activation
+  and still stands on it (§9 decision 6); a sprint run on the integration
+  job written at the close (§3.5: a sprint workflow pins its version at
+  close). Before every step the pin is checked again (`workflow_engine.check`);
+  a mismatch ends the run `refused`, audited `workflow_refused`, never
+  half-run. A sprint run refused at the close leaves the integration
+  `error` for a person, who integrates by hand: the engine never falls back
+  to the built-in for a version an Owner bound.
+- **The steps** (`release/workflow_runs`, reaching the loop through
+  `sprint_control`). `integrate` finishes when the latest integration since
+  the run's job settled, with its status; `publish` at the close is today's
+  draft request (`auto_publish`: only a passed suite, under the forge
+  policy), and after done the task's latest run as a draft request
+  (`git_publish`): only when its latest Verification is `verified`, under
+  the forge policy, never a commit already published (read back first);
+  `notify` is recorded on the run with the outcomes of the steps it follows,
+  and the webhook's watcher queues a `workflow_notify` delivery in the same
+  transaction. Each outcome is the platform's record (the integration row,
+  the `RunPublication`, the delivery), kept on the run; none moves a task.
+  A replica advances a run under a lease (a conditional update); a sweep
+  every 30 seconds pins the after-done runs due and advances every run whose
+  lease lapsed; a daemon that does not answer leaves a step pending, an
+  infrastructure retry that is never counted (§3.4).
+- **Readers.** `GET /v1/sprints/{id}/workflow` (Viewer): the sprint workflow
+  that applies at the close and the sprint's runs, shown on the sprint page
+  (`components/ReleaseRuns.tsx`); the task page's Workflow panel gains an
+  After done section; Company → Workflows binds at the three points.
+
+Decisions made while building it: there is no local-merge step after done.
+A merge into the base branch is a release under the separation of duties
+(`platform/sod`: whoever started the sprint does not merge its work), and an
+automatic step activated by an Owner would bypass that check (NIST SP 800-53
+AC-5; ISO/IEC 27001:2022 A.5.3). A `done` binding names the status's own
+column, where a close lands, rather than a custom column, since a placement
+is a view and records no event (I11). Runs live in their own table, so the
+history checker's and the measurement's reading of `task_workflow_runs` is
+unchanged (ISO/IEC 20000-1 change management: no new failure mode in a
+protected reader). The sprint workflow pins at the job written at the close
+and a refusal leaves the integration to a person rather than running the
+built-in (OWASP ASVS 4.0.3 V1.4, fail closed). After-done publication
+requires a `verified` latest Verification even though the task is `done`,
+since a person may close a task by hand on an unverified run, and a draft
+request's description is the run's evidence (I10). Each step finishes on
+the platform's record and never on an agent's account (POSITIONING.md).
+Outcomes are scheduling state on the run, not a second chain: the records
+they name are the evidence (Google SRE, a single source of truth for state).
+
+Not in slice 8, left for later: measuring a sprint workflow on its
+integration outcomes and reverting it (§3.6, §7.8), the ScrumMaster's
+proposals for after-done and sprint workflows (still `lifecycle_later`,
+§7.9), a landing column a `todo` binding names for its tasks' close (§5),
+and `task_step_runs` for work steps (with the delivery-identity
+prerequisite). A notify after the work workflow's `approve` step stays
+refused (`engine_notify_after_close`): bind an after-done workflow with a
+notify step instead.
 
 ## 8. Risks, and what is not taken from Flow
 

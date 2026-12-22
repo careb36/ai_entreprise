@@ -99,15 +99,28 @@ there too.
   fallback on 429/5xx within the request's time budget.
 - `providers.py`, `upstream.py`, `gemini.py`: one chat completion per
   provider; `UpstreamError` names the failure (`upstream_timeout`,
-  `empty_content`, `empty_content_reasoning_exhausted`, `content_refused`,
-  `answer_cut`).
+  `upstream_stalled`, `stream_closed`, `empty_content`,
+  `empty_content_reasoning_exhausted`, `content_refused`, `answer_cut`).
+- `sse.py`: DeepSeek, Qwen and Nebius answer as a stream
+  (`LLM_UPSTREAM_STREAMING`, on by default) so a provider that stopped
+  sending is told from a slow one: no byte, not even a keep-alive comment, for
+  `LLM_STREAM_IDLE_TIMEOUT_SECONDS` (60 s) is `upstream_stalled`, retried on
+  the fallback model while the budget lasts. The stream is read back into the
+  same answer (content, `reasoning_content`, `tool_calls`, `finish_reason`,
+  `usage` with the cache-hit fields), and the stop and empty-answer checks run
+  on it. A stream that ends without `[DONE]` or a stop is `stream_closed`, not
+  retried. Gemini and a company's connection are not streamed. Design source:
+  DeepSeek Harness (MIT), `sse.ts` and its idle watchdog.
 - `thinking.py`: DeepSeek's `thinking` and `reasoning_effort` fields, dropped
   for other providers; `LLM_THINKING` overrides.
 - `inline_tool_calls.py`: a tool call DeepSeek wrote as text in `content` is
   read back into `tool_calls`, or retried once when the request offered no
-  tools.
+  tools or sent `tool_choice: "none"`. `tool_choice` reaches every provider:
+  as is on the OpenAI-compatible ones, as `toolConfig` mode `NONE` on Gemini
+  (issue #938).
 - `timeouts.py`, `gunicorn.conf.py`: one budget, `LLM_UPSTREAM_TIMEOUT_SECONDS`,
-  enforced as a deadline on the whole body.
+  enforced as a deadline on the whole body: at the deadline the socket is shut
+  down, so a read blocked on a silent provider returns on time.
 - `connections.py`: a company's own connection, honoured only with
   `LLM_PROXY_INTERNAL_TOKEN`.
 - `usage.py`: `reported` or `estimated`. `quota.py`: per-business-unit token
@@ -119,6 +132,9 @@ there too.
   `fetch_embedding_model.py`: embeddings from a local model pinned by sha256,
   fetched at image build time, never at run time.
 - `telemetry.py`: OpenTelemetry, exported only when configured.
+- `recording.py`: off unless `LLM_RECORD_DIR` is set; appends each chat
+  exchange (bodies only, keys redacted, size bounded) per role for keyless
+  replay in tests (issue #892). A recording is never evidence.
 
 ### Thinking mode
 
@@ -190,7 +206,10 @@ line (issue #890). Routes:
 ### Who used what: the usage report
 
 `prompt_weight.py` adds up the prompt measures the worker recorded (never
-measures again). `usage_report.py` serves usage by period, person, team,
+measures again), with `outcomes`: per section that records why it was in a
+prompt or not (the related code and the project instructions, #438), the
+prompts that carried it and, per named reason, those that went without it.
+The cost views show them under the section weights (`PromptWeight.tsx`). `usage_report.py` serves usage by period, person, team,
 role, producer and model, every number read back from the records
 (`GET /v1/companies/{id}/usage`, Manager). `usage_csv.py` writes the CSV
 export, audited, with cells guarded against CSV injection. Design:

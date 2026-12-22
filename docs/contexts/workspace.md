@@ -88,6 +88,10 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
   observed on its own clock. An unknown state is never shown as stopped.
 - A daemon outside `SUPPORTED_PROTOCOL` is `incompatible`, with a reason naming
   the side to update, never a generic timeout.
+- "Sandbox unavailable" comes from what the container runtime did (no
+  container ID in its `--cidfile`, or a container that never started), never
+  from the command's exit code or output: a command's own exit 125 is a
+  failure (issue #898).
 - `vscode-daemon/sandbox.py`, `sandbox_image.py`, `sandbox_cache.py` and
   `run_logs.py` are protected paths: bench grading imports them
   (`scripts/bench/sandbox_grading.py`, threat model
@@ -251,7 +255,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   head; with `worktree`, `worktree_read.py`: the working tree's bytes), `git_diff.py`, `git_view.py` (the agents' read-only views on
   `workspace.git.diff`: status, changed, one path's diff, log, and blame of
   a line range without names or e-mails; PROTOCOL.md §5.6), `local_merge.py`, `sprint_integration.py`,
-  `platform_reviews.py`, `forge_gate.py`, `git_audit_tag.py`
+  `platform_reviews.py` (`workspace.git.reviews`, PROTOCOL.md §5.18, issue
+  #920: a request's comments with the person's `gh`/`glab`; on GitHub the
+  line comments as review threads through `gh api graphql`, with the thread's
+  `resolved` and `outdated` state, an outdated one at the line and commit it
+  was written on, and the author's `author_type`; REST as before when that
+  read fails; GitLab sends `resolved` only), `forge_gate.py`, `git_audit_tag.py`
   (`workspace.git.tag`, PROTOCOL.md §5.14, issue #830: the audit chain's head
   as an annotated tag `fabrique/audit/<seq>` signed with the SSH key the
   person's git config names in `fabrique.auditSigningKey`, and only that key;
@@ -270,6 +279,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   nothing but what the session created, never following a symlink; a
   delivery's `delete_folder` entry, taken last, removed only while empty and
   made again by an undo; PROTOCOL.md §5.1.6, issue #832), `repo_map.py`,
+  `agent_instructions.py` (`workspace.instructions`, PROTOCOL.md §5.17: the
+  project's `AGENTS.md` / `CLAUDE.md` chain and `.local` overlays from the
+  root down to the folders a task names, deduplicated per folder, the most
+  specific kept first within a byte budget, each with the sha256 of the bytes
+  read; never above the root, through a symlink out or into a skipped or
+  secret folder; see [loop](loop.md), `worker/project_instructions`),
   `code_graph.py`, `code_lookup.py` (definition and references lookups on
   `workspace.related`, PROTOCOL.md §5.7), `lsp_lookup.py`, `lsp_server.py`
   and `lsp_wire.py` (the same lookups, and hover, from a language server the

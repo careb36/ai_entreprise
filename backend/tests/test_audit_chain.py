@@ -1,10 +1,13 @@
 """The per-company hash chain over audit rows (audit_chain.py)."""
 
 import secrets
+from datetime import datetime
+from types import SimpleNamespace
 
+import audit_chain
 import audit_signing
 import pytest
-from audit_chain import chain_hash, verify_chain
+from audit_chain import _row_payload, chain_hash, verify_chain
 from audit_signing import SIGNED_PREFIX, UNSIGNED_PREFIX
 from models.audit import AuditLog
 from services.platform.agent_service import AgentService
@@ -218,3 +221,58 @@ def test_kpi_turn_rows_are_signed_and_chained(with_key, sqlite_session):
     assert row.decision_signature.startswith(SIGNED_PREFIX)
     assert row.chain_seq == 2
     assert verify_chain(sqlite_session, company)["status"] == "intact"
+
+
+# --- the encodings, pinned (issue #901) ----------------------------------------
+#
+# Known-answer vectors, computed once from the current encodings and committed:
+# every stored row was signed and chained this way. A change to an encoding
+# needs a new version (``audit_chain.CHAIN_VERSION``, a signature prefix), its
+# own vector here, and these still verifying; never edit a vector to make it
+# pass (docs/contexts/platform.md). After DeepSeek Harness's
+# persistence-changes rule (MIT).
+KNOWN_ANSWER_ROW = SimpleNamespace(
+    interaction_id="kat-1",
+    agent_id="developer",
+    action="execute",
+    details={"n": 1, "note": "Añadido ✓"},  # non-ASCII, kept as UTF-8
+    result={"ok": True},
+    cost_tokens=12,
+    created_at=datetime(2026, 12, 1, 9, 30, 15, 123456),
+)
+KNOWN_ANSWER_KEY = "known-answer-key"
+KNOWN_ANSWER_PREV = UNSIGNED_PREFIX + "cd" * 32
+KNOWN_ROW_SIGNATURES = (
+    "unsigned:d1a6cfc12d21803cf47b102ab2ea8c2af61a9d971733d42e356a80f3bca795a0",
+    "hmac-sha256:e36b308f1a4a90f0ce30f24313fbc3c696c5faa502b47b0cae55d75228039584",
+)
+KNOWN_CHAIN_HASHES = {
+    1: (
+        "unsigned:c1236cdccc90d4dcd7b4a58710d24ba5c8bd7c146805e7ed143bbb964e4e80c0",
+        "hmac-sha256:45a6796aec1d7ed314f7a920b8e9224b995d40e0137acf18af99fe803e84f844",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "key, index, status", [(None, 0, "unsigned"), (KNOWN_ANSWER_KEY, 1, "valid")]
+)
+def test_the_row_signature_encoding_still_gives_its_known_answers(
+    monkeypatch, key, index, status
+):
+    monkeypatch.setattr(audit_signing, "_configured_key", lambda: key)
+    row = SimpleNamespace(**vars(KNOWN_ANSWER_ROW))
+    signature = KNOWN_ROW_SIGNATURES[index]
+    assert audit_signing.sign_audit_payload(_row_payload(row)) == signature
+    row.decision_signature = signature
+    assert audit_signing.verify_audit_row(row)["status"] == status
+
+
+def test_the_chain_encoding_of_version_1_still_gives_its_known_answers():
+    unsigned, keyed = KNOWN_CHAIN_HASHES[1]
+    args = (7, 3, KNOWN_ANSWER_PREV, KNOWN_ANSWER_ROW)
+    assert chain_hash(*args, None) == unsigned
+    assert chain_hash(*args, KNOWN_ANSWER_KEY) == keyed
+    assert audit_chain.CHAIN_VERSION in KNOWN_CHAIN_HASHES, (
+        "a new CHAIN_VERSION needs its own known-answer vector"
+    )

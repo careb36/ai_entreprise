@@ -48,6 +48,16 @@ observations recorded at delivery.
   the evidence lets the verdict be recomputed from the row.
 - `risk.py`: `classify` gives `low`, `medium` or `high` from paths alone; the
   tier is the highest any path reaches, so adding files never lowers it.
+  `raise_for_tool_calls` makes it at least `medium` when a tool call La
+  Fabrique does not know to be read-only may have changed something (issue
+  #934): `read_only` is the platform's (a built-in read, or a tool on the
+  company's `readOnlyTools` list for its MCP server); a server's
+  `readOnlyHint` is kept apart as its claim (`server_annotations`) and keeps
+  nothing down. By the call's `outcome`: `not_run` (nothing sent) changed
+  nothing; `unknown` (sent, no answer, as after a timeout) may have and is
+  named apart in the reasons; `completed` may have, whatever the answer (an
+  error result is the server's word). A record without `outcome` (built-in
+  tools, older runs) keeps the earlier rule: an error did not write.
 - `delivery_gate.py`: `gate` says why the latest delivery must not reach QA,
   read from the Verifier's record, never from the agent.
 - `claimed_paths.py`: the producer's declared paths, read the same way at
@@ -118,6 +128,9 @@ implementation task is judged on the same tests with no such excuse.
   daemon's output.
 - `app_check.py`: the `dependencies_installed`, `application_started` and
   `e2e_run` checks, from the daemon's install and application run.
+  `application_started` passes only on a 2xx or 3xx answer at the probe path;
+  a 4xx is `unverifiable` with the status in `probe_status`, a 5xx or no
+  answer refuted (issue #901).
 - `security_probe.py`: the running application's answers to the daemon's probe
   as OWASP WSTG items. A credentialed CORS answer to any origin, a stack trace,
   a served git HEAD or `.env` refutes; missing headers are findings; what
