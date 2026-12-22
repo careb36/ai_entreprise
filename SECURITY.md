@@ -378,6 +378,33 @@ whether it runs and the sandbox decides where.
   `no-new-privileges`, and the image pinned by content ID.
 - `bwrap`: bubblewrap namespaces on Linux, no CPU or memory limit.
 
+**Host git trusts only the recorded repository**
+(`vscode-daemon/git_boundary.py`, issue #958). The daemon runs git on the host
+in folders a sandboxed command may write, so it never takes git's directory
+or configuration from a file such a command can write:
+
+- In a worktree La Fabrique made, every git command names the git dir git
+  recorded when the worktree was made, and its work tree. The worktree's own
+  `.git` is not read.
+- Every git command the daemon runs is built in that one module, with
+  fsmonitor off, no hooks, submodules and nested repositories never entered,
+  and no external diff or textconv. The person's own hooks run only on a push
+  and on a merge in their checkout, and only when they live outside the
+  working tree. Their identity, remotes, credentials and filters are read from
+  their own configuration as before.
+- In `container` and `bwrap` mode the folder's `.git`, a worktree's pointer or
+  a whole repository, is mounted read-only over itself, and so is a file of
+  the working tree the configuration includes. A command inside the sandbox
+  reads the repository's state and cannot commit to it.
+- After the run the daemon that started it checks the folder: the pointer is
+  written back, a `.git` that was not there before is renamed aside and never
+  used, and the run's report says so (`git_restored`). On a file system that
+  ignores case, the repository's metadata is also compared, and git is refused
+  there when it changed.
+
+This covers sandboxed commands. A `host` command is not isolated and has no
+such guarantee.
+
 The daemon reports the mode it applied and never falls back to the host.
 `FABRIQUE_SANDBOX_REQUIRED=container` on the daemon's machine forces every
 request into that mode or refuses it (`backend/tests/test_sandbox_floor.py`).
