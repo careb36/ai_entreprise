@@ -232,7 +232,7 @@ grep -q "Daemon ready" "$WORK/daemon.log" || { echo "daemon did not come up; see
     SUPPORT_AGENT_ENABLED=true SUPPORT_AGENT_INTERVAL_SECONDS=2 MAX_REWORKS=2 \
     DELIVERY_TESTS_ENABLED=true DELIVERY_TEST_COMMAND="$TEST_COMMAND" DELIVERY_APP_CHECK_ENABLED=true \
     DELIVERY_SANDBOX=$SANDBOX DELIVERY_SANDBOX_IMAGE=$SANDBOX_IMAGE \
-    REVIEWER_AGENT_ENABLED=true REVIEWER_AGENT_INTERVAL_SECONDS=2 REVIEWER_VERIFY_GRACE_SECONDS=5 LLM_PROXY_INTERNAL_TOKEN=$INTERNAL_TOKEN \
+    REVIEWER_AGENT_ENABLED=true REVIEWER_AGENT_INTERVAL_SECONDS=2 REVIEWER_VERIFY_GRACE_SECONDS=5 LLM_PROXY_INTERNAL_TOKEN=$INTERNAL_TOKEN PROVIDER_PRIVATE_HOSTS=127.0.0.1:$LLM_PORT \
     MANAGER_AGENT_ENABLED=true MANAGER_AGENT_INTERVAL_SECONDS=2 \
     RESEARCH_ALLOWED_HOSTS=127.0.0.1 RESEARCH_PYPI_URL=http://127.0.0.1:$LLM_PORT/pypi \
     AUTO_SELF_IMPROVEMENT_ENABLED=false AGENT_GRAPH_ENABLED=false AUDIT_LOG_PATH="$WORK/audit" \
@@ -400,10 +400,10 @@ check "the next run is reviewed" wait_value 60 "Reviewer agent approved" run_fie
 check "with that record in its prompt" test "$(prompt_seen "RUN pr-102 v1 .*yours matched 0 of 1")" = yes
 
 echo "7b. the company's own provider connection"
-# The fake proxy plays the provider too: /provider/v1/models answers the key.
+# The fake proxy plays the provider too: /provider/v1/models answers the key. It is on loopback, so the operator lists its host and port.
+check "a private address the operator did not list is refused, naming the setting" test "$(api -w ' %{http_code}' -X POST "$API/v1/companies/$CID/providers" -H 'Content-Type: application/json' -d '{"provider": "openai-compatible", "name": "Unlisted", "base_url": "http://127.0.0.1:1/v1"}' | grep -c 'PROVIDER_PRIVATE_HOSTS.* 422$')" = 1
 CONN_BODY="{\"provider\": \"deepseek\", \"name\": \"E2E DeepSeek\", \"base_url\": \"http://127.0.0.1:$LLM_PORT/provider/v1\", \"api_key\": \"e2e-provider-key\"}"
-CONN_JSON=$(api -X POST "$API/v1/companies/$CID/providers" -H 'Content-Type: application/json' -d "$CONN_BODY")
-CONN=$(echo "$CONN_JSON" | json "d['id']")
+CONN_JSON=$(api -X POST "$API/v1/companies/$CID/providers" -H 'Content-Type: application/json' -d "$CONN_BODY"); CONN=$(echo "$CONN_JSON" | json "d['id']")
 check "a Manager connects the company's provider, and the key is never returned" test "$(echo "$CONN_JSON" | json "d['api_key_set'], 'e2e-provider-key' in json.dumps(d)")" = "True False"
 check "the validation lists the provider's models with the key" test "$(api -X POST "$API/v1/companies/$CID/providers/$CONN/validate" | json "d['provider']['validation_ok'], sorted(d['provider']['listed_models'])")" = "True ['deepseek-v4-flash', 'e2e-unlisted-elsewhere']"
 CONN_MODEL="conn:$CONN:deepseek-v4-flash"
@@ -411,7 +411,7 @@ check "the Reviewer's suggestion is the listed model the catalogue describes" te
 check "a Manager chooses it for the Reviewer" test "$(api -X PUT "$API/v1/companies/$CID/model_settings" -H 'Content-Type: application/json' -d "{\"role_models\": {\"Reviewer\": \"$CONN_MODEL\"}}" | json "d['effective']['Reviewer']")" = "{'model': '$CONN_MODEL', 'source': 'role'}"
 R3=$(ingest_run "pr-103" '{"files": ["app.py"], "summary": "Adds a toast"}')
 check "the next run is reviewed" wait_value 60 "Reviewer agent approved" run_field "$R3" "d['reviewed_by'], d['suggested_decision']"
-check "that review reached the proxy through the company's connection, with its key and the model it listed" test "$("$PY" -c "import json, sys; rows = [json.loads(l) for l in open(sys.argv[1])]; print([(r['model'], r['base_url'], r['key_ok']) for r in rows if r['run'] == 'pr-103'][:1])" "$CONNECTIONS" 2>/dev/null)" = "[('deepseek-v4-flash', 'http://127.0.0.1:$LLM_PORT/provider/v1', True)]"
+check "that review reached the proxy through the company's connection, with its key and the model it listed" test "$("$PY" -c "import json, sys; rows = [json.loads(l) for l in open(sys.argv[1])]; print([(r['model'], r['base_url'], r['key_ok'], r['destination']) for r in rows if r['run'] == 'pr-103'][:1])" "$CONNECTIONS" 2>/dev/null)" = "[('deepseek-v4-flash', 'http://127.0.0.1:$LLM_PORT/provider/v1', True, {'operator_allowed': True})]"
 check "and only that review: the other roles kept the deployment's models" test "$("$PY" -c "import json, sys; print(sorted({json.loads(l)['run'] for l in open(sys.argv[1])}))" "$CONNECTIONS")" = "['pr-103']"
 api -X PUT "$API/v1/companies/$CID/model_settings" -H 'Content-Type: application/json' -d '{"role_models": {}}' > /dev/null
 
