@@ -765,11 +765,10 @@ An entry past its review date goes back to the owner. *Read on 2026-12-08;
 
 | Id | What | Why, and the mitigation meanwhile | Ends when | Review by | Accepted by |
 |---|---|---|---|---|---|
-| E-01 | `pypi:cffi`, MIT-0 | Not on the allowlist; through `pynacl` and `cryptography` | Owner decision (#838) | 2026-12-31; the `licences` job fails after | Open |
-| E-02 | `pypi:psycopg2-binary`, LGPL | Used unmodified and dynamically by the backend and proxy | Owner decision (#838) | 2026-12-31 | Open |
-| E-03 | `pypi:regex`, Apache-2.0 AND CNRI-Python | CNRI-Python not on the allowlist; through `tiktoken` | Owner decision (#838) | 2026-12-31 | Open |
-| E-04 | `npm:caniuse-lite`, CC-BY-4.0 | Build-time data via `autoprefixer`; not in the bundle | Owner decision (#838) | 2026-12-31 | Open |
-| E-05 | `npm:cldrjs`, UNKNOWN | Declares MIT in a legacy field the lockfile does not record | Owner decision (#838) | 2026-12-31 | Open |
+| E-01 | `pypi:cffi`, MIT-0 | Not on the allowlist; through `pynacl` and `cryptography` | The package is replaced or its licence changes | 2027-12-31; the `licences` job fails after | The owner, 2026-12-22 (#838) |
+| E-02 | `pypi:psycopg2-binary`, LGPL | Used unmodified and dynamically by the backend and proxy | The package is replaced or its licence changes | 2027-12-31; the `licences` job fails after | The owner, 2026-12-22 (#838) |
+| E-03 | `pypi:regex`, Apache-2.0 AND CNRI-Python | CNRI-Python not on the allowlist; through `tiktoken` | The package is replaced or its licence changes | 2027-12-31; the `licences` job fails after | The owner, 2026-12-22 (#838) |
+| E-05 | `npm:cldrjs`, UNKNOWN | Declares MIT in a legacy field the lockfile does not record | The package is replaced or its licence changes | 2027-12-31; the `licences` job fails after | The owner, 2026-12-22 (#838) |
 | E-06 | Dependabot ignores `sqlmodel` | The models keep naive UTC (`datetime.now(UTC).replace(tzinfo=None)`; no `datetime.utcnow()` is left, #603); 0.0.48+ needs timezone-aware columns (`.github/dependabot.yml`, not re-tested). No advisory on 0.0.38 | Timezone-aware columns | 2027-03-08 (proposed) | Not recorded |
 | E-07 | Dependabot ignores React 19 majors | React 19 breaks `tsc` and the frontend tests (not re-tested). No advisory on 18.3.1 | A React 19 migration | 2027-03-08 (proposed) | Not recorded |
 | E-08 | Trivy on pull requests does not gate; SARIF storage unknown | Code scanning unreadable (403); the weekly baseline gates on CRITICAL and HIGH | Code scanning on, or the PR job gating (#841) | 2027-03-08 (proposed) | Not recorded |
@@ -783,12 +782,13 @@ An entry past its review date goes back to the owner. *Read on 2026-12-08;
 | E-20 | Semgrep `use-defused-xml` silenced by `nosemgrep` in `scripts/bench/junit_xml.py`, `vscode-daemon/document_text.py` and `backend/app/services/release/suite_report.py` (#781) | expat handlers refuse every DTD and entity declaration before expansion, in the document's own encoding; held by `backend/tests/test_bench_grading.py`, `vscode-daemon/tests/test_document_text.py` and `backend/tests/test_merged_tree_checks.py` | `defusedxml` becomes a dependency there | 2027-06-08 (proposed) | Not recorded |
 | E-21 | `main` requires no check, so a pull request can merge before its scans finish | Between the runners' retirement (2026-12-07) and #820, #783 and #814 to #818 merged with their security checks queued or cancelled. Since #820 the checks run again and passed on `main` at `f8e788a`; this review also ran the scans locally (§17.2) | Required checks on `main` (#834) | 2026-12-15 (proposed) | Not recorded |
 
-Closed: E-10 (vite majors ignore removed), E-12 (`react-router-dom` 7.18.5
-carries the fix), E-14 (`pip-audit` and `npm audit` now fail the job), E-19
+Closed: E-04 (`caniuse-lite` is no longer in the runtime set; entry removed on
+2026-12-22, #838), E-10 (vite majors ignore removed), E-12 (`react-router-dom`
+7.18.5 carries the fix), E-14 (`pip-audit` and `npm audit` now fail the job), E-19
 (`npm audit` with dev dependencies is 0 since #878; §5.4).
 
-**Open owner decisions:** E-01 to E-05 (#838); every "proposed" date and
-"not recorded" acceptor; required checks and Code Owners review (#834); #835.
+**Open owner decisions:** every "proposed" date and "not recorded" acceptor;
+required checks and Code Owners review (#834); #835.
 
 ### 17.2 Security metrics
 
