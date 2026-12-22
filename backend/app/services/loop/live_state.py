@@ -8,9 +8,9 @@ records instead; the stream only animates what it says.
 
 - ``working``: a run in flight for an agent now. Only while the sprint runs
   (``active`` or ``needs_split``): an assignee's run of a claimed task or
-  QA's review of a delivery in this process (``in_flight``), and any
-  ``in_progress`` task whose lock a replica holds (``locks.TASK``, held for
-  as long as a replica works on it).
+  QA's review of a delivery in this process (``in_flight``), and what another
+  process runs, seen through the lock it holds meanwhile: an ``in_progress``
+  task's (``locks.TASK``) or a review's (``locks.TASK_REVIEW``).
 - ``pause_kind``: why a paused sprint is paused, from the reason the code
   that paused it wrote (``pause_kind``).
 - ``closed_at``: when a completed sprint closed, from the progress snapshot
@@ -23,7 +23,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from models import BacklogItem, Sprint, TaskEvent
+from models import Agent, BacklogItem, Sprint, TaskEvent
 from models.progress import SprintProgressSnapshot
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, func, select
@@ -104,7 +104,46 @@ def working(
                     "since": None,
                 }
             )
-    return runs
+    return runs + _reviews_elsewhere(engine, sprint, items, seen)
+
+
+def _reviews_elsewhere(
+    engine: Engine,
+    sprint: Sprint,
+    items: list[BacklogItem],
+    seen: set[tuple[Any, str]],
+) -> list[dict[str, Any]]:
+    """The reviews another process runs now, by the lock each holds."""
+    waiting = [
+        item
+        for item in items
+        if item.status == "in_review" and (item.id, in_flight.REVIEW) not in seen
+    ]
+    if not waiting:
+        return []
+    with Session(engine) as session:
+        hired = session.exec(
+            select(Agent.role).where(Agent.company_id == sprint.company_id)
+        ).all()
+    roles = sorted({"QA", *(role for role in hired if role)})
+    asked = {
+        in_flight.review_ident(item.id, role): (item, role)
+        for item in waiting
+        for role in roles
+    }
+    held = locks.held_among(engine, locks.TASK_REVIEW, list(asked))
+    return [
+        {
+            "sprint_id": sprint.id,
+            "task_id": item.id,
+            "task_title": item.title,
+            "role": role,
+            "kind": in_flight.REVIEW,
+            "since": None,
+        }
+        for ident, (item, role) in asked.items()
+        if ident in held
+    ]
 
 
 def closed_at(session: Session, sprint: Sprint) -> str | None:

@@ -44,6 +44,8 @@ REVIEW_CYCLE = "review-cycle"
 SPRINT_CLOSE = "sprint-close"
 TRIAGE = "scrum-master-triage"
 TASK = "task"
+# One agent's review of one task's delivery, named "<task id>:<role>".
+TASK_REVIEW = "task-review"
 SUPPORT_AGENT = "support-agent"
 REVIEWER_AGENT = "reviewer-agent"
 MANAGER_AGENT = "manager-agent"
@@ -160,6 +162,27 @@ def is_held(engine: Engine, name: str, ident: int | str = 0) -> bool:
             {"hi": key >> 32, "lo": key & 0xFFFF_FFFF},
         ).first()
         return row is not None
+
+
+def held_among(engine: Engine, name: str, idents: list[int | str]) -> set[int | str]:
+    """Those of *idents* whose lock *name* some caller holds now, in one read."""
+    keys = {lock_key(name, ident): ident for ident in idents}
+    if not keys:
+        return set()
+    if not is_postgres(engine):
+        with _local_lock:
+            return {ident for key, ident in keys.items() if key in _local_held}
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT classid::bigint, objid::bigint FROM pg_locks"
+                " WHERE locktype = 'advisory' AND granted AND objsubid = 1"
+                " AND database = (SELECT oid FROM pg_database"
+                " WHERE datname = current_database())"
+            )
+        ).all()
+    held_keys = {(high << 32) | low for high, low in rows}
+    return {ident for key, ident in keys.items() if key in held_keys}
 
 
 def in_transaction(session: Any, name: str, ident: int | str = 0) -> None:

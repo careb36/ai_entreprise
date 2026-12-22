@@ -126,6 +126,16 @@ def _correlation_id_of(data: dict[str, Any], msg: Any = None) -> str | None:
     return None
 
 
+async def bind_daemon_tools(nats_client: NATSClient) -> None:
+    """Let the tools a model calls from a thread reach the workspace daemon on
+    *nats_client* and the running loop. The task worker calls it, and
+    ``lifecycle`` in a process that has the API and no workers: the authors a
+    request starts (``planning_reads``) read the project through it too."""
+    developer_tools.bind(
+        nats_client, asyncio.get_running_loop(), deliver._resolve_workspace_root
+    )
+
+
 async def process_backlog_tasks(nats_client: NATSClient) -> None:
     """
     Background coroutine that subscribes to ``task.assign`` and processes
@@ -137,9 +147,7 @@ async def process_backlog_tasks(nats_client: NATSClient) -> None:
     # Durable: assignments published while this worker was down are processed
     # when it starts.  The handler records its own failures on the board, so a
     # message is acknowledged once the handler returns.
-    developer_tools.bind(
-        nats_client, asyncio.get_running_loop(), deliver._resolve_workspace_root
-    )
+    await bind_daemon_tools(nats_client)
     await _consume_assignments(nats_client)
     await _consume_delivery_results(nats_client)
 

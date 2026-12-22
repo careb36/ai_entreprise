@@ -190,6 +190,10 @@ services:
       dockerfile: Dockerfile
     container_name: factory-backend
     environment:
+      &backend-environment
+      # api,workers: this container also runs the agents and every background
+      # loop. `api` needs the backend-worker service below.
+      BACKEND_ROLES: ${BACKEND_ROLES:-api,workers}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:-factory}
@@ -321,7 +325,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - "${APP_BIND_ADDRESS:-${BIND_ADDRESS:-127.0.0.1}}:8000:8000"
-    volumes:
+    volumes: &backend-volumes
       - ./backend/app:/app/app
       - ./backend/telemetry.py:/app/telemetry.py
       # The migrations, so `alembic upgrade head` on start sees a new one
@@ -355,6 +359,43 @@ services:
       nats:
         condition: service_started
       jaeger:
+        condition: service_started
+
+  # The background workers in a process of their own, from the backend's image
+  # (docs/OPERATIONS.md, Run the workers in their own process). Opt-in, with
+  # both lines in .env:
+  #   BACKEND_ROLES=api
+  #   COMPOSE_PROFILES=workers
+  backend-worker:
+    <<: *long-lived
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: factory-backend-worker
+    profiles: ["workers"]
+    # The backend migrates the schema; this process waits for it and never does.
+    command: ["uvicorn", "app.worker:app", "--host", "0.0.0.0", "--port", "8001", "--no-proxy-headers", "--timeout-graceful-shutdown", "10"]
+    environment:
+      <<: *backend-environment
+      BACKEND_ROLES: workers
+      DB_AUTO_UPGRADE: "false"
+    volumes: *backend-volumes
+    networks:
+      - factory-network
+    stop_grace_period: 30s
+    healthcheck:
+      # Ready: Postgres answers and the workers' loop is turning.
+      test: ["CMD", "curl", "-fsS", "-m", "5", "-o", "/dev/null", "http://127.0.0.1:8001/health/ready"]
+      interval: 10s
+      timeout: 6s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      backend:
+        condition: service_healthy
+      llm-proxy:
+        condition: service_healthy
+      nats:
         condition: service_started
 
   # The workspace daemon normally runs natively on your computer

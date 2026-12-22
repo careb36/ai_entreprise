@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 import nats_connection
+import process_roles
 from audit_signing import is_signing_enabled
 from auth_tokens import is_auth_configured
 from config import settings
@@ -20,11 +21,15 @@ from services.integrations.anchoring import cadence_loop as anchor_cadence_loop
 from services.integrations.outbox_service import process_outbox
 from services.loop import acknowledgement_expiry, routines, run_window_gate
 from services.loop.task_worker import process_backlog_tasks
+from services.loop.worker.intake import bind_daemon_tools
 from services.producers.agent_worker import process_agent_tasks
 from services.release import integration_jobs, workflow_runs
+from services.tools import developer_tools
 from services.workspace import daemon_liveness
+from worker_runtime import WorkerRuntime
 
-# Retained task references for graceful cancellation on shutdown.
+# Retained task references for graceful cancellation on shutdown: the API
+# loop's and the workers' (``worker_runtime``), each cancelled on its own loop.
 _background_tasks: set[asyncio.Task] = set()
 
 # NATS connection state exposed by the health endpoints until the client is
@@ -102,9 +107,10 @@ def _supervise(
     task.add_done_callback(_on_task_done)
 
 
-async def _connect_nats_and_start_workers(app, client: NATSClient) -> None:
+async def _connect_nats(app, client: NATSClient) -> None:
     """
-    Connect to NATS, retrying forever, then start the background workers once.
+    Connect to NATS, retrying forever, and keep the client on ``app.state``
+    (*app* is the FastAPI app or the ``WorkerRuntime``).
 
     ``connect`` itself waits for a broker that is not up yet; this loop tries
     again when it raises (a setting that names a missing file). The delay
@@ -134,7 +140,33 @@ async def _connect_nats_and_start_workers(app, client: NATSClient) -> None:
     app.state.jetstream = await client.enable_jetstream()
     app.state.nats_client = client
     app.state.nats_state = NATS_STATE_CONNECTED
-    await _start_workers(app, client)
+
+
+async def _connect_nats_and_listen(app, client: NATSClient) -> None:
+    """The API's own connection: the requests to the daemon, its heartbeats
+    and the live stream."""
+    await _connect_nats(app, client)
+    if getattr(app.state, "worker_runtime", None) is None:
+        # With workers here the task worker binds them, for the API too.
+        await bind_daemon_tools(client)
+    await _observe_daemon(client)
+    # It subscribes and returns; its messages arrive on the client's tasks.
+    _supervise("nats_glassroom_listener", lambda: _listen_to_nats(app), registers=True)
+
+
+async def _connect_nats_and_start_workers(runtime, client: NATSClient) -> None:
+    """The workers' own connection, then the workers that need it, once."""
+    await _connect_nats(runtime, client)
+    await _start_workers(runtime, client)
+
+
+async def _observe_daemon(client: NATSClient) -> None:
+    """The daemon's heartbeats, observed on this process's clock: liveness in
+    GET /v1/workspace/status (services/workspace/daemon_liveness.py)."""
+    try:
+        await daemon_liveness.listen(client)
+    except Exception as exc:  # noqa: BLE001 - The request-based check stays as the fallback.
+        logger.warning(f"Not observing the daemon's heartbeat: {exc}")
 
 
 def _engine():
@@ -143,24 +175,17 @@ def _engine():
     return engine
 
 
-async def _start_workers(app, client: NATSClient) -> None:
-    """Start the NATS-dependent background workers, at most once per app."""
-    if getattr(app.state, "nats_workers_started", False):
+async def _start_workers(runtime, client: NATSClient) -> None:
+    """Start the NATS-dependent background workers, at most once per runtime."""
+    if getattr(runtime.state, "nats_workers_started", False):
         return
-    app.state.nats_workers_started = True
+    runtime.state.nats_workers_started = True
 
-    # The daemon's heartbeats, observed on this backend's clock: liveness in
-    # GET /v1/workspace/status (services/workspace/daemon_liveness.py).
-    try:
-        await daemon_liveness.listen(client)
-    except Exception as exc:  # noqa: BLE001 - The request-based check stays as the fallback.
-        logger.warning(f"Not observing the daemon's heartbeat: {exc}")
+    if not getattr(runtime, "with_api", False):
+        await _observe_daemon(client)  # with the API, its loop observes for both
 
-    # These subscribe and return; their messages arrive on the client's tasks.
-    registrations = {
-        "nats_glassroom_listener": lambda: _listen_to_nats(app),
-        "agent_worker": lambda: process_agent_tasks(client),
-    }
+    # It subscribes and returns; its messages arrive on the client's tasks.
+    registrations = {"agent_worker": lambda: process_agent_tasks(client)}
     workers = {
         "outbox_processor": lambda: process_outbox(client),
         "task_worker": lambda: process_backlog_tasks(client),
@@ -304,53 +329,13 @@ def log_prompt_sections_off() -> None:
         logger.warning(warning)
 
 
-async def startup(app):
-    """
-    Application startup handler.
-
-    Always succeeds — NATS and Neo4j connection failures are caught and logged
-    as warnings, so DB-only endpoints (discovery, init_company, sprint board,
-    etc.) remain available even when those services are not yet running.
-
-    Infrastructure clients are stored on ``app.state`` (not module globals) so
-    that request handlers only see them after startup completes.  Callers must
-    guard against ``None`` before using NATS/Neo4j features.
-
-    NATS is connected by a background task that retries with exponential
-    backoff, so a broker that starts after the backend still brings agents up.
-    Once connected, that task starts these workers exactly once:
-    - ``_listen_to_nats()`` — subscribes to ``glassroom.>`` for SSE fanout.
-    - ``process_outbox()`` — transactional outbox → NATS publisher.
-    - ``process_agent_tasks()`` — NATS consumer → LangGraph runner.
-    - ``process_backlog_tasks()`` — NATS consumer → backlog task execution.
-    A long-lived worker that ends is logged and started again (``_supervise``).
-    """
-    logger.info("Initializing Enterprise Backend Components...")
-    has_vector_memory = prepare_database()
-
-    # NATS is required for agent workflow and SSE streaming, but the DB-only
-    # endpoints (discovery, init_company, sprints, etc.) must remain available
-    # even when the NATS broker is not yet running.  ``app.state.nats_client``
-    # stays ``None`` until the connection succeeds.
-    app.state.nats_client = None
-    app.state.nats_state = NATS_STATE_CONNECTING
-    app.state.nats_workers_started = False
-    app.state.jetstream = False
-    bind_warning = exposed_bind_warning()
-    if bind_warning:
-        logger.warning(bind_warning)
-    log_prompt_sections_off()
-    from removed_settings import removed_settings_in_use
-
-    for warning in removed_settings_in_use(settings):
-        logger.warning(warning)
-    client = NATSClient(settings.NATS_URL)
-    connect_task = asyncio.create_task(
-        _connect_nats_and_start_workers(app, client), name="nats_connector"
+async def _begin_workers(runtime: WorkerRuntime) -> None:
+    """Start every background worker on the runtime's loop: those that need
+    only the database now, the others once NATS is connected."""
+    _schedule(
+        _connect_nats_and_start_workers(runtime, NATSClient(settings.NATS_URL)),
+        "nats_workers_connector",
     )
-    app.state.nats_connect_task = connect_task
-    _background_tasks.add(connect_task)
-    connect_task.add_done_callback(_on_task_done)
 
     # Snoozed intake requests come back when their date passes (issue #532).
     from database import engine as intake_engine
@@ -392,7 +377,7 @@ async def startup(app):
 
         _supervise(
             "manager_agent",
-            lambda: run_manager_agent(engine, lambda: app.state.nats_client),
+            lambda: run_manager_agent(engine, lambda: runtime.state.nats_client),
         )
 
         # The client's brief by mail, only where SMTP is configured.
@@ -401,9 +386,83 @@ async def startup(app):
 
             _supervise("manager_brief_mail", lambda: run_brief_mail(engine))
 
-    _start_memory(app, has_vector_memory)
 
-    app.state.llm_client = LLMProxyClient(settings.LLM_PROXY_URL)
+async def _end_workers(runtime: WorkerRuntime) -> None:
+    """Cancel the workers and close their connection, on their own loop."""
+    await _cancel_background_tasks()
+    if runtime.state.nats_client:
+        await runtime.state.nats_client.close()
+
+
+async def startup(app):
+    """
+    Application startup handler.
+
+    Always succeeds — NATS and Neo4j connection failures are caught and logged
+    as warnings, so DB-only endpoints (discovery, init_company, sprint board,
+    etc.) remain available even when those services are not yet running.
+
+    Infrastructure clients are stored on ``app.state`` (not module globals) so
+    that request handlers only see them after startup completes.  Callers must
+    guard against ``None`` before using NATS/Neo4j features.
+
+    NATS is connected by a background task that retries with exponential
+    backoff, so a broker that starts after the backend still brings agents up.
+    The API's connection serves the requests and ``_listen_to_nats()``, which
+    subscribes to ``glassroom.>`` for SSE fanout.
+
+    ``app.state.roles`` says what this process does (``process_roles``; both by
+    default). The workers run on a thread and event loop of their own
+    (``worker_runtime``), with their own NATS connection, so a database that
+    hangs holds them and never the API:
+    - ``process_outbox()`` — transactional outbox → NATS publisher.
+    - ``process_agent_tasks()`` — NATS consumer → LangGraph runner.
+    - ``process_backlog_tasks()`` — NATS consumer → backlog task execution.
+    A long-lived worker that ends is logged and started again (``_supervise``).
+    """
+    logger.info("Initializing Enterprise Backend Components...")
+    has_vector_memory = prepare_database()
+
+    # NATS is required for agent workflow and SSE streaming, but the DB-only
+    # endpoints (discovery, init_company, sprints, etc.) must remain available
+    # even when the NATS broker is not yet running.  ``app.state.nats_client``
+    # stays ``None`` until the connection succeeds.
+    app.state.nats_client = None
+    app.state.nats_state = NATS_STATE_CONNECTING
+    app.state.nats_workers_started = False
+    app.state.jetstream = False
+    app.state.worker_runtime = None
+    bind_warning = exposed_bind_warning()
+    if bind_warning:
+        logger.warning(bind_warning)
+    log_prompt_sections_off()
+    from removed_settings import removed_settings_in_use
+
+    for warning in removed_settings_in_use(settings):
+        logger.warning(warning)
+    roles = getattr(app.state, "roles", process_roles.ALL)
+    if process_roles.API in roles:
+        client = NATSClient(settings.NATS_URL)
+        connect_task = asyncio.create_task(
+            _connect_nats_and_listen(app, client), name="nats_connector"
+        )
+        app.state.nats_connect_task = connect_task
+        _background_tasks.add(connect_task)
+        connect_task.add_done_callback(_on_task_done)
+        _start_memory(app, has_vector_memory)
+        app.state.llm_client = LLMProxyClient(settings.LLM_PROXY_URL)
+
+    if process_roles.WORKERS in roles:
+        runtime = WorkerRuntime(
+            _begin_workers, _end_workers, with_api=process_roles.API in roles
+        )
+        app.state.worker_runtime = runtime
+        runtime.start()
+    else:
+        logger.info(
+            "BACKEND_ROLES=api: no background worker runs here. Agents, the outbox "
+            "and the schedules need a process running app.worker:app."
+        )
 
     # Credential encryption degrades gracefully like the services above: without
     # a key the backend still runs, but stored credentials are not encrypted.
@@ -439,7 +498,8 @@ async def startup(app):
         logger.warning(warning)
     for warning in startup_warnings():
         logger.warning(warning)
-    log_capabilities(app)
+    if process_roles.API in roles:
+        log_capabilities(app)
 
 
 def log_capabilities(app) -> None:
@@ -452,6 +512,16 @@ def log_capabilities(app) -> None:
         logger.warning("Capability self-check failed: %s", exc)
 
 
+async def _cancel_background_tasks() -> None:
+    """Cancel the background tasks of the running loop and wait for them."""
+    loop = asyncio.get_running_loop()
+    mine = [task for task in list(_background_tasks) if task.get_loop() is loop]
+    for task in mine:
+        task.cancel()
+    if mine:
+        await asyncio.gather(*mine, return_exceptions=True)
+
+
 async def shutdown(app):
     """
     Graceful shutdown: cancel background tasks, then drain the NATS connection.
@@ -461,10 +531,11 @@ async def shutdown(app):
     """
     logger.info("Initiating graceful shutdown...")
 
-    for task in list(_background_tasks):
-        task.cancel()
-    if _background_tasks:
-        await asyncio.gather(*_background_tasks, return_exceptions=True)
+    await _cancel_background_tasks()
+    runtime = getattr(app.state, "worker_runtime", None)
+    if runtime is not None:
+        await runtime.stop()
+    developer_tools.unbind()  # its client and loop end here
 
     if app.state.nats_client:
         await app.state.nats_client.close()

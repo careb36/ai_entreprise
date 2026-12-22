@@ -62,6 +62,25 @@ SPRINTS_COMPLETED = Counter(
     ["status"],
 )
 
+# The background workers (worker_runtime, outbox_service); a process that runs
+# none reports NaN and no outbox series.
+WORKER_LOOP_LAG = Gauge(
+    "fabrique_worker_loop_lag_seconds",
+    "How late the background workers' event loop is; it grows while it is blocked",
+)
+WORKER_LOOP_LAG.set(float("nan"))
+
+OUTBOX_EVENTS = Counter(
+    "fabrique_outbox_events_total",
+    "Outbox rows processed by this process, by outcome (completed or error)",
+    ["outcome"],
+)
+
+OUTBOX_LAST_ROUND = Gauge(
+    "fabrique_outbox_last_round_timestamp_seconds",
+    "When this process last finished reading and sending the due outbox rows",
+)
+
 # Error metrics
 ERRORS_TOTAL = Counter(
     "fabrique_errors_total",

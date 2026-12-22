@@ -28,7 +28,7 @@ class _FakeNATSClient:
         self.publish = AsyncMock()
         self.callback = None
 
-    async def subscribe(self, subject, callback):
+    async def consume(self, subject, durable, callback):
         self.callback = callback
 
 

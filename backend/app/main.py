@@ -13,7 +13,11 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import config
-import nats_auth
+import event_handlers
+import process_roles
+import worker_runtime
+from bus_health import nats_health as _nats_health
+from bus_health import nats_state as _nats_state
 from config import Settings
 from exception_handlers import register_exception_handlers
 from fastapi import FastAPI, Request
@@ -110,33 +114,11 @@ from security import (
     limiter,
     setup_security,
 )
-from services.integrations import (
-    anchoring,
-    chat_approvals,
-    chat_regressions,
-    person_notices,
-    webhooks,
-)
 from services.platform import capabilities, healthcheck, readiness
 from services.platform.healthcheck import aggregate
-from services.release import audit_tag, integration_jobs
 
 settings = Settings()
-# A delivery for the company's webhook joins every change it reports.
-webhooks.install()
-# A risk hold posts its approval to the company's Slack or Teams (issue #512).
-chat_approvals.install()
-# A regression the factory observed is posted there too, information only (issue #682).
-chat_regressions.install()
-# A risk hold or an integration waiting for a person notifies the people
-# who may act on it, one row each (issue #683).
-person_notices.install()
-# A closed sprint or a release anchors the audit chain's head (issue #542).
-anchoring.install()
-# A closed sprint's integration starts from the loop's sprint.closed event (issue #314).
-integration_jobs.install()
-# ... and its git_tag audit anchor, signed in the customer's repository (issue #830).
-audit_tag.install()
+event_handlers.install()
 
 
 @asynccontextmanager
@@ -146,6 +128,9 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     Starlette 1.0 removed `add_event_handler`, so this is the only way left to
     hook the lifecycle.
     """
+    application.state.roles = process_roles.of_api_process(
+        config.settings.BACKEND_ROLES
+    )
     await startup(application)
     try:
         yield
@@ -293,29 +278,6 @@ app.include_router(bench_router)
 register_exception_handlers(app)
 
 
-def _nats_state(request: Request) -> str:
-    """The client's own state once it connected (``disconnected`` while it
-    reconnects), else the startup connector's."""
-    client = getattr(request.app.state, "nats_client", None)
-    return getattr(client, "state", None) or getattr(
-        request.app.state, "nats_state", "connecting"
-    )
-
-
-def _nats_health(request: Request) -> dict:
-    """The bus as ``/health`` shows it: state, JetStream, auth and TLS, no secret."""
-    client = getattr(request.app.state, "nats_client", None)
-    security = getattr(client, "security", None) or nats_auth.describe()
-    connection = getattr(client, "nc", None)
-    return {
-        "state": _nats_state(request),
-        "connected": bool(getattr(connection, "is_connected", connection is not None)),
-        "jetstream": bool(getattr(request.app.state, "jetstream", False)),
-        "authenticated": bool(security.get("authenticated")),
-        "tls": bool(security.get("tls")),
-    }
-
-
 def _verification_health() -> dict:
     # The shared settings object (``config.settings``), read on each call.
     return healthcheck.verification(
@@ -326,14 +288,17 @@ def _verification_health() -> dict:
 @app.get("/health")
 async def health_check(request: Request):
     """Liveness, and whether deliveries can be verified (issue #766): tests
-    off or the host sandbox make it ``degraded``, still 200."""
-    nats_health = _nats_health(request)
+    off or the host sandbox make it ``degraded``, still 200. ``workers`` is
+    this process's background loop, ``elsewhere`` when it runs none."""
+    bus = _nats_health(request.app.state)
     verification = _verification_health()
     return {
         "status": verification["status"],
         "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
-        "nats": nats_health,
-        "jetstream": nats_health["jetstream"],
+        "nats": bus,
+        "jetstream": bus["jetstream"],
+        "roles": sorted(getattr(request.app.state, "roles", process_roles.ALL)),
+        "workers": worker_runtime.health_of(request.app.state),
         "verification": verification,
     }
 
@@ -351,7 +316,9 @@ async def readiness_check(request: Request):
     or the schema is behind the code. ``nats`` is information, never a reason."""
     result = await readiness.check()
     status = 200 if result["status"] == readiness.READY else 503
-    return JSONResponse({**result, "nats": _nats_state(request)}, status_code=status)
+    return JSONResponse(
+        {**result, "nats": _nats_state(request.app.state)}, status_code=status
+    )
 
 
 @app.get("/health/deep")
@@ -361,7 +328,7 @@ async def deep_health_check(request: Request):
     nats_client = getattr(request.app.state, "nats_client", None)
     return await aggregate(
         nats_client,
-        nats_state=_nats_state(request),
+        nats_state=_nats_state(request.app.state),
         backend_capabilities=capabilities.from_state(request.app.state),
         verification_state=_verification_health(),
     )
