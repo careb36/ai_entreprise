@@ -318,7 +318,8 @@ def record(
     # A person's text is kept whole (a review body and its line comments are
     # the Developer's instructions); only what the platform writes is capped.
     rendered = (text if actor == PERSON else text[:TEXT_LIMIT]) if text else None
-    coded = text_codes.fields(text)
+    # The quote is kept as whole as the text is.
+    coded = text_codes.fields(text, None if actor == PERSON else TEXT_LIMIT)
     if rendered:
         comment_author = author or _DEFAULT_AUTHORS.get(actor, actor)
         implied = actor_for(comment_author)

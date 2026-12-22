@@ -6,9 +6,22 @@ import en from './en.json'
 import es from './es.json'
 
 /** The codes the server can send, read from its own table (`"gate.text_blocked": ("count", "reason"),`). */
-const TABLE = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../backend/app/services/contracts/text_codes.py'), 'utf8')
+const CONTRACTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../../backend/app/services/contracts')
+const TABLE = readFileSync(resolve(CONTRACTS, 'text_codes.py'), 'utf8')
 const CODES = [...TABLE.matchAll(/^ {4}"(\w+)\.(\w+)": \(([^)]*)\),$/gm)]
   .map(([, family, name, params]) => ({ family, name, plural: params.includes('"count"') }))
+
+/** The codes of what a verdict did not check: the names in `CODES`, by the value each constant holds. */
+const GAPS_SOURCE = readFileSync(resolve(CONTRACTS, 'verdict_gaps.py'), 'utf8')
+const GAPS = [...(/^CODES = \(\n([^)]*)^\)/m.exec(GAPS_SOURCE)?.[1] ?? '').matchAll(/^ +([A-Z_]+),$/gm)]
+  .map(([, name]) => new RegExp(`^${name} = "(\\w+)"$`, 'm').exec(GAPS_SOURCE)?.[1] ?? name)
+
+describe('what a verdict did not check', () => {
+  it.each([['en', en], ['es', es]] as const)('has words in %s for every code', (_, resource) => {
+    expect(GAPS.length).toBeGreaterThan(10)
+    expect(Object.keys(resource.evidence.gap).sort()).toEqual([...GAPS].sort())
+  })
+})
 
 describe("the platform's stored texts", () => {
   it("reads the server's codes", () => {

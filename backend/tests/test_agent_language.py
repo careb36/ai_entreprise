@@ -18,10 +18,11 @@ from uuid import uuid4
 
 from models import BacklogItem, Company, Sprint
 from models.integration import SprintIntegration
-from services.contracts import language, text_codes
+from services.contracts import language, text_codes, verdict_gaps
 from services.loop import branch_overlap
 from services.loop.worker import delivery_comment, review_prompt
 from services.release import integration_events
+from services.tasks import task_events
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = ROOT / "backend/app/services/loop"
@@ -228,3 +229,38 @@ def test_a_text_said_with_values_known_when_it_runs_has_its_code_s_parameters():
     assert {
         c for c in text_codes.CODES if c.startswith(("overlap.", "integration."))
     } <= said
+
+
+def test_a_cut_quote_list_or_value_says_it_was_cut():
+    long = text_codes.say(
+        "person.edited",
+        "x",
+        quote="q" * 5000,
+        fields=["f" * 400] + ["title"] * 30,
+    )
+    stored = text_codes.fields(long)
+    assert text_codes.QUOTE_LIMIT == task_events.TEXT_LIMIT
+    assert len(stored["message_quote"]) == task_events.TEXT_LIMIT
+    assert stored["message_quote"].endswith("q…")
+    fields = stored["message_params"]["fields"]
+    assert fields[0].endswith("f…") and fields[-1] == "…" and len(fields) == 21
+    # What fits has no mark, and a person's words are kept whole.
+    short = text_codes.say("person.edited", "x", quote="q" * 4000, fields=["title"])
+    assert text_codes.fields(short)["message_quote"] == "q" * 4000
+    assert text_codes.fields(long, None)["message_quote"] == "q" * 5000
+
+
+def test_a_person_s_quoted_reason_is_stored_whole(sqlite_session):
+    _, item = _setup(sqlite_session, "es")
+    text = text_codes.say("person.sent_back", "x" * 5000, quote="r" * 5000)
+    for actor, kept in (("person", 5000), ("system", task_events.TEXT_LIMIT)):
+        event = task_events.record(sqlite_session, item, "note", actor, text=text)
+        assert len(event.payload["text"]) == len(event.payload["message_quote"]) == kept
+
+
+def test_every_gap_of_a_verdict_has_words_in_both_languages():
+    for locale in ("en", "es"):
+        evidence = json.loads((ROOT / f"frontend/src/i18n/{locale}.json").read_text())[
+            "evidence"
+        ]
+        assert set(verdict_gaps.CODES) == set(evidence["gap"]), locale

@@ -33,7 +33,8 @@ from collections.abc import Iterable
 from typing import Any
 
 KEY_PREFIX = "serverText."
-QUOTE_LIMIT = 2000
+# As much as the stored text keeps (``task_events.TEXT_LIMIT``).
+QUOTE_LIMIT = 4000
 _PARAM_LIMIT = 300
 _LIST_LIMIT = 20
 FIELDS = ("message_key", "message_params", "message_quote")
@@ -220,7 +221,7 @@ def say(
     here: the page falls back to the English."""
     text = CodedText(english)
     text.code, text.params = code, params
-    text.quote = str(quote).strip()[:QUOTE_LIMIT] if quote else None
+    text.quote = str(quote).strip() if quote else None
     return text
 
 
@@ -234,19 +235,27 @@ def retries(model: str, tool_text: str) -> dict[str, str]:
     return {model: "worker.model_retry", tool_text: "worker.tool_text_retry"}
 
 
+def _cut(text: str, limit: int | None) -> str:
+    """*text* up to *limit*, ending in a mark the reader sees when it was cut."""
+    return text if limit is None or len(text) <= limit else f"{text[: limit - 1]}…"
+
+
 def nested(value: Any) -> Any:
     """*value* as a parameter: a coded text keeps its code, a number stays one."""
     if isinstance(value, CodedText):
         return {"text": str(value), **fields(value)}
     if isinstance(value, list | tuple):
-        return [nested(v) for v in value[:_LIST_LIMIT]]
+        rest = ["…"] if len(value) > _LIST_LIMIT else []
+        return [nested(v) for v in value[:_LIST_LIMIT]] + rest
     if value is None or isinstance(value, bool | int | float | dict):
         return value
-    return str(value)[:_PARAM_LIMIT]
+    return _cut(str(value), _PARAM_LIMIT)
 
 
-def fields(text: Any) -> dict[str, Any]:
-    """The fields stored and served beside *text*; none for a text with no code."""
+def fields(text: Any, quote_limit: int | None = QUOTE_LIMIT) -> dict[str, Any]:
+    """The fields stored and served beside *text*; none for a text with no code.
+
+    *quote_limit* is ``None`` for a person's text, which is kept whole."""
     if not isinstance(text, CodedText):
         return {}
     out: dict[str, Any] = {
@@ -254,7 +263,7 @@ def fields(text: Any) -> dict[str, Any]:
         "message_params": {name: nested(v) for name, v in text.params.items()},
     }
     if text.quote:
-        out["message_quote"] = text.quote
+        out["message_quote"] = _cut(text.quote, quote_limit)
     return out
 
 
@@ -274,7 +283,7 @@ def fields_in(comments: Iterable[Any], text: str) -> dict[str, Any]:
 
 def again(comments: Iterable[Any], text: str, limit: int = _PARAM_LIMIT) -> Any:
     """*text*, already on one of *comments*, as a parameter of another sentence."""
-    return {"text": text[:limit], **fields_in(comments, text)}
+    return {"text": _cut(text, limit), **fields_in(comments, text)}
 
 
 def _slug(words: str) -> str:
