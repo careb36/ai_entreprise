@@ -84,21 +84,16 @@ describe('Dashboard Spanish localization', () => {
     vi.mocked(useSprints).mockReturnValue({ data: [] } as never)
   })
 
-  it('renders Spanish empty-state, KPI, scope and stream labels without repeating the shell', () => {
+  it('renders Spanish empty-state and scope labels without repeating the shell', () => {
     renderDashboard()
 
     // The sprint page names the sprint; the overview repeats no title of its own.
     expect(screen.queryByText('Centro de mando de sprints con IA')).not.toBeInTheDocument()
-    expect(screen.getAllByText('No hay sprint activo')).toHaveLength(2)
-    expect(screen.getByText('Aún no se han visto agentes.')).toBeInTheDocument()
-    expect(screen.getByText('Tareas del sprint')).toBeInTheDocument()
-    expect(screen.getByText('Agentes trabajando')).toBeInTheDocument()
-    expect(screen.getByText('Puntuación de salud')).toBeInTheDocument()
-    expect(screen.getByText('Aún no hay datos')).toBeInTheDocument()
+    expect(screen.getByText('No hay sprint activo')).toBeInTheDocument()
+    expect(screen.getByText('Todavía no trabajó ningún agente en este sprint.')).toBeInTheDocument()
     expect(screen.getByText('Mediano · hasta 8 tareas')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'P' })).toHaveAttribute('title', 'Pequeño')
     expect(screen.getByRole('button', { name: 'G' })).toHaveAttribute('title', 'Grande')
-    expect(screen.getByText('Flujo de agentes')).toBeInTheDocument()
     // The shell already reports backend health and owns company creation.
     expect(screen.queryByText('API del backend')).not.toBeInTheDocument()
     expect(screen.queryByText('Sistema en línea')).not.toBeInTheDocument()
@@ -131,7 +126,7 @@ describe('Dashboard Spanish localization', () => {
     vi.mocked(useSprintBoard).mockReturnValue({
       data: {
         sprint: { sprint_name: 'External sprint', goal: 'External goal', status: 'needs_split', scope_size: 'S' },
-        columns: { done: [{}], blocked: [{}], in_progress: [{}] },
+        columns: { done: [{}], blocked: [{}], in_progress: [{}], todo: [{}] },
         total: 4,
       },
       isLoading: false,
@@ -147,22 +142,19 @@ describe('Dashboard Spanish localization', () => {
     renderDashboard(9)
 
     expect(screen.queryByRole('heading', { name: 'External company' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'External sprint' })).toBeInTheDocument()
-    expect(screen.getByText('External goal')).toBeInTheDocument()
-    expect(screen.getByText('Requiere división')).toBeInTheDocument()
-    expect(screen.getByText('Pequeño')).toBeInTheDocument()
+    // The name, status, size and goal are the sprint page's header's, not repeated here.
+    expect(screen.queryByRole('heading', { name: 'External sprint' })).not.toBeInTheDocument()
+    expect(screen.queryByText('External goal')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Progreso' })).toBeInTheDocument()
+    // Each count once.
     expect(screen.getByText('1 de 4 tareas completadas')).toBeInTheDocument()
-    expect(screen.getByText('25% completado')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Salud del sprint' })).toBeInTheDocument()
-    expect(screen.getByText('1/4 tareas')).toBeInTheDocument()
-    expect(screen.getByTitle('Hecho: 25%')).toBeInTheDocument()
-    expect(screen.getByTitle('En progreso: 25%')).toBeInTheDocument()
-    expect(screen.getByTitle('Bloqueado: 25%')).toBeInTheDocument()
-    expect(screen.getByTitle('Restante: 25%')).toBeInTheDocument()
-    expect(screen.getByText('Necesita atención')).toBeInTheDocument()
-    // One of four blocked: the health says so in words from the board, in the KPI and the chart.
-    expect(screen.getByText('Requiere atención: 1 de 4 tareas bloqueadas')).toBeInTheDocument()
-    expect(screen.getByText('1 de 4 bloqueadas')).toBeInTheDocument()
+    expect(screen.getByText('1 bloqueada')).toBeInTheDocument()
+    expect(screen.getByText('1 en progreso')).toBeInTheDocument()
+    expect(screen.getByText('1 por hacer')).toBeInTheDocument()
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument()
+    // One of four blocked: the health says so in words, whatever the score.
+    expect(screen.getByText('Salud 55/100')).toBeInTheDocument()
+    expect(screen.getByText('las tareas bloqueadas requieren atención')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '2 agentes' })).toHaveTextContent('2')
     expect(screen.getByText('Desarrollador')).toBeInTheDocument()
     expect(screen.getByText('inactivo')).toBeInTheDocument()
@@ -173,49 +165,78 @@ describe('Dashboard Spanish localization', () => {
     expect(screen.queryByRole('link', { name: 'Vista en vivo' })).not.toBeInTheDocument()
   })
 
-  it('shows no agent at work on a sprint that is not running, whatever the stream said', () => {
+  it.each(['active', 'planned', 'completed', 'cancelled'])('offers no planner inside a %s sprint', status => {
     vi.mocked(useSprintBoard).mockReturnValue({
-      data: { sprint: { sprint_name: 'Closed sprint', status: 'completed', scope_size: 'S' }, columns: { done: [{}] }, total: 1 },
+      data: { sprint: { id: 9, sprint_name: 'External sprint', status, scope_size: 'S' }, columns: { done: [{}] }, total: 1 },
       isLoading: false,
     } as never)
-    vi.mocked(useAnalyticsSummary).mockReturnValue({ data: { health_score: 90 } } as never)
+    renderDashboard(9)
+    expect(screen.queryByRole('button', { name: 'Generar plan' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Iniciar sprint')).not.toBeInTheDocument()
+  })
+
+  it('puts what needs a person before the progress, with the recorded reason and a link to the task', () => {
+    vi.mocked(useSprintBoard).mockReturnValue({
+      data: {
+        sprint: { id: 9, sprint_name: 'External sprint', status: 'completed', scope_size: 'S', integration_state: 'failed' },
+        columns: {
+          done: [{ id: 1, title: 'Finished task', observed: { waits_for_person: false, hold: null } }],
+          blocked: [
+            { id: 2, title: 'Write the strategy', observed: { waits_for_person: true, hold: { kind: 'person', reason: 'Too short' } } },
+            { id: 3, title: 'Waits for a task', observed: { waits_for_person: false, hold: { kind: 'dependency', waiting_for: [2] } } },
+          ],
+        },
+        total: 3,
+      },
+      isLoading: false,
+    } as never)
+    renderDashboard(9)
+    const needs = screen.getByRole('region', { name: 'Necesita a una persona' })
+    expect(within(needs).getAllByRole('listitem')).toHaveLength(2)
+    const task = within(needs).getByRole('link', { name: /Write the strategy/ })
+    expect(task).toHaveAttribute('href', '/sprints/9/tasks/2')
+    expect(task).toHaveTextContent('Too short')
+    expect(within(needs).getByRole('link', { name: /Integración fallida/ })).toHaveAttribute('href', '#sprint-integration')
+    const progress = screen.getByRole('region', { name: 'Progreso' })
+    expect(needs.compareDocumentPosition(progress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('lists only agents in the team, and no agent at work on a sprint that is not running', () => {
+    vi.mocked(useSprintBoard).mockReturnValue({
+      data: { sprint: { id: 9, sprint_name: 'Closed sprint', status: 'completed', scope_size: 'S' }, columns: { done: [{}] }, total: 1 },
+      isLoading: false,
+    } as never)
+    const seen = { fsmState: 'active' as const, currentActivity: 'Files written', color: '', lastSeen: '' }
     useAgentStore.setState({
       isConnected: true,
-      agentStates: { Developer: { role: 'Developer', fsmState: 'active', currentActivity: '', color: '', lastSeen: '' } },
+      agentStates: {
+        Developer: { role: 'Developer', ...seen },
+        dev: { role: 'dev', ...seen },
+        System: { role: 'System', ...seen },
+        Verifier: { role: 'Verifier', ...seen },
+      },
     })
     renderDashboard(9)
 
-    expect(screen.getByText('El sprint no está en marcha')).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Agentes vistos en este sprint' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+    expect(list).toHaveTextContent('Desarrollador')
+    expect(screen.getByText('Nada de este sprint espera a una persona.')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Trabajando' })).not.toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Sin actividad' })).toBeInTheDocument()
+    expect(screen.queryByText('Files written')).not.toBeInTheDocument()
   })
 
   it.each([
-    ['active', 'Activo', 'M', 'Mediano'],
-    ['completed', 'Completado', 'L', 'Grande'],
-    ['cancelled', 'Cancelado', 'S', 'Pequeño'],
-  ])('localizes %s sprint metadata', (status, statusLabel, scope, scopeLabel) => {
-    vi.mocked(useSprintBoard).mockReturnValue({
-      data: { sprint: { sprint_name: 'External sprint', status, scope_size: scope }, total: 0, columns: {} },
-      isLoading: false,
-    } as never)
-    renderDashboard(9)
-    expect(screen.getByText(statusLabel)).toBeInTheDocument()
-    expect(screen.getByText(scopeLabel)).toBeInTheDocument()
-  })
-
-  it.each([
-    ['en', 'No sprint data available', 'No data yet'],
-    ['es', 'No hay datos del sprint disponibles', 'Aún no hay datos'],
-  ])('keeps the chart empty state separate from the health KPI in %s', async (language, chartEmpty, healthEmpty) => {
+    ['en', 'No sprint data available'],
+    ['es', 'No hay datos del sprint disponibles'],
+  ])('says so when the sprint has no tasks in %s', async (language, empty) => {
     await i18n.changeLanguage(language)
     vi.mocked(useSprintBoard).mockReturnValue({
-      data: { sprint: { sprint_name: 'External sprint', status: 'active', scope_size: 'M' }, total: 0, columns: {} },
+      data: { sprint: { id: 9, sprint_name: 'External sprint', status: 'active', scope_size: 'M' }, total: 0, columns: {} },
       isLoading: false,
     } as never)
     renderDashboard(9)
-    expect(screen.getByText(chartEmpty)).toBeInTheDocument()
-    expect(screen.getByText(healthEmpty)).toBeInTheDocument()
+    expect(screen.getByText(empty)).toBeInTheDocument()
   })
 
   it('offers the blocked tasks of earlier sprints and sends the ticked ones along', async () => {
@@ -321,7 +342,7 @@ describe('Dashboard Spanish localization', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mejorar automáticamente' }))
     expect(await screen.findByText('Vista previa del plan autónomo')).toBeInTheDocument()
     expect(screen.getByText(/Este plan se generó a partir del contexto del repositorio/)).toBeInTheDocument()
-    expect(initMutation.mutateAsync).toHaveBeenCalledWith({ company_name: 'Fábrica de demostración', default_scope_size: 'M' })
+    expect(initMutation.mutateAsync).toHaveBeenCalledWith({ company_name: 'Empresa de demostración', default_scope_size: 'M' })
     expect(autoMutation.mutateAsync).toHaveBeenCalledWith({ company_id: 77, scope_size: 'M' })
   })
 
@@ -355,7 +376,7 @@ describe('Dashboard Spanish localization', () => {
         <MemoryRouter><Dashboard sprintId={null} /></MemoryRouter>
       </I18nextProvider>,
     )
-    expect(screen.getByText('Sprint Tasks')).toBeInTheDocument()
+    expect(screen.getByText('No active sprint')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Generate Plan' })).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Describe the sprint goal…')).toBeInTheDocument()
     expect(screen.queryByText(/dashboard\./)).not.toBeInTheDocument()

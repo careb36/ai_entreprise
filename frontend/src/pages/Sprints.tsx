@@ -1,103 +1,74 @@
 /**
- * Sprints — every sprint of the selected company, active ones first, plus the
- * planner to launch the next one.
+ * Sprints — every sprint of the selected company, the running ones first, then
+ * those that wait for something, plus the planner to launch the next one. A
+ * row says what a person chooses a sprint by; its tokens, prompt weight and
+ * rework requests are on the sprint's Overview.
  */
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import {
-  Building2, CalendarDays, CircleAlert, CircleCheck, CircleDashed, CirclePause, CirclePlay, CircleX, GitMerge, Layers, LineChart, Plus,
-  RefreshCw, Split,
-  type LucideIcon,
-} from 'lucide-react'
+import { Building2, CircleAlert, Layers, LineChart, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { useCurrentRole, useSprints } from '../hooks/useQueries'
 import { useBenchScorecards } from '../hooks/useBench'
-import type { SprintSummary } from '../services/api'
+import { formatCostCents } from '../services/cost'
 import { useSprintsWithArchived, type ManagedSprint } from '../services/sprintAdmin'
-import { CostLine } from '../components/CostSummary'
-import { SprintPromptWeight } from '../components/PromptWeight'
 import { SprintAdminActions } from '../components/SprintAdminActions'
 import { QuickLaunch } from '../components/QuickLaunch'
 import { sprintPath } from './SprintWorkspace'
-import { shownSprintStatus } from '../lib/sprintStatus'
+import { formatCalendarDate } from '../lib/calendarDate'
+import { attentionFirst } from '../lib/sprintOrder'
 import { LearningTrend } from '../components/LearningTrend'
 import { ManagerRecordCard } from '../components/ManagerRecordCard'
 import { RoutingRecord } from '../components/RoutingRecord'
 import { GateRefutations } from '../components/GateRefutations'
 import { MissingModuleMentions } from '../components/MissingModuleMentions'
 import { ConflictMetrics } from '../components/ConflictMetrics'
-import { buttonClasses, Checkbox, CountPill, Disclosure, EmptyState, PageHeader, Panel, StatusBadge, type StatusTone } from '../components/ui'
-
-/** Each status as an icon, a word and a tone: never the colour alone. */
-const STATUS_LOOK: Record<string, { icon: LucideIcon; tone: StatusTone }> = {
-  active: { icon: CirclePlay, tone: 'success' },
-  needs_split: { icon: Split, tone: 'warning' },
-  paused: { icon: CirclePause, tone: 'warning' },
-  completed: { icon: CircleCheck, tone: 'neutral' },
-  cancelled: { icon: CircleX, tone: 'danger' },
-  integrating: { icon: GitMerge, tone: 'warning' },
-  integration_failed: { icon: CircleAlert, tone: 'danger' },
-}
-
-function activeFirst<T extends SprintSummary>(sprints: T[]): T[] {
-  // Array.prototype.sort is stable, so the API's newest-first order survives within each group.
-  return [...sprints].sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active'))
-}
+import { buttonClasses, Checkbox, CountPill, Disclosure, EmptyState, PageHeader, Panel, SprintStatusBadge } from '../components/ui'
 
 function SprintRow({ sprint, current, companyId, role }: { sprint: ManagedSprint; current: boolean; companyId: number; role: string | null }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const pct = sprint.total > 0 ? Math.round((sprint.done / sprint.total) * 100) : 0
-  const findings = sprint.standard_findings?.findings ?? 0
-  const shown = shownSprintStatus(sprint.status, sprint.integration_state)
-  const look: { icon: LucideIcon; tone: StatusTone } = STATUS_LOOK[shown] ?? { icon: CircleDashed, tone: 'neutral' }
+  // Only a cost the backend priced; an unknown price is on the sprint's Overview, with its reason.
+  const cost = sprint.cost ? formatCostCents(sprint.cost.cost_cents, i18n.language) : null
   return (
-    <li className="data-row grid gap-x-4 gap-y-2 lg:grid-cols-[minmax(0,1fr)_8rem_14rem_7rem_5rem] lg:items-center">
+    <li className="data-row grid grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-x-4 gap-y-1.5 lg:grid-cols-[minmax(0,1fr)_15rem_4rem_7rem_1.75rem]">
       <div className="min-w-0">
-        <Link to={sprintPath(sprint.id)} className="block truncate rounded-sm text-sm font-semibold text-fg hover:text-accent">
-          {sprint.sprint_name}
-        </Link>
-        {sprint.goal && <p className="mt-0.5 truncate text-xs text-fg-muted">{sprint.goal}</p>}
-        {current && (
-          <p className="mt-0.5 text-xs text-accent">{t('sprints.lastOpened', { defaultValue: 'Last opened' })}</p>
-        )}
-        {sprint.archived_at && (
-          <p className="text-meta mt-0.5">
-            {t('sprintAdmin.archivedBy', { defaultValue: 'Archived by {{who}}', who: sprint.archived_by ?? '—' })}
-          </p>
-        )}
-      </div>
-      <StatusBadge icon={look.icon} tone={look.tone}
-        label={t(`dashboard.status.${shown}`, { defaultValue: shown })} />
-      <div>
-        <div className="text-meta mb-1 flex justify-between tabular-nums">
-          <span>{t('sprints.progress', { defaultValue: '{{done}} / {{total}} done', done: sprint.done, total: sprint.total })}</span>
-          <span className="tabular-nums">{pct}%</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <Link to={sprintPath(sprint.id)} className="min-w-0 truncate rounded-sm text-sm font-semibold text-fg hover:text-accent">
+            {sprint.sprint_name}
+          </Link>
+          <SprintStatusBadge status={sprint.status} integrationState={sprint.integration_state} />
+          {current && <span className="text-meta">{t('sprints.lastOpened', { defaultValue: 'Last opened' })}</span>}
+          {sprint.archived_at && (
+            <span className="text-meta">
+              {t('sprintAdmin.archivedBy', { defaultValue: 'Archived by {{who}}', who: sprint.archived_by ?? '—' })}
+            </span>
+          )}
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
-          <div className="h-full rounded-full bg-accent-emphasis" style={{ width: `${pct}%` }} />
-        </div>
-        {(sprint.blocked > 0 || sprint.rework > 0 || findings > 0) && (
-          <p className="text-meta mt-1 tabular-nums">
-            {[
-              sprint.blocked > 0 && t('sprints.blockedCount', { count: sprint.blocked, defaultValue: '{{count}} blocked' }),
-              sprint.rework > 0 && t('sprints.reworkCount', { count: sprint.rework, defaultValue: '{{count}} rework requests' }),
-              // Company standard findings: their own number, never folded into rework (issue #700).
-              findings > 0 && t('sprints.standardFindings', {
-                count: findings,
-                deliveries: sprint.standard_findings?.deliveries ?? 0,
-                perDelivery: sprint.standard_findings?.per_delivery ?? 0,
-              }),
-            ].filter(Boolean).join(' · ')}
-          </p>
-        )}
-        {sprint.cost && <div className="mt-1"><CostLine cost={sprint.cost} /></div>}
-        {sprint.cost && sprint.cost.turns > 0 && <SprintPromptWeight sprintId={sprint.id} />}
+        {sprint.goal && <p className="mt-0.5 truncate text-xs text-fg-muted" title={sprint.goal}>{sprint.goal}</p>}
       </div>
-      <p className="flex items-center gap-1 text-xs tabular-nums text-fg-muted">
-        <CalendarDays size={12} className="shrink-0" aria-hidden="true" />
-        {sprint.start_date ?? t('sprints.noStartDate', { defaultValue: 'Not started' })}
-      </p>
+      {/* One line under the name on a phone; from lg each fact is its own column. */}
+      <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-fg-muted lg:contents">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
+            <div className="h-full rounded-full bg-accent-emphasis" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="whitespace-nowrap">{t('sprints.progress', { defaultValue: '{{done}} / {{total}} done', done: sprint.done, total: sprint.total })}</span>
+          {sprint.blocked > 0 && (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-warning">
+              <CircleAlert size={12} aria-hidden="true" />
+              {t('sprints.blockedCount', { count: sprint.blocked, defaultValue: '{{count}} blocked' })}
+            </span>
+          )}
+        </div>
+        <span className="lg:text-right [&:empty]:hidden lg:[&:empty]:block">{cost}</span>
+        <span className="whitespace-nowrap lg:text-right">
+          {sprint.start_date
+            ? <time dateTime={sprint.start_date}>{formatCalendarDate(sprint.start_date, i18n.language)}</time>
+            : t('sprints.noStartDate', { defaultValue: 'Not started' })}
+        </span>
+      </div>
       <SprintAdminActions sprint={sprint} companyId={companyId} role={role} />
     </li>
   )
@@ -114,16 +85,16 @@ export default function Sprints() {
   const withArchived = useSprintsWithArchived(companyId, showArchived)
   const shown = showArchived ? withArchived : listed
   const { isLoading, isError, refetch } = shown
-  const sprints = activeFirst<ManagedSprint>(shown.data ?? [])
+  const sprints = attentionFirst<ManagedSprint>(shown.data ?? [])
   // The learning trend reads the company's listed sprints, never the archived ones.
-  const trend = activeFirst<SprintSummary>(listed.data ?? [])
+  const trend = listed.data ?? []
   const bench = useBenchScorecards()
 
   return (
     <div className="page-container space-y-6">
       <PageHeader
         title={t('nav.sprints', { defaultValue: 'Sprints' })}
-        subtitle={t('sprints.subtitle', { defaultValue: 'Every sprint of this company, active ones first.' })}
+        subtitle={t('sprints.subtitle', { defaultValue: 'Every sprint of this company, active and blocked ones first.' })}
         actions={companyId !== null && (
           <>
             <Checkbox className="items-center" checked={showArchived} onChange={e => setShowArchived(e.target.checked)}
@@ -144,7 +115,7 @@ export default function Sprints() {
           actions={<Link to="/companies/select" className="btn-tool border border-surface-700">{t('workspace.selectCompany', { defaultValue: 'Select company' })}</Link>} />
       ) : isLoading ? (
         <div role="status" aria-label={t('common.loading', { defaultValue: 'Loading...' })} className="space-y-2">
-          {[0, 1, 2].map(index => <div key={index} className="skeleton h-14 rounded-xl" />)}
+          {[0, 1, 2].map(index => <div key={index} className="skeleton h-12 rounded-xl" />)}
         </div>
       ) : isError ? (
         <div role="alert" className="alert-error items-center">
@@ -185,6 +156,7 @@ export default function Sprints() {
         </>
       )}
 
+      {/* Always here, with its heading: Home links to /sprints#plan-sprint and the shell focuses it. */}
       <section id="plan-sprint" aria-label={t('sprints.planSprint', { defaultValue: 'Plan a sprint' })} className="scroll-mt-20">
         <QuickLaunch headingLevel={2} onSuccess={id => setActiveSprint(id)} />
       </section>

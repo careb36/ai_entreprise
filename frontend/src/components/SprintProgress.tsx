@@ -3,13 +3,15 @@
  * and verified lines from `GET /v1/sprints/{id}/progress`, the tasks by their
  * latest verdict, whether the closed sprint's snapshot still matches the
  * digest sealed in the audit chain, and, for a sprint planned from a
- * specification, each requirement's coverage across its sprints.
+ * specification, each requirement's coverage across its sprints. The two lines
+ * over time open on demand.
  */
 import { useTranslation } from 'react-i18next'
 import { Activity, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useSpecificationProgress, useSprintProgress } from '../hooks/useSprintProgress'
 import type { CoverageState, ProgressVerdict, SprintProgress as Progress } from '../services/api'
 import { SprintProgressChart } from './SprintProgressChart'
+import { Disclosure } from './ui'
 
 const VERDICTS: ProgressVerdict[] = ['verified', 'refuted', 'unverifiable', 'none']
 const REFRESH_MS = 30_000
@@ -41,12 +43,12 @@ function Coverage({ specId }: { specId: number }) {
   const query = useSpecificationProgress(specId)
   if (!query.data || query.data.requirements.length === 0) return null
   const label = (state: CoverageState) => t(`sprintProgress.coverage.${state}`, { defaultValue: state })
+  const title = t('sprintProgress.coverageTitle', { defaultValue: 'Requirements across the specification’s sprints' })
   return (
     <div className="space-y-2 border-t border-surface-700 pt-3">
-      <h4 className="text-xs font-semibold text-fg">
-        {t('sprintProgress.coverageTitle', { defaultValue: 'Requirements across the specification’s sprints' })}
-      </h4>
-      <div className="overflow-x-auto">
+      <h4 className="text-xs font-semibold text-fg">{title}</h4>
+      {/* Scrolls sideways on a phone, so the keyboard has to reach it (WCAG 2.2 SC 2.1.1). */}
+      <div className="focus-ring overflow-x-auto" role="region" tabIndex={0} aria-label={title}>
       <table className="w-full text-left text-xs text-fg">
         <thead>
           <tr className="text-xs text-fg-muted">
@@ -84,6 +86,7 @@ export function SprintProgress({ sprintId, live = false, specificationId }: {
   const { t } = useTranslation()
   const query = useSprintProgress(sprintId, live ? REFRESH_MS : false)
   const progress = query.data
+  const { claimed, gap } = progress?.series.final ?? { claimed: 0, gap: 0 }
   return (
     <section className="panel" aria-labelledby="sprint-progress-title">
       <header className="panel-header">
@@ -99,22 +102,25 @@ export function SprintProgress({ sprintId, live = false, specificationId }: {
         <p role="status" className="text-xs text-fg-muted">{t('common.loading', { defaultValue: 'Loading...' })}</p>
       ) : (
         <>
-          <p className="text-xs text-fg-muted">
-            {t('sprintProgress.gapSummary', {
-              defaultValue: '{{gap}} of {{claimed}} tasks claimed delivered are not verified.',
-              gap: progress.series.final.gap,
-              claimed: progress.series.final.claimed,
-            })}
+          <p className="text-sm text-fg">
+            {claimed === 0 ? t('sprintProgress.noneClaimed')
+              : gap === 0 ? t('sprintProgress.allVerified', { count: claimed })
+              : t('sprintProgress.gapSummary', { defaultValue: '{{gap}} of {{claimed}} tasks claimed delivered are not verified.', gap, claimed })}
           </p>
-          <SprintProgressChart series={progress.series} />
-          <dl className="flex flex-wrap gap-4 text-xs text-fg-muted">
-            {VERDICTS.map(verdict => (
-              <div key={verdict} className="flex gap-1">
-                <dt>{t(`sprintProgress.verdict.${verdict}`, { defaultValue: verdict })}</dt>
-                <dd className="tabular-nums text-fg">{progress.series.final.verification[verdict] ?? 0}</dd>
-              </div>
-            ))}
-          </dl>
+          {/* The latest verdicts, only when they add to the sentence above. */}
+          {gap > 0 && (
+            <dl className="flex flex-wrap gap-4 text-xs text-fg-muted">
+              {VERDICTS.filter(verdict => (progress.series.final.verification[verdict] ?? 0) > 0).map(verdict => (
+                <div key={verdict} className="flex gap-1">
+                  <dt>{t(`sprintProgress.verdict.${verdict}`, { defaultValue: verdict })}</dt>
+                  <dd className="tabular-nums text-fg">{progress.series.final.verification[verdict]}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <Disclosure variant="inline" summary={t('sprintProgress.overTime')}>
+            <SprintProgressChart series={progress.series} />
+          </Disclosure>
         </>
       )}
       {typeof specificationId === 'number' && <Coverage specId={specificationId} />}

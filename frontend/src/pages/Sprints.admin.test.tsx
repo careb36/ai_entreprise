@@ -46,6 +46,12 @@ async function row(name: string) {
   return item
 }
 
+/** Opens the row's menu and returns it. */
+function menu(item: HTMLElement) {
+  fireEvent.click(within(item).getByRole('button', { name: /^Actions for/ }))
+  return within(item).getByRole('menu')
+}
+
 describe('Sprint edit, delete and archive', () => {
   beforeEach(() => {
     queryClient.clear()
@@ -65,8 +71,7 @@ describe('Sprint edit, delete and archive', () => {
     asRole('Viewer')
     renderPage()
     const foundation = await row('Foundation')
-    expect(within(foundation).queryByRole('button', { name: /Edit/ })).toBeNull()
-    expect(within(foundation).queryByRole('button', { name: /Delete/ })).toBeNull()
+    expect(within(foundation).queryByRole('button')).toBeNull()
   })
 
   it('lets a Manager edit but not delete, and sends only the editable fields', async () => {
@@ -74,9 +79,12 @@ describe('Sprint edit, delete and archive', () => {
     const update = vi.spyOn(sprintAdminApi, 'update').mockResolvedValue({ ...running, changed: {} })
     renderPage()
     const hardening = await row('Hardening')
-    expect(within(hardening).queryByRole('button', { name: /Delete/ })).toBeNull()
-    fireEvent.click(within(hardening).getByRole('button', { name: /Edit/ }))
+    const actions = menu(hardening)
+    expect(within(actions).queryByRole('menuitem', { name: /Delete/ })).toBeNull()
+    fireEvent.click(within(actions).getByRole('menuitem', { name: 'Edit' }))
+    expect(within(hardening).queryByRole('menu')).toBeNull()
     const form = within(hardening).getByRole('form', { name: 'Edit sprint' })
+    expect(within(form).getByLabelText('Name')).toHaveFocus()
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: '  Hardening II ' } })
     fireEvent.change(within(form).getByLabelText('Goal'), { target: { value: '' } })
     fireEvent.change(within(form).getByLabelText('Days'), { target: { value: '120' } })
@@ -96,15 +104,17 @@ describe('Sprint edit, delete and archive', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     renderPage()
     const hardening = await row('Hardening')
-    const runningDelete = within(hardening).getByRole('button', { name: /Delete/ })
-    expect(runningDelete).toBeDisabled()
-    expect(runningDelete).toHaveAttribute('title', 'Stop the sprint first')
+    const runningDelete = within(menu(hardening)).getByRole('menuitem', { name: /Delete/ })
+    expect(runningDelete).toHaveAttribute('aria-disabled', 'true')
+    expect(runningDelete).toHaveTextContent('Stop the sprint first')
+    fireEvent.click(runningDelete)
+    expect(confirm).not.toHaveBeenCalled()
 
     const foundation = await row('Foundation')
-    fireEvent.click(within(foundation).getByRole('button', { name: /Delete/ }))
+    fireEvent.click(within(menu(foundation)).getByRole('menuitem', { name: /Delete/ }))
     expect(confirm.mock.calls[0][0]).toContain('archived, not deleted: its evidence stays')
     expect(remove).not.toHaveBeenCalled()
-    fireEvent.click(within(foundation).getByRole('button', { name: /Delete/ }))
+    fireEvent.click(within(menu(foundation)).getByRole('menuitem', { name: /Delete/ }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith(4))
   })
 
@@ -113,7 +123,7 @@ describe('Sprint edit, delete and archive', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.spyOn(sprintAdminApi, 'remove').mockRejectedValue(new ApiError(409, 'Conflict', 'Stop the sprint first; this one is active'))
     renderPage()
-    fireEvent.click(within(await row('Foundation')).getByRole('button', { name: /Delete/ }))
+    fireEvent.click(within(menu(await row('Foundation'))).getByRole('menuitem', { name: /Delete/ }))
     expect(await screen.findByText('Stop the sprint first; this one is active')).toBeInTheDocument()
   })
 
@@ -129,9 +139,9 @@ describe('Sprint edit, delete and archive', () => {
     const old = await row('Old work')
     expect(all).toHaveBeenCalledWith(42)
     expect(old).toHaveTextContent('Archived by ana@example.com')
-    expect(within(old).queryByRole('button', { name: /Edit/ })).toBeNull()
-    expect(within(old).queryByRole('button', { name: /Delete/ })).toBeNull()
-    fireEvent.click(within(old).getByRole('button', { name: /Unarchive/ }))
+    const items = within(menu(old)).getAllByRole('menuitem')
+    expect(items.map(item => item.textContent)).toEqual(['Unarchive'])
+    fireEvent.click(items[0])
     await waitFor(() => expect(unarchive).toHaveBeenCalledWith(2))
   })
 
@@ -142,7 +152,7 @@ describe('Sprint edit, delete and archive', () => {
     await screen.findByRole('list', { name: 'Sprints' })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Show archived sprints' }))
     const old = await row('Old work')
-    expect(within(old).queryByRole('button', { name: /Unarchive/ })).toBeNull()
+    expect(within(old).queryByRole('button')).toBeNull()
   })
 
   it('asks the backend for archived sprints with include_archived', async () => {
