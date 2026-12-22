@@ -1,0 +1,3 @@
+Security
+
+* **Host git trusts only the recorded repository (issue #958).** Every git command the workspace daemon runs is built in one module, `vscode-daemon/git_boundary.py`: in a worktree La Fabrique made it names the git dir git recorded, and it always runs without fsmonitor, submodule recursion, external diff or textconv. In `container` and `bwrap` mode the folder's `.git` is mounted read-only over itself, and the daemon checks it after the run (`git_restored` in the run's report). The person's own hooks run on a push and on a merge in their checkout, and no longer when they live in the working tree. A command that commits in the project's own repository from inside the sandbox now fails; reading its state works.
