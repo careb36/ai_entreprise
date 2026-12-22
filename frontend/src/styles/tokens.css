@@ -116,7 +116,7 @@
   --color-chart-2: #d95926;
 
   /* A native select's chevron, stroked in fg-muted. */
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a6adb9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-chevron: url('/select-chevron-dark.svg');
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.4);
@@ -172,7 +172,7 @@
   --color-chart-1: #2370cd;
   --color-chart-2: #c4501d;
 
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23505a66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-chevron: url('/select-chevron-light.svg');
 
   --shadow-sm: 0 1px 2px 0 rgb(31 35 40 / 0.08);
   --shadow-md: 0 3px 6px -1px rgb(31 35 40 / 0.12);
