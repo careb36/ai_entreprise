@@ -6,6 +6,7 @@ import { draftFromAgent, isDraftDirty, type AgentDraft } from './drafts'
 import { ActivityRow } from './ActivityRow'
 import { DraftFields } from './DraftFields'
 import { ConfigHistory } from './ConfigHistory'
+import { useRoleLabel } from '../../lib/sprintTeam'
 import { Badge, Button } from '../../components/ui'
 
 export function AgentCard({
@@ -34,6 +35,7 @@ export function AgentCard({
   onDuplicate: (agent: ManagedAgent) => void
 }) {
   const { t } = useTranslation()
+  const roleLabel = useRoleLabel()
   const [draft, setDraft] = useState<AgentDraft>(() => draftFromAgent(agent))
 
   useEffect(() => {
@@ -63,7 +65,7 @@ export function AgentCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="truncate text-sm font-semibold text-fg">{name}</span>
-              <span className="chip">{agent.role || '—'}</span>
+              <span className="chip">{agent.role ? roleLabel(agent.role) : '—'}</span>
               <span className="text-meta">{agent.seniority}</span>
               <span className="text-fg-muted" aria-hidden="true">·</span>
               {agent.model

@@ -2,10 +2,11 @@
 // draft fields, the model recommendation and the state hooks live in ./agentSettings/.
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bot, Building2, Cpu, Eye, Info, SearchX } from 'lucide-react'
+import { Bot, Building2, Eye, SearchX } from 'lucide-react'
 import { useAgents, useCreateAgent, useCurrentRole, useDeleteAgent, useModels, useUpdateAgentConfig } from '../hooks/useQueries'
 import { errorDetail, type ManagedAgent } from '../services/api'
 import { useAppStore } from '../store/useAppStore'
+import { useRoleLabel } from '../lib/sprintTeam'
 import { useToast } from '../store/toastStore'
 import { defaultDraft, draftFromAgent, type AgentDraft } from './agentSettings/drafts'
 import { useAgentCreator } from './agentSettings/useAgentCreator'
@@ -14,7 +15,7 @@ import { useConfirmDelete } from './agentSettings/useConfirmDelete'
 import { Toolbar } from './agentSettings/Toolbar'
 import { AgentCreator } from './agentSettings/AgentCreator'
 import { RoleGroups } from './agentSettings/RoleGroups'
-import { CountPill, EmptyState, LoadError, PageHeader, Panel } from '../components/ui'
+import { Disclosure, EmptyState, LoadError, PageHeader } from '../components/ui'
 
 export default function AgentSettings() {
   const { t } = useTranslation()
@@ -41,7 +42,7 @@ export default function AgentSettings() {
       onError: (err) => toast.error(errorDetail(err)),
     })
   })
-  const list = useAgentList(allAgents)
+  const list = useAgentList(allAgents, useRoleLabel())
   const { searchQuery, activeRoleFilter, visibleAgents } = list
 
   function handleCreate() {
@@ -82,35 +83,12 @@ export default function AgentSettings() {
       <PageHeader
         title={t('agentsConfig.title')}
         subtitle={companyName ? t('agentsConfig.subtitleWithCompany', { company: companyName }) : t('agentsConfig.subtitle')}
-        actions={
-          <dl className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <div className="flex items-center gap-1.5">
-              <dt className="text-meta flex items-center gap-1"><Building2 size={11} aria-hidden="true" />{t('agentsConfig.factory')}</dt>
-              <dd className="text-fg">{companyName || '—'}</dd>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <dt className="text-meta flex items-center gap-1"><Cpu size={11} aria-hidden="true" />{t('agentsConfig.orchestrator')}</dt>
-              <dd className="font-mono text-fg">{orchestrator || '—'}</dd>
-            </div>
-          </dl>
-        }
       />
 
       {companyId === null ? (
         <EmptyState icon={Building2} title={t('agentsConfig.noCompany')} dashed />
       ) : (
         <>
-          <Panel>
-            <div className="flex items-start gap-2.5 p-3 text-xs text-fg">
-              <Info size={14} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-accent" />
-              <div>
-                <p className="text-sm font-medium text-fg">{t('agentsConfig.runtimeNoteTitle')}</p>
-                <p className="mt-1">{t('agentsConfig.runtimeNote')}</p>
-                <p className="mt-1.5 text-fg-muted">{t('agentsConfig.shardingNote')}</p>
-              </div>
-            </div>
-          </Panel>
-
           {readOnly && (
             <p role="status" className="flex items-center gap-1.5 text-xs text-fg">
               <Eye size={13} aria-hidden="true" className="flex-shrink-0 text-fg-muted" />
@@ -151,13 +129,13 @@ export default function AgentSettings() {
             />
           )}
 
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">{t('agentsConfig.currentAgents')}</h2>
-            <CountPill count={visibleAgents.length} total={filtered ? allAgents.length : undefined}
-              label={filtered && allAgents.length !== visibleAgents.length
-                ? t('agentsConfig.shownCount', { shown: visibleAgents.length, total: allAgents.length })
-                : t('agentsConfig.agentCount', { count: visibleAgents.length })} />
-          </div>
+          {/* The filters above count the agents: this names the list, and says what a filter hides. */}
+          <h2 className="sr-only">{t('agentsConfig.currentAgents')}</h2>
+          {filtered && allAgents.length !== visibleAgents.length && visibleAgents.length > 0 && (
+            <p role="status" className="text-xs text-fg-muted">
+              {t('agentsConfig.shownCount', { shown: visibleAgents.length, total: allAgents.length })}
+            </p>
+          )}
 
           {isLoading ? (
             <div aria-busy="true" className="space-y-2">
@@ -189,6 +167,16 @@ export default function AgentSettings() {
               handleDuplicate={handleDuplicate}
             />
           )}
+
+          <Disclosure summary={t('agentsConfig.runtimeNoteTitle')}>
+            <div className="max-w-prose space-y-2 text-sm text-fg-muted">
+              <p>{t('agentsConfig.runtimeNote')}</p>
+              <p>{t('agentsConfig.shardingNote')}</p>
+              {orchestrator && (
+                <p>{t('agentsConfig.orchestrator')}: <span className="font-mono text-fg">{orchestrator}</span></p>
+              )}
+            </div>
+          </Disclosure>
         </>
       )}
     </div>

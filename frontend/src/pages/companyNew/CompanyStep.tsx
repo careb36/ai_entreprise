@@ -20,7 +20,7 @@ export function CompanyStep({
     </div>
 
     <div>
-      <label htmlFor={`${id}-name`} className="input-label">{t('companyNew.factoryName')} *</label>
+      <label htmlFor={`${id}-name`} className="input-label">{t('companyNew.companyName')} *</label>
       <input id={`${id}-name`} type="text" value={companyName} onChange={e => setCompanyName(e.target.value)}
         placeholder={t('companyNew.companyNamePlaceholder')} required className="input w-full text-md" autoFocus />
       {companyName.length > 0 && companyName.length < 2 && (

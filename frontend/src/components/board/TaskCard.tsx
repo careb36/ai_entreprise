@@ -6,6 +6,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, Hourglass, MessageSquare } from 'lucide-react'
 import type { AgentRunListItem, BacklogItem } from '../../services/api'
 import { adjacentStatus, needsPerson, relativeTime, type BoardStatus } from '../../lib/kanban'
+import { useRoleLabel } from '../../lib/sprintTeam'
 import type { BoardDensity } from '../../hooks/useBoardPreferences'
 import { CardMenu } from './CardMenu'
 import { ObservedSignals, ReportedSignals } from './CardSignals'
@@ -48,6 +49,7 @@ export function TaskCard({
   keyboardHintId: string
 }) {
   const { t, i18n } = useTranslation()
+  const roleLabel = useRoleLabel()
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: item.id })
   const compact = density === 'compact'
   const titleId = `card-title-${item.id}`
@@ -58,7 +60,7 @@ export function TaskCard({
   const comments = item.comments?.length ?? 0
   const updated = relativeTime(item.updated_at, i18n.language)
   const priority = t(`kanbanBoard.priority.${item.priority}`, { defaultValue: item.priority })
-  const role = item.assignee ? t(`teamRoles.${item.assignee}`, { defaultValue: item.assignee }) : null
+  const role = item.assignee ? roleLabel(item.assignee) : null
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!event.altKey || updating) return
@@ -79,36 +81,32 @@ export function TaskCard({
         transition-[border-color,background-color,opacity] duration-150 hover:border-surface-600 hover:bg-surface-750
         focus-within:border-accent/40 motion-reduce:transition-none ${isDragging ? 'opacity-40' : ''}`}
     >
-      <div className="flex items-start gap-1.5">
-        <button
-          type="button"
-          {...attributes} {...listeners}
-          className="-ml-1 mt-px flex-shrink-0 cursor-grab rounded p-0.5 text-fg-subtle opacity-60 transition-opacity hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing motion-reduce:transition-none"
-          aria-label={t('kanban.dragToReorder')}
-        >
-          <GripVertical size={14} aria-hidden="true" />
-        </button>
-        <span className="mt-[7px] flex-shrink-0" title={t('kanbanBoard.card.priorityTitle', { priority })}>
-          <span aria-hidden="true" className={`block h-2 w-2 rounded-full ${PRIORITY_DOT[item.priority] ?? 'bg-neutral-emphasis'}`} />
-          <span className="sr-only">{t('kanbanBoard.card.priorityTitle', { priority })}</span>
-        </span>
+      {/* The title leads, with the row to itself but for the two controls. */}
+      <div className="flex items-start gap-1">
         <Link
           id={titleId}
           to={`/sprints/${sprintId}/tasks/${item.id}`}
           aria-describedby={keyboardHintId}
           aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-          className={`min-w-0 flex-1 break-words font-medium leading-snug text-fg hover:text-accent hover:underline ${compact ? 'text-sm' : 'text-base'}`}
+          className={`min-w-0 flex-1 break-words font-semibold leading-snug text-fg hover:text-accent hover:underline ${compact ? 'text-sm' : 'text-base'}`}
         >
           {item.title}
         </Link>
-        <span className="flex-shrink-0 pt-px text-xs tabular-nums text-fg-subtle">#{item.id}</span>
+        <button
+          type="button"
+          {...attributes} {...listeners}
+          className="focus-ring flex h-6 w-6 flex-shrink-0 cursor-grab items-center justify-center rounded text-fg-subtle hover:bg-surface-hover hover:text-fg active:cursor-grabbing"
+          aria-label={t('kanban.dragToReorder')}
+        >
+          <GripVertical size={14} aria-hidden="true" />
+        </button>
         <CardMenu taskId={item.id} title={item.title} status={item.status as BoardStatus} disabled={updating}
           // Announced like a keyboard move, so the board says where the card went and gives
           // focus back to it in its new column once the board refreshes.
           onMove={status => onStatusChange(item.id, status, true)} />
       </div>
 
-      <div className={`space-y-1.5 ${compact ? 'mt-1.5' : 'mt-2'} pl-5`}>
+      <div className={`space-y-1.5 ${compact ? 'mt-1.5' : 'mt-2'}`}>
         <ObservedSignals item={item} evidenceRun={evidenceRun} compact={compact} />
         <ReportedSignals item={item} compact={compact} />
         {(hold || waitingFor > 0 || item.kind === 'acceptance_tests') && (
@@ -130,15 +128,21 @@ export function TaskCard({
       </div>
 
       {/* Wraps instead of cutting the role ("QA Engineer", "Ingeniero de QA"): the time moves to its own line. */}
-      <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 pl-5 ${compact ? 'mt-1.5' : 'mt-2.5 border-t border-surface-700/70 pt-2'}`}>
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted ${compact ? 'mt-1.5' : 'mt-2.5'}`}>
         <span className="flex min-w-0 items-center gap-1.5"
           title={role ? t('kanbanBoard.card.assignee', { role }) : t('kanbanBoard.card.unassigned')}>
-          <RoleAvatar role={item.assignee} size={compact ? 'sm' : 'md'} />
+          <RoleAvatar role={item.assignee} size="sm" />
           <span className={compact ? 'sr-only' : 'text-xs text-fg'}>
             {role ?? t('kanbanBoard.card.unassigned')}
           </span>
         </span>
-        <span className="ml-auto flex flex-shrink-0 items-center gap-2 text-xs text-fg-subtle">
+        <span className="inline-flex items-center gap-1" title={t('kanbanBoard.card.priorityTitle', { priority })}>
+          <span aria-hidden="true" className={`block h-2 w-2 rounded-full ${PRIORITY_DOT[item.priority] ?? 'bg-neutral-emphasis'}`} />
+          <span className="sr-only">{t('kanbanBoard.card.priorityTitle', { priority })}</span>
+          <span aria-hidden="true">{priority}</span>
+        </span>
+        <span className="tabular-nums text-fg-subtle">#{item.id}</span>
+        <span className="ml-auto flex flex-shrink-0 items-center gap-2 text-fg-subtle">
           {updated && (
             <time dateTime={item.updated_at} title={t('kanbanBoard.card.updated', { time: updated })}>
               <span className="sr-only">{t('kanbanBoard.card.updated', { time: updated })}</span>
@@ -162,12 +166,13 @@ export function TaskCard({
 
 /** The card under the pointer while it is dragged. */
 export function CardPreview({ item }: { item: BacklogItem }) {
+  const roleLabel = useRoleLabel()
   return (
     <div className="card w-64 rotate-1 border-l-[3px] border-l-accent p-3 shadow-glow motion-reduce:rotate-0">
       <p className="text-base font-medium text-fg">{item.title}</p>
       <div className="mt-2 flex items-center gap-1.5 text-xs text-fg-muted">
         <RoleAvatar role={item.assignee} size="sm" />
-        <span className="truncate">{item.assignee}</span>
+        <span className="truncate">{item.assignee && roleLabel(item.assignee)}</span>
       </div>
     </div>
   )

@@ -67,9 +67,10 @@ export const AUTONOMY_LEVELS = [
 
 export const STEPS = ['Project', 'Company', 'Autonomy', 'Team', 'Review']
 
+/** The role's name is the one every page shows (`teamRoles`); its description is the wizard's. */
 export const localizedRoles = (t: TFunction) => ROLES.map(role => ({
   ...role,
-  label: t(`companyNew.roles.${role.value}.label`, { defaultValue: role.label }),
+  label: t(`teamRoles.${role.value}`, { defaultValue: role.label }),
   desc: t(`companyNew.roles.${role.value}.description`, { defaultValue: role.desc }),
 }))
 

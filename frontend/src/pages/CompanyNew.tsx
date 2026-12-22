@@ -44,7 +44,7 @@ export default function CompanyNew() {
   if (useAuthStore(state => state.canCreateCompany)) return <CompanyWizard />
   return (
     <div className="page-container-reading space-y-4">
-      <PageHeader title={t('companyNew.newFactory')} />
+      <PageHeader title={t('nav.newCompany')} />
       <PendingInvitations />
       <AccessNotice>{t('companyNew.notAllowed')}</AccessNotice>
     </div>
@@ -224,7 +224,7 @@ function CompanyWizard() {
 
   return (
     <div className="page-container-reading space-y-4">
-      <PageHeader title={t('companyNew.newFactory')} subtitle={t('companyNew.wizardDescription')} />
+      <PageHeader title={t('nav.newCompany')} subtitle={t('companyNew.wizardDescription')} />
 
       {/* Invited to a company already? Join it instead of creating one. */}
       <PendingInvitations />

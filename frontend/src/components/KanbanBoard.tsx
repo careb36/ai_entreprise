@@ -16,8 +16,12 @@
  * its custom columns. A move between two columns of one status only places
  * the card (no status change, no event); a move to another status is the
  * status move above. With no custom column the board is today's.
+ *
+ * The page around it (SprintTaskViews) may add conditions to the Filters
+ * panel and a layout to the View panel, and replace the columns with its own
+ * result: the toolbar stays mounted, so a panel being edited stays open.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import {
@@ -61,7 +65,17 @@ function BoardSkeleton() {
   )
 }
 
-export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
+/** What the page adds to the board's toolbar, and the result it shows in place of the columns. */
+export interface BoardExtension {
+  filters: ReactNode
+  filterCount: number
+  onClearFilters: () => void
+  layout: ReactNode
+  /** Replaces the columns; gets the ids the board's own filters leave, or null when none applies. */
+  result?: (matching: ReadonlySet<number> | null) => ReactNode
+}
+
+export default function KanbanBoard({ sprintId, extension }: { sprintId: string | null; extension?: BoardExtension }) {
   const { t } = useTranslation()
   const idNum = sprintId ? parseInt(sprintId, 10) : null
   const uid = useId()
@@ -137,6 +151,15 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   const allItems = useMemo(() => Object.values(columns).flat(), [columns])
   const visible = useMemo(() => filterColumns(laneItems, filters), [laneItems, filters])
   const fades = useEdgeFades(columnsRef, [board, visible])
+  // On a phone the empty strips would take the first screen: start at the first
+  // column with cards. The strips are one swipe back, and the left fade says so.
+  const loaded = Boolean(board)
+  useEffect(() => {
+    const el = columnsRef.current
+    const first = el?.querySelector<HTMLElement>('[data-column-open]')
+    if (!loaded || !el || !first || el.clientWidth >= 640) return
+    el.scrollLeft += first.getBoundingClientRect().left - el.getBoundingClientRect().left - 12
+  }, [loaded, idNum])
   const dndAccessibility = useBoardDndAccessibility(laneItems, laneNames)
   const roles = useMemo(() => rolesOf(columns), [columns])
   const presetCounts = useMemo(() => Object.fromEntries(
@@ -246,17 +269,25 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
   const shown = Object.values(visible).reduce((sum, items) => sum + items.length, 0)
   const laneKeys = lanes.map(lane => lane.key)
   const allCollapsed = laneKeys.every(id => prefs.collapsed.includes(id))
+  const result = extension?.result
+  const matching = result && filtering ? new Set(Object.values(visible).flat().map(item => item.id)) : null
 
   return (
     <div ref={rootRef} className="flex h-full flex-col">
+      {/* The page's h1 names the sprint: the columns' h3 only need this level (WCAG 2.2 SC 1.3.1). */}
+      <h2 className="sr-only">{t('kanban.title')}</h2>
       <BoardToolbar
-        title={board.sprint.sprint_name || t('kanban.title')}
         total={board.total}
         shown={shown}
         filters={filters}
         onFiltersChange={setFilters}
         roles={roles}
         presetCounts={presetCounts}
+        extraFilters={extension?.filters}
+        extraFilterCount={extension?.filterCount}
+        onClear={() => { setFilters(EMPTY_FILTERS); extension?.onClearFilters() }}
+        layoutControl={extension?.layout}
+        columnsShown={!result}
         density={prefs.density}
         onDensityChange={prefs.setDensity}
         allCollapsed={allCollapsed}
@@ -271,7 +302,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
         onToggleColumns={canManage ? () => setColumnsOpen(open => !open) : undefined}
         columnsPanelId={columnsPanelId}
       />
-      {canManage && columnsOpen && (
+      {canManage && columnsOpen && !result && (
         <ColumnsEditor companyId={board.sprint.company_id} panelId={columnsPanelId} onClose={() => setColumnsOpen(false)} />
       )}
       <p id={hintId} className="sr-only">{t('kanbanBoard.keyboardHint')}</p>
@@ -295,6 +326,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
       )}
 
       <div className="flex min-h-0 flex-1">
+        {result ? <div className="min-w-0 flex-1">{result(matching)}</div> : (
         <DndContext
           sensors={sensors}
           collisionDetection={collisionDetection}
@@ -303,20 +335,20 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
           onDragCancel={() => setActiveItem(null)}
           accessibility={dndAccessibility}
         >
-          {/* Five columns fit from 1280px with the sidebar open (each at
-              least, 11.5rem, so 1280 fits too); below that the columns scroll, and a fade on the edge
-              says there is more (issue #793). The scroll padding keeps a
-              focused card out from under its column's sticky header
-              (WCAG 2.2 SC 2.4.11). */}
+          {/* A column with cards is at least 15rem wide and shares the space
+              left; one without is a strip, so the cards get the width. What
+              does not fit scrolls, and a fade on the edge says there is more
+              (issue #793). The scroll padding keeps a focused card out from
+              under its column's sticky header (WCAG 2.2 SC 2.4.11). */}
           <div className="relative min-w-0 flex-1">
           <div
             ref={columnsRef}
             role="region"
             aria-label={t('kanbanBoard.columnsRegion')}
             tabIndex={0}
-            className="min-h-[26rem] min-w-0 scroll-pt-12 snap-x snap-mandatory overflow-auto overscroll-x-contain focus-visible:outline-offset-[-2px] sm:snap-none lg:max-h-[calc(100dvh-14rem)]"
+            className="min-h-[26rem] min-w-0 scroll-px-3 scroll-pt-12 snap-x snap-mandatory overflow-auto overscroll-x-contain focus-visible:outline-offset-[-2px] sm:snap-none lg:max-h-[calc(100dvh-14rem)]"
           >
-            <div className="flex min-w-max items-start gap-3 p-3 sm:p-4 lg:min-w-0 lg:gap-2 lg:p-3">
+            <div className="flex min-h-[26rem] min-w-max items-stretch gap-2 p-3 lg:min-w-0">
               {lanes.filter(({ key, status }) => status !== 'discarded' || (laneItems[key] ?? []).length > 0).map(lane => (
                 <BoardColumn
                   key={lane.key}
@@ -339,6 +371,11 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
                   keyboardHintId={hintId}
                 />
               ))}
+              {shown === 0 && (
+                <p className="self-start px-3 py-8 text-sm text-fg-muted">
+                  {filtering ? t('kanbanBoard.column.emptyFiltered') : t('kanban.empty')}
+                </p>
+              )}
             </div>
           </div>
           {fades.left && <div aria-hidden="true" data-edge-fade="left" className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-linear-to-r from-canvas to-transparent" />}
@@ -349,6 +386,7 @@ export default function KanbanBoard({ sprintId }: { sprintId: string | null }) {
             {activeItem && <CardPreview item={activeItem} />}
           </DragOverlay>
         </DndContext>
+        )}
         <ActivityPanel open={activityOpen} onClose={() => setActivityOpen(false)}
           columns={columns} sprintId={idNum} panelId={activityPanelId} />
       </div>

@@ -11,7 +11,14 @@ import secrets
 import auth_tokens
 import pytest
 from config import settings
-from models import Agent, Company, CompanyMember, User
+from models import Agent, AuditLog, Company, CompanyMember, User
+from services.loop.company_service import CompanyService
+from services.platform.orchestration_metrics import (
+    ACTION_ARCHITECT_CONSULT,
+    ACTION_EXECUTE_TASK,
+    ACTION_QA_REVIEW,
+    ACTION_QA_REVIEW_READ,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -149,3 +156,53 @@ def test_a_manager_hires_reconfigures_and_lets_go(test_client, company):
         ).status_code
         == 404
     )
+
+
+def test_an_agents_activity_counts_the_tasks_the_worker_recorded(
+    sqlite_session, company
+):
+    """The actions are the worker's own constants: the reader once filtered on a
+    name no writer used, so every agent read as never having worked."""
+    cid = company["id"]
+    sqlite_session.add_all(
+        [
+            Agent(company_id=cid, name="QA Quinn", role="QA"),
+            Agent(company_id=cid, name="Ari", role="Architect"),
+            Agent(company_id=cid, name="Sam", role="ScrumMaster"),
+        ]
+    )
+    turns = [
+        ("Dev Ana", ACTION_EXECUTE_TASK, "task-1"),
+        ("Dev Ana", ACTION_EXECUTE_TASK, "task-1"),
+        ("Dev Ana", ACTION_EXECUTE_TASK, "task-2"),
+        ("QA Quinn", ACTION_QA_REVIEW_READ, "task-1"),
+        ("QA Quinn", ACTION_QA_REVIEW, "task-1"),
+        ("Ari", ACTION_ARCHITECT_CONSULT, "task-2"),
+        ("Sam", "wiki_compiled", None),
+    ]
+    sqlite_session.add_all(
+        AuditLog(
+            company_id=cid,
+            agent_id=who,
+            action=action,
+            interaction_id=task,
+            cost_tokens=10,
+        )
+        for who, action, task in turns
+    )
+    sqlite_session.commit()
+
+    activity = {
+        a["name"]: a["activity"]
+        for a in CompanyService(sqlite_session).list_agents(cid)
+    }
+
+    assert {name: a["total_tasks"] for name, a in activity.items()} == {
+        "Dev Ana": 2,  # three turns on two tasks
+        "QA Quinn": 1,
+        "Ari": 1,
+        "Sam": 0,
+    }
+    assert activity["Dev Ana"]["total_tokens"] == 30
+    assert activity["Dev Ana"]["last_run_at"] is not None
+    assert activity["Sam"]["last_run_at"] is None

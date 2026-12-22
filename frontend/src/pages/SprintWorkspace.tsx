@@ -120,12 +120,8 @@ function LivePanel({ sprintId }: { sprintId: number }) {
 }
 
 function BoardPanel({ sprintId, companyId }: { sprintId: number; companyId: number | null }) {
-  const { t } = useTranslation()
   return (
     <div className="panel flex min-h-[34rem] flex-col overflow-hidden">
-      <p className="text-meta border-b border-surface-700 px-3 py-2">
-        {t('workspace.boardOpsHint', { defaultValue: 'Drag tasks to change status or reassign' })}
-      </p>
       <div className="min-h-0 flex-1">
         <SprintTaskViews sprintId={sprintId} companyId={companyId} />
       </div>

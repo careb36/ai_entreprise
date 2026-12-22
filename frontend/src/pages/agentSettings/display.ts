@@ -1,5 +1,6 @@
 import type { ModelCatalogEntry } from '../../services/api'
 import type { Translate } from '../../i18n/translate'
+import { parseTimestamp } from '../../lib/kanban'
 
 export const COMMON_ROLES = [
   // Product & Design
@@ -40,15 +41,15 @@ export function groupedTiers(models: ModelCatalogEntry[]): string[] {
 }
 
 export function formatRelativeTime(iso: string | null, t: Translate): string {
-  if (!iso) return t('agentsConfig.never')
-  const date = new Date(iso)
-  const diffMs = Date.now() - date.getTime()
-  if (Number.isNaN(diffMs)) return t('agentsConfig.never')
+  // The backend writes UTC without a zone: read as local time it would be hours off.
+  const then = parseTimestamp(iso)
+  if (then === null) return t('agentsConfig.never')
+  const diffMs = Date.now() - then
   if (diffMs < 60_000) return t('agentsConfig.timeJustNow')
   if (diffMs < 3_600_000) return t('agentsConfig.timeMinutesAgo', { n: Math.floor(diffMs / 60_000) })
   if (diffMs < 86_400_000) return t('agentsConfig.timeHoursAgo', { n: Math.floor(diffMs / 3_600_000) })
   if (diffMs < 30 * 86_400_000) return t('agentsConfig.timeDaysAgo', { n: Math.floor(diffMs / 86_400_000) })
-  return date.toLocaleDateString()
+  return new Date(then).toLocaleDateString()
 }
 
 export function formatCost(usd: number | null | undefined): string {
