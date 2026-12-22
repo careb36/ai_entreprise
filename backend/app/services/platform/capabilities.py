@@ -82,8 +82,11 @@ def backend(
             "in the background; nothing waits for it",
         )
     caps["github_token"] = (
-        _cap(ON, "GITHUB_TOKEN is set: sent for the pull requests of the repositories "
-            "GITHUB_TOKEN_REPOSITORIES lists, and no other")
+        _cap(
+            ON,
+            "GITHUB_TOKEN is set: sent for the pull requests of the repositories "
+            "GITHUB_TOKEN_REPOSITORIES lists, and no other",
+        )
         if settings.GITHUB_TOKEN
         else _cap(
             OFF,
