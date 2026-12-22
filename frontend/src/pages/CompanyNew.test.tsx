@@ -8,7 +8,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import CompanyNew from './CompanyNew'
 import ProtectedRoute from '../components/ProtectedRoute'
-import { api, ApiError, type WorkspaceStatus } from '../services/api'
+import { api, ApiError, type InitCompanyRequest, type WorkspaceStatus } from '../services/api'
 import { useAuthStore } from '../store/useAuthStore'
 import { useAppStore } from '../store/useAppStore'
 import { inspection, MAC_HOST } from '../test/companyNewFixtures'
@@ -32,7 +32,7 @@ vi.mock('../hooks/useQueries', () => ({
     mutationFn: ({ companyId, projectPath }: { companyId: number | null; projectPath: string }) =>
       api.discoverTeam(companyId, projectPath),
   }),
-  useInitCompany: () => useMutation({ mutationFn: api.initCompany }),
+  useInitCompany: () => useMutation({ mutationFn: (data: InitCompanyRequest) => api.initCompany(data) }),
   useWorkspaceStatus: () => daemon.status,
 }))
 

@@ -5,9 +5,13 @@ Uses the in-memory SQLite session and a FastAPI TestClient defined in conftest.p
 No Postgres, NATS, or LLM proxy is required.
 """
 
-from models.company import Company
+import pytest
+from models.company import Company, User
+from models.idempotency import IdempotencyKey
 from models.sprint import BacklogItem, OutboxEvent, Sprint
-from sqlmodel import select
+from schemas import SprintStartRequest
+from services.platform import idempotency
+from sqlmodel import func, select
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -182,3 +186,126 @@ def test_start_sprint_unknown_company_returns_404(sqlite_session, test_client):
     # We therefore test that the endpoint does NOT crash with a 5xx.
     resp = test_client.post("/v1/start_sprint", json=payload)
     assert resp.status_code in (200, 404)
+
+
+# ---------------------------------------------------------------------------
+# Idempotency-Key: one sprint per key (services/platform/idempotency.py)
+# ---------------------------------------------------------------------------
+
+
+def _start(client, payload, key):
+    return client.post(
+        "/v1/start_sprint", json=payload, headers={"Idempotency-Key": key}
+    )
+
+
+def _sprints(session, company_id):
+    return session.exec(
+        select(func.count(Sprint.id)).where(Sprint.company_id == company_id)
+    ).one()
+
+
+def test_a_repeated_key_returns_the_first_sprint(sqlite_session, test_client):
+    company_id = _make_company(sqlite_session, "Repeats")
+    payload = _sprint_payload(company_id)
+    first = _start(test_client, payload, '"repeat-1"')
+    events = sqlite_session.exec(select(func.count(OutboxEvent.id))).one()
+    # The same key bare, and the same content with its fields in another order.
+    again = _start(test_client, dict(reversed(payload.items())), "repeat-1")
+    assert (first.status_code, again.status_code) == (200, 200), again.text
+    assert again.json() == first.json()
+    assert _sprints(sqlite_session, company_id) == 1
+    assert sqlite_session.exec(select(func.count(OutboxEvent.id))).one() == events
+    # The key is not stored as sent.
+    row = sqlite_session.exec(
+        select(IdempotencyKey).where(IdempotencyKey.company_id == company_id)
+    ).one()
+    assert "repeat-1" not in row.model_dump_json()
+
+
+def test_without_the_header_every_request_starts_a_sprint(sqlite_session, test_client):
+    company_id = _make_company(sqlite_session, "No key")
+    for _ in range(2):
+        payload = _sprint_payload(company_id)
+        assert test_client.post("/v1/start_sprint", json=payload).status_code == 200
+    assert _sprints(sqlite_session, company_id) == 2
+
+
+def test_a_key_with_other_content_is_refused(sqlite_session, test_client):
+    company_id = _make_company(sqlite_session, "Reused")
+    assert _start(test_client, _sprint_payload(company_id), "reuse-1").is_success
+    other = _start(test_client, _sprint_payload(company_id, goal="Other"), "reuse-1")
+    assert other.status_code == 422
+    assert other.json()["detail"]["code"] == "idempotency_key_reused"
+    assert _sprints(sqlite_session, company_id) == 1
+
+
+@pytest.mark.parametrize("key", ["", '""', "two words", 'a"b', "x" * 256])
+def test_a_malformed_key_is_refused(sqlite_session, test_client, key):
+    company_id = _make_company(sqlite_session, "Malformed")
+    answer = _start(test_client, _sprint_payload(company_id), key)
+    assert answer.status_code == 400
+    assert answer.json()["detail"]["code"] == "idempotency_key_invalid"
+    assert _sprints(sqlite_session, company_id) == 0
+
+
+def test_a_repeat_while_the_first_runs_is_a_conflict(sqlite_session, test_client):
+    company_id = _make_company(sqlite_session, "Running")
+    payload = _sprint_payload(company_id)
+    request = SprintStartRequest(**payload)
+    with idempotency.once(sqlite_session, None, "start_sprint", "running-1", request):
+        answer = _start(test_client, payload, "running-1")
+        # Another key is another intention, and does not wait.
+        assert _start(test_client, payload, "running-2").is_success
+    assert answer.status_code == 409
+    assert answer.json()["detail"]["code"] == "idempotency_in_progress"
+    assert _start(test_client, payload, "running-1").is_success
+
+
+def test_a_refused_request_leaves_its_key_free(sqlite_session, test_client):
+    company_id = _make_company(sqlite_session, "Refused")
+    wrong = _sprint_payload(company_id, scope_size="XXL")
+    assert _start(test_client, wrong, "refused-1").status_code == 422
+    assert _start(test_client, _sprint_payload(company_id), "refused-1").is_success
+    assert _sprints(sqlite_session, company_id) == 1
+
+
+@pytest.mark.parametrize("urgent", [False, True])
+def test_a_key_stored_meanwhile_undoes_the_whole_sprint(
+    sqlite_session, test_client, monkeypatch, urgent
+):
+    """The unique constraint, not the lock, is the guarantee: with the lock out
+    of the way and the key stored between the look-up and the write, the
+    second sprint is rolled back with its tasks, its events and its audit."""
+    company_id = _make_company(sqlite_session, "Constraint")
+    payload = _sprint_payload(company_id, urgent=urgent)
+    assert _start(test_client, payload, "race-1").is_success
+    tasks = sqlite_session.exec(select(func.count(BacklogItem.id))).one()
+    monkeypatch.setattr(idempotency, "_find", lambda session, scope: None)
+    answer = _start(test_client, payload, "race-1")
+    assert answer.status_code == 409
+    sqlite_session.expire_all()
+    assert _sprints(sqlite_session, company_id) == 1
+    assert sqlite_session.exec(select(func.count(BacklogItem.id))).one() == tasks
+
+
+def test_a_key_belongs_to_one_caller_and_one_endpoint(sqlite_session):
+    company_id = _make_company(sqlite_session, "Scopes")
+    request = SprintStartRequest(**_sprint_payload(company_id))
+
+    def replay(caller, endpoint):
+        user = User(id=caller, email="k@example.com", hashed_password="x")
+        with idempotency.once(
+            sqlite_session, user, endpoint, "shared", request
+        ) as attempt:
+            if attempt.replay is None:
+                attempt.keep({"caller": caller, "endpoint": endpoint}, company_id)
+                sqlite_session.commit()
+        return attempt.replay
+
+    # An account, another one, and the API token whose id is the first's.
+    scopes = [(7001, "a"), (7002, "a"), (-7001, "a"), (7001, "b")]
+    assert [replay(*scope) for scope in scopes] == [None] * 4
+    assert [replay(*scope) for scope in scopes] == [
+        {"caller": caller, "endpoint": endpoint} for caller, endpoint in scopes
+    ]

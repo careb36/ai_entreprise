@@ -23,6 +23,10 @@ Each setting is a number of days; ``0`` keeps everything of that kind.
   a negative or a malformed value keeps the default, and anything over
   ``NOTIFICATIONS_MAX_DAYS`` (365) is cut to it.
 
+Stored results of creations (``idempotency_keys``) have no setting: they go
+once they are older than ``IDEMPOTENCY_KEY_DAYS`` (1), the at least 24 hours
+the API promises (``app/services/platform/idempotency.py``).
+
 There is no audit retention and no task-event retention. Each row of
 ``audit_log`` is a link of its company's hash chain, and each ``task_events``
 row a link of its task's chain (``services/tasks/task_events.py``): deleting
@@ -51,6 +55,7 @@ from typing import Any
 KPI_TURN_ACTIONS = ("execute_task", "qa_review", "architect_consult")
 AGENT_RUN_BATCH = 500
 NOTIFICATIONS_MAX_DAYS = 365
+IDEMPOTENCY_KEY_DAYS = 1
 # Settings that were removed because they deleted evidence; read only to warn.
 REMOVED_SETTINGS = ("RETENTION_GLASSROOM_DAYS",)
 
@@ -295,6 +300,15 @@ def prune_notifications(conn: Any, days: int, now: datetime) -> int:
     return aged + left
 
 
+def prune_idempotency_keys(conn: Any, now: datetime) -> int:
+    """Delete the stored results no client repeats any more."""
+    return _execute(
+        conn,
+        "DELETE FROM idempotency_keys WHERE created_at < %s",
+        (_cutoff(conn, IDEMPOTENCY_KEY_DAYS, now),),
+    ).rowcount
+
+
 def apply(
     conn: Any, days: dict[str, int] | None = None, now: datetime | None = None
 ) -> dict[str, int]:
@@ -329,5 +343,7 @@ def _apply(conn: Any, days: dict[str, int], now: datetime) -> dict[str, int]:
     report["personal_notifications"] = prune_notifications(
         conn, days["RETENTION_NOTIFICATIONS_DAYS"], now
     )
+    conn.commit()
+    report["idempotency_keys"] = prune_idempotency_keys(conn, now)
     conn.commit()
     return report

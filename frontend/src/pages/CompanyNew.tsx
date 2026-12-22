@@ -6,6 +6,7 @@ import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import {
   errorDetail,
+  isStillRunning,
   isUnanswered,
   type DiscoverTeamAgent,
   type DiscoverTeamResponse,
@@ -89,8 +90,10 @@ function CompanyWizard() {
   const slow = useSlow(loading)
   const failure = discoverTeamMutation.error ?? initCompanyMutation.error
   const mutationError = failure ? errorDetail(failure) : null
-  // No answer came back: the company may exist, so the list is where to look before trying again.
-  const outcomeUnknown = isUnanswered(initCompanyMutation.error)
+  // No answer came back, or the first attempt still runs: nothing failed, and
+  // sending the same form again returns the company it created.
+  const unsettled = isUnanswered(initCompanyMutation.error) ? 'unknown' as const
+    : isStillRunning(initCompanyMutation.error) ? 'running' as const : null
 
   // ── Discover ──────────────────────────────────────────────────────────────
 
@@ -180,7 +183,7 @@ function CompanyWizard() {
       },
       onError: (error: unknown) => {
         console.error('Init company failed:', error)
-        if (isUnanswered(error)) return // said beside the button, with where to look
+        if (isUnanswered(error) || isStillRunning(error)) return // said beside the button, with where to look
         alert(t('companyNew.initializationError', { message: errorDetail(error) || t('companyNew.unknownError') }))
       }
     })
@@ -215,7 +218,7 @@ function CompanyWizard() {
         autonomyLevel={autonomyLevel} startNow={startNow} setStartNow={setStartNow}
         gitChoice={gitChoice} setGitChoice={setGitChoice} remoteChoice={remoteChoice} setRemoteChoice={setRemoteChoice}
         agents={agents} availableModels={availableModels} mutationError={mutationError} loading={loading}
-        slow={slow} outcomeUnknown={outcomeUnknown}
+        slow={slow} unsettled={unsettled}
         handleSubmit={handleSubmit} setStep={setStep} />
     ),
   ]

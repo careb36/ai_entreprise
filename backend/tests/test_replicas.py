@@ -21,6 +21,7 @@ import secrets
 import threading
 import time
 
+import idempotency_race
 import pytest
 import worker_stages
 from models.agent_message import AgentMessage
@@ -582,3 +583,8 @@ def test_postgres_two_workers_claim_and_close_once(pg):
 
     results = _race(*[close_without_the_lock] * 4)
     assert sorted(r["completed"] for r in results) == [False, False, False, True]
+
+
+@needs_postgres
+def test_postgres_one_idempotency_key_creates_once(pg, monkeypatch):
+    idempotency_race.check(pg, _race, monkeypatch)

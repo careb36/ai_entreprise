@@ -271,6 +271,12 @@ curl -X POST http://localhost:8000/v1/init_company \
   -d '{"company_name": "Acme", "autonomy_level": 2, "project_path": "/home/you/acme"}'
 ```
 
+Add `-H 'Idempotency-Key: "<a UUID>"'` to this request or the next one to make
+it safe to repeat: for at least 24 hours, the same request with the same key
+returns the first result instead of creating a second one. The same key with
+other content is a 422, and a repeat while the first still runs is a 409
+([platform](contexts/platform.md#a-repeated-creation-idempotency-key)).
+
 ### 2. Start a sprint
 
 ```bash

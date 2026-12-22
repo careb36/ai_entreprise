@@ -221,7 +221,7 @@ class GenerateRequest(RequestModel):
     business_unit_id: int | None = None  # Impute costs to this unit (default if None)
     story: str  # Natural-language user story
     constraints: str | None = None  # Optional technical / business constraints
-    interaction_id: str | None = None  # Client-supplied UUID for idempotency
+    interaction_id: str | None = None  # Client-supplied UUID that ties the run's events
 
 
 class AuditRequest(RequestModel):

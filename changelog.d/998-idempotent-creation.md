@@ -1,0 +1,3 @@
+Added
+
+* **Sending the same company or sprint again returns the first one (issue #998).** `POST /v1/init_company` and `POST /v1/start_sprint` accept an `Idempotency-Key` header. The key, a hash of the request and its result are stored in the transaction that does the work, and a unique constraint in the new table `idempotency_keys` (migration `0085_idempotency_keys`) lets each key work once per caller and endpoint. The same key with other content is a 422 and a repeat while the first runs is a 409. The janitor deletes stored results after a day. The interface sends the key and, when an answer is lost, says to send the form again without changing it. The unused claims of NATS events in `backend/app/services/platform/idempotency.py` are gone.

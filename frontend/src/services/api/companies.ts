@@ -1,4 +1,5 @@
 import { fetchApi, type Http } from './client'
+import { idempotencyHeaders } from './idempotency'
 import type { ForgePolicy } from './duties'
 import { timeLimitMs } from './timeLimits'
 import type { WorkspaceInspection } from './workspace'
@@ -125,8 +126,11 @@ export interface CompanyDeletionPreview {
 }
 
 export const companyEndpoints = (api: Http) => ({
-  initCompany: (data: InitCompanyRequest) =>
-    fetchApi<InitCompanyResponse>('/v1/init_company', { method: 'POST', body: JSON.stringify(data), timeoutMs: timeLimitMs('create_company') }),
+  /** With *key*, sending the same request again returns the company it created (`./idempotency.ts`). */
+  initCompany: (data: InitCompanyRequest, key?: string) =>
+    fetchApi<InitCompanyResponse>('/v1/init_company', {
+      method: 'POST', body: JSON.stringify(data), headers: idempotencyHeaders(key), timeoutMs: timeLimitMs('create_company'),
+    }),
 
   discoverTeam: (companyId: number | null, projectPath: string) =>
     fetchApi<DiscoverTeamResponse>('/v1/discover_team', {
