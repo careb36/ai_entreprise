@@ -36,6 +36,7 @@ from config import settings
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
+from llm_proxy_client import internal_token_headers
 from logging_config import logger
 from models import BugReport, Company, User
 from schemas import BugReportRequest, BugStatusUpdateRequest, SupportChatRequest
@@ -394,6 +395,7 @@ async def support_chat(req: SupportChatRequest):
         async with httpx.AsyncClient(timeout=30) as client:
             r = await client.post(
                 f"{settings.LLM_PROXY_URL}/v1/chat/completions",
+                headers=internal_token_headers(),
                 json={
                     "model": default_model_for_role(SUPPORT_ROLE),
                     "messages": formatted_messages,

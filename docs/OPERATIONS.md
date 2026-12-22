@@ -6,8 +6,10 @@ is in [`CONFIGURATION.md`](CONFIGURATION.md).
 ## Deploy
 
 1. Copy `.env.example` to `.env`. Set at least `POSTGRES_PASSWORD`,
-   `JWT_SECRET_KEY`, `FERNET_SECRET_KEY`, `AUDIT_SIGNING_KEY` and
-   `DEEPSEEK_API_KEY` (the default team runs on DeepSeek alone;
+   `NEO4J_PASSWORD` (unless you run [without Neo4j](#neo4j)),
+   `JWT_SECRET_KEY`, `FERNET_SECRET_KEY`, `AUDIT_SIGNING_KEY`,
+   `LLM_PROXY_INTERNAL_TOKEN` and `DEEPSEEK_API_KEY` (the default team runs
+   on DeepSeek alone;
    `QWEN_API_KEY` is optional). DeepSeek processes requests in China: read
    `DEEPSEEK_API_KEY` in `CONFIGURATION.md` before personal or client data
    goes through it.
@@ -35,11 +37,15 @@ Also:
 
 ### Check the model keys
 
+The proxy asks for `LLM_PROXY_INTERNAL_TOKEN` on every route but `/health`.
+
 ```bash
-curl -s localhost:5100/v1/providers | jq              # status per provider
-curl -s 'localhost:5100/v1/providers?refresh=1' | jq  # check again after a top-up
-curl -s localhost:5100/v1/models | jq -r '.models[] | "\(.provider) \(.id)"'
-curl -s localhost:5100/v1/chat/completions -H 'Content-Type: application/json' \
+TOKEN=$(grep '^LLM_PROXY_INTERNAL_TOKEN=' .env | cut -d= -f2-)
+proxy() { curl -s -H "X-Internal-Token: $TOKEN" "$@"; }
+proxy localhost:5100/v1/providers | jq              # status per provider
+proxy 'localhost:5100/v1/providers?refresh=1' | jq  # check again after a top-up
+proxy localhost:5100/v1/models | jq -r '.models[] | "\(.provider) \(.id)"'
+proxy localhost:5100/v1/chat/completions -H 'Content-Type: application/json' \
   -d '{"model": "<a role model id>", "max_tokens": 1,
        "messages": [{"role": "user", "content": "ping"}]}' \
   | jq '{requested_model, served_model, provider, fallback_from, error, status, message}'
@@ -53,6 +59,38 @@ curl -s localhost:5100/v1/chat/completions -H 'Content-Type: application/json' \
   startup.
 - A 429 or 5xx from one DeepSeek model moves to the other. No other provider
   is tried unless `LLM_FALLBACK_PROVIDERS` names one.
+
+### Use the app from another device
+
+Compose publishes every port on this computer only (`127.0.0.1`). The app
+needs the frontend and the backend; the databases, Jaeger, NATS and the LLM
+proxy never need to be opened for it. Sign-in needs https or `localhost`
+(`Secure` cookies), so opening a port and browsing plain http by address does
+not work.
+
+**From another computer, with nothing opened.** Tunnel both ports over SSH
+and open `http://localhost:5173` there:
+
+```bash
+ssh -N -L 5173:localhost:5173 -L 8000:localhost:8000 you@this-computer
+```
+
+**From any device (a phone, a headset), over https.** Serve the page and the
+API on one address:
+
+1. In `.env`: `VITE_API_SAME_ORIGIN=true` and
+   `FRONTEND_ALLOWED_HOSTS=fabrique.example.com` (the name you will open), then
+   `docker compose up -d frontend`.
+2. On this computer, run an https proxy to `127.0.0.1:5173`: Caddy
+   (`fabrique.example.com { reverse_proxy 127.0.0.1:5173 }`), `tailscale serve
+   --bg 5173`, or another. The ports stay on loopback.
+3. Rate limits then see the frontend container's address for everyone: set
+   `TRUSTED_PROXY_IPS` ([below](#behind-a-reverse-proxy)).
+
+**With the https proxy on another machine or in its own container.** Also set
+`APP_BIND_ADDRESS=<this computer's address on that network>`: it opens 5173
+and 8000 and nothing else. Leave `BIND_ADDRESS` alone, and let a firewall
+admit only the proxy.
 
 ### Behind a reverse proxy
 
@@ -99,7 +137,8 @@ identities at one provider. Nothing changed.
 ## Upgrade
 
 1. `scripts/backup.sh`. Migrations do not roll back; the backup is the
-   rollback.
+   rollback. Once, when upgrading past issue #951, read
+   [what changed in the defaults](#ports-the-proxys-token-and-passwords-issue-951) first.
 2. `docker compose stop backend janitor`.
 3. `git pull && docker compose build backend janitor llm-proxy frontend`.
    Once, when upgrading from an image that ran as root (before issue #842):
@@ -116,6 +155,19 @@ identities at one provider. Nothing changed.
 
 Roll back: stop everything, `scripts/backup.sh restore <file> --yes`, check
 out the previous release, build and start.
+
+### Ports, the proxy's token and passwords (issue #951)
+
+Defaults that changed; check each before `docker compose up -d`:
+
+| If you... | Now | Do |
+|---|---|---|
+| reached the app, or any other port, from another machine | Every port is on `127.0.0.1` | [Use the app from another device](#use-the-app-from-another-device). For the databases or Jaeger, an SSH tunnel; `BIND_ADDRESS=<address>` opens them all |
+| run a reverse proxy in a container or on another machine | It no longer reaches the published ports | `APP_BIND_ADDRESS`, or join it to the compose network and use `frontend:5173` and `backend:8000` |
+| have `LLM_PROXY_INTERNAL_TOKEN` set | The proxy asks for it on every route but `/health` | Rebuild and restart backend and `llm-proxy` together; add the `X-Internal-Token` header to your own scripts |
+| have it empty | Nothing changes; the proxy warns at start | Set it (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and restart both |
+| have `POSTGRES_PASSWORD` empty | Compose stops: `set POSTGRES_PASSWORD in .env` | Set the password the volume was created with |
+| never set `NEO4J_AUTH` | It comes from `NEO4J_PASSWORD`; with neither, only the Neo4j container stops | Set `NEO4J_PASSWORD`. The volume keeps the password it was created with: change it there first with `cypher-shell` (`ALTER CURRENT USER SET PASSWORD FROM '<old>' TO '<new>'`) |
 
 ## Releasing
 
@@ -340,7 +392,7 @@ Generate keys as `CONFIGURATION.md`, Required Environment Variables, says.
 | `JWT_SECRET_KEY` | All sessions end. API tokens keep working. | Change, restart **all** replicas at once. At least 32 bytes (`secrets.token_urlsafe(48)`). |
 | `FERNET_SECRET_KEY` | Nothing re-encrypts: stored secrets become unreadable. SSO-only companies need break-glass. | Note what each company stored, change, restart, re-enter. |
 | `AUDIT_SIGNING_KEY` | Older rows report `hash_mismatch`. | Only after a leak. [Archive each chain](#archiving-the-audit-chain) with the old key first. |
-| `LLM_PROXY_INTERNAL_TOKEN` | Company provider connections fail while values differ. | Same value on backend and llm-proxy; restart both. |
+| `LLM_PROXY_INTERNAL_TOKEN` | Every model call fails (403 `internal_token_required`) while values differ. | Same value on backend and llm-proxy; restart both. |
 | `DEEPSEEK_API_KEY`, `QWEN_API_KEY` | None. | Change, restart `llm-proxy`. |
 
 End every browser session without rotating:
@@ -752,6 +804,9 @@ NEO4J_ENABLED=false docker compose up -d --scale neo4j=0
 ```
 
 Memory then runs on pgvector alone. Nothing is backfilled later.
+
+With it on, `NEO4J_PASSWORD` is required: without it the container stops and
+`docker compose logs neo4j` says so. The rest of the stack is not affected.
 
 ## Securing the bus
 

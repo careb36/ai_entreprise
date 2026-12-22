@@ -296,6 +296,14 @@ Guidance).
   and the ports of its services. The pre-QA sandbox Job sets the same
   context in `k8s/sandbox/sandbox-job.yaml` and in
   `services/workspace/sandbox_manager.py`.
+- **Compose** (issue #951, CIS Docker Benchmark 5.13). Every published port
+  binds to loopback unless `BIND_ADDRESS`, `APP_BIND_ADDRESS` (frontend and
+  backend only) or `NATS_BIND` says otherwise, and no credential has a
+  default: an unset one stops compose or the container that needs it.
+- **LLM proxy.** With `LLM_PROXY_INTERNAL_TOKEN` set, every route but
+  `/health` asks for it (`llm-proxy/internal_token.py`, constant-time
+  comparison) before the quota or a provider is touched. Unset, the proxy
+  warns at start; set it on every deployment.
 - **Still open.** The namespace's `pod-security.kubernetes.io/enforce:
   restricted` label and an admission policy that blocks unknown registries
   are the operator's (§6.2); there are no manifests yet for the proxy,
@@ -615,7 +623,8 @@ infrastructure meets this list. The `sdl-review` skill walks it.
 Before the stack serves anyone but the person running it (variables in
 `docs/CONFIGURATION.md`):
 
-- [ ] **Bind.** `NATS_BIND` stays `127.0.0.1` unless the daemon runs elsewhere; frontend and API behind TLS.
+- [ ] **Bind.** `BIND_ADDRESS` stays `127.0.0.1`; `APP_BIND_ADDRESS` is set only for a TLS proxy elsewhere; `NATS_BIND` stays `127.0.0.1` unless the daemon runs elsewhere; frontend and API behind TLS.
+- [ ] **LLM proxy.** `LLM_PROXY_INTERNAL_TOKEN` set; the proxy's startup log has no warning about it.
 - [ ] **Bus credentials.** `NATS_BACKEND_PASSWORD` and `NATS_DAEMON_PASSWORD` set (or `.creds` files); `python3 scripts/nats_config.py --check` passes; `/health` shows `nats.authenticated: true` (§8.6).
 - [ ] **Bus TLS.** When NATS leaves the machine: certificates in `nats/certs`, `NATS_TLS=true` and `NATS_TLS_CA` on backend and daemon; `/health` shows `nats.tls: true`.
 - [ ] **Auth.** `AUTH_REQUIRED` on; `JWT_SECRET_KEY` set (at least 32 bytes for HS256); external callers use API tokens with the narrowest role and an expiry.
