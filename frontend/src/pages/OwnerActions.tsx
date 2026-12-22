@@ -11,7 +11,8 @@ import { RepoActionCard } from './ownerActions/RepoActionCard'
 /**
  * Owner actions (`/company/owner-actions`, issue #701): steps only the
  * company's Owner takes, run by the platform from a catalogue after a
- * confirmation that shows their cost and effect. One run of an action at a
+ * confirmation that shows their cost and effect; one on the deployment's own
+ * repository only by its operator (each card says why not). One run of an action at a
  * time; each can be cancelled; start, cancel and finish are in the company's
  * audit chain. What a run recorded is what the platform observed.
  */

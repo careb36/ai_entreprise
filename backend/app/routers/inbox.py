@@ -25,7 +25,11 @@ The agents do the rest on their own, so this is the whole of a person's
 queue.
 """
 
-from auth_policy import current_user_if_required, require_company_role
+from auth_policy import (
+    current_user_if_required,
+    operator_refusal,
+    require_company_role,
+)
 from config import settings
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -104,12 +108,16 @@ def _signed_in_owner(session: Session, user: User | None, company_id: int) -> bo
 
 
 def _owner_actions(session: Session, user: User | None, company_id: int) -> list[dict]:
-    """The catalogue's actions, for a signed-in Owner: things she can run from
-    the app (``routers/owner_actions.py``), not decisions waiting."""
+    """The catalogue's actions a signed-in Owner can run from the app
+    (``routers/owner_actions.py``; one on the deployment only as its operator),
+    not decisions waiting."""
     if not _signed_in_owner(session, user, company_id):
         return []
+    operator = operator_refusal(session, user) is None
     return [
-        {"name": a.name, "issue": a.issue} for a in owner_actions.CATALOGUE.values()
+        {"name": a.name, "issue": a.issue}
+        for a in owner_actions.CATALOGUE.values()
+        if operator or not a.operator
     ]
 
 

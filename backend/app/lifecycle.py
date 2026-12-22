@@ -3,7 +3,9 @@ Application lifecycle handlers for startup and shutdown events.
 """
 
 import asyncio
+from collections.abc import Awaitable, Callable
 
+import nats_connection
 from audit_signing import is_signing_enabled
 from auth_tokens import is_auth_configured
 from config import settings
@@ -25,13 +27,20 @@ from services.workspace import daemon_liveness
 # Retained task references for graceful cancellation on shutdown.
 _background_tasks: set[asyncio.Task] = set()
 
-# NATS connection state exposed by the health endpoints.
-NATS_STATE_CONNECTING = "connecting"
-NATS_STATE_CONNECTED = "connected"
+# NATS connection state exposed by the health endpoints until the client is
+# connected; from then on the client says it (``NATSClient.state``).
+NATS_STATE_CONNECTING = nats_connection.CONNECTING
+NATS_STATE_CONNECTED = nats_connection.CONNECTED
 
 # Reconnect backoff for the initial NATS connection: 1s, 2s, 4s, ... capped.
 NATS_CONNECT_BACKOFF_BASE_SECONDS = 1.0
 NATS_CONNECT_BACKOFF_MAX_SECONDS = 30.0
+
+# Restart backoff of a worker that ended: 5s, 10s, 20s, ... capped, and back to
+# the start once it ran for WORKER_STABLE_SECONDS.
+WORKER_RESTART_BASE_SECONDS = 5.0
+WORKER_RESTART_MAX_SECONDS = 300.0
+WORKER_STABLE_SECONDS = 300.0
 
 
 def _on_task_done(task: asyncio.Task) -> None:
@@ -49,13 +58,59 @@ def _on_task_done(task: asyncio.Task) -> None:
         )
 
 
+async def _keep_running(
+    name: str, start: Callable[[], Awaitable[None]], registers: bool = False
+) -> None:
+    """Run a worker for the life of the process: one that ends is logged and
+    started again after a backoff (*registers*: it only subscribes, so
+    returning is its normal end). Cancelling this task ends it."""
+    clock = asyncio.get_running_loop().time
+    delay = WORKER_RESTART_BASE_SECONDS
+    while True:
+        began = clock()
+        ended: BaseException | None = None
+        try:
+            await start()
+            if registers:
+                return
+        except asyncio.CancelledError as exc:
+            task = asyncio.current_task()
+            if task is None or task.cancelling():
+                raise  # shutdown
+            ended = exc  # cancelled from inside: a future it awaited was dropped
+        except Exception as exc:  # noqa: BLE001 - Logged below with its traceback.
+            ended = exc
+        if clock() - began >= WORKER_STABLE_SECONDS:
+            delay = WORKER_RESTART_BASE_SECONDS
+        logger.error(
+            "Background worker '%s' ended unexpectedly (%s); restarting in %.0fs",
+            name,
+            repr(ended) if ended is not None else "it returned",
+            delay,
+            exc_info=ended,
+        )
+        await asyncio.sleep(delay)
+        delay = min(delay * 2, WORKER_RESTART_MAX_SECONDS)
+
+
+def _supervise(
+    name: str, start: Callable[[], Awaitable[None]], registers: bool = False
+) -> None:
+    """Start *start* as a background task kept running (``_keep_running``)."""
+    task = asyncio.create_task(_keep_running(name, start, registers), name=name)
+    _background_tasks.add(task)
+    task.add_done_callback(_on_task_done)
+
+
 async def _connect_nats_and_start_workers(app, client: NATSClient) -> None:
     """
     Connect to NATS, retrying forever, then start the background workers once.
 
-    The delay between attempts starts at ``NATS_CONNECT_BACKOFF_BASE_SECONDS``
-    and doubles up to ``NATS_CONNECT_BACKOFF_MAX_SECONDS``.  Cancelling the
-    task (as ``shutdown`` does) interrupts a pending attempt or sleep.
+    ``connect`` itself waits for a broker that is not up yet; this loop tries
+    again when it raises (a setting that names a missing file). The delay
+    between attempts starts at ``NATS_CONNECT_BACKOFF_BASE_SECONDS`` and
+    doubles up to ``NATS_CONNECT_BACKOFF_MAX_SECONDS``.  Cancelling the task
+    (as ``shutdown`` does) interrupts a pending attempt or sleep.
     """
     delay = NATS_CONNECT_BACKOFF_BASE_SECONDS
     attempt = 0
@@ -101,32 +156,35 @@ async def _start_workers(app, client: NATSClient) -> None:
     except Exception as exc:  # noqa: BLE001 - The request-based check stays as the fallback.
         logger.warning(f"Not observing the daemon's heartbeat: {exc}")
 
-    worker_coros = {
-        "nats_glassroom_listener": _listen_to_nats(app),
-        "outbox_processor": process_outbox(client),
-        "agent_worker": process_agent_tasks(client),
-        "task_worker": process_backlog_tasks(client),
-        # Sprint integrations the daemon could not take at close (issue #314).
-        "integration_retry": integration_jobs.retry_loop(client, _engine()),
-        # After-done and sprint workflows' steps (issue #829 slice 8).
-        "workflow_runs": workflow_runs.worker(client, _engine()),
-        # The audit chain's head anchored outside on the Owner's cadence (issue #542).
-        "audit_anchor_cadence": anchor_cadence_loop(_engine()),
-        # Work held for the company's run window, released at its boundary (issue #736).
-        "run_window_release": run_window_gate.worker(_engine()),
-        # The Owners told before an acknowledgement ends (issue #966).
-        "acknowledgement_expiry": acknowledgement_expiry.worker(_engine()),
-        # A company's routines, opened on their schedule (issue #774).
-        "routine_scheduler": routines.worker(_engine()),
+    # These subscribe and return; their messages arrive on the client's tasks.
+    registrations = {
+        "nats_glassroom_listener": lambda: _listen_to_nats(app),
+        "agent_worker": lambda: process_agent_tasks(client),
     }
-    for name, coro in worker_coros.items():
-        task = asyncio.create_task(coro, name=name)
-        _background_tasks.add(task)
-        task.add_done_callback(_on_task_done)
+    workers = {
+        "outbox_processor": lambda: process_outbox(client),
+        "task_worker": lambda: process_backlog_tasks(client),
+        # Sprint integrations the daemon could not take at close (issue #314).
+        "integration_retry": lambda: integration_jobs.retry_loop(client, _engine()),
+        # After-done and sprint workflows' steps (issue #829 slice 8).
+        "workflow_runs": lambda: workflow_runs.worker(client, _engine()),
+        # The audit chain's head anchored outside on the Owner's cadence (issue #542).
+        "audit_anchor_cadence": lambda: anchor_cadence_loop(_engine()),
+        # Work held for the company's run window, released at its boundary (issue #736).
+        "run_window_release": lambda: run_window_gate.worker(_engine()),
+        # The Owners told before an acknowledgement ends (issue #966).
+        "acknowledgement_expiry": lambda: acknowledgement_expiry.worker(_engine()),
+        # A company's routines, opened on their schedule (issue #774).
+        "routine_scheduler": lambda: routines.worker(_engine()),
+    }
+    for name, start in registrations.items():
+        _supervise(name, start, registers=True)
+    for name, start in workers.items():
+        _supervise(name, start)
 
     logger.info(
         "NATS connected — background workers started: %s",
-        list(worker_coros.keys()),
+        [*registrations, *workers],
     )
 
 
@@ -265,6 +323,7 @@ async def startup(app):
     - ``process_outbox()`` — transactional outbox → NATS publisher.
     - ``process_agent_tasks()`` — NATS consumer → LangGraph runner.
     - ``process_backlog_tasks()`` — NATS consumer → backlog task execution.
+    A long-lived worker that ends is logged and started again (``_supervise``).
     """
     logger.info("Initializing Enterprise Backend Components...")
     has_vector_memory = prepare_database()
@@ -297,76 +356,50 @@ async def startup(app):
     from database import engine as intake_engine
     from services.planning.intake_queue import run_intake_janitor
 
-    intake_task = asyncio.create_task(
-        run_intake_janitor(intake_engine), name="intake_janitor"
-    )
-    _background_tasks.add(intake_task)
-    intake_task.add_done_callback(_on_task_done)
+    _supervise("intake_janitor", lambda: run_intake_janitor(intake_engine))
 
     # SSO domains are looked up in DNS again every SSO_DOMAIN_RECHECK_HOURS.
     from services.platform.sso_domains import nameserver_warning, run_rechecks
 
     if dns_warning := nameserver_warning():
         logger.warning(dns_warning)
-    recheck_task = asyncio.create_task(
-        run_rechecks(intake_engine), name="sso_domain_recheck"
-    )
-    _background_tasks.add(recheck_task)
-    recheck_task.add_done_callback(_on_task_done)
+    _supervise("sso_domain_recheck", lambda: run_rechecks(intake_engine))
 
     # Mapped groups are read from Microsoft Graph or the Google Directory API
     # every SSO_GROUP_SYNC_INTERVAL_MINUTES, off the sign-in path (issue #716).
     from services.platform.sso_directory_sync import run_syncs
 
-    directory_task = asyncio.create_task(
-        run_syncs(intake_engine), name="sso_directory_sync"
-    )
-    _background_tasks.add(directory_task)
-    directory_task.add_done_callback(_on_task_done)
+    _supervise("sso_directory_sync", lambda: run_syncs(intake_engine))
 
     # The Support agent needs only the database and the LLM proxy.
     if settings.SUPPORT_AGENT_ENABLED:
         from database import engine
         from services.management.support_agent import run_support_agent
 
-        support_task = asyncio.create_task(
-            run_support_agent(engine), name="support_agent"
-        )
-        _background_tasks.add(support_task)
-        support_task.add_done_callback(_on_task_done)
+        _supervise("support_agent", lambda: run_support_agent(engine))
 
     # So does the Reviewer agent, which suggests on other producers' runs.
     if settings.REVIEWER_AGENT_ENABLED:
         from database import engine
         from services.management.reviewer_agent import run_reviewer_agent
 
-        reviewer_task = asyncio.create_task(
-            run_reviewer_agent(engine), name="reviewer_agent"
-        )
-        _background_tasks.add(reviewer_task)
-        reviewer_task.add_done_callback(_on_task_done)
+        _supervise("reviewer_agent", lambda: run_reviewer_agent(engine))
 
     # And the Manager agent, which suggests on the inbox (issue #331).
     if settings.MANAGER_AGENT_ENABLED:
         from database import engine
         from services.management.manager_agent import run_manager_agent
 
-        manager_task = asyncio.create_task(
-            run_manager_agent(engine, lambda: app.state.nats_client),
-            name="manager_agent",
+        _supervise(
+            "manager_agent",
+            lambda: run_manager_agent(engine, lambda: app.state.nats_client),
         )
-        _background_tasks.add(manager_task)
-        manager_task.add_done_callback(_on_task_done)
 
         # The client's brief by mail, only where SMTP is configured.
         if settings.SMTP_HOST.strip():
             from services.management.brief_mail import run_brief_mail
 
-            brief_task = asyncio.create_task(
-                run_brief_mail(engine), name="manager_brief_mail"
-            )
-            _background_tasks.add(brief_task)
-            brief_task.add_done_callback(_on_task_done)
+            _supervise("manager_brief_mail", lambda: run_brief_mail(engine))
 
     _start_memory(app, has_vector_memory)
 
@@ -453,7 +486,5 @@ async def _listen_to_nats(app):
             if sprint_id in sse_connections:
                 await publish_sse_event(sprint_id, msg.data.decode())
 
-    try:
-        await app.state.nats_client.subscribe("glassroom.>", callback)
-    except Exception as e:  # noqa: BLE001 - A streaming subscription failure must not abort startup.
-        logger.error(f"Failed to subscribe to Glassroom events: {e}")
+    # A failure is the supervisor's: logged, then subscribed again.
+    await app.state.nats_client.subscribe("glassroom.>", callback)

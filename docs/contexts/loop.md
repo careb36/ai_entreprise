@@ -9,7 +9,7 @@ detail.
 - **Folder:** `backend/app/services/loop/`
 - **May import:** [contracts](contracts.md), [platform](platform.md), [tasks](tasks.md), [models](models.md), [evidence](evidence.md), [workspace](workspace.md), [tools](tools.md), [learning](learning.md), [planning](planning.md), [producers](producers.md). Imported by [release](release.md) and [management](management.md).
 - **Interface:** `carry_over`, `delivery_checks`, `run_review`, `sod_requesters`, `sprint_control`.
-- **Modules:** `acknowledgement_expiry`, `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/project_instructions`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_announce`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_branches`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/today`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_produce`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_release`, `workflow_revert`, `workflow_view`.
+- **Modules:** `acknowledgement_expiry`, `agent_config_history`, `answers`, `board_columns`, `board_moves`, `branch_overlap`, `carry_over`, `changelog_observe`, `company_service`, `company_standards_delivery`, `console_host`, `daemon_gate`, `delivery_autofix`, `delivery_checks`, `delivery_static`, `delivery_suites`, `docs_checks`, `edit_plan`, `folder_baseline`, `foundation_setup`, `in_flight`, `live_state`, `platform_hold`, `preconditions`, `refuted_undo`, `repeat_delivery`, `replicas`, `review_digest`, `routine_revisions`, `routines`, `run_review`, `run_window_gate`, `sod_requesters`, `sprint_archive`, `sprint_budget`, `sprint_close`, `sprint_control`, `task_branch_resolution`, `task_edit`, `task_routing`, `task_worker`, `wiki_close`, `worker/architect_brief`, `worker/board_record`, `worker/board_writes`, `worker/changelog_prompt`, `worker/close`, `worker/close_listing`, `worker/cycle_guard`, `worker/deliver`, `worker/delivery_send_back`, `worker/execute`, `worker/execute_tools`, `worker/intake`, `worker/messages`, `worker/procedures_round`, `worker/project_instructions`, `worker/prompt`, `worker/prompt_budget`, `worker/qa_review`, `worker/qa_review_announce`, `worker/qa_review_reads`, `worker/quality_gate`, `worker/record`, `worker/related`, `worker/resolver_round`, `worker/review`, `worker/review_branches`, `worker/review_evidence`, `worker/review_hold`, `worker/review_prompt`, `worker/review_steps`, `worker/scope_review`, `worker/sprint_notes`, `worker/standards_round`, `worker/task_run`, `worker/today`, `worker/triage_reads`, `worker/wiki_section`, `worker/workflow_notify`, `worker/workflow_produce`, `worker/workflow_stage`, `workflow_bindings`, `workflow_definitions`, `workflow_engine`, `workflow_measure`, `workflow_proposals`, `workflow_release`, `workflow_revert`, `workflow_view`.
 
 ## How it works
 
@@ -129,6 +129,23 @@ handed to review. Either way the sprint pauses with the reason (run
 `paused` event (no rework counted), a `sprint_daemon_absent` audit row records
 the incident once per pause, and the Glassroom shows
 `sprint.paused_daemon_absent`. Mirrors `sprint_budget.py`.
+
+### One task's error never stops the review cycle
+
+`worker/cycle_guard.py`: the cycle serves every company in one round, so each
+task's step (review, retry, dispatch) and each stage runs guarded. An error
+is rolled back and logged with the task or sprint it was about, and the round
+goes on, dispatch included. A task whose step raises three rounds in a row is
+blocked "for manual triage" with the error on its board, as a crash loop is
+(`replicas.CRASH_LOOP_NOTE`), so a person sees it in the inbox. An outage of
+NATS or the database is logged and never counted against a task. An error in
+recovering a dead replica's task, or in a sprint's dependencies or close, has
+no task to block: it is logged every round. The counts are the process's own.
+
+A task may be queued twice, by the outbox when it is created and by the
+cycle's dispatch while it is still `todo`, under different message ids. It
+runs once: the task's lock and the conditional claim from `todo`
+(`replicas.task_lock`, `replicas.claim_todo`) let one of them through.
 
 ### A test command that found no tests holds the task
 

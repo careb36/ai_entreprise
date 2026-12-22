@@ -41,6 +41,7 @@ from typing import Any, ClassVar
 from config import settings
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
+from llm_proxy_client import internal_token_headers
 from pydantic import BaseModel
 
 from services.models import thinking
@@ -234,7 +235,10 @@ class ModelFactory:
             api_key="proxy-managed",
             base_url=f"{proxy_url}/v1",
             # Forwarded to the proxy for per-role token budget tracking.
-            default_headers={"X-Agent-Role": role.value},
+            default_headers={
+                "X-Agent-Role": role.value,
+                **internal_token_headers(),
+            },
         )
         cls._model_cache[role] = model
         return model

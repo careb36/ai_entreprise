@@ -283,7 +283,12 @@ register_exception_handlers(app)
 
 
 def _nats_state(request: Request) -> str:
-    return getattr(request.app.state, "nats_state", "connecting")
+    """The client's own state once it connected (``disconnected`` while it
+    reconnects), else the startup connector's."""
+    client = getattr(request.app.state, "nats_client", None)
+    return getattr(client, "state", None) or getattr(
+        request.app.state, "nats_state", "connecting"
+    )
 
 
 def _nats_health(request: Request) -> dict:

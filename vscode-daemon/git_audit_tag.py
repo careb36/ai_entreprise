@@ -51,6 +51,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+import git_boundary
 import git_env
 from git_workspace import COMMITTER, GitError, run_git
 
@@ -115,7 +116,7 @@ def _git_bytes(args: list, cwd: Path, stdin: Optional[bytes] = None, timeout: fl
     """``git <args>`` with bytes in and out: a tag object is hashed byte for byte."""
     try:
         return subprocess.run(  # noqa: S603 - fixed argv, no shell.
-            ["git", *args], cwd=str(cwd), env=git_env.env_for(args, cwd), input=stdin,
+            git_boundary.argv(args, cwd), cwd=str(cwd), env=git_env.env_for(args, cwd), input=stdin,
             capture_output=True, timeout=timeout, check=False,
         )
     except FileNotFoundError as e:

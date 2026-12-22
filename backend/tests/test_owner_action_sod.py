@@ -20,16 +20,23 @@ from services.management import owner_action_runner as runner
 from services.management import owner_action_sod, owner_actions
 from services.platform import sod
 from sqlmodel import Session, select
-from test_git_workflow import _member, enforcement  # noqa: F401
+from test_git_workflow import enforcement  # noqa: F401
 from test_owner_action_runner import _audit, _job, solo_company  # noqa: F401
-from test_owner_actions_router import PARAMS, _company, _preview, _start, launched  # noqa: F401
+from test_owner_actions_router import (  # noqa: F401
+    PARAMS,
+    _company,
+    _operator,
+    _preview,
+    _start,
+    launched,
+)
 
 NAME = owner_actions.SELF_HOST
 
 
 def _owner_of(session, company_id):
-    """An Owner of *company_id* signed in, and her account."""
-    headers = _member(session, company_id, "Owner")
+    """An Owner of *company_id* (and operator) signed in, and her account."""
+    headers = _operator(session, company_id)
     user = session.exec(select(User).order_by(User.id.desc())).first()
     return headers, user
 
