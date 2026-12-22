@@ -84,6 +84,7 @@ def test_the_listed_folders_replace_the_default(home, tmp_path, monkeypatch):
 def test_a_setting_with_nothing_usable_allows_nothing_and_says_so(home, monkeypatch):
     monkeypatch.setenv(limits.ROOTS_ENV, "code")
     assert not ok(home / "code" / "app")
+    assert ask("workspace.browse", {})["error"]["status"] == 403
     assert any("not an absolute path" in p for p in limits.status()["project_roots"]["problems"])
 
 

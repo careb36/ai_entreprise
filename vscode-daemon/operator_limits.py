@@ -265,7 +265,10 @@ def check(subject: str, data: dict[str, Any]) -> tuple[dict[str, Any], Optional[
         if data.get(field) and folder.startswith("~"):
             data = {**data, field: os.path.expanduser(folder)}  # The folder judged is the one used.
     elif subject == "workspace.browse":
-        data = {**data, "path": _first_folder()}
+        first = _first_folder()
+        if first is None:
+            return data, _refused_reply(subject, data, f"This daemon may use no folder: whoever runs it sets {ROOTS_ENV}.")
+        data = {**data, "path": first}
     if subject in COMMAND_SUBJECTS:
         why = host_refusal(data.get("sandbox"))
         if why:
