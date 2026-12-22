@@ -1074,7 +1074,6 @@
     "feedbackRequired": "Se requiere retroalimentación al rechazar una tarea.",
     "feedbackPlaceholderApprove": "¡Se ve bien! Adelante.",
     "feedbackPlaceholderReject": "Razón del rechazo (obligatorio)...",
-    "pendingRuns": "Ejecuciones pendientes de decisión humana",
     "noPendingRuns": "No hay ejecuciones pendientes de decisión humana",
     "reviewRun": "Revisar evidencia",
     "usageHistory": "Historial de uso",
@@ -2373,7 +2372,6 @@
     "proposalsTitle": "Propuestas de procedimiento a la espera de una decisión",
     "proposalsHint": "El Scrum Master las propuso después de un sprint con retrabajo o tareas bloqueadas; los números del tablero las juzgarán.",
     "proposalMeta": "{{role}} · propuesto por {{who}}",
-    "noProposals": "Ninguna propuesta espera.",
     "decide": "Decidir",
     "runsTitle": "Ejecuciones a la espera de una decisión",
     "loadError": "No se pudo cargar lo que te necesita: {{message}}",
@@ -4377,6 +4375,7 @@
     }
   },
   "usage": {
+    "tableLabel": "Uso por {{dimension}}",
     "title": "Uso",
     "subtitle": "Quién usó qué: tareas, ejecuciones, veredictos, retrabajo, decisiones y los tokens y el costo que informó el proxy de modelos.",
     "managerOnly": "Solo los gestores y los propietarios leen el informe de uso. Tu rol aquí es {{role}}.",

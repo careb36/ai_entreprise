@@ -219,7 +219,8 @@ describe('GovernancePanel', () => {
     // Nothing to decide on, so the sprint list is not fetched.
     expect(mockedUseSprints).toHaveBeenCalledWith(null)
     expect(screen.getByText('No task is waiting for a person.')).toBeInTheDocument()
-    expect(screen.getByText('No proposal is waiting.')).toBeInTheDocument()
+    // Proposals take room only while there is one to decide on.
+    expect(screen.queryByText(/Procedure proposals/)).not.toBeInTheDocument()
   })
 
   it('reports a load error with a refresh button', () => {

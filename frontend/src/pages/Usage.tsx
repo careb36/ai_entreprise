@@ -14,6 +14,8 @@ import {
 } from '../services/api'
 import { formatCostCents, formatTokens } from '../services/cost'
 import { useAppStore } from '../store/useAppStore'
+import { formatCalendarDate } from '../lib/calendarDate'
+import { parseUtc } from '../lib/utcTime'
 import { CountPill, DateInput, EmptyState, PageHeader, Panel, Toolbar } from '../components/ui'
 import { UsageTeamHistory } from '../components/UsageTeamHistory'
 
@@ -109,7 +111,7 @@ export default function Usage() {
               <Totals totals={usage.data.totals} locale={i18n.language} />
               <UsageTable report={usage.data} dimension={dimension} onDimension={setDimension} locale={i18n.language} />
               <p className="text-meta">
-                {t('usage.generated', { at: usage.data.generated_at })} {t('usage.costNote')}
+                {t('usage.generated', { at: parseUtc(usage.data.generated_at).toLocaleString(i18n.language) })} {t('usage.costNote')}
               </p>
               <UsageTeamHistory history={usage.data.team_history} />
             </>
@@ -154,9 +156,10 @@ function Totals({ totals, locale }: { totals: UsageNumbers; locale: string }) {
   )
 }
 
-function rowLabel(row: UsageRow, dimension: UsageDimension, t: (key: string) => string): string {
+function rowLabel(row: UsageRow, dimension: UsageDimension, t: (key: string) => string, locale: string): string {
   if (row.key === null) return dimension === 'team' ? t('usage.noTeam') : t('usage.unattributed')
-  return row.label ?? String(row.key)
+  const label = row.label ?? String(row.key)
+  return dimension === 'period' ? formatCalendarDate(label, locale) : label
 }
 
 const TH = 'px-3 py-2 text-xs font-medium text-fg-muted'
@@ -187,7 +190,8 @@ function UsageTable({ report, dimension, onDimension, locale }: {
       {rows.length === 0 ? (
         <EmptyState icon={BarChart3} title={t('usage.empty')} />
       ) : (
-        <div className="overflow-x-auto">
+        // Focusable: on a phone the table scrolls sideways, and the keyboard must reach it (WCAG 2.2 SC 2.1.1).
+        <div className="focus-ring overflow-x-auto" role="region" tabIndex={0} aria-label={t('usage.tableLabel', { dimension: t(`usage.dimensions.${dimension}`) })}>
           <table className="w-full text-xs">
             <thead>
               <tr>
@@ -206,7 +210,7 @@ function UsageTable({ report, dimension, onDimension, locale }: {
             <tbody className="text-fg">
               {rows.map(row => (
                 <tr key={String(row.key)} className="border-t border-surface-700 transition-colors hover:bg-surface-hover motion-reduce:transition-none">
-                  <td className="px-3 py-2 text-sm text-fg">{rowLabel(row, dimension, t)}</td>
+                  <td className="px-3 py-2 text-sm text-fg">{rowLabel(row, dimension, t, locale)}</td>
                   <td className={TD}>{row.tasks}</td>
                   <td className={TD}>{row.rework}</td>
                   <td className={TD}>{row.runs}</td>

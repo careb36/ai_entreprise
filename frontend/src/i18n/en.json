@@ -1074,7 +1074,6 @@
     "feedbackRequired": "Feedback is required when rejecting a task.",
     "feedbackPlaceholderApprove": "Looks good! Go ahead.",
     "feedbackPlaceholderReject": "Reason for rejection (required)...",
-    "pendingRuns": "Runs awaiting a human decision",
     "noPendingRuns": "No runs are awaiting a human decision",
     "reviewRun": "Review evidence",
     "usageHistory": "Usage history",
@@ -2373,7 +2372,6 @@
     "proposalsTitle": "Procedure proposals waiting for a decision",
     "proposalsHint": "The ScrumMaster proposed these after a sprint with rework or blocked tasks; the board's numbers will judge them.",
     "proposalMeta": "{{role}} · proposed by {{who}}",
-    "noProposals": "No proposal is waiting.",
     "decide": "Decide",
     "runsTitle": "Runs awaiting a decision",
     "loadError": "Could not load what needs you: {{message}}",
@@ -4377,6 +4375,7 @@
     }
   },
   "usage": {
+    "tableLabel": "Usage by {{dimension}}",
     "title": "Usage",
     "subtitle": "Who used what: tasks, runs, verdicts, rework, decisions, and the tokens and cost the model proxy reported.",
     "managerOnly": "Only managers and owners read the usage report. Your role here is {{role}}.",
