@@ -46,7 +46,6 @@
     "POST /v1/integrations/teams/{public_id}/messages",
     "POST /v1/scim/v2/{connection_id}/Groups",
     "POST /v1/scim/v2/{connection_id}/Users",
-    "POST /v1/support/chat",
     "POST /v1/support/report_bug",
     "PUT /v1/scim/v2/{connection_id}/Groups/{scim_id}",
     "PUT /v1/scim/v2/{connection_id}/Users/{scim_id}"
@@ -1241,8 +1240,8 @@
       "access": "Manager"
     },
     "POST /v1/support/chat": {
-      "access": "public",
-      "why": "The support chat."
+      "access": "authenticated",
+      "why": "The support assistant spends the deployment's model budget and reads no company data; SUPPORT_CHAT_RATE_LIMIT per caller (issue #954)."
     },
     "POST /v1/support/report_bug": {
       "access": "public",

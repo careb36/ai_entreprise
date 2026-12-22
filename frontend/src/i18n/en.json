@@ -1303,6 +1303,10 @@
     "sprintLink": "Sprint #{{id}}",
     "companyFallback": "ID {{id}}"
   },
+  "errors": {
+    "rateLimited_one": "Too many requests. The page asks again in {{count}} second.",
+    "rateLimited_other": "Too many requests. The page asks again in {{count}} seconds."
+  },
   "support": {
     "title": "La Fabrique Assistant",
     "reportBug": "Report a Problem",
@@ -1334,6 +1338,9 @@
     "greeting": "Hello! I'm your La Fabrique assistant. How can I help you today?",
     "inputPlaceholder": "Ask a question… (Enter to send)",
     "thinking": "Thinking…",
+    "chatLimited_one": "Too many messages. Try again in {{count}} second.",
+    "chatLimited_other": "Too many messages. Try again in {{count}} seconds.",
+    "chatSignIn": "Sign in to chat with the assistant. You can report a problem without an account.",
     "chatUnavailable": "AI service is starting up. Try again in a moment, or use 🐞 to report a problem.",
     "noResponse": "No response received. Please try again.",
     "enterToSend": "Shift+Enter for new line",

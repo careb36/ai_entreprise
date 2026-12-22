@@ -218,8 +218,8 @@ Only the chunks of the object store that the range touches are read. A store who
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/v1/support/report_bug` | Public form |
-| `POST` | `/v1/support/chat` | Public chat |
+| `POST` | `/v1/support/report_bug` | Public form; limited per caller |
+| `POST` | `/v1/support/chat` | Signed-in callers; limited per caller. Up to 20 `user` and `assistant` turns, 4000 characters each, 16000 together |
 | `GET` | `/v1/support/tickets` | Admins see all; others see their own |
 | `GET` `PATCH` | `/v1/support/tickets/{ticket_num}` | |
 | `GET` | `/v1/support/logs` | Admin only |
@@ -399,10 +399,20 @@ as a correction on the next attempt.
 
 ## Rate limiting
 
-100 requests per minute per client address (`RATE_LIMIT_DEFAULT`), in memory by
-default (`RATE_LIMIT_STORAGE_URI`), so the counter is per process. Exceeding it
-returns **429**.
+Each caller has 1200 requests per minute over the whole API
+(`RATE_LIMIT_DEFAULT`). The caller is the signed-in person, else the API
+token, else the client address. Some routes add a limit of their own
+([`CONFIGURATION.md`](CONFIGURATION.md), Rate limits). `GET /health` and
+`GET /metrics` are not counted.
 
-No `X-RateLimit-*` headers are sent: `slowapi` is configured without
-`headers_enabled`, so a client cannot read the remaining budget from the
-response and has to handle 429 by retrying with backoff.
+Past either, the answer is **429** with `Retry-After` in seconds:
+
+```json
+{"detail": {"code": "rate_limited", "scope": "api",
+            "message": "Too many requests. Try again in 12 seconds.",
+            "retry_after_seconds": 12},
+ "error": "Rate limit exceeded: 1200 per 1 minute"}
+```
+
+`scope` is `api` (every request waits) or `route` (only this one). Wait that
+long before asking again. The remaining budget is not sent on other answers.

@@ -59,6 +59,11 @@ in `backend/tests/test_check_frontend_architecture.py`).
   cookies; `useAuthStore` keeps only `user`, `memberships` and `expiresAt`.
   `services/api/client.ts` sends `X-Fabrique-CSRF` on unsafe methods and
   refreshes once per tab on a 401 ([`SESSIONS.md`](../archive/design/SESSIONS.md)).
+- **A 429 is waited out.** When the caller's request budget is spent
+  (`scope: "api"`), `services/api/rateLimit.ts` answers every request in the
+  page until `Retry-After` has passed, except signing in and out, and one toast
+  says how long. A polled query sets `refetchInterval` with `pollEvery`, which
+  stops after any other 4xx.
 - **Observed and claimed never mix.** What the platform observed and what an
   agent or producer reported are separate groups with their own heading:
   observed solid under a shield, claimed dashed under a speech mark. A claim is

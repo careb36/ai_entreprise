@@ -20,6 +20,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from lifecycle import shutdown, startup
 from metrics import setup_metrics
+from rate_limit import setup_rate_limit
 from routers.access_review import router as access_review_router
 from routers.acknowledgements import router as acknowledgements_router
 from routers.agent_runs import router as agent_runs_router
@@ -101,7 +102,12 @@ from routers.webhooks import router as webhooks_router
 from routers.wiki import router as wiki_router
 from routers.workflows import router as workflows_router
 from routers.workspace import router as workspace_router
-from security import cors_allows_credentials, get_cors_origins, setup_security
+from security import (
+    cors_allows_credentials,
+    get_cors_origins,
+    limiter,
+    setup_security,
+)
 from services.integrations import (
     anchoring,
     chat_approvals,
@@ -163,6 +169,9 @@ app = FastAPI(
     ],
 )
 
+# One request budget per caller over the whole API; before CORS, so inside it.
+setup_rate_limit(app, limiter)
+
 _cors_origins = get_cors_origins()
 app.add_middleware(
     CORSMiddleware,
@@ -175,6 +184,7 @@ app.add_middleware(
     expose_headers=[
         "Content-Disposition",
         "X-Fabrique-CSRF",
+        "Retry-After",
         "X-Log-Integrity",
         "X-Log-Sha256-Recorded",
         "X-Log-Sha256-Observed",

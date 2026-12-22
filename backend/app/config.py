@@ -472,12 +472,12 @@ class Settings(BaseSettings):
     # tunnel or the public host. Reported by /v1/capabilities for the frontend.
     PUBLIC_API_URL: str | None = None
 
-    # ---------------------------------------------------------------------------
     # Support desk — accounts (comma-separated emails) that triage every ticket
     # and download the support logs. Other users see only the tickets they
     # reported with their account email.
-    # ---------------------------------------------------------------------------
     SUPPORT_ADMIN_EMAILS: str = ""
+    SUPPORT_CHAT_RATE_LIMIT: str = "10/minute,200/day"  # per caller
+    SUPPORT_REPORT_RATE_LIMIT: str = "10/minute,200/day"  # per caller
 
     # ---------------------------------------------------------------------------
     # LLM API Keys
@@ -486,10 +486,9 @@ class Settings(BaseSettings):
     DEEPSEEK_API_KEY: str | None = None
     QWEN_API_KEY: str | None = None
 
-    # ---------------------------------------------------------------------------
-    # Security — rate limiting and CORS
-    # ---------------------------------------------------------------------------
-    RATE_LIMIT_DEFAULT: str = "100/minute"
+    # Security — rate limiting (app/rate_limit.py, issue #954) and CORS.
+    # One budget per caller over the whole API; empty: none.
+    RATE_LIMIT_DEFAULT: str = "1200/minute"
     RATE_LIMIT_STORAGE_URI: str = "memory://"
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
     SECURITY_HEADERS_ENABLED: bool = True

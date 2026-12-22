@@ -383,3 +383,91 @@ def test_inviting_a_member_again_answers_alike_and_changes_nothing(
         )
     ).all()
     assert roles == ["Manager"]
+
+
+# -- the public form and the assistant have bounds of their own (issue #954) --
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """A proxy that answers every chat; the requests it was sent."""
+    import httpx
+
+    sent = []
+
+    def answer(request):
+        sent.append(request)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Hola"}}]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **options: real(transport=httpx.MockTransport(answer), **options),
+    )
+    return sent
+
+
+def _chat(client, headers, *messages):
+    return client.post(
+        "/v1/support/chat", json={"messages": list(messages)}, headers=headers
+    )
+
+
+def _turn(content="How do I start a sprint?", role="user"):
+    return {"role": role, "content": content}
+
+
+def test_the_assistant_answers_signed_in_callers_only(test_client, people, model):
+    assert _chat(test_client, {}, _turn()).status_code == 401
+    assert model == []
+    answered = _chat(test_client, people["reporter"], _turn("Hi", "assistant"), _turn())
+    assert (answered.status_code, answered.json()) == (200, {"reply": "Hola"})
+    assert len(model) == 1
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [
+        [],
+        [_turn(role="system")],
+        [_turn(role="tool")],
+        [_turn("x" * 4_001)],
+        [_turn("x" * 4_000)] * 4 + [_turn("x")],
+        [_turn("x")] * 21,
+    ],
+    ids=["none", "system", "tool", "long turn", "long conversation", "many turns"],
+)
+def test_a_conversation_outside_the_bounds_is_refused(
+    test_client, people, model, messages
+):
+    assert _chat(test_client, people["reporter"], *messages).status_code == 422
+    assert model == []
+
+
+def test_the_assistant_has_a_limit_per_person(test_client, people, model, monkeypatch):
+    monkeypatch.setattr(settings, "SUPPORT_CHAT_RATE_LIMIT", "2/minute")
+    codes = [
+        _chat(test_client, people["reporter"], _turn()).status_code for _ in range(3)
+    ]
+    assert codes == [200, 200, 429]
+    refused = _chat(test_client, people["reporter"], _turn())
+    assert int(refused.headers["Retry-After"]) >= 1
+    assert refused.json()["detail"]["scope"] == "route"
+    # Someone else at the same address still gets an answer.
+    assert _chat(test_client, people["admin"], _turn()).status_code == 200
+
+
+def test_the_public_form_is_limited_and_bounded(test_client, monkeypatch):
+    monkeypatch.setattr(settings, "SUPPORT_REPORT_RATE_LIMIT", "2/minute")
+
+    def report(**fields):
+        return test_client.post(
+            "/v1/support/report_bug",
+            json={"title": "Board does not load", "description": "Spinner", **fields},
+        ).status_code
+
+    assert report(title="x" * 301) == 422
+    assert report(description="x" * 20_001) == 422
+    assert report(browser_info={"userAgent": "x" * 8_001}) == 422
+    assert [report() for _ in range(3)] == [200, 200, 429]

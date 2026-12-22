@@ -10,7 +10,8 @@ Endpoints:
   and a support admin's decision on severity and category.
 - ``GET  /v1/support/agent_record``       — how the Support agent's suggestions
   compared with those decisions.
-- ``POST /v1/support/chat``               — bilingual AI support assistant.
+- ``POST /v1/support/chat``               — bilingual AI support assistant,
+  for signed-in callers.
 - ``GET  /v1/support/logs``               — download structured audit JSONL logs.
 
 Ticket numbers follow the ``FAB-XXXXX`` pattern (zero-padded 5-digit integer)
@@ -24,6 +25,7 @@ unless the deployment sets another) via the LLM Proxy.
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 from auth_policy import (
     current_user_if_required,
@@ -38,7 +40,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from logging_config import logger
 from models import BugReport, Company, User
-from schemas import BugReportRequest, BugStatusUpdateRequest, SupportChatRequest
+from pydantic import BaseModel, Field, field_validator
+from rate_limit import caller_key
+from schemas import BugReportRequest, BugStatusUpdateRequest, RequestModel
+from security import limiter
 from services.management.support_agent import (
     CATEGORIES,
     SEVERITIES,
@@ -53,6 +58,43 @@ router = APIRouter(prefix="/v1/support", tags=["Support"])
 
 # The statuses in which a ticket is settled: reaching one stamps ``resolved_at``.
 TERMINAL_STATUSES = ("resolved", "closed")
+
+# What one chat request may carry: the assistant sends its last ten turns and
+# the new one. The whole bound keeps a request near 4000 input tokens.
+CHAT_MESSAGES_MAX = 20
+CHAT_MESSAGE_CHARS_MAX = 4_000
+CHAT_TOTAL_CHARS_MAX = 16_000
+
+
+class ChatMessage(BaseModel):
+    """One turn of a support conversation. The instructions are the
+    platform's own, so no other role is accepted."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=CHAT_MESSAGE_CHARS_MAX)
+
+
+class SupportChatRequest(RequestModel):
+    """Payload for ``POST /v1/support/chat``: the conversation, oldest first."""
+
+    messages: list[ChatMessage] = Field(min_length=1, max_length=CHAT_MESSAGES_MAX)
+
+    @field_validator("messages")
+    @classmethod
+    def _bounded(cls, messages: list[ChatMessage]) -> list[ChatMessage]:
+        if sum(len(message.content) for message in messages) > CHAT_TOTAL_CHARS_MAX:
+            raise ValueError(
+                f"The conversation is longer than {CHAT_TOTAL_CHARS_MAX} characters"
+            )
+        return messages
+
+
+def _chat_limit() -> str:
+    return settings.SUPPORT_CHAT_RATE_LIMIT
+
+
+def _report_limit() -> str:
+    return settings.SUPPORT_REPORT_RATE_LIMIT
 
 
 def _next_ticket_num(session: Session) -> str:
@@ -85,6 +127,7 @@ def _known(value: str | None, allowed: tuple[str, ...], field: str) -> str | Non
 
 
 @router.post("/report_bug")
+@limiter.limit(_report_limit, key_func=caller_key)
 async def report_bug(
     req: BugReportRequest,
     request: Request,
@@ -97,7 +140,8 @@ async def report_bug(
     ``GET /v1/support/tickets/{ticket_num}``. With a ``company_id`` the
     ticket also enters that company's intake queue as a ``ticket`` request
     (``intake_item_id`` in the answer); the sender must be a member. Without
-    one the form stays public: no sign-in is asked for.
+    one the form stays public: no sign-in is asked for. Each caller has a
+    limit (``SUPPORT_REPORT_RATE_LIMIT``) and each text a maximum length.
     """
     user = None
     if req.company_id is not None:
@@ -364,7 +408,12 @@ async def support_agent_record(
 
 
 @router.post("/chat")
-async def support_chat(req: SupportChatRequest):
+@limiter.limit(_chat_limit, key_func=caller_key)
+async def support_chat(
+    req: SupportChatRequest,
+    request: Request,
+    user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
+):
     """
     Bilingual AI support assistant, on the Support role's default model.
 
@@ -373,9 +422,15 @@ async def support_chat(req: SupportChatRequest):
     conversation history is forwarded on each request so the model has context
     from previous turns.
 
+    It spends the deployment's model budget, so it needs a signed-in caller,
+    who has a limit of their own (``SUPPORT_CHAT_RATE_LIMIT``); a request
+    carries ``user`` and ``assistant`` turns only, up to the bounds above.
+
     Raises HTTP 503 if the LLM Proxy is unavailable.
     """
     import httpx
+
+    require_authenticated(user)
 
     # System prompt — defines the assistant's role and bilingual behaviour.
     system_prompt = {

@@ -4,7 +4,7 @@ import { useAuthStore } from '../../store/useAuthStore'
 import { QUERY_KEYS } from '../../services/queryKeys'
 import {
   api,
-  isClientError,
+  pollEvery,
   type CompanyRole,
 } from '../../services/api'
 
@@ -28,7 +28,7 @@ export function useWorkspaceStatus() {
     queryKey: QUERY_KEYS.workspaceStatus(),
     queryFn: api.workspaceStatus,
     refetchInterval: query =>
-      query.state.data?.connected === true || isClientError(query.state.error) ? false : 10_000,
+      query.state.data?.connected === true ? false : pollEvery(query.state.error, 10_000),
   })
 }
 

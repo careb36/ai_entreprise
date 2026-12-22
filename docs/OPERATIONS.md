@@ -56,7 +56,8 @@ curl -s localhost:5100/v1/chat/completions -H 'Content-Type: application/json' \
 
 ### Behind a reverse proxy
 
-Rate limits key on the client address, which behind a proxy is the proxy.
+The sign-in limits, and the request budget of whoever is not signed in, key on
+the client address, which behind a proxy is the proxy.
 
 1. Find the proxy's address or subnet:
    `docker network inspect <project>_default`. Never list `0.0.0.0/0`.

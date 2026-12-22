@@ -42,6 +42,42 @@ describe('SupportBot', () => {
     expect(body.messages[0].role).toBe('assistant')
   })
 
+  it('keeps the conversation it sends within what the endpoint accepts', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(200, { reply: 'r'.repeat(3_900) }))
+    vi.stubGlobal('fetch', fetch)
+    render(<SupportBot />)
+    fireEvent.click(screen.getByTitle('Open Support'))
+    for (let turn = 1; turn <= 6; turn++) {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: `${turn}`.repeat(3_000) } })
+      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+      await waitFor(() => expect(screen.getAllByText('r'.repeat(3_900))).toHaveLength(turn))
+    }
+    const { messages } = JSON.parse(String(fetch.mock.calls.at(-1)![1].body)) as { messages: { content: string }[] }
+    expect(messages.at(-1)!.content).toBe('6'.repeat(3_000))
+    expect(messages.length).toBeGreaterThan(2)
+    expect(messages.reduce((sum, m) => sum + m.content.length, 0)).toBeLessThanOrEqual(16_000)
+  })
+
+  it('says how long to wait when the assistant is limited', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      response(429, { detail: { code: 'rate_limited', scope: 'route', message: 'wait', retry_after_seconds: 30 } })))
+    render(<SupportBot />)
+    fireEvent.click(screen.getByTitle('Open Support'))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Hello' } })
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+    expect(await screen.findByText('Too many messages. Try again in 30 seconds.')).toBeInTheDocument()
+  })
+
+  it('asks a signed-out person to sign in for the chat and still takes a report', () => {
+    useAuthStore.setState({ expiresAt: null })
+    render(<SupportBot />)
+    fireEvent.click(screen.getByTitle('Open Support'))
+    expect(screen.getByText(/Sign in to chat with the assistant/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toBeDisabled()
+    fireEvent.click(screen.getByTitle('Report a Problem'))
+    expect(screen.getByRole('button', { name: 'Submit Report' })).toBeInTheDocument()
+  })
+
   it('reports no impact the reporter did not choose, and the one they did', async () => {
     const fetch = vi.fn().mockResolvedValue(response(200, { ticket_num: 'FAB-00001', status: 'open' }))
     vi.stubGlobal('fetch', fetch)

@@ -166,6 +166,11 @@ services:
       API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
       # Reverse proxies whose X-Forwarded-For is believed (docs/OPERATIONS.md).
       TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
+      # Set but empty: no budget (docs/CONFIGURATION.md, Rate limits).
+      RATE_LIMIT_DEFAULT: ${RATE_LIMIT_DEFAULT-1200/minute}
+      RATE_LIMIT_STORAGE_URI: ${RATE_LIMIT_STORAGE_URI:-memory://}
+      SUPPORT_CHAT_RATE_LIMIT: ${SUPPORT_CHAT_RATE_LIMIT:-10/minute,200/day}
+      SUPPORT_REPORT_RATE_LIMIT: ${SUPPORT_REPORT_RATE_LIMIT:-10/minute,200/day}
       FERNET_SECRET_KEY: ${FERNET_SECRET_KEY:-}
       AUDIT_SIGNING_KEY: ${AUDIT_SIGNING_KEY:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}

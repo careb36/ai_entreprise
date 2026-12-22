@@ -326,6 +326,8 @@ def sign_in_limits_out_of_the_way(monkeypatch):
     monkeypatch.setattr(settings, "LOGIN_RATE_LIMIT", "100000/minute")
     monkeypatch.setattr(settings, "REGISTER_RATE_LIMIT", "100000/minute")
     monkeypatch.setattr(settings, "LOGIN_FAILURES_BEFORE_BACKOFF", 100000)
+    # Every caller's budget too (issue #954); test_security.py lowers it.
+    monkeypatch.setattr(settings, "RATE_LIMIT_DEFAULT", "100000/minute")
     when_loaded("security", lambda security: security.limiter.reset())
 
 
