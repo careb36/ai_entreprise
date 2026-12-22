@@ -5585,6 +5585,9 @@
       "cancelled": "Cancelled"
     },
     "unavailable": {
+      "operator_not_configured": "Unavailable: this deployment has no operator. Whoever runs it sets OPERATOR_EMAILS in the backend.",
+      "not_operator": "Unavailable: this acts on the deployment's own repository, so only its operator runs it (OPERATOR_EMAILS).",
+      "operator_sso_required": "Unavailable: your email's domain signs in with SSO. Link this account to the provider from your account page, then come back.",
       "harness_not_found": "Unavailable: the backend cannot find scripts/self_host (set SELF_HOST_REPOSITORY_DIR).",
       "daemon_lacks_checkout": "Unavailable: the workspace daemon does not announce workspace.self_host.checkout; update and restart it.",
       "unknown": "Unavailable.",
@@ -5714,7 +5717,7 @@
       "more": "…and more not shown.",
       "diffstat": "Files changed",
       "protected": "Protected paths it touches (LAND_OWNER=1 for this run only)",
-      "stepUp": "Your password, to confirm this protected land",
+      "stepUp": "Your password, to confirm this action",
       "stepUpHint": "Signed in with SSO? Leave it empty, sign in again and confirm within five minutes.",
       "publicWarning": "This repository is PUBLIC: these commits become visible to everyone.",
       "issue": "Issue",

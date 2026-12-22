@@ -85,7 +85,7 @@ class _FakeNC:
     def jetstream(self):
         return self.js
 
-    async def publish(self, subject, data):
+    async def publish(self, subject, data, headers=None):
         self.core.append((subject, json.loads(data)))
 
     async def subscribe(self, subject, queue=None):

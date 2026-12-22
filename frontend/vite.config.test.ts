@@ -7,7 +7,7 @@
  */
 import * as http from 'http'
 import * as path from 'path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createServer, type ViteDevServer } from 'vite'
 import config, { WEB_PAGE_HEADERS } from './vite.config'
 
@@ -43,6 +43,52 @@ beforeAll(async () => {
 afterAll(async () => {
   await server?.close()
 }, 60_000)
+
+describe('the page and the API on one origin (issue #951)', () => {
+  const dev = () => (typeof config === 'function' ? config({ mode: 'development', command: 'serve' }) : config) as {
+    server?: { allowedHosts?: string[]; proxy?: Record<string, { target: string; xfwd: boolean }> }
+  }
+
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('forwards the API paths to this computer, or to the backend compose names', () => {
+    expect(Object.keys(dev().server?.proxy ?? {})).toEqual(['/v1', '/health'])
+    expect(dev().server?.proxy?.['/v1'].target).toBe('http://localhost:8000')
+    vi.stubEnv('API_PROXY_TARGET', 'http://backend:8000')
+    for (const rule of Object.values(dev().server?.proxy ?? {})) {
+      expect(rule).toMatchObject({ target: 'http://backend:8000', xfwd: true })
+    }
+  })
+
+  it('answers only under localhost unless other names are listed', () => {
+    expect(dev().server?.allowedHosts).toEqual([])
+    vi.stubEnv('FRONTEND_ALLOWED_HOSTS', ' fabrique.example.com , ')
+    expect(dev().server?.allowedHosts).toEqual(['fabrique.example.com'])
+  })
+
+  it('a forwarded request reaches the backend with the caller named', async () => {
+    const seen: http.IncomingMessage[] = []
+    const backend = http.createServer((req, res) => { seen.push(req); res.end('{}') })
+    await new Promise<void>(resolve => backend.listen(0, '127.0.0.1', resolve))
+    vi.stubEnv('API_PROXY_TARGET', `http://127.0.0.1:${(backend.address() as { port: number }).port}`)
+    const page = await createServer({
+      configFile: path.resolve(__dirname, 'vite.config.ts'),
+      root: __dirname,
+      logLevel: 'silent',
+      server: { host: '127.0.0.1', port: 0, strictPort: false, watch: null },
+    })
+    try {
+      await page.listen()
+      const base = page.resolvedUrls?.local[0]?.replace(/\/$/, '') ?? ''
+      expect((await headersOf(base, '/v1/models')).status).toBe(200)
+      expect(seen[0].url).toBe('/v1/models')
+      expect(seen[0].headers['x-forwarded-for']).toContain('127.0.0.1')
+    } finally {
+      await page.close()
+      backend.close()
+    }
+  }, 60_000)
+})
 
 describe('the web frontend headers', () => {
   it('the page cannot be framed by another site', async () => {
