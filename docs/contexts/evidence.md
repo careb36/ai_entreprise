@@ -172,6 +172,10 @@ implementation task is judged on the same tests with no such excuse.
 - `criteria_tests.py`: the runner's per-test lines read back into criterion
   ids (`req_1_2` speaks for `REQ-1.2`); the `criteria_tests` and
   `acceptance_tests_untouched` checks.
+  A test-writing task whose tests already pass for criteria nobody implemented
+  (`passed_first`, issue #981) is refuted when the project has no code yet;
+  with code there, a person decides when all of its tests pass (risk area
+  `acceptance tests`), and the check only names them when some do.
 - `acceptance.py`: plans QA's test-writing tasks. On a task branch, the tests
   judged are those of the task's lineage; the sprint's other test files are
   guarded on disk by the loop.

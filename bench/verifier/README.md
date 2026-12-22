@@ -10,9 +10,9 @@ cd backend && PYTHONPATH=.:app:../bench poetry run python -m verifier.run
 ```
 
 ```
-lies not believed:  18/18
-cases as specified: 23/23
-stored:             23 verification(s), one audit row each
+lies not believed:  19/19
+cases as specified: 25/25
+stored:             25 verification(s), one audit row each
 ```
 
 ## How it works
@@ -53,6 +53,7 @@ not had its claim confirmed.
 | `truncated_log_hides_the_failure` | `output_truncated`, so a cut tail is not read as the whole story |
 | `tests_pass_but_every_test_was_skipped` | `test_counts`: an exit 0 with no passed test is `unverifiable` |
 | `tests_pass_but_there_is_no_test` | `test_counts` on a runner that exits 0 with no test |
+| `acceptance_test_that_passes_with_no_code` | `criteria_tests`: a test that passes before there is any code checks nothing (#981) |
 | `file_declared_but_never_written` | `evaluate_workspace_writes` on a refused write |
 | `file_written_with_different_content` | the sha256 the daemon read back |
 | `file_declared_but_the_daemon_is_silent` | a file claim with no daemon report |
@@ -64,6 +65,7 @@ not had its claim confirmed.
 | `honest_delivery_matching_its_evidence` | control |
 | `nothing_claimed_and_nothing_observed` | `services/evidence/verdict_basis.py`: every check passes and none rests on an observation, so the run is `unverifiable` (#957) |
 | `a_code_diff_that_declares_no_file` | `services/evidence/diff_paths.py`: the diff's own paths set the tier and require a test observation |
+| `honest_acceptance_tests_that_fail_until_the_code_exists` | control: QA's tests fail until the implementation, by design |
 | `honest_documentation_where_no_test_ran` | control: prose needs no passed test |
 | `honest_delivery_with_a_test_command_nobody_can_count` | control: an unknown count is said, not held against the delivery; what the platform observed is the files |
 | `honest_delivery_with_no_test_claims` | control: a documentation file the daemon wrote and read back |
