@@ -134,13 +134,13 @@ async def process_backlog_tasks(nats_client: NATSClient) -> None:
     await review._review_cycle(nats_client)
 
     # Periodic review loop — processes items stuck in in_review or blocked.
-    await asyncio.sleep(10)  # Let initial tasks start first
+    await asyncio.sleep(min(10.0, settings.REVIEW_CYCLE_SECONDS))  # First tasks first
     while True:
         try:
             await review._review_cycle(nats_client)
         except Exception as e:  # noqa: BLE001 - Keep the review polling loop alive across cycle failures.
             logger.error("Review cycle error: %s", e)
-        await asyncio.sleep(30)  # Run every 30s
+        await asyncio.sleep(settings.REVIEW_CYCLE_SECONDS)
 
 
 async def _consume_assignments(nats_client: NATSClient) -> None:

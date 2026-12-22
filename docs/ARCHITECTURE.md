@@ -4,7 +4,7 @@ Architecture v1 for the specification *Backend contexts and their dependency rul
 
 ## Overview
 
-The backend's services are divided into fourteen contexts, each with one responsibility and one folder under backend/app/services. They form layers: contracts (the shapes several contexts read) and platform (audit, locks, the event stream, memory) at the bottom; the task record, the models and the evidence above them; the workspace and the tools that reach the daemon; the planning, the learning and the producers; the task loop that drives them; the release (merge, publish, integrate, undo) and the integrations on top of the loop; and the management of the company, which may read everything. The evidence context, which holds the Verifier, imports only contracts and platform, so what judges a run never depends on the code that produced it or on the daemon that wrote it. The rule is data (docs/architecture/contexts.json) checked by scripts/check_architecture.py in CI; the 20 imports that break it today are an allowlist that only shrinks. No code moves in the change that adopts this: the migration moves one context per pull request, contracts first.
+The backend's services are divided into fourteen contexts, each with one responsibility and one folder under backend/app/services. They form layers: contracts (the shapes several contexts read) and platform (audit, locks, the event stream, memory) at the bottom; the task record, the models and the evidence above them; the workspace and the tools that reach the daemon; the planning, the learning and the producers; the task loop that drives them; the release (merge, publish, integrate, undo) and the integrations on top of the loop; and the management of the company, which may read everything. The evidence context, which holds the Verifier, imports only contracts and platform, so what judges a run never depends on the code that produced it or on the daemon that wrote it. The rule is data (docs/architecture/contexts.json) checked by scripts/check_architecture.py in CI; no import breaks it. The 20 that did when it was adopted were an allowlist that only shrank, and the migration, one context per pull request, contracts first, emptied it.
 
 ## Modules
 
@@ -108,7 +108,7 @@ The backend's services are divided into fourteen contexts, each with one respons
 ### MOD-15: architecture rule
 
 - Where: `scripts/check_architecture.py`
-- Responsibility: The data and the check of this architecture: the contexts with their modules and allowed dependencies, the allowlist of edges that break the rule today, and the stdlib checker that reads the imports with ast and fails CI on a new violation, an unassigned module or a cycle. It imports no backend code.
+- Responsibility: The data and the check of this architecture: the contexts with their modules and allowed dependencies, the allowlist of edges that may break the rule (empty since the migration), and the stdlib checker that reads the imports with ast and fails CI on a new violation, an unassigned module or a cycle. It imports no backend code.
 - Covers: REQ-2, REQ-4, REQ-7
 
 ## Interfaces
@@ -298,7 +298,7 @@ python3 scripts/check_architecture.py [--update] -> exit 0 | 1
 
 **Context.** backend/app/services holds 118 flat modules with 335 import edges and a 26-module cycle in which the Verifier (verification, acceptance, standards), the loop (task_worker) and the daemon client (workspace_daemon) import each other. The positioning makes the evidence the product: what judges a run must not depend on what produced it.
 **Decision.** Fourteen contexts form a directed acyclic graph recorded in docs/architecture/contexts.json: contracts; platform; tasks, models, evidence; workspace; tools; learning; planning, producers; loop; release, integrations; management. A module may import its own context and the contexts its context names in depends_on, nothing else. evidence names contracts and platform only. Cycles inside one context are tolerated and listed (app_check, browser_smoke, delivery_gate, verification; arch_author and spec_planning; sprint_planner and sprint_team; manager_inbox and manager_inbox_extra); a cycle across contexts is not.
-**Consequences.** Twenty edges break the rule today and are allowlisted: evidence to workspace (5), evidence to loop (3), producers to loop (3), evidence to tools (3), workspace to evidence (2), workspace to tasks, loop to release, evidence to producers and tools to loop (1 each). Removing them breaks the 26-module cycle into the four intra-context ones. A new feature has to say which context it lives in before it is written.
+**Consequences.** Twenty edges broke the rule when it was adopted and were allowlisted, until the migration (ADR-5) removed the last one: evidence to workspace (5), evidence to loop (3), producers to loop (3), evidence to tools (3), workspace to evidence (2), workspace to tasks, loop to release, evidence to producers and tools to loop (1 each). Removing them broke the 26-module cycle into the four intra-context ones. A new feature has to say which context it lives in before it is written.
 
 ### ADR-2: A contracts context holds the shapes the cycle is made of
 
