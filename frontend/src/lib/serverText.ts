@@ -19,8 +19,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** Items as one text: whole sentences follow each other, phrases are listed. */
 function joined(items: string[]): string {
-  const shown = items.filter(Boolean)
-  return shown.join(shown.every(item => item.endsWith('.')) ? ' ' : '; ')
+  return items.filter(Boolean).reduce((text, item) => (text ? `${text}${text.endsWith('.') ? ' ' : '; '}${item}` : item), '')
 }
 
 /** A parameter as text: a nested message is worded too, with its quote in line. */

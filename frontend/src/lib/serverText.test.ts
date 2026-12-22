@@ -57,6 +57,21 @@ describe('a text the backend stored', () => {
     expect(serverText(held, 'x').text).toContain('toca la autenticación: src/auth.py; raised for {{count}} reasons $t(nav.home).')
   })
 
+  it('puts a delivery and its notes one sentence after another', () => {
+    const delivery = {
+      message_key: 'serverText.delivery.refuted',
+      message_params: {
+        notes: [
+          { message_key: 'serverText.delivery.run', message_params: { run: 7, verdict: { text: 'refuted', message_key: 'serverText.verdict.refuted', message_params: {} } } },
+          { message_key: 'serverText.delivery.without_git_undo', message_params: {}, message_quote: 'not a repository' },
+        ],
+      },
+    }
+    expect(serverText(delivery, 'x').text).toBe('The delivery was refuted. Evidence run #7: refuted. '
+      + 'Delivered with no task branch: the files are in the folder, with a snapshot to undo them: not a repository')
+    expect(serverText({ ...delivery, message_params: { notes: [] } }, 'x').text).toBe('The delivery was refuted.')
+  })
+
   it.each([
     ["no code (an older record, an agent's text)", {}],
     ['a code this build does not know', { message_key: 'serverText.gate.not_yet', message_params: {} }],
