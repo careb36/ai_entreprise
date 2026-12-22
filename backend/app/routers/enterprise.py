@@ -66,6 +66,7 @@ from routers.enterprise_analytics import (  # noqa: F401 - re-exported
     get_project_health,
     quota_usage_history,
 )
+from routers.request_limits import request_limits
 
 router = APIRouter(prefix="/v1", tags=["Enterprise"])
 
@@ -183,7 +184,9 @@ async def reset_quota(
 
 
 @router.get("/capabilities", tags=["Enterprise"])
-async def get_capabilities(request: Request) -> dict[str, bool | str | None]:
+async def get_capabilities(
+    request: Request,
+) -> dict[str, bool | str | dict[str, int] | None]:
     """
     Report which optional backend features are available.
 
@@ -204,6 +207,8 @@ async def get_capabilities(request: Request) -> dict[str, bool | str | None]:
         # The widest forge policy a company may choose here (FORGE_POLICY_MAX):
         # the New company form offers nothing above it (issue #745).
         "forge_policy_max": forge_policy_setting.ceiling(),
+        # How long the browser waits for each long request, in seconds.
+        "request_limits": request_limits(),
     }
 
 

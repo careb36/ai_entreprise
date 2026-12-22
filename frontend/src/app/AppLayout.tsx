@@ -100,7 +100,7 @@ export function AppLayout() {
   // (WCAG 2.2 SC 2.4.11, technique C43).
   const main = (
     <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 scroll-pt-14 overflow-auto focus:outline-hidden">
-      <ErrorBoundary>
+      <ErrorBoundary resetKey={location.pathname}>
         <AppRoutes />
       </ErrorBoundary>
     </main>

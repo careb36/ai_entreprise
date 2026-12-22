@@ -1,5 +1,6 @@
-import type { Http } from './client'
+import { fetchApi, type Http } from './client'
 import type { ForgePolicy } from './duties'
+import { timeLimitMs } from './timeLimits'
 import type { WorkspaceInspection } from './workspace'
 
 export interface CompanyInfo {
@@ -125,10 +126,12 @@ export interface CompanyDeletionPreview {
 
 export const companyEndpoints = (api: Http) => ({
   initCompany: (data: InitCompanyRequest) =>
-    api.post<InitCompanyResponse>('/v1/init_company', data),
+    fetchApi<InitCompanyResponse>('/v1/init_company', { method: 'POST', body: JSON.stringify(data), timeoutMs: timeLimitMs('create_company') }),
 
   discoverTeam: (companyId: number | null, projectPath: string) =>
-    api.post<DiscoverTeamResponse>('/v1/discover_team', { company_id: companyId, project_path: projectPath }),
+    fetchApi<DiscoverTeamResponse>('/v1/discover_team', {
+      method: 'POST', body: JSON.stringify({ company_id: companyId, project_path: projectPath }), timeoutMs: timeLimitMs('discover_team'),
+    }),
   // Inviting members: ./invitations.ts.
 
   /** Rename the company (Owner; audited). */
