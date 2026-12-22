@@ -42,7 +42,7 @@ from models import BacklogItem, Sprint
 from nats_client import NATSClient
 from sqlmodel import Session
 
-from services.contracts import workflows
+from services.contracts import text_codes, workflows
 from services.loop import workflow_engine
 from services.loop.worker import (
     close,
@@ -62,9 +62,10 @@ logger = setup_logger("fabrique-task-worker")
 
 HOLD_PREFIX = "Verified delivery with no reviewer in its workflow, waiting for a person to accept it"
 CLOSED_PREFIX = "Closed on evidence"
-SCOPE_REASON = (
+SCOPE_REASON = text_codes.say(
+    "reason.scope_open",
     "changes the task does not ask for are open on the task branch, "
-    "and no reviewer decides them"
+    "and no reviewer decides them",
 )
 
 
@@ -96,7 +97,7 @@ async def next_review(
     held, check = await review_hold.person_hold(
         session, item, sprint, deliverable, False
     )
-    reasons = [str(r) for r in (check or {}).get("reasons") or []] if held else []
+    reasons = list((check or {}).get("reasons") or []) if held else []
     # The changes the task does not ask for are QA's to decide one by one
     # (``scope_review``): with no reviewer, a person decides them.
     _, branch = await review_prompt.task_branch_view(session, nats_client, item, sprint)
@@ -123,9 +124,13 @@ async def next_review(
 
 
 def _close(session, item, sprint, pin, workflow: dict, latest: Any) -> None:
-    text = (
+    text = text_codes.say(
+        "workflow.closed_on_evidence",
         f"{CLOSED_PREFIX}: workflow {pin.name} v{pin.version} has no review; "
-        f"verification {latest.id} is verified and the terminal guard asks no person."
+        f"verification {latest.id} is verified and the terminal guard asks no person.",
+        name=pin.name,
+        version=pin.version,
+        verification=latest.id,
     )
     task_events.record(
         session,
@@ -160,9 +165,11 @@ def _close(session, item, sprint, pin, workflow: dict, latest: Any) -> None:
 
 
 def _hold(session, item, sprint, workflow: dict, reasons: list[str]) -> None:
-    text = (
+    text = text_codes.say(
+        "hold.no_reviewer",
         f"{HOLD_PREFIX} ({'; '.join(reasons)}). "
-        "Mark it done to accept it, or send it back to work."
+        "Mark it done to accept it, or send it back to work.",
+        reasons=[text_codes.risk_reason(r) for r in reasons],
     )
     task_events.record(
         session,

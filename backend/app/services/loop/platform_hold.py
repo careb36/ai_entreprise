@@ -35,6 +35,7 @@ from models import BacklogItem, Sprint, TaskEvent
 from nats_client import NATSClient
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.evidence import delivery_gate
 from services.loop import sprint_control
 from services.platform.agent_service import AgentService
@@ -58,9 +59,12 @@ def reason(observation: str) -> str:
 
 def task_text(problem: str, observation: str) -> str:
     """The held task's comment: a block for a person, never a rework request."""
-    return (
+    return text_codes.say(
+        "gate.platform_blocked",
         f"{problem.capitalize()} — blocked for manual triage, no rework spent: "
-        f"{observation}"
+        f"{observation}",
+        quote=observation,
+        problem=text_codes.problem(problem),
     )
 
 

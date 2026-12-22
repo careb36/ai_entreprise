@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import i18n from '../i18n'
+import { serverText, serverTextLine } from './serverText'
+
+const STORED = 'Pre-review quality gate failed after 2 rework(s) — blocked for manual triage: Too short (99 words, minimum 180)'
+const BLOCKED = {
+  message_key: 'serverText.gate.text_blocked',
+  message_params: {
+    count: 2,
+    reason: {
+      text: 'Too short (99 words, minimum 180)',
+      message_key: 'serverText.reason.too_short',
+      message_params: { count: 99, minimum: 180 },
+    },
+  },
+}
+
+describe('a text the backend stored', () => {
+  afterEach(async () => { await i18n.changeLanguage('en') })
+
+  it("says the platform's own text in the interface language, nested reasons included", async () => {
+    expect(serverText(BLOCKED, STORED).text).toBe(
+      'Blocked for a person after 2 reworks: the deliverable is too short (99 words, minimum 180).')
+    await i18n.changeLanguage('es')
+    expect(serverText(BLOCKED, STORED).text).toBe(
+      'Bloqueada hasta que actúe una persona, después de 2 retrabajos: el entregable es demasiado corto (99 palabras, mínimo 180).')
+    const once = { ...BLOCKED, message_params: { ...BLOCKED.message_params, count: 1 } }
+    expect(serverText(once, STORED).text).toContain('después de 1 retrabajo:')
+  })
+
+  it('keeps what it quotes as written, apart from the words', async () => {
+    await i18n.changeLanguage('es')
+    const refuted = {
+      message_key: 'serverText.gate.delivery_blocked',
+      message_params: { count: 3, problem: { text: 'tests failed', message_key: 'serverText.problem.tests_failed', message_params: {} } },
+      message_quote: 'FAILED tests/test_a.py::test_b - assert 1 == 2',
+    }
+    expect(serverText(refuted, 'x')).toEqual({
+      text: 'Bloqueada hasta que actúe una persona, después de 3 retrabajos: fallaron las pruebas.',
+      quote: 'FAILED tests/test_a.py::test_b - assert 1 == 2',
+    })
+    expect(serverTextLine(refuted, 'x')).toMatch(/fallaron las pruebas: FAILED tests/)
+  })
+
+  it('lists several reasons, a claim among them as it was said', async () => {
+    await i18n.changeLanguage('es')
+    const held = {
+      message_key: 'serverText.hold.high_risk',
+      message_params: {
+        reasons: [
+          { text: 'authentication: src/auth.py', message_key: 'serverText.risk.authentication', message_params: {}, message_quote: 'src/auth.py' },
+          'raised for {{count}} reasons $t(nav.home)',
+        ],
+      },
+    }
+    // A quoted text is never read as a template.
+    expect(serverText(held, 'x').text).toContain('toca la autenticación: src/auth.py; raised for {{count}} reasons $t(nav.home).')
+  })
+
+  it.each([
+    ["no code (an older record, an agent's text)", {}],
+    ['a code this build does not know', { message_key: 'serverText.gate.not_yet', message_params: {} }],
+    ['a key outside its own words', { message_key: 'home.attention.title' }],
+  ])('shows the stored sentence for %s', async (_, message) => {
+    await i18n.changeLanguage('es')
+    expect(serverText(message, STORED)).toEqual({ text: STORED })
+  })
+})

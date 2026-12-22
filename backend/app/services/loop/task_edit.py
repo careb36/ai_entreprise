@@ -30,7 +30,7 @@ from typing import Any
 from models import BacklogItem, Sprint
 from sqlmodel import Session
 
-from services.contracts import task_text
+from services.contracts import task_text, text_codes
 from services.loop import board_moves
 from services.platform.agent_service import AgentService
 from services.tasks import task_events
@@ -122,7 +122,12 @@ def edit(
         item,
         EVENT_KIND,
         task_events.PERSON,
-        text=f"Task edited by a person ({', '.join(changed)}): {reason}",
+        text=text_codes.say(
+            "person.edited",
+            f"Task edited by a person ({', '.join(changed)}): {reason}",
+            quote=reason,
+            fields=[text_codes.field(name) for name in changed],
+        ),
         payload={
             "changed": changed,
             "before": before,

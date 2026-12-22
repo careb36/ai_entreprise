@@ -30,6 +30,7 @@ from sqlmodel import Session, select
 
 from services.contracts import intake_rules as intake
 from services.contracts import roles as catalogue
+from services.contracts import text_codes
 from services.planning import sprint_team
 from services.planning.intake_records import interaction_of
 from services.platform import locks
@@ -306,9 +307,13 @@ def _new_task(
         task,
         "note",
         task_events.SYSTEM,
-        text=(
+        text=text_codes.say(
+            "intake.created",
             f"Created from intake request #{item.id} ({item.source}), "
-            f"accepted by {actor}."
+            f"accepted by {actor}.",
+            request=item.id,
+            source=item.source,
+            by=actor,
         ),
         payload={"intake_item_id": item.id, "source": item.source},
         company_id=item.company_id,

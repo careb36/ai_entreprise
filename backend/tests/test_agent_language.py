@@ -3,19 +3,25 @@
 The prompts ask for the person's prose in that language and keep in English
 what a program reads (``services/contracts/language.py``); the fixed Glassroom
 messages carry a key the live view translates, and every key the backend
-sends has its text in both ``en.json`` and ``es.json``.
+sends has its text in both ``en.json`` and ``es.json``. So does every code of the
+platform's stored texts (``services/contracts/text_codes.py``).
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import re
+from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
 from models import BacklogItem, Company, Sprint
-from services.contracts import language
-from services.loop.worker import review_prompt
+from models.integration import SprintIntegration
+from services.contracts import language, text_codes
+from services.loop import branch_overlap
+from services.loop.worker import delivery_comment, review_prompt
+from services.release import integration_events
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = ROOT / "backend/app/services/loop"
@@ -69,3 +75,156 @@ def test_every_glassroom_key_the_backend_sends_has_both_texts():
             "glassroom"
         ]["events"]
         assert sent <= set(events), (locale, sent - set(events))
+
+
+# --- The platform's stored texts (contracts/text_codes) -------------------------
+
+APP = ROOT / "backend/app"
+# Built from a name the evidence gives, never written out where they are said.
+FAMILIES = ("problem.", "risk.", "verdict.", "field.", "integration.", "overlap.")
+
+
+@cache
+def _words(locale: str) -> dict:
+    return json.loads((ROOT / f"frontend/src/i18n/{locale}.json").read_text())[
+        "serverText"
+    ]
+
+
+def _texts(locale: str, code: str) -> dict[str, str]:
+    """The texts of *code*: one, or one per plural form its number takes."""
+    family, name = code.split(".")
+    words = _words(locale).get(family, {})
+    forms = ("_one", "_other") if "count" in text_codes.CODES[code] else ("",)
+    return {form: words.get(name + form, "") for form in forms}
+
+
+def test_every_code_has_its_words_in_both_languages_with_all_its_parameters():
+    for locale in ("en", "es"):
+        for code, params in text_codes.CODES.items():
+            for form, text in _texts(locale, code).items():
+                assert text, f"{locale}.json has no serverText.{code}{form}"
+                said = set(re.findall(r"{{(\w+)}}", text))
+                # The singular may say "this task" instead of its number.
+                assert said - {"count"} == set(params) - {"count"}, (locale, code, form)
+
+
+def test_the_page_words_no_code_the_server_does_not_have():
+    known = {
+        code + form
+        for code, params in text_codes.CODES.items()
+        for form in (("_one", "_other") if "count" in params else ("",))
+    }
+    for locale in ("en", "es"):
+        worded = {
+            f"{family}.{name}"
+            for family, names in _words(locale).items()
+            for name in names
+        }
+        assert worded == known, locale
+
+
+def _said() -> list[tuple[str, str, ast.Call]]:
+    """Every ``text_codes.say`` and ``quoting`` of the backend: where, which code, the call."""
+    found = []
+    for path in APP.rglob("*.py"):
+        if path.name == "text_codes.py" or "text_codes" not in path.read_text():
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("say", "quoting")
+                and getattr(node.func.value, "id", "") == "text_codes"
+            ):
+                named = node.args[0]
+                options = (
+                    [named.body, named.orelse]
+                    if isinstance(named, ast.IfExp)
+                    else [named]
+                )
+                for option in options:
+                    if isinstance(option, ast.Constant):
+                        found.append((path.name, option.value, node))
+    return found
+
+
+def test_every_text_is_said_with_a_known_code_and_exactly_its_parameters():
+    said = _said()
+    assert len(said) > 50
+    for where, code, call in said:
+        assert code in text_codes.CODES, (where, code)
+        given = {k.arg for k in call.keywords} - {"quote"}
+        if None not in given:  # ``**values``: read when it runs, below.
+            assert given == set(text_codes.CODES[code]), (where, code)
+    unsaid = (
+        set(text_codes.CODES)
+        - {code for _, code, _ in said}
+        - {c for c in text_codes.CODES if c.startswith(FAMILIES)}
+        # ``text_codes.paused`` and ``retries``.
+        - {"sprint.paused", "worker.model_retry", "worker.tool_text_retry"}
+        - {"delivery.without_git_undo", "delivery.without_git_no_undo"}
+    )
+    assert not unsaid
+
+
+def test_what_a_text_quotes_is_kept_as_written_and_apart():
+    hold = text_codes.say(
+        "hold.high_risk",
+        "High risk (authentication: src/auth.py)",
+        reasons=[text_codes.risk_reason("authentication: src/auth.py"), "a claim"],
+    )
+    assert hold == "High risk (authentication: src/auth.py)"
+    assert text_codes.fields(hold) == {
+        "message_key": "serverText.hold.high_risk",
+        "message_params": {
+            "reasons": [
+                {
+                    "text": "authentication: src/auth.py",
+                    "message_key": "serverText.risk.authentication",
+                    "message_params": {},
+                    "message_quote": "src/auth.py",
+                },
+                "a claim",
+            ]
+        },
+    }
+    # A sentence with no code, or one cut or wrapped after it was said, has none.
+    assert text_codes.fields("anything") == text_codes.fields(f"{hold}.") == {}
+    assert text_codes.risk_reason("something else: x") == "something else: x"
+
+
+def test_a_text_said_with_values_known_when_it_runs_has_its_code_s_parameters():
+    entry = {"branch": "fabrique/task-3", "source": "a" * 40, "commit": "b" * 40}
+    rules = [{"method": "union"}]
+    texts = [
+        branch_overlap.update_text({**entry, **more})
+        for more in (
+            {"state": "merged"},
+            {"state": "resolved", "resolved": rules},
+            {"state": "resolved", "resolved": [{"method": "devops"}]},
+            {"state": "conflict", "files": ["a.py"]},
+            {"state": "conflict", "files": ["a.py"], "resolution": {"status": "held"}},
+        )
+    ]
+    texts += [
+        branch_overlap.text_for(4, 3, "fabrique/task-3", ["a.py"], delivered)
+        for delivered in (True, False)
+    ]
+    evidence = {"git_workflow_skipped": "not a repository", "delivery_queued": True}
+    comment = delivery_comment._delivery_comment(
+        [{"path": "a.py"}], evidence, (7, "unverifiable")
+    )
+    texts += [comment, delivery_comment.from_queue(comment), *comment.params["notes"]]
+    row = SprintIntegration(
+        id=2, sprint_id=1, company_id=1, branch="fabrique/sprint-1", status="conflict"
+    )
+    for state in integration_events._SAID:
+        task = {"state": state, "branch": "fabrique/task-3", "merge_commit": "c" * 40}
+        texts.append(integration_events.text_for(row, task))
+    for text in texts:
+        assert set(text.params) == set(text_codes.CODES[text.code]), text.code
+    said = {text.code for text in texts}
+    assert {
+        c for c in text_codes.CODES if c.startswith(("overlap.", "integration."))
+    } <= said

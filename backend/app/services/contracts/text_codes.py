@@ -1,0 +1,336 @@
+"""The platform's own texts as stable codes with their parameters.
+
+What the platform writes for a person to read (why a task waits, a gate's
+send-back, a system note) is stored as an English sentence, which stays: the
+record, the API and the hash chain keep it, and the board's readers match on
+it. Beside it goes ``message_key``, a stable code, and ``message_params``, so a
+page can say the same in the person's language. It is the live view's idea
+(``message_key`` in ``frontend/src/lib/agentEvents.ts``) for what is stored,
+with one field more: ``message_quote``, what somebody else said (a tool's
+output, an error, a reviewer's brief). The quote is a claim or an observation:
+the page shows it as written, apart from its own words, and never rewords it.
+
+A writer says its sentence with ``say``: a ``CodedText`` is the English
+``str`` it always was, and also knows its code. ``task_events.record`` reads
+the code off it (``fields``) and stores it on the event and its comment. A
+sentence built from a ``CodedText`` with an f-string is a plain ``str`` again:
+pass the ``CodedText`` as a parameter and it travels as a nested message,
+``{"text", "message_key", ...}``. A text with no code (an agent's, a person's,
+an older record's) has no such fields, and the page shows it as it is stored.
+
+``CODES`` is an interface: stored records name its codes. Add one, never rename
+one, never change what its parameters mean. ``count`` is the number the
+sentence is plural by. The words are in ``frontend/src/i18n`` under
+``serverText``; ``tests/test_agent_language.py`` fails when a code has none in
+either language.
+
+Pure: plain data in, plain data out.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
+KEY_PREFIX = "serverText."
+QUOTE_LIMIT = 2000
+_PARAM_LIMIT = 300
+_LIST_LIMIT = 20
+FIELDS = ("message_key", "message_params", "message_quote")
+
+# Each code and its parameters.
+CODES: dict[str, tuple[str, ...]] = {
+    # The gates (``loop/worker/quality_gate``, ``delivery_send_back``).
+    "gate.text_rework": ("reason", "instruction"),
+    "gate.text_blocked": ("count", "reason"),
+    "gate.delivery_rework": ("problem", "instruction"),
+    "gate.delivery_blocked": ("count", "problem"),
+    "gate.repeat_blocked": ("problem", "run", "same_as", "count"),
+    "gate.platform_blocked": ("problem",),
+    # What a send-back asks of the agent.
+    "instruction.edit": (),
+    "instruction.fix_code": (),
+    "instruction.tests_first": (),
+    "instruction.undone": (),
+    # Why the text gate rejects a deliverable.
+    "reason.empty_output": (),
+    "reason.too_short": ("count", "minimum"),
+    "reason.no_sections": (),
+    "reason.unbalanced_fences": (),
+    "reason.abrupt_end": (),
+    # What the Verifier's record says is wrong (``evidence/delivery_gate``).
+    "problem.delivery_refuted": (),
+    "problem.delivery_unconfirmed": (),
+    "problem.tests_failed": (),
+    "problem.acceptance_tests_failed": (),
+    "problem.acceptance_test_edited": (),
+    "problem.standards_violated": (),
+    "problem.company_standard_violated": (),
+    "problem.security_scan_failed": (),
+    "problem.invented_dependency_or_import": (),
+    "problem.dependency_install_failed": (),
+    "problem.application_failed_to_start": (),
+    "problem.end_to_end_tests_failed": (),
+    "problem.security_probe_refuted": (),
+    "problem.required_command_failed": (),
+    "problem.broken_documentation_links": (),
+    "problem.documentation_cites_missing_paths": (),
+    "problem.documentation_build_failed": (),
+    "problem.changelog_claims_what_the_diff_does_not_show": (),
+    "problem.claimed_metric_refuted_by_the_observed_one": (),
+    "problem.metric_outside_its_declared_threshold": (),
+    "problem.tests_lost_in_a_whole_file_rewrite": (),
+    "problem.test_command_found_no_tests": (),
+    "problem.the_verifier_failed": (),
+    # An approved delivery that waits for a person, and why.
+    "hold.high_risk": ("reasons",),
+    "hold.no_reviewer": ("reasons",),
+    "reason.high_tier": (),
+    "reason.human_led": (),
+    "reason.no_files": (),
+    "reason.browser_unobserved": (),
+    "reason.scope_open": (),
+    "reason.approve_always": ("name", "version"),
+    "reason.guard_unrecorded": ("name", "version"),
+    "reason.guard_verdict": ("name", "version", "verdict"),
+    "verdict.verified": (),
+    "verdict.refuted": (),
+    "verdict.unverifiable": (),
+    "risk.grader": (),
+    "risk.scope": (),
+    "risk.files": (),
+    "risk.tests": (),
+    "risk.acceptance_tests": (),
+    "risk.test_harness": (),
+    "risk.changelog": (),
+    "risk.company_standard": (),
+    "risk.authentication": (),
+    "risk.secrets": (),
+    "risk.payments": (),
+    "risk.ci_pipeline": (),
+    "risk.shell_script": (),
+    "risk.database_migration": (),
+    "risk.dependencies": (),
+    "risk.containers_and_infrastructure": (),
+    "risk.raised_by_the_producer": (),
+    "risk.modified_without_reading_first": (),
+    "risk.mcp_tools_not_listed_as_read_only_ran": (),
+    # The review (``loop/worker/qa_review``, ``review``).
+    "review.rework_scheduled": ("attempt", "limit"),
+    "review.blocked": (),
+    "review.failed": (),
+    "review.no_deliverable": (),
+    "review.recovered": (),
+    "review.retried": (),
+    # The worker's own steps and failures.
+    "worker.recovered": (),
+    "worker.crash_loop": ("count",),
+    "worker.platform_failed": ("count", "step"),
+    "worker.model_retry": ("attempt", "limit"),
+    "worker.tool_text_retry": ("attempt", "limit"),
+    "worker.model_failed": (),
+    "worker.agent_error": (),
+    # What the Verifier read of a delivery (the quote is its observation).
+    "delivery.delivered": ("root", "notes"),
+    "delivery.refuted": ("notes",),
+    "delivery.queued": ("notes",),
+    "delivery.unconfirmed": ("notes",),
+    "delivery.from_queue": ("delivery",),
+    "delivery.run": ("run", "verdict"),
+    "delivery.undone": ("restored", "removed", "unchanged"),
+    "delivery.kept": (),
+    "delivery.without_git_undo": (),
+    "delivery.without_git_no_undo": (),
+    "delivery.autofixed": (),
+    "delivery.not_fixed": (),
+    # The sprint stops, waits or moves on.
+    "sprint.paused": ("reason",),
+    "sprint.stopped": (),
+    "sprint.budget_warning": ("spent", "percent", "budget"),
+    "sprint.task_moved": (),
+    "reason.daemon_absent": (),
+    "reason.no_folder": (),
+    "reason.missing_acknowledgement": ("kinds",),
+    "reason.no_credit": ("provider",),
+    "reason.budget_reached": ("spent", "budget"),
+    "reason.budget_unpriced": ("budget", "why"),
+    "window.waiting": ("time", "date", "zone"),
+    "window.opened": ("time", "zone"),
+    "window.urgent": (),
+    "window.removed": (),
+    # Tasks that wait for others.
+    "dependency.waiting": ("count", "tasks"),
+    "dependency.blocked": ("count", "tasks"),
+    "dependency.done": ("count",),
+    "dependency.back_in_work": ("count", "tasks"),
+    "team.outside": ("role", "team"),
+    # A task carried into another sprint.
+    "carry.from": ("task", "sprint", "reason"),
+    "carry.to": ("sprint_id", "sprint", "task", "by"),
+    "carry.duplicate": ("task", "title", "score"),
+    "reason.none_recorded": (),
+    # A sprint's integration, on each task's own record.
+    "integration.merged": ("id", "sprint", "branch", "commit"),
+    "integration.already_merged": ("id", "sprint", "branch"),
+    "integration.conflict": ("id", "sprint", "branch"),
+    "integration.missing": ("id", "sprint", "task_branch"),
+    "integration.refused": ("id", "sprint", "task_branch"),
+    "integration.skipped": ("id", "sprint", "after"),
+    "overlap.own_delivery": ("other", "branch"),
+    "overlap.other_delivery": ("other", "branch"),
+    "overlap.merged": ("branch", "source", "commit"),
+    "overlap.merged_by_rule": ("branch", "source", "commit", "by"),
+    "overlap.merged_by_role": ("branch", "source", "commit", "by"),
+    "overlap.conflict": ("branch", "source"),
+    "overlap.unresolved": ("branch", "source", "status"),
+    # A pinned workflow.
+    "workflow.cannot_run": ("name",),
+    "workflow.no_console": ("name",),
+    "workflow.closed_on_evidence": ("name", "version", "verification"),
+    # A person, or the Manager agent on the company's policy.
+    "person.sent_back": (),
+    "person.accepted": (),
+    "person.edited": ("fields",),
+    "field.title": (),
+    "field.description": (),
+    "person.took_back_acceptance": ("by", "decision"),
+    "person.took_back_send_back": ("by", "decision"),
+    "person.took_back_mark": ("by", "decision"),
+    "manager.accepted": ("rule", "decision"),
+    "manager.sent_back": ("rule", "decision"),
+    "manager.marked": ("rule", "decision"),
+    "intake.created": ("request", "source", "by"),
+}
+
+
+class CodedText(str):
+    """An English sentence of the platform that knows its code."""
+
+    code: str
+    params: dict[str, Any]
+    quote: str | None
+
+
+def say(
+    code: str, english: str, *, quote: str | None = None, **params: Any
+) -> CodedText:
+    """*english* with its *code*; *quote* is what the sentence quotes, as written.
+
+    An unknown code or parameter is a mistake the tests catch, never an error
+    here: the page falls back to the English."""
+    text = CodedText(english)
+    text.code, text.params = code, params
+    text.quote = str(quote).strip()[:QUOTE_LIMIT] if quote else None
+    return text
+
+
+def quoting(code: str, lead: str, quote: str, **params: Any) -> CodedText:
+    """A sentence that is *lead* and what it quotes (an error, as it came)."""
+    return say(code, f"{lead}{quote}", quote=quote, **params)
+
+
+def retries(model: str, tool_text: str) -> dict[str, str]:
+    """The code of each kind of retry, by the lead its note starts with."""
+    return {model: "worker.model_retry", tool_text: "worker.tool_text_retry"}
+
+
+def nested(value: Any) -> Any:
+    """*value* as a parameter: a coded text keeps its code, a number stays one."""
+    if isinstance(value, CodedText):
+        return {"text": str(value), **fields(value)}
+    if isinstance(value, list | tuple):
+        return [nested(v) for v in value[:_LIST_LIMIT]]
+    if value is None or isinstance(value, bool | int | float | dict):
+        return value
+    return str(value)[:_PARAM_LIMIT]
+
+
+def fields(text: Any) -> dict[str, Any]:
+    """The fields stored and served beside *text*; none for a text with no code."""
+    if not isinstance(text, CodedText):
+        return {}
+    out: dict[str, Any] = {
+        "message_key": KEY_PREFIX + text.code,
+        "message_params": {name: nested(v) for name, v in text.params.items()},
+    }
+    if text.quote:
+        out["message_quote"] = text.quote
+    return out
+
+
+def fields_in(comments: Iterable[Any], text: str) -> dict[str, Any]:
+    """The fields of the latest of *comments* that says exactly *text*."""
+    wanted = text.strip()
+    if not wanted:
+        return {}
+    for comment in reversed(list(comments)):
+        if (
+            isinstance(comment, dict)
+            and str(comment.get("text") or "").strip() == wanted
+        ):
+            return {name: comment[name] for name in FIELDS if comment.get(name)}
+    return {}
+
+
+def again(comments: Iterable[Any], text: str, limit: int = _PARAM_LIMIT) -> Any:
+    """*text*, already on one of *comments*, as a parameter of another sentence."""
+    return {"text": text[:limit], **fields_in(comments, text)}
+
+
+def _slug(words: str) -> str:
+    return words.strip().lower().replace(" ", "_").replace("-", "_")
+
+
+def _known(family: str, words: str, quote: str | None = None) -> str:
+    code = f"{family}.{_slug(words)}"
+    if code not in CODES:
+        return words
+    return say(code, words, quote=quote)
+
+
+def problem(name: str) -> str:
+    """A gate's problem (``evidence/delivery_gate``) with its code, when it has one."""
+    return _known("problem", name)
+
+
+def verdict(name: str) -> str:
+    return _known("verdict", name)
+
+
+def field(name: str) -> str:
+    """A field of a task a person edited, with its code."""
+    return _known("field", name)
+
+
+def risk_reason(reason: str) -> str:
+    """A risk tier's reason, ``"<area>: <what>"``: the area is the platform's
+    word, what follows (a path, the producer's reason) is quoted."""
+    area, colon, what = reason.partition(": ")
+    code = f"risk.{_slug(area)}"
+    if isinstance(reason, CodedText) or not colon or code not in CODES:
+        return reason
+    return say(code, reason, quote=what)
+
+
+def paused(reason: str) -> CodedText:
+    """The note on a task whose sprint paused before it ran."""
+    return say("sprint.paused", f"Paused: {reason}", reason=reason)
+
+
+__all__ = [
+    "CODES",
+    "FIELDS",
+    "KEY_PREFIX",
+    "CodedText",
+    "again",
+    "field",
+    "fields",
+    "fields_in",
+    "nested",
+    "paused",
+    "problem",
+    "quoting",
+    "risk_reason",
+    "say",
+    "verdict",
+]

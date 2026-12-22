@@ -38,6 +38,7 @@ from models import Agent, BacklogItem, Sprint
 from sqlmodel import Session, select
 
 from services.contracts import roles as catalogue
+from services.contracts import text_codes
 from services.contracts.task_text import DESCRIPTION_MAX
 from services.tasks import task_events
 
@@ -421,10 +422,13 @@ def refuse_off_team(session: Session, sprint: Sprint, item: BacklogItem) -> bool
             item,
             "blocked",
             task_events.SYSTEM,
-            text=(
+            text=text_codes.say(
+                "team.outside",
                 f"{OFF_TEAM_PREFIX} {item.assignee or '(none)'} is not on this "
                 f"sprint's team ({', '.join(team_of(sprint) or [])}); manual triage: "
-                "assign it to a team role and send it back."
+                "assign it to a team role and send it back.",
+                role=item.assignee or "—",
+                team=", ".join(team_of(sprint) or []),
             ),
             status="blocked",
         )

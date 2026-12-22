@@ -19,6 +19,7 @@ from models import BacklogItem
 from models.integration import SprintIntegration
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.tasks import task_events
 from services.tasks.board import INTEGRATION_PREFIX
 
@@ -63,7 +64,23 @@ def text_for(row: SprintIntegration, task: dict[str, Any]) -> str | None:
         files=f" ({', '.join(str(f) for f in files[:10])})" if files else "",
         after=", ".join(after) or "a conflicted branch",
     )
-    return f"{INTEGRATION_PREFIX}{row.id} of sprint {row.sprint_id}: {said}"
+    values = {
+        "id": row.id,
+        "sprint": row.sprint_id,
+        "branch": row.branch,
+        "commit": _short(task.get("merge_commit")),
+        "task_branch": task.get("branch") or "",
+        "after": ", ".join(after) or "—",
+    }
+    code = f"integration.{task.get('state')}"
+    return text_codes.say(
+        code,
+        f"{INTEGRATION_PREFIX}{row.id} of sprint {row.sprint_id}: {said}",
+        quote=", ".join(str(f) for f in files[:10])
+        if task.get("state") == "conflict"
+        else None,
+        **{name: values[name] for name in text_codes.CODES[code]},
+    )
 
 
 def record_for_tasks(session: Session, row: SprintIntegration) -> list[int]:

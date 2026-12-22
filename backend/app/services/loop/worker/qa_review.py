@@ -28,7 +28,7 @@ from models import AgentMessage, BacklogItem, Sprint
 from nats_client import NATSClient
 from sqlmodel import Session
 
-from services.contracts import company_limits
+from services.contracts import company_limits, text_codes
 from services.loop import sprint_control, workflow_engine
 from services.loop.answers import REVIEW_MAX_TOKENS
 from services.loop.answers import llm_content as _llm_content
@@ -99,10 +99,11 @@ def rework_limit_of(company_id: int | None, task_id: int | None = None) -> int:
 # What a rework asks for (issue #766): the earlier attempts are on the task
 # branch, so the agent changes what the problem needs instead of writing every
 # file again, which lost earlier work and grew each attempt.
-EDIT_INSTRUCTION = (
+EDIT_INSTRUCTION = text_codes.say(
+    "instruction.edit",
     "Your earlier attempts are on the task branch: read what is there, change "
     "only what this problem needs (with workspace__edit where it is offered), "
-    "and deliver only the files you change, each as a path= block."
+    "and deliver only the files you change, each as a path= block.",
 )
 
 
@@ -339,7 +340,12 @@ def _record_verdict(
             item,
             "sent_back",
             "system",
-            text=f"Autopilot rework scheduled after QA feedback ({previous_reworks + 1}/{MAX_REWORKS if limit is None else limit}).",
+            text=text_codes.say(
+                "review.rework_scheduled",
+                f"Autopilot rework scheduled after QA feedback ({previous_reworks + 1}/{MAX_REWORKS if limit is None else limit}).",
+                attempt=previous_reworks + 1,
+                limit=MAX_REWORKS if limit is None else limit,
+            ),
         )
     elif needs_work:
         task_events.record(
@@ -347,16 +353,22 @@ def _record_verdict(
             item,
             "blocked",
             "system",
-            text="QA quality gate failed — task blocked pending manual triage.",
+            text=text_codes.say(
+                "review.blocked",
+                "QA quality gate failed — task blocked pending manual triage.",
+            ),
         )
         quality_gate_blocked_ids.add(item.id)
 
     risk_note = None
     if risk_hold:
-        risk_reasons = "; ".join(risk_check.get("reasons") or [])
-        risk_note = (
-            f"{RISK_HOLD_PREFIX} ({risk_reasons or 'high tier'}). "
-            "Mark it done to accept it, or send it back to work."
+        reasons = list(risk_check.get("reasons") or [])
+        risk_note = text_codes.say(
+            "hold.high_risk",
+            f"{RISK_HOLD_PREFIX} ({'; '.join(reasons) or 'high tier'}). "
+            "Mark it done to accept it, or send it back to work.",
+            reasons=[text_codes.risk_reason(r) for r in reasons]
+            or [text_codes.say("reason.high_tier", "high tier")],
         )
         task_events.record(session, item, "risk_hold", "system", text=risk_note)
 
@@ -428,7 +440,11 @@ async def _review_failed(
         item,
         "review_failed",
         "system",
-        text=f"QA review failed — will retry automatically. Reason: {str(e)[:300]}",
+        text=text_codes.say(
+            "review.failed",
+            f"QA review failed — will retry automatically. Reason: {str(e)[:300]}",
+            quote=str(e)[:300],
+        ),
     )
     session.commit()
 

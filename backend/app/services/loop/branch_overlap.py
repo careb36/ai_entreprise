@@ -42,6 +42,7 @@ from typing import Any
 from models import BacklogItem
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.tasks import board, task_events
 from services.workspace import daemon_liveness, git_workflow, workspace_daemon
 
@@ -139,8 +140,11 @@ async def check(
 def update_text(entry: dict[str, Any]) -> str:
     """The note on a task about an overlapping branch merged into it, or not."""
     branch, source = entry.get("branch"), str(entry.get("source") or "")[:12]
+    said: dict[str, Any] = {"branch": branch, "source": source}
     if entry.get("state") in UPDATED:
         how = ""
+        code = "overlap.merged"
+        said["commit"] = str(entry.get("commit") or "")[:12]
         if entry.get("state") == "resolved":
             methods = sorted(
                 {
@@ -150,17 +154,21 @@ def update_text(entry: dict[str, Any]) -> str:
                 }
             )
             how = f", its conflict resolved by rule ({', '.join(methods)})"
+            code, said["by"] = "overlap.merged_by_rule", ", ".join(methods)
             if methods == ["devops"]:
+                role = (entry.get("resolution") or {}).get("resolver") or "DevOps"
                 how = (
-                    f", its conflict resolved by "
-                    f"{(entry.get('resolution') or {}).get('resolver') or 'DevOps'} "
+                    f", its conflict resolved by {role} "
                     "region by region and verified by the daemon"
                 )
-        return (
+                code, said["by"] = "overlap.merged_by_role", role
+        return text_codes.say(
+            code,
             f"{board.OVERLAP_PREFIX}merged {branch} (at {source}) into this task's "
             f"branch before this attempt, as {str(entry.get('commit') or '')[:12]}"
             f"{how}: the done task it overlapped, so this task builds on its change "
-            "before it delivers. A merge, never a rebase; observed by the daemon."
+            "before it delivers. A merge, never a rebase; observed by the daemon.",
+            **said,
         )
     attempt = entry.get("resolution") or {}
     asked = (
@@ -169,11 +177,17 @@ def update_text(entry: dict[str, Any]) -> str:
         if attempt
         else ""
     )
-    return (
+    files = _files(list(entry.get("files") or []))
+    if attempt:
+        said["status"] = str(attempt.get("status"))
+    return text_codes.say(
+        "overlap.unresolved" if attempt else "overlap.conflict",
         f"{board.OVERLAP_PREFIX}merging {branch} (at {source}) into this task's "
         f"branch before this attempt conflicted in "
-        f"{_files(list(entry.get('files') or []))}; the merge was aborted and "
-        f"nothing was written.{asked} The sprint's integration will meet the conflict."
+        f"{files}; the merge was aborted and "
+        f"nothing was written.{asked} The sprint's integration will meet the conflict.",
+        quote="; ".join(filter(None, (files, str(attempt.get("reason") or "")))),
+        **said,
     )
 
 
@@ -239,11 +253,15 @@ def text_for(
 ) -> str:
     """The note on task *own* about its conflict with task *other*."""
     whose = "this task's delivery" if delivered else f"task {other}'s delivery"
-    return (
+    return text_codes.say(
+        "overlap.own_delivery" if delivered else "overlap.other_delivery",
         f"{board.OVERLAP_PREFIX}merging this task's branch with task {other}'s "
         f"({other_branch}) would conflict in {_files(files)}. Seen after {whose} "
         "by git merge-tree, with no worktree touched; nothing was merged. The "
-        "later of the two should build on the other's change before it delivers."
+        "later of the two should build on the other's change before it delivers.",
+        quote=_files(files),
+        other=other,
+        branch=other_branch,
     )
 
 

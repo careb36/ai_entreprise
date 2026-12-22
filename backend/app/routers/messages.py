@@ -9,14 +9,26 @@ Messages are what roles said to each other (claims). What happened to a task
 is in the board and its AgentRun evidence.
 """
 
+from typing import Any
+
 from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
 from models import AgentMessage, BacklogItem, User
 from models.agent_message import MESSAGE_KINDS
+from services.contracts import text_codes
+from services.tasks import board
 from sqlmodel import Session, select
 
 router = APIRouter(prefix="/v1", tags=["Agents"])
+# The gates sign their messages with their own name; every other is a role.
+_PLATFORM_ROLES = (board.QUALITY_GATE_AUTHOR, board.DELIVERY_GATE_AUTHOR)
+
+
+def _code_of(message: AgentMessage, comments: Any) -> dict[str, Any]:
+    if message.from_role not in _PLATFORM_ROLES:
+        return {}
+    return text_codes.fields_in(board.comment_list(comments), message.body)
 
 
 @router.get("/messages")
@@ -37,7 +49,7 @@ async def list_messages(
             detail=f"Unknown kind. Use one of: {', '.join(MESSAGE_KINDS)}",
         )
     query = (
-        select(AgentMessage, BacklogItem.title)
+        select(AgentMessage, BacklogItem.title, BacklogItem.comments)
         .join(BacklogItem, BacklogItem.id == AgentMessage.backlog_item_id, isouter=True)
         .where(AgentMessage.company_id == company_id)
     )
@@ -64,10 +76,13 @@ async def list_messages(
                 "to_role": message.to_role,
                 "kind": message.kind,
                 "body": message.body,
+                # The code of a text the platform wrote on the task's board too
+                # (``text_codes``); a role's own words have none.
+                **_code_of(message, comments),
                 "created_at": message.created_at.isoformat()
                 if message.created_at
                 else None,
             }
-            for message, title in reversed(rows)
+            for message, title, comments in reversed(rows)
         ]
     }

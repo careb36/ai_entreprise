@@ -18,6 +18,7 @@ from models.agent_run import AgentRun, Verification
 from models.company import Company
 from models.event import TaskEvent
 from models.sprint import BacklogItem, Sprint
+from services.contracts import text_codes
 from services.evidence import delivery_gate
 from services.loop import task_worker
 from services.loop.worker import qa_review
@@ -277,3 +278,14 @@ def test_the_route_refuses_another_companys_sprint_and_a_reversed_period(
     assert test_client.get(f"{url}&sprint_id={elsewhere.id}").status_code == 404
     reversed_period = f"{url}&since=2026-02-01&until=2026-01-01"
     assert test_client.get(reversed_period).status_code == 400
+
+
+def test_every_problem_the_gate_names_has_a_code():
+    names = {
+        *delivery_gate._GATE_PROBLEMS.values(),
+        *delivery_gate.PLATFORM_PROBLEMS,
+        *delivery_gate.CODE_PROBLEMS,
+        "delivery unconfirmed",
+    }
+    coded = {text_codes.problem(name).code for name in names}
+    assert coded == {c for c in text_codes.CODES if c.startswith("problem.")}

@@ -7,7 +7,9 @@ import { MESSAGE_KINDS, type AgentMessage, type MessageKind } from '../services/
 import { SkeletonBlock } from './Skeleton'
 import { MarkdownText } from './MarkdownText'
 import { commentAuthor } from '../lib/commentAuthor'
+import { serverText } from '../lib/serverText'
 import { notesNotInMessages, type ThreadComment } from '../lib/threadNotes'
+import { ServerText } from './ServerText'
 
 const KIND_STYLES: Record<MessageKind, string> = {
   question: 'border-info/40 text-info',
@@ -139,8 +141,9 @@ function useLongText(text: string) {
 /** A board comment no message repeats: who wrote it, when, and the text. */
 function NoteItem({ note, language }: { note: ThreadComment; language: string }) {
   const { t } = useTranslation()
-  const text = note.text.trim().replace(/\n{3,}/g, '\n\n')
-  const { body, toggle } = useLongText(text)
+  const stored = note.text.trim().replace(/\n{3,}/g, '\n\n')
+  const { text, quote } = serverText(note, stored)
+  const { body, toggle } = useLongText(quote ?? text)
   return (
     <li className="panel border-dashed p-3">
       <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -150,7 +153,9 @@ function NoteItem({ note, language }: { note: ThreadComment; language: string })
         </span>
         <time dateTime={note.created_at} className="ml-auto text-fg-muted">{new Date(note.created_at).toLocaleString(language)}</time>
       </div>
-      <p className="whitespace-pre-wrap break-words text-base text-fg">{body}</p>
+      <p className="whitespace-pre-wrap break-words text-base text-fg">
+        {quote ? <ServerText message={note} stored={stored} block cut={() => body} /> : body}
+      </p>
       {toggle}
     </li>
   )
@@ -158,7 +163,9 @@ function NoteItem({ note, language }: { note: ThreadComment; language: string })
 
 function MessageItem({ message, showTask }: { message: AgentMessage; showTask: boolean }) {
   const { t, i18n } = useTranslation()
-  const { body, toggle } = useLongText(message.body)
+  // A gate's message is the platform's own text; a role's is what it said.
+  const { text, quote } = serverText(message, message.body)
+  const { body, toggle } = useLongText(quote ?? text)
   const recipient = message.to_role ?? t('conversation.team', { defaultValue: 'the team' })
 
   return (
@@ -183,7 +190,9 @@ function MessageItem({ message, showTask }: { message: AgentMessage; showTask: b
           {message.task_title}
         </Link>
       )}
-      <MarkdownText text={body} className="text-base text-fg" />
+      {quote
+        ? <p className="break-words text-base text-fg"><ServerText message={message} stored={message.body} block cut={() => body} /></p>
+        : <MarkdownText text={body} className="text-base text-fg" />}
       {toggle}
     </li>
   )

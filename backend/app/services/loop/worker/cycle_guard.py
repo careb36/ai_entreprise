@@ -27,6 +27,7 @@ from models import BacklogItem
 from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.platform.glassroom import publish_glassroom
 from services.tasks import task_events
 
@@ -84,10 +85,14 @@ def _block(session: Session, item_id: int, step: str, exc: Exception) -> Any:
         "blocked",
         task_events.SYSTEM,
         status="blocked",
-        text=(
+        text=text_codes.say(
+            "worker.platform_failed",
             f"The platform failed {FAILURE_LIMIT} times in a row on this task's "
             f"{step} ({_summary(exc)}); blocked for manual triage. The backend's "
-            "log has the traceback."
+            "log has the traceback.",
+            quote=_summary(exc),
+            count=FAILURE_LIMIT,
+            step=step,
         ),
         payload={"step": step, "error": type(exc).__name__},
         flags={"explicit_block": True, "needs_person": True, "retryable": False},

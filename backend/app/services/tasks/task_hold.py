@@ -15,6 +15,9 @@ from the same ``TaskRecord`` the worker decides with:
   verdict's text).
 - ``run_window``: ready, held until the company's run window opens.
 
+A reason that is the platform's own text carries its code beside it
+(``contracts/text_codes``), so the page says it in the person's language.
+
 ``None`` for a task nothing holds. ``waits_for_person`` is true for the holds
 only a person releases (``frozen``, ``risk_hold``, ``person``).
 """
@@ -23,6 +26,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from services.contracts import text_codes
 from services.tasks.dependencies import BLOCKED_BY_DEPENDENCY_PREFIX
 from services.tasks.task_projection import TaskRecord
 
@@ -58,6 +62,11 @@ def run_window_open(events: list[Any]) -> bool:
     return bool(kinds) and kinds[-1] == "run_window_wait"
 
 
+def _why(record: TaskRecord, reason: str) -> dict[str, Any]:
+    """The reason as recorded, and its code when it is the platform's own text."""
+    return {"reason": reason, **text_codes.fields_in(record.comments, reason)}
+
+
 def hold_of(
     record: TaskRecord,
     status: str | None,
@@ -72,14 +81,14 @@ def hold_of(
         if step == "frozen":
             return {"kind": FROZEN}
         if record.awaits_risk_acceptance():
-            return {"kind": RISK_HOLD, "reason": record.risk_hold_note()}
+            return {"kind": RISK_HOLD, **_why(record, record.risk_hold_note())}
         if record.held_by_dependency(BLOCKED_BY_DEPENDENCY_PREFIX):
             return {"kind": DEPENDENCY, "waiting_for": list(waiting_for)}
         if step == "retry":
-            return {"kind": RETRY_PENDING, "reason": record.block_reason()}
+            return {"kind": RETRY_PENDING, **_why(record, record.block_reason())}
         if step == "review":
             return {"kind": REVIEW_PENDING}
-        return {"kind": PERSON, "reason": record.block_reason()}
+        return {"kind": PERSON, **_why(record, record.block_reason())}
     if status == "todo":
         if waiting_for:
             return {"kind": DEPENDENCY, "waiting_for": list(waiting_for)}

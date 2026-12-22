@@ -23,7 +23,7 @@ from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from nats_client import NATSClient
 from sqlmodel import Session, select, text
 
-from services.contracts import roles, tool_steps
+from services.contracts import roles, text_codes, tool_steps
 from services.contracts.manifest import expected_hashes, parse_file_manifest
 from services.evidence import acceptance
 from services.evidence.verification import evaluate_workspace_writes
@@ -31,16 +31,17 @@ from services.loop import (
     branch_overlap,
     changelog_observe,
     company_standards_delivery,
-    delivery_autofix,
     delivery_checks,
     docs_checks,
     folder_baseline,
     refuted_undo,
     review_digest,
 )
-from services.loop.worker import board_writes, record, sprint_notes
+from services.loop.worker import board_writes, delivery_comment, record, sprint_notes
+from services.loop.worker.delivery_comment import (
+    _delivery_comment,
+)
 from services.platform.glassroom import publish_glassroom
-from services.platform.orchestration_metrics import VERDICT_REFUTED
 from services.tools import registry_lookup, signature_lookup
 from services.tools.workspace_edits import (
     deletions,
@@ -83,26 +84,6 @@ def _build_review_payload(
     return review_digest.build(
         artifact_targets, record._summarize_deliverable(deliverable)
     )
-
-
-def _delivery_comment(
-    targets: list[dict[str, str]],
-    evidence: dict[str, Any] | None,
-    recorded: tuple[int, str] | None,
-) -> str:
-    run_note = f" — evidence run #{recorded[0]} ({recorded[1]})" if recorded else ""
-    run_note += git_workflow.skipped_note(evidence)
-    run_note += delivery_autofix.note(evidence)
-    outcome, observation = evaluate_workspace_writes(
-        [target["path"] for target in targets], evidence
-    )
-    if outcome == "pass":
-        return f"Delivered to {(evidence or {}).get('workspace_root')}: {observation}{run_note}"
-    if outcome == VERDICT_REFUTED:
-        return f"Delivery refuted: {observation}{run_note}"
-    if (evidence or {}).get("delivery_queued"):
-        return f"Delivery queued: {observation}{run_note}"
-    return f"Delivery unconfirmed: {observation}{run_note}"
 
 
 # The project's test command is detected in services/workspace_daemon.
@@ -323,7 +304,6 @@ async def _on_delivery_result(nats_client: NATSClient, data: dict[str, Any]) -> 
     )
 
     recorded = await asyncio.to_thread(record._reverify_run, run_id, evidence)
-    comment = _delivery_comment([{"path": p} for p in files], evidence, recorded)
     undone = await refuted_undo.undo_refuted(
         nats_client,
         engine,
@@ -333,12 +313,13 @@ async def _on_delivery_result(nats_client: NATSClient, data: dict[str, Any]) -> 
         verdict=recorded[1] if recorded else None,
         evidence=evidence,
     )
-    if undone:
-        comment = f"{comment}. {undone}"
+    comment = _delivery_comment(
+        [{"path": p} for p in files], evidence, recorded, undone
+    )
     await asyncio.to_thread(
         board_writes._append_item_comment,
         item_id,
-        f"Queued delivery: {comment}",
+        delivery_comment.from_queue(comment),
         "System",
         "verified",
         run_id=recorded[0] if recorded else None,
@@ -359,6 +340,7 @@ async def _on_delivery_result(nats_client: NATSClient, data: dict[str, Any]) -> 
                 "agent_run_id": recorded[0] if recorded else None,
                 "verdict": recorded[1] if recorded else None,
                 "message": f"🧱 Queued delivery: {comment}",
+                **text_codes.fields(delivery_comment.from_queue(comment)),
             },
         )
 
@@ -539,7 +521,6 @@ async def _deliver_artifacts(
         recorded = await asyncio.to_thread(record._reverify_run, recorded[0], evidence)
 
     if targets or deleted:
-        comment = _delivery_comment(targets + deleted, evidence, recorded)
         # Without Git a refuted delivery is taken back out (refuted_undo).
         undone = await refuted_undo.undo_refuted(
             nats_client,
@@ -550,8 +531,7 @@ async def _deliver_artifacts(
             verdict=recorded[1] if recorded else None,
             evidence=evidence,
         )
-        if undone:
-            comment = f"{comment}. {undone}"
+        comment = _delivery_comment(targets + deleted, evidence, recorded, undone)
         await asyncio.to_thread(
             board_writes._update_item_status,
             item["id"],
@@ -579,6 +559,7 @@ async def _deliver_artifacts(
                 "agent_run_id": recorded[0] if recorded else None,
                 "verdict": recorded[1] if recorded else None,
                 "message": f"🧱 {comment}",
+                **text_codes.fields(comment),
             },
         )
         # The index's sizes as the daemon measured the files (issue #782).

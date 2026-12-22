@@ -8,9 +8,11 @@ import pytest
 import worker_stages
 from config import settings
 from models import AgentMessage, BacklogItem, Company, CompanyMember, Sprint, User
+from services.contracts import text_codes
 from services.loop.worker import close as worker_close
 from services.loop.worker import messages as worker_messages
 from services.loop.worker import qa_review
+from services.tasks import task_events
 from sqlmodel import select
 from test_review_gate import _FakeNATS, _item_in_review, _run_cycle
 
@@ -226,6 +228,38 @@ def test_filters_by_task_and_kind(test_client, member):
         headers=member["headers"],
     ).json()["messages"]
     assert [m["kind"] for m in limited] == ["retrospective"]
+
+
+def test_a_gate_s_message_carries_the_code_of_its_board_text_a_role_s_none(
+    test_client, member, sqlite_session
+):
+    item = sqlite_session.get(BacklogItem, member["item"])
+    text = text_codes.say("review.retried", "Automatic retry")
+    task_events.record(sqlite_session, item, "retried", "system", text=text)
+    for name in ("Quality gate", "Developer"):
+        sqlite_session.add(
+            worker_messages._message(
+                member["company"],
+                member["sprint"],
+                item.id,
+                name,
+                name,
+                None,
+                "request",
+                text,
+            )
+        )
+    sqlite_session.commit()
+    messages = test_client.get(
+        "/v1/messages",
+        params={"company_id": member["company"], "backlog_item_id": item.id},
+        headers=member["headers"],
+    ).json()["messages"]
+    gate, role = messages[-2:]
+    assert gate["body"] == role["body"] == "Automatic retry"
+    assert gate["message_key"] == "serverText.review.retried"
+    # A role's words are its own, whatever they say.
+    assert "message_key" not in role
 
 
 def test_rejects_unknown_kinds_and_other_companies(test_client, member):

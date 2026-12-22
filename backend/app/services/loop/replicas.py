@@ -52,6 +52,7 @@ from sqlalchemy import update
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.learning import scrum_master
 from services.platform import locks
 from services.platform.glassroom import publish_glassroom
@@ -59,9 +60,10 @@ from services.tasks import task_events, task_projection
 
 logger = setup_logger("fabrique-replicas")
 
-RECOVERY_NOTE = (
+RECOVERY_NOTE = text_codes.say(
+    "worker.recovered",
     "Worker recovery — unfinished in-progress task no live worker holds "
-    "(a backend restarted or stopped) returned to todo for redispatch."
+    "(a backend restarted or stopped) returned to todo for redispatch.",
 )
 # Read by the board as waiting for a person ("manual triage").
 CRASH_LOOP_NOTE = (
@@ -163,7 +165,11 @@ def _recover_one(
                 "blocked",
                 "system",
                 status="blocked",
-                text=CRASH_LOOP_NOTE.format(count=count),
+                text=text_codes.say(
+                    "worker.crash_loop",
+                    CRASH_LOOP_NOTE.format(count=count),
+                    count=count,
+                ),
             )
             session.commit()
             logger.warning(

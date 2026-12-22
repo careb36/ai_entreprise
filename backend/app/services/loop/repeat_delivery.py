@@ -35,6 +35,8 @@ from typing import Any
 from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
+
 
 def _expected(session: Session, run: AgentRun) -> dict[str, str]:
     """What the run delivered: the backend's expected digests, then the
@@ -84,9 +86,15 @@ def repeated(session: Session, company_id: int, item_id: int) -> dict[str, Any] 
 
 
 def blocked_text(problem: str, same: dict[str, Any], observation: str) -> str:
-    return (
+    return text_codes.say(
+        "gate.repeat_blocked",
         f"{problem.capitalize()} again with the same delivery: run #{same['run_id']} "
         f"sent the same {same['files']} file(s), byte for byte, as run "
         f"#{same['same_as']}, which was refuted — blocked for manual triage "
-        f"instead of another attempt: {observation}"
+        f"instead of another attempt: {observation}",
+        quote=observation,
+        problem=text_codes.problem(problem),
+        run=same["run_id"],
+        same_as=same["same_as"],
+        count=same["files"],
     )

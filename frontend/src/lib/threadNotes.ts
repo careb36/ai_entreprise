@@ -1,5 +1,7 @@
+import type { ServerText } from './serverText'
+
 /** A task's board comment, as the board returns it. */
-export interface ThreadComment {
+export interface ThreadComment extends ServerText {
   author: string
   text: string
   created_at: string

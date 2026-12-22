@@ -26,6 +26,7 @@ from config import settings
 from models import BacklogItem, Company, Sprint
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.loop import sprint_control
 from services.platform import acknowledgements
 from services.tasks import task_events
@@ -33,9 +34,10 @@ from services.workspace import sandbox
 
 PAUSE_PREFIX = "Missing acknowledgement:"
 FOLDER_PREFIX = "No project folder:"
-FOLDER_REASON = (
+FOLDER_REASON = text_codes.say(
+    "reason.no_folder",
     f"{FOLDER_PREFIX} a Manager sets where the work is written in "
-    "Settings > Project folder."
+    "Settings > Project folder.",
 )
 
 
@@ -59,7 +61,7 @@ def unmet(session: Session, company_id: int) -> list[dict[str, str]]:
 
 def refusal(missing: list[dict[str, str]], no_folder: bool = False) -> dict[str, Any]:
     """The 409's detail: what is missing and where to settle it."""
-    messages = [FOLDER_REASON] if no_folder else []
+    messages: list[str] = [FOLDER_REASON] if no_folder else []
     if missing:
         messages.append(
             f"{pause_reason(missing)}. An Owner records it in Settings > "
@@ -89,7 +91,10 @@ def hold_reason(session: Session, company_id: int) -> str | None:
 
 
 def pause_reason(missing: list[dict[str, str]]) -> str:
-    return f"{PAUSE_PREFIX} {', '.join(m['kind'] for m in missing)}"
+    kinds = ", ".join(m["kind"] for m in missing)
+    return text_codes.say(
+        "reason.missing_acknowledgement", f"{PAUSE_PREFIX} {kinds}", kinds=kinds
+    )
 
 
 def hold_task(engine: Any, item_id: int) -> bool:
@@ -109,7 +114,7 @@ def hold_task(engine: Any, item_id: int) -> bool:
                 "paused",
                 task_events.SYSTEM,
                 status="todo",
-                text=f"Paused: {reason}",
+                text=text_codes.paused(reason),
             )
         session.commit()
         return True

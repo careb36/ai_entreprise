@@ -60,6 +60,7 @@ from schemas import SCOPE_HARD_MAX
 from sqlalchemy import update
 from sqlmodel import Session, func, select
 
+from services.contracts import text_codes
 from services.evidence import acceptance
 from services.loop import carry_over, sprint_archive, sprint_control
 from services.planning import sprint_team
@@ -71,10 +72,14 @@ from services.tasks.board import SEND_BACK_MARKER
 SENT_BACK_ON_BOARD = f"{SEND_BACK_MARKER} by a person (moved to To do on the board)."
 # "manual triage" keeps it blocked for a person (``board.blocked_item_next_step``)
 # even when an earlier deliverable is on its thread: the new task carries the work.
-MOVED_NOTE = (
+MOVED_NOTE = text_codes.say(
+    "sprint.task_moved",
     "Moved: a person moved this task to another sprint; it stays here for "
-    "manual triage and the new task carries the work."
+    "manual triage and the new task carries the work.",
 )
+# What the page writes when a person sends a task back or accepts a delivery.
+SENT_BACK_NOTE = "Sent back to work by a person: "
+ACCEPTED_NOTE = "High-risk delivery accepted by a person."
 REOPEN_ACTION = "sprint_reopened"
 REOPENABLE = ("completed", sprint_control.CANCELLED)
 CARRY_SOURCES = ("blocked", "todo")
@@ -244,6 +249,17 @@ def person_fields(session: Session, user: Any) -> dict[str, Any]:
     }
 
 
+def _person_note(comment: str) -> str:
+    """A person's note, with the code of the one the page wrote for them (the
+    fixed words of ``frontend/src/lib/sendBack.ts``): their reason is quoted."""
+    if comment == ACCEPTED_NOTE:
+        return text_codes.say("person.accepted", comment)
+    if comment.startswith(SENT_BACK_NOTE):
+        reason = comment[len(SENT_BACK_NOTE) :]
+        return text_codes.say("person.sent_back", comment, quote=reason)
+    return comment
+
+
 def record_person_change(
     session: Session,
     item: BacklogItem,
@@ -272,7 +288,7 @@ def record_person_change(
             task_events.person_kind(status, comment),
             task_events.PERSON,
             status=status or None,
-            text=comment or None,
+            text=_person_note(comment) or None,
             payload=person_fields(session, user),
             created_at=str(datetime.now(UTC).replace(tzinfo=None)),
         )
