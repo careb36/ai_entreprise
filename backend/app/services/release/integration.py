@@ -281,6 +281,7 @@ def integration_spec(
         "attempt": secrets.token_hex(8),
         # Committed resolutions: still in the branch's history? (#781 point 7)
         "ancestry": conflict_metrics.resolution_commits(session, sprint_id),
+        "lock_files": sandbox.lock_files_request(sandbox.request_for(company)),
         "baseline": True,  # A worktree at the base, for its type check and lint (#781).
     }
     context = {
@@ -528,7 +529,10 @@ async def attempt(
     with Session(engine) as session:
         spec, context = integration_spec(session, sprint_id)
     reply = await workspace_daemon.daemon_request(
-        nats_client, "workspace.git.integrate", spec, INTEGRATE_TIMEOUT_SECONDS
+        nats_client,
+        "workspace.git.integrate",
+        spec,
+        INTEGRATE_TIMEOUT_SECONDS + sandbox.lock_files_wait(),
     )
     test_run = None
     if reply.get("ok") and reply.get("commit"):

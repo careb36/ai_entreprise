@@ -95,7 +95,10 @@ the daemon observed.
   branch that conflicts is skipped and the rest still merged, except the
   branches that build on it (the request's `depends_on`, transitively); a
   conflict the daemon resolves by rule (identical sides, union of changelog
-  fragments and JSON keys) is committed and kept in `details["resolved"]`.
+  fragments and JSON keys) is committed and kept in `details["resolved"]`, and
+  so is one whose lock file the daemon regenerated in the sandbox, with what
+  it observed (`contracts/lock_files`, issue #1014); a lock file left to a
+  person gives the row's `details["reason"]`.
   The first conflict stays the row's `conflict` (its report carries each
   conflicted file's base, ours and theirs; a resolution goes through the
   daemon's verified `workspace.git.resolve`); every conflict is in
@@ -109,7 +112,8 @@ the daemon observed.
 - `conflict_resolution.py`: when an integration stops at a conflict, asks the
   DevOps agent (the prompt and the reading of its answer are
   `contracts/conflict_prompt`, which the loop also uses on a task's own
-  branch) for the text of each conflict region (or a refusal) and hands
+  branch) for the text of each conflict region (or a refusal; never a lock
+  file's, which the daemon regenerates afterwards) and hands
   it to the daemon's `workspace.git.resolve`, which commits only when no
   marker is left, each file parses, the text outside the regions is git's
   merge byte for byte, no test either side holds is lost and both sides'

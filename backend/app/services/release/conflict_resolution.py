@@ -41,7 +41,9 @@ branch and git conflicts (``loop/task_branch_resolution``).
 At most ``MAX_PER_SPRINT`` resolutions are attempted per sprint, so a
 resolver that keeps failing cannot loop. Without a DevOps agent, or a
 conflict report without regions (an older daemon, a file left out for size),
-nothing is attempted.
+nothing is attempted. A dependency lock file is never put to DevOps: the
+daemon regenerates it once the other files' answer passed (``lock_files``,
+issue #1014), or the conflict waits for a person without DevOps being asked.
 """
 
 from __future__ import annotations
@@ -52,11 +54,11 @@ from typing import Any
 from config import settings
 from llm_proxy_client import LLMProxyClient
 from logging_config import setup_logger
-from models import Agent, Procedure
+from models import Agent, Company, Procedure
 from models.integration import SprintIntegration
 from sqlmodel import Session, select
 
-from services.contracts import roles
+from services.contracts import lock_files, roles
 from services.contracts.conflict_prompt import (
     CLAIM_MAX_CHARS,
     claim_of,
@@ -68,7 +70,7 @@ from services.contracts.conflict_prompt import (
     status_of,
 )
 from services.models import company_models
-from services.workspace import workspace_daemon
+from services.workspace import sandbox, workspace_daemon
 
 logger = setup_logger(__name__)
 
@@ -91,6 +93,20 @@ def resolver_procedures(session: Session, company_id: int) -> list[Procedure]:
             )
             .order_by(Procedure.id)
         ).all()
+    )
+
+
+def lock_files_part(
+    session: Session, company_id: int, conflict: dict[str, Any] | None
+) -> tuple[dict[str, Any], float]:
+    """What a ``workspace.git.resolve`` request adds when a lock file waits for
+    the other files (issue #1014), and how long the daemon may then take."""
+    if not lock_files.waits(conflict):
+        return {}, RESOLVE_TIMEOUT_SECONDS
+    box = sandbox.request_for(session.get(Company, company_id))
+    return (
+        {"lock_files": sandbox.lock_files_request(box)},
+        RESOLVE_TIMEOUT_SECONDS + sandbox.lock_files_wait(),
     )
 
 
@@ -161,7 +177,8 @@ async def resolve(nats_client: Any, engine: Any, row_id: int) -> dict[str, Any] 
         in_force = resolver_procedures(session, company_id)
         prompt = prompt_for(conflict, row.tasks, procedures_text(in_force))
         procedures = [{"id": p.id, "version": p.version} for p in in_force]
-        spec_base = {"workspace_root": row.repository, "branch": row.branch}
+        locks, timeout = lock_files_part(session, company_id, conflict)
+        spec_base = {"workspace_root": row.repository, "branch": row.branch, **locks}
         system = agent.system_prompt
     note: dict[str, Any] = {
         "resolver": f"DevOps ({model})",
@@ -191,7 +208,7 @@ async def resolve(nats_client: Any, engine: Any, row_id: int) -> dict[str, Any] 
                 "files": files,
                 "resolver": note["resolver"],
             },
-            RESOLVE_TIMEOUT_SECONDS,
+            timeout,
         )
     except Exception as exc:  # noqa: BLE001 - A daemon that cannot resolve leaves it to a person.
         reason = str(getattr(exc, "message", "") or exc)[:300]
@@ -209,6 +226,7 @@ __all__ = [
     "REQUESTED_BY",
     "attempts",
     "claim_of",
+    "lock_files_part",
     "observed_of",
     "parse",
     "procedures_text",

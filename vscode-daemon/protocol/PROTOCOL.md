@@ -87,7 +87,7 @@ connects), under `abilities` (`vscode-daemon/abilities.py`):
 | --- | --- |
 | `abilities_version` | The announcement's own shape (`abilities.ABILITIES_VERSION`, 1). Adding a subject or a feature keeps it; the backend reads versions up to `daemon_abilities.SUPPORTED_ABILITIES_VERSION` and treats a higher one as no announcement. |
 | `subjects` | Every request subject the daemon serves (kept equal to `daemon.subscriptions` by `test_daemon_protocol.py`). |
-| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15, §5.16, §5.18). `lsp` on `workspace.related` (§5.16) is announced only while the daemon's machine configures a usable language server. |
+| `features` | Per subject, the optional request fields added within version 1 that it honours (§5.1, §5.1.1, §5.1.4, §5.1.5, §5.1.6, §5.2, §5.6, §5.7, §5.8, §5.10, §5.15, §5.16, §5.18, §5.21). `lsp` on `workspace.related` (§5.16) is announced only while the daemon's machine configures a usable language server. |
 
 **A claim, never an observation.** The backend (`daemon_liveness`, with
 `daemon_abilities`) keeps the announcement per daemon under
@@ -106,6 +106,7 @@ choose whether to send a request and how to word a reply that lacks a field:
 | `workspace.git.overlap` (`services/loop/branch_overlap`, issue #781) | Not asked: no overlap is observed during the sprint; the integration still finds a conflict at the end. | Not asked either: only a daemon that announces it is asked. |
 | `workspace.git.resolve` (issue #781) | No resolution: the conflict waits for a person, as before. | Not asked: only a daemon that announces it resolves. |
 | `task_branch` on `workspace.git.resolve` (`services/loop/task_branch_resolution`, issue #781) | Not asked: an `update_from` conflict is left to the integration, as before. | Not asked either. |
+| `lock_files` on the merge subjects (issue #1014, §5.21) | The field is sent all the same: an older daemon ignores it, and the backend asks no agent about a lock file. | As with `false`. |
 | `workspace.git.tag` (`services/release/audit_tag`, issue #830) | Not asked: the sprint's `git_tag` anchor is recorded `failed`, "the workspace daemon does not announce workspace.git.tag". | Asked; nobody answering is recorded the same way, as undelivered. |
 | `workspace.instructions` (`services/loop/worker/project_instructions.py`) | Not asked: the prompts go without the project's instruction files, as before. | Asked; nobody answering (an older daemon) or an error leaves the section out, as before. |
 | `lsp` on `workspace.related` (`services/tools/lsp_navigation`, issue #893) | Not asked: the navigation tools answer from the code graph. | Not asked either. |
@@ -348,8 +349,8 @@ A daemon from before it ignores the fields and replies without them.
 
 A `sandbox` with `stack_image: true` and no `image` asks for the project's
 own image (`stack_image.py`): the daemon reads the toolchains from the marker
-files at the folder's root and in its direct folders (`python`, `node`,
-`go`), writes the Dockerfile from fixed templates (nothing from the project
+files at the folder's root and in its direct folders (`python`, `uv`,
+`node`, `go`), writes the Dockerfile from fixed templates (nothing from the project
 but those names), and runs from `fabrique-stack:<16 hex of the Dockerfile's
 sha256>`, built first when the machine does not have it (no build context;
 one build per tag at a time; at most `FABRIQUE_STACK_BUILD_SECONDS`, 1800).
@@ -1190,6 +1191,46 @@ on disk is never changed. `host` mode has no mounts, so it is refused.
 `required`) and `sandbox_variables` (`allowed`). A daemon that sends none is
 from before this section. Additive for the wire: protocol version 1. Covered
 by `vscode-daemon/tests/test_operator_limits.py`.
+
+### 5.21 A conflicted lock file, regenerated in the sandbox (additive, issue #1014)
+
+`workspace.git.integrate`, `workspace.git.resolve`, `workspace.git.prepare`
+and `workspace.console.prepare` take `lock_files`, announced as the feature
+`lock_files` on each: `sandbox`, as `workspace.execute` takes it, and
+`timeout_seconds`, for every lock file of the request together (at most 900,
+600 when missing), the build of a missing stack image included.
+
+A conflict in a dependency lock file (`lock_files.NAMES`) is never merged as
+text by the rules of §5.13 nor by a `git rerere` replay, and its stages are
+never sent: its entry in `stages` is `path` and `lock_file: true`. Once every
+other conflicted file of the merge is resolved and passed its checks, the
+daemon copies the merged tree beside its worktrees with *our* side of the
+lock file, and runs the package manager there (`lock_regen.py`):
+`package-lock.json` with npm, `poetry.lock` with Poetry, `uv.lock` with uv
+(the stack image has uv when the project has a `uv.lock`). Never in host
+mode, whatever the request or the daemon's floor says; the network is the
+sandbox's `network`; the operator's limits (§5.19) and
+`FABRIQUE_COMMAND_DENY` apply. The result is refused when any other file of
+the copy changed, when it does not parse, or when it lacks a dependency the
+merged manifest declares.
+
+The file then joins the merge's commit: method `lock-regenerated` in
+`resolved`, with `observed` beside it. When it does not, the conflict (or the
+reply of `workspace.git.resolve`, or the `updated` entry) carries
+`lock_files`, one entry per lock file:
+
+| Field | Meaning |
+| --- | --- |
+| `path`, `tool` | The file, and its package manager when one here regenerates it. |
+| `state` | `waiting`: another file of the merge is still in conflict; `workspace.git.resolve` regenerates it once that is resolved. `regenerated`. `person`: left to a person. |
+| `reason` | Why, for `waiting` and `person`. |
+| `observed` | Only once the command was about to run, read by the daemon: `command`, `tool_version`, `exit_code`, `timed_out`, `sha256_before` (our side) and `sha256_after`, `other_files_changed`, `output_tail`, `sandbox` (what was applied). |
+
+`workspace.git.resolve` refuses a resolution that names a lock file. A request
+without `lock_files` (an older backend) regenerates nothing: every lock file
+in conflict is `person`. A daemon from before this ignores the field and
+sends a lock file's regions like any other's; the backend then asks no agent
+and leaves the conflict to a person.
 
 ## 6. Conformance fixtures
 

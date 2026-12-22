@@ -13,8 +13,9 @@ What is kept on the ``SprintIntegration``: ``conflict`` stays the first
 conflict, with its stages (``conflict_resolution`` resolves that one), and
 ``details`` holds every conflict (``conflicts``: branch, task, files, git's
 message), the skipped dependents (``skipped``, with the conflicted branches
-they wait for) and the deterministic resolutions (``resolved``: per merge,
-each file and its method). Integrating again (``integration_jobs``) picks the
+they wait for), why a lock file is left to a person (``reason``, issue #1014)
+and the deterministic resolutions (``resolved``: per merge, each file, its
+method and what was observed of a regenerated lock file). Integrating again (``integration_jobs``) picks the
 skipped branches up; the merged ones are already in the branch's history.
 """
 
@@ -24,6 +25,8 @@ from typing import Any
 
 from models import BacklogItem
 from sqlmodel import Session, select
+
+from services.contracts import lock_files
 
 # What each conflict after the first keeps; the first is the row's ``conflict``.
 CONFLICT_KEYS = ("branch", "files", "message")
@@ -76,20 +79,22 @@ def details(reply: dict[str, Any], task_of: dict[str, Any]) -> dict[str, Any]:
             "task_id": task_of.get(r.get("branch")),
             "branch": r.get("branch"),
             "commit": r.get("commit"),
-            "files": [
-                {"path": f.get("path"), "method": f.get("method")}
-                for f in r.get("files") or []
-                if isinstance(f, dict)
-            ],
+            "files": lock_files.resolved_files(r.get("files")),
         }
         for r in reply.get("resolved") or []
         if isinstance(r, dict)
     ]
     conflicts = [
-        {"task_id": task_of.get(c.get("branch"))} | {k: c.get(k) for k in CONFLICT_KEYS}
+        {"task_id": task_of.get(c.get("branch"))}
+        | {k: c.get(k) for k in CONFLICT_KEYS}
+        | ({"lock_files": notes} if (notes := lock_files.notes_of(c)) else {})
         for c in conflicts_of(reply)
     ]
-    return {"conflicts": conflicts, "skipped": skipped, "resolved": resolved}
+    # A lock file left to a person: the reason they read (issue #1014).
+    why = lock_files.reason(conflicts[0]) if conflicts else None
+    return {"conflicts": conflicts, "skipped": skipped, "resolved": resolved} | (
+        {"reason": why} if why else {}
+    )
 
 
 def task_states(context: dict[str, Any], reply: dict[str, Any]) -> list[dict[str, Any]]:

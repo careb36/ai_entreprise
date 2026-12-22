@@ -9,7 +9,8 @@ Node with npm, and git. Here the daemon builds the image the project needs:
    ``package.json``, ``go.mod``…), from a fixed list.
 2. ``dockerfile`` writes the Dockerfile for those toolchains from fixed
    templates: a Python base with git, Node and Go copied from their official
-   images, Poetry and pytest pinned. Nothing in it comes from the project's
+   images, Poetry and pytest pinned, and uv when a ``uv.lock`` is there
+   (issue #1014). Nothing in it comes from the project's
    files but the list of toolchain names, so an agent that writes in the
    worktree can add a toolchain at most, never a ``RUN`` line.
 3. ``ensure`` tags it ``fabrique-stack:<first 16 hex of its sha256>``, uses
@@ -45,6 +46,7 @@ NODE_IMAGE = "node:22-bookworm-slim"
 GO_IMAGE = "golang:1.23-bookworm"
 POETRY = "poetry==2.1.3"
 PYTEST = "pytest==8.3.5"
+UV = "uv==0.11.32"
 TAG_PREFIX = "fabrique-stack"
 LABEL = "dev.fabrique.stack-image"
 # The longest one build may take (``FABRIQUE_STACK_BUILD_SECONDS``).
@@ -54,10 +56,11 @@ SKIP_DIRS = frozenset({"node_modules", "venv", ".venv", "__pycache__", "dist", "
 
 MARKERS: dict[str, tuple[str, ...]] = {
     "python": ("pyproject.toml", "requirements.txt", "setup.py", "setup.cfg", "Pipfile"),
+    "uv": ("uv.lock",),
     "node": ("package.json",),
     "go": ("go.mod",),
 }
-ORDER = ("python", "node", "go")
+ORDER = ("python", "uv", "node", "go")
 
 _LOCKS: dict[str, threading.Lock] = {}
 _LOCKS_GUARD = threading.Lock()
@@ -91,6 +94,8 @@ def dockerfile(names: list[str]) -> str:
     ]
     if "python" in chosen:
         lines.append(f"RUN pip install --no-cache-dir {POETRY} {PYTEST}")
+    if "uv" in chosen:
+        lines.append(f"RUN pip install --no-cache-dir {UV}")
     if "node" in chosen:
         lines += [
             f"COPY --from={NODE_IMAGE} /usr/local/bin/node /usr/local/bin/node",
@@ -135,10 +140,11 @@ def _lock(tag: str) -> threading.Lock:
         return _LOCKS.setdefault(tag, threading.Lock())
 
 
-def ensure(runtime: str, root: str) -> dict[str, Any]:
+def ensure(runtime: str, root: str, limit: int | None = None) -> dict[str, Any]:
     """The image for *root*'s stacks: on the machine already, or built now.
 
-    The reply has ``image`` (the tag) on success, else ``error`` with the
+    A build takes at most *limit* seconds when given, and never more than
+    ``build_seconds``. The reply has ``image`` (the tag) on success, else ``error`` with the
     reason; never an image that was not built from the templates."""
     names = toolchains(root)
     text = dockerfile(names)
@@ -150,14 +156,15 @@ def ensure(runtime: str, root: str) -> dict[str, Any]:
         "source": "generated",
         "observed_by": "daemon",
     }
+    allowed = min(limit or build_seconds(), build_seconds())
     with _lock(tag):
         if _present(runtime, tag):
             return {**report, "image": tag, "built": False}
         started = time.monotonic()
         try:
-            done = exit_cleanup.call([runtime, "build", "-t", tag, "-"], build_seconds(), input=text.encode("utf-8"))
+            done = exit_cleanup.call([runtime, "build", "-t", tag, "-"], allowed, input=text.encode("utf-8"))
         except subprocess.TimeoutExpired:
-            return {**report, "error": f"the stack image build took longer than {build_seconds()}s"}
+            return {**report, "error": f"the stack image build took longer than {allowed}s"}
         except OSError as exc:
             return {**report, "error": f"{os.path.basename(runtime)} build could not start: {exc}"}
         took = int((time.monotonic() - started) * 1000)

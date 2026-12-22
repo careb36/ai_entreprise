@@ -5982,6 +5982,19 @@
       "unverifiable": "could not run"
     }
   },
+  "lockFiles": {
+    "title": "Lock files in conflict",
+    "note": "A dependency lock file is never merged as text nor given to an agent: the project's package manager writes it again in the sandbox. This is what the workspace daemon observed.",
+    "on": "on integration #{{id}}",
+    "exit": "exit status {{code}}",
+    "noExit": "did not finish",
+    "hashes": "sha256 {{before}} → {{after}}",
+    "state": {
+      "regenerated": "regenerated",
+      "waiting": "waits for the other files",
+      "person": "a person decides"
+    }
+  },
   "conflictMetrics": {
     "title": "Merge conflicts",
     "count_one": "{{count}} conflict",

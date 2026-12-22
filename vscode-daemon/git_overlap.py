@@ -42,6 +42,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import git_auto_resolve
 import git_resolve
+import lock_regen
 from git_workspace import GitError, _out, merge_one, merge_state, run_git
 
 _TASK_BRANCH = re.compile(r"^fabrique/task-\d{1,12}$")
@@ -121,15 +122,18 @@ def overlap(workspace_root: str, branch: str, others: List[Any]) -> Dict[str, An
     return reply
 
 
-def update_from(root: Path, worktree: Path, branches: Any) -> List[Dict[str, Any]]:
+def update_from(root: Path, worktree: Path, branches: Any, lock_request: Any = None) -> List[Dict[str, Any]]:
     """Merge each of *branches* into *worktree*, what git observed for each.
 
     ``merged`` (with the source commit, the parent and the merge commit),
     ``resolved`` (the same, a conflict resolved by rule, with each file's
     method), ``already`` (in ``HEAD``), ``missing``, ``refused`` (not a task
     branch) or ``conflict`` (aborted, with the conflicted files; ``HEAD``
-    unchanged).
+    unchanged). *lock_request* is the request's ``lock_files``: a conflicted
+    lock file is regenerated with it (``lock_regen``), or the conflict's own
+    ``lock_files`` says why not.
     """
+    locks = lock_regen.Regenerator(lock_request)
     named = list(dict.fromkeys(b for b in branches if isinstance(b, str)))[:MAX_OTHERS] if isinstance(branches, list) else []
     observed: List[Dict[str, Any]] = []
     for ref in named:
@@ -146,7 +150,7 @@ def update_from(root: Path, worktree: Path, branches: Any) -> List[Dict[str, Any
             continue
         listed = run_git(["diff", "--name-only", "-z", "--diff-filter=U"], worktree, check=False).stdout
         branch = _out(["rev-parse", "--abbrev-ref", "HEAD"], worktree)
-        how = git_auto_resolve.resolve_merge(worktree, ref, branch) if listed else None
+        how = git_auto_resolve.resolve_merge(worktree, ref, branch, locks) if listed else None
         if how:
             observed.append({"branch": ref, "state": "resolved", "source": source, "parent": parent,
                              "commit": _out(["rev-parse", "HEAD"], worktree), "resolved": how})
@@ -157,6 +161,7 @@ def update_from(root: Path, worktree: Path, branches: Any) -> List[Dict[str, Any
             "files": sorted(f for f in listed.split("\0") if f)[:MAX_FILES],
             "head_unchanged": _out(["rev-parse", "HEAD"], worktree) == parent,
             "message": ((result.stderr or "") + (result.stdout or "")).strip()[-500:],
+            **({"lock_files": locks.notes} if listed and locks.notes else {}),
         })
     first = next((o for o in observed if o["state"] == "conflict"), None)
     if first is not None:

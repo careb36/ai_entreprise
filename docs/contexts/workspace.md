@@ -149,8 +149,9 @@ with a JSON Schema and recorded fixtures per subject that both sides replay.
 
 ### Sandbox and images
 
-- `sandbox.py`: the sandbox request for a company (`request_for`, `scope_for`)
-  and the cache reset.
+- `sandbox.py`: the sandbox request for a company (`request_for`, `scope_for`),
+  the one a conflicted lock file is regenerated in (`lock_files_request`: the
+  network of a dependency install) and the cache reset.
 - `stack_image.py`: the project's own sandbox image, built by the daemon from
   fixed templates when `DELIVERY_SANDBOX_IMAGE` is empty.
 - `browser_images.py`: picks the browser image for the project's Playwright
@@ -262,7 +263,12 @@ Dependencies are `nats-py` and `nkeys`, locked with hashes in
   verified and committed, replays them through `git_auto_resolve`; La
   Fabrique's merges run with `rerere.enabled=false`, so git never replays on
   its own; no structured merge: Mergiraf is GPL-3.0, outside the licence
-  policy), `delivery_journal.py`
+  policy), `lock_files.py` and `lock_regen.py` (issue #1014, PROTOCOL.md
+  §5.21: a conflicted `package-lock.json`, `poetry.lock` or `uv.lock` written
+  again by its package manager once the merge's other files are resolved, in
+  the sandbox and never on the host, on a copy of the merged tree in which
+  only the lock file may change; any other lock file, or a failure, is a
+  person's with the reason), `delivery_journal.py`
   (a queued delivery applied once), `project_lock.py` (one writer per project).
 - Execution: `command_policy.py`, `shell_exec.py`, `host_process.py` (host
   runs: the scrubbed environment, the process tree; ported in part from

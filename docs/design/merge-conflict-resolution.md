@@ -152,6 +152,36 @@ conflicts (two tasks adding lines at the same place) are mechanical.
    issue #781; an exception is the owner's to grant). Reference only, no
    code: Git's own `rerere` documentation.
 
+   **Lock files are regenerated, never merged (issue #1014).** A dependency
+   lock file is a resolver's output: a text merged by hand can install a set
+   no resolver chose. So no rule above, no `rerere` replay and no agent
+   touches one, and its stages are never sent. Once every other conflicted
+   file of the merge is resolved (by rule, or by DevOps through
+   `workspace.git.resolve`), `vscode-daemon/lock_regen.py` runs the project's
+   package manager on a copy of the merged tree: npm
+   (`npm install --package-lock-only --ignore-scripts`), Poetry
+   (`poetry lock`; `--no-update` in Poetry 1) or uv (`uv lock --no-build`).
+   The copy holds *our* side of the lock file, so each tool keeps the versions
+   the branch merged into had; what only *theirs* had is resolved again, and
+   may be a newer version than theirs locked. It runs only in the delivery
+   sandbox, never on the host, with the network of a dependency install
+   (`DELIVERY_INSTALL_NETWORK`, off when installs are off) and within
+   `DELIVERY_INSTALL_TIMEOUT_SECONDS` for all the lock files of a request.
+   Every file of the copy is hashed before and after: anything but the lock
+   file changed refuses the result. The new file must parse and hold every
+   dependency the merged manifest declares; that stands in for the
+   lines-kept check, which has no meaning for a generated file. Then it joins
+   the merge's one commit (method `lock-regenerated`), and the suite, the type
+   check and the lint judge the merged tree as after any resolution. The
+   command, its exit status and the sha256 before and after are the daemon's
+   observation (`observed`). No tool, sandbox or network, a failure, one side
+   deleted, or another lock file (`yarn.lock`, `Cargo.lock`…): a person, with
+   the reason. Reference (ideas only, no code): npm's own handling of a
+   conflicted lock file (fix `package.json` by hand, then `npm install
+   --package-lock-only`), and Renovate and Dependabot, which run the package
+   manager on the updated manifest rather than merge, Renovate with scripts
+   off by default.
+
 7. **The merged tree is type checked and linted (point 4).** At the
    integrated commit the integration runs the project's test command and the
    folders' suites, as before, and now each folder's `lint` and `typecheck`
@@ -286,6 +316,8 @@ resolver, and anything in the branches it reads, is untrusted.
 | Denial of service | A huge answer, or a loop of failed resolutions | Capped prompt and answer sizes, file and region limits in the daemon, three attempts per sprint. |
 | Information disclosure | Conflicted file contents sent to the model provider | The same provider already reads these files during the tasks. |
 | Tampering: plant a recorded resolution | Write a resolution into `rr-cache` that drops a side or adds a line | A replay is a claim: it must pass every check, the text outside the regions included, and write no line of its own (`own_lines`); otherwise nothing is committed and DevOps is asked as before. Merges run with `rerere.enabled=false`, so only `git_rerere` replays, never git on its own. |
+| Elevation: project code runs while a lock file is regenerated (issue #1014) | A branch's package script, build backend or package manager plugin | Only in the sandbox, on a copy with no `.git`, never on the host; npm runs no script and uv builds no third-party source. Residual: uv may build the project's own packages, and Poetry may build a source distribution that has no wheel, to read their metadata: both stay in the sandbox, with an install's network. |
+| Tampering: a regenerated lock file carries more than the resolution | The run also edits the manifest or a source file, or replaces the lock file by a link | Every other file of the copy must be unchanged and the lock file a regular file; only its bytes enter the merge. Residual: its content is what the registries and the project's own configuration answered, as at any install. |
 | Tampering: rewrite a task's own work while bringing it up to date | DevOps answers an `update_from` conflict by dropping the task's own lines | The same checks as at the integration, on the task's branch: every line either side added is kept, the rest is git's merge, no test lost; otherwise nothing is written. Only another task's branch may be merged into a task branch, in La Fabrique's worktree, under the project's lock. |
 | Tampering: weaken the resolver through a procedure | A procedure telling DevOps to keep only one side | A procedure is context for the claim; the daemon's checks still decide. A procedure under which DevOps commits less, or more is held or reverted, is reverted on the integration rows' numbers. |
 
@@ -375,10 +407,14 @@ prevents textual conflicts only).
   thresholds are read from the protected `procedures` module rather than
   changing it. Moving it into `learning`, and adding
   `loop/worker/resolver_round.py` to the protected list, are the owner's.
-- Deterministic resolvers for other shapes: lock files, generated files, a
-  structured (AST) merge. Mergiraf is GPL-3.0, outside the licence policy
+- Deterministic resolvers for other shapes: generated files other than lock
+  files, a structured (AST) merge. Mergiraf is GPL-3.0, outside the licence policy
   (point 2 above); a permissive AST merge, or an exception for Mergiraf, is
   the owner's decision.
+- Lock files beyond npm, Poetry and uv (`yarn.lock`, `pnpm-lock.yaml`,
+  `Cargo.lock`…): their conflicts wait for a person. A lock file git merges
+  without a conflict is git's text merge, as before: only a conflict
+  regenerates it.
 - Holding a task to a file given to another: the read-only access is the
   plan's note and record, not a write the tools refuse; an edit made anyway
   is observed after the delivery (`branch_overlap`) and met by the resolvers.

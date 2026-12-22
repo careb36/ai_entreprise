@@ -36,7 +36,7 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from typing import Any
 
-from services.workspace import daemon_liveness, git_workflow
+from services.workspace import daemon_liveness, git_workflow, sandbox
 
 logger = logging.getLogger("fabrique-task-worker")
 
@@ -132,8 +132,17 @@ def enter(
         payload["forge_policy"] = spec.get("forge_policy")
     else:
         payload["private_git"] = False
+    timeout = git_workflow.delivery_timeout(spec)
+    if spec.get("update_from"):
+        # A conflicted lock file is regenerated in the company's sandbox (#1014).
+        try:
+            box = sandbox.request_for_company_id(company_id, engine)
+            payload["lock_files"] = sandbox.lock_files_request(box)
+            timeout += sandbox.lock_files_wait()
+        except sandbox.PolicyUnavailable as exc:
+            logger.warning("Lock files are left to a person: %s", exc)
     try:
-        reply = request(subject, payload, git_workflow.delivery_timeout(spec))
+        reply = request(subject, payload, timeout)
     except Exception as exc:  # noqa: BLE001 - Said on the evidence, never raised.
         return {
             "ok": False,

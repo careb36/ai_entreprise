@@ -52,6 +52,11 @@ A committed resolution is recorded with ``git rerere`` (``git_rerere``), so
 the same conflict met again (the next integration, a task brought up to date
 by merge) is replayed by ``git_auto_resolve`` and checked again there.
 
+A conflicted dependency lock file is never taken from a resolution: once the
+other files pass, its package manager writes it again (``lock_regen``, the
+request's ``lock_files``, issue #1014), or nothing is committed and
+``problems`` says why. Its stages are never sent (``lock_file``).
+
 ``conflict_stages`` gives the base, ours and theirs of each conflicted file
 (git's index stages 1, 2 and 3) and its conflict ``regions`` (diff3 style,
 with a few lines around each): the input a resolver needs. A resolution
@@ -70,6 +75,8 @@ from typing import Any, Dict, List, Optional
 
 import git_rerere
 import line_endings
+import lock_files
+import lock_regen
 import project_lock
 from git_resolve_checks import (acceptance_differs, match_drops, missing_tests, outside_regions, valid_acceptance,
                                 valid_drops)
@@ -186,6 +193,9 @@ def conflict_stages(worktree: Path, files: List[str]) -> List[Dict[str, Any]]:
     out = []
     used = 0
     for path in files[:MAX_FILES]:
+        if lock_files.is_lock_file(path):  # Its text goes to nobody: it is regenerated (``lock_regen``).
+            out.append({"path": path, "lock_file": True})
+            continue
         entry: Dict[str, Any] = {"path": path, "truncated": False}
         for number, name in ((1, "base"), (2, "ours"), (3, "theirs")):
             text = _stage(worktree, number, path)
@@ -287,7 +297,7 @@ def _abort(worktree: Path) -> None:
 
 
 def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: str,
-            accept: Any = None) -> Dict[str, Any]:
+            accept: Any = None, locks: Any = None) -> Dict[str, Any]:
     """Merge *ref* into *branch* with *files* as the resolution; commit only when every check holds.
 
     *branch* is a sprint branch (the integration), or a task branch brought up
@@ -298,20 +308,21 @@ def resolve(workspace_root: str, branch: str, ref: str, files: list, resolver: s
 
     With *accept* (a person's acceptance of a held resolution), the lines it
     drops must be exactly the accepted ones, and then it is committed.
+    *locks* is the request's ``lock_files`` (``lock_regen.Regenerator``).
     """
     worktree = _worktree(workspace_root, branch)
     if not valid_branch(ref):
         raise GitError(f"not a branch name: {ref!r}")
     if not _TASK_BRANCH.match(branch):
-        return _resolve(worktree, branch, ref, files, resolver, accept)
+        return _resolve(worktree, branch, ref, files, resolver, accept, locks)
     if not _TASK_BRANCH.match(ref) or ref == branch:
         raise GitError(f"a task branch is brought up to date only with another task's branch: {ref!r}")
     with project_lock.lock_for(str(worktree)):
-        return _resolve(worktree, branch, ref, files, resolver, accept)
+        return _resolve(worktree, branch, ref, files, resolver, accept, locks)
 
 
 def _resolve(worktree: Path, branch: str, ref: str, files: list, resolver: str,
-             accept: Any = None) -> Dict[str, Any]:
+             accept: Any = None, locks: Any = None) -> Dict[str, Any]:
     if run_git(["status", "--porcelain"], worktree, check=False).stdout.strip():
         raise GitError("the worktree has uncommitted changes")
     parent = _out(["rev-parse", "HEAD"], worktree)
@@ -331,12 +342,20 @@ def _resolve(worktree: Path, branch: str, ref: str, files: list, resolver: str,
         return report
     # Recorded now, so a resolution committed below is replayed for the same conflict elsewhere.
     git_rerere.preimage(worktree)
+    waiting = [f for f in conflicted if lock_files.is_lock_file(f)]
+    regenerator = lock_regen.Regenerator(locks)
+    regenerable = regenerator.begin(worktree, waiting)
+    if waiting:
+        report["lock_files"] = regenerator.notes
     proposed: Dict[str, str] = {}
     drops: Dict[str, List[Dict[str, str]]] = {}
     for entry in files[:MAX_FILES] if isinstance(files, list) else []:
         path = _inside(entry.get("path")) if isinstance(entry, dict) else None
         content = entry.get("content") if isinstance(entry, dict) else None
         named = valid_drops(entry.get("drops")) if isinstance(entry, dict) else []
+        if path in waiting:
+            report["problems"].append(f"{path}: a lock file is regenerated, never taken from a resolution")
+            continue
         if named is None:
             report["problems"].append(f"{path or entry.get('path')!r}: the named drops are malformed")
             continue
@@ -353,11 +372,13 @@ def _resolve(worktree: Path, branch: str, ref: str, files: list, resolver: str,
         proposed[path] = content
         drops[path] = named
     extra = sorted(set(proposed) - set(conflicted))
-    missing = sorted(set(conflicted) - set(proposed))
+    missing = sorted(set(conflicted) - set(proposed) - set(waiting))
     if extra:
         report["problems"].append(f"writes files git merged on its own: {', '.join(extra)}")
     if missing:
         report["problems"].append(f"leaves conflicted files unresolved: {', '.join(missing)}")
+    if not regenerable:
+        report["problems"] += regenerator.problems()
     for path in conflicted:
         if path in proposed:
             report["files"].append(_check_file(worktree, path, proposed[path], drops.get(path, [])))
@@ -381,9 +402,17 @@ def _resolve(worktree: Path, branch: str, ref: str, files: list, resolver: str,
         _abort(worktree)
         report["ok"], report["held"] = False, True
         return report
+    regenerated = regenerator.regenerate(worktree, proposed)
+    if regenerated is None:
+        _abort(worktree)
+        report["ok"] = False
+        report["problems"] += regenerator.problems()
+        return report
     for path, content in proposed.items():
         write_exact(worktree / path, content)
-    run_git(["add", "--", *sorted(proposed)], worktree)
+    for path, data in regenerated.items():
+        (worktree / path).write_bytes(data)
+    run_git(["add", "--", *sorted([*proposed, *regenerated])], worktree)
     if accepted is None:
         # A resolution that drops lines is a person's decision, never replayed on its own.
         git_rerere.record(worktree)
@@ -401,7 +430,7 @@ def _resolve(worktree: Path, branch: str, ref: str, files: list, resolver: str,
          f"Merge {ref} into {branch}\n\nConflicts resolved by {resolver or 'a resolver'}; "
          f"verified by La Fabrique (markers, parse, {verified}, "
          "the rest as git merged it, no test lost).\n\nFabrique-Resolution: "
-         f"{', '.join(sorted(proposed))}{trailer}"],
+         f"{', '.join(sorted([*proposed, *regenerated]))}{trailer}"],
         worktree,
     )
     report["commit"] = _out(["rev-parse", "HEAD"], worktree)
@@ -418,7 +447,7 @@ async def handle_resolve(nc, msg, reply, request_body) -> None:
     else:
         try:
             body = await asyncio.to_thread(resolve, root, branch, ref, files, str(data.get("resolver") or ""),
-                                           data.get("accept"))
+                                           data.get("accept"), data.get("lock_files"))
         except GitError as e:
             body = {"error": {"status": 409, "message": str(e)}}
     await reply(nc, msg, body)

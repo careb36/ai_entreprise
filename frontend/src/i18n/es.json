@@ -5982,6 +5982,19 @@
       "unverifiable": "no se pudo ejecutar"
     }
   },
+  "lockFiles": {
+    "title": "Archivos de bloqueo en conflicto",
+    "note": "Un archivo de bloqueo de dependencias nunca se fusiona como texto ni se entrega a un agente: el gestor de paquetes del proyecto lo escribe de nuevo en el entorno aislado. Esto es lo que observó el daemon del espacio de trabajo.",
+    "on": "en la integración #{{id}}",
+    "exit": "código de salida {{code}}",
+    "noExit": "no terminó",
+    "hashes": "sha256 {{before}} → {{after}}",
+    "state": {
+      "regenerated": "regenerado",
+      "waiting": "espera a los demás archivos",
+      "person": "decide una persona"
+    }
+  },
   "conflictMetrics": {
     "title": "Conflictos de fusión",
     "count_one": "{{count}} conflicto",

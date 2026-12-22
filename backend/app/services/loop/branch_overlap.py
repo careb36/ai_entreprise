@@ -42,6 +42,7 @@ from typing import Any
 from models import BacklogItem
 from sqlmodel import Session, select
 
+from services.contracts import lock_files
 from services.tasks import board, task_events
 from services.workspace import daemon_liveness, git_workflow, workspace_daemon
 
@@ -68,6 +69,7 @@ _KEPT = (
     "files",
     "resolved",
     "resolution",
+    "lock_files",
 )
 
 
@@ -169,6 +171,8 @@ def update_text(entry: dict[str, Any]) -> str:
         if attempt
         else ""
     )
+    if why := lock_files.reason(entry):
+        asked += f" Not regenerated: {why}."
     return (
         f"{board.OVERLAP_PREFIX}merging {branch} (at {source}) into this task's "
         f"branch before this attempt conflicted in "

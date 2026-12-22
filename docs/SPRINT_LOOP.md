@@ -176,7 +176,8 @@ the LangGraph graph is only an optional kickoff conversation.
    (`services/loop/branch_overlap.py`, issue #781), never a verdict. Once
    one of the two is done, the other's next attempt starts from a worktree
    into which the daemon merged the done task's branch (`update_from`;
-   merge, never rebase; a conflict resolved by rule, by a verified rerere
+   merge, never rebase; a conflict resolved by rule, a lock file regenerated
+   by its package manager in the sandbox (issue #1014), by a verified rerere
    replay, or by DevOps region by region on the task's branch with the
    daemon's checks, `services/loop/task_branch_resolution.py`, else aborted
    with nothing written), recorded on its timeline.

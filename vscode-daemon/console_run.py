@@ -199,7 +199,7 @@ def prepare(workspace_root: str, data: Dict[str, Any], resolve=None) -> Dict[str
             _put_back(worktree, admin, "HEAD")
             merged = git_workspace.merge_branches(root, worktree, [str(b) for b in spec.get("merge") or []])
             # Done tasks it was seen to conflict with, merged on purpose (#781 point 1).
-            updated = git_overlap.update_from(root, worktree, spec.get("update_from") or [])
+            updated = git_overlap.update_from(root, worktree, spec.get("update_from") or [], data.get("lock_files"))
             head = git(worktree, admin, ["rev-parse", "HEAD"]).stdout.strip()
             _put_back(worktree, admin, head)
             taken = guard(worktree, admin)
