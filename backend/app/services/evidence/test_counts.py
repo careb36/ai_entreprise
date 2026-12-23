@@ -383,12 +383,6 @@ def _changes_code(evidence: dict[str, Any] | None, folder: str) -> bool:
     return any(p.startswith(prefix) for p in required_checks.code_paths(paths))
 
 
-def _said(counts: dict[str, int | None]) -> str:
-    parts = [f"{counts.get(_PASSED) or 0} passed"]
-    parts += [f"{counts[k]} {k}" for k in (_FAILED, _SKIPPED) if counts.get(k)]
-    return ", ".join(parts)
-
-
 def judge(
     run: dict[str, Any],
     evidence: dict[str, Any] | None,
@@ -409,26 +403,27 @@ def judge(
         return {
             "outcome": "pass",
             "observation": observation_texts.tests_passed(
-                target, _said(counts), counts, truncated
+                target,
+                counts[_PASSED],
+                counts.get(_FAILED),
+                counts.get(_SKIPPED),
+                truncated,
             ),
             "counts": counts,
         }
     skipped = counts.get(_SKIPPED)
     if not _changes_code(evidence, str(run.get("folder") or "")):
-        where = f" in {run['folder']}/" if run.get("folder") else ""
         return {
             "outcome": "pass",
-            "observation": observation_texts.tests_none_passed(
-                target, skipped, truncated, no_code=True, where=where
+            "observation": observation_texts.tests_none_no_code(
+                target, skipped, run.get("folder"), truncated
             ),
             "counts": counts,
         }
     return {
         "outcome": VERDICT_UNVERIFIABLE,
         "cause": NO_TEST_PASSED if skipped else NO_TESTS_RAN,
-        "observation": observation_texts.tests_none_passed(
-            target, skipped, truncated, no_code=False
-        ),
+        "observation": observation_texts.tests_none_passed(target, skipped, truncated),
         "counts": counts,
     }
 

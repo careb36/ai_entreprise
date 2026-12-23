@@ -140,11 +140,19 @@ def file_unreported(path: str) -> CodedText:
 
 def file_not_written(path: str, status: str | None, error: Any) -> CodedText:
     reason = f": {error}" if error else ""
+    if not status:
+        return text_codes.say(
+            "observed.file_not_written",
+            f"{path} not written{reason}",
+            quote=error,
+            path=path,
+        )
     return text_codes.say(
-        "observed.file_not_written",
-        f"{path} {status or 'not written'}{reason}",
-        quote=error or status,
+        "observed.file_status",
+        f"{path} {status}{reason}",
+        quote=error,
         path=path,
+        status=status,
     )
 
 
@@ -264,12 +272,17 @@ def tests_not_found(command: str, code: Any, reason: str, cut: str) -> CodedText
 
 
 def tests_required(paths: list[str], shown: int) -> CodedText:
-    more = len(paths) - shown
-    listed = ", ".join(paths[:shown]) + (f" and {more} more" if more > 0 else "")
+    lead = "not run: no test observation for a delivery that changes code"
+    listed, more = paths[:shown], len(paths) - shown
+    if more > 0:
+        return text_codes.say(
+            "observed.tests_required_more",
+            f"{lead} ({', '.join(listed)} and {more} more)",
+            paths=listed,
+            more=more,
+        )
     return text_codes.say(
-        "observed.tests_required",
-        f"not run: no test observation for a delivery that changes code ({listed})",
-        paths=[*paths[:shown], *(["…"] if more > 0 else [])],
+        "observed.tests_required", f"{lead} ({', '.join(listed)})", paths=listed
     )
 
 
@@ -284,37 +297,70 @@ def tests_uncounted(command: str, cut: str) -> CodedText:
 
 
 def tests_passed(
-    command: str, said: str, counts: dict[str, int | None], cut: str
+    command: str, passed: int, failed: int | None, skipped: int | None, cut: str
 ) -> CodedText:
+    """Only the counts the run stated: one it did not is not said to be zero."""
+    counts = [text_codes.say("observed.count_passed", f"{passed} passed", count=passed)]
+    if failed:
+        counts.append(
+            text_codes.say("observed.count_failed", f"{failed} failed", count=failed)
+        )
+    if skipped:
+        counts.append(
+            text_codes.say(
+                "observed.count_skipped", f"{skipped} skipped", count=skipped
+            )
+        )
     return text_codes.say(
         "observed.tests_passed",
-        f"{command} exited 0: {said}{cut}",
+        f"{command} exited 0: {', '.join(counts)}{cut}",
         command=command,
-        passed=counts.get("passed") or 0,
-        failed=counts.get("failed") or 0,
-        skipped=counts.get("skipped") or 0,
+        counts=counts,
         cut=cut,
     )
 
 
-def tests_none_passed(
-    command: str, skipped: int | None, cut: str, no_code: bool, where: str = ""
-) -> CodedText:
-    what = f"no test passed ({skipped} skipped)" if skipped else "no test ran"
-    if no_code:
+def _none(skipped: int | None) -> CodedText:
+    if skipped:
         return text_codes.say(
-            "observed.tests_none_no_code",
-            f"{command} exited 0, but {what}; the delivery changes no code{where}{cut}",
+            "observed.none_passed",
+            f"no test passed ({skipped} skipped)",
+            count=skipped,
+        )
+    return text_codes.say("observed.none_ran", "no test ran")
+
+
+def tests_none_no_code(
+    command: str, skipped: int | None, folder: str | None, cut: str
+) -> CodedText:
+    none = _none(skipped)
+    text = f"{command} exited 0, but {none}; the delivery changes no code"
+    if folder:
+        return text_codes.say(
+            "observed.tests_none_no_code_in",
+            f"{text} in {folder}/{cut}",
             command=command,
-            skipped=skipped or 0,
+            none=none,
+            folder=folder,
             cut=cut,
         )
     return text_codes.say(
+        "observed.tests_none_no_code",
+        f"{text}{cut}",
+        command=command,
+        none=none,
+        cut=cut,
+    )
+
+
+def tests_none_passed(command: str, skipped: int | None, cut: str) -> CodedText:
+    none = _none(skipped)
+    return text_codes.say(
         "observed.tests_none_passed",
-        f"{command} exited 0, but {what}: an exit status of 0 with no passing "
+        f"{command} exited 0, but {none}: an exit status of 0 with no passing "
         f"test does not show that the code works{cut}",
         command=command,
-        skipped=skipped or 0,
+        none=none,
         cut=cut,
     )
 

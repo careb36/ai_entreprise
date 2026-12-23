@@ -9,7 +9,11 @@ count back through ``GET /v1/analytics/gate_refutations``.
 """
 
 import asyncio
+import json
+import re
+from collections import Counter
 from datetime import datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -18,11 +22,12 @@ from models.agent_run import AgentRun, Verification
 from models.company import Company
 from models.event import TaskEvent
 from models.sprint import BacklogItem, Sprint
-from services.contracts import text_codes
+from services.contracts import sandbox_report, text_codes, tool_calls
 from services.evidence import (
     delivery_gate,
     evidence_origin,
     observation_texts,
+    test_counts,
     verification,
 )
 from services.loop import task_worker
@@ -370,3 +375,157 @@ def test_a_gate_quotes_an_observation_with_its_code(db):
     assert kept == unread and text_codes.fields(kept) == text_codes.fields(unread)
     # An older record, or one with no code, is the sentence alone.
     assert text_codes.fields(text_codes.restored({"said": "old"}, "said")) == {}
+
+
+_FILES = [f"src/pkg{n}/mod{n}.py" for n in range(30)]
+_LONG = "src/" + "deep/" * 90 + "end.py"
+_CUTS = [
+    "",
+    observation_texts.output_cut(
+        {"output_truncated": True, "output_limit": 901, "output_bytes": 9002}
+    ),
+    observation_texts.output_cut({"output_truncated": True}),
+]
+
+
+def _judged(output: str, **run) -> str:
+    changed = [{"path": "docs/a.md", "status": "written"}] if run else None
+    return test_counts.judge(
+        {"exit_code": 0, "output_tail": output, **run},
+        {"workspace_writes": changed},
+        "`pytest`",
+    )["observation"]
+
+
+def _observed_sentences() -> list[str]:
+    """Every ``observed.*`` sentence, as the checks say it: long lists, a long
+    value, and the counts and reasons a run did not state."""
+    o, claim, ci = observation_texts, "all 77 pass", ("CI", "failure", "run-55")
+    host = {"command": "x", "exit_code": 0}
+    calls = [{"server": "s", "tool": f"t{n}"} for n in range(30)]
+    return [
+        *(o.artifact_empty(), o.artifact_none(), o.artifact(4321)),
+        *(o.paths_none(), o.paths_missing([*_FILES, _LONG]), o.paths_present(7)),
+        *(o.tests_claim_none(), o.ci_none(claim), o.ci_unfinished(claim)),
+        *(o.ci_passed(*ci), o.ci_failed(claim, *ci), o.ci_unsettled(claim, *ci)),
+        *(o.files_none(), o.files_written([*_FILES, _LONG]), o.files_deleted(_FILES)),
+        *(o.files_unreported(_FILES, None), o.files_unreported(_FILES, "timeout")),
+        o.files_wrong(
+            [o.file_not_written(path, "rejected", "E" * 500) for path in _FILES]
+            + [o.file_not_written("a.py", None, "why"), o.file_unreported("b.py")]
+            + [o.file_differs("c.py"), o.file_not_written("d.py", None, None)]
+        ),
+        *(o.tests_failed("`pytest`", 3, "E" * 6000, cut) for cut in _CUTS),
+        o.tests_failed(o.tests_target(None), 3, "", ""),
+        *(o.tests_timed_out("`pytest`", seconds, "") for seconds in (30.5, None)),
+        o.tests_excused("`pytest`", 3, [f"REQ-{n}" for n in range(30)], ""),
+        *(o.tests_not_run("`pytest`", why) for why in (None, "daemon silent")),
+        o.tests_not_found("`pytest`", 5, "found no tests at tests", ""),
+        *(o.tests_required(_FILES, 5), o.tests_required(_FILES[:3], 5)),
+        *(_judged(text) for text in ("ok", "5 passed", "5 passed, 2 skipped")),
+        o.tests_passed("`pytest`", 5, 4, 2, ""),
+        *(_judged(text) for text in ("3 skipped", "no tests ran")),
+        *(_judged("3 skipped", folder=folder) for folder in ("web", "")),
+        *(o.criteria_not_run(_FILES, why) for why in (None, "daemon silent")),
+        *(o.criteria_unnamed(_FILES, "test_x_…"), o.criteria_all_ran("REQ-1 pass")),
+        *(o.criteria_failed("REQ-1 fail"), o.criteria_unmeasured("REQ-1 missing")),
+        *(o.criteria_passed("REQ-1 pass"), o.acceptance_untouched()),
+        *(o.acceptance_edited(_FILES, []), o.acceptance_edited(_FILES, _FILES[3:])),
+        *(o.read_unchanged(6), o.read_first(6), o.read_missing(_FILES)),
+        *(o.risk("low", []), o.risk("high", ["secrets: " + _LONG, "x" * 400])),
+        o.standards_clean(6),
+        o.standards_findings(
+            [
+                ("STD-SEC-1", "key at a.py:3"),
+                ("STD-DEV-1", "code delivered without a test: a.py"),
+                ("STD-DEV-2", "left behind at a.py:4"),
+                ("STD-SEC-3", "unpinned: x"),
+                ("STD-NEW-1", "z" * 400),
+            ]
+        ),
+        *(
+            sandbox_report.check_sandbox({"test_run": {**host, **applied}})[
+                "observation"
+            ]
+            for applied in (
+                {},
+                {"sandbox": {"mode": "host"}},
+                {"sandbox": {"mode": "host", "workdir_under_git_dir": True}},
+                {"sandbox": {"mode": "bwrap", "isolated": True, "network": "none"}},
+            )
+        ),
+        tool_calls.summarize([]),
+        tool_calls.summarize(calls),
+        tool_calls.summarize(
+            [{**calls[0], "is_error": True}, {**calls[1], "outcome": "unknown"}]
+        ),
+    ]
+
+
+def _shown(coded: dict, codes: set[str]) -> list[str]:
+    """What the page gets of a stored text: its values, its quote and the
+    nested ones', never the English kept beside a code."""
+    codes.add(coded["message_key"].removeprefix(text_codes.KEY_PREFIX))
+    shown: list[str] = []
+    values = list(coded["message_params"].values())
+    while values:
+        value = values.pop(0)
+        if isinstance(value, list):
+            values += value
+        elif isinstance(value, dict) and "message_key" in value:
+            shown += _shown(value, codes)
+        elif value not in (None, ""):
+            shown.append(str(value))
+    if inner := coded.get("message_quote_code"):
+        shown += _shown(inner, codes)
+    elif coded.get("message_quote"):
+        shown.append(coded["message_quote"])
+    return shown
+
+
+def test_the_page_gets_every_value_an_observation_shows_and_no_other():
+    codes: set[str] = set()
+    for sentence in _observed_sentences():
+        english = str(sentence)
+        stored = text_codes.fields(sentence)
+        before = set(codes)
+        shown = _shown(stored, codes)
+        # Nothing the record does not say: no zero for a count it did not state.
+        assert all(value in english for value in shown), (english[:200], shown[:9])
+        # A zero is not found in "exited 0", whose number the words already say.
+        numbers = Counter(re.findall(r"\d+", english))
+        numbers -= Counter(re.findall(r"\d+", _worded(sentence.code)[0]))
+        given = Counter(value for value in shown if value.isdigit())
+        assert not given - numbers, (english[:200], given - numbers)
+        # Everything it says: each number, path, id and code span of the English.
+        found = "\n".join(shown)
+        words = json.dumps(
+            {code: _worded(code) for code in codes - before | {sentence.code}}
+        )
+        for value in set(_VALUES.findall(english)):
+            value = value.rstrip("/.")
+            assert value in found or value in words, (value, english[:200])
+    assert codes >= {c for c in text_codes.CODES if c.startswith("observed.")}
+
+
+# A code span, a path, an id with a number, a number.
+_VALUES = re.compile(
+    r"`[^`]+`|\d[\d.]*(?=s\b)|[\w.-]+/[\w./-]*|\b[\w.-]*\d[\w.]*\w|\b\d+\b"
+)
+
+
+def _worded(code: str) -> list[str]:
+    family, name = code.split(".")
+    path = Path(__file__).resolve().parents[2] / "frontend/src/i18n/en.json"
+    words = json.loads(path.read_text())["serverText"][family]
+    return [text for key, text in words.items() if key.startswith(name)]
+
+
+def test_a_run_that_states_only_what_passed_is_not_said_to_have_failed_none():
+    said = text_codes.fields(_judged("5 passed"))
+    assert [c["message_key"] for c in said["message_params"]["counts"]] == [
+        "serverText.observed.count_passed"
+    ]
+    none = text_codes.fields(_judged("3 skipped", folder="web"))
+    assert none["message_params"]["folder"] == "web"
+    assert none["message_params"]["none"]["message_params"] == {"count": 3}

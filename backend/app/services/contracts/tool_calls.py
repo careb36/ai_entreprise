@@ -31,18 +31,30 @@ def summarize(observations: list[dict[str, Any]]) -> str:
     errors = sum(1 for obs in observations if obs.get("is_error"))
     named = [f"{key} ×{n}" if n > 1 else key for key, n in sorted(counts.items())]
     line = f"{len(observations)} MCP tool call(s): {', '.join(named)}"
+    notes = []
     if errors:
         line += f"; {errors} returned an error"
+        notes.append(
+            text_codes.say(
+                "observed.tools_errors", f"{errors} returned an error", count=errors
+            )
+        )
     unknown = sum(1 for obs in observations if obs.get("outcome") == "unknown")
     if unknown:  # Sent, no answer: the tool may have run (issue #934).
         line += f"; {unknown} with an unknown outcome, not retried"
+        notes.append(
+            text_codes.say(
+                "observed.tools_unknown",
+                f"{unknown} with an unknown outcome, not retried",
+                count=unknown,
+            )
+        )
     return text_codes.say(
         "observed.tools_used",
         line,
         count=len(observations),
         tools=named,
-        errors=errors,
-        unknown=unknown,
+        notes=notes,
     )
 
 

@@ -95,6 +95,18 @@ describe('a text the backend stored', () => {
     expect(serverText(unknown, 'x').quote).toBe(blocked.message_quote)
   })
 
+  it('says only the counts a run stated, and nothing where there is nothing to add', async () => {
+    await i18n.changeLanguage('es')
+    const count = (name: string, n: number) => ({ text: 'x', message_key: `serverText.observed.count_${name}`, message_params: { count: n } })
+    const passed = (...counts: unknown[]) => serverText({
+      message_key: 'serverText.observed.tests_passed', message_params: { command: '`pytest`', counts, cut: '' },
+    }, 'x').text
+    expect(passed(count('passed', 5))).toBe('Pruebas: `pytest` terminó con código 0 (5 pasaron).')
+    expect(passed(count('passed', 1), count('skipped', 2))).toBe('Pruebas: `pytest` terminó con código 0 (1 pasó; 2 omitidas).')
+    expect(serverText({ message_key: 'serverText.observed.tools_used', message_params: { count: 1, tools: ['s.t'], notes: [] } }, 'x').text)
+      .toBe('1 llamada a herramientas MCP: s.t.')
+  })
+
   it("says a sprint's retrospective a line at a time, an agent's words as they were", async () => {
     await i18n.changeLanguage('es')
     const note = {

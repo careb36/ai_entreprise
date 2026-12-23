@@ -51,7 +51,9 @@ observations recorded at delivery.
   beside the observation (`message_key`, `message_params`, `message_quote`)
   after the verdict is settled, so nothing that decides reads it. The English
   is the observation: a check with no code, a caller's evidence and an older
-  record show it. `delivery_gate.gate` gives the observation with its code, so
+  record show it. The page shows neither less nor more than the English: its
+  parameters are kept whole, and a count the run did not state is not given as
+  zero (`tests/test_gate_refutations.py`). `delivery_gate.gate` gives the observation with its code, so
   the gate's text can quote it.
 - `verdict_basis.py` (issue #957): what each check rests on, and the verdict.
   Checks are classified by name. `OBSERVATIONS` (`files_written` with a write

@@ -35,6 +35,7 @@ from collections.abc import Iterable
 from typing import Any
 
 KEY_PREFIX = "serverText."
+OBSERVED = "observed."
 # As much as the stored text keeps (``task_events.TEXT_LIMIT``).
 QUOTE_LIMIT = 4000
 _PARAM_LIMIT = 300
@@ -140,6 +141,7 @@ CODES: dict[str, tuple[str, ...]] = {
     "observed.files_wrong": ("problems",),
     "observed.file_unreported": ("path",),
     "observed.file_not_written": ("path",),
+    "observed.file_status": ("path", "status"),
     "observed.file_differs": ("path",),
     "observed.files_written": ("count", "paths"),
     "observed.files_deleted": ("count", "paths"),
@@ -154,10 +156,17 @@ CODES: dict[str, tuple[str, ...]] = {
     "observed.no_exit_status": (),
     "observed.tests_not_found": ("command", "exit", "cut"),
     "observed.tests_required": ("paths",),
+    "observed.tests_required_more": ("paths", "more"),
     "observed.tests_uncounted": ("command", "cut"),
-    "observed.tests_passed": ("command", "passed", "failed", "skipped", "cut"),
-    "observed.tests_none_no_code": ("command", "skipped", "cut"),
-    "observed.tests_none_passed": ("command", "skipped", "cut"),
+    "observed.tests_passed": ("command", "counts", "cut"),
+    "observed.count_passed": ("count",),
+    "observed.count_failed": ("count",),
+    "observed.count_skipped": ("count",),
+    "observed.tests_none_no_code": ("command", "none", "cut"),
+    "observed.tests_none_no_code_in": ("command", "none", "folder", "cut"),
+    "observed.tests_none_passed": ("command", "none", "cut"),
+    "observed.none_ran": (),
+    "observed.none_passed": ("count",),
     "observed.criteria_not_run": ("criteria",),
     "observed.tests_were_not_run": (),
     "observed.criteria_unnamed": ("criteria", "name"),
@@ -184,7 +193,9 @@ CODES: dict[str, tuple[str, ...]] = {
     "observed.sandbox_host_git_dir": (),
     "observed.sandbox_isolated": (),
     "observed.tools_none": (),
-    "observed.tools_used": ("count", "tools", "errors", "unknown"),
+    "observed.tools_errors": ("count",),
+    "observed.tools_unknown": ("count",),
+    "observed.tools_used": ("count", "tools", "notes"),
     # The review (``loop/worker/qa_review``, ``review``).
     "review.rework_scheduled": ("attempt", "limit"),
     "review.blocked": (),
@@ -338,38 +349,44 @@ def cut(text: str, limit: int | None) -> str:
     return text if limit is None or len(text) <= limit else f"{text[: limit - 1]}…"
 
 
-def nested(value: Any, limit: int | None = _LIST_LIMIT) -> Any:
+def nested(value: Any, whole: bool = False) -> Any:
     """*value* as a parameter: a coded text keeps its code, a number stays one.
 
-    A list keeps its first *limit* items, or all of them with ``None``."""
+    A list and a value are cut to their limits, unless kept *whole*."""
     if isinstance(value, CodedText):
-        return {"text": str(value), **fields(value)}
+        return {"text": str(value), **fields(value, whole=whole)}
     if isinstance(value, list | tuple):
-        rest = ["…"] if limit is not None and len(value) > limit else []
-        return [nested(v) for v in value[:limit]] + rest
+        rest = ["…"] if not whole and len(value) > _LIST_LIMIT else []
+        kept = value if whole else value[:_LIST_LIMIT]
+        return [nested(v, whole) for v in kept] + rest
     if value is None or isinstance(value, bool | int | float | dict):
         return value
-    return cut(str(value), _PARAM_LIMIT)
+    return cut(str(value), None if whole else _PARAM_LIMIT)
 
 
-def fields(text: Any, quote_limit: int | None = QUOTE_LIMIT) -> dict[str, Any]:
+def fields(
+    text: Any, quote_limit: int | None = QUOTE_LIMIT, whole: bool = False
+) -> dict[str, Any]:
     """The fields stored and served beside *text*; none for a text with no code.
 
-    *quote_limit* is ``None`` for a person's text, which is kept whole."""
+    *quote_limit* is ``None`` for a person's text, which is kept whole. So is
+    an observation, with its parameters: the page never shows less of it than
+    its record holds."""
     if not isinstance(text, CodedText):
         return {}
+    whole = whole or text.code.startswith(OBSERVED)
+    limit = None if whole else quote_limit
     out: dict[str, Any] = {
         "message_key": KEY_PREFIX + text.code,
         # ``lines`` is the text itself, a line at a time: none is dropped.
         "message_params": {
-            name: nested(v, None if name == "lines" else _LIST_LIMIT)
-            for name, v in text.params.items()
+            name: nested(v, whole or name == "lines") for name, v in text.params.items()
         },
     }
     if text.quote:
-        out["message_quote"] = str(cut(text.quote, quote_limit))
+        out["message_quote"] = str(cut(text.quote, limit))
         if isinstance(text.quote, CodedText):
-            out["message_quote_code"] = fields(text.quote, quote_limit)
+            out["message_quote_code"] = fields(text.quote, limit)
     return out
 
 
