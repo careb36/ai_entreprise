@@ -265,6 +265,9 @@ def test_failing_tests_first_then_the_implementation_that_verifies_the_criteria(
         "name": "criteria_tests",
         "outcome": "pass",
         "observation": "REQ-1.1 pass, REQ-1.2 pass",
+        "message_key": "serverText.observed.criteria_passed",
+        "message_params": {},
+        "message_quote": "REQ-1.1 pass, REQ-1.2 pass",
         "results": {"REQ-1.1": "pass", "REQ-1.2": "pass"},
         "basis": "observation",
     }
