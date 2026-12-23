@@ -9,11 +9,9 @@ count back through ``GET /v1/analytics/gate_refutations``.
 """
 
 import asyncio
-import json
 import re
 from collections import Counter
 from datetime import datetime, timedelta
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -488,23 +486,21 @@ def test_the_page_gets_every_value_an_observation_shows_and_no_other():
     for sentence in _observed_sentences():
         english = str(sentence)
         stored = text_codes.fields(sentence)
-        before = set(codes)
         shown = _shown(stored, codes)
         # Nothing the record does not say: no zero for a count it did not state.
         assert all(value in english for value in shown), (english[:200], shown[:9])
-        # A zero is not found in "exited 0", whose number the words already say.
-        numbers = Counter(re.findall(r"\d+", english))
-        numbers -= Counter(re.findall(r"\d+", _worded(sentence.code)[0]))
+        # A zero is not found in "exited 0", which the words already say.
+        varying = english
+        for literal in _FIXED.get(sentence.code, ()):
+            varying = varying.replace(literal, "", 1)
+        numbers = Counter(re.findall(r"\d+", varying))
         given = Counter(value for value in shown if value.isdigit())
         assert not given - numbers, (english[:200], given - numbers)
         # Everything it says: each number, path, id and code span of the English.
         found = "\n".join(shown)
-        words = json.dumps(
-            {code: _worded(code) for code in codes - before | {sentence.code}}
-        )
-        for value in set(_VALUES.findall(english)):
+        for value in set(_VALUES.findall(varying)):
             value = value.rstrip("/.")
-            assert value in found or value in words, (value, english[:200])
+            assert value in found, (value, english[:200])
     assert codes >= {c for c in text_codes.CODES if c.startswith("observed.")}
 
 
@@ -514,11 +510,16 @@ _VALUES = re.compile(
 )
 
 
-def _worded(code: str) -> list[str]:
-    family, name = code.split(".")
-    path = Path(__file__).resolve().parents[2] / "frontend/src/i18n/en.json"
-    words = json.loads(path.read_text())["serverText"][family]
-    return [text for key, text in words.items() if key.startswith(name)]
+# The numbers a sentence always says, which the page's own words say too.
+_EXIT_0 = ("exited 0",)
+_FIXED = {
+    "observed.artifact_empty": ("(0 bytes)",),
+    "observed.tests_uncounted": _EXIT_0,
+    "observed.tests_passed": _EXIT_0,
+    "observed.tests_none_no_code": _EXIT_0,
+    "observed.tests_none_no_code_in": _EXIT_0,
+    "observed.tests_none_passed": (*_EXIT_0, "exit status of 0"),
+}
 
 
 def test_a_run_that_states_only_what_passed_is_not_said_to_have_failed_none():

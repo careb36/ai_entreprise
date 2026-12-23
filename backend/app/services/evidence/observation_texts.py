@@ -494,6 +494,8 @@ def standards_findings(findings: list[tuple[str, str]]) -> CodedText:
         text = f"{standard}: {detail}"
         code, lead = _FINDINGS.get(standard, ("", ""))
         if code and detail.startswith(lead):
-            text = text_codes.say(code, text, quote=detail.removeprefix(lead))
+            text = text_codes.say(
+                code, text, quote=detail.removeprefix(lead), standard=standard
+            )
         said.append(text)
     return text_codes.say("observed.findings", "; ".join(said), findings=said)
