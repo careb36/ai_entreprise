@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 from config import settings
 
+from services.contracts import refusals
 from services.platform import egress
 
 
@@ -51,8 +52,7 @@ def operator_allowed(url: str) -> bool:
 
 def _refusal(host: str, why: str) -> DestinationRefused:
     return DestinationRefused(
-        f"{host}: {why}. A model server on a private network is used only when the "
-        "operator lists its host in PROVIDER_PRIVATE_HOSTS"
+        refusals.say("provider_host_private", host=host, why=refusals.known("why", why))
     )
 
 

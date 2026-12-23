@@ -58,6 +58,7 @@ from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session as OrmSession
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.integrations import webhook_client
 from services.platform import egress
 from services.tasks import board
@@ -94,27 +95,28 @@ def _public_address(host: str) -> bool:
 
 
 def check_url(
-    url: str, *, resolve: bool = True, schemes: tuple[str, ...] = ("https",)
+    url: str,
+    *,
+    resolve: bool = True,
+    schemes: tuple[str, ...] = ("https",),
+    field: str = "url",
 ) -> str:
     """*url* as a webhook target, or ``InvalidWebhook`` with the reason.
 
     *schemes* widens the scheme for a target whose answer is signed by itself
     (an RFC 3161 timestamping authority, ``anchor_settings``); the address
-    check is the same.
+    check is the same. *field* is what a refusal calls the URL.
     """
     url = (url or "").strip()
     if not url or len(url) > MAX_URL_CHARS or any(ch.isspace() for ch in url):
-        raise InvalidWebhook("url: not a URL")
+        raise InvalidWebhook(refusals.say("url_invalid", field=field))
     parts = urlsplit(url)
     if parts.scheme not in schemes or not parts.hostname:
-        raise InvalidWebhook(f"url: must be an {' or '.join(schemes)} URL")
+        raise InvalidWebhook(refusals.say("url_scheme", field=field, schemes=schemes))
     if parts.username or parts.password:
-        raise InvalidWebhook("url: credentials belong in the secret, not the URL")
+        raise InvalidWebhook(refusals.say("url_credentials_secret", field=field))
     if resolve and not _allow_private() and not _public_address(parts.hostname):
-        raise InvalidWebhook(
-            "url: the host resolves to a private or unreachable address "
-            "(set WEBHOOK_ALLOW_PRIVATE_HOSTS to allow it)"
-        )
+        raise InvalidWebhook(refusals.say("url_private_webhook", field=field))
     return url
 
 
@@ -124,21 +126,18 @@ def _target(url: str) -> egress.Target:
     try:
         return egress.pin(url, allow_private=_allow_private())
     except egress.EgressRefused as exc:
-        raise InvalidWebhook(
-            "url: the host resolves to a private or unreachable address "
-            "(set WEBHOOK_ALLOW_PRIVATE_HOSTS to allow it)"
-        ) from exc
+        raise InvalidWebhook(refusals.say("url_private_webhook", field="url")) from exc
 
 
 def check_events(events: Any) -> list[str]:
     if events is None:
         return list(EVENTS)
     if not isinstance(events, list) or not all(isinstance(e, str) for e in events):
-        raise InvalidWebhook("events: must be a list of event names")
+        raise InvalidWebhook(refusals.say("webhook_events_list"))
     unknown = sorted(set(events) - set(EVENTS))
     if unknown:
         raise InvalidWebhook(
-            f"events: unknown {', '.join(unknown)}; known: {', '.join(EVENTS)}"
+            refusals.say("webhook_events_unknown", events=unknown, known=EVENTS)
         )
     return [e for e in EVENTS if e in events]
 
@@ -175,18 +174,16 @@ def save(
 ) -> CompanyWebhook:
     """Create or replace the company's webhook; an omitted secret keeps the stored one."""
     if not crypto.is_encryption_enabled():
-        raise InvalidWebhook(
-            "secret: FERNET_SECRET_KEY is not set, so the secret cannot be stored"
-        )
+        raise InvalidWebhook(refusals.say("webhook_encryption_off"))
     url = check_url(url)
     events = check_events(events)
     hook = get(session, company_id)
     if secret is not None:
         secret = secret.strip()
         if len(secret) < 16:
-            raise InvalidWebhook("secret: at least 16 characters")
+            raise InvalidWebhook(refusals.say("webhook_secret_short"))
     elif hook is None:
-        raise InvalidWebhook("secret: required for a new webhook")
+        raise InvalidWebhook(refusals.say("webhook_secret_missing"))
     now = datetime.now(UTC)
     if hook is None:
         hook = CompanyWebhook(company_id=company_id, url=url, encrypted_secret="")

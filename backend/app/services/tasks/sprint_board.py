@@ -147,9 +147,7 @@ def add(
             or replaced.sprint_id != sprint.id
             or replaced.status != board_notes.ACTIVE
         ):
-            raise BoardNoteError(
-                f"supersedes #{supersedes_id}: not an active note of this sprint"
-            )
+            raise BoardNoteError(refusals.say("note_supersedes", note=supersedes_id))
     actor = PERSON if item is None else (author_role or task_events.SYSTEM)
     note = SprintBoardNote(
         company_id=sprint.company_id,

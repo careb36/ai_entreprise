@@ -47,6 +47,7 @@ from models import EmergencyChange, SodPolicy, User
 from sqlalchemy import func
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.platform import locks, sod
 from services.platform.agent_service import AgentService
 from services.platform.sod import Person, Requester
@@ -148,13 +149,15 @@ def _pending(session, company_id, action, key, user_id, now):
 
 def _why_not(policy, action, actor, text) -> str | None:
     if action not in ACTIONS:
-        return "an emergency covers a release or a held delivery."
+        return refusals.say("emergency_scope")
     if actor is None or actor.user_id is None or actor.token_id is not None:
-        return "it is declared by a signed-in person, not an API token."
+        return refusals.say("emergency_declared_by_person")
     if not REASON_MIN <= len(text) <= sod.REASON_MAX:
-        return f"say why in {REASON_MIN} to {sod.REASON_MAX} characters."
+        return refusals.say(
+            "emergency_reason_length", minimum=REASON_MIN, maximum=sod.REASON_MAX
+        )
     if policy.emergency_cap <= 0:
-        return "the company's policy turns emergency changes off."
+        return refusals.say("emergency_off")
     return None
 
 
@@ -192,13 +195,12 @@ def declare(
         return pending, None
     locks.in_transaction(session, locks.SOD_EMERGENCY, company_id)
     if used(session, company_id, now) >= policy.emergency_cap:
-        return None, (
-            f"the company used its {policy.emergency_cap} emergency changes of "
-            f"the last {WINDOW_DAYS} days."
+        return None, refusals.say(
+            "emergency_cap_used", limit=policy.emergency_cap, days=WINDOW_DAYS
         )
     conflicts = {actor.user_id} | {r.person.user_id for r in requesters}
     if not set(sod.approvers(session, company_id)) - conflicts:
-        return None, "no other person who can approve could approve it afterwards."
+        return None, refusals.say("emergency_no_other")
     row = EmergencyChange(
         company_id=company_id,
         action=action,
@@ -244,15 +246,13 @@ def approve(
     ``sod.SodRefused`` (the requester or the declarer approving)."""
     now = now or _now()
     if actor is None or actor.user_id is None or actor.token_id is not None:
-        raise EmergencyRefused(
-            403, "An emergency change is approved by a signed-in person, not a token."
-        )
+        raise EmergencyRefused(403, refusals.say("emergency_person_only"))
     locks.in_transaction(session, locks.SOD_EMERGENCY, company_id)
     row = session.get(EmergencyChange, change_id)
     if row is None or row.company_id != company_id:
-        raise EmergencyRefused(404, "Emergency change not found")
+        raise EmergencyRefused(404, refusals.say("emergency_not_found"))
     if row.approved_at is not None:
-        raise EmergencyRefused(409, "This emergency change is approved already.")
+        raise EmergencyRefused(409, refusals.say("emergency_approved"))
     conflicts = [
         Requester(Person(r.get("user_id"), r.get("email")), str(r.get("why") or ""))
         for r in row.requesters or []

@@ -40,6 +40,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID
 from models import AuditAnchorSettings
 from sqlmodel import Session
 
+from services.contracts import refusals
 from services.integrations import webhooks
 from services.platform import audit_anchors, rfc3161
 
@@ -114,16 +115,14 @@ def describe(session: Session, company_id: int) -> dict[str, Any]:
 def _check_cert(pem: str) -> str:
     pem = pem.strip()
     if len(pem) > MAX_PEM_CHARS:
-        raise InvalidAnchorSettings("tsa_cert_pem: too long")
+        raise InvalidAnchorSettings(refusals.say("certificate_too_long"))
     try:
         cert = rfc3161.load_certificate(pem)
         usage = cert.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
     except (rfc3161.TimestampError, x509.ExtensionNotFound) as exc:
-        raise InvalidAnchorSettings(
-            "tsa_cert_pem: not a PEM time-stamping certificate"
-        ) from exc
+        raise InvalidAnchorSettings(refusals.say("certificate_not_pem")) from exc
     if ExtendedKeyUsageOID.TIME_STAMPING not in usage:
-        raise InvalidAnchorSettings("tsa_cert_pem: not a time-stamping certificate")
+        raise InvalidAnchorSettings(refusals.say("certificate_wrong_use"))
     return pem
 
 
@@ -141,16 +140,18 @@ def _authorities(
                 str(added.get("url") or "").strip(), schemes=("https", "http")
             )
         except webhooks.InvalidWebhook as exc:
-            raise InvalidAnchorSettings(f"add_tsa_authority: {exc}") from exc
+            raise InvalidAnchorSettings(
+                refusals.say("authority_problem", problem=refusals.of(exc))
+            ) from exc
         pem = _check_cert(str(added.get("cert_pem") or ""))
         sha = cert_sha256(pem)
         if f"tsa:{sha}" in {a["fingerprint"] for a in authorities(row)} or any(
             e.get("cert_sha256") == sha for e in entries
         ):
-            raise InvalidAnchorSettings("add_tsa_authority: already registered")
+            raise InvalidAnchorSettings(refusals.say("authority_registered"))
         if len(authorities(row)) >= MAX_AUTHORITIES:
             raise InvalidAnchorSettings(
-                f"add_tsa_authority: at most {MAX_AUTHORITIES} active authorities"
+                refusals.say("authority_limit", limit=MAX_AUTHORITIES)
             )
         entries.append(
             {
@@ -165,7 +166,7 @@ def _authorities(
     if retired:
         target = next((e for e in entries if e.get("cert_sha256") == retired), None)
         if target is None:
-            raise InvalidAnchorSettings("retire_tsa_authority: no such authority")
+            raise InvalidAnchorSettings(refusals.say("authority_not_found"))
         target["retired_at"] = target.get("retired_at") or datetime.now(UTC).isoformat()
     return entries
 
@@ -183,24 +184,29 @@ def save(
         cadence = changes["cadence_minutes"]
         if not isinstance(cadence, int) or not MIN_CADENCE <= cadence <= MAX_CADENCE:
             raise InvalidAnchorSettings(
-                f"cadence_minutes: between {MIN_CADENCE} and {MAX_CADENCE}"
+                refusals.say(
+                    "field_between",
+                    field="cadence_minutes",
+                    minimum=MIN_CADENCE,
+                    maximum=MAX_CADENCE,
+                )
             )
         row.cadence_minutes = cadence
     if "tsa_url" in changes:
         url = (changes["tsa_url"] or "").strip()
         try:
             row.tsa_url = (
-                webhooks.check_url(url, schemes=("https", "http")) if url else None
+                webhooks.check_url(url, schemes=("https", "http"), field="tsa_url")
+                if url
+                else None
             )
         except webhooks.InvalidWebhook as exc:
-            raise InvalidAnchorSettings(f"tsa_{exc}") from exc
+            raise InvalidAnchorSettings(refusals.of(exc)) from exc
     if "tsa_cert_pem" in changes:
         pem = (changes["tsa_cert_pem"] or "").strip()
         row.tsa_cert_pem = _check_cert(pem) if pem else None
     if row.tsa_url and not row.tsa_cert_pem:
-        raise InvalidAnchorSettings(
-            "tsa_cert_pem: the authority's certificate is needed to check its tokens"
-        )
+        raise InvalidAnchorSettings(refusals.say("certificate_missing"))
 
     keys = [dict(entry) for entry in (row.customer_keys or [])]
     now = datetime.now(UTC).isoformat()
@@ -208,12 +214,12 @@ def save(
         try:
             fingerprint, pem = audit_anchors.parse_public_key(changes["add_public_key"])
         except audit_anchors.InvalidAnchor as exc:
-            raise InvalidAnchorSettings(str(exc)) from exc
+            raise InvalidAnchorSettings(refusals.of(exc)) from exc
         if any(entry["fingerprint"] == fingerprint for entry in keys):
-            raise InvalidAnchorSettings("public_key: already registered")
+            raise InvalidAnchorSettings(refusals.say("anchor_key_registered"))
         if sum(1 for entry in keys if not entry.get("retired_at")) >= MAX_ACTIVE_KEYS:
             raise InvalidAnchorSettings(
-                f"public_key: at most {MAX_ACTIVE_KEYS} active keys; retire one first"
+                refusals.say("anchor_key_limit", limit=MAX_ACTIVE_KEYS)
             )
         keys.append(
             {
@@ -228,25 +234,23 @@ def save(
             (e for e in keys if e["fingerprint"] == changes["retire_fingerprint"]), None
         )
         if target is None:
-            raise InvalidAnchorSettings("retire_fingerprint: no such key")
+            raise InvalidAnchorSettings(refusals.say("anchor_key_not_found"))
         target["retired_at"] = target.get("retired_at") or now
     row.tsa_authorities = _authorities(row, changes)
     if "git_tag" in changes:
         row.git_tag = bool(changes["git_tag"])
         if row.git_tag and not any(not entry.get("retired_at") for entry in keys):
-            raise InvalidAnchorSettings(
-                "git_tag: register the SSH public key that signs the tags first"
-            )
+            raise InvalidAnchorSettings(refusals.say("anchor_tag_needs_key"))
     row.customer_keys = keys
     if "quorum" in changes:
         quorum = changes["quorum"]
         if not isinstance(quorum, int) or not 1 <= quorum <= MAX_QUORUM:
-            raise InvalidAnchorSettings(f"quorum: between 1 and {MAX_QUORUM}")
+            raise InvalidAnchorSettings(refusals.say("quorum_range", limit=MAX_QUORUM))
         row.quorum = quorum
     active = len(authorities(row)) + sum(1 for k in keys if not k.get("retired_at"))
     if (row.quorum or 1) > max(1, active):
         raise InvalidAnchorSettings(
-            f"quorum: {row.quorum} authorities needed, {active} active"
+            refusals.say("quorum_unreachable", quorum=row.quorum, active=active)
         )
     row.updated_by = updated_by
     row.updated_at = datetime.now(UTC)

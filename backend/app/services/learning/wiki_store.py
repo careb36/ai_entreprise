@@ -140,16 +140,13 @@ def save(
         raise WikiError("author_kind: agent or person")
     bad = wiki.bad_citations(body)
     if bad:
-        raise WikiError(
-            "Malformed citations: " + ", ".join(bad), detail={"malformed": bad}
-        )
+        said = refusals.say("wiki_citations_malformed", names=bad)
+        raise WikiError(said, detail=refusals.body(said, malformed=bad))
     resolved = wiki_sources.resolve(session, company_id, wiki.citations(body))
     unknown = wiki_sources.unknown(resolved)
     if unknown:
-        raise WikiError(
-            "Citations no record supports: " + ", ".join(unknown[:10]),
-            detail={"unknown": unknown},
-        )
+        said = refusals.say("wiki_citations_unsupported", names=unknown[:10])
+        raise WikiError(said, detail=refusals.body(said, unknown=unknown))
     findings = (
         wiki.uncited(wiki.statement_blocks(body)) if author_kind == wiki.AGENT else []
     )
@@ -216,10 +213,8 @@ def accept(session: Session, version: WikiPageVersion, by: str) -> WikiPage:
     )
     unknown = wiki_sources.unknown(resolved)
     if unknown:
-        raise WikiError(
-            "Citations no record supports any more: " + ", ".join(unknown[:10]),
-            detail={"unknown": unknown},
-        )
+        said = refusals.say("wiki_citations_lost", names=unknown[:10])
+        raise WikiError(said, detail=refusals.body(said, unknown=unknown))
     version.sources = resolved
     version.decided_by = (by or "").strip()[:200] or wiki.PERSON
     version.decided_at = _now()

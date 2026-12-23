@@ -123,9 +123,7 @@ def checked_covers(item: dict[str, Any], known: set[str] | None) -> list[str] | 
         raise PlanRefused(422, "covers must be a list of criteria ids")
     unknown = [str(c) for c in covers if str(c) not in known]
     if unknown:
-        raise PlanRefused(
-            422, f"Unknown criteria for this specification: {', '.join(unknown)}"
-        )
+        raise PlanRefused(422, refusals.say("plan_criteria_unknown", names=unknown))
     return list(dict.fromkeys(str(c) for c in covers))
 
 

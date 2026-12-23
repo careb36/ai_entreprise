@@ -89,9 +89,8 @@ def test_roles_edit_history_and_decisions(test_client, sqlite_session, api):
     bad = test_client.put(
         url, json=body | {"body": "Invented [run:99999999]."}, headers=api["manager"]
     )
-    assert bad.status_code == 422 and bad.json()["detail"] == {
-        "unknown": ["[run:99999999]"]
-    }
+    assert bad.status_code == 422
+    assert bad.json()["detail"]["unknown"] == ["[run:99999999]"]
     assert (
         test_client.put(
             url, json=body | {"kind": "rumour"}, headers=api["manager"]

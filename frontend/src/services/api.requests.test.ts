@@ -188,7 +188,7 @@ describe('what an error says (issue #965)', () => {
     expect(await said(422, { detail: [
       { type: 'missing', loc: ['body', 'company_name'], msg: 'Field required' },
       { type: 'int_type', loc: ['body', 'agents', 0, 'token_budget'], msg: 'Input should be a valid integer' },
-    ] })).toBe('Company name: this field is required; agents › 1 › Token budget: must be a whole number')
+    ] })).toBe('Company name: this field is required; Agents › 1 › Token budget: must be a whole number')
     const many = Array.from({ length: 7 }, (_, i) => ({ loc: ['body', `f${i}`], msg: 'bad' }))
     expect(await said(422, { detail: many })).toMatch(/f4: bad; and 2 more$/)
   })
@@ -206,6 +206,22 @@ describe('what an error says (issue #965)', () => {
     // What the server says about a value is kept as written.
     expect(await said(503, { detail: 'x', code: 'daemon_no_answer', params: { reason: 'no $t(apiErrors.or) {{reason}}' } }))
       .toBe('Ningún daemon del espacio de trabajo respondió: no $t(apiErrors.or) {{reason}}')
+  })
+
+  it('words a refusal inside another, a list and a field by its label', async () => {
+    await i18n.changeLanguage('es')
+    const url = { detail: 'x', code: 'url_scheme', params: { field: 'url', schemes: ['https', 'http'] } }
+    expect(await said(400, { detail: 'x', code: 'mcp_server_problem', params: { server: 'docs', problem: url } }))
+      .toBe('docs: URL: debe ser una URL https o http.')
+    const problems = [
+      { detail: 'x', code: 'field_whole', params: { field: 'max_reworks' } },
+      { detail: 'said by a newer server', code: 'newer', params: {} },
+    ]
+    expect(await said(422, { detail: 'x', code: 'limit_problems', params: { problems } }))
+      .toMatch(/^Retrabajos por tarea.*: debe ser un número entero\.; said by a newer server$/)
+    expect(await said(422, { detail: 'x', code: 'field_text', params: { field: 'margins_mm.top' } })).toBe('Margen superior (mm): debe ser un texto.')
+    // A value that is no text of ours is never printed: the server's sentence is.
+    expect(await said(422, { detail: 'As sent', code: 'field_text', params: { field: { a: 1 } } })).toBe('As sent')
   })
 
   it('shows the server\'s own text for a code it has no words for, never a raw object', async () => {

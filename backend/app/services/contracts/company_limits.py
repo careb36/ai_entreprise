@@ -43,6 +43,8 @@ from __future__ import annotations
 
 from typing import Any, Final
 
+from services.contracts import refusals
+
 FLOORS: Final[dict[str, int]] = {
     "tool_rounds": 1,
     "result_max_chars": 500,
@@ -74,11 +76,13 @@ class InvalidLimits(ValueError):
 
 def _problem(key: str, value: Any) -> str | None:
     if key not in FLOORS:
-        return f"unknown limit {key!r}; known: {', '.join(LIMITS)}"
+        return refusals.say("limit_unknown", key=key, known=list(LIMITS))
     if not isinstance(value, int) or isinstance(value, bool):
-        return f"{key} must be a whole number"
+        return refusals.say("field_whole", field=key)
     if not FLOORS[key] <= value <= CEILINGS[key]:
-        return f"{key} must be between {FLOORS[key]} and {CEILINGS[key]}"
+        return refusals.say(
+            "field_range", field=key, minimum=FLOORS[key], maximum=CEILINGS[key]
+        )
     return None
 
 
@@ -91,7 +95,7 @@ def validate(raw: Any) -> dict[str, int] | None:
         raise InvalidLimits("limits must be an object or null")
     problems = [p for key, value in raw.items() if (p := _problem(key, value))]
     if problems:
-        raise InvalidLimits("; ".join(problems))
+        raise InvalidLimits(refusals.say("limit_problems", problems=problems))
     return {key: raw[key] for key in LIMITS if key in raw}
 
 

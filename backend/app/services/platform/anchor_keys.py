@@ -37,6 +37,8 @@ from cryptography.hazmat.primitives.serialization import (
     load_ssh_public_key,
 )
 
+from services.contracts import refusals
+
 PublicKey = Ed25519PublicKey | ec.EllipticCurvePublicKey
 SSH_PREFIXES = ("ssh-ed25519 ", "ecdsa-sha2-nistp256 ")
 # A DER ECDSA P-256 signature is at most 72 bytes; raw r || s and Ed25519 are 64.
@@ -69,9 +71,9 @@ def load(text: str) -> PublicKey:
                 base64.b64decode(text, validate=True)
             )
     except (ValueError, TypeError, binascii.Error, UnsupportedAlgorithm) as exc:
-        raise InvalidKey("not an Ed25519 or ECDSA P-256 public key") from exc
+        raise InvalidKey(refusals.say("key_unreadable")) from exc
     if not supported(key):
-        raise InvalidKey("only Ed25519 and ECDSA P-256 keys are accepted")
+        raise InvalidKey(refusals.say("key_type"))
     return key  # type: ignore[return-value]
 
 

@@ -38,10 +38,33 @@ const NO_REASON = new Set(['internal server error', 'not found'])
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Parameters whose value is one of the platform's own words, by the key of its label: a state or a role, a forge policy. */
-const LABELS: Record<string, (value: string | number) => string> = {
-  ...Object.fromEntries(['status', 'expected', 'target', 'role', 'own'].map(name => [name, value => `apiErrors.value.${value}`])),
-  ...Object.fromEntries(['forge_policy', 'needed_policy'].map(name => [name, value => `forgePolicy.${value}.label`])),
+/** Parameters whose value is one of the platform's own words, by the keys its label may have: a state or a role, a forge policy, a field. */
+const LABELS: Record<string, string[]> = {
+  ...Object.fromEntries(['status', 'expected', 'target', 'role', 'own', 'relation_state'].map(name => [name, ['apiErrors.value.*']])),
+  ...Object.fromEntries(['forge_policy', 'needed_policy', 'forge_limit'].map(name => [name, ['forgePolicy.*.label']])),
+  field: ['apiErrors.field.*', 'companyLimits.field.*', 'manager.policy.limits.*'],
+  rule: ['manager.policy.rules.*'],
+}
+
+/** *value* by its label, when *name* has labels and one of them is this value's. */
+function labelled(name: string, value: string | number): string | number {
+  const id = String(value).replace(/\./g, '_')
+  const key = /^\w+$/.test(id) ? LABELS[name]?.map(at => at.replace('*', id)).find(at => i18n.exists(at)) : undefined
+  return key ? i18n.t(key) : value
+}
+
+/** How a list reads, when not with commas (`JOINED_BY` in `refusals.py`). */
+const joiner = (name: string) => (name === 'problems' ? '; ' : name === 'schemes' ? ` ${i18n.t('apiErrors.or')} ` : ', ')
+
+/** One value of a refusal as text: another refusal is worded too, a list is joined; undefined for anything else. */
+function valueText(name: string, value: unknown): string | number | undefined {
+  if (typeof value === 'string' || typeof value === 'number') return labelled(name, value)
+  if (Array.isArray(value)) {
+    const items = value.map(item => valueText(name, item))
+    return items.includes(undefined) ? undefined : items.join(joiner(name))
+  }
+  if (!isRecord(value)) return undefined
+  return refusalText(value.code, value.params) ?? (typeof value.detail === 'string' ? value.detail : undefined)
 }
 
 /**
@@ -54,10 +77,9 @@ function worded(key: string, params: Record<string, unknown>): string | undefine
   const names = [...i18n.t(key, { skipInterpolation: true }).matchAll(/\{\{(\w+)\}\}/g)].map(([, name]) => name)
   const values: Record<string, string | number> = {}
   for (const name of names) {
-    const value = params[name]
-    if (typeof value !== 'string' && typeof value !== 'number') return undefined
-    const label = LABELS[name]?.(value)
-    values[name] = label && i18n.exists(label) ? i18n.t(label) : value
+    const value = valueText(name, params[name])
+    if (value === undefined) return undefined
+    values[name] = value
   }
   return i18n.t(key, values)
 }

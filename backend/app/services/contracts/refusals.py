@@ -14,7 +14,11 @@ sentence's own placeholders; ``tests/test_agent_language.py`` holds the three.
 Where two cases must read alike (an account that exists and one that does not),
 they already share a sentence, so they can only share a code. Sign-in,
 registration, invitation, single sign-on and password refusals are not here:
-they keep the answers they have.
+they keep the answers they have. The settings' sentences are in
+``refusals_settings.py``.
+
+A parameter may be another refusal ("<server>: <what is wrong>"), or a list
+where ``JOINED_BY`` names it; a refusal keeps its own code, so the page words the whole sentence.
 
 ``STRUCTURED`` are the refusals whose ``detail`` was already an object with a
 ``code`` and a ``message``: the code and the fields its words use. They keep
@@ -26,10 +30,14 @@ parameters mean. Pure: plain data in, plain data out.
 
 from __future__ import annotations
 
+import math
 import string
 from typing import Any
 
+from services.contracts.refusals_settings import SETTINGS
+
 REFUSALS: dict[str, str] = {
+    **SETTINGS,
     "agent_not_found": "Agent {agent} not found",
     "agent_revision_not_found": "No such revision of this agent",
     "agent_revision_same": "The agent already has the values this revision replaced",
@@ -396,11 +404,53 @@ class Refusal(str):
     params: dict[str, Any]
 
 
+# The parameters that are a list of the platform's own, and what joins them in
+# the sentence (the page's ``errorText.ts`` joins them the same way). Any other
+# is one value, shown as it came: a list or an object a caller sent is not ours
+# to take apart.
+JOINED_BY = {
+    "allowed": ", ",
+    "events": ", ",
+    "known": ", ",
+    "names": ", ",
+    "options": ", ",
+    "problems": "; ",
+    "schemes": " or ",
+    "why": ", ",
+}
+
+
+def _listed(name: str, value: Any) -> bool:
+    return name in JOINED_BY and not isinstance(value, str)
+
+
 def say(code: str, **params: Any) -> Refusal:
     """The sentence of *code* with its *params* filled in."""
-    text = Refusal(REFUSALS[code].format(**params))
+    text = Refusal(
+        REFUSALS[code].format(
+            **{
+                k: JOINED_BY[k].join(map(str, v)) if _listed(k, v) else v
+                for k, v in params.items()
+            }
+        )
+    )
     text.code, text.params = code, params
     return text
+
+
+def known(family: str, words: str) -> str:
+    """*words* with its code (``<family>_<words>``) when the table has one: a
+    text that is also stored, so the code is found from it."""
+    code = f"{family}_{words.strip().lower().replace(' ', '_')}"
+    return say(code) if REFUSALS.get(code) == words else words
+
+
+def body(detail: str, /, **more: Any) -> dict[str, Any]:
+    """An object ``detail`` that says *detail*: its ``code`` and parameters
+    beside ``message``, and the fields the page reads, *more*."""
+    said = beside(detail)
+    coded = {"code": said["code"], **said["params"]} if said else {}
+    return {**coded, "message": detail, **more}
 
 
 def of(exc: BaseException) -> str:
@@ -411,8 +461,16 @@ def of(exc: BaseException) -> str:
 
 
 def _plain(value: Any) -> Any:
-    """A number stays one; the rest is its whole text, as *detail* shows it."""
-    return value if value is None or isinstance(value, int | float) else str(value)
+    """A number stays one, a refusal keeps its code beside its text; the rest is
+    its whole text, as *detail* shows it. What JSON cannot hold (a number that is
+    not finite, half of a surrogate pair) is text too: the answer must go out."""
+    if isinstance(value, Refusal):
+        return {"detail": str(value), **beside(value)}
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    return str(value).encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def beside(detail: Any) -> dict[str, Any]:
@@ -421,7 +479,12 @@ def beside(detail: Any) -> dict[str, Any]:
         return {}
     return {
         "code": detail.code,
-        "params": {name: _plain(value) for name, value in detail.params.items()},
+        "params": {
+            name: [_plain(item) for item in value]
+            if _listed(name, value)
+            else _plain(value)
+            for name, value in detail.params.items()
+        },
     }
 
 
@@ -430,4 +493,14 @@ def placeholders(code: str) -> set[str]:
     return {name for _, name, _, _ in string.Formatter().parse(REFUSALS[code]) if name}
 
 
-__all__ = ["REFUSALS", "STRUCTURED", "Refusal", "beside", "of", "placeholders", "say"]
+__all__ = [
+    "REFUSALS",
+    "STRUCTURED",
+    "Refusal",
+    "beside",
+    "body",
+    "known",
+    "of",
+    "placeholders",
+    "say",
+]

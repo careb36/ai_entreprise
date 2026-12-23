@@ -27,6 +27,7 @@ from typing import Any
 from models import CompanyAcknowledgement
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.platform.agent_service import AgentService
 
 TESTS_OFF = "tests_off"
@@ -183,9 +184,9 @@ def record(
         raise Refused(422, f"not an acknowledgement kind: {kind}")
     reason = (reason or "").strip()
     if len(reason) < MIN_REASON:
-        raise Refused(422, f"say why, in at least {MIN_REASON} characters")
+        raise Refused(422, refusals.say("acknowledgement_reason", limit=MIN_REASON))
     if not 1 <= int(days) <= MAX_DAYS:
-        raise Refused(422, f"an acknowledgement lasts 1 to {MAX_DAYS} days")
+        raise Refused(422, refusals.say("acknowledgement_days", limit=MAX_DAYS))
     now = now or _now()
     row = CompanyAcknowledgement(
         company_id=company_id,
@@ -216,7 +217,7 @@ def withdraw(
     """Withdraw one; the row stays, with who withdrew it and when. Commits."""
     row = session.get(CompanyAcknowledgement, acknowledgement_id)
     if row is None or row.company_id != company_id:
-        raise Refused(404, "Acknowledgement not found")
+        raise Refused(404, refusals.say("acknowledgement_not_found"))
     if row.withdrawn_at is not None:
         return row
     row.withdrawn_by = by

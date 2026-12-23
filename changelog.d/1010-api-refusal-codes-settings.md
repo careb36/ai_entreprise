@@ -1,0 +1,3 @@
+Fixed
+
+* **The settings say why they refused in the person's language (issue #1010).** The refusals of the MCP servers, model providers, webhook, chat approvals, audit anchors, document template, Manager policy, company import, routines, run window, limits and stack profile now carry a `code` and `params` beside `detail`, which stays the same text, and the page words them in English and Spanish. So do segregation of duties, emergency changes, acknowledgements and board columns. A refusal built from another ("docs: url: must be https") is worded whole. The object answers that had only a `message`, such as "A revision is already in draft.", gain a `code`.

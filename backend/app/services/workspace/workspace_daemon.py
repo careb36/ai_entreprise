@@ -89,7 +89,7 @@ async def daemon_request(
             f"{type(e).__name__}: {e}", absent=no_responders(e)
         ) from e
     if not isinstance(reply, dict):
-        raise DaemonError(502, "The workspace daemon sent an unreadable reply")
+        raise DaemonError(502, refusals.say("daemon_reply_unreadable"))
     error = reply.get("error")
     if isinstance(error, dict):
         raise DaemonError(

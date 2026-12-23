@@ -10,6 +10,7 @@ from models import User
 from models.github import GitHubRepoBinding
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.evidence.agent_run_service import ArtifactTooLargeError, ingest_agent_run
 from services.platform import forge_policy_setting
 from services.producers import ci_observation, github_adapter, github_token
@@ -68,7 +69,9 @@ def _signed_bindings(
 def _rate_limited(exc: github_adapter.GitHubRateLimited) -> HTTPException:
     return HTTPException(
         status_code=503,
-        detail={"message": "GitHub API rate limited", "reset_at": exc.reset_at},
+        detail=refusals.body(
+            refusals.say("github_rate_limited"), reset_at=exc.reset_at
+        ),
     )
 
 
@@ -139,7 +142,7 @@ def create_github_binding(
     require_company_role(session, user, payload.company_id, "Manager")
     owner, repo = payload.owner.casefold(), payload.repo.casefold()
     if _repository_binding(session, payload.company_id, owner, repo) is not None:
-        raise HTTPException(status_code=409, detail="Repository is already bound")
+        raise HTTPException(status_code=409, detail=refusals.say("repository_bound"))
     binding = GitHubRepoBinding(
         company_id=payload.company_id,
         owner=owner,
@@ -153,7 +156,7 @@ def create_github_binding(
     except IntegrityError as exc:
         session.rollback()
         raise HTTPException(
-            status_code=409, detail="Repository is already bound"
+            status_code=409, detail=refusals.say("repository_bound")
         ) from exc
     session.refresh(binding)
     return {
@@ -248,7 +251,9 @@ def backfill_github_repository(
         session, payload.company_id, payload.owner, payload.repo
     )
     if binding is None:
-        raise HTTPException(status_code=404, detail="Repository binding not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("repository_not_bound")
+        )
     _require_readable(session, binding)
     token = github_token.token_for(binding.company_id, binding.owner, binding.repo)
 
@@ -266,7 +271,7 @@ def backfill_github_repository(
         raise _not_readable(exc, token) from exc
     except Exception as exc:
         raise HTTPException(
-            status_code=502, detail="GitHub API request failed"
+            status_code=502, detail=refusals.say("github_failed")
         ) from exc
 
     ingested = 0

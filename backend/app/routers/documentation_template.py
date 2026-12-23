@@ -114,7 +114,7 @@ def put_documentation_template(
             project=company.company_name or "",
         )
     except doc_template.InvalidTemplate as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     return _state(session, company_id)
 
 
@@ -163,12 +163,12 @@ def upload_documentation_logo(
         raw = base64.b64decode(payload.image_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise HTTPException(
-            status_code=422, detail="image_base64 is not base64"
+            status_code=422, detail=refusals.say("logo_not_base64")
         ) from exc
     try:
         logo = doc_logo.reencode(raw)
     except doc_logo.InvalidLogo as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     actor = sod.actor_of(session, user)
     row = logo_store.save(
         session,
@@ -192,7 +192,7 @@ def get_documentation_logo(
     require_company_role(session, user, company_id, "Viewer")
     png = logo_store.verified_png(session, company_id, sha256)
     if png is None:
-        raise HTTPException(status_code=404, detail="No such logo")
+        raise HTTPException(status_code=404, detail=refusals.say("logo_not_found"))
     return Response(
         png,
         media_type=doc_logo.MEDIA_TYPE,

@@ -30,6 +30,7 @@ from models import Company
 from off_loop import on_loop
 from sqlmodel import Session
 
+from services.contracts import refusals
 from services.platform import forge_policy_setting
 from services.release.integration import _project_path
 from services.workspace import git_workflow
@@ -47,7 +48,9 @@ def clean_base(name: str | None) -> str | None:
     """A base branch a Manager named, trimmed; a name git would misread is a 422."""
     base = (name or "").strip() or None
     if not git_workflow.valid_base(base):
-        raise HTTPException(status_code=422, detail=f"not a branch name: {base}")
+        raise HTTPException(
+            status_code=422, detail=refusals.say("branch_name_invalid", branch=base)
+        )
     return base
 
 

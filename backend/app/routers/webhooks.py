@@ -14,6 +14,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException
 from models import User
 from schemas import RequestModel
+from services.contracts import refusals
 from services.integrations import webhooks
 from sqlmodel import Session
 
@@ -59,7 +60,7 @@ def put_webhook(
             enabled=req.enabled,
         )
     except webhooks.InvalidWebhook as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     return {"company_id": company_id, "webhook": webhooks.describe(hook)}
 
 
@@ -72,7 +73,7 @@ def delete_webhook(
     require_company_role(session, user, company_id, "Manager")
     hook = webhooks.get(session, company_id)
     if hook is None:
-        raise HTTPException(status_code=404, detail="No webhook configured")
+        raise HTTPException(status_code=404, detail=refusals.say("webhook_missing"))
     session.delete(hook)
     session.commit()
     return {"company_id": company_id, "webhook": None}
@@ -87,7 +88,7 @@ def ping_webhook(
     require_company_role(session, user, company_id, "Manager")
     hook = webhooks.get(session, company_id)
     if hook is None:
-        raise HTTPException(status_code=404, detail="No webhook configured")
+        raise HTTPException(status_code=404, detail=refusals.say("webhook_missing"))
     webhooks.enqueue(session, hook, webhooks.PING, {})
     session.commit()
     return {"company_id": company_id, "queued": webhooks.PING}

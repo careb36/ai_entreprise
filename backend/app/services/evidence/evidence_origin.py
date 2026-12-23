@@ -30,6 +30,8 @@ from typing import Any
 
 from models.agent_run import IN_HOUSE_PRODUCERS, AgentRun, Verification
 
+from services.contracts import refusals
+
 PLATFORM_KIND = "platform"
 USER = "user"
 API_TOKEN = "api_token"
@@ -38,10 +40,7 @@ GITHUB_WEBHOOK = "github_webhook"
 PLATFORM: dict[str, Any] = {"kind": PLATFORM_KIND}
 SUPPLIED = "supplied"
 
-IN_HOUSE_RUN = (
-    "This run is the factory's own: the platform verifies it from what it "
-    "observed, and takes no evidence from a caller"
-)
+IN_HOUSE_RUN = refusals.say("run_in_house")
 
 
 def of_caller(user: Any, evidence: dict[str, Any] | None) -> dict[str, Any]:

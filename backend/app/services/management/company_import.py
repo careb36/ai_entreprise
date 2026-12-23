@@ -36,7 +36,7 @@ from typing import Any
 from models import Agent, BusinessUnit, Company, CompanyMember
 from sqlmodel import Session
 
-from services.contracts import company_limits, run_window
+from services.contracts import company_limits, refusals, run_window
 from services.loop import routines
 from services.management import company_export
 from services.models import company_models
@@ -74,9 +74,9 @@ class ImportRefused(ValueError):
 def _list(content: dict[str, Any], key: str, most: int) -> list[dict[str, Any]]:
     value = content.get(key) or []
     if not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
-        raise ImportRefused(f"{key} must be a list of objects")
+        raise ImportRefused(refusals.say("import_list", field=key))
     if len(value) > most:
-        raise ImportRefused(f"at most {most} {key} in one import")
+        raise ImportRefused(refusals.say("import_too_many", limit=most, field=key))
     return value
 
 
@@ -218,13 +218,13 @@ def import_company(
     left out. All of it is one transaction, which the caller commits when
     *commit* is off."""
     if not isinstance(file, dict):
-        raise ImportRefused("the file must be an object")
+        raise ImportRefused(refusals.say("import_not_object"))
     manifest = file.get("manifest") if isinstance(file.get("manifest"), dict) else {}
     if manifest.get("format") != company_export.FORMAT:
-        raise ImportRefused(f"not a {company_export.FORMAT} file")
+        raise ImportRefused(refusals.say("import_format", format=company_export.FORMAT))
     content = file.get("content")
     if not isinstance(content, dict) or not isinstance(content.get("company"), dict):
-        raise ImportRefused("the file has no company content")
+        raise ImportRefused(refusals.say("import_no_company"))
     agents = _list(content, "agents", MAX_AGENTS)
     units = _list(content, "business_units", MAX_UNITS)
     routine_rows = _list(content, "routines", MAX_ROUTINES)
@@ -233,7 +233,7 @@ def import_company(
         company_name or _text(content["company"].get("company_name"), NAME_MAX) or ""
     ).strip()
     if not name:
-        raise ImportRefused("the company needs a name")
+        raise ImportRefused(refusals.say("import_name_missing"))
 
     ours = company_export.digest(content)
     claimed = manifest.get("sha256")

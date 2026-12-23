@@ -223,8 +223,13 @@ def propose(
         raise RelationError(refusals.say("relation_archived"), 409)
     if (existing := between(session, item.id, other.id)) is not None:
         raise RelationError(
-            f"Tasks {item.id} and {other.id} are already related "
-            f"({existing.kind}, {existing.state}); remove that relation first",
+            refusals.say(
+                "relation_exists",
+                task=item.id,
+                other=other.id,
+                relation=existing.kind,
+                relation_state=existing.state,
+            ),
             409,
         )
     low, high = sorted((task_id, related_id))

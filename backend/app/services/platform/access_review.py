@@ -49,6 +49,7 @@ from models import (
 from sqlalchemy import func
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.platform import (
     api_tokens,
     company_standards_review,
@@ -308,7 +309,7 @@ def _remove_member(
             )
         ).all()
         if len(owners) <= 1:
-            raise ReviewRefused(409, "The company's last Owner cannot be removed")
+            raise ReviewRefused(409, refusals.say("last_owner"))
     session.delete(member)
     teams.drop_memberships(session, company_id, user_id, by=by, actor_id=actor_id)
     scim_marks.owner_changed(session, company_id, user_id)
@@ -337,10 +338,10 @@ def complete(
     ]
     if missing:
         raise ReviewRefused(
-            422, {"message": "Decide every listed item.", "missing": missing}
+            422, refusals.body(refusals.say("review_incomplete"), missing=missing)
         )
     if chosen.get(("member", by.id)) == "remove":
-        raise ReviewRefused(409, "An Owner does not remove themselves in a review.")
+        raise ReviewRefused(409, refusals.say("review_self"))
     state = schedule_of(session, company_id, now)
     due_at = datetime.fromisoformat(state["due_at"]) if state["due_at"] else None
     removed_users, removed_tokens = [], []

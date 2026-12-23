@@ -49,6 +49,7 @@ from models import AuditAnchor, AuditAnchorSettings, AuditLog
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.platform import anchor_keys, audit_git_tag, rfc3161
 
 STATEMENT_TYPE = "la-fabrique.audit-anchor"
@@ -124,7 +125,8 @@ def parse_public_key(text: str) -> tuple[str, str]:
     try:
         key = anchor_keys.load(text)
     except anchor_keys.InvalidKey as exc:
-        raise InvalidAnchor(f"public_key: {exc}") from exc
+        why = refusals.of(exc)
+        raise InvalidAnchor(refusals.say("anchor_key_invalid", problem=why)) from exc
     return anchor_keys.fingerprint(key), anchor_keys.pem(key)
 
 

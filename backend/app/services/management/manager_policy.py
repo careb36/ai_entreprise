@@ -28,6 +28,8 @@ from typing import Any
 from models.manager import ManagerPolicy
 from sqlmodel import Session, select
 
+from services.contracts import refusals
+
 # The rules a policy may name, with what each needs to hold. Every one is
 # off until a Manager names it; ``services/management/manager_rules.py`` holds the checks.
 RULES: dict[str, str] = {
@@ -159,9 +161,11 @@ def _limit(value: Any, name: str, default: int) -> int:
     if value is None:
         return default
     if isinstance(value, bool) or not isinstance(value, int):
-        raise PolicyError(f"{name} must be a whole number")
+        raise PolicyError(refusals.say("field_whole", field=name))
     if not 0 <= value <= MAX_LIMIT:
-        raise PolicyError(f"{name} must be between 0 and {MAX_LIMIT}")
+        raise PolicyError(
+            refusals.say("field_range", field=name, minimum="0", maximum=MAX_LIMIT)
+        )
     return value
 
 
@@ -169,7 +173,7 @@ def _flag(value: Any, name: str) -> bool:
     if value is None:
         return False
     if not isinstance(value, bool):
-        raise PolicyError(f"{name} must be true or false")
+        raise PolicyError(refusals.say("field_flag", field=name))
     return value
 
 
@@ -182,12 +186,9 @@ def validate(payload: dict[str, Any]) -> Policy:
     for rule in rules:
         name = rule.strip()
         if name in ALWAYS_ESCALATE:
-            raise PolicyError(
-                f"{name} is always decided by the client; no policy can hand it "
-                "to the Manager agent"
-            )
+            raise PolicyError(refusals.say("policy_rule_reserved", rule=name))
         if name not in RULES:
-            raise PolicyError(f"unknown rule: {name}")
+            raise PolicyError(refusals.say("policy_rule_unknown", rule=name))
         if name not in clean:
             clean.append(name)
     return Policy(

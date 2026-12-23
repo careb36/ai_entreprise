@@ -34,7 +34,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from services.contracts import protected_paths
+from services.contracts import protected_paths, refusals
 
 LAND = "land_branch"
 PUSH = "push_main"
@@ -210,7 +210,7 @@ async def repository(ctx: Context) -> tuple[str, str]:
     seen = await ctx.daemon(GIT, {"view": "origin"}, VIEW_SECONDS)
     found = ctx.github.repository_of(seen.get("remote_url"))
     if found is None:
-        raise Refused(503, "The daemon's origin is not a github.com repository")
+        raise Refused(503, refusals.say("origin_not_github"))
     return found
 
 
@@ -220,7 +220,9 @@ async def open_issues(ctx: Context, owner: str, repo: str) -> list[dict[str, Any
             ctx.github.list_open_issues, owner, repo, token=ctx.token
         )
     except (ctx.github.GitHubApiError, ctx.github.GitHubRateLimited) as exc:
-        raise Refused(502, f"GitHub: {exc}") from exc
+        raise Refused(
+            502, refusals.say("github_said", reason=refusals.of(exc))
+        ) from exc
 
 
 async def close_facts(

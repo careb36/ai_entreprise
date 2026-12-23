@@ -451,7 +451,7 @@ def set_stack_profile(
     try:
         overrides = stack_roots.validate_overrides(req.profile)
     except (TypeError, ValueError) as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=refusals.of(e)) from e
     company.stack_profile = overrides or None
     session.add(company)
     session.commit()

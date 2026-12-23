@@ -241,10 +241,9 @@ def _no_open_revision(session: Session, base: Architecture) -> None:
     if open_revision is not None:
         raise HTTPException(
             status_code=409,
-            detail={
-                "message": "A revision is already in draft.",
-                "architecture_id": open_revision.id,
-            },
+            detail=refusals.body(
+                refusals.say("revision_in_draft"), architecture_id=open_revision.id
+            ),
         )
 
 
@@ -401,7 +400,8 @@ def draft_architecture(
         content = arch_author.draft_from(request)
     except arch_author.ArchAuthorError as exc:
         raise HTTPException(
-            status_code=502, detail=refusals.say("architect_no_draft", reason=exc)
+            status_code=502,
+            detail=refusals.say("architect_no_draft", reason=refusals.of(exc)),
         ) from exc
     arch = existing or Architecture(
         company_id=spec.company_id, specification_id=spec.id, title=content["title"]
@@ -535,7 +535,8 @@ def write_architecture(
         raise HTTPException(status_code=409, detail=refusals.of(exc)) from exc
     except DaemonUnavailable as exc:
         raise HTTPException(
-            status_code=503, detail=refusals.say("daemon_no_answer", reason=exc)
+            status_code=503,
+            detail=refusals.say("daemon_no_answer", reason=refusals.of(exc)),
         ) from exc
     except DaemonError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc

@@ -17,6 +17,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from services.contracts import refusals
+
 EVERY = ("day", "week")
 _AT = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
@@ -39,14 +41,16 @@ def validate(raw: Any) -> dict[str, Any]:
         raise InvalidSchedule(f"every must be one of {', '.join(EVERY)}")
     at = raw.get("at")
     if not isinstance(at, str) or not _AT.match(at):
-        raise InvalidSchedule("at must be a time HH:MM, 00:00 to 23:59")
+        raise InvalidSchedule(refusals.say("schedule_time"))
     timezone = raw.get("timezone") or "UTC"
     if not isinstance(timezone, str):
-        raise InvalidSchedule("timezone must be an IANA name such as Europe/Madrid")
+        raise InvalidSchedule(refusals.say("schedule_timezone"))
     try:
         ZoneInfo(timezone)
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise InvalidSchedule(f"unknown timezone {timezone!r}") from exc
+        raise InvalidSchedule(
+            refusals.say("schedule_timezone_unknown", timezone=timezone)
+        ) from exc
     out: dict[str, Any] = {"every": every, "at": at, "timezone": timezone}
     if every == "week":
         weekday = raw.get("weekday")
@@ -55,7 +59,7 @@ def validate(raw: Any) -> dict[str, Any]:
             or isinstance(weekday, bool)
             or not 0 <= weekday <= 6
         ):
-            raise InvalidSchedule("weekday must be 0 (Monday) to 6 (Sunday)")
+            raise InvalidSchedule(refusals.say("schedule_weekday"))
         out["weekday"] = weekday
     elif "weekday" in raw:
         raise InvalidSchedule("weekday applies only to every: week")

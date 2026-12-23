@@ -38,6 +38,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from services.contracts import refusals
 from services.planning.project_docs import doc_logo
 
 SCHEMA_VERSION = 1
@@ -101,21 +102,28 @@ class InvalidTemplate(ValueError):
 def _text(raw: Mapping[str, Any], field: str, allowed: tuple[str, ...] = ()) -> str:
     value = raw.get(field, DEFAULTS[field])
     if not isinstance(value, str):
-        raise InvalidTemplate(f"{field} must be text")
+        raise InvalidTemplate(refusals.say("field_text", field=field))
     value = value.strip()
     if len(value) > LIMITS[field]:
-        raise InvalidTemplate(f"{field} is longer than {LIMITS[field]} characters")
+        raise InvalidTemplate(
+            refusals.say("field_too_long", field=field, limit=LIMITS[field])
+        )
     if _NOT_PLAIN.search(value):
-        raise InvalidTemplate(f"{field} must be one line of plain text")
+        raise InvalidTemplate(refusals.say("field_one_line", field=field))
     names = _PLACEHOLDER.findall(value)
     for name in names:
         if name not in allowed:
             listed = ", ".join("{" + a + "}" for a in allowed) or "none"
             raise InvalidTemplate(
-                f"{field} has an unknown placeholder {{{name}}}; allowed: {listed}"
+                refusals.say(
+                    "field_placeholder",
+                    field=field,
+                    placeholder="{" + name + "}",
+                    allowed=listed,
+                )
             )
     if "{" in _PLACEHOLDER.sub("", value) or "}" in _PLACEHOLDER.sub("", value):
-        raise InvalidTemplate(f"{field} has an unmatched brace")
+        raise InvalidTemplate(refusals.say("field_brace", field=field))
     return value
 
 
@@ -139,13 +147,19 @@ def contrast(left: str, right: str) -> float:
 def _colour(raw: Mapping[str, Any], field: str, against: str) -> str:
     value = raw.get(field, DEFAULTS[field])
     if not isinstance(value, str) or not _COLOUR.match(value):
-        raise InvalidTemplate(f"{field} must be a colour as #RRGGBB")
+        raise InvalidTemplate(refusals.say("field_colour", field=field))
     value = value.upper()
     ratio = contrast(value, against)
     if ratio < MIN_CONTRAST:
         raise InvalidTemplate(
-            f"{field} {value} has a contrast of {ratio:.2f}:1 with {against}; "
-            f"at least {MIN_CONTRAST}:1 is needed (WCAG 2.1 AA)"
+            refusals.say(
+                "field_contrast",
+                field=field,
+                value=value,
+                ratio=f"{ratio:.2f}",
+                against=against,
+                minimum=MIN_CONTRAST,
+            )
         )
     return value
 
@@ -158,7 +172,7 @@ def _margins(raw: Mapping[str, Any]) -> dict[str, int]:
         "bottom",
         "left",
     }:
-        raise InvalidTemplate("margins_mm must give top, right, bottom and left")
+        raise InvalidTemplate(refusals.say("margins_missing"))
     out = {}
     low, high = MARGIN_RANGE
     for side in ("top", "right", "bottom", "left"):
@@ -174,11 +188,11 @@ def _margins(raw: Mapping[str, Any]) -> dict[str, int]:
 def _font_size(raw: Mapping[str, Any]) -> float:
     value = raw.get("font_size_pt", DEFAULTS["font_size_pt"])
     if isinstance(value, bool) or not isinstance(value, int | float):
-        raise InvalidTemplate("font_size_pt must be a number")
+        raise InvalidTemplate(refusals.say("field_number", field="font_size_pt"))
     low, high = FONT_SIZE_RANGE
     if not low <= value <= high or (value * 2) != int(value * 2):
         raise InvalidTemplate(
-            f"font_size_pt must be from {low:g} to {high:g} in half points"
+            refusals.say("font_size_range", minimum=f"{low:g}", maximum=f"{high:g}")
         )
     return float(value)
 
@@ -186,13 +200,15 @@ def _font_size(raw: Mapping[str, Any]) -> float:
 def _order(raw: Mapping[str, Any]) -> list[str]:
     value = raw.get("document_order", DEFAULTS["document_order"])
     if not isinstance(value, list) or len(value) > MAX_ORDER:
-        raise InvalidTemplate(f"document_order must be a list of at most {MAX_ORDER}")
+        raise InvalidTemplate(
+            refusals.say("field_list", field="document_order", limit=MAX_ORDER)
+        )
     out: list[str] = []
     for key in value:
         if not isinstance(key, str) or not _KEY.match(key):
-            raise InvalidTemplate("document_order holds document keys (a-z, 0-9, _)")
+            raise InvalidTemplate(refusals.say("document_order_keys"))
         if key in out:
-            raise InvalidTemplate(f"document_order names {key} twice")
+            raise InvalidTemplate(refusals.say("document_order_twice", key=key))
         out.append(key)
     return out
 
@@ -200,7 +216,7 @@ def _order(raw: Mapping[str, Any]) -> list[str]:
 def _logo(raw: Mapping[str, Any]) -> str:
     value = raw.get("logo", DEFAULTS["logo"])
     if not isinstance(value, str) or not (value == "" or doc_logo.SHA256.match(value)):
-        raise InvalidTemplate("logo must be the sha256 of an uploaded logo, or empty")
+        raise InvalidTemplate(refusals.say("template_logo_sha"))
     return value
 
 
@@ -215,15 +231,19 @@ def normalize(raw: Any) -> dict[str, Any] | None:
         raise InvalidTemplate(f"unknown template fields: {', '.join(unknown)}")
     organisation = _text(raw, "organisation")
     if not organisation:
-        raise InvalidTemplate("organisation is required")
+        raise InvalidTemplate(refusals.say("field_required", field="organisation"))
     page_size = raw.get("page_size", DEFAULTS["page_size"])
     # The type first: a list or an object is unhashable, and a lookup would
     # raise TypeError (a 500) instead of naming the field.
     if not isinstance(page_size, str) or page_size not in PAGE_SIZES:
-        raise InvalidTemplate(f"page_size must be one of {', '.join(PAGE_SIZES)}")
+        raise InvalidTemplate(
+            refusals.say("field_choice", field="page_size", allowed=PAGE_SIZES)
+        )
     font = raw.get("font_family", DEFAULTS["font_family"])
     if not isinstance(font, str) or font not in FONTS:
-        raise InvalidTemplate(f"font_family must be one of {', '.join(FONTS)}")
+        raise InvalidTemplate(
+            refusals.say("field_choice", field="font_family", allowed=FONTS)
+        )
     out = {
         "organisation": organisation,
         "reference_scheme": _text(raw, "reference_scheme", REFERENCE_PLACEHOLDERS),

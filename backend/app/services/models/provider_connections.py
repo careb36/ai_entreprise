@@ -24,6 +24,7 @@ from urllib.parse import urlparse
 from crypto import decrypt_value, encrypt_value
 from models.provider import ProviderConnection
 
+from services.contracts import refusals
 from services.models import model_catalog, provider_client, provider_destination
 
 OPENAI_COMPATIBLE = "openai-compatible"
@@ -44,8 +45,7 @@ def normalize_provider(provider: str) -> str:
     value = (provider or "").strip().lower()
     if not _PROVIDER_ID.match(value):
         raise ProviderConfigError(
-            "provider must be a models.dev id (e.g. deepseek, openrouter) "
-            f"or {OPENAI_COMPATIBLE!r}"
+            refusals.say("provider_id_invalid", compatible=OPENAI_COMPATIBLE)
         )
     return value
 
@@ -56,17 +56,17 @@ def normalize_base_url(provider: str, base_url: str | None) -> str:
     if not url:
         known = model_catalog.base_url_for(provider)
         if not known:
-            raise ProviderConfigError(f"base_url is required for provider {provider!r}")
+            raise ProviderConfigError(
+                refusals.say("provider_url_missing", provider=provider)
+            )
         return known
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ProviderConfigError("base_url must be an http(s) URL with a host")
+        raise ProviderConfigError(refusals.say("provider_url_invalid"))
     if parsed.username or parsed.password:
-        raise ProviderConfigError(
-            "base_url must not carry credentials; use api_key or headers"
-        )
+        raise ProviderConfigError(refusals.say("provider_url_credentials"))
     if parsed.query or parsed.fragment:
-        raise ProviderConfigError("base_url must not carry a query or fragment")
+        raise ProviderConfigError(refusals.say("provider_url_query"))
     return url
 
 
@@ -75,12 +75,12 @@ def normalize_headers(headers: dict[str, Any] | None) -> dict[str, str]:
     for name, value in (headers or {}).items():
         key = str(name).strip()
         if not _HEADER_NAME.match(key):
-            raise ProviderConfigError(f"{name!r} is not a header name")
+            raise ProviderConfigError(refusals.say("header_name_invalid", header=name))
         if key.lower() in _RESERVED_HEADERS:
-            raise ProviderConfigError(f"header {key!r} is set by La Fabrique")
+            raise ProviderConfigError(refusals.say("header_reserved", header=key))
         text = str(value)
         if "\n" in text or "\r" in text:
-            raise ProviderConfigError(f"header {key!r} has a line break")
+            raise ProviderConfigError(refusals.say("header_line_break", header=key))
         out[key] = text
     return out
 
@@ -107,7 +107,7 @@ def check_address(url: str) -> None:
     try:
         provider_destination.check_written(url)
     except provider_destination.DestinationRefused as exc:
-        raise ProviderConfigError(str(exc)) from exc
+        raise ProviderConfigError(refusals.of(exc)) from exc
 
 
 def set_secrets(
@@ -279,6 +279,6 @@ def proxy_route(
     try:
         payload["destination"] = provider_destination.for_proxy(payload["base_url"])
     except provider_destination.DestinationRefused as exc:
-        raise ProviderConfigError(str(exc)) from exc
+        raise ProviderConfigError(refusals.of(exc)) from exc
     encoded = base64.b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")
     return name, {"X-Provider-Connection": encoded, "X-Internal-Token": token}

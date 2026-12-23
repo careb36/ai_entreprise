@@ -152,10 +152,9 @@ def revise_for_specification(
     if open_revision is not None:
         raise HTTPException(
             status_code=409,
-            detail={
-                "message": "A revision is already in draft.",
-                "architecture_id": open_revision.id,
-            },
+            detail=refusals.body(
+                refusals.say("revision_in_draft"), architecture_id=open_revision.id
+            ),
         )
     revision = arch_versions.start_revision(session, base, spec, _actor(user))
     session.add(revision)

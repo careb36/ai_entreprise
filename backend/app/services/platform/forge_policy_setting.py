@@ -31,7 +31,7 @@ from config import settings
 from models.company import Company
 from sqlmodel import Session
 
-from services.contracts import forge_policy
+from services.contracts import forge_policy, refusals
 from services.platform.agent_service import AgentService
 
 AUDIT_ACTION = "forge_policy_changed"
@@ -110,8 +110,7 @@ def require_allowed(value: str) -> None:
     if forge_policy.rank(value) > forge_policy.rank(limit):
         raise ForgePolicyRefused(
             409,
-            f"This deployment allows at most {limit!r} (FORGE_POLICY_MAX): "
-            f"{value!r} cannot be set",
+            refusals.say("forge_policy_capped", forge_limit=limit, forge_policy=value),
         )
 
 

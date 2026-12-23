@@ -34,6 +34,7 @@ from urllib.parse import urlsplit
 
 from config import settings
 
+from services.contracts import refusals
 from services.platform import egress
 
 MAX_ARGS = 64
@@ -149,12 +150,9 @@ def check_env_names(names: Iterable[str]) -> None:
     for name in names:
         upper = str(name).upper()
         if not _ENV_NAME.match(str(name)):
-            raise McpPolicyError(f"env: {name!r} is not a variable name")
+            raise McpPolicyError(refusals.say("mcp_env_invalid", name=name))
         if upper in _ENV_DENIED_NAMES or upper.startswith(_ENV_DENIED_PREFIXES):
-            raise McpPolicyError(
-                f"env: {name} changes how a program loads its code and is refused "
-                "for a stdio server"
-            )
+            raise McpPolicyError(refusals.say("mcp_env_refused", name=name))
 
 
 def check_stdio(
@@ -168,21 +166,17 @@ def check_stdio(
     if not allowed:
         raise McpPolicyError(STDIO_DISABLED)
     if not isinstance(command, str) or not command or "\x00" in command:
-        raise McpPolicyError("command: not a path")
+        raise McpPolicyError(refusals.say("mcp_command_not_path"))
     if not os.path.isabs(command) or os.path.normpath(command) != command:
-        raise McpPolicyError(
-            "command: must be an absolute, normalized path on MCP_STDIO_ALLOWED_COMMANDS"
-        )
+        raise McpPolicyError(refusals.say("mcp_command_absolute"))
     if command not in allowed:
-        raise McpPolicyError(
-            f"command: {command} is not on this deployment's MCP_STDIO_ALLOWED_COMMANDS"
-        )
+        raise McpPolicyError(refusals.say("mcp_command_not_allowed", command=command))
     args = list(args or [])
     if len(args) > MAX_ARGS or not all(
         isinstance(a, str) and "\x00" not in a and len(a) <= MAX_ARG_CHARS for a in args
     ):
         raise McpPolicyError(
-            f"args: at most {MAX_ARGS} strings of at most {MAX_ARG_CHARS} characters"
+            refusals.say("mcp_args_limit", count_max=MAX_ARGS, length=MAX_ARG_CHARS)
         )
     check_env_names(env_names)
     if cwd is not None and (
@@ -191,7 +185,7 @@ def check_stdio(
         or not os.path.isabs(cwd)
         or os.path.normpath(cwd) != cwd
     ):
-        raise McpPolicyError("cwd: must be an absolute, normalized path")
+        raise McpPolicyError(refusals.say("mcp_cwd_absolute"))
     return command
 
 
@@ -211,10 +205,10 @@ def check_url(url: Any, *, resolve: bool = True) -> str:
     With *resolve* the host must resolve, and only to public addresses.
     """
     if not isinstance(url, str):
-        raise McpPolicyError("url: not a URL")
+        raise McpPolicyError(refusals.say("url_invalid", field="url"))
     url = url.strip()
     if not url or len(url) > MAX_URL_CHARS or any(ch.isspace() for ch in url):
-        raise McpPolicyError("url: not a URL")
+        raise McpPolicyError(refusals.say("url_invalid", field="url"))
     try:
         # An unclosed or invalid IPv6 literal, or a port that is not a
         # number in range, raises a plain ValueError here or below.
@@ -222,24 +216,18 @@ def check_url(url: Any, *, resolve: bool = True) -> str:
         host = (parts.hostname or "").lower().rstrip(".")
         parts.port  # noqa: B018 - raises on a bad port.
     except ValueError as exc:
-        raise McpPolicyError("url: not a URL") from exc
+        raise McpPolicyError(refusals.say("url_invalid", field="url")) from exc
     if not host:
-        raise McpPolicyError("url: not a URL")
+        raise McpPolicyError(refusals.say("url_invalid", field="url"))
     if parts.scheme == "http":
         if host not in http_allowed_hosts():
-            raise McpPolicyError(
-                "url: must be https (an operator allows http for a host with "
-                "MCP_HTTP_ALLOWED_HOSTS)"
-            )
+            raise McpPolicyError(refusals.say("url_https_mcp", field="url"))
     elif parts.scheme != "https":
-        raise McpPolicyError("url: must be an https URL")
+        raise McpPolicyError(refusals.say("url_https", field="url"))
     if parts.username or parts.password:
-        raise McpPolicyError("url: credentials belong in the headers, not the URL")
+        raise McpPolicyError(refusals.say("url_credentials_headers", field="url"))
     if resolve and not egress.all_public(host):
-        raise McpPolicyError(
-            "url: the host resolves to a private, loopback, link-local or "
-            "reserved address, or does not resolve"
-        )
+        raise McpPolicyError(refusals.say("url_private", field="url"))
     return url
 
 
@@ -249,10 +237,7 @@ def pin_url(url: Any) -> egress.Target:
     try:
         return egress.pin(url)
     except egress.EgressRefused as exc:
-        raise McpPolicyError(
-            "url: the host resolves to a private, loopback, link-local or "
-            "reserved address, or does not resolve"
-        ) from exc
+        raise McpPolicyError(refusals.say("url_private", field="url")) from exc
 
 
 def check_spec(spec: Mapping[str, Any]) -> None:

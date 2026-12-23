@@ -30,6 +30,7 @@ import audit_chain
 from models import AuditAnchor, AuditChainCheckpoint, AuditLog
 from sqlmodel import Session, func, select
 
+from services.contracts import refusals
 from services.platform import audit_anchors
 
 
@@ -95,34 +96,33 @@ def create(
     """A checkpoint at *anchor_id*'s head, once everything above holds; flushed, the caller commits."""
     anchor = session.get(AuditAnchor, anchor_id)
     if anchor is None or anchor.company_id != company_id:
-        raise InvalidCheckpoint("anchor_id: no such anchor")
+        raise InvalidCheckpoint(refusals.say("checkpoint_anchor_not_found"))
     previous = audit_chain.latest_checkpoint(session, company_id)
     if previous is not None and anchor.chain_seq <= previous.chain_seq:
-        raise InvalidCheckpoint("anchor_id: at or before the latest checkpoint")
+        raise InvalidCheckpoint(refusals.say("checkpoint_not_newer"))
     if audit_chain.verify_chain(session, company_id)["status"] != "intact":
-        raise InvalidCheckpoint("chain: not intact; a broken chain is an incident")
+        raise InvalidCheckpoint(refusals.say("checkpoint_chain_broken"))
     stored = session.exec(
         select(AuditLog.chain_hash)
         .where(AuditLog.company_id == company_id)
         .where(AuditLog.chain_seq == anchor.chain_seq)
     ).first()
     if stored is None or not hmac.compare_digest(stored, anchor.chain_hash):
-        raise InvalidCheckpoint("anchor_id: the chain's row at its number differs")
+        raise InvalidCheckpoint(refusals.say("checkpoint_row_differs"))
     keys = audit_anchors.keys_for(
         audit_anchors.settings_for(session, company_id), active_only=False
     )
     state, reason = audit_anchors.check(anchor, {anchor.chain_seq: stored}, keys)
     if state != "verified":
         raise InvalidCheckpoint(
-            "anchor_id: not verified with a key the factory does not hold "
-            f"({reason or state})"
+            refusals.say("checkpoint_not_verified", reason=reason or state)
         )
     report = audit_anchors.coverage(session, company_id)
     if report["failures"]:
-        raise InvalidCheckpoint("anchors: an anchor no longer matches the chain")
+        raise InvalidCheckpoint(refusals.say("checkpoint_anchor_mismatch"))
     if report["verified_through"] < anchor.chain_seq:
         raise InvalidCheckpoint(
-            f"anchor_id: fewer than {report['quorum']} authorities verify this head"
+            refusals.say("checkpoint_quorum", quorum=report["quorum"])
         )
     since = previous.chain_seq if previous is not None else 0
     verified_rows = session.exec(
