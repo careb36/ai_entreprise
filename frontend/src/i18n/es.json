@@ -2064,6 +2064,7 @@
       "workflow_key_invalid": "la clave va en minúsculas y tiene como máximo 32 caracteres",
       "workflow_key_twice": "la clave '{{key}}' se usa dos veces",
       "workflow_kind_taken": "{{name}} v{{version}} está activo para el mismo tipo de tarea: desactívalo primero.",
+      "workflow_lifecycle": "El ciclo de vida debe ser uno de {{lifecycles}}.",
       "workflow_limit_ceiling": "{{key}} debe ser como máximo {{maximum}}, un tope fijado en el código",
       "workflow_limit_minimum": "{{key}} debe ser un número entero desde {{minimum}}",
       "workflow_limit_unknown": "límite desconocido '{{key}}'",

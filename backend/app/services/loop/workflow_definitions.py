@@ -211,7 +211,7 @@ def name_and_lifecycle(definition: Any) -> tuple[str, str]:
         raise WorkflowRefused(
             422,
             "lifecycle_invalid",
-            refusals.say("workflow_one_of", allowed=workflows.LIFECYCLES),
+            refusals.say("workflow_lifecycle", lifecycles=workflows.LIFECYCLES),
         )
     return name, lifecycle
 

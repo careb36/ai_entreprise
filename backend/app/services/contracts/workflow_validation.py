@@ -114,7 +114,7 @@ def _top(definition: Mapping[str, Any]) -> list[dict[str, Any]]:
         out.append(
             _refusal(
                 "lifecycle_invalid",
-                refusals_table.say("workflow_one_of", allowed=LIFECYCLES),
+                refusals_table.say("workflow_lifecycle", lifecycles=LIFECYCLES),
             )
         )
     out += _applies_to(definition.get("applies_to"), lifecycle)

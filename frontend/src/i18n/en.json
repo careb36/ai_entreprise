@@ -2064,6 +2064,7 @@
       "workflow_key_invalid": "a lowercase key of at most 32 characters",
       "workflow_key_twice": "key '{{key}}' is used twice",
       "workflow_kind_taken": "{{name}} v{{version}} is active for the same task kind: deactivate it first",
+      "workflow_lifecycle": "The lifecycle must be one of {{lifecycles}}.",
       "workflow_limit_ceiling": "{{key}} must be at most {{maximum}}, a ceiling fixed in code",
       "workflow_limit_minimum": "{{key}} must be a whole number from {{minimum}}",
       "workflow_limit_unknown": "unknown limit '{{key}}'",

@@ -415,6 +415,7 @@ JOINED_BY = {
     "allowed": ", ",
     "events": ", ",
     "known": ", ",
+    "lifecycles": ", ",
     "names": ", ",
     "options": ", ",
     "problems": "; ",

@@ -243,6 +243,7 @@ WORKFLOWS: dict[str, str] = {
     "workflow_kind_taken": (
         "{name} v{version} is active for the same task kind: deactivate it first"
     ),
+    "workflow_lifecycle": "one of {lifecycles}",
     "workflow_limit_ceiling": "{key} is at most {maximum}, a ceiling fixed in code",
     "workflow_limit_minimum": "{key} is a whole number from {minimum}",
     "workflow_limit_unknown": "unknown limit {key!r}",

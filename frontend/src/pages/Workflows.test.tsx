@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Workflows from './Workflows'
+import i18n from '../i18n'
 import { queryClient } from '../lib/queryClient'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
@@ -192,6 +193,30 @@ describe('Workflows', () => {
     await waitFor(() => expect(screen.queryByLabelText(/Definition \(JSON\)/)).not.toBeInTheDocument())
     const post = fetch.mock.calls.find(([url, init]) => String(url).endsWith('/v1/companies/4/workflows') && init?.method === 'POST')
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ definition: { name: 'acme.next', lifecycle: 'work', steps: [] } })
+  })
+
+  it.each([
+    ['en', 'Save as draft', 'The lifecycle must be one of work, after_done, sprint_close.'],
+    ['es', 'Guardar como borrador', 'El ciclo de vida debe ser uno de work, after_done, sprint_close.'],
+  ])('names the lifecycle when a definition is refused for it alone (%s)', async (language, save, words) => {
+    const said = 'one of work, after_done, sprint_close'
+    stubApi([], {
+      'POST /v1/companies/4/workflows': () => response(422, { detail: {
+        code: 'workflow_lifecycle', lifecycles: ['work', 'after_done', 'sprint_close'], message: said,
+        reason: 'lifecycle_invalid', detail: said,
+      } }),
+    })
+    renderAs('Manager')
+    fireEvent.click(await screen.findByRole('button', { name: 'New workflow' }))
+    fireEvent.change(screen.getByLabelText(/Definition \(JSON\)/), { target: { value: '{"name":"acme.next","lifecycle":"daily"}' } })
+    try {
+      // The words are chosen when the answer arrives.
+      await act(() => i18n.changeLanguage(language))
+      fireEvent.click(screen.getByRole('button', { name: save }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(words)
+    } finally {
+      await act(() => i18n.changeLanguage('en'))
+    }
   })
 
   it('lets only an Owner bind a workflow to a column and shows the server refusal', async () => {
