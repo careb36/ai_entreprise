@@ -36,6 +36,7 @@ from models.review import ReviewComment, RunReview
 from models.sprint import BacklogItem, Sprint
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.evidence.review_changes import run_changes
 from services.loop import sod_requesters
 from services.loop.carry_over import carried_over
@@ -188,8 +189,13 @@ def feedback_text(author: str, body: str | None, comments: list[ReviewComment]) 
     lines = [
         f"NEEDS WORK: review by {author}: {body or 'see the comments on the lines below.'}"
     ]
-    lines += [f"- {_where(c)}{_said_on(c)}: {c.body}" for c in comments]
-    return "\n".join(lines)
+    said = [f"- {_where(c)}{_said_on(c)}: {c.body}" for c in comments]
+    return text_codes.say(
+        "person.run_review",
+        "\n".join(lines + said),
+        quote="\n".join([body, *said] if body else said),
+        by=author,
+    )
 
 
 def _person_event(
@@ -383,7 +389,7 @@ def submit_review(
                 run,
                 approver_name=author_name,
                 decision="approved" if event == "approve" else "rejected",
-                feedback=body if event == "approve" else feedback,
+                feedback=body if event == "approve" else str(feedback),
             )
             review.outcome = "approval_recorded"
     for comment in comments:

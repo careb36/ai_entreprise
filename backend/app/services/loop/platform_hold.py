@@ -50,10 +50,12 @@ REASON_PREFIX = "No delivery of this sprint could run its tests"
 
 def reason(observation: str) -> str:
     """The sprint's pause reason, with what was observed and what to do."""
-    return (
+    return text_codes.say(
+        "reason.tests_not_found",
         f"{REASON_PREFIX}: {observation[:600]}. Fix the company's test command "
         "(Settings, stack profile) or where the tests are, send the held tasks "
-        "back to work, then resume the sprint."
+        "back to work, then resume the sprint.",
+        quote=text_codes.cut(observation, 600),
     )
 
 
@@ -166,6 +168,7 @@ async def publish(
                 "role": "System",
                 "task_status": sprint_control.PAUSED,
                 "message": f"⏸ {sprint.pause_reason}",
+                **(sprint.pause_code or {}),
             },
         )
 

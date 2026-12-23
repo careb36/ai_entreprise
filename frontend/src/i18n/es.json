@@ -2478,7 +2478,7 @@
     "loading": "Cargando…",
     "gitHint": "Las entregas de cada tarea son commits en su propia rama, fabrique/task-<id>, en un worktree: tu checkout, tu índice y tu rama nunca se tocan.",
     "autonomySaved": "Nivel de autonomía guardado",
-    "pauseRecorded": "Motivo registrado: {{reason}}",
+    "pauseRecorded": "Motivo registrado:",
     "pauseKind": {
       "person": {
         "title": "Pausado por una persona",
@@ -6671,7 +6671,9 @@
       "no_credit": "{{provider}} rechazó la llamada por falta de crédito o de cuota. Recarga la cuenta y reanuda el sprint",
       "budget_reached": "gastó {{spent}} de su presupuesto de {{budget}}. Un Owner puede subir el presupuesto y reanudar el sprint",
       "budget_unpriced": "tiene un presupuesto de {{budget}} y no se puede calcular su costo ({{why}}). Agrega el precio del modelo o quita el presupuesto y reanuda el sprint",
-      "none_recorded": "no se registró un motivo"
+      "none_recorded": "no se registró un motivo",
+      "tests_not_found": "ninguna entrega del sprint pudo ejecutar sus pruebas. Corrige el comando de pruebas de la empresa (Configuración, perfil del stack) o el lugar donde están las pruebas, devuelve las tareas retenidas al trabajo y reanuda el sprint",
+      "paused_by": "lo pausó {{by}}"
     },
     "problem": {
       "delivery_refuted": "la entrega fue refutada",
@@ -6789,7 +6791,8 @@
     "carry": {
       "from": "Otro intento de la tarea {{task}} de «{{sprint}}», que estaba bloqueada: {{reason}}",
       "to": "{{by}} la llevó al sprint {{sprint_id}} («{{sprint}}») como tarea {{task}}.",
-      "duplicate": "No se puso en cola: se parece a la tarea {{task}} («{{title}}», similitud del título {{score}}). Confirma que es un duplicado para dejarla cerrada, o recházalo y mueve esta tarea a Por hacer."
+      "duplicate": "No se puso en cola: se parece a la tarea {{task}} («{{title}}», similitud del título {{score}}). Confirma que es un duplicado para dejarla cerrada, o recházalo y mueve esta tarea a Por hacer.",
+      "attempt": "«{{title}}» tiene otro intento en el sprint «{{sprint}}». La vez anterior quedó bloqueada: {{reason}}"
     },
     "integration": {
       "merged": "Integración #{{id}} del sprint {{sprint}}: fusionada en {{branch}} (commit de fusión {{commit}}).",
@@ -6814,7 +6817,8 @@
       "accepted": "Una persona aceptó la entrega de alto riesgo.",
       "took_back_acceptance": "{{by}} revirtió la aceptación del agente Manager (decisión #{{decision}}): la entrega vuelve a esperar a una persona.",
       "took_back_send_back": "{{by}} revirtió la devolución del agente Manager (decisión #{{decision}}): la tarea vuelve a esperar a una persona.",
-      "took_back_mark": "{{by}} quitó la marca para el próximo sprint (decisión #{{decision}}): la tarea espera a una persona."
+      "took_back_mark": "{{by}} quitó la marca para el próximo sprint (decisión #{{decision}}): la tarea espera a una persona.",
+      "run_review": "{{by}} revisó la ejecución y pide cambios."
     },
     "field": {
       "title": "título",
@@ -6832,6 +6836,40 @@
     },
     "intake": {
       "created": "Creada a partir de la solicitud #{{request}} ({{source}}), aceptada por {{by}}."
+    },
+    "handoff": {
+      "no_files": "Entrega «{{title}}» para revisión. No declara ningún archivo.",
+      "files_one": "Entrega «{{title}}» para revisión. Declara {{count}} archivo: {{files}}.",
+      "files_other": "Entrega «{{title}}» para revisión. Declara {{count}} archivos: {{files}}.",
+      "more_files_one": "Entrega «{{title}}» para revisión. Declara {{count}} archivo: {{files}} y {{more}} más.",
+      "more_files_other": "Entrega «{{title}}» para revisión. Declara {{count}} archivos: {{files}} y {{more}} más."
+    },
+    "question": {
+      "design": "Antes de implementar «{{title}}»: ¿qué diseño hay que seguir?",
+      "design_after_review": "Antes de implementar «{{title}}»: ¿qué diseño hay que seguir? La última revisión la devolvió."
+    },
+    "escalation": {
+      "not_accepted_one": "«{{title}}» está bloqueada: sigue sin aceptarse después de {{count}} retrabajo. Esta es su última revisión.",
+      "not_accepted_other": "«{{title}}» está bloqueada: sigue sin aceptarse después de {{count}} retrabajos. Esta es su última revisión."
+    },
+    "retro": {
+      "summary": "Retrospectiva del sprint {{sprint}}:\n{{lines}}",
+      "completed": "- Tareas terminadas: {{done}} de {{total}} ({{percent}} %)",
+      "blocked": "- Tareas bloqueadas: {{tasks}}",
+      "blocked_task": "  • {{title}}: {{reason}}",
+      "rework": "- Ciclos de retrabajo de QA: {{cycles}}",
+      "qa_failures": "- Fallos de QA: {{failures}}",
+      "standards": "- Incumplimientos de los estándares de la empresa: {{findings}} en {{deliveries}} entregas ({{per_delivery}} por entrega; se cuentan aparte del retrabajo)",
+      "tool_demand": "- Lo que los agentes pidieron a sus herramientas, observado por la plataforma: llamadas a herramientas que no existen, {{unknown}}; respuestas finales que eran una llamada escrita como texto, {{typed}}; llamadas rechazadas, {{refused}}; ejecuciones que gastaron sus rondas de herramientas, {{exhausted}}",
+      "board_notes": "- Notas del tablero: {{notes}} (marcadas como erróneas: {{wrong}}); retrabajo por contradecir otra tarea: {{rework}}",
+      "notes_to_keep": "- Notas del tablero que conviene conservar (afirmaciones de los agentes, sin verificar; candidatas a la memoria o a un procedimiento):",
+      "note": "  • #{{id}}, {{kind}} ({{role}})"
+    },
+    "note": {
+      "decision": "decisión",
+      "interface_change": "cambio de interfaz",
+      "schema_change": "cambio de esquema",
+      "gotcha": "trampa"
     }
   },
   "serverQuote": "Tal como se registró:"

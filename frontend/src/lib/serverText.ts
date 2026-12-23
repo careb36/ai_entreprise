@@ -29,10 +29,11 @@ function param(value: unknown): unknown {
   return value ?? ''
 }
 
-/** A message's parameters, its nested messages worded in the interface language. */
+/** A message's parameters, its nested messages worded in the interface language; `lines` is one item per line. */
 export function wordedParams(params: unknown): Record<string, unknown> {
   if (!isRecord(params)) return {}
-  return Object.fromEntries(Object.entries(params).map(([name, value]) => [name, param(value)]))
+  return Object.fromEntries(Object.entries(params).map(([name, value]) =>
+    [name, name === 'lines' && Array.isArray(value) ? value.map(param).join('\n') : param(value)]))
 }
 
 /** The platform's words and what they quote; *stored* as it is when this build has no words for the code. */
@@ -41,7 +42,7 @@ export function serverText(message: ServerText, stored: string): { text: string;
   if (typeof key !== 'string' || !key.startsWith(PREFIX)) return { text: stored }
   const params = wordedParams(message.message_params)
   if (!i18n.exists(key, params)) return { text: stored }
-  return { text: i18n.t(key, params).trim(), quote: message.message_quote || undefined }
+  return { text: i18n.t(key, params).trimEnd(), quote: message.message_quote || undefined }
 }
 
 /** The same in one line, for a title or a line of plain text. */

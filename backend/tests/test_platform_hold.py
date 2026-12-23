@@ -153,6 +153,8 @@ def test_run2s_delivery_is_held_for_a_person_and_the_sprint_pauses(db, monkeypat
     assert sprint.status == "paused"
     assert sprint.pause_reason.startswith(platform_hold.REASON_PREFIX)
     assert "found no tests at tests" in sprint.pause_reason
+    assert sprint.pause_code["message_key"] == "serverText.reason.tests_not_found"
+    assert "found no tests at tests" in sprint.pause_code["message_quote"]
     assert (
         live_state.pause_kind(sprint.status, sprint.pause_reason) == "tests_not_found"
     )

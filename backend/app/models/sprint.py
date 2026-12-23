@@ -69,6 +69,11 @@ class Sprint(SQLModel, table=True):
     objective: str | None = Field(default=None, sa_column=Column(Text))
     # Why the sprint is paused, when the worker paused it (e.g. no credit).
     pause_reason: str | None = None
+    # The reason's code (``contracts/text_codes.fields``), written and cleared
+    # with it (migration 0086); empty for a reason with no code.
+    pause_code: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON(none_as_null=True))
+    )
     # The approved specification this sprint was planned from, if any.
     specification_id: int | None = Field(default=None, foreign_key="specifications.id")
     # Archived by its Owner (``services/loop/sprint_archive.py``): a halted sprint

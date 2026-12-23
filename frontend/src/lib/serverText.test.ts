@@ -72,6 +72,37 @@ describe('a text the backend stored', () => {
     expect(serverText({ ...delivery, message_params: { notes: [] } }, 'x').text).toBe('The delivery was refuted.')
   })
 
+  it("says a sprint's retrospective a line at a time, an agent's words as they were", async () => {
+    await i18n.changeLanguage('es')
+    const note = {
+      text: 'x', message_key: 'serverText.retro.note', message_quote: 'the store is async',
+      message_params: { id: 7, role: 'Developer', kind: { text: 'gotcha', message_key: 'serverText.note.gotcha', message_params: {} } },
+    }
+    const blocked = {
+      text: 'x', message_key: 'serverText.retro.blocked_task',
+      message_params: { title: 'Login', reason: { text: 'NEEDS WORK: no tests' } },
+    }
+    const summary = {
+      message_key: 'serverText.retro.summary',
+      message_params: {
+        sprint: 4,
+        lines: [
+          { text: 'x', message_key: 'serverText.retro.completed', message_params: { done: 1, total: 2, percent: 50 } },
+          blocked,
+          '  • an older one, with no code',
+          note,
+        ],
+      },
+    }
+    expect(serverText(summary, 'x').text).toBe([
+      'Retrospectiva del sprint 4:',
+      '- Tareas terminadas: 1 de 2 (50 %)',
+      '  • Login: NEEDS WORK: no tests',
+      '  • an older one, with no code',
+      '  • #7, trampa (Developer): the store is async',
+    ].join('\n'))
+  })
+
   it.each([
     ["no code (an older record, an agent's text)", {}],
     ['a code this build does not know', { message_key: 'serverText.gate.not_yet', message_params: {} }],

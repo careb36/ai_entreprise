@@ -23,6 +23,8 @@ from collections import Counter
 from collections.abc import Iterable
 from typing import Any
 
+from services.contracts import text_codes
+
 UNKNOWN_TOOL = "unknown tool"
 # The words of ``mcp_tools.TOOL_CALL_AS_TEXT`` (a test keeps the two equal).
 TOOL_CALL_AS_TEXT = "the model's last answer was a tool call written as text"
@@ -77,8 +79,13 @@ def _by_name(counts: dict[str, int]) -> str:
     return ", ".join(f"{name} x{n}" for name, n in counts.items())
 
 
-def summary_line(demand: dict[str, Any]) -> str:
+def summary_line(demand: dict[str, Any]) -> text_codes.CodedText:
     """The retrospective's line for *demand*, labelled as observations."""
+
+    def counted(count: str, names: dict[str, int]) -> str:
+        calls = str(demand.get(count, 0))
+        return calls + (f" ({_by_name(names)})" if names else "")
+
     unknown, refused = demand.get("unknown_tools") or {}, demand.get("refused") or {}
     parts = [
         f"{demand.get('unknown_tool_calls', 0)} unknown tool name(s) asked"
@@ -89,4 +96,11 @@ def summary_line(demand: dict[str, Any]) -> str:
         + (f" ({_by_name(refused)})" if refused else ""),
         f"{demand.get('rounds_exhausted', 0)} run(s) that spent their tool rounds",
     ]
-    return "- Tool demand (observed by the platform): " + "; ".join(parts)
+    return text_codes.say(
+        "retro.tool_demand",
+        "- Tool demand (observed by the platform): " + "; ".join(parts),
+        unknown=counted("unknown_tool_calls", unknown),
+        typed=demand.get("typed_tool_calls", 0),
+        refused=counted("refused_calls", refused),
+        exhausted=demand.get("rounds_exhausted", 0),
+    )

@@ -70,6 +70,8 @@ export interface SprintLiveState {
   /** Active or needs_split: only then can anyone be working. */
   running: boolean
   pause_reason: string | null
+  /** The reason's code (`lib/serverText.ts`); absent or null: shown as recorded. */
+  pause_message?: CodedText | null
   pause_kind: PauseKind | null
   /** When a completed or cancelled sprint closed (its sealed progress snapshot); naive UTC. */
   closed_at: string | null
@@ -101,7 +103,7 @@ export interface SprintBoard {
     sprint_name: string
     status: string
     integration_state?: IntegrationState; integration_status?: string | null
-    pause_reason?: string | null; pause_kind?: PauseKind | null // Why it is paused, as written and as a kind.
+    pause_reason?: string | null; pause_message?: CodedText | null; pause_kind?: PauseKind | null // Why it is paused, as written and as a kind.
     goal?: string
     start_date: string
     scope_size: string

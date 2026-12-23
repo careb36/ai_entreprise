@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AutonomyControl, SprintControls, SprintStatusBanner, StartChoice } from './SprintControls'
+import i18n from '../i18n'
 import { queryClient } from '../lib/queryClient'
 import { workControlApi, type SprintState } from '../services/workControl'
 import { api } from '../services/api'
@@ -65,6 +66,21 @@ describe('sprint work controls', () => {
     expect(screen.getByText('Paused: the test command found no tests')).toBeInTheDocument()
     expect(screen.getByText(/Fix the company's test command/)).toBeInTheDocument()
     expect(screen.getByText(`Recorded reason: ${reason}`)).toBeInTheDocument()
+  })
+
+  it('says the recorded reason in the interface language, and what it quotes as recorded', async () => {
+    await i18n.changeLanguage('es')
+    try {
+      wrap(<SprintStatusBanner sprint={{
+        ...sprint, status: 'paused', pause_kind: 'tests_not_found', pause_reason: 'No delivery of this sprint could run its tests: no tests at tests. Fix it.',
+        pause_message: { message_key: 'serverText.reason.tests_not_found', message_params: {}, message_quote: 'no tests at tests' },
+      }} />)
+      expect(screen.getByText(/ninguna entrega del sprint pudo ejecutar sus pruebas/)).toBeInTheDocument()
+      expect(screen.getByText('no tests at tests')).toHaveAttribute('data-quote')
+      expect(screen.queryByText(/No delivery of this sprint/)).not.toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('en')
+    }
   })
 
   it('says a person paused a sprint with no recorded reason', () => {

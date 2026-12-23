@@ -27,7 +27,7 @@ from models import AgentRun, AuditLog, BacklogItem, Sprint, Verification
 from models.agent_run import TASK_WORKER_PRODUCER
 from sqlmodel import Session, select
 
-from services.contracts import board_notes, tool_demand
+from services.contracts import board_notes, text_codes, tool_demand
 from services.tasks import (
     sprint_board,
     standard_findings,
@@ -175,7 +175,7 @@ def build(engine: Any, sprint_id: int) -> dict[str, Any]:
                 if item.status == "blocked" and not record.awaits_risk_acceptance():
                     reason = record.block_reason() or record.deliverable()
                     if reason:
-                        blocked_reasons.append(f"{item.title[:60]}: {reason[:120]}")
+                        blocked_reasons.append(_blocked_task(item, comments, reason))
 
             return {
                 "company_id": sprint.company_id if sprint else None,
@@ -206,40 +206,108 @@ def build(engine: Any, sprint_id: int) -> dict[str, Any]:
 
 
 def summary(metrics: dict[str, Any]) -> str:
-    lines = [
-        f"Sprint {metrics.get('sprint_id')} retrospective:",
-        f"- Completed {metrics.get('done_tasks', 0)}/{metrics.get('total_tasks', 0)} tasks ({metrics.get('completion_rate', 0)}%)",
-        f"- Blocked: {metrics.get('blocked_tasks', 0)} tasks",
-        f"- QA rework cycles: {metrics.get('rework_cycles', 0)}",
-        f"- QA failures: {metrics.get('qa_failures', 0)}",
+    """The numbers as text, for a prompt, the engram and the wiki."""
+    return str(said(metrics))
+
+
+def said(metrics: dict[str, Any]) -> text_codes.CodedText:
+    """The same with its codes, for the message the team reads."""
+    done, total = metrics.get("done_tasks", 0), metrics.get("total_tasks", 0)
+    percent = metrics.get("completion_rate", 0)
+    blocked = metrics.get("blocked_tasks", 0)
+    cycles, failures = metrics.get("rework_cycles", 0), metrics.get("qa_failures", 0)
+    lines: list[str] = [
+        text_codes.say(
+            "retro.completed",
+            f"- Completed {done}/{total} tasks ({percent}%)",
+            done=done,
+            total=total,
+            percent=percent,
+        ),
+        text_codes.say("retro.blocked", f"- Blocked: {blocked} tasks", tasks=blocked),
+        text_codes.say("retro.rework", f"- QA rework cycles: {cycles}", cycles=cycles),
+        text_codes.say(
+            "retro.qa_failures", f"- QA failures: {failures}", failures=failures
+        ),
     ]
     for reason in metrics.get("blocked_reasons") or []:
-        lines.append(f"  • {reason}")
+        lines.append(_bullet(reason))
     found = metrics.get("standard_findings") or {}
     if found.get("deliveries"):  # Observations, counted apart from rework.
+        findings, per_delivery = found.get("findings", 0), found.get("per_delivery", 0)
         lines.append(
-            f"- Company standard findings: {found.get('findings', 0)} in "
-            f"{found['deliveries']} deliveries ({found.get('per_delivery', 0)} "
-            "per delivery; counted apart from rework)"
+            text_codes.say(
+                "retro.standards",
+                f"- Company standard findings: {findings} in "
+                f"{found['deliveries']} deliveries ({per_delivery} "
+                "per delivery; counted apart from rework)",
+                findings=findings,
+                deliveries=found["deliveries"],
+                per_delivery=per_delivery,
+            )
         )
     if metrics.get("tool_demand") is not None:  # Observations, beside the counts.
         lines.append(tool_demand.summary_line(metrics["tool_demand"]))
     notes = (metrics.get("board_notes") or {}).get("total", 0)
     if notes:
+        wrong = metrics["board_notes"].get("marked_wrong", 0)
+        rework = metrics.get("contradiction_rework", 0)
         lines.append(
-            f"- Board notes: {notes} ({metrics['board_notes'].get('marked_wrong', 0)} "
-            "marked wrong); rework for a contradiction with another task: "
-            f"{metrics.get('contradiction_rework', 0)}"
+            text_codes.say(
+                "retro.board_notes",
+                f"- Board notes: {notes} ({wrong} "
+                "marked wrong); rework for a contradiction with another task: "
+                f"{rework}",
+                notes=notes,
+                wrong=wrong,
+                rework=rework,
+            )
         )
     promotable = metrics.get("promotable_notes") or []
     if promotable:
         lines.append(
-            "- Board notes worth keeping (agents' claims, not verified; "
-            "candidates for memory or a procedure):"
+            text_codes.say(
+                "retro.notes_to_keep",
+                "- Board notes worth keeping (agents' claims, not verified; "
+                "candidates for memory or a procedure):",
+            )
         )
         for note in promotable:
+            text = str(note["text"])
             lines.append(
-                f"  • #{note['id']} {note['kind']} ({note['author_role']}): "
-                f"{str(note['text'])[:200]}"
+                text_codes.say(
+                    "retro.note",
+                    f"  • #{note['id']} {note['kind']} ({note['author_role']}): "
+                    f"{text[:200]}",
+                    quote=text_codes.cut(text, 200),
+                    id=note["id"],
+                    kind=text_codes.note_kind(str(note["kind"])),
+                    role=note["author_role"],
+                )
             )
-    return "\n".join(lines)
+    sprint = metrics.get("sprint_id")
+    return text_codes.say(
+        "retro.summary",
+        "\n".join([f"Sprint {sprint} retrospective:", *lines]),
+        sprint=sprint,
+        lines=lines,
+    )
+
+
+def _blocked_task(item: Any, comments: list[Any], reason: str) -> text_codes.CodedText:
+    """Why a task ended blocked, with its reason's code when the board has it."""
+    title = item.title[:60]
+    why = text_codes.again(comments, reason, 120)
+    if why.get("message_quote"):
+        why["message_quote"] = text_codes.cut(why["message_quote"], 120)
+    return text_codes.say(
+        "retro.blocked_task", f"{title}: {reason[:120]}", title=title, reason=why
+    )
+
+
+def _bullet(reason: str) -> str:
+    """*reason* on a line of its own, with the code it has."""
+    line = f"  • {reason}"
+    if not isinstance(reason, text_codes.CodedText):
+        return line
+    return text_codes.say("retro.blocked_task", line, **reason.params)

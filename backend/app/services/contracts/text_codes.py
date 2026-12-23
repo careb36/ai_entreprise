@@ -12,7 +12,9 @@ the page shows it as written, apart from its own words, and never rewords it.
 
 A writer says its sentence with ``say``: a ``CodedText`` is the English
 ``str`` it always was, and also knows its code. ``task_events.record`` reads
-the code off it (``fields``) and stores it on the event and its comment. A
+the code off it (``fields``) and stores it on the event and its comment; a
+message between roles (``agent_messages.body_code``) and a sprint's pause
+(``sprints.pause_code``) keep the same fields in a column of their own. A
 sentence built from a ``CodedText`` with an f-string is a plain ``str`` again:
 pass the ``CodedText`` as a parameter and it travels as a nested message,
 ``{"text", "message_key", ...}``. A text with no code (an agent's, a person's,
@@ -20,9 +22,9 @@ an older record's) has no such fields, and the page shows it as it is stored.
 
 ``CODES`` is an interface: stored records name its codes. Add one, never rename
 one, never change what its parameters mean. ``count`` is the number the
-sentence is plural by. The words are in ``frontend/src/i18n`` under
-``serverText``; ``tests/test_agent_language.py`` fails when a code has none in
-either language.
+sentence is plural by; ``lines`` is a list shown one item per line. The words
+are in ``frontend/src/i18n`` under ``serverText``;
+``tests/test_agent_language.py`` fails when a code has none in either language.
 
 Pure: plain data in, plain data out.
 """
@@ -155,6 +157,8 @@ CODES: dict[str, tuple[str, ...]] = {
     "reason.no_credit": ("provider",),
     "reason.budget_reached": ("spent", "budget"),
     "reason.budget_unpriced": ("budget", "why"),
+    "reason.tests_not_found": (),
+    "reason.paused_by": ("by",),
     "window.waiting": ("time", "date", "zone"),
     "window.opened": ("time", "zone"),
     "window.urgent": (),
@@ -169,7 +173,31 @@ CODES: dict[str, tuple[str, ...]] = {
     "carry.from": ("task", "sprint", "reason"),
     "carry.to": ("sprint_id", "sprint", "task", "by"),
     "carry.duplicate": ("task", "title", "score"),
+    "carry.attempt": ("title", "sprint", "reason"),
     "reason.none_recorded": (),
+    # What the platform writes in a role's name (``agent_messages``).
+    "handoff.no_files": ("title",),
+    "handoff.files": ("count", "title", "files"),
+    "handoff.more_files": ("count", "title", "files", "more"),
+    "question.design": ("title",),
+    "question.design_after_review": ("title",),
+    "escalation.not_accepted": ("count", "title"),
+    # A closed sprint's retrospective (``learning/retrospective``).
+    "retro.summary": ("sprint", "lines"),
+    "retro.completed": ("done", "total", "percent"),
+    "retro.blocked": ("tasks",),
+    "retro.blocked_task": ("title", "reason"),
+    "retro.rework": ("cycles",),
+    "retro.qa_failures": ("failures",),
+    "retro.standards": ("findings", "deliveries", "per_delivery"),
+    "retro.tool_demand": ("unknown", "typed", "refused", "exhausted"),
+    "retro.board_notes": ("notes", "wrong", "rework"),
+    "retro.notes_to_keep": (),
+    "retro.note": ("id", "kind", "role"),
+    "note.decision": (),
+    "note.interface_change": (),
+    "note.schema_change": (),
+    "note.gotcha": (),
     # A sprint's integration, on each task's own record.
     "integration.merged": ("id", "sprint", "branch", "commit"),
     "integration.already_merged": ("id", "sprint", "branch"),
@@ -192,6 +220,7 @@ CODES: dict[str, tuple[str, ...]] = {
     "person.sent_back": (),
     "person.accepted": (),
     "person.edited": ("fields",),
+    "person.run_review": ("by",),
     "field.title": (),
     "field.description": (),
     "person.took_back_acceptance": ("by", "decision"),
@@ -235,7 +264,7 @@ def retries(model: str, tool_text: str) -> dict[str, str]:
     return {model: "worker.model_retry", tool_text: "worker.tool_text_retry"}
 
 
-def _cut(text: str, limit: int | None) -> str:
+def cut(text: str, limit: int | None) -> str:
     """*text* up to *limit*, ending in a mark the reader sees when it was cut."""
     return text if limit is None or len(text) <= limit else f"{text[: limit - 1]}…"
 
@@ -249,7 +278,7 @@ def nested(value: Any) -> Any:
         return [nested(v) for v in value[:_LIST_LIMIT]] + rest
     if value is None or isinstance(value, bool | int | float | dict):
         return value
-    return _cut(str(value), _PARAM_LIMIT)
+    return cut(str(value), _PARAM_LIMIT)
 
 
 def fields(text: Any, quote_limit: int | None = QUOTE_LIMIT) -> dict[str, Any]:
@@ -263,7 +292,7 @@ def fields(text: Any, quote_limit: int | None = QUOTE_LIMIT) -> dict[str, Any]:
         "message_params": {name: nested(v) for name, v in text.params.items()},
     }
     if text.quote:
-        out["message_quote"] = _cut(text.quote, quote_limit)
+        out["message_quote"] = cut(text.quote, quote_limit)
     return out
 
 
@@ -283,7 +312,7 @@ def fields_in(comments: Iterable[Any], text: str) -> dict[str, Any]:
 
 def again(comments: Iterable[Any], text: str, limit: int = _PARAM_LIMIT) -> Any:
     """*text*, already on one of *comments*, as a parameter of another sentence."""
-    return {"text": _cut(text, limit), **fields_in(comments, text)}
+    return {"text": cut(text, limit), **fields_in(comments, text)}
 
 
 def _slug(words: str) -> str:
@@ -311,6 +340,11 @@ def field(name: str) -> str:
     return _known("field", name)
 
 
+def note_kind(name: str) -> str:
+    """A sprint board note's kind (``board_notes``), with its code."""
+    return _known("note", name)
+
+
 def risk_reason(reason: str) -> str:
     """A risk tier's reason, ``"<area>: <what>"``: the area is the platform's
     word, what follows (a path, the producer's reason) is quoted."""
@@ -332,10 +366,12 @@ __all__ = [
     "KEY_PREFIX",
     "CodedText",
     "again",
+    "cut",
     "field",
     "fields",
     "fields_in",
     "nested",
+    "note_kind",
     "paused",
     "problem",
     "quoting",

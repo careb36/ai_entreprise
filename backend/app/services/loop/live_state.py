@@ -73,6 +73,11 @@ def pause_kind(status: str | None, reason: str | None) -> str | None:
     return "other"
 
 
+def pause_fields(sprint: Sprint) -> dict[str, Any]:
+    """Why *sprint* is paused, as recorded, and the reason's code (``text_codes``)."""
+    return {"pause_reason": sprint.pause_reason, "pause_message": sprint.pause_code}
+
+
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value is not None else None
 
@@ -239,7 +244,7 @@ def of_sprint(session: Session, engine: Engine, sprint: Sprint) -> dict[str, Any
         "sprint_id": sprint.id,
         "status": sprint.status,
         "running": sprint.status in RUNNING,
-        "pause_reason": sprint.pause_reason,
+        **pause_fields(sprint),
         "pause_kind": pause_kind(sprint.status, sprint.pause_reason),
         "closed_at": closed_at(session, sprint),
         "working": runs,

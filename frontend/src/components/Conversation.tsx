@@ -163,7 +163,7 @@ function NoteItem({ note, language }: { note: ThreadComment; language: string })
 
 function MessageItem({ message, showTask }: { message: AgentMessage; showTask: boolean }) {
   const { t, i18n } = useTranslation()
-  // A gate's message is the platform's own text; a role's is what it said.
+  // What the platform wrote (a gate's message, a handoff, the retrospective) has a code; a role's words show as said.
   const { text, quote } = serverText(message, message.body)
   const { body, toggle } = useLongText(quote ?? text)
   const recipient = message.to_role ?? t('conversation.team', { defaultValue: 'the team' })

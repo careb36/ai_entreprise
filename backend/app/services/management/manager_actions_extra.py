@@ -286,12 +286,16 @@ def _resume(session: Session, row: ManagerDecision) -> tuple[str, dict]:
     if waits:
         # The Manager agent never stands in for the Owner's acknowledgement.
         raise Stale(waits)
-    reason = sprint.pause_reason
+    reason, code = sprint.pause_reason, sprint.pause_code
     sprint.status = sprint_control.ACTIVE
-    sprint.pause_reason = None
+    sprint_control.clear_pause(sprint)
     session.add(sprint)
     dispatched = sprint_control.dispatch_todo(session, sprint)
-    return "resumed", {"dispatched": dispatched, "pause_reason": reason}
+    return "resumed", {
+        "dispatched": dispatched,
+        "pause_reason": reason,
+        "pause_code": code,
+    }
 
 
 def _approve(session: Session, row: ManagerDecision) -> tuple[str, dict]:
@@ -404,9 +408,14 @@ def _undo_answers(session: Session, row: ManagerDecision) -> str:
 
 def _undo_resume(session: Session, row: ManagerDecision, actor: str) -> str:
     sprint = session.get(Sprint, row.item_id)
-    reason = _acted(session, row).get("pause_reason") or f"Paused by {actor}"
+    acted = _acted(session, row)
+    reason = acted.get("pause_reason") or text_codes.say(
+        "reason.paused_by", f"Paused by {actor}", by=actor
+    )
     if sprint is None or not sprint_control.pause(session, sprint, reason):
         raise Refused(409, "The sprint is no longer running as the agent left it.")
+    if acted.get("pause_reason"):
+        sprint.pause_code = acted.get("pause_code")  # As it was, with its reason.
     return "paused"
 
 

@@ -75,6 +75,12 @@ def test_qa_rework_is_a_request_and_the_last_one_escalates(db, monkeypatch):
     ]
     assert "is blocked" in messages[-1].body
     assert "still no validation" in messages[-1].body
+    # The platform's sentence has its code and quotes QA; QA's own words have none.
+    code = messages[-1].body_code
+    assert code["message_key"] == "serverText.escalation.not_accepted"
+    assert f"after {code['message_params']['count']} rework" in messages[-1].body
+    assert code["message_quote"] == messages[-2].body
+    assert messages[-2].body_code is None
 
 
 def test_the_verifier_requests_rework_from_the_assignee(db, monkeypatch):
@@ -99,6 +105,27 @@ def test_handoff_lists_the_declared_files():
         worker_messages._handoff_body("Notes", "just text")
         == 'Delivered "Notes" for review (no files declared).'
     )
+    many = "\n".join(f"```python path=src/m{n}.py\nx\n```" for n in range(12))
+    body = worker_messages._handoff_body("Many", many)
+    assert body.endswith("src/m9.py and 2 more.")
+    assert (body.params["count"], body.params["more"]) == (12, 2)
+
+
+def test_a_message_keeps_the_code_of_the_platform_s_text_only():
+    asked = worker_messages.design_question("Login", ["a" * 400, "b"])
+    assert asked == (
+        'Before I implement "Login", what design should I follow? '
+        f"The last review sent it back: {'a' * 300} / b"
+    )
+    assert asked.quote == f"{'a' * 300} / b"
+
+    def kept(body):
+        return worker_messages._message(
+            1, 1, 1, "Dev", "Developer", None, "question", body
+        ).body_code
+
+    assert kept(asked)["message_key"] == "serverText.question.design_after_review"
+    assert kept(str(asked)) is None
 
 
 def test_a_failed_write_never_stops_the_task(monkeypatch):
@@ -272,9 +299,10 @@ def test_the_threads_are_read_once_and_only_for_tasks_a_gate_wrote_on(
         event.remove(bind, "before_cursor_execute", watch)
 
 
-def test_a_gate_s_message_carries_the_code_of_its_board_text_a_role_s_none(
+def test_an_older_gate_message_reads_its_code_from_the_board_a_role_s_words_have_none(
     test_client, member, sqlite_session
 ):
+    """A gate's message from before it kept its own code (migration 0086)."""
     item = sqlite_session.get(BacklogItem, member["item"])
     text = text_codes.say("review.retried", "Automatic retry")
     task_events.record(sqlite_session, item, "retried", "system", text=text)
@@ -288,7 +316,7 @@ def test_a_gate_s_message_carries_the_code_of_its_board_text_a_role_s_none(
                 name,
                 None,
                 "request",
-                text,
+                str(text),
             )
         )
     sqlite_session.commit()
@@ -302,6 +330,33 @@ def test_a_gate_s_message_carries_the_code_of_its_board_text_a_role_s_none(
     assert gate["message_key"] == "serverText.review.retried"
     # A role's words are its own, whatever they say.
     assert "message_key" not in role
+
+
+def test_a_message_is_served_with_the_code_it_keeps(
+    test_client, member, sqlite_session
+):
+    body = worker_messages._handoff_body("Login", "```python path=a.py\nx\n```")
+    sqlite_session.add(
+        worker_messages._message(
+            member["company"],
+            member["sprint"],
+            member["item"],
+            "Dev",
+            "Developer",
+            "QA",
+            "handoff",
+            body,
+        )
+    )
+    sqlite_session.commit()
+    last = test_client.get(
+        "/v1/messages",
+        params={"company_id": member["company"], "backlog_item_id": member["item"]},
+        headers=member["headers"],
+    ).json()["messages"][-1]
+    assert last["body"] == str(body)
+    assert last["message_key"] == "serverText.handoff.files"
+    assert last["message_params"] == {"count": 1, "title": "Login", "files": ["a.py"]}
 
 
 def test_rejects_unknown_kinds_and_other_companies(test_client, member):
@@ -355,3 +410,4 @@ def test_a_finished_sprint_posts_its_retrospective_to_the_team(db, monkeypatch):
     ]
     assert f"Sprint {sprint.id} retrospective" in messages[0].body
     assert "Completed 1/1 tasks" in messages[0].body
+    assert messages[0].body_code["message_key"] == "serverText.retro.summary"

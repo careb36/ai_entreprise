@@ -85,6 +85,26 @@ async def _send_back_from_delivery_gate(
         else qa_review.EDIT_INSTRUCTION,
     ]
     named = text_codes.problem(problem)
+    text = (
+        text_codes.say(
+            "gate.delivery_rework",
+            f"NEEDS WORK: {problem} — {observation}. {''.join(asked)}",
+            quote=observation,
+            problem=named,
+            instruction=[a for a in asked if a],
+        )
+        if rework
+        else repeat_delivery.blocked_text(problem, same, observation)
+        if same
+        else text_codes.say(
+            "gate.delivery_blocked",
+            f"{problem.capitalize()} after {previous_gate_reworks} "
+            f"rework(s) — blocked for manual triage: {observation}",
+            quote=observation,
+            count=previous_gate_reworks,
+            problem=named,
+        )
+    )
     gate_event = task_events.record(
         session,
         item,
@@ -92,26 +112,7 @@ async def _send_back_from_delivery_gate(
         "gate",
         author=DELIVERY_GATE_AUTHOR,
         status="todo" if rework else "blocked",
-        text=(
-            text_codes.say(
-                "gate.delivery_rework",
-                f"NEEDS WORK: {problem} — {observation}. {''.join(asked)}",
-                quote=observation,
-                problem=named,
-                instruction=[a for a in asked if a],
-            )
-            if rework
-            else repeat_delivery.blocked_text(problem, same, observation)
-            if same
-            else text_codes.say(
-                "gate.delivery_blocked",
-                f"{problem.capitalize()} after {previous_gate_reworks} "
-                f"rework(s) — blocked for manual triage: {observation}",
-                quote=observation,
-                count=previous_gate_reworks,
-                problem=named,
-            )
-        ),
+        text=text,
     )
     gate_text = gate_event.payload["text"]
     gate_message = messages._message(
@@ -122,7 +123,7 @@ async def _send_back_from_delivery_gate(
         DELIVERY_GATE_AUTHOR,
         (item.assignee or "Developer") if rework else SCRUM_MASTER_ROLE,
         "request" if rework else "escalation",
-        gate_text,
+        text,
     )
     session.add(gate_message)
     session.commit()
