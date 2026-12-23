@@ -40,7 +40,7 @@ from models.integration import SprintIntegration
 from models.manager import ManagerDecision
 from sqlmodel import Session
 
-from services.contracts import text_codes
+from services.contracts import refusals, text_codes
 from services.loop import preconditions, sprint_control
 from services.loop.carry_over import (
     CARRY_MARK_PREFIX,
@@ -347,8 +347,9 @@ def _undo_send_back(session: Session, row: ManagerDecision, actor: str) -> str:
     if item is None or item.status != "todo":
         raise Refused(
             409,
-            f"The agents took the task up again ({item.status if item else 'gone'}); "
-            "it is no longer as the Manager agent left it.",
+            refusals.say(
+                "override_task_resumed", status=item.status if item else "gone"
+            ),
         )
     task_events.record(
         session,
@@ -370,7 +371,7 @@ def _undo_send_back(session: Session, row: ManagerDecision, actor: str) -> str:
 def _undo_mark(session: Session, row: ManagerDecision, actor: str) -> str:
     item = session.get(BacklogItem, row.item_id)
     if item is None or carried_over(item, task_projection.record_of(session, item)):
-        raise Refused(409, "The task was carried into another sprint already.")
+        raise Refused(409, refusals.say("override_task_already_carried"))
     task_events.record(
         session,
         item,
@@ -392,7 +393,7 @@ def _undo_answers(session: Session, row: ManagerDecision) -> str:
     try:
         doc = _doc(session, row)
     except Stale as exc:
-        raise Refused(409, "The document is no longer a draft.") from exc
+        raise Refused(409, refusals.say("override_not_draft")) from exc
     questions = [dict(q) if isinstance(q, dict) else q for q in doc.questions or []]
     cleared = 0
     for index in _acted(session, row).get("answered") or []:
@@ -413,7 +414,7 @@ def _undo_resume(session: Session, row: ManagerDecision, actor: str) -> str:
         "reason.paused_by", f"Paused by {actor}", by=actor
     )
     if sprint is None or not sprint_control.pause(session, sprint, reason):
-        raise Refused(409, "The sprint is no longer running as the agent left it.")
+        raise Refused(409, refusals.say("override_sprint_changed"))
     if acted.get("pause_reason"):
         sprint.pause_code = acted.get("pause_code")  # As it was, with its reason.
     return "paused"
@@ -423,7 +424,7 @@ def _undo_approval(session: Session, row: ManagerDecision) -> str:
     model = Specification if row.category == "approve_specification" else Architecture
     doc = session.get(model, row.item_id)
     if doc is None:
-        raise Refused(409, "The document is gone.")
+        raise Refused(409, refusals.say("override_document_gone"))
     acted = _acted(session, row)
     try:
         document_approval.unapprove(
@@ -443,8 +444,7 @@ def override(session: Session, row: ManagerDecision, actor: str) -> str:
     if row.category == "publish":
         raise Refused(
             409,
-            "A published branch cannot be taken back here: close the pull or merge "
-            "request on the platform, and delete the branch there.",
+            refusals.say("override_published"),
         )
     if row.category in ("merge_local", "undo_delivery"):
         return NOT_UNDONE

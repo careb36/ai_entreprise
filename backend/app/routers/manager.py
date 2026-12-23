@@ -93,7 +93,7 @@ def put_manager_policy(
     try:
         policy = manager_policy.validate(payload)
     except manager_policy.PolicyError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     actor = _actor(user)
     row = manager_policy.save(session, company_id, policy, actor)
     session.flush()

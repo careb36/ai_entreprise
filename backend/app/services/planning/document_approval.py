@@ -45,12 +45,10 @@ def _blocked(result: dict[str, Any]) -> None:
     if not result["ok"]:
         raise ApprovalRefused(
             409,
-            {
-                "message": f"{result['blocking']} finding(s) block the approval.",
-                "findings": [
-                    f for f in result["findings"] if f["severity"] == "blocking"
-                ],
-            },
+            refusals.body(
+                refusals.say("approval_blocked", total=result["blocking"]),
+                findings=[f for f in result["findings"] if f["severity"] == "blocking"],
+            ),
         )
 
 

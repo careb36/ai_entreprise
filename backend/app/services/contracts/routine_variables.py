@@ -19,6 +19,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from services.contracts import refusals
+
 MAX_VARIABLES = 20
 VALUE_MAX = 500
 LABEL_MAX = 100
@@ -35,7 +37,9 @@ def _text(value: Any, what: str) -> str:
     if not isinstance(value, str):
         raise InvalidVariables(f"{what} must be text")
     if len(value) > VALUE_MAX:
-        raise InvalidVariables(f"{what} is over {VALUE_MAX} characters")
+        raise InvalidVariables(
+            refusals.say("variable_too_long", what=what, limit=VALUE_MAX)
+        )
     return value
 
 
@@ -46,7 +50,7 @@ def validate(raw: Any) -> list[dict[str, Any]]:
     if not isinstance(raw, list):
         raise InvalidVariables("variables must be a list")
     if len(raw) > MAX_VARIABLES:
-        raise InvalidVariables(f"at most {MAX_VARIABLES} variables")
+        raise InvalidVariables(refusals.say("variable_limit", limit=MAX_VARIABLES))
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for item in raw:
@@ -59,11 +63,9 @@ def validate(raw: Any) -> list[dict[str, Any]]:
             )
         name = item.get("name")
         if not isinstance(name, str) or not _NAME.match(name):
-            raise InvalidVariables(
-                "a variable name is 1 to 40 lowercase letters, digits or _, starting with a letter"
-            )
+            raise InvalidVariables(refusals.say("variable_name_shape"))
         if name in seen:
-            raise InvalidVariables(f"variable {name!r} is declared twice")
+            raise InvalidVariables(refusals.say("variable_twice", name=name))
         seen.add(name)
         label = item.get("label")
         if label is not None and (not isinstance(label, str) or len(label) > LABEL_MAX):
@@ -73,19 +75,19 @@ def validate(raw: Any) -> list[dict[str, Any]]:
         options = item.get("options") or []
         if not isinstance(options, list) or len(options) > MAX_OPTIONS:
             raise InvalidVariables(
-                f"options of {name!r} must be a list of at most {MAX_OPTIONS}"
+                refusals.say("variable_options", name=name, limit=MAX_OPTIONS)
             )
-        options = [_text(o, f"an option of {name!r}") for o in options]
+        options = [
+            _text(o, refusals.say("variable_part_option", name=name)) for o in options
+        ]
         required = item.get("required", False)
         if not isinstance(required, bool):
             raise InvalidVariables(f"required of {name!r} must be true or false")
         default = item.get("default")
         if default is not None:
-            default = _text(default, f"the default of {name!r}")
+            default = _text(default, refusals.say("variable_part_default", name=name))
             if options and default not in options:
-                raise InvalidVariables(
-                    f"the default of {name!r} is not one of its options"
-                )
+                raise InvalidVariables(refusals.say("variable_default", name=name))
         out.append(
             {
                 "name": name,
@@ -107,9 +109,7 @@ def check_placeholders(text: str, declared: list[dict[str, Any]]) -> None:
     names = {v["name"] for v in declared}
     unknown = [p for p in placeholders(text) if p not in names]
     if unknown:
-        raise InvalidVariables(
-            f"the description uses undeclared variable(s): {', '.join(unknown)}"
-        )
+        raise InvalidVariables(refusals.say("variable_undeclared", names=unknown))
 
 
 def resolve(declared: list[dict[str, Any]], given: Any) -> dict[str, str]:
@@ -120,7 +120,7 @@ def resolve(declared: list[dict[str, Any]], given: Any) -> dict[str, str]:
     names = {v["name"] for v in declared}
     unknown = sorted(set(given) - names)
     if unknown:
-        raise InvalidVariables(f"unknown variable(s): {', '.join(unknown)}")
+        raise InvalidVariables(refusals.say("variable_unknown", names=unknown))
     out: dict[str, str] = {}
     for var in declared:
         name = var["name"]
@@ -129,12 +129,12 @@ def resolve(declared: list[dict[str, Any]], given: Any) -> dict[str, str]:
             value = var.get("default")
         if value is None or value == "":
             if var.get("required"):
-                raise InvalidVariables(f"variable {name!r} is required")
+                raise InvalidVariables(refusals.say("variable_required", name=name))
             value = ""
-        value = _text(value, f"the value of {name!r}")
+        value = _text(value, refusals.say("variable_part_value", name=name))
         if var.get("options") and value and value not in var["options"]:
             raise InvalidVariables(
-                f"{name!r} must be one of: {', '.join(var['options'])}"
+                refusals.say("variable_choice", name=name, options=var["options"])
             )
         out[name] = value
     return out

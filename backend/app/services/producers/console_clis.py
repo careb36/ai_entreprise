@@ -12,6 +12,7 @@ import re
 import shlex
 from typing import Any
 
+from services.contracts import refusals
 from services.contracts.manifest import ALLOWED_ARTIFACT_EXTENSIONS
 from services.evidence.console_run import check_console_run  # noqa: F401 - re-exported
 from services.producers import cli_cooldowns
@@ -112,15 +113,12 @@ def validate(producers: Any, git_workflow: bool) -> dict[str, str]:
         if not value:
             continue
         if role not in ROLES:
-            raise ValueError(f"not a role a console producer can work for: {role}")
+            raise ValueError(refusals.say("console_role", role_name=role))
         if value not in CLIS:
-            raise ValueError(f"not a console producer: {cli}")
+            raise ValueError(refusals.say("console_unknown", producer=cli))
         chosen[role] = value
     if chosen and not git_workflow:
-        raise ValueError(
-            "a console producer needs the Git workflow: it works in the task's "
-            "worktree, never in the person's checkout"
-        )
+        raise ValueError(refusals.say("console_needs_git"))
     return chosen
 
 
@@ -171,7 +169,7 @@ def validate_env(names: Any) -> list[str]:
         if not value:
             continue
         if not valid_env_name(value):
-            raise ValueError(f"not an environment variable name: {name}")
+            raise ValueError(refusals.say("console_env_name", name=name))
         if value not in chosen:
             chosen.append(value)
     return chosen

@@ -17,6 +17,8 @@ from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
+import pytest
+import refusal_sites
 from exception_handlers import register_exception_handlers
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -30,11 +32,15 @@ from services.contracts import (
     tool_demand,
     verdict_gaps,
 )
+from services.integrations import chat_connections, webhooks
 from services.learning import retrospective
-from services.loop import branch_overlap
+from services.loop import branch_overlap, sod_requesters
 from services.loop.worker import delivery_comment, review_prompt
+from services.models import provider_connections
+from services.platform import emergency_changes
 from services.release import integration_events, integration_publish
 from services.tasks import task_events
+from services.tools import mcp_policy
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKER = ROOT / "backend/app/services/loop"
@@ -344,94 +350,13 @@ def test_every_gap_of_a_verdict_has_words_in_both_languages():
 
 # --- Why the API refused a request (contracts/refusals) -------------------------
 
-# Refusals that carry no code on purpose. Sign-in, registration, invitation,
-# password and single sign-on answers keep the words they have, alike for an
-# account that exists and one that does not; SCIM's error format is its RFC's
-# (7644, section 3.12); the chat platforms call their routes, no person reads them.
-UNCODED_ON_PURPOSE = (
-    "auth_deps.py",
-    "routers/auth.py",
-    "routers/chat_interactions.py",
-    "routers/invitations.py",
-    "routers/scim",
-    "routers/sso",
-    "routers/team_sso.py",
-    "services/platform/password_change.py",
-    "services/platform/sso_",
-)
 BASELINE = ROOT / "backend/tests/uncoded_refusals.json"
-
-
-@cache
-def _trees() -> dict[str, ast.Module]:
-    return {
-        path.relative_to(APP).as_posix(): ast.parse(path.read_text())
-        for path in sorted(APP.rglob("*.py"))
-    }
-
-
-def _called(node: ast.Call) -> str:
-    return getattr(node.func, "id", getattr(node.func, "attr", ""))
-
-
-def _answered() -> set[str]:
-    """The exceptions a router turns into its answer (``except X as exc: raise
-    HTTPException(..., detail=exc.detail)``), so their text is a ``detail``."""
-    names = set()
-    for where, tree in _trees().items():
-        if not where.startswith("routers/"):
-            continue
-        for handler in ast.walk(tree):
-            if not isinstance(handler, ast.ExceptHandler) or not handler.name:
-                continue
-            used = any(
-                isinstance(leaf, ast.Name) and leaf.id == handler.name
-                for call in ast.walk(handler)
-                if isinstance(call, ast.Call) and _called(call) == "HTTPException"
-                for leaf in ast.walk(call)
-            )
-            if used and handler.type is not None:
-                names |= {
-                    getattr(kind, "id", getattr(kind, "attr", ""))
-                    for kind in ast.walk(handler.type)
-                    if isinstance(kind, ast.Name | ast.Attribute)
-                }
-    builtin = {"Exception", "ValueError", "TypeError", "RuntimeError"}
-    return {name for name in names if name[:1].isupper()} - builtin
-
-
-def _is_sentence(node: ast.AST) -> bool:
-    """A text written where it is raised: a literal with a space, or an f-string."""
-    if isinstance(node, ast.JoinedStr):
-        return True
-    return (
-        isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and " " in node.value
-    )
-
-
-def _uncoded() -> dict[str, int]:
-    """How many refusals of each file are said with a text that has no code."""
-    refused = _answered() | {"HTTPException"}
-    found: dict[str, int] = {}
-    for where, tree in _trees().items():
-        if where.startswith(UNCODED_ON_PURPOSE):
-            continue
-        count = sum(
-            any(map(_is_sentence, [*call.args, *(k.value for k in call.keywords)]))
-            for call in ast.walk(tree)
-            if isinstance(call, ast.Call) and _called(call) in refused
-        )
-        if count:
-            found[where] = count
-    return found
 
 
 def test_a_new_refusal_is_said_with_a_code():
     """The refusals said with a bare text may only shrink, file by file. Say a
     new one with ``refusals.say``; when a count falls, lower it in the baseline."""
-    assert _uncoded() == json.loads(BASELINE.read_text())["files"]
+    assert refusal_sites.uncoded() == json.loads(BASELINE.read_text())["files"]
 
 
 def _refusal_words(locale: str) -> dict[str, str]:
@@ -455,7 +380,7 @@ def test_a_refusal_s_code_says_no_more_than_its_sentence():
     # One code, one sentence: two cases that read alike cannot be told apart.
     assert len(set(refusals.REFUSALS.values())) == len(refusals.REFUSALS)
     said: dict[str, int] = {}
-    for where, tree in _trees().items():
+    for where, tree in refusal_sites.trees().items():
         for call in ast.walk(tree):
             if (
                 isinstance(call, ast.Call)
@@ -470,6 +395,17 @@ def test_a_refusal_s_code_says_no_more_than_its_sentence():
                 assert given == refusals.placeholders(code), (where, code)
                 said[code] = said.get(code, 0) + 1
     by_name = set(integration_publish.REFUSALS.values()) | {"integration_unpublishable"}
+    # Found from the words a record stores (``refusals.known``).
+    by_name |= {
+        "did_" + why.replace(" ", "_")
+        for why in (
+            sod_requesters.STARTED,
+            sod_requesters.SENT_INTAKE,
+            sod_requesters.DRAFTED_SPEC,
+            sod_requesters.DRAFTED_ARCH,
+            emergency_changes.DECLARER,
+        )
+    } | {c for c in refusals.REFUSALS if c.startswith("why_")}
     assert set(refusals.REFUSALS) == set(said) | by_name
 
 
@@ -513,6 +449,62 @@ def test_a_coded_refusal_keeps_its_text_and_adds_its_code():
     # A text with no code, and an object, are answered as they always were.
     for plain in ("boom", {"code": "x", "message": "y"}):
         assert _answer(HTTPException(409, plain)).get("/").json() == {"detail": plain}
+
+
+def test_a_refusal_inside_another_keeps_its_own_code():
+    """A sentence built from others is worded whole, and its text is unchanged."""
+    url = refusals.say("url_scheme", field="url", schemes=("https", "http"))
+    assert url == "url: must be an https or http URL"
+    whole = refusals.say("mcp_server_problem", server="docs", problem=url)
+    assert whole == "docs: url: must be an https or http URL"
+    problem = {
+        "detail": str(url),
+        "code": "url_scheme",
+        "params": {"field": "url", "schemes": ["https", "http"]},
+    }
+    assert refusals.beside(whole)["params"] == {"server": "docs", "problem": problem}
+    # A stored text finds its code; one the table does not have stays a text.
+    assert refusals.known("did", "started the sprint").code == "did_started_the_sprint"
+    assert refusals.known("did", "did something else") == "did something else"
+
+
+def test_an_object_detail_says_its_code_and_keeps_the_fields_the_page_reads():
+    said = refusals.say("revision_in_draft")
+    assert refusals.body(said, architecture_id=4) == {
+        "code": "revision_in_draft",
+        "message": "A revision is already in draft.",
+        "architecture_id": 4,
+    }
+    assert refusals.body("no code", rows=[1]) == {"message": "no code", "rows": [1]}
+
+
+def test_a_refusal_about_an_address_or_a_credential_never_carries_it():
+    """The value goes in no parameter: the field and the rule are enough."""
+    marker = "kept-out-of-the-answer"
+    url = f"https://someone:{marker}@example.com/{marker}"
+    refused = []
+    for check, error in (
+        (lambda: webhooks.check_url(url), webhooks.InvalidWebhook),
+        (lambda: webhooks.check_url(f"ftp://{marker}"), webhooks.InvalidWebhook),
+        (lambda: mcp_policy.check_url(url), mcp_policy.McpPolicyError),
+        (
+            lambda: provider_connections.normalize_base_url("x", url),
+            provider_connections.ProviderConfigError,
+        ),
+        (
+            lambda: provider_connections.normalize_headers({"X-Key": f"{marker}\n"}),
+            provider_connections.ProviderConfigError,
+        ),
+        (
+            lambda: chat_connections.check_teams_url(f"https://x.test/{marker}"),
+            chat_connections.InvalidConnection,
+        ),
+    ):
+        with pytest.raises(error) as caught:
+            check()
+        refused.append(refusals.beside(refusals.of(caught.value)))
+    assert all(answer["code"] for answer in refused)
+    assert marker not in json.dumps(refused)
 
 
 def test_a_refusal_raised_in_a_service_keeps_its_code():

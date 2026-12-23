@@ -76,7 +76,9 @@ def _template(
     else:
         found = template_store.by_version(session, company_id, pinned)
         if found is None:
-            raise HTTPException(status_code=404, detail="No such template version")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("template_version_not_found")
+            )
     if found is None or found.template is None:
         return None
     logo = None
@@ -86,7 +88,7 @@ def _template(
         if logo is None:
             raise HTTPException(
                 status_code=409,
-                detail="The template's logo is missing or no longer matches its sha256",
+                detail=refusals.say("template_logo_missing"),
             )
     return exports.Template(
         found.version, found.template, found.sha256, project=found.project, logo=logo

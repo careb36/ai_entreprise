@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `lock_files`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `refusals`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `text_codes`, `tool_calls`, `tool_demand`, `tool_steps`, `verdict_gaps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `lock_files`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `refusals`, `refusals_settings`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `text_codes`, `tool_calls`, `tool_demand`, `tool_steps`, `verdict_gaps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -196,7 +196,9 @@ written.
   `Refusal`, the `str` that `detail` always was; the answer carries `code` and
   `params` beside it ([platform](platform.md), Refused requests). A code and
   its parameters say no more than the sentence. `of(exc)` keeps the code where
-  `str(exc)` would lose it. Never rename a code.
+  `str(exc)` would lose it; `body` says one inside an object `detail`. A
+  parameter may be another refusal or a list. Never rename a code. The
+  settings' sentences are in `refusals_settings.py`.
 - `verdicts.py`, `tool_calls.py`, `sandbox_report.py`,
   `task_dependencies.py`: shared shapes of a run and a task.
 - `tool_demand.py`: the sprint's tool demand counted from tool-call

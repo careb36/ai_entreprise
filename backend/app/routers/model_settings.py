@@ -84,7 +84,7 @@ def put_model_settings(
         if "model_policy" in body.model_fields_set:
             company_models.apply_policy(session, company, body.model_policy)
     except company_models.InvalidModelSettings as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     session.add(company)
     session.commit()
     session.refresh(company)

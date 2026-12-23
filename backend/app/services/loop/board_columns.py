@@ -47,6 +47,7 @@ from models import BacklogItem, BoardColumn
 from sqlalchemy import update
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.loop import workflow_bindings
 from services.platform.agent_service import AgentService
 
@@ -63,7 +64,7 @@ class ColumnRefused(ValueError):
     def __init__(self, status: int, reason: str, detail: str):
         super().__init__(detail)
         self.status = status
-        self.detail = {"reason": reason, "detail": detail}
+        self.detail = refusals.body(detail, reason=reason, detail=detail)
 
 
 def _now() -> datetime:
@@ -73,10 +74,12 @@ def _now() -> datetime:
 def _label(value: str) -> str:
     label = " ".join((value or "").split())
     if not label:
-        raise ColumnRefused(422, "label_empty", "A column needs a label")
+        raise ColumnRefused(422, "label_empty", refusals.say("column_label_empty"))
     if len(label) > LABEL_LIMIT:
         raise ColumnRefused(
-            422, "label_too_long", f"A label has at most {LABEL_LIMIT} characters"
+            422,
+            "label_too_long",
+            refusals.say("column_label_too_long", limit=LABEL_LIMIT),
         )
     return label
 
@@ -140,7 +143,7 @@ def create(
     text = _label(label)
     if len(of_company(session, company_id)) >= MAX_COLUMNS:
         raise ColumnRefused(
-            409, "too_many_columns", f"A company has at most {MAX_COLUMNS} columns"
+            409, "too_many_columns", refusals.say("column_limit", limit=MAX_COLUMNS)
         )
     column = BoardColumn(
         company_id=company_id,
@@ -195,9 +198,9 @@ def remove(session: Session, column: BoardColumn, *, by: str) -> int:
         raise ColumnRefused(
             409,
             "column_bound",
-            "A workflow is bound to this column ("
-            + ", ".join(sorted({b.workflow_name for b in bound}))
-            + "): an Owner unbinds it first",
+            refusals.say(
+                "column_bound", names=sorted({b.workflow_name for b in bound})
+            ),
         )
     cleared = session.exec(
         update(BacklogItem)
@@ -230,8 +233,7 @@ def place(
             raise ColumnRefused(
                 409,
                 "status_mismatch",
-                "A card moves only between columns of its own status; "
-                "a move to another status is a status move",
+                refusals.say("column_status_mismatch"),
             )
     placed = session.exec(
         update(BacklogItem)
@@ -241,7 +243,9 @@ def place(
     ).rowcount
     if placed != 1:
         session.rollback()
-        raise ColumnRefused(409, "status_changed", "The card's status changed")
+        raise ColumnRefused(
+            409, "status_changed", refusals.say("column_status_changed")
+        )
     session.commit()
     return {"id": item.id, "status": item.status, "board_column_id": column_id}
 

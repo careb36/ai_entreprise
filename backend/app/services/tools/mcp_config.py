@@ -35,6 +35,7 @@ import crypto
 from models.mcp import MCP_TRANSPORTS, McpServer
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.platform.agent_service import AgentService
 from services.tools import mcp_policy
 
@@ -62,7 +63,7 @@ def _string_map(value: Any, field: str, name: str) -> dict[str, str]:
     if not isinstance(value, Mapping) or not all(
         isinstance(k, str) and isinstance(v, str) for k, v in value.items()
     ):
-        raise McpConfigError(f"{name}: '{field}' must map names to strings")
+        raise McpConfigError(refusals.say("mcp_map", server=name, key=field))
     return dict(value)
 
 
@@ -76,35 +77,42 @@ def normalize_server(name: str, raw: Any, *, resolve: bool = True) -> dict[str, 
     name = (name or "").strip()
     if not name or len(name) > NAME_LIMIT or "__" in name:
         raise McpConfigError(
-            f"server name {name!r} must be 1-{NAME_LIMIT} characters without '__'"
+            refusals.say("mcp_name_invalid", server=name, limit=NAME_LIMIT)
         )
     if name.lower() in RESERVED_SERVER_NAMES:
         # The built-in toolboxes (``services/developer_tools.py``) own it.
-        raise McpConfigError(f"server name {name!r} is reserved for a built-in toolbox")
+        raise McpConfigError(refusals.say("mcp_name_reserved", server=name))
     if not isinstance(raw, Mapping):
-        raise McpConfigError(f"{name}: a server is an object")
+        raise McpConfigError(refusals.say("mcp_not_object", server=name))
     declared = raw.get("transport", raw.get("type"))
     transport = None
     if declared is not None:
         transport = _TRANSPORT_ALIASES.get(str(declared).strip().lower())
         if transport is None:
             raise McpConfigError(
-                f"{name}: unknown transport {declared!r}; use one of {', '.join(MCP_TRANSPORTS)}"
+                refusals.say(
+                    "mcp_transport_unknown",
+                    server=name,
+                    transport=declared,
+                    allowed=MCP_TRANSPORTS,
+                )
             )
     command = raw.get("command")
     url = raw.get("url")
     if transport is None:
         transport = "stdio" if command else "http"
     if transport == "stdio" and not (isinstance(command, str) and command.strip()):
-        raise McpConfigError(f"{name}: a stdio server needs 'command'")
+        raise McpConfigError(refusals.say("mcp_needs_command", server=name))
     if transport != "stdio" and not (isinstance(url, str) and url.strip()):
-        raise McpConfigError(f"{name}: a {transport} server needs 'url'")
+        raise McpConfigError(
+            refusals.say("mcp_needs_url", server=name, transport=transport)
+        )
     args = raw.get("args") or []
     if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
-        raise McpConfigError(f"{name}: 'args' must be a list of strings")
+        raise McpConfigError(refusals.say("mcp_args_list", server=name))
     roles = raw.get("roles") or []
     if not isinstance(roles, list) or not all(isinstance(r, str) for r in roles):
-        raise McpConfigError(f"{name}: 'roles' must be a list of role names")
+        raise McpConfigError(refusals.say("mcp_roles_list", server=name))
     read_only = raw.get("readOnlyTools") or []
     if (
         not isinstance(read_only, list)
@@ -115,8 +123,7 @@ def normalize_server(name: str, raw: Any, *, resolve: bool = True) -> dict[str, 
         )
     ):
         raise McpConfigError(
-            f"{name}: 'readOnlyTools' must be a list of at most "
-            f"{READ_ONLY_TOOLS_LIMIT} tool names"
+            refusals.say("mcp_read_only_list", server=name, limit=READ_ONLY_TOOLS_LIMIT)
         )
     timeout = raw.get("timeout")
     if timeout is not None and (
@@ -124,7 +131,7 @@ def normalize_server(name: str, raw: Any, *, resolve: bool = True) -> dict[str, 
         or not isinstance(timeout, (int, float))
         or timeout <= 0
     ):
-        raise McpConfigError(f"{name}: 'timeout' must be a positive number of seconds")
+        raise McpConfigError(refusals.say("mcp_timeout_invalid", server=name))
     env = _string_map(raw.get("env"), "env", name)
     headers = _string_map(raw.get("headers"), "headers", name)
     cwd = raw.get("cwd") if isinstance(raw.get("cwd"), str) else None
@@ -134,7 +141,9 @@ def normalize_server(name: str, raw: Any, *, resolve: bool = True) -> dict[str, 
         else:
             mcp_policy.check_url(url, resolve=resolve)
     except mcp_policy.McpPolicyError as exc:
-        raise McpConfigError(f"{name}: {exc}") from exc
+        raise McpConfigError(
+            refusals.say("mcp_server_problem", server=name, problem=refusals.of(exc))
+        ) from exc
     return {
         "name": name,
         "transport": transport,
@@ -162,9 +171,9 @@ def parse_mcp_servers(
     if isinstance(payload, Mapping) and "mcpServers" in payload:
         servers = payload.get("mcpServers") or {}
     if not isinstance(servers, Mapping):
-        raise McpConfigError("expected an object mapping server names to definitions")
+        raise McpConfigError(refusals.say("mcp_not_a_map"))
     if not servers:
-        raise McpConfigError("no servers given")
+        raise McpConfigError(refusals.say("mcp_no_servers"))
     return {
         name: normalize_server(name, raw, resolve=resolve)
         for name, raw in servers.items()
@@ -319,7 +328,7 @@ def start_refusal(server: McpServer) -> str | None:
         else:
             return f"unknown transport {server.transport!r}"
     except mcp_policy.McpPolicyError as exc:
-        return str(exc)
+        return refusals.of(exc)
     return None
 
 

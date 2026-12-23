@@ -28,7 +28,7 @@ from models import Agent
 from models.specification import Specification
 from sqlmodel import Session, select
 
-from services.contracts import tool_steps
+from services.contracts import refusals, tool_steps
 from services.evidence import standards
 from services.models.company_models import business_unit_id
 from services.planning import planning_reads, spec_check
@@ -120,7 +120,7 @@ def _content(result: Any) -> str:
     choices = result.get("choices") or [{}]
     content = ((choices[0] or {}).get("message") or {}).get("content") or ""
     if not str(content).strip():
-        raise SpecAuthorError("LLM call failed: empty response")
+        raise SpecAuthorError(refusals.say("model_empty_answer"))
     return str(content).strip()
 
 
@@ -385,9 +385,7 @@ def draft_from(request: dict[str, Any]) -> dict[str, Any]:
     )
     spec = parse_draft(answer)
     if spec is None:
-        raise SpecAuthorError(
-            "The PO's answer is not a specification in the expected format"
-        )
+        raise SpecAuthorError(refusals.say("po_format"))
     spec["questions"] = merge_questions(request["questions"], spec["questions"])
     # The sources consulted on the way: observations, kept with the draft.
     spec["sources"] = research_tools.sources_of(calls)

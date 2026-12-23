@@ -28,6 +28,7 @@ from models import ChatConnection
 from off_loop import on_loop
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.integrations import chat_client, webhooks
 
 PROVIDERS = ("slack", "teams")
@@ -128,21 +129,17 @@ def describe(row: ChatConnection | None) -> dict[str, Any] | None:
 def check_teams_url(url: str, *, resolve: bool = True) -> str:
     """*url* as a Teams incoming webhook, or ``InvalidConnection`` with the reason."""
     try:
-        url = webhooks.check_url(url, resolve=False)
+        url = webhooks.check_url(url, resolve=False, field="post_credential")
     except webhooks.InvalidWebhook as exc:
-        raise InvalidConnection(str(exc).replace("url:", "post_credential:")) from exc
+        raise InvalidConnection(refusals.of(exc)) from exc
     host = (urlsplit(url).hostname or "").lower()
     if not host.endswith(TEAMS_HOST_SUFFIXES):
-        raise InvalidConnection(
-            "post_credential: not a Teams incoming webhook or Workflows URL"
-        )
+        raise InvalidConnection(refusals.say("teams_url_invalid"))
     if resolve:
         try:
-            webhooks.check_url(url)
+            webhooks.check_url(url, field="post_credential")
         except webhooks.InvalidWebhook as exc:
-            raise InvalidConnection(
-                str(exc).replace("url:", "post_credential:")
-            ) from exc
+            raise InvalidConnection(refusals.of(exc)) from exc
     return url
 
 
@@ -157,16 +154,16 @@ def _check_fields(
     channel = (channel or "").strip() or None
     if provider == "slack":
         if not _SLACK_TEAM.match(workspace_id):
-            raise InvalidConnection("workspace_id: a Slack team id such as T0123ABCD")
+            raise InvalidConnection(refusals.say("slack_workspace_invalid"))
         if channel is None or not _SLACK_CHANNEL.match(channel):
-            raise InvalidConnection("channel: a Slack channel id such as C0123ABCD")
+            raise InvalidConnection(refusals.say("slack_channel_invalid"))
         if post_credential is not None and not post_credential.startswith("xoxb-"):
-            raise InvalidConnection("post_credential: a Slack bot token (xoxb-...)")
+            raise InvalidConnection(refusals.say("slack_token_invalid"))
         if signing_secret is not None and len(signing_secret) < 16:
-            raise InvalidConnection("signing_secret: Slack's signing secret")
+            raise InvalidConnection(refusals.say("slack_secret_invalid"))
     else:
         if not _GUID.match(workspace_id):
-            raise InvalidConnection("workspace_id: the Microsoft Entra tenant id")
+            raise InvalidConnection(refusals.say("teams_tenant_invalid"))
         channel = None
         if post_credential is not None:
             check_teams_url(post_credential)
@@ -174,11 +171,9 @@ def _check_fields(
             try:
                 key = base64.b64decode(signing_secret, validate=True)
             except (binascii.Error, ValueError) as exc:
-                raise InvalidConnection(
-                    "signing_secret: the outgoing webhook's security token (base64)"
-                ) from exc
+                raise InvalidConnection(refusals.say("teams_secret_invalid")) from exc
             if len(key) < 16:
-                raise InvalidConnection("signing_secret: too short")
+                raise InvalidConnection(refusals.say("signing_secret_short"))
     return workspace_id, channel
 
 
@@ -201,9 +196,7 @@ def save(
     """
     check_provider(provider)
     if not crypto.is_encryption_enabled():
-        raise InvalidConnection(
-            "FERNET_SECRET_KEY is not set, so the credentials cannot be stored"
-        )
+        raise InvalidConnection(refusals.say("chat_encryption_off"))
     post_credential = (post_credential or "").strip() or None
     signing_secret = (signing_secret or "").strip() or None
     workspace_id, channel = _check_fields(
@@ -212,9 +205,7 @@ def save(
     row = get(session, company_id, provider)
     if row is None:
         if post_credential is None or signing_secret is None:
-            raise InvalidConnection(
-                "post_credential and signing_secret: both required for a new connection"
-            )
+            raise InvalidConnection(refusals.say("chat_credentials_missing"))
         row = ChatConnection(
             company_id=company_id,
             provider=provider,

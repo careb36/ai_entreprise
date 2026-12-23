@@ -246,7 +246,7 @@ def draft_specification(
         content = spec_author.draft_from(request)
     except spec_author.SpecAuthorError as exc:
         raise HTTPException(
-            status_code=502, detail=refusals.say("po_no_draft", reason=exc)
+            status_code=502, detail=refusals.say("po_no_draft", reason=refusals.of(exc))
         ) from exc
     spec = existing or Specification(company_id=req.company_id, title=content["title"])
     _apply(spec, content, spec_author.PO_ROLE)
@@ -398,10 +398,9 @@ def revise_specification(
     if open_revision is not None:
         raise HTTPException(
             status_code=409,
-            detail={
-                "message": "A revision is already in draft.",
-                "specification_id": open_revision.id,
-            },
+            detail=refusals.body(
+                refusals.say("revision_in_draft"), specification_id=open_revision.id
+            ),
         )
     revision = Specification(
         company_id=spec.company_id,

@@ -28,7 +28,7 @@ from typing import Any
 from models.company import Company
 from sqlmodel import Session
 
-from services.contracts import run_window
+from services.contracts import refusals, run_window
 from services.platform.agent_service import AgentService
 
 AUDIT_ACTION = "run_window_changed"
@@ -137,7 +137,7 @@ def preview(raw: Any, now: datetime) -> dict[str, Any]:
     try:
         window = run_window.validate(raw)
     except run_window.InvalidWindow as exc:
-        raise RunWindowRefused(422, str(exc)) from exc
+        raise RunWindowRefused(422, refusals.of(exc)) from exc
     return {"run_window": window, "now": now.isoformat(), **status(window, now)}
 
 
@@ -158,13 +158,16 @@ def set_window(
     try:
         window = run_window.validate(raw)
     except run_window.InvalidWindow as exc:
-        raise RunWindowRefused(422, str(exc)) from exc
+        raise RunWindowRefused(422, refusals.of(exc)) from exc
     calendar = (window or {}).get("holidays", {}).get("calendar")
     if calendar and calendar not in _calendar_files():
         raise RunWindowRefused(
             422,
-            f"unknown holiday calendar {calendar!r}; shipped: "
-            f"{', '.join(_calendar_files()) or 'none'}",
+            refusals.say(
+                "window_calendar_unknown",
+                calendar=calendar,
+                shipped=", ".join(_calendar_files()) or "none",
+            ),
         )
     before = run_window.parse(company.run_window)
     if before != window:

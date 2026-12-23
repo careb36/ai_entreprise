@@ -30,6 +30,7 @@ from models import McpServer, User
 from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.tools import mcp_client, mcp_config
 from sqlmodel import Session, select
 
@@ -67,7 +68,7 @@ def _load(
 ) -> McpServer:
     server = session.get(McpServer, server_id)
     if server is None:
-        raise HTTPException(status_code=404, detail="MCP server not found")
+        raise HTTPException(status_code=404, detail=refusals.say("mcp_not_found"))
     require_company_role(session, user, server.company_id, minimum)
     return server
 
@@ -100,7 +101,7 @@ def put_servers(
         # blocks this handler's thread, not the event loop.
         definitions = mcp_config.parse_mcp_servers(req.mcpServers)
     except mcp_config.McpConfigError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail=refusals.of(exc)) from exc
     rows = mcp_config.upsert_servers(session, req.company_id, definitions, _actor(user))
     return {"servers": [mcp_config.serialize(row) for row in rows]}
 
@@ -116,7 +117,12 @@ def patch_server(
     if req.enabled and not server.enabled:
         refused = mcp_config.start_refusal(server)
         if refused:
-            raise HTTPException(status_code=409, detail=f"{server.name}: {refused}")
+            raise HTTPException(
+                status_code=409,
+                detail=refusals.say(
+                    "mcp_server_problem", server=server.name, problem=refused
+                ),
+            )
     if req.enabled is not None:
         server.enabled = req.enabled
     if req.roles is not None:
@@ -159,13 +165,18 @@ def server_tools(
         mcp_config.audit_start(
             session, server, server.company_id, actor, "discovery", refused=refused
         )
-        raise HTTPException(status_code=409, detail=f"{server.name}: {refused}")
+        raise HTTPException(
+            status_code=409,
+            detail=refusals.say(
+                "mcp_server_problem", server=server.name, problem=refused
+            ),
+        )
     try:
         spec = mcp_config.connection_spec(server)
     except Exception as exc:  # A secret this key cannot read is a 409, not a crash.
         raise HTTPException(
             status_code=409,
-            detail=f"the server's secrets cannot be read: {type(exc).__name__}",
+            detail=refusals.say("mcp_secrets_unreadable", error=type(exc).__name__),
         ) from exc
     name, company_id = server.name, server.company_id
     mcp_config.audit_start(session, server, company_id, actor, "discovery")
@@ -178,7 +189,9 @@ def server_tools(
     except TimeoutError as exc:
         raise HTTPException(
             status_code=502,
-            detail=f"{name} did not answer within {DISCOVERY_TIMEOUT_SECONDS:g}s",
+            detail=refusals.say(
+                "mcp_timeout", server=name, seconds=f"{DISCOVERY_TIMEOUT_SECONDS:g}"
+            ),
         ) from exc
     except mcp_client.McpPolicyError as exc:  # Refused at connect time (rebinding).
         logger.warning("MCP server %s refused when connecting: %s", name, exc)
@@ -186,7 +199,12 @@ def server_tools(
         mcp_config.audit_start(
             session, spec, company_id, actor, "discovery", refused=str(exc)
         )
-        raise HTTPException(status_code=409, detail=f"{name}: {exc}") from exc
+        raise HTTPException(
+            status_code=409,
+            detail=refusals.say(
+                "mcp_server_problem", server=name, problem=refusals.of(exc)
+            ),
+        ) from exc
     except Exception as exc:  # Logged here; the client gets no exception text.
         logger.warning(
             "MCP server %s could not be reached: %s: %s",
@@ -196,6 +214,6 @@ def server_tools(
         )
         raise HTTPException(
             status_code=502,
-            detail=f"{name} could not be reached; the reason is in the backend's log",
+            detail=refusals.say("mcp_unreachable", server=name),
         ) from exc
     return {"server": name, "tools": tools}

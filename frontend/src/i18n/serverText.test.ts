@@ -17,7 +17,7 @@ const GAPS = [...(/^CODES = \(\n([^)]*)^\)/m.exec(GAPS_SOURCE)?.[1] ?? '').match
   .map(([, name]) => new RegExp(`^${name} = "(\\w+)"$`, 'm').exec(GAPS_SOURCE)?.[1] ?? name)
 
 /** The codes of a refused request: the keys of `REFUSALS` and `STRUCTURED`. */
-const REFUSALS = [...readFileSync(resolve(CONTRACTS, 'refusals.py'), 'utf8').matchAll(/^ {4}"(\w+)": [("]/gm)].map(([, code]) => code)
+const REFUSALS = [...['refusals.py', 'refusals_settings.py'].map(name => readFileSync(resolve(CONTRACTS, name), 'utf8')).join('\n').matchAll(/^ {4}"(\w+)": [("]/gm)].map(([, code]) => code)
 
 describe('why the API refused a request', () => {
   it.each([['en', en], ['es', es]] as const)('has words in %s for every code', (_, resource) => {

@@ -263,7 +263,7 @@ def test_an_unknown_citation_is_refused(sqlite_session):
     company, _sprint, _item = _company(sqlite_session)
     with pytest.raises(wiki_store.WikiError) as exc:
         _save(sqlite_session, company, "The store [run:999999].")
-    assert exc.value.detail == {"unknown": ["[run:999999]"]}
+    assert exc.value.detail["unknown"] == ["[run:999999]"]
     with pytest.raises(wiki_store.WikiError):
         _save(sqlite_session, company, "Bad [run:x].")
 

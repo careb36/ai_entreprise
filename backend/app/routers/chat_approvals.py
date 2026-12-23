@@ -52,9 +52,7 @@ def _person(user: User | None) -> User:
     if user is None:
         raise HTTPException(status_code=401, detail=refusals.say("not_authenticated"))
     if getattr(user, "_api_token_company_id", None) is not None:
-        raise HTTPException(
-            status_code=403, detail="Chat settings are changed by a person, not a token"
-        )
+        raise HTTPException(status_code=403, detail=refusals.say("chat_person_only"))
     return user
 
 
@@ -68,7 +66,9 @@ def _provider(provider: str) -> str:
     try:
         return conns.check_provider(provider)
     except conns.InvalidConnection as exc:
-        raise HTTPException(status_code=404, detail="Unknown chat provider") from exc
+        raise HTTPException(
+            status_code=404, detail=refusals.say("chat_provider_unknown")
+        ) from exc
 
 
 def _audit(session: Session, company_id: int, actor: User, action: str, **result):
@@ -125,7 +125,7 @@ def put_chat(
             actor=actor.email,
         )
     except conns.InvalidConnection as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     _audit(
         session,
         company_id,
@@ -150,7 +150,9 @@ def test_chat(
     provider = _provider(provider)
     row = conns.get(session, company_id, provider)
     if row is None:
-        raise HTTPException(status_code=404, detail="No connection configured")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("chat_connection_missing")
+        )
     result = conns.test(session, row)
     _audit(
         session,
@@ -176,7 +178,9 @@ def delete_chat(
     provider = _provider(provider)
     row = conns.get(session, company_id, provider)
     if row is None:
-        raise HTTPException(status_code=404, detail="No connection configured")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("chat_connection_missing")
+        )
     session.exec(
         delete(ChatApprovalMessage).where(ChatApprovalMessage.connection_id == row.id)
     )
@@ -217,7 +221,8 @@ def link_code(
     row = conns.get(session, company_id, provider)
     if row is None or not row.enabled:
         raise HTTPException(
-            status_code=409, detail=f"The company has not connected {provider}"
+            status_code=409,
+            detail=refusals.say("chat_not_connected", provider=provider),
         )
     issued = chat_links.issue_code(session, company_id, person.id, provider)
     return {

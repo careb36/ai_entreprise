@@ -8,6 +8,8 @@ import crypto
 from models import BacklogItem, RunSecret, Sprint
 from sqlmodel import Session, select
 
+from services.contracts import refusals
+
 _logger = logging.getLogger(__name__)
 
 
@@ -28,10 +30,7 @@ def create(
     session: Session, company_id: int, task_id: int, name: str, value: str
 ) -> RunSecret:
     if crypto._configured_key() is None:
-        raise RunSecretError(
-            "run secrets need FERNET_SECRET_KEY: a run's secret is never stored "
-            "in plain text"
-        )
+        raise RunSecretError(refusals.say("run_secret_encryption_off"))
     secret = RunSecret(
         company_id=company_id,
         task_id=task_id,

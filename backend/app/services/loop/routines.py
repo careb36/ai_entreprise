@@ -41,7 +41,7 @@ from models import BacklogItem, BusinessUnit, OutboxEvent, Routine, Sprint
 from sqlalchemy import update
 from sqlmodel import Session, select
 
-from services.contracts import routine_schedule, routine_variables
+from services.contracts import refusals, routine_schedule, routine_variables
 from services.loop import routine_revisions, run_window_gate, sprint_control
 from services.planning import sprint_team
 from services.platform.agent_service import AgentService
@@ -120,13 +120,13 @@ def _clean(
     if "title" in payload:
         title = str(payload["title"] or "").strip()
         if not title or len(title) > TITLE_MAX:
-            raise RoutineRefused(422, f"title must be 1 to {TITLE_MAX} characters")
+            raise RoutineRefused(422, refusals.say("routine_title", limit=TITLE_MAX))
         out["title"] = title
     if "description" in payload:
         description = str(payload["description"] or "")
         if len(description) > DESCRIPTION_MAX:
             raise RoutineRefused(
-                422, f"description is over {DESCRIPTION_MAX} characters"
+                422, refusals.say("routine_description", limit=DESCRIPTION_MAX)
             )
         out["description"] = description
     if "assignee" in payload:
@@ -140,14 +140,14 @@ def _clean(
         try:
             out["schedule"] = routine_schedule.validate(payload["schedule"])
         except routine_schedule.InvalidSchedule as exc:
-            raise RoutineRefused(422, str(exc)) from exc
+            raise RoutineRefused(422, refusals.of(exc)) from exc
     if "enabled" in payload:
         out["enabled"] = bool(payload["enabled"])
     if "variables" in payload:
         try:
             out["variables"] = routine_variables.validate(payload["variables"])
         except routine_variables.InvalidVariables as exc:
-            raise RoutineRefused(422, str(exc)) from exc
+            raise RoutineRefused(422, refusals.of(exc)) from exc
     return out
 
 
@@ -155,7 +155,7 @@ def _check_placeholders(description: str, variables: list[dict[str, Any]]) -> No
     try:
         routine_variables.check_placeholders(description, variables)
     except routine_variables.InvalidVariables as exc:
-        raise RoutineRefused(422, str(exc)) from exc
+        raise RoutineRefused(422, refusals.of(exc)) from exc
 
 
 def _reschedule(routine: Routine, now: datetime | None = None) -> None:
@@ -269,7 +269,12 @@ def restore(
     """Put back revision *number* of *routine*, as its next revision."""
     revision = routine_revisions.find(session, routine, number)
     if revision is None:
-        raise RoutineRefused(404, f"Routine {routine.id} has no revision {number}")
+        raise RoutineRefused(
+            404,
+            refusals.say(
+                "routine_revision_missing", routine=routine.id, revision=number
+            ),
+        )
     payload = {k: revision.snapshot.get(k) for k in FIELDS if k in revision.snapshot}
     current = routine.revision
     updated = update_routine(
@@ -281,7 +286,9 @@ def restore(
         restored_from=number,
     )
     if updated.revision == current:
-        raise RoutineRefused(409, f"The routine already holds revision {number}")
+        raise RoutineRefused(
+            409, refusals.say("routine_revision_same", revision=number)
+        )
     return updated
 
 
@@ -352,7 +359,7 @@ def run(
         resolved = routine_variables.resolve(routine.variables, values)
     except routine_variables.InvalidVariables as exc:
         if values is not None:
-            raise RoutineRefused(422, str(exc)) from exc
+            raise RoutineRefused(422, refusals.of(exc)) from exc
         reason = f"Cannot run revision {routine.revision}: {exc}"
         _audit(session, routine, "routine_skipped", {"reason": reason}, actor)
         session.commit()

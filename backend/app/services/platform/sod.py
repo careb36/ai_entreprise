@@ -39,6 +39,7 @@ from typing import Any
 from models import ApiToken, SodPolicy, User
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.platform import teams
 from services.platform.agent_service import AgentService
 
@@ -280,17 +281,24 @@ def enforce(
             result["emergency_refused"] = not_emergency
         _audit(session, company_id, actor, "sod_refused", details, result)
         session.commit()  # audit_interaction commits; kept explicit for clarity
-        hint = (
-            " The single-person exception is granted but the company has more "
-            "than one person who can approve."
-            if policy.solo_exception
-            else ""
+        said = refusals.say(
+            "sod_refused",
+            why=[
+                refusals.known("did", w)
+                for w in sorted({c.why for c in decision.conflicts})
+            ],
         )
+        if policy.solo_exception:
+            said = refusals.say(
+                "sod_also", said=said, also=refusals.say("sod_solo_not_in_force")
+            )
         if not_emergency:
-            hint += f" No emergency change: {not_emergency}"
-        raise SodRefused(
-            f"Segregation of duties: you {why}, so another person approves it.{hint}"
-        )
+            said = refusals.say(
+                "sod_also",
+                said=said,
+                also=refusals.say("sod_no_emergency", reason=not_emergency),
+            )
+        raise SodRefused(said)
     if decision.outcome == "exception":
         _audit(
             session,

@@ -23,6 +23,7 @@ from typing import Any
 
 from config import settings
 
+from services.contracts import refusals
 from services.contracts.programs import valid_or_empty
 
 # The fields a profile carries, and the ones a company may override.
@@ -491,32 +492,36 @@ def validate_overrides(raw: Any) -> dict[str, Any]:
     if raw is None:
         return {}
     if not isinstance(raw, dict):
-        raise TypeError("the stack profile must be an object")
+        raise TypeError(refusals.say("stack_not_object"))
     out: dict[str, Any] = {}
     for key, value in raw.items():
         if key not in FIELDS:
-            raise ValueError(f"unknown stack profile field: {key}")
+            raise ValueError(refusals.say("stack_field_unknown", key=key))
         if value is None:
             continue
         if key == "web":
             if not isinstance(value, bool):
-                raise ValueError("web must be true or false")
+                raise ValueError(refusals.say("field_flag", field="web"))
             out[key] = value
             continue
         if key == "port":
             if isinstance(value, bool) or not isinstance(value, int):
-                raise ValueError("port must be an integer")
+                raise ValueError(refusals.say("field_integer", field="port"))
             if not 1 <= value <= 65535:
-                raise ValueError("port must be between 1 and 65535")
+                raise ValueError(
+                    refusals.say(
+                        "field_range", field="port", minimum="1", maximum="65535"
+                    )
+                )
             out[key] = value
             continue
         if not isinstance(value, str) or len(value) > 500 or "\n" in value:
-            raise ValueError(f"{key} must be one line of text (at most 500 characters)")
+            raise ValueError(refusals.say("field_command", field=key))
         value = value.strip()
         if key == "probe_path" and not value.startswith("/"):
-            raise ValueError("probe_path must start with /")
+            raise ValueError(refusals.say("stack_probe_path"))
         if key == "stack" and value and value not in stack_names():
-            raise ValueError(f"unknown stack: {value}")
+            raise ValueError(refusals.say("stack_unknown", stack=value))
         out[key] = value
     return out
 

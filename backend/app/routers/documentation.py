@@ -298,7 +298,8 @@ def write_pack(
         raise HTTPException(status_code=409, detail=refusals.of(exc)) from exc
     except DaemonUnavailable as exc:
         raise HTTPException(
-            status_code=503, detail=refusals.say("daemon_no_answer", reason=exc)
+            status_code=503,
+            detail=refusals.say("daemon_no_answer", reason=refusals.of(exc)),
         ) from exc
     except DaemonError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc

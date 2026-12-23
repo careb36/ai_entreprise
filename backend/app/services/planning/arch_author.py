@@ -303,12 +303,10 @@ def draft_from(request: dict[str, Any]) -> dict[str, Any]:
             exhausted_note=planning_reads.AUTHOR_EXHAUSTED_NOTE if record else None,
         )
     except spec_author.SpecAuthorError as exc:
-        raise ArchAuthorError(str(exc)) from exc
+        raise ArchAuthorError(refusals.of(exc)) from exc
     arch = parse_draft(answer)
     if arch is None:
-        raise ArchAuthorError(
-            "The Architect's answer is not an architecture in the expected format"
-        )
+        raise ArchAuthorError(refusals.say("architect_format"))
     arch["questions"] = spec_author.merge_questions(
         request["questions"], arch["questions"]
     )
@@ -415,8 +413,7 @@ async def _adr_entries(nats_client: Any, root: str, timeout: float) -> list[str]
     if reply.get("truncated"):
         raise DaemonError(
             502,
-            f"The {adr_docs.ADR_DIRECTORY} listing was truncated; "
-            "the decisions cannot be numbered safely",
+            refusals.say("decisions_truncated", path=adr_docs.ADR_DIRECTORY),
         )
     entries = reply.get("entries")
     return [entry for entry in entries or [] if isinstance(entry, str)]
@@ -500,7 +497,7 @@ def write_document(
         if got is None or got.get("status") != "written" or not got.get("sha256"):
             raise DaemonError(
                 502,
-                f"The workspace daemon did not report {item['path']} as written",
+                refusals.say("daemon_not_written", path=item["path"]),
             )
         entry: dict[str, Any] = {
             "path": item["path"],

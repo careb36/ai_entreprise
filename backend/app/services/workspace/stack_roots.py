@@ -37,6 +37,7 @@ import shlex
 from typing import Any
 
 from services.contracts import programs as programs_contract
+from services.contracts import refusals
 from services.workspace import stack_profiles
 
 # The keys of a stored profile that are not the root's own fields.
@@ -92,13 +93,13 @@ def folder_name(raw: Any) -> str:
     name = raw.strip().replace("\\", "/").rstrip("/")
     parts = name.split("/") if name else []
     if not parts or len(name) > 200 or not all(_SEGMENT.match(p) for p in parts):
-        raise ValueError(f"not a folder of the repository: {raw!r}")
+        raise ValueError(refusals.say("stack_folder_invalid", folder=raw))
     return "/".join(parts)
 
 
 def _command(raw: Any, what: str) -> str:
     if not isinstance(raw, str) or not raw.strip() or len(raw) > 500 or "\n" in raw:
-        raise ValueError(f"{what} must be one line of text (at most 500 characters)")
+        raise ValueError(refusals.say("field_command", field=what))
     return raw.strip()
 
 
@@ -110,22 +111,22 @@ def validate_overrides(raw: Any) -> dict[str, Any]:
     if raw is None:
         return {}
     if not isinstance(raw, dict):
-        raise TypeError("the stack profile must be an object")
+        raise TypeError(refusals.say("stack_not_object"))
     out = stack_profiles.validate_overrides(root_overrides(raw))
     folders = raw.get("folders")
     if folders is not None:
         if not isinstance(folders, dict) or len(folders) > MAX_FOLDERS:
-            raise ValueError(
-                f"folders must be an object of at most {MAX_FOLDERS} folders"
-            )
+            raise ValueError(refusals.say("stack_folders_limit", limit=MAX_FOLDERS))
         checked: dict[str, Any] = {}
         for name, fields in folders.items():
             folder = folder_name(name)
             if not isinstance(fields, dict):
-                raise TypeError(f"folders.{folder} must be an object")
+                raise TypeError(refusals.say("stack_folder_object", folder=folder))
             unknown = sorted(set(fields) - set(FOLDER_FIELDS))
             if unknown:
-                raise ValueError(f"unknown field for folders.{folder}: {unknown[0]}")
+                raise ValueError(
+                    refusals.say("stack_folder_field", folder=folder, key=unknown[0])
+                )
             checked[folder] = stack_profiles.validate_overrides(fields)
         if checked:
             out["folders"] = checked
@@ -133,16 +134,14 @@ def validate_overrides(raw: Any) -> dict[str, Any]:
     if commands is not None:
         if not isinstance(commands, list) or len(commands) > MAX_EVERY_DELIVERY:
             raise ValueError(
-                f"every_delivery must be a list of at most {MAX_EVERY_DELIVERY} commands"
+                refusals.say("stack_every_delivery_limit", limit=MAX_EVERY_DELIVERY)
             )
         listed = []
         for entry in commands:
             if isinstance(entry, str):
                 entry = {"command": entry}
             if not isinstance(entry, dict) or set(entry) - {"command", "folder"}:
-                raise ValueError(
-                    "every_delivery holds commands, or objects with command and folder"
-                )
+                raise ValueError(refusals.say("stack_every_delivery_shape"))
             item = {"command": _command(entry.get("command"), "every_delivery")}
             if entry.get("folder"):
                 item["folder"] = folder_name(entry["folder"])
@@ -163,7 +162,7 @@ def _repo_path(raw: Any) -> str:
     path = str(raw or "").strip().replace("\\", "/")
     parts = path.split("/")
     if not path or path.startswith("/") or ".." in parts or parts[0] == ".git":
-        raise ValueError(f"autofix_commands files are repository paths: {raw!r}")
+        raise ValueError(refusals.say("stack_autofix_path", path=raw))
     return path
 
 
@@ -175,17 +174,15 @@ def _autofix_commands(raw: Any) -> list[dict[str, Any]]:
     if raw is None:
         return []
     if not isinstance(raw, list) or len(raw) > MAX_AUTOFIX:
-        raise ValueError(
-            f"autofix_commands must be a list of at most {MAX_AUTOFIX} commands"
-        )
+        raise ValueError(refusals.say("stack_autofix_limit", limit=MAX_AUTOFIX))
     listed = []
     for entry in raw:
         if not isinstance(entry, dict) or set(entry) - {"command", "files"}:
-            raise ValueError("autofix_commands holds objects with command and files")
+            raise ValueError(refusals.say("stack_autofix_shape"))
         files = entry.get("files")
         if not isinstance(files, list) or not files or len(files) > MAX_AUTOFIX_FILES:
             raise ValueError(
-                f"each autofix command names 1 to {MAX_AUTOFIX_FILES} files it writes"
+                refusals.say("stack_autofix_files", limit=MAX_AUTOFIX_FILES)
             )
         listed.append(
             {

@@ -22,6 +22,8 @@ from typing import Any
 from models import Company, ProviderConnection
 from sqlmodel import Session
 
+from services.contracts import refusals
+
 # The roles a company can give a model to. The Reviewer agent judges other
 # producers' runs and gets its own entry.
 ROLES: tuple[str, ...] = (
@@ -119,20 +121,20 @@ def clean_model(
     if not text:
         return None
     if len(text) > MAX_MODEL_CHARS or any(ch in text for ch in "\r\n\t"):
-        raise InvalidModelSettings(f"{field}: not a model id")
+        raise InvalidModelSettings(refusals.say("model_id_invalid", field=field))
     from services.models import provider_connections
 
     try:
         ref = provider_connections.parse_model_ref(text)
     except provider_connections.ProviderConfigError as exc:
         raise InvalidModelSettings(
-            f"{field}: a connection model is conn:<id>:<model>"
+            refusals.say("model_ref_invalid", field=field)
         ) from exc
     if ref is not None:
         conn = session.get(ProviderConnection, ref[0])
         if conn is None or conn.company_id != company_id:
             raise InvalidModelSettings(
-                f"{field}: connection {ref[0]} is not one of the company's"
+                refusals.say("model_connection_unknown", field=field, connection=ref[0])
             )
     return text
 
@@ -168,7 +170,7 @@ def apply_policy(session: Session, company: Company, value: Any) -> None:
     try:
         policy = routing_policy.validate(value)
     except routing_policy.InvalidPolicy as exc:
-        raise InvalidModelSettings(str(exc)) from exc
+        raise InvalidModelSettings(refusals.of(exc)) from exc
     if policy is not None:
         for key, target in policy["bands"].items():
             if not routing_policy.is_tier(target):

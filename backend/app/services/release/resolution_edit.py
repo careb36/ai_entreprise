@@ -47,6 +47,7 @@ import hashlib
 import json
 from typing import Any
 
+from services.contracts import refusals
 from services.contracts.conflict_prompt import CLAIM_MAX_CHARS
 
 # The daemon's limits on named drops (``git_resolve_checks``).
@@ -71,15 +72,13 @@ def _region_counts(note: dict[str, Any]) -> dict[str, int]:
 
 def _drops(drops: list[dict[str, Any]], paths: set[str]) -> dict[str, list[dict]]:
     if len(drops) > MAX_DROPS:
-        raise EditRefused(f"At most {MAX_DROPS} dropped lines may be named")
+        raise EditRefused(refusals.say("drops_limit", limit=MAX_DROPS))
     out: dict[str, list[dict[str, str]]] = {}
     for drop in drops:
         path, side = drop.get("path"), drop.get("side")
         line, reason = drop.get("line"), drop.get("reason")
         if path not in paths:
-            raise EditRefused(
-                f"A dropped line names a file the proposal does not: {path!r}"
-            )
+            raise EditRefused(refusals.say("drops_file", path=path))
         if side not in SIDES:
             raise EditRefused("A dropped line's side is ours or theirs")
         if (
@@ -88,13 +87,13 @@ def _drops(drops: list[dict[str, Any]], paths: set[str]) -> dict[str, list[dict]
             or "\n" in line
             or len(line) > MAX_DROP_LINE
         ):
-            raise EditRefused("A dropped line is one non-empty line")
+            raise EditRefused(refusals.say("drops_line"))
         if (
             not isinstance(reason, str)
             or not reason.strip()
             or len(reason) > MAX_DROP_REASON
         ):
-            raise EditRefused("Each dropped line needs a reason")
+            raise EditRefused(refusals.say("drops_reason"))
         out.setdefault(path, []).append(
             {"side": side, "line": line, "reason": reason.strip()}
         )
@@ -112,9 +111,7 @@ def edited_files(
     for entry in files:
         path, regions = entry.get("path"), entry.get("regions")
         if path not in counts or path in seen:
-            raise EditRefused(
-                f"The edit names a file the proposal does not, or twice: {path!r}"
-            )
+            raise EditRefused(refusals.say("edit_file_unknown", path=path))
         if (
             not isinstance(regions, list)
             or len(regions) != counts[path]
@@ -126,9 +123,9 @@ def edited_files(
         seen[path] = regions
     if set(seen) != set(counts):
         missing = ", ".join(sorted(set(counts) - set(seen)))
-        raise EditRefused(f"The edit leaves files of the proposal out: {missing}")
+        raise EditRefused(refusals.say("edit_files_missing", paths=missing))
     if sum(len(t) for regions in seen.values() for t in regions) > CLAIM_MAX_CHARS:
-        raise EditRefused(f"The edit is longer than {CLAIM_MAX_CHARS} characters")
+        raise EditRefused(refusals.say("edit_too_long", limit=CLAIM_MAX_CHARS))
     named = _drops(drops, set(seen))
     return [
         {

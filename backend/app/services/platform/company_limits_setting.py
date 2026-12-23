@@ -27,7 +27,7 @@ from config import settings
 from models.company import Company
 from sqlmodel import Session
 
-from services.contracts import company_limits
+from services.contracts import company_limits, refusals
 from services.platform.agent_service import AgentService
 
 AUDIT_ACTION = "company_limits_changed"
@@ -127,7 +127,7 @@ def set_limits(
     try:
         limits = company_limits.validate(raw)
     except company_limits.InvalidLimits as exc:
-        raise LimitsRefused(422, str(exc)) from exc
+        raise LimitsRefused(422, refusals.of(exc)) from exc
     before = company_limits.parse(company.limits) or None
     if before != limits:
         company.limits = limits

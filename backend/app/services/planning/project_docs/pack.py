@@ -462,7 +462,7 @@ def write_pack(
         got = reported.get(item["path"])
         if got is None or got.get("status") != "written" or not got.get("sha256"):
             raise DaemonError(
-                502, f"The workspace daemon did not report {item['path']} as written"
+                502, refusals.say("daemon_not_written", path=item["path"])
             )
         written.append({"path": item["path"], "sha256": str(got["sha256"])})
     return written

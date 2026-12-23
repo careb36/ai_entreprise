@@ -146,14 +146,14 @@ def put_anchor_settings(
     if getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
             status_code=403,
-            detail="Anchor settings are changed by a person, not a token",
+            detail=refusals.say("anchor_settings_person_only"),
         )
     require_company_role(session, user, company_id, "Owner")
     changes = req.model_dump(exclude_unset=True)
     try:
         anchor_settings.save(session, company_id, changes, updated_by=_actor(user))
     except anchor_settings.InvalidAnchorSettings as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     described = anchor_settings.describe(session, company_id)
     _audit(
         session,
@@ -190,7 +190,7 @@ def get_head_statement(
     require_company_role(session, user, company_id, "Viewer")
     at = audit_anchors.head(session, company_id)
     if at is None:
-        raise HTTPException(status_code=404, detail="The company's chain is empty.")
+        raise HTTPException(status_code=404, detail=refusals.say("chain_empty"))
     anchored_at = audit_anchors.as_utc(datetime.now(UTC))
     data = audit_anchors.statement(company_id, at[0], at[1], anchored_at)
     return {
@@ -223,7 +223,7 @@ def post_customer_signature(
         )
     except audit_anchors.InvalidAnchor as exc:
         session.rollback()
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     session.flush()
     anchor_id, seq, fingerprint = anchor.id, anchor.chain_seq, anchor.key_fingerprint
     _audit(
@@ -249,7 +249,7 @@ def export_anchor(
     require_company_role(session, user, company_id, "Viewer")
     anchor = session.get(AuditAnchor, anchor_id)
     if anchor is None or anchor.company_id != company_id:
-        raise HTTPException(status_code=404, detail="No such anchor.")
+        raise HTTPException(status_code=404, detail=refusals.say("anchor_not_found"))
     return audit_anchors.export(session, anchor)
 
 
@@ -280,7 +280,7 @@ def post_checkpoint(
     if getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
             status_code=403,
-            detail="Checkpoints are made by a person, not a token",
+            detail=refusals.say("checkpoint_person_only"),
         )
     require_company_role(session, user, company_id, "Owner")
     try:
@@ -289,7 +289,7 @@ def post_checkpoint(
         )
     except audit_checkpoints.InvalidCheckpoint as exc:
         session.rollback()
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     described = audit_checkpoints.describe(session, checkpoint)
     _audit(
         session,

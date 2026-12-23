@@ -40,6 +40,7 @@ from typing import Any
 from models.audit import AuditLog
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.planning.project_docs import doc_template, logo_store
 from services.platform import locks
 from services.platform.agent_service import AgentService
@@ -176,9 +177,7 @@ def set_template(
     template = doc_template.normalize(raw)
     logo = (template or {}).get("logo")
     if logo and logo_store.verified_png(session, company_id, logo) is None:
-        raise doc_template.InvalidTemplate(
-            "logo is not a logo uploaded for this company"
-        )
+        raise doc_template.InvalidTemplate(refusals.say("template_logo_unknown"))
     sha256 = doc_template.digest(template)
     project = project if template is not None else ""
     # Held until the transaction ends (audit_interaction commits): the read,

@@ -160,10 +160,10 @@ async function postDecision<T>(endpoint: string): Promise<T> {
     return await api.post<T>(endpoint, {})
   } catch (error) {
     if (error instanceof ApiError && error.data && typeof error.data === 'object') {
-      const structured = error.data as { message?: string; findings?: Finding[]; architecture_id?: number }
+      const structured = error.data as { findings?: Finding[]; architecture_id?: number }
       throw new ArchitectureConflict(
         error.status,
-        structured.message ?? errorDetail(error),
+        errorDetail(error),
         Array.isArray(structured.findings) ? structured.findings : [],
         typeof structured.architecture_id === 'number' ? structured.architecture_id : null,
       )

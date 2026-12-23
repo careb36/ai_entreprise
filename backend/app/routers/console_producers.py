@@ -116,7 +116,7 @@ def set_console_producers(
         chosen = console_clis.validate(req.producers, bool(company.git_workflow))
         env = None if req.env is None else console_clis.validate_env(req.env)
     except (TypeError, ValueError) as e:
-        raise HTTPException(status_code=422, detail=str(e)) from e
+        raise HTTPException(status_code=422, detail=refusals.of(e)) from e
     company.console_producers = chosen or None
     if env is not None:
         company.console_env = env or None

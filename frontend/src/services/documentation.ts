@@ -121,8 +121,8 @@ async function approve(id: number): Promise<DocumentationPack> {
     return await api.post<DocumentationPack>(`/v1/documentation/${id}/approve`, {})
   } catch (error) {
     if (error instanceof ApiError && error.data && typeof error.data === 'object') {
-      const structured = error.data as { message?: string; findings?: LintFinding[] }
-      throw new PackConflict(error.status, structured.message ?? errorDetail(error), Array.isArray(structured.findings) ? structured.findings : [])
+      const structured = error.data as { findings?: LintFinding[] }
+      throw new PackConflict(error.status, errorDetail(error), Array.isArray(structured.findings) ? structured.findings : [])
     }
     throw error
   }

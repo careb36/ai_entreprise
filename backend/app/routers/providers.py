@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import ProviderConnection, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.models import model_catalog
 from services.models import provider_connections as connections
 from sqlmodel import Session, select
@@ -60,7 +61,9 @@ def _load(
     require_company_role(session, user, company_id, minimum)
     row = session.get(ProviderConnection, provider_id)
     if row is None or row.company_id != company_id:
-        raise HTTPException(status_code=404, detail="provider connection not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("connection_not_found")
+        )
     return row
 
 
@@ -79,7 +82,9 @@ def _name_taken(
 def _clean_name(name: str | None, fallback: str) -> str:
     value = (name or "").strip() or fallback
     if not value:
-        raise HTTPException(status_code=422, detail="name must not be empty")
+        raise HTTPException(
+            status_code=422, detail=refusals.say("connection_name_empty")
+        )
     return value
 
 
@@ -116,7 +121,7 @@ def create_provider(
         name = _clean_name(req.name, provider)
         if _name_taken(session, company_id, name, None):
             raise HTTPException(
-                status_code=409, detail=f"a connection named {name!r} exists"
+                status_code=409, detail=refusals.say("connection_name_taken", name=name)
             )
         row = ProviderConnection(
             company_id=company_id,
@@ -128,7 +133,7 @@ def create_provider(
         )
         connections.set_secrets(row, req.api_key, req.headers)
     except connections.ProviderConfigError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     session.add(row)
     session.commit()
     session.refresh(row)
@@ -153,14 +158,15 @@ def patch_provider(
             name = _clean_name(req.name, "")
             if _name_taken(session, company_id, name, row.id):
                 raise HTTPException(
-                    status_code=409, detail=f"a connection named {name!r} exists"
+                    status_code=409,
+                    detail=refusals.say("connection_name_taken", name=name),
                 )
             row.name = name
         if req.base_url is not None:
             cleared = connections.set_base_url(row, req.base_url)
         connections.set_secrets(row, req.api_key, req.headers)
     except connections.ProviderConfigError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     if req.enabled is not None:
         row.enabled = req.enabled
     if req.base_url is not None or req.api_key is not None or req.headers is not None:
@@ -218,7 +224,9 @@ def model_catalog_models(provider_id: str):
     """One provider's models and what each can do (public)."""
     entry = model_catalog.provider(provider_id)
     if entry is None:
-        raise HTTPException(status_code=404, detail="provider not in the catalogue")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("provider_not_in_catalogue")
+        )
     return {
         "provider": provider_id,
         "name": entry["name"],

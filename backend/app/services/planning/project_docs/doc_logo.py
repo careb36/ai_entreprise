@@ -34,6 +34,8 @@ import struct
 import warnings
 from dataclasses import dataclass
 
+from services.contracts import refusals
+
 MAX_UPLOAD_BYTES = 1_000_000
 MAX_SOURCE_SIDE = 4096
 MIN_SIDE = 16
@@ -75,32 +77,36 @@ def reencode(raw: bytes) -> Logo:
     from PIL import Image, ImageOps, UnidentifiedImageError
 
     if not raw:
-        raise InvalidLogo("the image is empty")
+        raise InvalidLogo(refusals.say("logo_empty"))
     if len(raw) > MAX_UPLOAD_BYTES:
-        raise InvalidLogo(f"the image is larger than {MAX_UPLOAD_BYTES} bytes")
+        raise InvalidLogo(refusals.say("logo_too_large", limit=MAX_UPLOAD_BYTES))
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
         try:
             source = Image.open(io.BytesIO(raw), formats=FORMATS)
         except (UnidentifiedImageError, Image.DecompressionBombError) as exc:
-            raise InvalidLogo("the image must be a PNG or a JPEG") from exc
+            raise InvalidLogo(refusals.say("logo_type")) from exc
         except Image.DecompressionBombWarning as exc:
-            raise InvalidLogo("the image has too many pixels") from exc
+            raise InvalidLogo(refusals.say("logo_too_many_pixels")) from exc
         with source:
             width, height = source.size
             if max(width, height) > MAX_SOURCE_SIDE:
                 raise InvalidLogo(
-                    f"the image is {width}x{height} pixels; at most "
-                    f"{MAX_SOURCE_SIDE} on each side"
+                    refusals.say(
+                        "logo_too_wide",
+                        width=width,
+                        height=height,
+                        limit=MAX_SOURCE_SIDE,
+                    )
                 )
             if min(width, height) < MIN_SIDE:
-                raise InvalidLogo(f"the image must be at least {MIN_SIDE} pixels")
+                raise InvalidLogo(refusals.say("logo_too_small", limit=MIN_SIDE))
             try:
                 source.seek(0)
                 upright = ImageOps.exif_transpose(source)
                 rgba = upright.convert("RGBA")
             except (OSError, ValueError, SyntaxError) as exc:
-                raise InvalidLogo("the image cannot be decoded") from exc
+                raise InvalidLogo(refusals.say("logo_unreadable")) from exc
     rgba.thumbnail(MAX_SIDE, Image.Resampling.LANCZOS)
     # A fresh image: nothing of the upload's metadata is carried over.
     flat = Image.new("RGB", rgba.size, (255, 255, 255))

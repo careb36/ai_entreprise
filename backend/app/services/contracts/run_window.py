@@ -33,6 +33,8 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from services.contracts import refusals
+
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 # How far ahead the next opening is searched; a valid window opens within it.
 HORIZON_DAYS = 15
@@ -68,20 +70,20 @@ class InvalidWindow(ValueError):
 
 def _zone(name: Any) -> ZoneInfo:
     if not isinstance(name, str) or not name.strip():
-        raise InvalidWindow(
-            "timezone is an IANA time zone name, such as America/Montevideo"
-        )
+        raise InvalidWindow(refusals.say("window_timezone"))
     try:
         return ZoneInfo(name.strip())
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise InvalidWindow(f"unknown time zone: {name!r}") from exc
+        raise InvalidWindow(
+            refusals.say("window_timezone_unknown", timezone=name)
+        ) from exc
 
 
 def _minutes(value: Any, *, end: bool) -> int:
     if not isinstance(value, str) or not _TIME.match(value):
-        raise InvalidWindow(f"a time is HH:MM, 00:00 to 24:00: {value!r}")
+        raise InvalidWindow(refusals.say("window_time", value=value))
     if value == "24:00" and not end:
-        raise InvalidWindow("an interval cannot start at 24:00")
+        raise InvalidWindow(refusals.say("window_start"))
     hours, minutes = value.split(":")
     return int(hours) * 60 + int(minutes)
 
@@ -91,7 +93,7 @@ def _interval(raw: Any) -> dict[str, Any]:
         raise InvalidWindow("an interval is {days, start, end}")
     days = raw.get("days") or []
     if not isinstance(days, list) or not days:
-        raise InvalidWindow("an interval names at least one day (mon … sun)")
+        raise InvalidWindow(refusals.say("window_day_missing"))
     clean = []
     for day in days:
         name = str(day).strip().lower()[:3]
@@ -102,9 +104,7 @@ def _interval(raw: Any) -> dict[str, Any]:
     start = _minutes(raw.get("start"), end=False)
     finish = _minutes(raw.get("end"), end=True)
     if start == finish:
-        raise InvalidWindow(
-            "an interval's start and end differ (00:00 to 24:00 is a whole day)"
-        )
+        raise InvalidWindow(refusals.say("window_empty"))
     return {
         "days": [d for d in DAYS if d in clean],
         "start": raw["start"],
@@ -124,12 +124,10 @@ def validate(raw: Any) -> dict[str, Any] | None:
         raise InvalidWindow(f"preset is one of {', '.join(PRESETS)}")
     intervals_raw = raw.get("intervals") or []
     if not isinstance(intervals_raw, list) or len(intervals_raw) > MAX_INTERVALS:
-        raise InvalidWindow(f"intervals is a list of at most {MAX_INTERVALS}")
+        raise InvalidWindow(refusals.say("window_interval_limit", limit=MAX_INTERVALS))
     intervals = [_interval(i) for i in intervals_raw]
     if (preset is None) == (not intervals):
-        raise InvalidWindow(
-            "a run window has a preset or intervals, not both and not neither"
-        )
+        raise InvalidWindow(refusals.say("window_preset_or_intervals"))
     holidays_raw = raw.get("holidays") or {}
     if not isinstance(holidays_raw, dict):
         raise InvalidWindow("holidays is {calendar, dates}")
@@ -138,13 +136,13 @@ def validate(raw: Any) -> dict[str, Any] | None:
         raise InvalidWindow("holidays.calendar is a calendar's name")
     dates_raw = holidays_raw.get("dates") or []
     if not isinstance(dates_raw, list) or len(dates_raw) > MAX_DATES:
-        raise InvalidWindow(f"holidays.dates is a list of at most {MAX_DATES} dates")
+        raise InvalidWindow(refusals.say("window_dates_limit", limit=MAX_DATES))
     dates = []
     for value in dates_raw:
         try:
             dates.append(date.fromisoformat(str(value)).isoformat())
         except ValueError as exc:
-            raise InvalidWindow(f"not an ISO 8601 date: {value!r}") from exc
+            raise InvalidWindow(refusals.say("window_date", value=value)) from exc
     # Every interval holds some time of some day, and a preset is open on
     # weekends, so a valid window always opens within a week.
     return {

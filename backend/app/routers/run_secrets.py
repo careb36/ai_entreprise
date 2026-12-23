@@ -51,7 +51,7 @@ def create_run_secret(
             session, req.company_id, req.task_id, req.name, req.value
         )
     except run_secrets.RunSecretError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     return {"id": secret.id, "name": secret.name, "task_id": secret.task_id}
 
 
