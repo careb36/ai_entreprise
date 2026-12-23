@@ -30,7 +30,7 @@ from typing import Any
 from models import CompanyStandardException, User
 from sqlmodel import Session, select
 
-from services.contracts import standards_catalogue
+from services.contracts import refusals, standards_catalogue
 from services.platform import company_standards_setting as standards
 from services.platform import sod
 from services.platform import sso_group_approvals as owners
@@ -59,7 +59,12 @@ def _iso(value: datetime | None) -> str | None:
 def _clean(value: str | None, name: str, bounds: tuple[int, int]) -> str:
     text = " ".join((value or "").split())
     if not bounds[0] <= len(text) <= bounds[1]:
-        raise ExceptionRefused(422, f"{name}: {bounds[0]} to {bounds[1]} characters")
+        raise ExceptionRefused(
+            422,
+            refusals.say(
+                "exception_length", field=name, minimum=bounds[0], maximum=bounds[1]
+            ),
+        )
     return text
 
 
@@ -102,7 +107,7 @@ def find(
 ) -> CompanyStandardException:
     row = session.get(CompanyStandardException, exception_id)
     if row is None or row.company_id != company_id:
-        raise ExceptionRefused(404, "Exception not found")
+        raise ExceptionRefused(404, refusals.say("exception_not_found"))
     return row
 
 
@@ -119,10 +124,10 @@ def request(
     if not known_standard(session, company_id, standard_id):
         raise ExceptionRefused(
             422,
-            f"standard_id: {standard_id!r} is not a catalogue standard nor one in force",
+            refusals.say("exception_standard_unknown", standard=standard_id),
         )
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= MAX_DAYS:
-        raise ExceptionRefused(422, f"days: 1 to {MAX_DAYS}")
+        raise ExceptionRefused(422, refusals.say("exception_days", limit=MAX_DAYS))
     row = CompanyStandardException(
         company_id=company_id,
         standard_id=standard_id,
@@ -151,12 +156,12 @@ def request(
 
 def _pending(session: Session, row: CompanyStandardException, now: datetime) -> None:
     if row.state != "pending":
-        raise ExceptionRefused(409, f"The exception is {row.state}")
+        raise ExceptionRefused(409, refusals.say("exception_state", status=row.state))
     if row.requested_at + timedelta(days=PENDING_DAYS) <= now:
         row.state = "expired"
         session.add(row)
         session.commit()
-        raise ExceptionRefused(409, "The request has expired; request it again")
+        raise ExceptionRefused(409, refusals.say("exception_expired"))
 
 
 def _grant(
@@ -189,9 +194,7 @@ def approve(
             refused="approve_standard_exception",
         )
         session.commit()
-        raise ExceptionRefused(
-            403, "four_eyes: a second Owner approves the exception you requested"
-        )
+        raise ExceptionRefused(403, refusals.say("exception_four_eyes"))
     _grant(row, "approved", actor, now)
     session.add(row)
     _audit(session, company_id, actor, "standard_exception_approved", row)
@@ -208,17 +211,13 @@ def confirm_single_owner(
     now = _now()
     me = sod.actor_of(session, actor) or sod.Person(actor.id, actor.email)
     if not sod.same_person(me, sod.person_of_user_id(session, row.requested_by)):
-        raise ExceptionRefused(
-            403, "Only the requester confirms alone; you can approve it"
-        )
+        raise ExceptionRefused(403, refusals.say("exception_not_requester"))
     if owners.owner_count(session, company_id) != 1:
-        raise ExceptionRefused(
-            409, "not_single_owner: the company has another Owner, who approves it"
-        )
+        raise ExceptionRefused(409, refusals.say("exception_other_owner"))
     if owners.recent_owner_change(session, company_id, now):
         raise ExceptionRefused(
             409,
-            "recent_owner_change: an Owner was removed or demoted in the last 30 days; another Owner approves it",
+            refusals.say("exception_owner_changed"),
         )
     clean = _clean(reason, "reason", REASON_RANGE)
     _pending(session, row, now)
@@ -256,7 +255,7 @@ def revoke(
 ) -> CompanyStandardException:
     row = find(session, company_id, exception_id)
     if not is_in_force(row, _now()):
-        raise ExceptionRefused(409, "The exception is not in force")
+        raise ExceptionRefused(409, refusals.say("exception_not_in_force"))
     row.state, row.revoked_by, row.revoked_at = "revoked", actor.id, _now()
     session.add(row)
     _audit(session, company_id, actor, "standard_exception_revoked", row)

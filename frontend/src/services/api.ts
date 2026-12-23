@@ -37,6 +37,7 @@ import { usageEndpoints } from './api/usage'
 import { wikiEndpoints } from './api/wiki'
 import { workspaceEndpoints } from './api/workspace'
 
+export { codedText } from './api/errorText'
 export { API_BASE, ApiError, errorDetail, fetchApi, fetchText, isClientError, isStillRunning, isUnanswered, pollEvery, setCsrfToken, setOnUnauthorized, setSessionHooks } from './api/client'
 export { setOnRateLimited } from './api/rateLimit'
 export type { SessionHooks } from './api/client'

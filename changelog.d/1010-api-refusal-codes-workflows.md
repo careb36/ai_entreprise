@@ -1,0 +1,3 @@
+Fixed
+
+* **Workflows, reviews and saved views say why they refused in the person's language (issue #1010).** The refusals of workflow definitions and bindings, integrations and their reviews, protected paths, standard exceptions, company standards, renaming and deleting a company, saved views, task filters, the routing policy and the owner's actions now carry a `code` and `params` beside the same text. So does each reason in the lists of what the workflow validator and the engine refuse. The page words them in English and Spanish. A workflow definition with half of a surrogate pair in it is refused with a 422; it was a 500.

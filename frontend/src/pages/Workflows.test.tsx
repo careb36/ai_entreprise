@@ -152,8 +152,12 @@ describe('Workflows', () => {
   it('shows the validator refusals the server sends back when an Owner activates', async () => {
     stubApi([version()], {
       'POST /v1/workflows/7/activate': () => response(409, { detail: {
+        code: 'workflow_invalid', message: 'the validator refuses this version',
         reason: 'workflow_invalid', detail: 'the validator refuses this version',
-        refusals: [{ reason: 'before_verify', step: 'qa', detail: 'only run_tests may sit between produce and verify' }],
+        refusals: [
+          { reason: 'before_verify', step: 'qa', detail: 'x', code: 'workflow_before_verify', params: { step: 'qa', other: 'make' } },
+          { reason: 'newer', step: null, detail: 'said by a newer server', code: 'newer', params: {} },
+        ],
       } }),
     })
     renderAs('Owner')
@@ -161,7 +165,8 @@ describe('Workflows', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Activate' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('The validator refuses this version, so it cannot be activated.')
-    expect(alert).toHaveTextContent('before_verify')
+    expect(alert).toHaveTextContent('qa would use the work of make before it is verified')
+    expect(alert).toHaveTextContent('said by a newer server')
   })
 
   it('opens a version with its steps and the locked guard, and drafts from JSON', async () => {
@@ -195,7 +200,7 @@ describe('Workflows', () => {
       workflow_name: 'acme.lean', in_force: true, active_version: 1, created_by: 'ana@acme.test', created_at: null,
     }
     const fetch = stubApi([version({ status: 'active', can_activate: false })], {
-      'POST /v1/companies/4/workflow_bindings': () => response(409, { detail: { reason: 'binding_taken', detail: 'bound' } }),
+      'POST /v1/companies/4/workflow_bindings': () => response(409, { detail: { code: 'binding_taken', message: 'bound', reason: 'binding_taken', detail: 'bound' } }),
     }, [bound])
     renderAs('Owner')
 

@@ -15,7 +15,8 @@ Where two cases must read alike (an account that exists and one that does not),
 they already share a sentence, so they can only share a code. Sign-in,
 registration, invitation, single sign-on and password refusals are not here:
 they keep the answers they have. The settings' sentences are in
-``refusals_settings.py``.
+``refusals_settings.py``, the workflows' and the reviews' in
+``refusals_workflows.py``.
 
 A parameter may be another refusal ("<server>: <what is wrong>"), or a list
 where ``JOINED_BY`` names it; a refusal keeps its own code, so the page words the whole sentence.
@@ -35,9 +36,11 @@ import string
 from typing import Any
 
 from services.contracts.refusals_settings import SETTINGS
+from services.contracts.refusals_workflows import WORKFLOWS
 
 REFUSALS: dict[str, str] = {
     **SETTINGS,
+    **WORKFLOWS,
     "agent_not_found": "Agent {agent} not found",
     "agent_revision_not_found": "No such revision of this agent",
     "agent_revision_same": "The agent already has the values this revision replaced",
@@ -416,6 +419,7 @@ JOINED_BY = {
     "options": ", ",
     "problems": "; ",
     "schemes": " or ",
+    "steps": " → ",
     "why": ", ",
 }
 

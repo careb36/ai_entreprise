@@ -5,7 +5,7 @@ import {
   AlertTriangle, Ban, ChevronDown, ChevronRight, Circle, CircleCheck, CircleDashed, CircleMinus, CirclePlay,
   Hourglass, Lock, MessageSquare, RotateCcw, ShieldCheck, ShieldX, UserCheck, Workflow,
 } from 'lucide-react'
-import { errorDetail } from '../services/api'
+import { codedText, errorDetail } from '../services/api'
 import {
   useTaskWorkflow, type GuardState, type ProducedItem, type StepState, type TaskWorkflow as Projection,
   type WorkflowGuard, type WorkflowStep,
@@ -103,7 +103,7 @@ function WorkflowBody({ data }: { data: Projection }) {
         )}
         {!data.validation.valid && (
           <ul role="alert" className="alert-error list-none flex-col gap-1">
-            {data.validation.refusals.map(r => <li key={`${r.reason}-${r.step}`}><code>{r.reason}</code> {r.detail}</li>)}
+            {data.validation.refusals.map(r => <li key={`${r.reason}-${r.step}`}><code>{r.reason}</code> {codedText(r, r.detail)}</li>)}
           </ul>
         )}
         {!data.has_review && (

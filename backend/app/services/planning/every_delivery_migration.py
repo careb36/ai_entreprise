@@ -36,6 +36,7 @@ from sqlmodel import Session, select
 
 from services.contracts import company_standards as schema
 from services.contracts import company_standards_drafts as drafts
+from services.contracts import refusals
 from services.planning import company_standards_import as importer
 from services.platform import company_standards_proposals as proposals
 from services.platform import company_standards_setting as setting
@@ -88,9 +89,7 @@ def migrate(
     when the company was already migrated, there is nothing to migrate, the
     same draft already exists or the daemon cannot read the repository."""
     if migrated(session, company.id):
-        raise importer.ImportUnavailable(
-            409, "The every-delivery commands were already migrated once"
-        )
+        raise importer.ImportUnavailable(409, refusals.say("migration_done"))
     current = setting.in_force(session, company.id)
     in_force = list(((current.parsed or {}).get("standards") or []) if current else [])
     # A command the set in force already runs is not written twice.
@@ -98,9 +97,7 @@ def migrate(
         e for e in commands if not any(drafts.same_command(s, e) for s in in_force)
     ]
     if not commands:
-        raise importer.ImportUnavailable(
-            409, "No every-delivery command is left to migrate"
-        )
+        raise importer.ImportUnavailable(409, refusals.say("migration_nothing"))
     # Deferred while a draft imported from the repository's own file runs
     # one of them: the company moved it there itself (slice 7), and the
     # Owner decides that draft first. Activated, the set in force then
@@ -118,9 +115,7 @@ def migrate(
     if waiting:
         raise importer.ImportUnavailable(
             409,
-            "Deferred: the imported draft "
-            f"{', '.join(f'v{v}' for v in waiting)} already runs an "
-            "every-delivery command and waits for an Owner's decision",
+            refusals.say("migration_deferred", names=[f"v{v}" for v in waiting]),
         )
     per_command = [
         drafts.guard_candidates(str(e.get("command") or ""), e.get("folder"))
@@ -140,7 +135,9 @@ def migrate(
     )
     why = proposals.already_decided(session, company.id, schema.sha256_hex(raw))
     if why:
-        raise importer.ImportUnavailable(409, f"Not written again: {why}")
+        raise importer.ImportUnavailable(
+            409, refusals.say("migration_not_again", problem=why)
+        )
     row = importer.draft_from_bytes(
         session,
         nats_client,

@@ -57,6 +57,7 @@ from models.sprint import Sprint
 from sqlmodel import Session, select
 from starlette.concurrency import run_in_threadpool
 
+from services.contracts import refusals
 from services.loop import sod_requesters
 from services.platform import forge_policy_setting, sod
 from services.platform.agent_service import AgentService
@@ -109,7 +110,7 @@ def diff_spec(session: Session, row: SprintIntegration) -> dict[str, Any]:
     """The ``workspace.git.diff`` request for *row*, or why there is none."""
     if not row.repository or not row.commit:
         raise IntegrationReviewRefused(
-            409, "This integration names no commit to review: integrate the sprint"
+            409, refusals.say("integration_no_commit_review")
         )
     base = row.base if row.base and row.base != "HEAD" else ""
     if not base:
@@ -124,28 +125,24 @@ def _sha256_or_none(value: Any) -> str | None:
         return None
     if isinstance(value, str) and _SHA256.match(value):
         return value
-    raise IntegrationReviewRefused(502, "The workspace daemon sent an unreadable diff")
+    raise IntegrationReviewRefused(502, refusals.say("daemon_unreadable_diff"))
 
 
 def _count(value: Any) -> int:
     if value is None or (isinstance(value, int) and not isinstance(value, bool)):
         return value or 0
-    raise IntegrationReviewRefused(502, "The workspace daemon sent an unreadable diff")
+    raise IntegrationReviewRefused(502, refusals.say("daemon_unreadable_diff"))
 
 
 def observed(reply: dict[str, Any], row: SprintIntegration) -> dict[str, Any]:
     """The daemon's diff of *row*, checked, with the backend's own ``diff_sha256``."""
-    unreadable = IntegrationReviewRefused(
-        502, "The workspace daemon sent an unreadable diff"
-    )
+    unreadable = IntegrationReviewRefused(502, refusals.say("daemon_unreadable_diff"))
     files = reply.get("files")
     merge_base = str(reply.get("merge_base") or "")
     if not reply.get("ok") or not isinstance(files, list) or not _SHA.match(merge_base):
         raise unreadable
     if reply.get("commit") != row.commit:
-        raise IntegrationReviewRefused(
-            502, "The workspace daemon read another commit than the integration's"
-        )
+        raise IntegrationReviewRefused(502, refusals.say("integration_other_commit"))
     clean = []
     for f in files:
         if (
@@ -246,7 +243,7 @@ def anchor(diff: dict, path: str | None, line: int | None, side: str) -> str | N
     entry = next((f for f in diff["files"] if f["path"] == path), None)
     if entry is None:
         raise IntegrationReviewRefused(
-            422, f"{path} is not among the files this integration changes"
+            422, refusals.say("integration_file_unchanged", path=path)
         )
     file_hash = entry["sha256_new"] if side == "new" else entry["sha256_old"]
     if line is None:
@@ -254,7 +251,8 @@ def anchor(diff: dict, path: str | None, line: int | None, side: str) -> str | N
     old, new = hunk_lines(entry["patch"])
     if line not in (new if side == "new" else old):
         raise IntegrationReviewRefused(
-            422, f"Line {line} ({side}) of {path} is not in the integration's diff"
+            422,
+            refusals.say("integration_line_unchanged", line=line, side=side, path=path),
         )
     return file_hash
 
@@ -331,7 +329,7 @@ def resolve_comment(
         or comment.integration_id != row.id
         or comment.company_id != row.company_id
     ):
-        raise IntegrationReviewRefused(404, "Review comment not found")
+        raise IntegrationReviewRefused(404, refusals.say("review_comment_not_found"))
     if comment.resolved_at is None:
         comment.resolved_at = _now()
         session.add(comment)
@@ -371,12 +369,10 @@ def _ack(session, row, diff, event, paths, actor) -> list[str] | None:
         return None
     if event != "approve":
         raise IntegrationReviewRefused(
-            422, "Protected paths are acknowledged in an approving review"
+            422, refusals.say("protected_paths_need_approval")
         )
     if not protected_merge.applies(session, row.company_id):
-        raise IntegrationReviewRefused(
-            409, "This company does not hold protected paths: nothing to acknowledge"
-        )
+        raise IntegrationReviewRefused(409, refusals.say("protected_paths_off"))
     try:
         return protected_merge.validate_ack(session, row, diff, paths, actor)
     except protected_merge.ProtectedMergeRefused as refused:
@@ -406,9 +402,7 @@ def submit_review(
         if c.review_id is None and not c.resolved_at
     ]
     if event == "request_changes" and not body and not comments:
-        raise IntegrationReviewRefused(
-            422, "Say what to change: a comment on a line, or the review's text."
-        )
+        raise IntegrationReviewRefused(422, refusals.say("review_needs_text"))
     sod_outcome = None
     if event == "approve":
         if row.status in NOT_APPROVABLE:
@@ -554,7 +548,7 @@ def set_required(
     """Turn the merge gate on or off for the company; a change is audited."""
     company = session.get(Company, company_id)
     if company is None:
-        raise IntegrationReviewRefused(404, "Company not found")
+        raise IntegrationReviewRefused(404, refusals.say("company_not_found"))
     before = bool(company.integration_review_required)
     if before != value:
         company.integration_review_required = value

@@ -37,7 +37,7 @@ from models.integration import SprintIntegration
 from models.integration_review import IntegrationReview
 from sqlmodel import Session, select
 
-from services.contracts import protected_paths
+from services.contracts import protected_paths, refusals
 from services.evidence import protected_check
 from services.platform import protected_paths_setting, sod, teams
 from services.platform.agent_service import AgentService
@@ -151,7 +151,7 @@ def validate_ack(
         path = protected_paths.normalize(raw) if isinstance(raw, str) else None
         if path is None or path not in found:
             raise ProtectedMergeRefused(
-                422, f"{raw} is not a protected path this integration changes"
+                422, refusals.say("protected_path_unchanged", path=raw)
             )
         if path not in named:
             named.append(path)
@@ -251,8 +251,7 @@ def guard(
     if diff is None or diff.get("commit") != row.commit:
         raise ProtectedMergeRefused(
             409,
-            "This company's protected paths are checked from the integration's "
-            "diff, and it was not read for this commit: merge again",
+            refusals.say("protected_paths_not_read"),
         )
     found = matched(diff)
     refusal = None

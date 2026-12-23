@@ -21,6 +21,7 @@ from typing import Any
 from models.company import Company
 from sqlmodel import Session
 
+from services.contracts import refusals
 from services.platform.agent_service import AgentService
 
 AUDIT_ACTION = "protected_paths_setting_changed"
@@ -47,7 +48,7 @@ def set_enabled(
     """Turn the protected paths on or off for the company; a change is audited."""
     company = session.get(Company, company_id)
     if company is None:
-        raise SettingRefused(404, "Company not found")
+        raise SettingRefused(404, refusals.say("company_not_found"))
     before = bool(company.protected_paths_enabled)
     if before != value:
         company.protected_paths_enabled = value

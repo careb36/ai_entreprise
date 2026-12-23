@@ -31,6 +31,7 @@ import json
 import logging
 from typing import Any
 
+from services.contracts import refusals
 from services.models import difficulty
 
 logger = logging.getLogger("fabrique-task-worker")
@@ -74,9 +75,9 @@ def is_tier(value: str) -> bool:
 
 def _value_problem(value: Any) -> str | None:
     if not isinstance(value, str) or not value.strip():
-        return "a model id or a tier name"
+        return refusals.say("routing_value_missing")
     if len(value) > MAX_VALUE_CHARS or any(ch in value for ch in "\r\n\t"):
-        return "not a model id"
+        return refusals.say("routing_value_invalid")
     return None
 
 
@@ -134,18 +135,18 @@ def validate(value: Any) -> dict[str, Any] | None:
         raise InvalidPolicy(f"model_policy: unknown field {min(unknown)!r}")
     bands = value.get("bands")
     if not isinstance(bands, dict) or not bands:
-        raise InvalidPolicy("model_policy.bands: at least one band")
+        raise InvalidPolicy(refusals.say("routing_no_band"))
     if len(bands) > MAX_BANDS:
-        raise InvalidPolicy(f"model_policy.bands: at most {MAX_BANDS}")
+        raise InvalidPolicy(refusals.say("routing_band_limit", limit=MAX_BANDS))
     clean: dict[str, str] = {}
     for key, target in bands.items():
         if band_range(key) is None:
-            raise InvalidPolicy(
-                f"model_policy.bands: {key!r} is not low, medium, high or a range such as 1-2"
-            )
+            raise InvalidPolicy(refusals.say("routing_band_unknown", band=key))
         problem = _value_problem(target)
         if problem:
-            raise InvalidPolicy(f"model_policy.bands.{key}: {problem}")
+            raise InvalidPolicy(
+                refusals.say("routing_band_value", band=key, problem=problem)
+            )
         clean[str(key).strip().lower()] = target.strip()
     label = value.get("label")
     if label is not None and not isinstance(label, str):

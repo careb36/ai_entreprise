@@ -154,7 +154,7 @@ def set_window(
     """Set or clear the company's window (an Owner's call, checked by the router); audited."""
     company = session.get(Company, company_id)
     if company is None:
-        raise RunWindowRefused(404, "Company not found")
+        raise RunWindowRefused(404, refusals.say("company_not_found"))
     try:
         window = run_window.validate(raw)
     except run_window.InvalidWindow as exc:

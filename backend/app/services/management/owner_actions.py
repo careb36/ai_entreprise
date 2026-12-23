@@ -31,6 +31,7 @@ from models import OwnerActionRun, Sprint
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.management import owner_action_sod
 from services.management import owner_git_actions as git
 from services.platform import locks
@@ -378,9 +379,7 @@ def start(
     """Record a run's start (audited), or refuse it. The facts confirmed are
     kept as the run's ``confirmed`` observation."""
     if confirmation != preview(spec, params, facts)["confirmation"]:
-        raise RunRefused(
-            409, "The confirmation does not match these parameters: preview again"
-        )
+        raise RunRefused(409, refusals.say("owner_confirmation_mismatch"))
     locks.in_transaction(session, "owner_action", spec.name)
     busy = running(session, (spec.name, *spec.conflicts))
     if busy is not None:
@@ -411,7 +410,9 @@ def request_cancel(
 ) -> OwnerActionRun:
     """Ask a running run to stop (audited); the runner stops at its next call."""
     if run.status != RUNNING:
-        raise RunRefused(409, f"Run {run.id} is {run.status}, not running")
+        raise RunRefused(
+            409, refusals.say("owner_run_not_running", run=run.id, status=run.status)
+        )
     if run.cancel_requested_at is None:
         run.cancel_requested_at = _now()
         run.cancel_requested_by_user_id = user_id

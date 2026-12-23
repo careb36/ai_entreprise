@@ -43,6 +43,7 @@ from off_loop import start_task
 from sqlalchemy import func
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.management import owner_action_sod, owner_actions, self_host_snapshot
 from services.management.in_process_api import InProcessApi
 from services.platform.in_process_principal import InProcessPrincipal
@@ -347,7 +348,7 @@ def launch(
     """Start *run*'s job on the event loop (``POST …/runs``)."""
     folder = self_host_snapshot.harness_dir()
     if folder is None:
-        raise owner_actions.RunRefused(503, "The self-hosting harness is not available")
+        raise owner_actions.RunRefused(503, refusals.say("owner_harness_missing"))
     harness = self_host_snapshot.load_harness(folder)
     principal = InProcessPrincipal(
         user_id=run.started_by_user_id,

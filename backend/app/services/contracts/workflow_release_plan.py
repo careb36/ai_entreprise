@@ -37,6 +37,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from services.contracts import refusals as refusals_table
 from services.contracts.workflows import (
     AFTER_DONE,
     SPRINT_CLOSE,
@@ -59,7 +60,13 @@ RELEASE_LIFECYCLES = (AFTER_DONE, SPRINT_CLOSE)
 
 def _refusal(reason: str, detail: str, step: str | None = None) -> dict[str, Any]:
     # No later slice plans what this engine refuses (§7).
-    return {"reason": reason, "step": step, "detail": detail, "slice": None}
+    return {
+        "reason": reason,
+        "step": step,
+        "detail": detail,
+        "slice": None,
+        **refusals_table.beside(detail),
+    }
 
 
 def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
@@ -76,7 +83,9 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             refusals.append(
                 _refusal(
                     "engine_step_type",
-                    f"a {kind} step is not run in a {lifecycle} workflow",
+                    refusals_table.say(
+                        "engine_step_lifecycle", step_type=kind, lifecycle=lifecycle
+                    ),
                     step["key"],
                 )
             )
@@ -85,7 +94,9 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             refusals.append(
                 _refusal(
                     "engine_step_count",
-                    f"a {lifecycle} workflow runs one {kind} step",
+                    refusals_table.say(
+                        "engine_one_step_lifecycle", lifecycle=lifecycle, step_type=kind
+                    ),
                     step["key"],
                 )
             )
@@ -96,20 +107,20 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             refusals.append(
                 _refusal(
                     "engine_after_notify",
-                    "no step waits for a notify step: a notify never blocks",
+                    refusals_table.say("engine_after_notify"),
                     step["key"],
                 )
             )
     if lifecycle == SPRINT_CLOSE and INTEGRATE not in seen:
         refusals.append(
-            _refusal("engine_step_count", "a sprint workflow runs one integrate step")
+            _refusal("engine_step_count", refusals_table.say("engine_one_integrate"))
         )
     sets, never = ready_sets(steps)
     if never:
         refusals.append(
             _refusal(
                 "engine_unready",
-                "these steps never become ready: " + ", ".join(never),
+                refusals_table.say("engine_unready", names=never),
                 never[0],
             )
         )

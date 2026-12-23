@@ -123,7 +123,7 @@ def set_limits(
     """Set or clear the company's limits (an Owner's call, checked by the router); audited."""
     company = session.get(Company, company_id)
     if company is None:
-        raise LimitsRefused(404, "Company not found")
+        raise LimitsRefused(404, refusals.say("company_not_found"))
     try:
         limits = company_limits.validate(raw)
     except company_limits.InvalidLimits as exc:

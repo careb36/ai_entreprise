@@ -178,9 +178,18 @@ def _margins(raw: Mapping[str, Any]) -> dict[str, int]:
     for side in ("top", "right", "bottom", "left"):
         number = value[side]
         if isinstance(number, bool) or not isinstance(number, int):
-            raise InvalidTemplate(f"margins_mm.{side} must be whole millimetres")
+            raise InvalidTemplate(
+                refusals.say("field_millimetres", field=f"margins_mm.{side}")
+            )
         if not low <= number <= high:
-            raise InvalidTemplate(f"margins_mm.{side} must be from {low} to {high}")
+            raise InvalidTemplate(
+                refusals.say(
+                    "field_from",
+                    field=f"margins_mm.{side}",
+                    minimum=low,
+                    maximum=high,
+                )
+            )
         out[side] = number
     return out
 

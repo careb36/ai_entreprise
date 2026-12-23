@@ -43,6 +43,7 @@ from sqlalchemy.orm import object_session
 from sqlmodel import Session, func, select
 
 from services.contracts import company_standards as schema
+from services.contracts import refusals as refusals_table
 from services.platform import locks, sod
 from services.platform import sso_group_approvals as owners
 from services.platform.agent_service import AgentService
@@ -132,7 +133,7 @@ def find(session: Session, company_id: int, version: int) -> CompanyStandardSet:
         )
     ).first()
     if row is None:
-        raise StandardsRefused(404, "No such standards version")
+        raise StandardsRefused(404, refusals_table.say("standards_version_not_found"))
     return row
 
 
@@ -233,10 +234,8 @@ def sandbox_refusal(row: CompanyStandardSet, company_sandbox: str) -> str | None
     asked = (company_sandbox or "").strip().lower()
     if floor in ISOLATED or asked in ISOLATED:
         return None
-    return (
-        "command_on_host: a command standard runs only in the container or bwrap "
-        f"sandbox; the daemon reported {floor or 'no floor'!r} and the company "
-        f"asks for {asked or 'host'!r}"
+    return refusals_table.say(
+        "standards_on_host", floor=floor or "no floor", asked=asked or "host"
     )
 
 
@@ -266,15 +265,19 @@ def activate(
     (``company_standards_measure.snapshot_baseline``)."""
     row = find(session, company_id, version)
     if row.status != "draft":
-        raise StandardsRefused(409, f"Version {version} is {row.status}, not a draft")
+        raise StandardsRefused(
+            409,
+            refusals_table.say(
+                "standards_not_draft", version=version, status=row.status
+            ),
+        )
     refusals = refusals_of(row)
     if refusals:
         raise StandardsRefused(
             409,
-            {
-                "message": "The draft has refusals; fix the file and import it again",
-                "refusals": refusals,
-            },
+            refusals_table.body(
+                refusals_table.say("standards_draft_refused"), refusals=refusals
+            ),
         )
     refusal = sandbox_refusal(row, company_sandbox)
     if refusal:
@@ -295,19 +298,17 @@ def activate(
                 rule="four_eyes",
             )
             session.commit()
-            raise StandardsRefused(
-                403, "four_eyes: another Owner activates what you imported"
-            )
+            raise StandardsRefused(403, refusals_table.say("standards_four_eyes"))
         if owners.recent_owner_change(session, company_id, _now()):
             raise StandardsRefused(
                 409,
-                "recent_owner_change: an Owner was removed or demoted in the last 30 days; another Owner activates it",
+                refusals_table.say("standards_owner_changed"),
             )
         clean = " ".join((single_owner_reason or "").split())
         if not (REASON_RANGE[0] <= len(clean) <= REASON_RANGE[1]):
             raise StandardsRefused(
                 422,
-                "single_owner_reason: the only Owner activating their own import gives a reason of 10 to 500 characters",
+                refusals_table.say("standards_single_owner"),
             )
         single = True
     previous = in_force(session, company_id)
@@ -415,7 +416,12 @@ def reject(
 ) -> CompanyStandardSet:
     row = find(session, company_id, version)
     if row.status != "draft":
-        raise StandardsRefused(409, f"Version {version} is {row.status}, not a draft")
+        raise StandardsRefused(
+            409,
+            refusals_table.say(
+                "standards_not_draft", version=version, status=row.status
+            ),
+        )
     row.status, row.ended_at, row.ended_by = "rejected", _now(), actor.email
     session.add(row)
     audit(

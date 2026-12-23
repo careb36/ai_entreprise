@@ -40,10 +40,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** Parameters whose value is one of the platform's own words, by the keys its label may have: a state or a role, a forge policy, a field. */
 const LABELS: Record<string, string[]> = {
-  ...Object.fromEntries(['status', 'expected', 'target', 'role', 'own', 'relation_state'].map(name => [name, ['apiErrors.value.*']])),
+  ...Object.fromEntries(['status', 'expected', 'target', 'role', 'own', 'relation_state', 'action', 'state', 'point'].map(name => [name, ['apiErrors.value.*']])),
   ...Object.fromEntries(['forge_policy', 'needed_policy', 'forge_limit'].map(name => [name, ['forgePolicy.*.label']])),
   field: ['apiErrors.field.*', 'companyLimits.field.*', 'manager.policy.limits.*'],
   rule: ['manager.policy.rules.*'],
+  wanted: ['workflows.lifecycle.*'],
+  given: ['workflows.lifecycle.*'],
+  filter_field: ['taskViews.field.*'],
+  operator: ['taskViews.op.*'],
+  band: ['models.policy.band.*'],
 }
 
 /** *value* by its label, when *name* has labels and one of them is this value's. */
@@ -54,7 +59,8 @@ function labelled(name: string, value: string | number): string | number {
 }
 
 /** How a list reads, when not with commas (`JOINED_BY` in `refusals.py`). */
-const joiner = (name: string) => (name === 'problems' ? '; ' : name === 'schemes' ? ` ${i18n.t('apiErrors.or')} ` : ', ')
+const joiner = (name: string) =>
+  name === 'problems' ? '; ' : name === 'steps' ? ' → ' : name === 'schemes' ? ` ${i18n.t('apiErrors.or')} ` : ', '
 
 /** One value of a refusal as text: another refusal is worded too, a list is joined; undefined for anything else. */
 function valueText(name: string, value: unknown): string | number | undefined {
@@ -88,6 +94,11 @@ function worded(key: string, params: Record<string, unknown>): string | undefine
 function refusalText(code: unknown, params: unknown): string | undefined {
   if (typeof code !== 'string' || !/^\w+$/.test(code)) return undefined
   return worded(`apiErrors.refusal.${code}`, isRecord(params) ? params : {})
+}
+
+/** A reason inside an answer (a validator's list) by its code, else *sentence*, the server's own. */
+export function codedText(item: { code?: unknown; params?: unknown }, sentence: string): string {
+  return refusalText(item.code, item.params) ?? sentence
 }
 
 /** The commonest kinds of a 422 (pydantic's `type`), by the words that say them (`apiErrors.invalid`). */

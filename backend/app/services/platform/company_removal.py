@@ -27,6 +27,7 @@ from models import Company, OwnerActionRun, Sprint
 from sqlalchemy import Table, delete, func, inspect, or_, select
 from sqlmodel import Session, SQLModel
 
+from services.contracts import refusals
 from services.platform.agent_service import AgentService
 
 NAME_MAX = 100
@@ -108,7 +109,7 @@ def blockers(session: Session, company_id: int) -> list[str]:
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise CompanyRemovalRefused(404, "Company not found")
+        raise CompanyRemovalRefused(404, refusals.say("company_not_found"))
     return company
 
 
@@ -118,7 +119,7 @@ def rename(session: Session, company_id: int, name: str, user: Any) -> Company:
     clean = " ".join((name or "").split())
     if not clean or len(clean) > NAME_MAX:
         raise CompanyRemovalRefused(
-            422, f"A company name has 1 to {NAME_MAX} characters"
+            422, refusals.say("company_name_length", limit=NAME_MAX)
         )
     before = company.company_name
     if clean == before:
@@ -148,11 +149,14 @@ def delete_company(
     """Delete the company and every row it holds; what was deleted."""
     company = _company(session, company_id)
     if " ".join((confirm_name or "").split()) != company.company_name:
-        raise CompanyRemovalRefused(422, "Type the company's name exactly to delete it")
+        raise CompanyRemovalRefused(422, refusals.say("company_name_mismatch"))
     held = blockers(session, company_id)
     if held:
         raise CompanyRemovalRefused(
-            409, f"The company cannot be deleted now: {', '.join(held)}"
+            409,
+            refusals.say(
+                "company_held", names=[refusals.known("held", why) for why in held]
+            ),
         )
     deleted = counts(session, company_id)
     summary = {

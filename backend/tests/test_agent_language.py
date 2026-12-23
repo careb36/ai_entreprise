@@ -19,6 +19,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+import refusal_cases
 import refusal_sites
 from exception_handlers import register_exception_handlers
 from fastapi import FastAPI, HTTPException
@@ -382,6 +383,10 @@ def test_every_refusal_has_its_words_in_both_languages_with_its_parameters():
             assert set(re.findall(r"{{(\w+)}}", text)) == params[code], (locale, code)
 
 
+# Said with a code known only when it runs.
+PARTS = ("why_", "kind_", "held_", "binding_kind_", "binding_qa_kind_")
+
+
 def test_a_refusal_s_code_says_no_more_than_its_sentence():
     # One code, one sentence: two cases that read alike cannot be told apart.
     assert len(set(refusals.REFUSALS.values())) == len(refusals.REFUSALS)
@@ -392,7 +397,7 @@ def test_a_refusal_s_code_says_no_more_than_its_sentence():
                 isinstance(call, ast.Call)
                 and isinstance(call.func, ast.Attribute)
                 and call.func.attr == "say"
-                and getattr(call.func.value, "id", "") == "refusals"
+                and getattr(call.func.value, "id", "") in ("refusals", "refusals_table")
                 and isinstance(call.args[0], ast.Constant)
             ):
                 code = call.args[0].value
@@ -411,7 +416,7 @@ def test_a_refusal_s_code_says_no_more_than_its_sentence():
             sod_requesters.DRAFTED_ARCH,
             emergency_changes.DECLARER,
         )
-    } | {c for c in refusals.REFUSALS if c.startswith("why_")}
+    } | {c for c in refusals.REFUSALS if c.startswith(PARTS)}
     assert set(refusals.REFUSALS) == set(said) | by_name
 
 
@@ -539,6 +544,20 @@ def test_a_value_a_caller_sent_is_quoted_as_it_came_and_the_answer_goes_out(
     assert answer.status_code == 422
     assert answer.json()["detail"] == f"not an ISO 8601 date: {quoted}"
     assert answer.json()["code"] == "window_date"
+
+
+def test_a_refusal_says_what_it_said_before_it_had_a_code_and_can_be_served():
+    """The texts are main's, from before the codes; each answer fits in JSON."""
+    recorded = json.loads((ROOT / "backend/tests/refusal_texts.json").read_text())
+    assert refusal_cases.texts() == recorded["texts"]
+    for name, _, found in refusal_cases.answers():
+        for one in found:
+            said = one
+            if isinstance(one, Exception):
+                said = refusals.body(refusals.of(one))
+            else:
+                assert one["code"] in refusals.REFUSALS, (name, one)
+            json.dumps(said.get("params", said), allow_nan=False)
 
 
 def test_only_the_platform_s_own_lists_are_joined():

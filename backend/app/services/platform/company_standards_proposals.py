@@ -33,6 +33,7 @@ from typing import Any
 from models import Company, CompanyStandardSet, User
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.platform import company_standards_setting as setting
 from services.platform import notifications
 
@@ -166,9 +167,9 @@ def already_decided(session: Session, company_id: int, sha256: str) -> str | Non
         )
     ).all():
         if status in ("reverted", "rejected"):
-            return f"the same file was {status} before"
+            return refusals.say("standards_file_before", status=status)
         if status in ("draft", "active"):
-            return f"the same file is already {status}"
+            return refusals.say("standards_file_already", status=status)
     return None
 
 
@@ -188,7 +189,7 @@ def set_unverifiable_tolerance(
     if value is not None and not (bounds[0] <= value <= bounds[1]):
         raise setting.StandardsRefused(
             422,
-            f"unverifiable_tolerance is between {bounds[0]} and {bounds[1]}, or null for the default",
+            refusals.say("standards_tolerance", minimum=bounds[0], maximum=bounds[1]),
         )
     before = company.standards_unverifiable_tolerance
     company.standards_unverifiable_tolerance = value
