@@ -1,0 +1,149 @@
+{
+  "account": {
+    "git_user_name": "Carolina Pereira",
+    "user": "careb1983"
+  },
+  "branch": {
+    "head": "c9f5eb912ccd806aa221deed90fb0de66ac889af",
+    "name": "fix/frontend-dockerignore"
+  },
+  "command": "scripts/check.sh full",
+  "commit": "b44e4ba739211deb7d8afb6d960e889332ae1b2e",
+  "duration_seconds": 442.0,
+  "exit_code": 0,
+  "finished_at": "2026-12-23T14:16:48Z",
+  "host": {
+    "name": "careb1983",
+    "system": "Linux 7.3.10-5-omarchy x86_64"
+  },
+  "log": {
+    "path": "fabrique/logs/b44e4ba739211deb7d8afb6d960e889332ae1b2e.20261223T140926Z.log",
+    "sha256": "a476f7f1ff999f83a14b03199292ba1f20fa865488d904e14017968d263b8af5"
+  },
+  "main_before": "7a3cc0038a00f968f8675013744b4d334ba45364",
+  "mode": "land",
+  "nature": "claim",
+  "owner_override": false,
+  "parents": [
+    "7a3cc0038a00f968f8675013744b4d334ba45364",
+    "c9f5eb912ccd806aa221deed90fb0de66ac889af"
+  ],
+  "protected_paths": [],
+  "schema": "la-fabrique/verification-record/v1",
+  "script_blob": "6d008938b8feed1fca74aad30ec28bb227d8e0ef",
+  "started_at": "2026-12-23T14:09:26Z",
+  "statement": "The host and account below report that they ran the command on this commit with this result. It is a claim by that machine, not an independent observation, and it is not signed: confirm it with scripts/land.sh --verify on another machine, or with CI.",
+  "status": "passed",
+  "steps": [
+    {
+      "name": "backend environment",
+      "seconds": 0.4,
+      "status": "ok"
+    },
+    {
+      "name": "backend tests (-n auto)",
+      "seconds": 300.6,
+      "status": "ok"
+    },
+    {
+      "name": "ruff check",
+      "seconds": 0.2,
+      "status": "ok"
+    },
+    {
+      "name": "ruff format",
+      "seconds": 0.1,
+      "status": "ok"
+    },
+    {
+      "name": "llm-proxy environment",
+      "seconds": 0.5,
+      "status": "ok"
+    },
+    {
+      "name": "llm-proxy tests",
+      "seconds": 26.5,
+      "status": "ok"
+    },
+    {
+      "name": "frontend dependencies",
+      "seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "name": "tsc",
+      "seconds": 21.6,
+      "status": "ok"
+    },
+    {
+      "name": "eslint",
+      "seconds": 3.7,
+      "status": "ok"
+    },
+    {
+      "name": "frontend tests",
+      "seconds": 59.6,
+      "status": "ok"
+    },
+    {
+      "name": "frontend build",
+      "seconds": 21.7,
+      "status": "ok"
+    },
+    {
+      "name": "actionlint",
+      "seconds": 0.0,
+      "status": "ok"
+    },
+    {
+      "name": "backend dependency rule",
+      "seconds": 2.8,
+      "status": "ok"
+    },
+    {
+      "name": "frontend layer rule",
+      "seconds": 1.5,
+      "status": "ok"
+    },
+    {
+      "name": "file sizes",
+      "seconds": 0.1,
+      "status": "ok"
+    },
+    {
+      "name": "configuration in one place",
+      "seconds": 2.1,
+      "status": "ok"
+    },
+    {
+      "name": "changelog fragments",
+      "seconds": 0.1,
+      "status": "ok"
+    },
+    {
+      "name": "container hardening",
+      "seconds": 0.1,
+      "status": "ok"
+    },
+    {
+      "name": "silent excepts",
+      "seconds": 0.1,
+      "status": "ok"
+    },
+    {
+      "name": "type errors",
+      "seconds": 0.3,
+      "status": "ok"
+    }
+  ],
+  "tools": {
+    "bash": "GNU bash, version 5.3.20(1)-release (x86_64-pc-linux-gnu)",
+    "git": "git version 2.56.1",
+    "node": "v26.14.0",
+    "npm": "11.21.3",
+    "poetry": "Poetry (version 2.5.1)",
+    "python3": "Python 3.14.10",
+    "ruff": "ruff 0.17.1"
+  },
+  "tree": "5ab90d6d27697fc075af6212d17e09e197079489"
+}
