@@ -89,7 +89,7 @@ def test_reporter_cannot_ask_for_someone_elses_tickets(test_client, people):
         headers=people["reporter"],
     )
     assert response.status_code == 403
-    assert response.json() == {"detail": "You can only see your own tickets"}
+    assert response.json()["detail"] == "You can only see your own tickets"
 
 
 def test_reporter_reads_own_ticket_but_not_others(test_client, people):
@@ -115,7 +115,7 @@ def test_only_admins_triage(test_client, people, method, path):
         headers=people["reporter"],
     )
     assert response.status_code == 403
-    assert response.json() == {"detail": "Requires support admin"}
+    assert response.json()["detail"] == "Requires support admin"
 
 
 def test_admin_sees_everything_and_triages(test_client, people, sqlite_session):

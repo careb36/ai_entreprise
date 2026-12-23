@@ -61,12 +61,12 @@ from sqlalchemy import String, cast, delete, func, inspect, or_
 from sqlalchemy import text as sql_text
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.loop.sprint_control import CANCELLED, PLANNED
 from services.planning import planner_fallback
 from services.platform.agent_service import AgentService
 
 REMOVABLE_STATUSES = (PLANNED, CANCELLED, "completed")
-STOP_FIRST = "Stop the sprint first: only a planned, cancelled or completed sprint can be deleted or archived"
 EDITABLE_FIELDS = ("sprint_name", "goal", "duration_days")
 
 
@@ -261,9 +261,7 @@ def update(
 ) -> dict[str, dict[str, Any]]:
     """Apply *changes* (only ``EDITABLE_FIELDS``); the before/after of each change."""
     if sprint.archived_at is not None:
-        raise SprintAdminError(
-            409, "An archived sprint cannot be edited; unarchive it first"
-        )
+        raise SprintAdminError(409, refusals.say("sprint_edit_archived"))
     changed: dict[str, dict[str, Any]] = {}
     for name in EDITABLE_FIELDS:
         if name not in changes:
@@ -316,9 +314,11 @@ def remove(
 ) -> dict[str, Any]:
     """Delete *sprint* when it has no evidence, else archive it. Audited; commits."""
     if sprint.archived_at is not None:
-        raise SprintAdminError(409, "The sprint is already archived")
+        raise SprintAdminError(409, refusals.say("sprint_already_archived"))
     if sprint.status not in REMOVABLE_STATUSES:
-        raise SprintAdminError(409, f"{STOP_FIRST}; this one is {sprint.status}")
+        raise SprintAdminError(
+            409, refusals.say("sprint_stop_first", status=sprint.status)
+        )
     found = evidence_of(session, sprint)
     if not found:
         snapshot = {
@@ -365,7 +365,7 @@ def remove(
 def unarchive(session: Session, sprint: Sprint, actor: str) -> dict[str, Any]:
     """Bring an archived sprint back to the lists. Audited; commits."""
     if sprint.archived_at is None:
-        raise SprintAdminError(409, "The sprint is not archived")
+        raise SprintAdminError(409, refusals.say("sprint_not_archived"))
     was = {
         "archived_at": sprint.archived_at.isoformat(),
         "archived_by": sprint.archived_by,

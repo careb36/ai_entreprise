@@ -342,8 +342,8 @@ export async function fetchText(endpoint: string): Promise<string> {
 /** The body's `detail` as a message and as sent (an object carries more, e.g. a 409's findings). */
 async function readDetail(response: Response): Promise<[string | undefined, unknown]> {
   try {
-    const detail = (await response.json())?.detail
-    return [reasonIn(detail), detail]
+    const body = await response.json()
+    return [reasonIn(body?.detail, body), body?.detail]
   } catch {
     return [undefined, undefined]
   }

@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import RsiCycle, User
 from pydantic import Field
 from schemas import STRICT, RequestModel
+from services.contracts import refusals
 from services.management import rsi_cycle, rsi_cycle_import, rsi_cycle_view
 from sqlmodel import Session
 
@@ -54,7 +55,7 @@ def _http(exc: rsi_cycle.CycleRefused) -> HTTPException:
 def _cycle(session: Session, company_id: int, rsi_cycle_id: int) -> RsiCycle:
     row = session.get(RsiCycle, rsi_cycle_id)
     if row is None or row.company_id != company_id:
-        raise HTTPException(status_code=404, detail="Cycle not found")
+        raise HTTPException(status_code=404, detail=refusals.say("cycle_not_found"))
     return row
 
 

@@ -29,7 +29,7 @@ from typing import Any
 from models import BacklogItem, Sprint, SprintBoardNote, TaskEvent
 from sqlmodel import Session, select
 
-from services.contracts import board_notes
+from services.contracts import board_notes, refusals
 from services.tasks import board, task_events
 
 PERSON = task_events.PERSON
@@ -199,10 +199,10 @@ def mark_wrong(
     """A person says *note* is wrong; flushed, not committed. A note already
     marked wrong is refused (409); a superseded one can still be marked."""
     if note.status == board_notes.MARKED_WRONG:
-        raise BoardNoteError("The note is already marked wrong", 409)
+        raise BoardNoteError(refusals.say("note_already_wrong"), 409)
     sprint = session.get(Sprint, note.sprint_id)
     if sprint is None:
-        raise BoardNoteError("The note's sprint is gone", 404)
+        raise BoardNoteError(refusals.say("note_sprint_gone"), 404)
     previous = note.status
     note.status = board_notes.MARKED_WRONG
     note.status_by = (by or "").strip()[:200] or PERSON

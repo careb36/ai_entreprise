@@ -32,6 +32,7 @@ from fastapi.responses import JSONResponse
 from models import Company, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.evidence import standards as catalogue
 from services.learning import company_standards_measure as measure
 from services.learning import procedures
@@ -87,7 +88,7 @@ def _measuring(company: Company) -> dict:
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return company
 
 

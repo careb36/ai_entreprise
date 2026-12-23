@@ -23,6 +23,7 @@ from schemas import (
     AgentUpdateRequest,
     RequestModel,
 )
+from services.contracts import refusals
 from services.loop import agent_config_history
 from services.loop import run_window_gate as gate
 from services.loop.company_service import CompanyService
@@ -61,7 +62,9 @@ def _agent_company(session: Session, agent_id: int) -> int:
     """The company an agent belongs to; 404 when there is no such agent."""
     agent = session.get(Agent, agent_id)
     if agent is None:
-        raise HTTPException(status_code=404, detail=f"Agent {agent_id} not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("agent_not_found", agent=agent_id)
+        )
     return agent.company_id
 
 

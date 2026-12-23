@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import BacklogItem, Sprint, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.platform import run_secrets
 from sqlmodel import Session
 
@@ -40,11 +41,11 @@ def create_run_secret(
     user: User | None = Depends(current_user_if_required),  # noqa: B008
 ):
     if not _NAME_RE.match(req.name):
-        raise HTTPException(status_code=422, detail="invalid secret name")
+        raise HTTPException(status_code=422, detail=refusals.say("secret_name_invalid"))
     require_company_role(session, user, req.company_id, "Manager")
     task_company = _task_company(session, req.task_id)
     if task_company is None or task_company != req.company_id:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail=refusals.say("task_not_found"))
     try:
         secret = run_secrets.create(
             session, req.company_id, req.task_id, req.name, req.value
@@ -62,7 +63,7 @@ def list_run_secrets(
 ):
     company_id = _task_company(session, task_id)
     if company_id is None:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail=refusals.say("task_not_found"))
     require_company_role(session, user, company_id, "Viewer")
     rows = run_secrets.list_for_task(session, task_id, company_id)
     return {
@@ -80,5 +81,5 @@ def delete_run_secret(
     require_company_role(session, user, company_id, "Manager")
     ok = run_secrets.delete(session, secret_id, company_id)
     if not ok:
-        raise HTTPException(status_code=404, detail="Secret not found")
+        raise HTTPException(status_code=404, detail=refusals.say("secret_not_found"))
     return {"deleted": True}

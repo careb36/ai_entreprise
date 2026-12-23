@@ -291,7 +291,7 @@ def test_nonmember_gets_403_when_auth_required(
     )
 
     assert response.status_code == 403
-    assert response.json() == {"detail": "Not a member of this company"}
+    assert response.json()["detail"] == "Not a member of this company"
 
 
 def test_requires_token_when_auth_required(test_client, monkeypatch):

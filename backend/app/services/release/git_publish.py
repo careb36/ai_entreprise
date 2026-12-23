@@ -28,7 +28,7 @@ from models.agent_run import AgentRun, Verification
 from models.review import RunPublication
 from sqlmodel import Session, select
 
-from services.contracts import verdict_gaps
+from services.contracts import refusals, verdict_gaps
 from services.evidence.review_changes import run_changes
 from services.loop.run_review import task_of
 from services.planning.spec_planning import acceptance_summary
@@ -154,14 +154,14 @@ def publish_spec(session: Session, run: AgentRun) -> dict[str, Any]:
     changes = run_changes(session, run)
     git = changes.get("git") or {}
     if not git.get("branch") or not git.get("repository"):
-        raise PublishRefused(409, "This run was not delivered on a Git branch")
+        raise PublishRefused(409, refusals.say("run_not_on_branch"))
     base = git.get("base") or ""
     # The commit this run's evidence covers: its own, or the branch as it was
     # when a delivery changed nothing. The daemon refuses a branch that has
     # moved past it, so a later delivery is never published as this run.
     commit = git.get("commit") or git.get("parent")
     if not commit:
-        raise PublishRefused(409, "This run's delivery names no commit to publish")
+        raise PublishRefused(409, refusals.say("run_no_commit_publish"))
     return {
         "workspace_root": git["repository"],
         "branch": git["branch"],
@@ -187,7 +187,7 @@ def record_publication(
     """Keep what the daemon answered, audited; an answer missing its facts is refused."""
     how = reply.get("how")
     if not reply.get("ok") or how not in PUBLISH_HOW or not reply.get("commit"):
-        raise PublishRefused(502, "The workspace daemon sent an unreadable answer")
+        raise PublishRefused(502, refusals.say("daemon_unreadable"))
     url = reply.get("url")
     publication = RunPublication(
         company_id=run.company_id,

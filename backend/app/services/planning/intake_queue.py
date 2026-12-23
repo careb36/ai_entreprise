@@ -29,8 +29,8 @@ from models import BacklogItem, IntakeItem, OutboxEvent, Specification, Sprint
 from sqlmodel import Session, select
 
 from services.contracts import intake_rules as intake
+from services.contracts import refusals, text_codes
 from services.contracts import roles as catalogue
-from services.contracts import text_codes
 from services.planning import sprint_team
 from services.planning.intake_records import interaction_of
 from services.platform import locks
@@ -92,7 +92,12 @@ def _category(value: str | None) -> str | None:
     name = value.strip().lower()
     if name not in intake.CATEGORIES:
         raise IntakeRefused(
-            422, f"Unknown category {value!r}; use {', '.join(intake.CATEGORIES)}"
+            422,
+            refusals.say(
+                "intake_category_unknown",
+                category=value,
+                allowed=", ".join(intake.CATEGORIES),
+            ),
         )
     return name
 
@@ -112,7 +117,7 @@ def receive(
         raise ValueError(f"unknown intake source {source!r}")
     title = (title or "").strip()[: intake.TITLE_LIMIT]
     if not title:
-        raise IntakeRefused(422, "A request needs a title")
+        raise IntakeRefused(422, refusals.say("intake_title_missing"))
     item = IntakeItem(
         company_id=company_id,
         source=source,
@@ -141,7 +146,7 @@ def load_for_decision(session: Session, item_id: int) -> IntakeItem:
         select(IntakeItem).where(IntakeItem.id == item_id).with_for_update()
     ).first()
     if item is None:
-        raise IntakeRefused(404, "Intake item not found")
+        raise IntakeRefused(404, refusals.say("intake_item_not_found"))
     return item
 
 
@@ -157,7 +162,7 @@ def _move(
 ) -> None:
     if not intake.can_move(item.status, target):
         raise IntakeRefused(
-            409, f"The request is {item.status}; it cannot become {target}"
+            409, refusals.say("intake_status", status=item.status, target=target)
         )
     decided_category = _category(category)  # refused before anything changes
     previous = item.status
@@ -191,7 +196,7 @@ def decline(
     session: Session, item: IntakeItem, actor: str, reason: str, category: str | None
 ) -> None:
     if not (reason or "").strip():
-        raise IntakeRefused(422, "Declining needs a reason")
+        raise IntakeRefused(422, refusals.say("intake_decline_reason"))
     _move(session, item, intake.DECLINED, actor, category=category, reason=reason)
 
 
@@ -205,7 +210,7 @@ def snooze(
 ) -> None:
     until = until.astimezone(UTC).replace(tzinfo=None) if until.tzinfo else until
     if until <= _now():
-        raise IntakeRefused(422, "Snooze until a date in the future")
+        raise IntakeRefused(422, refusals.say("intake_snooze_date"))
     _move(
         session,
         item,
@@ -226,7 +231,7 @@ def _company_task(session: Session, company_id: int, task_id: int) -> BacklogIte
     task = session.get(BacklogItem, task_id)
     sprint = session.get(Sprint, task.sprint_id) if task else None
     if task is None or sprint is None or sprint.company_id != company_id:
-        raise IntakeRefused(404, f"Task {task_id} not found in this company")
+        raise IntakeRefused(404, refusals.say("task_not_in_company", task=task_id))
     return task
 
 
@@ -241,15 +246,19 @@ def mark_duplicate(
     reason: str | None,
 ) -> None:
     if (of_item_id is None) == (of_task_id is None):
-        raise IntakeRefused(422, "Name one intake item or one task it duplicates")
+        raise IntakeRefused(422, refusals.say("intake_duplicate_of"))
     if of_item_id is not None:
         other = session.get(IntakeItem, of_item_id)
         if other is None or other.company_id != item.company_id:
-            raise IntakeRefused(404, f"Intake item {of_item_id} not found")
+            raise IntakeRefused(
+                404, refusals.say("intake_other_not_found", item=of_item_id)
+            )
         if other.id == item.id:
-            raise IntakeRefused(422, "A request cannot duplicate itself")
+            raise IntakeRefused(422, refusals.say("intake_duplicate_self"))
         if other.duplicate_of_item_id == item.id:
-            raise IntakeRefused(422, f"Intake item {other.id} duplicates this one")
+            raise IntakeRefused(
+                422, refusals.say("intake_duplicate_circle", item=other.id)
+            )
     else:
         _company_task(session, item.company_id, of_task_id)
     _move(
@@ -277,19 +286,26 @@ def _new_task(
     priority: str | None,
 ) -> BacklogItem:
     if sprint_id is None:
-        raise IntakeRefused(422, "Accepting as a task needs the sprint it joins")
+        raise IntakeRefused(422, refusals.say("intake_needs_sprint"))
     sprint = session.get(Sprint, sprint_id)
     if sprint is None or sprint.company_id != item.company_id:
-        raise IntakeRefused(404, f"Sprint {sprint_id} not found in this company")
+        raise IntakeRefused(
+            404, refusals.say("sprint_not_in_company", sprint=sprint_id)
+        )
     if sprint.archived_at is not None or sprint.status not in OPEN_SPRINT_STATUSES:
         raise IntakeRefused(
-            409, f"Sprint {sprint_id} is {sprint.status}; pick an open sprint"
+            409,
+            refusals.say(
+                "intake_sprint_closed", sprint=sprint_id, status=sprint.status
+            ),
         )
     role = catalogue.canonical(assignee or "PO")
     if role not in catalogue.ROLES:
         raise IntakeRefused(422, f"Unknown role {role!r}")
     if not sprint_team.on_team(sprint, role):
-        raise IntakeRefused(409, f"{role} is not on sprint {sprint_id}'s team")
+        raise IntakeRefused(
+            409, refusals.say("role_not_on_team", agent=role, sprint=sprint_id)
+        )
     if priority is not None and priority not in PRIORITIES:
         raise IntakeRefused(422, f"Unknown priority; use {', '.join(PRIORITIES)}")
     task = BacklogItem(
@@ -345,18 +361,19 @@ def _revision(
     """The draft the request lands in: the specification named if it is a
     draft, else the open revision of the approved one, else a new revision."""
     if specification_id is None:
-        raise IntakeRefused(
-            422, "Accepting as a specification revision needs the specification"
-        )
+        raise IntakeRefused(422, refusals.say("intake_needs_specification"))
     # Locked until the commit, as when a person revises it: two requests
     # accepted at once land in one revision.
     spec = session.get(Specification, specification_id, with_for_update=True)
     if spec is None or spec.company_id != item.company_id:
-        raise IntakeRefused(404, f"Specification {specification_id} not found")
-    if spec.status == "superseded":
         raise IntakeRefused(
-            409, "That specification was superseded; name the current one"
+            404,
+            refusals.say(
+                "intake_specification_not_found", specification=specification_id
+            ),
         )
+    if spec.status == "superseded":
+        raise IntakeRefused(409, refusals.say("intake_specification_superseded"))
     draft = spec
     if spec.status == "approved":
         draft = session.exec(
@@ -408,7 +425,9 @@ def accept(
 ) -> None:
     """Accept *item* as a task or a specification revision; links both ways."""
     if not intake.can_move(item.status, intake.ACCEPTED):
-        raise IntakeRefused(409, f"The request is {item.status}; it cannot be accepted")
+        raise IntakeRefused(
+            409, refusals.say("intake_not_acceptable", status=item.status)
+        )
     if target == "task":
         task = _new_task(session, item, actor, sprint_id, assignee, priority)
         item.outcome_task_id = task.id

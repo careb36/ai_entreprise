@@ -55,6 +55,7 @@ from models.sprint import Sprint
 from off_loop import on_loop
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.loop import sod_requesters
 from services.platform import sod
 from services.platform.agent_service import AgentService
@@ -126,15 +127,15 @@ def target(
     """The integration and the held note a person may accept now, or ``AcceptRefused``."""
     row = session.get(SprintIntegration, integration_id)
     if row is None or row.sprint_id != sprint.id or row.company_id != sprint.company_id:
-        raise AcceptRefused(404, "Integration not found")
+        raise AcceptRefused(404, refusals.say("integration_not_found"))
     notes = (row.details or {}).get("resolutions") or []
     if not 0 <= index < len(notes) or not isinstance(notes[index], dict):
-        raise AcceptRefused(404, "Resolution not found")
+        raise AcceptRefused(404, refusals.say("resolution_not_found"))
     note = notes[index]
     if note.get("status") != "needs_person":
-        raise AcceptRefused(409, "Only a resolution held for a person can be accepted")
+        raise AcceptRefused(409, refusals.say("resolution_not_held"))
     if (note.get("accepted") or {}).get("status") == "committed":
-        raise AcceptRefused(409, "This resolution was already accepted")
+        raise AcceptRefused(409, refusals.say("resolution_accepted"))
     latest = session.exec(
         select(SprintIntegration)
         .where(SprintIntegration.sprint_id == sprint.id)
@@ -150,16 +151,15 @@ def target(
     ):
         raise AcceptRefused(
             409,
-            "The integration moved on: this resolution is no longer for the "
-            "conflict it waits on. Integrate again.",
+            refusals.say("resolution_stale"),
         )
     if proposal_of(note) is None:
         raise AcceptRefused(
             409,
-            "The proposal was not kept whole, so it cannot be resent: resolve it by hand.",
+            refusals.say("resolution_not_whole"),
         )
     if not observed_drops(note):
-        raise AcceptRefused(409, "The daemon observed no dropped line to accept")
+        raise AcceptRefused(409, refusals.say("resolution_no_drops"))
     return row, note
 
 

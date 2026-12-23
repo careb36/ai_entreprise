@@ -33,6 +33,7 @@ from models import Company, User
 from pydantic import Field
 from schemas import RequestModel
 from services.contracts import intake_rules as intake
+from services.contracts import refusals
 from services.planning import intake_queue, intake_records
 from services.planning.intake_queue import IntakeRefused
 from sqlmodel import Session
@@ -81,7 +82,7 @@ def _refused(exc: IntakeRefused) -> HTTPException:
 
 def _company(session: Session, company_id: int) -> None:
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
 
 
 @router.get("/companies/{company_id}/intake")
@@ -160,7 +161,9 @@ def _item_for(session: Session, user: User | None, item_id: int, role: str):
     except IntakeRefused as exc:
         raise _refused(exc) from exc
     if item is None:
-        raise HTTPException(status_code=404, detail="Intake item not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("intake_item_not_found")
+        )
     require_company_role(session, user, item.company_id, role)
     return item
 

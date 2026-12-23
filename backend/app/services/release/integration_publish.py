@@ -31,7 +31,7 @@ from models import AgentRun, BacklogItem, Sprint, Verification
 from models.integration import PUBLISHABLE, SprintIntegration
 from sqlmodel import Session
 
-from services.contracts import verdict_gaps
+from services.contracts import refusals, verdict_gaps
 from services.evidence.review_changes import run_changes, workspace_file
 from services.platform.agent_service import AgentService
 from services.release import integration_checks, suite_baseline
@@ -46,11 +46,11 @@ from services.release.git_publish import (
 
 MAX_FILES_PER_TASK = 30
 REFUSALS = {
-    "conflict": "The integration stopped at a conflict: integrate again once it is resolved",
-    "incomplete": "A done task's branch was missing from the integration: it is not the whole sprint",
-    "running": "The integration is still running",
-    "pending": "The integration has not run yet: the workspace daemon did not answer",
-    "error": "The integration could not run: integrate again",
+    "conflict": "integration_conflict",
+    "incomplete": "integration_incomplete",
+    "running": "integration_still_running",
+    "pending": "integration_pending",
+    "error": "integration_error",
 }
 
 
@@ -273,15 +273,15 @@ def publish_spec(session: Session, row: SprintIntegration) -> dict[str, Any]:
     policy = require_forge(session, row.company_id)
     if row.status not in PUBLISHABLE:
         raise PublishRefused(
-            409, REFUSALS.get(row.status, "This integration cannot be published")
+            409, refusals.say(REFUSALS.get(row.status, "integration_unpublishable"))
         )
     if not row.repository or not row.commit:
-        raise PublishRefused(409, "This integration names no commit to publish")
+        raise PublishRefused(409, refusals.say("integration_no_commit_publish"))
     if row.tasks is None:
         # Recorded before each task's evidence was kept (migration 0012).
         raise PublishRefused(
             409,
-            "This integration did not record its tasks' evidence: integrate again",
+            refusals.say("integration_no_evidence"),
         )
     sprint = session.get(Sprint, row.sprint_id)
     title = f"Sprint {row.sprint_id}: {sprint.sprint_name if sprint else ''}".strip(
@@ -311,7 +311,7 @@ def record_publication(
 ) -> SprintIntegration:
     how = reply.get("how")
     if not reply.get("ok") or how not in PUBLISH_HOW or not reply.get("commit"):
-        raise PublishRefused(502, "The workspace daemon sent an unreadable answer")
+        raise PublishRefused(502, refusals.say("daemon_unreadable"))
     url = reply.get("url")
     publication = {
         "provider": reply.get("provider"),

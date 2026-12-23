@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import Company, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import preconditions
 from services.platform import acknowledgements, sod
 from sqlmodel import Session
@@ -36,7 +37,7 @@ class AcknowledgementRequest(RequestModel):
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return company
 
 

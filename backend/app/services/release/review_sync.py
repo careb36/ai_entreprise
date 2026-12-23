@@ -38,6 +38,7 @@ from models.agent_run import AgentRun
 from models.review import ReviewComment, RunPublication
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.evidence.review_changes import run_changes
 from services.platform import forge_policy_setting
 
@@ -71,8 +72,7 @@ def sync_spec(
     ):
         raise SyncRefused(
             409,
-            "This publication opened no pull or merge request to read comments from: "
-            "open it on the platform, then publish again.",
+            refusals.say("publication_no_request"),
         )
     git = run_changes(session, run).get("git") or {}
     return {
@@ -116,7 +116,7 @@ def import_comments(
     """Store what the daemon read: new comments added, waiting ones brought up to date."""
     items = reply.get("comments")
     if not reply.get("ok") or not isinstance(items, list):
-        raise SyncRefused(502, "The workspace daemon sent an unreadable answer")
+        raise SyncRefused(502, refusals.say("daemon_unreadable"))
     # Two syncs of one run at once (two replicas, two clicks) would both miss
     # an id and insert it twice: the run's row is locked until the commit.
     session.exec(select(AgentRun).where(AgentRun.id == run.id).with_for_update()).one()

@@ -34,6 +34,7 @@ from models import BacklogItem, Sprint, TaskEvent, TaskRelation
 from sqlalchemy import or_
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.contracts.task_dependencies import depends_on_of
 from services.tasks import dependencies, similarity, task_events
 
@@ -95,7 +96,7 @@ def normalise(name: str, task_id: int, other_id: int) -> tuple[str, int, int]:
 def _sprint(session: Session, item: BacklogItem) -> Sprint:
     sprint = session.get(Sprint, item.sprint_id)
     if sprint is None:
-        raise RelationError(f"Task {item.id} has no sprint", 404)
+        raise RelationError(refusals.say("relation_no_sprint", task=item.id), 404)
     return sprint
 
 
@@ -211,15 +212,15 @@ def propose(
     and a pair already related (409).
     """
     if item.id is None or other.id is None:
-        raise RelationError("Both tasks must exist", 404)
+        raise RelationError(refusals.say("relation_tasks_missing"), 404)
     if item.id == other.id:
-        raise RelationError("A task cannot be related to itself")
+        raise RelationError(refusals.say("relation_self"))
     kind, task_id, related_id = normalise(name, item.id, other.id)
     sprint, other_sprint = _sprint(session, item), _sprint(session, other)
     if sprint.company_id != other_sprint.company_id:
-        raise RelationError(f"Task {other.id} not found in this company", 404)
+        raise RelationError(refusals.say("task_not_in_company", task=other.id), 404)
     if sprint.archived_at is not None or other_sprint.archived_at is not None:
-        raise RelationError("A task of an archived sprint cannot be related", 409)
+        raise RelationError(refusals.say("relation_archived"), 409)
     if (existing := between(session, item.id, other.id)) is not None:
         raise RelationError(
             f"Tasks {item.id} and {other.id} are already related "
@@ -310,7 +311,7 @@ def propose_likely_duplicates(
 def confirm(session: Session, relation: TaskRelation, by: str) -> TaskRelation:
     """A person confirms a proposed relation; flushed, not committed."""
     if relation.state == CONFIRMED:
-        raise RelationError("The relation is already confirmed", 409)
+        raise RelationError(refusals.say("relation_confirmed"), 409)
     relation.state = CONFIRMED
     relation.confirmed_by = (by or "").strip()[:200] or task_events.PERSON
     relation.confirmed_at = _now()
@@ -352,7 +353,7 @@ def reject(
 ) -> None:
     """A person rejects a proposed relation: the row goes, the events stay."""
     if relation.state != PROPOSED:
-        raise RelationError("Only a proposed relation can be rejected", 409)
+        raise RelationError(refusals.say("relation_not_proposed"), 409)
     _delete(session, relation, "rejected", by, reason)
 
 

@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import BacklogItem, Sprint, User
 from pydantic import ConfigDict, Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import board_moves, task_edit
 from sqlmodel import Session
 
@@ -54,7 +55,9 @@ def _task(
     item = session.get(BacklogItem, item_id)
     sprint = session.get(Sprint, item.sprint_id) if item is not None else None
     if item is None or sprint is None:
-        raise HTTPException(status_code=404, detail="Backlog item not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("backlog_item_not_found")
+        )
     require_company_role(session, user, sprint.company_id, role)
     return item, sprint
 

@@ -35,6 +35,7 @@ from schemas import (
     CompanyInitRequest,
     DiscoveryRequest,
 )
+from services.contracts import refusals
 from services.loop import foundation_setup
 from services.loop.company_service import CompanyService
 from services.planning.discovery_service import DiscoveryService
@@ -196,7 +197,8 @@ def reset_quota(
         unit = session.get(BusinessUnit, bu_id)
         if not unit:
             raise HTTPException(
-                status_code=404, detail=f"Business Unit {bu_id} not found"
+                status_code=404,
+                detail=refusals.say("business_unit_not_found", unit=bu_id),
             )
         require_company_role(session, user, unit.company_id, "Manager")
     service = CompanyService(session)
@@ -266,19 +268,23 @@ async def list_models(request: Request):
     """
     llm_client = getattr(request.app.state, "llm_client", None)
     if llm_client is None:
-        raise HTTPException(status_code=503, detail="LLM proxy not available")
+        raise HTTPException(
+            status_code=503, detail=refusals.say("model_proxy_unavailable")
+        )
     try:
         data = await asyncio.to_thread(llm_client.get_available_models)
         if not data:
             raise HTTPException(
-                status_code=502, detail="LLM proxy returned empty catalogue"
+                status_code=502, detail=refusals.say("model_catalogue_empty")
             )
         return data
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001 - Translate upstream catalogue failures to an API error.
         logger.error("Failed to fetch model catalogue: %s", exc)
-        raise HTTPException(status_code=502, detail="Could not reach LLM proxy")
+        raise HTTPException(
+            status_code=502, detail=refusals.say("model_proxy_unreachable")
+        )
 
 
 def _local(path: str) -> str:
@@ -337,7 +343,9 @@ def discover_team(
         host = (project.get("host") or {}).get("hostname") or "the workspace machine"
         raise HTTPException(
             status_code=422,
-            detail=f"Folder not found on {host}: {project.get('path')}",
+            detail=refusals.say(
+                "folder_not_found", host=host, path=project.get("path")
+            ),
         )
 
     before = None

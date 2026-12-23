@@ -42,6 +42,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from models import User
 from off_loop import on_loop
+from services.contracts import refusals
 from services.planning.project_docs import export as exports
 from services.planning.project_docs import logo_store, template_store
 from services.planning.project_docs import pack_manifest as manifests
@@ -107,7 +108,9 @@ def _render(session: Session, pack, fmt: str, pinned: int | None) -> exports.Exp
     except exports.ExportUnavailable as exc:
         raise HTTPException(
             status_code=503,
-            detail=f"{fmt.upper()} export is unavailable here: {exc.reason}",
+            detail=refusals.say(
+                "export_unavailable", format=fmt.upper(), reason=exc.reason
+            ),
         ) from exc
 
 

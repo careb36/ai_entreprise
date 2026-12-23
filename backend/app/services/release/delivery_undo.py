@@ -26,6 +26,7 @@ from models.agent_run import AgentRun
 from models.audit import AuditLog
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.evidence.review_changes import latest_workspace_report
 from services.platform.agent_service import AgentService
 
@@ -77,16 +78,14 @@ def undo_spec(session: Session, run: AgentRun) -> dict[str, Any]:
     report = latest_workspace_report(session, run)
     evidence = (report.evidence or {}) if report is not None else {}
     if evidence.get("git"):
-        raise UndoRefused(
-            409, "This delivery was made on a Git branch: discard the branch instead"
-        )
+        raise UndoRefused(409, refusals.say("undo_on_branch"))
     snapshot = evidence.get("snapshot")
     root = evidence.get("workspace_root")
     if not isinstance(snapshot, dict) or not snapshot.get("id") or not root:
         reason = (
             evidence.get("snapshot_error") or "the workspace daemon kept no snapshot"
         )
-        raise UndoRefused(409, f"This delivery cannot be undone: {reason}")
+        raise UndoRefused(409, refusals.say("undo_impossible", reason=reason))
     return {"workspace_root": root, "snapshot_id": snapshot["id"]}
 
 
@@ -105,7 +104,7 @@ def record_undo(
         or not isinstance(restored, list)
         or not isinstance(removed, list)
     ):
-        raise UndoRefused(502, "The workspace daemon sent an unreadable answer")
+        raise UndoRefused(502, refusals.say("daemon_unreadable"))
     result = {
         "snapshot": reply.get("snapshot"),
         "restored": restored,

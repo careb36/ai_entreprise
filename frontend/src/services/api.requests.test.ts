@@ -188,9 +188,48 @@ describe('what an error says (issue #965)', () => {
     expect(await said(422, { detail: [
       { type: 'missing', loc: ['body', 'company_name'], msg: 'Field required' },
       { type: 'int_type', loc: ['body', 'agents', 0, 'token_budget'], msg: 'Input should be a valid integer' },
-    ] })).toBe('company_name: Field required; agents.0.token_budget: Input should be a valid integer')
+    ] })).toBe('Company name: this field is required; agents › 1 › Token budget: must be a whole number')
     const many = Array.from({ length: 7 }, (_, i) => ({ loc: ['body', `f${i}`], msg: 'bad' }))
     expect(await said(422, { detail: many })).toMatch(/f4: bad; and 2 more$/)
+  })
+
+  it('words a coded refusal in the interface language, its state too', async () => {
+    const body = {
+      detail: 'Only a planned sprint can start; this one is paused', code: 'sprint_not_planned', params: { status: 'paused' },
+    }
+    expect(await said(409, body)).toBe(body.detail)
+    await i18n.changeLanguage('es')
+    expect(await said(409, body)).toBe('Solo puede empezar un sprint planificado; el estado de este es «en pausa».')
+    // The code inside an object, with the fields its words use.
+    expect(await said(409, { detail: { code: 'forge_disabled', message: 'x', forge_policy: 'none', needed_policy: 'publish' } }))
+      .toMatch(/política de forja .*es «Solo local».*a «Leer y publicar»/)
+    // What the server says about a value is kept as written.
+    expect(await said(503, { detail: 'x', code: 'daemon_no_answer', params: { reason: 'no $t(apiErrors.or) {{reason}}' } }))
+      .toBe('Ningún daemon del espacio de trabajo respondió: no $t(apiErrors.or) {{reason}}')
+  })
+
+  it('shows the server\'s own text for a code it has no words for, never a raw object', async () => {
+    await i18n.changeLanguage('es')
+    expect(await said(409, { detail: 'New here', code: 'from_a_newer_server', params: {} })).toBe('New here')
+    expect(await said(409, { detail: 'Text', code: 'sprint_not_planned', params: {} })).toBe('Text')
+    expect(await said(409, { detail: 'Text', code: { a: 1 }, params: 'x' })).toBe('Text')
+    expect(await said(409, { detail: { code: 'unknown', message: 'Why' } })).toBe('Why')
+    expect(await said(409, { detail: { code: 'unknown', rows: [1] } })).toMatch(/^No es posible/)
+  })
+
+  it("words the commonest kinds of a 422, with the field's label and its limit", async () => {
+    await i18n.changeLanguage('es')
+    const detail = [
+      { type: 'string_too_long', loc: ['body', 'title'], msg: 'x', params: { max_length: 200 } },
+      { type: 'string_too_short', loc: ['body', 'goal'], msg: 'x', params: { min_length: 1 } },
+      { type: 'literal_error', loc: ['body', 'role'], msg: 'x', params: { expected: "'Manager' or 'Viewer'" } },
+      { type: 'value_error', loc: ['body'], msg: 'x', code: 'feedback_required', params: {} },
+      { type: 'less_than_equal', loc: ['body', 'odd_name'], msg: 'Too much' },
+    ]
+    expect(await said(422, { detail })).toBe([
+      'Título: como máximo 200 caracteres', 'Objetivo: este campo es obligatorio', "Rol: debe ser uno de 'Manager' o 'Viewer'",
+      'Para rechazar hace falta explicar el motivo.', 'odd_name: Too much',
+    ].join('; '))
   })
 
   it('falls back to a sentence for the status, in the interface language', async () => {

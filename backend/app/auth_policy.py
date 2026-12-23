@@ -5,6 +5,7 @@ from config import settings
 from database import get_session
 from fastapi import Depends, HTTPException, Request
 from models import CompanyMember, SsoConnection, SsoDomain, SsoIdentity, User
+from services.contracts import refusals
 from services.contracts.emails import normalize_email
 from services.platform import company_creation, teams
 from services.platform.teams import ROLE_RANK
@@ -44,25 +45,29 @@ def require_company_role(
     token_company = getattr(user, "_api_token_company_id", None)
     if token_company is not None:
         if token_company != company_id:
-            raise HTTPException(status_code=403, detail="Not a member of this company")
+            raise HTTPException(status_code=403, detail=refusals.say("not_a_member"))
         token_role = getattr(user, "_api_token_role", "Manager")
         if ROLE_RANK.get(token_role, 0) < ROLE_RANK[minimum]:
-            raise HTTPException(status_code=403, detail=f"Requires {minimum} role")
+            raise HTTPException(
+                status_code=403, detail=refusals.say("role_required", role=minimum)
+            )
         return
     # The effective role: the member's own role raised by their teams' roles
     # (Viewer or Manager, never Owner); a team never makes anyone a member.
     role = teams.member_role(session, company_id, user.id)
     if role is None:
-        raise HTTPException(status_code=403, detail="Not a member of this company")
+        raise HTTPException(status_code=403, detail=refusals.say("not_a_member"))
     if ROLE_RANK.get(role, 0) < ROLE_RANK[minimum]:
-        raise HTTPException(status_code=403, detail=f"Requires {minimum} role")
+        raise HTTPException(
+            status_code=403, detail=refusals.say("role_required", role=minimum)
+        )
 
 
 def require_authenticated(user: User | None) -> None:
     if settings.AUTH_REQUIRED and user is None:
         raise HTTPException(
             status_code=401,
-            detail="Not authenticated",
+            detail=refusals.say("not_authenticated"),
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -126,7 +131,9 @@ def is_support_admin(user: User | None) -> bool:
 def require_support_admin(user: User | None) -> None:
     require_authenticated(user)
     if not is_support_admin(user):
-        raise HTTPException(status_code=403, detail="Requires support admin")
+        raise HTTPException(
+            status_code=403, detail=refusals.say("support_admin_required")
+        )
 
 
 OPERATOR_REFUSALS = {

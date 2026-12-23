@@ -34,7 +34,7 @@ from models.integration import SprintIntegration
 from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
-from services.contracts import lock_files
+from services.contracts import lock_files, refusals
 from services.loop import sod_requesters
 from services.platform import sod
 from services.release import (
@@ -97,7 +97,7 @@ class AcceptAsked(EmergencyAsked):
 def _sprint(session: Session, user: User | None, sprint_id: int, role: str) -> Sprint:
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, role)
     return sprint
 
@@ -213,7 +213,7 @@ def publish_sprint_integration(
     row = integration.latest(session, sprint.id)
     if row is None or row.company_id != sprint.company_id:
         raise HTTPException(
-            status_code=409, detail="This sprint has not been integrated"
+            status_code=409, detail=refusals.say("sprint_not_integrated")
         )
     try:
         reply = on_loop(
@@ -247,7 +247,7 @@ def merge_sprint_integration(
     row = integration.latest(session, sprint.id)
     if row is None or row.company_id != sprint.company_id:
         raise HTTPException(
-            status_code=409, detail="This sprint has not been integrated"
+            status_code=409, detail=refusals.say("sprint_not_integrated")
         )
     actor = sod.actor_of(session, user)
     try:
@@ -374,7 +374,7 @@ async def _accept_and_integrate(
     async with integration.sprint_lock(engine, sprint_id) as owned:
         if not owned:
             raise HTTPException(
-                status_code=409, detail="An integration of this sprint is running"
+                status_code=409, detail=refusals.say("integration_running")
             )
         entry = await run_in_threadpool(accept)
         if entry["status"] != "committed":

@@ -35,7 +35,7 @@ from off_loop import on_loop
 from pydantic import Field
 from schemas import CompanyInitRequest, RequestModel
 from security import limiter
-from services.contracts import forge_policy
+from services.contracts import forge_policy, refusals
 from services.planning.discovery_service import detect_stack
 from services.platform import forge_policy_setting, sod
 from services.release import base_sync, folder_check, git_setup
@@ -185,11 +185,7 @@ def check_folder_git(
     if not folder_check.may_check(session, user):
         raise HTTPException(
             status_code=403,
-            detail=(
-                "On a deployment with several accounts, only an account that "
-                "already belongs to a company, or the deployment's first "
-                "account, may check a folder before creating a company"
-            ),
+            detail=refusals.say("folder_check_refused"),
         )
     base = git_setup.clean_base(payload.git_base_branch)
     path = payload.project_path.strip()
@@ -217,7 +213,7 @@ def sync_company_base(
     require_company_role(session, user, company_id, "Manager")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return base_sync.sync_company(
         getattr(request.app.state, "nats_client", None),
         session,

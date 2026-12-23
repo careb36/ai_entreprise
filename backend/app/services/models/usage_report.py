@@ -51,6 +51,7 @@ from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from services.contracts import refusals
 from services.models import model_prices, run_cost
 from services.tasks.board import rework_request_count
 
@@ -97,9 +98,9 @@ def naive_utc(moment: datetime | None) -> datetime | None:
 def window(since: date, until: date) -> tuple[datetime, datetime]:
     """The half-open UTC window ``[since 00:00, until+1 00:00)``."""
     if until < since:
-        raise UsageRangeError("until is before since")
+        raise UsageRangeError(refusals.say("period_end_before_start"))
     if (until - since).days + 1 > MAX_DAYS:
-        raise UsageRangeError(f"a report covers at most {MAX_DAYS} days")
+        raise UsageRangeError(refusals.say("report_too_long", days=MAX_DAYS))
     start = datetime(since.year, since.month, since.day)
     return start, datetime(until.year, until.month, until.day) + timedelta(days=1)
 

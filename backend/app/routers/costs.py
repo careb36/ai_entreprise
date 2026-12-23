@@ -15,6 +15,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
 from models import BacklogItem, Sprint, User
 from models.agent_run import AgentRun
+from services.contracts import refusals
 from services.models import prompt_weight, run_cost
 from sqlmodel import Session
 
@@ -31,7 +32,7 @@ def agent_run_cost(
     require_company_role(session, user, company_id, "Viewer")
     run = session.get(AgentRun, run_id)
     if run is None or run.company_id != company_id:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
     return {
         **run_cost.run_cost(session, run),
         "prompt_weight": prompt_weight.run_weight(session, run),
@@ -42,7 +43,7 @@ def _task(session: Session, task_id: int) -> tuple[BacklogItem, Sprint]:
     item = session.get(BacklogItem, task_id)
     sprint = session.get(Sprint, item.sprint_id) if item is not None else None
     if item is None or sprint is None:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail=refusals.say("task_not_found"))
     return item, sprint
 
 
@@ -68,7 +69,7 @@ def sprint_cost(
 ):
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     totals = run_cost.sprint_costs(session, sprint.company_id, [sprint_id])
     return {

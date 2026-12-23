@@ -24,6 +24,7 @@ from models.specification import Specification
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select, text
 
+from services.contracts import refusals
 from services.contracts import roles as catalogue
 from services.evidence import acceptance, standards
 from services.planning import (
@@ -74,11 +75,11 @@ def approved_specification(
     """The company's approved specification *specification_id*, or why not."""
     spec = session.get(Specification, specification_id)
     if spec is None or spec.company_id != company_id:
-        raise PlanRefused(404, "Specification not found")
+        raise PlanRefused(404, refusals.say("specification_not_found"))
     if spec.status != "approved":
         raise PlanRefused(
             409,
-            f"The specification is {spec.status}; only an approved one is planned from.",
+            refusals.say("plan_needs_approved_specification", status=spec.status),
         )
     return spec
 
@@ -89,7 +90,7 @@ def planning_context_of(
     """The company, its agents as dicts and its latest discovery, for the planners."""
     company = session.get(Company, company_id)
     if not company:
-        raise PlanRefused(404, "Company not found")
+        raise PlanRefused(404, refusals.say("company_not_found"))
     agents = [
         {
             "role": agent.role,
@@ -117,9 +118,7 @@ def checked_covers(item: dict[str, Any], known: set[str] | None) -> list[str] | 
     if not covers:
         return None
     if known is None:
-        raise PlanRefused(
-            422, "A task covers criteria, but the sprint names no specification."
-        )
+        raise PlanRefused(422, refusals.say("plan_criteria_without_specification"))
     if not isinstance(covers, list):
         raise PlanRefused(422, "covers must be a list of criteria ids")
     unknown = [str(c) for c in covers if str(c) not in known]

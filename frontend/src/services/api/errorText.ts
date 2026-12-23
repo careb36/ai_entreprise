@@ -1,5 +1,6 @@
 // The sentence a person reads for a failed request: the server's own reason
-// when its answer carries one, else a translated sentence for the status.
+// when its answer carries one (worded here from its code), else a translated
+// sentence for the status.
 import i18n from '../../i18n'
 
 /** What a status means when the server gave no reason. It claims nothing the client does not know. */
@@ -34,13 +35,85 @@ const SHOWN_FIELDS = 5
 /** Answers that name no reason (FastAPI's own, `exception_handlers.py`): the translated sentence says as much. */
 const NO_REASON = new Set(['internal server error', 'not found'])
 
-/** A 422's list of fields (FastAPI's `loc` and `msg`) as one line: `company_name: Field required; …`. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Parameters whose value is one of the platform's own words, by the key of its label: a state or a role, a forge policy. */
+const LABELS: Record<string, (value: string | number) => string> = {
+  ...Object.fromEntries(['status', 'expected', 'target', 'role', 'own'].map(name => [name, value => `apiErrors.value.${value}`])),
+  ...Object.fromEntries(['forge_policy', 'needed_policy'].map(name => [name, value => `forgePolicy.${value}.label`])),
+}
+
+/**
+ * The words of *key* with *params*, or undefined when this build has none or
+ * the answer lacks a value they name (another version's server): the caller
+ * then shows the server's own sentence.
+ */
+function worded(key: string, params: Record<string, unknown>): string | undefined {
+  if (!i18n.exists(key)) return undefined
+  const names = [...i18n.t(key, { skipInterpolation: true }).matchAll(/\{\{(\w+)\}\}/g)].map(([, name]) => name)
+  const values: Record<string, string | number> = {}
+  for (const name of names) {
+    const value = params[name]
+    if (typeof value !== 'string' && typeof value !== 'number') return undefined
+    const label = LABELS[name]?.(value)
+    values[name] = label && i18n.exists(label) ? i18n.t(label) : value
+  }
+  return i18n.t(key, values)
+}
+
+/** A refusal's code (`services/contracts/refusals.py`) in the interface language; undefined for one with no words here. */
+function refusalText(code: unknown, params: unknown): string | undefined {
+  if (typeof code !== 'string' || !/^\w+$/.test(code)) return undefined
+  return worded(`apiErrors.refusal.${code}`, isRecord(params) ? params : {})
+}
+
+/** The commonest kinds of a 422 (pydantic's `type`), by the words that say them (`apiErrors.invalid`). */
+const KINDS: [RegExp, string][] = [
+  [/^int_/, 'int'],
+  [/^(float|decimal)_|^finite_number$/, 'float'],
+  [/^bool_/, 'bool'],
+  [/^string_type$/, 'string'],
+  [/^date(time)?_/, 'date'],
+  [/^list_type$/, 'list'],
+  [/^(dict|model|model_attributes)_type$/, 'object'],
+  [/^(literal_error|enum)$/, 'choice'],
+  [/^string_pattern_mismatch$/, 'pattern'],
+  [/^extra_forbidden$/, 'extra'],
+  [/^json_invalid$/, 'json'],
+]
+
+/** Where the field is, by its label on the forms: `Tasks › 2 › Title`; a field with no label keeps its name. */
+function fieldText(loc: unknown): string {
+  if (!Array.isArray(loc)) return ''
+  // The first part says where in the request it was (body, query, path): not the person's concern.
+  return loc.slice(1).map(part => {
+    if (typeof part === 'number') return String(part + 1)
+    const label = `apiErrors.field.${part}`
+    return /^\w+$/.test(String(part)) && i18n.exists(label) ? i18n.t(label) : String(part)
+  }).join(' › ')
+}
+
+function kindText(type: unknown, field: string, params: Record<string, unknown>): string | undefined {
+  if (typeof type !== 'string' || !field) return undefined
+  // At least one character is what a form calls a required field.
+  const empty = type === 'string_too_short' && params.min_length === 1
+  const kind = empty ? 'missing' : KINDS.find(([pattern]) => pattern.test(type))?.[1] ?? type
+  if (!/^\w+$/.test(kind)) return undefined
+  const expected = typeof params.expected === 'string'
+    ? params.expected.replace(/ or (?='[^']*'$)/, ` ${i18n.t('apiErrors.or')} `)
+    : undefined
+  return worded(`apiErrors.invalid.${kind}`, { ...params, field, expected })
+}
+
+/** A 422's list of fields as one line: `Company name: this field is required; …`. */
 function validationText(errors: unknown[]): string | undefined {
   const lines = errors.flatMap(error => {
-    const { loc, msg } = (error ?? {}) as { loc?: unknown; msg?: unknown }
+    const { loc, msg, type, code, params } = isRecord(error) ? error : {}
+    const field = fieldText(loc)
+    const words = refusalText(code, params) ?? kindText(type, field, isRecord(params) ? params : {})
+    if (words) return [words]
     if (typeof msg !== 'string' || !msg) return []
-    // The first part says where in the request it was (body, query, path): not the person's concern.
-    const field = Array.isArray(loc) ? loc.slice(1).join('.') : ''
     return [field ? `${field}: ${msg}` : msg]
   })
   if (lines.length === 0) return undefined
@@ -49,12 +122,20 @@ function validationText(errors: unknown[]): string | undefined {
   return more > 0 ? `${shown}; ${i18n.t('apiErrors.moreFields', { count: more })}` : shown
 }
 
-/** The reason in an answer's `detail`: text, `{message, …}` or a 422's list; undefined when it has none. */
-export function reasonIn(detail: unknown): string | undefined {
-  if (typeof detail === 'string') return detail && !NO_REASON.has(detail.toLowerCase()) ? detail : undefined
+/**
+ * The reason in an answer, in the interface language when it has a code this
+ * build has words for: beside a text `detail` (*body*'s `code` and `params`)
+ * or inside an object one. Else the server's own text (`detail`, `{message,
+ * …}`, a 422's list), and undefined when there is none: never a raw object.
+ */
+export function reasonIn(detail: unknown, body?: unknown): string | undefined {
+  if (typeof detail === 'string') {
+    const { code, params } = isRecord(body) ? body : {}
+    return refusalText(code, params) ?? (detail && !NO_REASON.has(detail.toLowerCase()) ? detail : undefined)
+  }
   if (Array.isArray(detail)) return validationText(detail)
   // Some endpoints answer with {message, ...} (e.g. GitHub rate limits).
   const { message, code } = (detail ?? {}) as { message?: unknown; code?: unknown }
   if (code === 'idempotency_in_progress') return i18n.t('apiErrors.stillRunning')
-  return typeof message === 'string' && message ? message : undefined
+  return refusalText(code, detail) ?? (typeof message === 'string' && message ? message : undefined)
 }

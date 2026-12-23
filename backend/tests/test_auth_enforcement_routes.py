@@ -86,7 +86,7 @@ def test_sprint_scope_uses_owning_company(test_client, sqlite_session, identity)
     sqlite_session.commit()
     response = test_client.get(f"/v1/sprints/{sprint.id}/board", headers=identity[2])
     assert response.status_code == 403
-    assert response.json() == {"detail": "Not a member of this company"}
+    assert response.json()["detail"] == "Not a member of this company"
 
 
 @pytest.mark.parametrize("role, expected", [("Viewer", 403), ("Manager", 200)])
@@ -120,7 +120,7 @@ def test_backlog_and_dispatch_roles(
 def test_missing_sprint_stays_404(test_client, identity, path):
     response = test_client.get(path, headers=identity[2])
     assert response.status_code == 404
-    assert response.json() == {"detail": "Sprint not found"}
+    assert response.json()["detail"] == "Sprint not found"
 
 
 def test_missing_backlog_stays_404(test_client, identity):
@@ -128,7 +128,7 @@ def test_missing_backlog_stays_404(test_client, identity):
         "/v1/backlog/99999999", json={"status": "done"}, headers=identity[2]
     )
     assert response.status_code == 404
-    assert response.json() == {"detail": "Backlog item not found"}
+    assert response.json()["detail"] == "Backlog item not found"
 
 
 def test_authentication_guard_and_flag_off_role_noop(sqlite_session, monkeypatch):
@@ -187,9 +187,9 @@ def test_company_mutations_require_manager(
         payload = {**payload, "company_id": company_id}
     response = test_client.post(url, json=payload, headers=identity[2])
     assert response.status_code == 403
-    assert response.json() == {
-        "detail": "Requires Manager role" if role else "Not a member of this company"
-    }
+    assert response.json()["detail"] == (
+        "Requires Manager role" if role else "Not a member of this company"
+    )
 
 
 @pytest.mark.parametrize("role, expected", [("Viewer", 403), ("Manager", 200)])
@@ -222,4 +222,4 @@ def test_enterprise_reads_reject_nonmembers(test_client, identity, path):
     url = f"{path}{'&' if '?' in path else '?'}company_id={identity[1].id}"
     response = test_client.get(url, headers=identity[2])
     assert response.status_code == 403
-    assert response.json() == {"detail": "Not a member of this company"}
+    assert response.json()["detail"] == "Not a member of this company"

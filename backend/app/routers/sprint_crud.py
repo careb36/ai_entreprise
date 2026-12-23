@@ -25,6 +25,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from models import Sprint, User
 from pydantic import ConfigDict, Field, StringConstraints
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import sprint_archive
 from sqlmodel import Session
 
@@ -61,7 +62,7 @@ def _actor(user: User | None) -> str:
 def _sprint(session: Session, sprint_id: int, user: User | None, role: str) -> Sprint:
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, role)
     return sprint
 
@@ -90,7 +91,7 @@ def update_sprint(
     sprint = _sprint(session, sprint_id, user, "Manager")
     changes = req.model_dump(exclude_unset=True)
     if changes.get("sprint_name", "") is None:
-        raise HTTPException(status_code=422, detail="sprint_name cannot be empty")
+        raise HTTPException(status_code=422, detail=refusals.say("sprint_name_empty"))
     if "goal" in changes and not changes["goal"]:
         changes["goal"] = None  # an empty goal clears it
     try:

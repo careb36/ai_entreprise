@@ -19,6 +19,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from models import Company, User
+from services.contracts import refusals
 from services.models import usage_csv, usage_report
 from services.platform.agent_service import AgentService
 from sqlmodel import Session
@@ -44,7 +45,7 @@ def _build(session: Session, company_id: int, since, until, period: str) -> dict
             session, company_id, since=start, until=end, period=period, now=_now()
         )
     except usage_report.UsageRangeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
 
 
 def _actor(user: User | None) -> str:
