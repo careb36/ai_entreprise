@@ -1,0 +1,7 @@
+# The Dockerfile copies this whole folder over its own `npm install`. Without
+# these lines a developer's node_modules, stale or built for another system,
+# replaces the image's packages and the dev server may not start.
+node_modules/
+dist/
+# Local settings and secrets stay out of the image.
+.env*
