@@ -188,7 +188,9 @@ written.
   `task_events.record` stores `message_key`, `message_params` and
   `message_quote` (what the sentence quotes, never reworded), and
   `agent_messages.body_code` and `sprints.pause_code` hold the same for a
-  message between roles and a sprint's pause reason. Add a code,
+  message between roles and a sprint's pause reason. A quote that is itself a
+  sentence of the platform (a check's observation a gate quotes) keeps its own
+  code in `message_quote_code`. Add a code,
   never rename one: stored records name them
   ([the i18n rule](frontend.md#the-i18n-rule)).
 - `refusals.py`: why the API refused a request a person can make on a page, as

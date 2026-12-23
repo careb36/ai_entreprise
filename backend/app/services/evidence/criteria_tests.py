@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from services.evidence import test_counts
+from services.evidence import observation_texts, test_counts
 
 ACCEPTANCE_KIND = "acceptance_tests"
 CHECK_CRITERIA = "criteria_tests"
@@ -482,13 +482,11 @@ def _judge_criteria(evidence: dict[str, Any]) -> dict[str, Any] | None:
         return None
     results = (evidence.get("test_run") or {}).get("criteria")
     if not isinstance(results, dict):
-        reason = (evidence.get("test_run") or {}).get(
-            "reason"
-        ) or "the tests were not run"
+        reason = (evidence.get("test_run") or {}).get("reason")
         return {
             "name": CHECK_CRITERIA,
             "outcome": "unverifiable",
-            "observation": f"{', '.join(tested)}: {reason}",
+            "observation": observation_texts.criteria_not_run(tested, reason),
             "results": {c: RESULT_MISSING for c in tested},
         }
     # A browser smoke test of the criterion (``services/browser_smoke.py``),
@@ -502,16 +500,15 @@ def _judge_criteria(evidence: dict[str, Any]) -> dict[str, Any] | None:
             return {
                 "name": CHECK_CRITERIA,
                 "outcome": "refuted",
-                "observation": (
-                    f"no test ran for {', '.join(missing)} (name one test_{token(missing[0])}_…"
-                    " and import the code under test inside it)"
+                "observation": observation_texts.criteria_unnamed(
+                    missing, f"test_{token(missing[0])}_…"
                 ),
                 "results": own,
             }
         return {
             "name": CHECK_CRITERIA,
             "outcome": "pass",
-            "observation": f"a test ran for every criterion: {words}",
+            "observation": observation_texts.criteria_all_ran(words),
             "results": own,
             **_passed_first(evidence, own),
         }
@@ -519,20 +516,20 @@ def _judge_criteria(evidence: dict[str, Any]) -> dict[str, Any] | None:
         return {
             "name": CHECK_CRITERIA,
             "outcome": "refuted",
-            "observation": words,
+            "observation": observation_texts.criteria_failed(words),
             "results": own,
         }
     if any(r == RESULT_MISSING for r in own.values()):
         return {
             "name": CHECK_CRITERIA,
             "outcome": "unverifiable",
-            "observation": words + " (no test named for it ran)",
+            "observation": observation_texts.criteria_unmeasured(words),
             "results": own,
         }
     return {
         "name": CHECK_CRITERIA,
         "outcome": "pass",
-        "observation": words,
+        "observation": observation_texts.criteria_passed(words),
         "results": own,
     }
 
@@ -562,18 +559,10 @@ def check_untouched(
         return {
             "name": CHECK_UNTOUCHED,
             "outcome": "refuted",
-            "observation": (
-                f"edits the acceptance test {', '.join(touched)}: a change to a "
-                "criterion's test is the specification's to decide"
-                + (
-                    f"; restored from QA's delivery: {', '.join(restored)}"
-                    if restored
-                    else ""
-                )
-            ),
+            "observation": observation_texts.acceptance_edited(touched, restored),
         }
     return {
         "name": CHECK_UNTOUCHED,
         "outcome": "pass",
-        "observation": "no acceptance test file written",
+        "observation": observation_texts.acceptance_untouched(),
     }

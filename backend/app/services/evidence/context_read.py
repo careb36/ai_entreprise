@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from services.contracts.tool_calls import WORKSPACE_SERVER as SERVER
+from services.evidence import observation_texts
 
 
 def redact_secrets(path: str, text: str) -> str:
@@ -100,11 +101,11 @@ def check_context_read(evidence: dict[str, Any] | None) -> dict[str, Any] | None
     unread = [p for p in modified if p not in read]
     seen = [p for p in modified if p in read]
     if not modified:
-        observation = f"read {len(read)} file(s); no existing file was changed"
+        observation = observation_texts.read_unchanged(len(read))
     elif not unread:
-        observation = f"every modified file was read first ({len(seen)})"
+        observation = observation_texts.read_first(len(seen))
     else:
-        observation = f"modified without reading first: {', '.join(unread[:5])}"
+        observation = observation_texts.read_missing(unread[:5])
     return {
         "name": "context_read",
         "outcome": "pass",

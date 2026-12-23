@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, CheckCircle2, CircleDashed, HelpCircle, UserRound } from 'lucide-react'
 import type { AgentRunStatus, VerdictGap, VerificationCheck } from '../../services/api'
+import { ServerText } from '../../components/ServerText'
 import { Verdict } from '../../components/Verdict'
 import { Badge, Disclosure, MachineName, useMachineLabel, type BadgeTone } from '../../components/ui'
 import { groupChecks } from '../../lib/checkGroups'
@@ -130,7 +131,7 @@ function CheckRow({ check }: { check: VerificationCheck }) {
       </div>
       <p className="mt-1 whitespace-pre-wrap break-words text-sm text-fg-muted">
         {check.name === 'observed_by_platform' && check.cause
-          ? t(`evidence.notObserved.${check.cause}`, { defaultValue: check.observation }) : check.observation}
+          ? t(`evidence.notObserved.${check.cause}`, { defaultValue: check.observation }) : <ServerText message={check} stored={check.observation} block />}
       </p>
       <UnknownOutcomes check={check} />
     </li>

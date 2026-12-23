@@ -28,6 +28,7 @@ from services.evidence import (
     file_loss,
     grounding,
     metric_matches,
+    observation_texts,
     protected_check,
     required_checks,
     risk,
@@ -66,13 +67,15 @@ def check_artifact_nonempty(run: AgentRun) -> dict:
             return {
                 "name": "artifact_nonempty",
                 "outcome": VERDICT_REFUTED,
-                "observation": "claims present but artifact is empty (0 bytes)",
+                "observation": observation_texts.artifact_empty(),
             }
-        return verdict_gaps.nothing("artifact_nonempty", "no claims and no artifact")
+        return verdict_gaps.nothing(
+            "artifact_nonempty", observation_texts.artifact_none()
+        )
     return {
         "name": "artifact_nonempty",
         "outcome": "pass",
-        "observation": f"artifact contains {run.artifact_size} bytes",
+        "observation": observation_texts.artifact(run.artifact_size),
     }
 
 
@@ -82,7 +85,9 @@ def check_claimed_files_present(run: AgentRun, evidence: dict | None = None) -> 
     edited = context_read.files_edited((evidence or {}).get("tool_calls"))
     paths = [p for p in extract_claimed_paths(run.claims) if p not in edited]
     if not paths:
-        return verdict_gaps.nothing("claimed_files_present", "no file paths claimed")
+        return verdict_gaps.nothing(
+            "claimed_files_present", observation_texts.paths_none()
+        )
 
     artifact = run.artifact_text or ""
     missing = [path for path in paths if path not in artifact]
@@ -90,12 +95,12 @@ def check_claimed_files_present(run: AgentRun, evidence: dict | None = None) -> 
         return {
             "name": "claimed_files_present",
             "outcome": VERDICT_REFUTED,
-            "observation": f"claimed {', '.join(missing)}; absent from artifact",
+            "observation": observation_texts.paths_missing(missing),
         }
     return {
         "name": "claimed_files_present",
         "outcome": "pass",
-        "observation": f"all {len(paths)} claimed file paths appear in artifact",
+        "observation": observation_texts.paths_present(len(paths)),
     }
 
 
@@ -113,16 +118,14 @@ def check_claimed_tests_evidenced(run: AgentRun, evidence: dict | None) -> dict:
     test_claims = extract_test_claims(run.claims)
     if not test_claims:
         return verdict_gaps.nothing(
-            "claimed_tests_evidenced", "no test or build claims made"
+            "claimed_tests_evidenced", observation_texts.tests_claim_none()
         )
 
     if not isinstance(evidence, dict) or "ci" not in evidence:
         return {
             "name": "claimed_tests_evidenced",
             "outcome": VERDICT_UNVERIFIABLE,
-            "observation": (
-                f"agent claims {test_claims[0]!r}; no CI evidence supplied"
-            ),
+            "observation": observation_texts.ci_none(test_claims[0]),
         }
 
     ci = evidence.get("ci")
@@ -130,10 +133,7 @@ def check_claimed_tests_evidenced(run: AgentRun, evidence: dict | None) -> dict:
         return {
             "name": "claimed_tests_evidenced",
             "outcome": VERDICT_UNVERIFIABLE,
-            "observation": (
-                f"agent claims {test_claims[0]!r}; CI evidence has no conclusion "
-                "(run not finished or malformed)"
-            ),
+            "observation": observation_texts.ci_unfinished(test_claims[0]),
         }
 
     conclusion = ci.get("conclusion")
@@ -145,26 +145,20 @@ def check_claimed_tests_evidenced(run: AgentRun, evidence: dict | None) -> dict:
         return {
             "name": "claimed_tests_evidenced",
             "outcome": VERDICT_UNVERIFIABLE,
-            "observation": (
-                f"agent claims {test_claims[0]!r}; CI evidence has no conclusion "
-                "(run not finished or malformed)"
-            ),
+            "observation": observation_texts.ci_unfinished(test_claims[0]),
         }
     if conclusion == "success":
         return {
             "name": "claimed_tests_evidenced",
             "outcome": "pass",
-            "observation": (
-                f"independent evidence from {source} reports {conclusion} ({ref})"
-            ),
+            "observation": observation_texts.ci_passed(source, conclusion, ref),
         }
     if isinstance(conclusion, str) and conclusion in {"failure", "timed_out"}:
         return {
             "name": "claimed_tests_evidenced",
             "outcome": VERDICT_REFUTED,
-            "observation": (
-                f"agent claims {test_claims[0]!r}; {source} reports "
-                f"{conclusion} ({ref})"
+            "observation": observation_texts.ci_failed(
+                test_claims[0], source, conclusion, ref
             ),
         }
     if not isinstance(conclusion, str):
@@ -179,9 +173,8 @@ def check_claimed_tests_evidenced(run: AgentRun, evidence: dict | None) -> dict:
     return {
         "name": "claimed_tests_evidenced",
         "outcome": VERDICT_UNVERIFIABLE,
-        "observation": (
-            f"agent claims {test_claims[0]!r}; {source} reports {conclusion} "
-            f"({ref}), which neither confirms nor refutes the claim"
+        "observation": observation_texts.ci_unsettled(
+            test_claims[0], source, conclusion, ref
         ),
     }
 
@@ -198,12 +191,13 @@ def evaluate_workspace_writes(
     from the agent.  Returns ``(outcome, observation)``.
     """
     if not claimed_paths:
-        return "pass", "no files declared"
+        return "pass", observation_texts.files_none()
     evidence = evidence or {}
     writes = evidence.get("workspace_writes")
     if writes is None:
-        reason = evidence.get("reason") or "no report from the workspace daemon"
-        return VERDICT_UNVERIFIABLE, f"{', '.join(claimed_paths)}: {reason}"
+        return VERDICT_UNVERIFIABLE, observation_texts.files_unreported(
+            claimed_paths, evidence.get("reason")
+        )
 
     expected = evidence.get("expected") or {}
     by_path = {w.get("path"): w for w in writes if isinstance(w, dict)}
@@ -211,17 +205,17 @@ def evaluate_workspace_writes(
     for path in claimed_paths:
         write = by_path.get(path)
         if write is None:
-            problems.append(f"{path} not reported")
+            problems.append(observation_texts.file_unreported(path))
         elif write.get("status") in ("deleted", "deleted_folder"):
             continue  # An emptied file or folder, removed as asked.
         elif write.get("status") != "written":
-            reason = f": {write['error']}" if write.get("error") else ""
-            problems.append(f"{path} {write.get('status') or 'not written'}{reason}")
+            status, error = write.get("status"), write.get("error")
+            problems.append(observation_texts.file_not_written(path, status, error))
         elif path in expected and write.get("sha256") != expected[path]:
-            problems.append(f"{path} content on disk differs from what was sent")
+            problems.append(observation_texts.file_differs(path))
     if problems:
-        return VERDICT_REFUTED, "; ".join(problems)
-    return "pass", f"{len(claimed_paths)} file(s) written: {', '.join(claimed_paths)}"
+        return VERDICT_REFUTED, observation_texts.files_wrong(problems)
+    return "pass", observation_texts.files_written(claimed_paths)
 
 
 def check_files_written(run: AgentRun, evidence: dict | None) -> dict:
@@ -231,7 +225,7 @@ def check_files_written(run: AgentRun, evidence: dict | None) -> dict:
         gone = claimed_paths.deletions_done(evidence)
         if not gone:
             return verdict_gaps.nothing("files_written", observation)
-        observation = f"{len(gone)} deleted as asked: {', '.join(gone)}"
+        observation = observation_texts.files_deleted(gone)
     return {"name": "files_written", "outcome": outcome, "observation": observation}
 
 
@@ -251,36 +245,22 @@ def check_tests_run(evidence: dict) -> dict:
     for — and the end of the output comes last (``failure_summary``).
     """
     run = evidence.get("test_run") or {}
-    command = run.get("command")
-    target = f"`{command}`" if command else "tests"
-    truncated = ""
-    if run.get("output_truncated"):
-        total = run.get("output_bytes")
-        limit = run.get("output_limit")
-        truncated = (
-            f" [output truncated to the last {limit} bytes of {total}]"
-            if isinstance(total, int) and isinstance(limit, int)
-            else " [output truncated]"
-        )
+    target = observation_texts.tests_target(run.get("command"))
+    truncated = observation_texts.output_cut(run)
     if run.get("timed_out"):
-        timeout = run.get("timeout_seconds")
-        killed = (
-            f"did not finish within {timeout:g}s (timed out, killed)"
-            if isinstance(timeout, (int, float)) and not isinstance(timeout, bool)
-            else "timed out and was killed"
-        )
         return {
             "name": "tests_run",
             "outcome": VERDICT_REFUTED,
-            "observation": f"{target} {killed}{truncated}",
+            "observation": observation_texts.tests_timed_out(
+                target, run.get("timeout_seconds"), truncated
+            ),
         }
     if found := test_collection.no_tests_in(evidence):  # configuration, not code
         return test_collection.check(target, found, truncated)
     exit_code = run.get("exit_code")
     if isinstance(exit_code, int) and not isinstance(exit_code, bool):
         if exit_code == 0:
-            said = test_counts.judge(run, evidence, target)
-            said["observation"] += truncated
+            said = test_counts.judge(run, evidence, target, truncated)
             return {"name": "tests_run", **said}
         all_excused, excused = criteria_tests.excused_failures(evidence)
         if all_excused:
@@ -289,10 +269,8 @@ def check_tests_run(evidence: dict) -> dict:
             return {
                 "name": "tests_run",
                 "outcome": "pass",
-                "observation": (
-                    f"{target} exited {exit_code}: only the acceptance tests of "
-                    f"criteria not implemented yet failed ({', '.join(excused)})"
-                    f"{truncated}"
+                "observation": observation_texts.tests_excused(
+                    target, exit_code, excused, truncated
                 ),
             }
         explained, excused, unwritten = unwritten_code.explain(evidence)
@@ -322,15 +300,14 @@ def check_tests_run(evidence: dict) -> dict:
         return {
             "name": "tests_run",
             "outcome": VERDICT_REFUTED,
-            "observation": f"{target} exited {exit_code}"
-            + (f": {detail}" if detail else "")
-            + truncated,
+            "observation": observation_texts.tests_failed(
+                target, exit_code, detail, truncated
+            ),
         }
-    reason = run.get("reason") or "no exit status reported"
     return {
         "name": "tests_run",
         "outcome": VERDICT_UNVERIFIABLE,
-        "observation": f"{target} not run: {reason}",
+        "observation": observation_texts.tests_not_run(target, run.get("reason")),
     }
 
 
@@ -376,13 +353,10 @@ def check_risk_tier(
     result = risk.raise_for_unread_changes(
         result, context_read.check_context_read(evidence)
     )
-    observation = result["tier"]
-    if result["reasons"]:
-        observation += " — " + "; ".join(result["reasons"])
     return {
         "name": "risk_tier",
         "outcome": "pass",
-        "observation": observation,
+        "observation": observation_texts.risk(result["tier"], result["reasons"]),
         "tier": result["tier"],
         "reasons": result["reasons"],
     }
@@ -555,6 +529,8 @@ def verify_agent_run(
     checks.extend(required_checks.missing(changed, evidence, checks))
     # What each check rests on, and the verdict: verified needs an observation.
     verdict = verdict_basis.settle(checks, evidence, origin)
+    # The verdict is given: the observations' codes, for the page's words.
+    observation_texts.record(checks)
     verification = Verification(
         company_id=run.company_id,
         agent_run_id=run.id,

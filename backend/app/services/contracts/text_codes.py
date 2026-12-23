@@ -6,7 +6,7 @@ record, the API and the hash chain keep it, and the board's readers match on
 it. Beside it goes ``message_key``, a stable code, and ``message_params``, so a
 page can say the same in the person's language. It is the live view's idea
 (``message_key`` in ``frontend/src/lib/agentEvents.ts``) for what is stored,
-with one field more: ``message_quote``, what somebody else said (a tool's
+with one field more, ``message_quote``: what somebody else said (a tool's
 output, an error, a reviewer's brief). The quote is a claim or an observation:
 the page shows it as written, apart from its own words, and never rewords it.
 
@@ -35,11 +35,12 @@ from collections.abc import Iterable
 from typing import Any
 
 KEY_PREFIX = "serverText."
+OBSERVED = "observed."
 # As much as the stored text keeps (``task_events.TEXT_LIMIT``).
 QUOTE_LIMIT = 4000
 _PARAM_LIMIT = 300
 _LIST_LIMIT = 20
-FIELDS = ("message_key", "message_params", "message_quote")
+FIELDS = ("message_key", "message_params", "message_quote", "message_quote_code")
 
 # Each code and its parameters.
 CODES: dict[str, tuple[str, ...]] = {
@@ -118,6 +119,83 @@ CODES: dict[str, tuple[str, ...]] = {
     "risk.raised_by_the_producer": (),
     "risk.modified_without_reading_first": (),
     "risk.mcp_tools_not_listed_as_read_only_ran": (),
+    "tier.low": (),
+    "tier.medium": (),
+    "tier.high": (),
+    # What a check observed (``evidence/observation_texts``).
+    "observed.artifact": ("count",),
+    "observed.artifact_empty": (),
+    "observed.artifact_none": (),
+    "observed.paths_none": (),
+    "observed.paths_missing": ("paths",),
+    "observed.paths_present": ("count",),
+    "observed.tests_claim_none": (),
+    "observed.ci_none": (),
+    "observed.ci_unfinished": (),
+    "observed.ci_passed": ("source", "conclusion", "ref"),
+    "observed.ci_failed": ("source", "conclusion", "ref"),
+    "observed.ci_unsettled": ("source", "conclusion", "ref"),
+    "observed.files_none": (),
+    "observed.files_unreported": ("paths",),
+    "observed.no_daemon_report": (),
+    "observed.files_wrong": ("problems",),
+    "observed.file_unreported": ("path",),
+    "observed.file_not_written": ("path",),
+    "observed.file_status": ("path", "status"),
+    "observed.file_differs": ("path",),
+    "observed.files_written": ("count", "paths"),
+    "observed.files_deleted": ("count", "paths"),
+    "observed.the_tests": (),
+    "observed.output_cut": ("limit", "total"),
+    "observed.output_cut_unknown": (),
+    "observed.tests_timed_out": ("command", "seconds", "cut"),
+    "observed.tests_killed": ("command", "cut"),
+    "observed.tests_excused": ("command", "exit", "criteria", "cut"),
+    "observed.tests_failed": ("command", "exit", "cut"),
+    "observed.tests_not_run": ("command",),
+    "observed.no_exit_status": (),
+    "observed.tests_not_found": ("command", "exit", "cut"),
+    "observed.tests_required": ("paths",),
+    "observed.tests_required_more": ("paths", "more"),
+    "observed.tests_uncounted": ("command", "cut"),
+    "observed.tests_passed": ("command", "counts", "cut"),
+    "observed.count_passed": ("count",),
+    "observed.count_failed": ("count",),
+    "observed.count_skipped": ("count",),
+    "observed.tests_none_no_code": ("command", "none", "cut"),
+    "observed.tests_none_no_code_in": ("command", "none", "folder", "cut"),
+    "observed.tests_none_passed": ("command", "none", "cut"),
+    "observed.none_ran": (),
+    "observed.none_passed": ("count",),
+    "observed.criteria_not_run": ("criteria",),
+    "observed.tests_were_not_run": (),
+    "observed.criteria_unnamed": ("criteria", "name"),
+    "observed.criteria_all_ran": (),
+    "observed.criteria_failed": (),
+    "observed.criteria_unmeasured": (),
+    "observed.criteria_passed": (),
+    "observed.acceptance_edited": ("paths",),
+    "observed.acceptance_restored": ("paths", "restored"),
+    "observed.acceptance_untouched": (),
+    "observed.read_unchanged": ("count",),
+    "observed.read_first": ("count",),
+    "observed.read_missing": ("paths",),
+    "observed.risk": ("tier",),
+    "observed.risk_reasons": ("tier", "reasons"),
+    "observed.standards_clean": ("count",),
+    "observed.findings": ("findings",),
+    "observed.finding_secret": ("standard",),
+    "observed.finding_no_test": ("standard",),
+    "observed.finding_todo": ("standard",),
+    "observed.finding_unpinned": ("standard",),
+    "observed.sandbox_unknown": (),
+    "observed.sandbox_host": (),
+    "observed.sandbox_host_git_dir": (),
+    "observed.sandbox_isolated": (),
+    "observed.tools_none": (),
+    "observed.tools_errors": ("count",),
+    "observed.tools_unknown": ("count",),
+    "observed.tools_used": ("count", "tools", "notes"),
     # The review (``loop/worker/qa_review``, ``review``).
     "review.rework_scheduled": ("attempt", "limit"),
     "review.blocked": (),
@@ -250,7 +328,9 @@ def say(
     here: the page falls back to the English."""
     text = CodedText(english)
     text.code, text.params = code, params
-    text.quote = str(quote).strip() if quote else None
+    # A quote that is a sentence of the platform keeps its own code.
+    coded = isinstance(quote, CodedText)
+    text.quote = quote if coded else str(quote).strip() if quote else None
     return text
 
 
@@ -269,31 +349,62 @@ def cut(text: str, limit: int | None) -> str:
     return text if limit is None or len(text) <= limit else f"{text[: limit - 1]}…"
 
 
-def nested(value: Any) -> Any:
-    """*value* as a parameter: a coded text keeps its code, a number stays one."""
+def nested(value: Any, whole: bool = False) -> Any:
+    """*value* as a parameter: a coded text keeps its code, a number stays one.
+
+    A list and a value are cut to their limits, unless kept *whole*."""
     if isinstance(value, CodedText):
-        return {"text": str(value), **fields(value)}
+        return {"text": str(value), **fields(value, whole=whole)}
     if isinstance(value, list | tuple):
-        rest = ["…"] if len(value) > _LIST_LIMIT else []
-        return [nested(v) for v in value[:_LIST_LIMIT]] + rest
+        rest = ["…"] if not whole and len(value) > _LIST_LIMIT else []
+        kept = value if whole else value[:_LIST_LIMIT]
+        return [nested(v, whole) for v in kept] + rest
     if value is None or isinstance(value, bool | int | float | dict):
         return value
-    return cut(str(value), _PARAM_LIMIT)
+    return cut(str(value), None if whole else _PARAM_LIMIT)
 
 
-def fields(text: Any, quote_limit: int | None = QUOTE_LIMIT) -> dict[str, Any]:
+def fields(
+    text: Any, quote_limit: int | None = QUOTE_LIMIT, whole: bool = False
+) -> dict[str, Any]:
     """The fields stored and served beside *text*; none for a text with no code.
 
-    *quote_limit* is ``None`` for a person's text, which is kept whole."""
+    *quote_limit* is ``None`` for a person's text, which is kept whole. So is
+    an observation, with its parameters: the page never shows less of it than
+    its record holds."""
     if not isinstance(text, CodedText):
         return {}
+    whole = whole or text.code.startswith(OBSERVED)
+    limit = None if whole else quote_limit
     out: dict[str, Any] = {
         "message_key": KEY_PREFIX + text.code,
-        "message_params": {name: nested(v) for name, v in text.params.items()},
+        # ``lines`` is the text itself, a line at a time: none is dropped.
+        "message_params": {
+            name: nested(v, whole or name == "lines") for name, v in text.params.items()
+        },
     }
     if text.quote:
-        out["message_quote"] = cut(text.quote, quote_limit)
+        out["message_quote"] = str(cut(text.quote, limit))
+        if isinstance(text.quote, CodedText):
+            out["message_quote_code"] = fields(text.quote, limit)
     return out
+
+
+def restored(record: dict[str, Any], name: str) -> str:
+    """The text *record* holds under *name*, with the code stored beside it."""
+    text, key = str(record.get(name) or ""), str(record.get("message_key") or "")
+    if not text or not key.startswith(KEY_PREFIX):
+        return text
+    coded, params = CodedText(text), record.get("message_params")
+    coded.code = key.removeprefix(KEY_PREFIX)
+    coded.params = params if isinstance(params, dict) else {}
+    inner = record.get("message_quote_code")
+    quoted = {
+        **(inner if isinstance(inner, dict) else {}),
+        name: record.get("message_quote"),
+    }
+    coded.quote = restored(quoted, name) or None
+    return coded
 
 
 def fields_in(comments: Iterable[Any], text: str) -> dict[str, Any]:
@@ -345,6 +456,11 @@ def note_kind(name: str) -> str:
     return _known("note", name)
 
 
+def risk_tier(name: str) -> str:
+    """The risk tier of a delivery, with its code."""
+    return _known("tier", name)
+
+
 def risk_reason(reason: str) -> str:
     """A risk tier's reason, ``"<area>: <what>"``: the area is the platform's
     word, what follows (a path, the producer's reason) is quoted."""
@@ -375,7 +491,9 @@ __all__ = [
     "paused",
     "problem",
     "quoting",
+    "restored",
     "risk_reason",
+    "risk_tier",
     "say",
     "verdict",
 ]

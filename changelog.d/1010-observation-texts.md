@@ -1,0 +1,3 @@
+Added
+
+* **The Verifier's commonest observations read in the person's language (issue #1010).** What the Verifier observed of a run's artifact, claims, files, tests, acceptance criteria, sandbox, tool calls, reads and risk now keeps a stable code beside the English observation in the check's record (`backend/app/services/evidence/observation_texts.py`), added after the verdict is settled. The evidence page and the gates' texts that quote an observation (`message_quote_code`) word it in English and Spanish, and a tool's output stays as written. The English observation, the verdicts and older records do not change; an observation with no code, or in evidence a caller supplied, shows as recorded. The retrospective keeps every line, however many there are.

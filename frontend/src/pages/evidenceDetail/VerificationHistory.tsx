@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ArrowRight, ShieldCheck } from 'lucide-react'
 import type { AgentRunVerification } from '../../services/api'
+import { ServerText } from '../../components/ServerText'
 import { Verdict } from '../../components/Verdict'
 import { Button, MachineName, Panel } from '../../components/ui'
 import { diffChecks, type CheckChange } from '../../lib/verificationDiff'
@@ -26,7 +27,7 @@ function ChangeRow({ change }: { change: CheckChange }) {
         <CheckOutcome outcome={change.from} />
       </>}
       {change.kind !== 'removed' && change.observation && (
-        <span className="w-full break-words text-xs text-fg-muted">{change.observation}</span>
+        <span className="w-full break-words text-xs text-fg-muted"><ServerText message={change.message ?? {}} stored={change.observation} block /></span>
       )}
     </li>
   )

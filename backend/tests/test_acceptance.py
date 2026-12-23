@@ -204,6 +204,9 @@ def test_failing_tests_first_then_the_implementation_that_verifies_the_criteria(
         "observation": "a test ran for every criterion: REQ-1.1 fail, REQ-1.2 fail",
         "results": {"REQ-1.1": "fail", "REQ-1.2": "fail"},
         "basis": "observation",
+        "message_key": "serverText.observed.criteria_all_ran",
+        "message_params": {},
+        "message_quote": "REQ-1.1 fail, REQ-1.2 fail",
     }
     assert "acceptance_tests_untouched" not in checks
     assert verification.verdict == "verified"
@@ -262,6 +265,9 @@ def test_failing_tests_first_then_the_implementation_that_verifies_the_criteria(
         "name": "criteria_tests",
         "outcome": "pass",
         "observation": "REQ-1.1 pass, REQ-1.2 pass",
+        "message_key": "serverText.observed.criteria_passed",
+        "message_params": {},
+        "message_quote": "REQ-1.1 pass, REQ-1.2 pass",
         "results": {"REQ-1.1": "pass", "REQ-1.2": "pass"},
         "basis": "observation",
     }
@@ -341,6 +347,11 @@ def test_an_implementation_that_edits_an_acceptance_test_is_refuted_and_the_test
             "test is the specification's to decide; restored from QA's delivery: "
             "tests/test_req_1.py"
         ),
+        "message_key": "serverText.observed.acceptance_restored",
+        "message_params": {
+            "paths": ["tests/test_req_1.py"],
+            "restored": ["tests/test_req_1.py"],
+        },
     }
     assert verification.evidence["acceptance"]["tampered"] == ["tests/test_req_1.py"]
     assert verification.verdict == "refuted"

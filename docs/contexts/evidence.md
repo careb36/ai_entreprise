@@ -8,7 +8,7 @@ module's docstring has the detail.
 - **Folder:** `backend/app/services/evidence/`
 - **May import:** [contracts](contracts.md), [platform](platform.md). Nothing else: it reads the daemon's reply as data and never calls the daemon, the loop, the tools or a producer.
 - **Interface:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `doc_build`, `doc_snippets`, `evidence_origin`, `fitness`, `manifests`, `out_of_scope`, `protected_check`, `review_changes`, `risk`, `signatures`, `sources`, `standards`, `test_counts`, `touched`, `verification`, `wstg_tests`.
-- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `ci_conclusion`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `harness_configs`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `out_of_scope`, `planted_faults`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `test_counts`, `test_harness`, `tests_removed`, `tests_skipped`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
+- **Modules:** `acceptance`, `agent_run_service`, `app_check`, `browser_smoke`, `changelog_diff`, `ci_conclusion`, `claimed_paths`, `command_runs`, `company_standards_check`, `company_standards_verdict`, `console_run`, `context_read`, `criteria_tests`, `delivery_gate`, `diff_paths`, `doc_build`, `doc_links`, `doc_snippets`, `evidence_origin`, `file_loss`, `file_shrink`, `fitness`, `fitness_checks`, `grounding`, `harness_configs`, `imports`, `manifests`, `markdown_refs`, `metric_matches`, `observation_texts`, `out_of_scope`, `planted_faults`, `protected_check`, `required_checks`, `review_changes`, `risk`, `secops_checks`, `security_probe`, `signatures`, `sources`, `standards`, `test_baseline`, `test_collection`, `test_counts`, `test_harness`, `tests_removed`, `tests_skipped`, `touched`, `unwritten_code`, `verdict_basis`, `verification`, `wstg_tests`.
 
 ## How it works
 
@@ -46,6 +46,15 @@ observations recorded at delivery.
 ### The Verifier and the gate
 
 - `verification.py`: the Verifier's checks and verdict.
+- `observation_texts.py`: the English sentence of the commonest checks'
+  observations with its code (`contracts/text_codes`). `record` puts the code
+  beside the observation (`message_key`, `message_params`, `message_quote`)
+  after the verdict is settled, so nothing that decides reads it. The English
+  is the observation: a check with no code, a caller's evidence and an older
+  record show it. The page shows neither less nor more than the English: its
+  parameters are kept whole, and a count the run did not state is not given as
+  zero (`tests/test_gate_refutations.py`). `delivery_gate.gate` gives the observation with its code, so
+  the gate's text can quote it.
 - `verdict_basis.py` (issue #957): what each check rests on, and the verdict.
   Checks are classified by name. `OBSERVATIONS` (`files_written` with a write
   or deletion the daemon reported, `tests_run` and a folder's suite in

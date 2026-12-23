@@ -16,6 +16,7 @@ from models.agent_run import AgentRun, Verification
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
+from services.contracts import text_codes
 from services.contracts.verdicts import VERDICT_REFUTED, VERDICT_UNVERIFIABLE
 from services.evidence import (
     agent_run_service,
@@ -116,23 +117,28 @@ def gate(engine: Engine, company_id: int, item_id: int) -> tuple[str, str] | Non
     checks = list(verification.checks or [])
     for check in checks:
         if check.get("cause") == agent_run_service.VERIFIER_ERROR:
-            return VERIFIER_FAILED, check.get("observation", "")
+            return VERIFIER_FAILED, _observed(check)
         # Before any other reason: no rework helps while no test can run.
         if (
             check.get("name") == "tests_run"
             and check.get("cause") == test_collection.CAUSE
         ):
-            return TESTS_NOT_FOUND, check.get("observation", "")
+            return TESTS_NOT_FOUND, _observed(check)
     # An edited acceptance test is the reason to give first: the tests that
     # then fail are QA's, restored.
     checks.sort(key=lambda c: c.get("name") != criteria_tests.CHECK_UNTOUCHED)
     for check in checks:
         name, outcome = check.get("name"), check.get("outcome")
         if name == "files_written" and outcome == VERDICT_UNVERIFIABLE:
-            return "delivery unconfirmed", check.get("observation", "")
+            return "delivery unconfirmed", _observed(check)
         if outcome == VERDICT_REFUTED and name in _GATE_PROBLEMS:
-            return _GATE_PROBLEMS[name], check.get("observation", "")
+            return _GATE_PROBLEMS[name], _observed(check)
     return None
+
+
+def _observed(check: dict[str, Any]) -> str:
+    """The check's observation, with the code its record holds."""
+    return text_codes.restored(check, "observation")
 
 
 def risk(engine: Engine, company_id: int, item_id: int) -> dict[str, Any] | None:
