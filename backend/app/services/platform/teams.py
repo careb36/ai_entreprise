@@ -47,6 +47,8 @@ from models import (
 from sqlalchemy import event
 from sqlmodel import Session, select
 
+from services.contracts import refusals
+
 ROLE_RANK = {"Viewer": 1, "Manager": 2, "Owner": 3}
 TEAM_ROLES = ("Viewer", "Manager")  # never "Owner"
 NAME_MAX = 80
@@ -350,14 +352,14 @@ def check_fields(name: str | None, description: str | None, role: str | None):
     """The cleaned ``(name, description, role)``; raises ``TeamRefused`` (422)."""
     clean_name = None if name is None else " ".join(name.split())
     if clean_name is not None and not (1 <= len(clean_name) <= NAME_MAX):
-        raise TeamRefused(422, f"A team's name has 1 to {NAME_MAX} characters.")
+        raise TeamRefused(422, refusals.say("team_name_length", limit=NAME_MAX))
     clean_description = None if description is None else description.strip()
     if clean_description is not None and len(clean_description) > DESCRIPTION_MAX:
         raise TeamRefused(
-            422, f"A team's description has at most {DESCRIPTION_MAX} characters."
+            422, refusals.say("team_description_length", limit=DESCRIPTION_MAX)
         )
     if role is not None and role not in TEAM_ROLES:
-        raise TeamRefused(422, "A team's role is Viewer or Manager, never Owner.")
+        raise TeamRefused(422, refusals.say("team_role_invalid"))
     return clean_name, clean_description, role
 
 

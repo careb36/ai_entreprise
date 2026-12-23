@@ -30,6 +30,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
 from models import User
 from schemas import STRICT, RequestModel
+from services.contracts import refusals
 from services.platform import mail, notifications
 from sqlmodel import Session
 
@@ -64,10 +65,10 @@ class PreferenceBody(RequestModel):
 def _person(user: User | None) -> User:
     """A signed-in person, not an API token (even without AUTH_REQUIRED)."""
     if user is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise HTTPException(status_code=401, detail=refusals.say("not_authenticated"))
     if getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
-            status_code=403, detail="Notifications belong to a person, not a token"
+            status_code=403, detail=refusals.say("notifications_person_only")
         )
     return user
 

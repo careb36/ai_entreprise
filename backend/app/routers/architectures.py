@@ -34,6 +34,7 @@ from models import Architecture, Specification, User
 from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import sod_requesters
 from services.planning import (
     adr_docs,
@@ -140,7 +141,9 @@ def _specification(
 ) -> Specification:
     spec = session.get(Specification, spec_id)
     if spec is None:
-        raise HTTPException(status_code=404, detail="Specification not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("specification_not_found")
+        )
     require_company_role(session, user, spec.company_id, role)
     return spec
 
@@ -156,11 +159,15 @@ def _load(
         query = query.with_for_update()
     arch = session.exec(query).first()
     if arch is None:
-        raise HTTPException(status_code=404, detail="Architecture not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("architecture_not_found")
+        )
     require_company_role(session, user, arch.company_id, role)
     spec = session.get(Specification, arch.specification_id)
     if spec is None:
-        raise HTTPException(status_code=404, detail="Specification not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("specification_not_found")
+        )
     return arch, spec
 
 
@@ -195,7 +202,7 @@ def _only_draft(arch: Architecture) -> None:
     if arch.status != "draft":
         raise HTTPException(
             status_code=409,
-            detail=f"The architecture is {arch.status}; revise it to get a new draft.",
+            detail=refusals.say("architecture_not_draft", status=arch.status),
         )
 
 
@@ -362,13 +369,17 @@ def draft_architecture(
     if spec.status != "approved":
         raise HTTPException(
             status_code=409,
-            detail=f"The specification is {spec.status}; an architecture is drafted from an approved one.",
+            detail=refusals.say(
+                "architecture_needs_approved_specification", status=spec.status
+            ),
         )
     existing = None
     if req.architecture_id is not None:
         existing, _ = _load(session, user, req.architecture_id, "Manager")
         if existing.specification_id != spec.id:
-            raise HTTPException(status_code=404, detail="Architecture not found")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("architecture_not_found")
+            )
         _only_draft(existing)
     elif (base := arch_versions.current(session, spec.company_id)) is not None:
         # The company has an architecture: the Architect revises it for this
@@ -390,7 +401,7 @@ def draft_architecture(
         content = arch_author.draft_from(request)
     except arch_author.ArchAuthorError as exc:
         raise HTTPException(
-            status_code=502, detail=f"The Architect gave no usable draft: {exc}"
+            status_code=502, detail=refusals.say("architect_no_draft", reason=exc)
         ) from exc
     arch = existing or Architecture(
         company_id=spec.company_id, specification_id=spec.id, title=content["title"]
@@ -415,7 +426,7 @@ def answer_question(
     _only_draft(arch)
     questions = list(arch.questions or [])
     if not 0 <= index < len(questions):
-        raise HTTPException(status_code=404, detail="No such question")
+        raise HTTPException(status_code=404, detail=refusals.say("question_not_found"))
     answer = " ".join(req.answer.split())
     questions[index] = {**questions[index], "answer": answer or None}
     arch.questions = questions
@@ -470,17 +481,23 @@ def revise_architecture(
     if arch.status != "approved":
         raise HTTPException(
             status_code=409,
-            detail=f"Only an approved architecture is revised; this one is {arch.status}.",
+            detail=refusals.say(
+                "architecture_revision_needs_approved", status=arch.status
+            ),
         )
     target = spec
     if req is not None and req.specification_id is not None:
         target = _specification(session, user, req.specification_id, "Manager")
         if target.company_id != arch.company_id:
-            raise HTTPException(status_code=404, detail="Specification not found")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("specification_not_found")
+            )
         if target.status != "approved":
             raise HTTPException(
                 status_code=409,
-                detail=f"The specification is {target.status}; a version is drafted for an approved one.",
+                detail=refusals.say(
+                    "version_needs_approved_specification", status=target.status
+                ),
             )
     _no_open_revision(session, arch)
     revision = arch_versions.start_revision(session, arch, target, _actor(user))
@@ -505,7 +522,7 @@ def write_architecture(
     if arch.status != "approved":
         raise HTTPException(
             status_code=409,
-            detail="Only an approved architecture is written to the repository.",
+            detail=refusals.say("architecture_write_needs_approved"),
         )
     try:
         written = arch_author.write_document(
@@ -515,10 +532,10 @@ def write_architecture(
             WRITE_TIMEOUT_SECONDS,
         )
     except arch_author.ArchAuthorError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise HTTPException(status_code=409, detail=refusals.of(exc)) from exc
     except DaemonUnavailable as exc:
         raise HTTPException(
-            status_code=503, detail=f"No workspace daemon answered: {exc}"
+            status_code=503, detail=refusals.say("daemon_no_answer", reason=exc)
         ) from exc
     except DaemonError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc

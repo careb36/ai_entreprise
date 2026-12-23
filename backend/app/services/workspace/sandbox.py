@@ -20,6 +20,7 @@ from config import settings
 from nats_client import NATSClient
 from off_loop import on_loop
 
+from services.contracts import refusals
 from services.contracts.sandbox_report import check_sandbox  # noqa: F401 - re-exported
 
 MODES = ("host", "container", "bwrap")
@@ -194,7 +195,7 @@ def reset_cache(
 
     path = project_path(session, company_id)
     if not path:
-        raise CacheResetRefused(409, "The company has no project folder")
+        raise CacheResetRefused(409, refusals.say("project_folder_unset"))
     try:
         reply = on_loop(
             daemon_request,
@@ -207,7 +208,7 @@ def reset_cache(
         raise CacheResetRefused(e.status, e.message) from e
     volume = reply.get("volume_reset")
     if not isinstance(volume, dict):
-        raise CacheResetRefused(502, "The workspace daemon sent an unreadable answer")
+        raise CacheResetRefused(502, refusals.say("daemon_unreadable"))
     environment = reply.get("environment_reset")
     result = {
         "volume": reply.get("volume"),

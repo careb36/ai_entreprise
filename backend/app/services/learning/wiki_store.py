@@ -28,7 +28,7 @@ from typing import Any
 from models import WikiLink, WikiPage, WikiPageVersion, WikiSettings
 from sqlmodel import Session, select
 
-from services.contracts import wiki
+from services.contracts import refusals, wiki
 from services.learning import wiki_sources
 
 
@@ -207,10 +207,10 @@ def accept(session: Session, version: WikiPageVersion, by: str) -> WikiPage:
     """A person puts a proposed version in force; its citations are checked
     again, since the records may have changed since it was proposed."""
     if version.status != wiki.PROPOSED:
-        raise WikiError("Only a proposed version can be accepted", 409)
+        raise WikiError(refusals.say("wiki_accept_status"), 409)
     page = session.get(WikiPage, version.page_id)
     if page is None:
-        raise WikiError("The page is gone", 404)
+        raise WikiError(refusals.say("wiki_page_gone"), 404)
     resolved = wiki_sources.resolve(
         session, page.company_id, wiki.citations(version.body)
     )
@@ -233,10 +233,10 @@ def reject(
     session: Session, version: WikiPageVersion, by: str, reason: str | None = None
 ) -> WikiPage:
     if version.status != wiki.PROPOSED:
-        raise WikiError("Only a proposed version can be rejected", 409)
+        raise WikiError(refusals.say("wiki_reject_status"), 409)
     page = session.get(WikiPage, version.page_id)
     if page is None:
-        raise WikiError("The page is gone", 404)
+        raise WikiError(refusals.say("wiki_page_gone"), 404)
     version.status = wiki.REJECTED
     version.decided_by = (by or "").strip()[:200] or wiki.PERSON
     version.decided_at = _now()

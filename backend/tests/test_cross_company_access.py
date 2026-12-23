@@ -112,7 +112,7 @@ def test_only_a_manager_sets_where_the_companys_agents_write(
     )
 
     assert response.status_code == 403
-    assert response.json() == {"detail": detail}
+    assert response.json()["detail"] == detail
     assert _paths(sqlite_session, company.id) == ["/home/victim/app"]
 
 

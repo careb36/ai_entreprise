@@ -438,6 +438,17 @@ proof, for the export route and the documentation pack's extract. Sending them:
 [release](release.md).
 Design: [`AUDIT_ANCHORS.md`](../archive/design/AUDIT_ANCHORS.md).
 
+### Refused requests
+
+`backend/app/exception_handlers.py` answers a refusal said through
+`services/contracts/refusals.py` with `detail` as the text it always was, and
+`code` and `params` beside it; the page words the code (issue #1010). A 422
+adds the limit the field declares, never the value sent. Raise a refusal a
+person can meet with `refusals.say`: `backend/tests/uncoded_refusals.json`
+counts those still said with a bare text, per file, and only shrinks. Sign-in,
+registration, invitation, password, single sign-on and SCIM answers stay out of
+it, so none says more than it did.
+
 ### Metrics and the rest
 
 - `agent_service.py`: publishes `workspace.generate` and writes audit rows.

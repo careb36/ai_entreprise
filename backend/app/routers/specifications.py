@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from models import Architecture, ProjectDiscovery, Specification, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import sod_requesters
 from services.planning import (
     document_approval,
@@ -120,7 +121,9 @@ def _load(
         query = query.with_for_update()
     spec = session.exec(query).first()
     if spec is None:
-        raise HTTPException(status_code=404, detail="Specification not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("specification_not_found")
+        )
     require_company_role(session, user, spec.company_id, role)
     return spec
 
@@ -141,7 +144,7 @@ def _only_draft(spec: Specification) -> None:
     if spec.status != "draft":
         raise HTTPException(
             status_code=409,
-            detail=f"The specification is {spec.status}; revise it to get a new draft.",
+            detail=refusals.say("specification_not_draft", status=spec.status),
         )
 
 
@@ -217,14 +220,14 @@ def draft_specification(
     """
     require_company_role(session, user, req.company_id, "Manager")
     if not req.brief.strip() and req.specification_id is None:
-        raise HTTPException(
-            status_code=422, detail="A brief is required for a new draft"
-        )
+        raise HTTPException(status_code=422, detail=refusals.say("brief_required"))
     existing = None
     if req.specification_id is not None:
         existing = _load(session, user, req.specification_id, "Manager")
         if existing.company_id != req.company_id:
-            raise HTTPException(status_code=404, detail="Specification not found")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("specification_not_found")
+            )
         _only_draft(existing)
     discovery = session.exec(
         select(ProjectDiscovery)
@@ -243,7 +246,7 @@ def draft_specification(
         content = spec_author.draft_from(request)
     except spec_author.SpecAuthorError as exc:
         raise HTTPException(
-            status_code=502, detail=f"The PO gave no usable draft: {exc}"
+            status_code=502, detail=refusals.say("po_no_draft", reason=exc)
         ) from exc
     spec = existing or Specification(company_id=req.company_id, title=content["title"])
     _apply(spec, content, spec_author.PO_ROLE)
@@ -274,7 +277,7 @@ def answer_question(
     _only_draft(spec)
     questions = list(spec.questions or [])
     if not 0 <= index < len(questions):
-        raise HTTPException(status_code=404, detail="No such question")
+        raise HTTPException(status_code=404, detail=refusals.say("question_not_found"))
     answer = " ".join(req.answer.split())
     questions[index] = {**questions[index], "answer": answer or None}
     spec.questions = questions
@@ -337,11 +340,13 @@ def diff_specification(
     other_id = against if against is not None else spec.supersedes_id
     if other_id is None:
         raise HTTPException(
-            status_code=409, detail="No previous version to diff against"
+            status_code=409, detail=refusals.say("specification_no_previous")
         )
     other = session.get(Specification, other_id)
     if other is None:
-        raise HTTPException(status_code=404, detail="Specification not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("specification_not_found")
+        )
     require_company_role(session, user, other.company_id, "Viewer")
     # Diff the older version against the newer one: older -> newer.
     if (other.version or 0) <= (spec.version or 0):
@@ -381,7 +386,9 @@ def revise_specification(
     if spec.status != "approved":
         raise HTTPException(
             status_code=409,
-            detail=f"Only an approved specification is revised; this one is {spec.status}.",
+            detail=refusals.say(
+                "specification_revision_needs_approved", status=spec.status
+            ),
         )
     open_revision = session.exec(
         select(Specification).where(

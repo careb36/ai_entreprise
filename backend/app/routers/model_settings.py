@@ -32,6 +32,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException
 from models import Company, ProviderConnection, User
 from schemas import RequestModel
+from services.contracts import refusals
 from services.models import (
     calibration,
     company_models,
@@ -55,7 +56,7 @@ class ModelSettings(RequestModel):
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return company
 
 

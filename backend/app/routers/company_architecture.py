@@ -18,6 +18,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException
 from models import Architecture, Company, Specification, User
 from schemas import RequestModel
+from services.contracts import refusals
 from services.planning import arch_versions
 from sqlmodel import Session, select
 
@@ -39,7 +40,7 @@ def _company(
 ) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     require_company_role(session, user, company_id, role)
     return company
 
@@ -47,7 +48,9 @@ def _company(
 def _full(session: Session, arch: Architecture) -> dict:
     spec = session.get(Specification, arch.specification_id)
     if spec is None:
-        raise HTTPException(status_code=404, detail="Specification not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("specification_not_found")
+        )
     return serialize(session, arch, spec)
 
 
@@ -102,7 +105,9 @@ def get_version(
         .order_by(Architecture.id.desc())
     ).first()
     if arch is None:
-        raise HTTPException(status_code=404, detail="No such version")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("architecture_version_not_found")
+        )
     return _full(session, arch)
 
 
@@ -122,11 +127,15 @@ def revise_for_specification(
     _company(session, user, company_id, "Manager")
     spec = session.get(Specification, req.specification_id)
     if spec is None or spec.company_id != company_id:
-        raise HTTPException(status_code=404, detail="Specification not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("specification_not_found")
+        )
     if spec.status != "approved":
         raise HTTPException(
             status_code=409,
-            detail=f"The specification is {spec.status}; a version is drafted for an approved one.",
+            detail=refusals.say(
+                "version_needs_approved_specification", status=spec.status
+            ),
         )
     base = session.exec(
         select(Architecture)
@@ -137,7 +146,7 @@ def revise_for_specification(
     if base is None:
         raise HTTPException(
             status_code=409,
-            detail="The company has no approved architecture to revise yet.",
+            detail=refusals.say("company_architecture_missing"),
         )
     open_revision = arch_versions.open_draft(session, company_id)
     if open_revision is not None:

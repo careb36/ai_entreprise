@@ -45,6 +45,7 @@ from pydantic import BaseModel, Field, field_validator
 from rate_limit import caller_key
 from schemas import BugReportRequest, BugStatusUpdateRequest, RequestModel
 from security import limiter
+from services.contracts import refusals
 from services.management.support_agent import (
     CATEGORIES,
     SEVERITIES,
@@ -150,7 +151,9 @@ def report_bug(
     if req.company_id is not None:
         user = current_user_if_required(request, session)
         if session.get(Company, req.company_id) is None:
-            raise HTTPException(status_code=404, detail="Company not found")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("company_not_found")
+            )
         require_company_role(session, user, req.company_id, "Viewer")
     # Nothing the reporter did not choose: a default would pass for their claim.
     severity = _known(req.severity, SEVERITIES, "severity") or None
@@ -224,7 +227,7 @@ def list_tickets(
     if own is not None:
         if reporter_email and reporter_email.strip().lower() != own:
             raise HTTPException(
-                status_code=403, detail="You can only see your own tickets"
+                status_code=403, detail=refusals.say("ticket_not_yours")
             )
         reporter_email = own
     query = select(BugReport)
@@ -287,7 +290,9 @@ def get_ticket(
     if report and own is not None and (report.reporter_email or "").lower() != own:
         report = None
     if not report:
-        raise HTTPException(status_code=404, detail=f"Ticket {ticket_num} not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("ticket_not_found", ticket=ticket_num)
+        )
     return {
         "id": report.id,
         "ticket_num": report.ticket_num,
@@ -353,7 +358,9 @@ def update_ticket_status(
         select(BugReport).where(BugReport.ticket_num == ticket_num.upper())
     ).first()
     if not report:
-        raise HTTPException(status_code=404, detail=f"Ticket {ticket_num} not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("ticket_not_found", ticket=ticket_num)
+        )
 
     was_terminal = report.status in TERMINAL_STATUSES
     report.status = req.status
@@ -465,7 +472,9 @@ async def support_chat(
             return {"reply": reply}
     except Exception as e:  # noqa: BLE001 - Translate upstream chat failures to a sanitized API error.
         logger.warning(f"Support chat LLM error: {e}")
-        raise HTTPException(status_code=503, detail="LLM service unavailable")
+        raise HTTPException(
+            status_code=503, detail=refusals.say("model_service_unavailable")
+        )
 
 
 @router.get("/logs")
@@ -485,4 +494,4 @@ def download_support_logs(
             path=log_path,
             filename=f"fabrique_support_logs_{datetime.now(UTC).strftime('%Y%m%d')}.jsonl",
         )
-    raise HTTPException(status_code=404, detail="Log file not found.")
+    raise HTTPException(status_code=404, detail=refusals.say("log_file_not_found"))

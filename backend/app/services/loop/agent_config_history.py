@@ -33,6 +33,7 @@ from models import Agent
 from models.audit import AuditLog
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.platform.agent_service import AgentService
 
 AUDIT_ACTION = "agent_config_changed"
@@ -152,7 +153,7 @@ def rollback_payload(
         or row.interaction_id != interaction(agent.id)
         or row.action != AUDIT_ACTION
     ):
-        raise RevisionRefused(404, "No such revision of this agent")
+        raise RevisionRefused(404, refusals.say("agent_revision_not_found"))
     revision = _row(row)
     restore = {
         f: revision["from"].get(f) for f in revision["changed"] if f in CONFIG_FIELDS
@@ -160,7 +161,5 @@ def rollback_payload(
     current = snapshot(agent)
     moved = [f for f in restore if current.get(f) != revision["to"].get(f)]
     if all(current.get(f) == v for f, v in restore.items()):
-        raise RevisionRefused(
-            409, "The agent already has the values this revision replaced"
-        )
+        raise RevisionRefused(409, refusals.say("agent_revision_same"))
     return restore, moved

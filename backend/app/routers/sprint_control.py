@@ -30,6 +30,7 @@ from logging_config import logger
 from models import Company, Sprint, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import live_state, preconditions, run_window_gate, sprint_control
 from services.release import git_setup
 from services.tools import research_tools
@@ -54,11 +55,13 @@ def dispatch_sprint_tasks(
     """
     sprint = session.get(Sprint, sprint_id)
     if not sprint:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
 
     require_company_role(session, user, sprint.company_id, "Manager")
     if sprint_control.is_halted(sprint.status):
-        raise HTTPException(status_code=409, detail=f"Sprint is {sprint.status}")
+        raise HTTPException(
+            status_code=409, detail=refusals.say("sprint_halted", status=sprint.status)
+        )
     require_preconditions(session, sprint.company_id)
     # Outside the company's run window the tasks wait for it (issue #736).
     outcome = run_window_gate.dispatch_or_defer(session, sprint)
@@ -75,7 +78,7 @@ def dispatch_sprint_tasks(
 def _managed_sprint(session: Session, sprint_id: int, user: User | None) -> Sprint:
     sprint = session.get(Sprint, sprint_id)
     if not sprint:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Manager")
     return sprint
 
@@ -100,7 +103,7 @@ def start_planned_sprint(
     if sprint.status != sprint_control.PLANNED:
         raise HTTPException(
             status_code=409,
-            detail=f"Only a planned sprint can start; this one is {sprint.status}",
+            detail=refusals.say("sprint_not_planned", status=sprint.status),
         )
     require_preconditions(session, sprint.company_id)
     sprint.status = sprint_control.ACTIVE
@@ -120,7 +123,7 @@ def stop_sprint(
     sprint = _managed_sprint(session, sprint_id, user)
     if sprint.status in ("completed", sprint_control.CANCELLED):
         raise HTTPException(
-            status_code=409, detail=f"Sprint is already {sprint.status}"
+            status_code=409, detail=refusals.say("sprint_already", status=sprint.status)
         )
     stopped = sprint_control.stop(session, sprint)
     session.commit()
@@ -138,7 +141,9 @@ def pause_sprint(
     if sprint.status == sprint_control.PAUSED:
         return {"status": "already_paused"}
     if not sprint_control.pause(session, sprint):
-        raise HTTPException(status_code=409, detail=f"Sprint is {sprint.status}")
+        raise HTTPException(
+            status_code=409, detail=refusals.say("sprint_halted", status=sprint.status)
+        )
     session.commit()
     return {"status": "paused"}
 
@@ -171,7 +176,7 @@ def sprint_live_state(
     """Who is working on the sprint now and its health tiles, from the records."""
     sprint = session.get(Sprint, sprint_id)
     if not sprint:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     return live_state.of_sprint(session, session.get_bind(), sprint)
 
@@ -190,7 +195,7 @@ def get_autonomy(
     require_company_role(session, user, company_id, "Viewer")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return {"company_id": company_id, "autonomy_level": company.autonomy_level}
 
 
@@ -210,7 +215,7 @@ def set_autonomy(
     require_company_role(session, user, company_id, "Manager")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     company.autonomy_level = req.autonomy_level
     session.add(company)
     session.commit()
@@ -258,7 +263,7 @@ def get_research_hosts(
     require_company_role(session, user, company_id, "Viewer")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return _research_payload(company)
 
 
@@ -274,12 +279,14 @@ def set_research_hosts(
     require_company_role(session, user, company_id, "Manager")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     hosts: list[str] = []
     for raw in req.hosts:
         host = raw.strip().lower()
         if not research_tools.valid_host(host):
-            raise HTTPException(status_code=422, detail=f"not a host name: {raw}")
+            raise HTTPException(
+                status_code=422, detail=refusals.say("host_name_invalid", value=raw)
+            )
         if host not in hosts:
             hosts.append(host)
     company.research_hosts = hosts
@@ -321,7 +328,7 @@ def get_sandbox(
     require_company_role(session, user, company_id, "Viewer")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return _sandbox_payload(company)
 
 
@@ -337,7 +344,7 @@ def set_sandbox(
     require_company_role(session, user, company_id, "Manager")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     mode = (req.mode or "").strip().lower() or None
     if mode is not None and mode not in sandbox.MODES:
         raise HTTPException(status_code=422, detail=f"not a sandbox mode: {req.mode}")
@@ -345,7 +352,9 @@ def set_sandbox(
     for raw in req.env:
         name = raw.strip()
         if not sandbox.valid_env_name(name):
-            raise HTTPException(status_code=422, detail=f"not a variable name: {raw}")
+            raise HTTPException(
+                status_code=422, detail=refusals.say("variable_name_invalid", value=raw)
+            )
         if name not in names:
             names.append(name)
     company.delivery_sandbox = mode
@@ -371,7 +380,7 @@ def reset_sandbox_cache(
 
     require_company_role(session, user, company_id, "Manager")
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     actor = (user.full_name or user.email) if user is not None else "A person"
     try:
         return sandbox.reset_cache(
@@ -423,7 +432,7 @@ def get_stack_profile(
     require_company_role(session, user, company_id, "Viewer")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return _stack_profile_payload(company)
 
 
@@ -438,7 +447,7 @@ def set_stack_profile(
     require_company_role(session, user, company_id, "Manager")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     try:
         overrides = stack_roots.validate_overrides(req.profile)
     except (TypeError, ValueError) as e:
@@ -466,7 +475,7 @@ def get_git_workflow(
     require_company_role(session, user, company_id, "Viewer")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     if not check:
         return _git_payload(company)
     status = git_setup.base_status(request, session, company)
@@ -488,7 +497,7 @@ def set_git_workflow(
     require_company_role(session, user, company_id, "Manager")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     base = git_setup.clean_base(req.git_base_branch)
     company.git_workflow = req.git_workflow
     company.git_base_branch = base

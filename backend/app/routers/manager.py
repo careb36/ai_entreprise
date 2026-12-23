@@ -21,6 +21,7 @@ from database import get_session
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from models import Company, User
 from models.manager import ManagerDecision
+from services.contracts import refusals
 from services.management import (
     manager_actions,
     manager_brief,
@@ -88,7 +89,7 @@ def put_manager_policy(
     """Replace the company's policy (Manager). Audited."""
     require_company_role(session, user, company_id, "Manager")
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     try:
         policy = manager_policy.validate(payload)
     except manager_policy.PolicyError as exc:
@@ -141,7 +142,7 @@ def override_manager_decision(
     """Take back a decision the Manager agent took alone (Manager)."""
     row = session.get(ManagerDecision, decision_id)
     if row is None:
-        raise HTTPException(status_code=404, detail="Decision not found")
+        raise HTTPException(status_code=404, detail=refusals.say("decision_not_found"))
     require_company_role(session, user, row.company_id, "Manager")
     try:
         return manager_actions.override(session, row, _actor(user))
@@ -172,5 +173,5 @@ def get_brief(
     require_company_role(session, user, company_id, "Viewer")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return manager_brief.brief(session, company, since)

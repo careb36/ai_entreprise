@@ -4,7 +4,8 @@ The prompts ask for the person's prose in that language and keep in English
 what a program reads (``services/contracts/language.py``); the fixed Glassroom
 messages carry a key the live view translates, and every key the backend
 sends has its text in both ``en.json`` and ``es.json``. So does every code of the
-platform's stored texts (``services/contracts/text_codes.py``).
+platform's stored texts (``services/contracts/text_codes.py``) and every code of
+a refused request (``services/contracts/refusals.py``).
 """
 
 from __future__ import annotations
@@ -16,12 +17,16 @@ from functools import cache
 from pathlib import Path
 from uuid import uuid4
 
+from exception_handlers import register_exception_handlers
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 from models import BacklogItem, Company, Sprint
 from models.integration import SprintIntegration
-from services.contracts import language, text_codes, verdict_gaps
+from pydantic import BaseModel, Field, field_validator
+from services.contracts import language, refusals, text_codes, verdict_gaps
 from services.loop import branch_overlap
 from services.loop.worker import delivery_comment, review_prompt
-from services.release import integration_events
+from services.release import integration_events, integration_publish
 from services.tasks import task_events
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -264,3 +269,195 @@ def test_every_gap_of_a_verdict_has_words_in_both_languages():
             "evidence"
         ]
         assert set(verdict_gaps.CODES) == set(evidence["gap"]), locale
+
+
+# --- Why the API refused a request (contracts/refusals) -------------------------
+
+# Refusals that carry no code on purpose. Sign-in, registration, invitation,
+# password and single sign-on answers keep the words they have, alike for an
+# account that exists and one that does not; SCIM's error format is its RFC's
+# (7644, section 3.12); the chat platforms call their routes, no person reads them.
+UNCODED_ON_PURPOSE = (
+    "auth_deps.py",
+    "routers/auth.py",
+    "routers/chat_interactions.py",
+    "routers/invitations.py",
+    "routers/scim",
+    "routers/sso",
+    "routers/team_sso.py",
+    "services/platform/password_change.py",
+    "services/platform/sso_",
+)
+BASELINE = ROOT / "backend/tests/uncoded_refusals.json"
+
+
+@cache
+def _trees() -> dict[str, ast.Module]:
+    return {
+        path.relative_to(APP).as_posix(): ast.parse(path.read_text())
+        for path in sorted(APP.rglob("*.py"))
+    }
+
+
+def _called(node: ast.Call) -> str:
+    return getattr(node.func, "id", getattr(node.func, "attr", ""))
+
+
+def _answered() -> set[str]:
+    """The exceptions a router turns into its answer (``except X as exc: raise
+    HTTPException(..., detail=exc.detail)``), so their text is a ``detail``."""
+    names = set()
+    for where, tree in _trees().items():
+        if not where.startswith("routers/"):
+            continue
+        for handler in ast.walk(tree):
+            if not isinstance(handler, ast.ExceptHandler) or not handler.name:
+                continue
+            used = any(
+                isinstance(leaf, ast.Name) and leaf.id == handler.name
+                for call in ast.walk(handler)
+                if isinstance(call, ast.Call) and _called(call) == "HTTPException"
+                for leaf in ast.walk(call)
+            )
+            if used and handler.type is not None:
+                names |= {
+                    getattr(kind, "id", getattr(kind, "attr", ""))
+                    for kind in ast.walk(handler.type)
+                    if isinstance(kind, ast.Name | ast.Attribute)
+                }
+    builtin = {"Exception", "ValueError", "TypeError", "RuntimeError"}
+    return {name for name in names if name[:1].isupper()} - builtin
+
+
+def _is_sentence(node: ast.AST) -> bool:
+    """A text written where it is raised: a literal with a space, or an f-string."""
+    if isinstance(node, ast.JoinedStr):
+        return True
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and " " in node.value
+    )
+
+
+def _uncoded() -> dict[str, int]:
+    """How many refusals of each file are said with a text that has no code."""
+    refused = _answered() | {"HTTPException"}
+    found: dict[str, int] = {}
+    for where, tree in _trees().items():
+        if where.startswith(UNCODED_ON_PURPOSE):
+            continue
+        count = sum(
+            any(map(_is_sentence, [*call.args, *(k.value for k in call.keywords)]))
+            for call in ast.walk(tree)
+            if isinstance(call, ast.Call) and _called(call) in refused
+        )
+        if count:
+            found[where] = count
+    return found
+
+
+def test_a_new_refusal_is_said_with_a_code():
+    """The refusals said with a bare text may only shrink, file by file. Say a
+    new one with ``refusals.say``; when a count falls, lower it in the baseline."""
+    assert _uncoded() == json.loads(BASELINE.read_text())["files"]
+
+
+def _refusal_words(locale: str) -> dict[str, str]:
+    return json.loads((ROOT / f"frontend/src/i18n/{locale}.json").read_text())[
+        "apiErrors"
+    ]["refusal"]
+
+
+def test_every_refusal_has_its_words_in_both_languages_with_its_parameters():
+    params = {code: refusals.placeholders(code) for code in refusals.REFUSALS}
+    assert not set(params) & set(refusals.STRUCTURED)
+    params |= {code: set(names) for code, names in refusals.STRUCTURED.items()}
+    for locale in ("en", "es"):
+        words = _refusal_words(locale)
+        assert set(words) == set(params), locale
+        for code, text in words.items():
+            assert set(re.findall(r"{{(\w+)}}", text)) == params[code], (locale, code)
+
+
+def test_a_refusal_s_code_says_no_more_than_its_sentence():
+    # One code, one sentence: two cases that read alike cannot be told apart.
+    assert len(set(refusals.REFUSALS.values())) == len(refusals.REFUSALS)
+    said: dict[str, int] = {}
+    for where, tree in _trees().items():
+        for call in ast.walk(tree):
+            if (
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and call.func.attr == "say"
+                and getattr(call.func.value, "id", "") == "refusals"
+                and isinstance(call.args[0], ast.Constant)
+            ):
+                code = call.args[0].value
+                assert code in refusals.REFUSALS, (where, code)
+                given = {k.arg for k in call.keywords}
+                assert given == refusals.placeholders(code), (where, code)
+                said[code] = said.get(code, 0) + 1
+    by_name = set(integration_publish.REFUSALS.values()) | {"integration_unpublishable"}
+    assert set(refusals.REFUSALS) == set(said) | by_name
+
+
+class _Body(BaseModel):
+    name: str = Field(max_length=5)
+    text: str = ""
+
+    @field_validator("text")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if value == " ":
+            raise ValueError(refusals.say("body_blank"))
+        return value
+
+
+def _answer(raises: Exception) -> TestClient:
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    @app.get("/")
+    def refuse():
+        raise raises
+
+    @app.post("/")
+    def take(body: _Body):
+        return body
+
+    return TestClient(app)
+
+
+def test_a_coded_refusal_keeps_its_text_and_adds_its_code():
+    detail = refusals.say("role_required", role="Manager")
+    answer = _answer(HTTPException(403, detail, headers={"X-Why": "role"})).get("/")
+    assert answer.status_code == 403
+    assert answer.headers["x-why"] == "role"
+    assert answer.json() == {
+        "detail": "Requires Manager role",
+        "code": "role_required",
+        "params": {"role": "Manager"},
+    }
+    # A text with no code, and an object, are answered as they always were.
+    for plain in ("boom", {"code": "x", "message": "y"}):
+        assert _answer(HTTPException(409, plain)).get("/").json() == {"detail": plain}
+
+
+def test_a_refusal_raised_in_a_service_keeps_its_code():
+    said = refusals.say("relation_self")
+    assert refusals.of(ValueError(said)) is said
+    assert refusals.beside(refusals.of(ValueError("other"))) == {}
+    # A value of another type is served as text, never as an object.
+    detail = refusals.say("daemon_no_answer", reason=TimeoutError("30 s"))
+    assert refusals.beside(detail)["params"] == {"reason": "30 s"}
+
+
+def test_a_422_says_the_limit_and_the_code_but_never_the_value():
+    client = _answer(HTTPException(400))
+    sent = "a value that is too long"
+    long, blank = client.post("/", json={"name": sent, "text": " "}).json()["detail"]
+    assert long["params"] == {"max_length": 5}
+    assert (blank["code"], blank["params"]) == ("body_blank", {})
+    assert blank["msg"] == f"Value error, {refusals.say('body_blank')}"
+    assert sent not in json.dumps([long, blank])

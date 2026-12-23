@@ -35,6 +35,7 @@ from models.integration import SprintIntegration
 from models.review import RunPublication
 from sqlmodel import Session
 
+from services.contracts import refusals
 from services.evidence.review_changes import run_changes
 from services.platform import forge_policy_setting
 from services.platform.agent_service import AgentService
@@ -69,10 +70,10 @@ def run_merge_spec(
     )
     git = run_changes(session, run).get("git") or {}
     if not git.get("branch") or not git.get("repository"):
-        raise PublishRefused(409, "This run was not delivered on a Git branch")
+        raise PublishRefused(409, refusals.say("run_not_on_branch"))
     commit = git.get("commit") or git.get("parent")
     if not commit:
-        raise PublishRefused(409, "This run's delivery names no commit to merge")
+        raise PublishRefused(409, refusals.say("run_no_commit_merge"))
     # Local: nothing is pushed; the policy goes with every git request (#727).
     return forge_policy_setting.stamp(
         session,
@@ -124,21 +125,20 @@ def integration_merge_spec(
     if row.status == "conflict":
         raise PublishRefused(
             409,
-            "The integration stopped at a conflict: integrate again once it is resolved",
+            refusals.say("integration_conflict"),
         )
     if row.status == "tests_failed":
         raise PublishRefused(
             409,
-            "The suite failed on the integrated branch: fix it, or merge it yourself",
+            refusals.say("integration_suite_failed"),
         )
     if row.status == "checks_failed":
         raise PublishRefused(
             409,
-            "The type check or the lint failed on the integrated branch: fix it, "
-            "or merge it yourself",
+            refusals.say("integration_checks_failed"),
         )
     if not row.repository or not row.commit:
-        raise PublishRefused(409, "This integration names no commit to merge")
+        raise PublishRefused(409, refusals.say("integration_no_commit_merge"))
     try:
         # Observed from git, never from what the tasks declared.
         protected_merge.guard(
@@ -181,7 +181,7 @@ def _observed(reply: dict[str, Any]) -> dict[str, Any]:
         or not all(_SHA.match(facts[k]) for k in ("commit", "before", "after"))
         or not facts["base"]
     ):
-        raise PublishRefused(502, "The workspace daemon sent an unreadable answer")
+        raise PublishRefused(502, refusals.say("daemon_unreadable"))
     return {
         **facts,
         "already": bool(reply.get("already")),

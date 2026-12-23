@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from models import SavedView, User
 from pydantic import ConfigDict
 from schemas import RequestModel
-from services.contracts import task_filters
+from services.contracts import refusals, task_filters
 from services.platform.agent_service import AgentService
 from services.tasks import saved_views, task_filter
 from sqlmodel import Session
@@ -138,7 +138,7 @@ def filter_tasks(
         except saved_views.ViewError as exc:
             raise _view_error(exc) from exc
         if view.company_id != company_id:
-            raise HTTPException(status_code=404, detail="View not found")
+            raise HTTPException(status_code=404, detail=refusals.say("view_not_found"))
         try:
             view_tree = saved_views.stored_filter(view)
         except task_filters.FilterRefused as exc:
@@ -221,7 +221,7 @@ def create_view(
 def _readable(session: Session, view_id: int, user: User | None) -> SavedView:
     view = session.get(SavedView, view_id)
     if view is None:
-        raise HTTPException(status_code=404, detail="View not found")
+        raise HTTPException(status_code=404, detail=refusals.say("view_not_found"))
     require_company_role(session, user, view.company_id, "Viewer")
     try:
         return saved_views.readable(session, view_id, _user_id(user))

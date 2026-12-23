@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from passwords import check_new_password
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from services.contracts import refusals
 from services.contracts.emails import normalize_email
 
 # Fields that decide who may do what or whose data it is. A request body may
@@ -262,7 +263,7 @@ class ReviewCommentCreate(RequestModel):
             raise ValueError("a line needs the path of its file")
         self.body = self.body.strip()
         if not self.body:
-            raise ValueError("body must not be blank")
+            raise ValueError(refusals.say("body_blank"))
         return self
 
 
@@ -342,11 +343,11 @@ class AgentRunApprovalRequest(RequestModel):
             raise ValueError("decision must be 'approved' or 'rejected'")
         self.approver_name = self.approver_name.strip()
         if not self.approver_name:
-            raise ValueError("approver_name must not be empty")
+            raise ValueError(refusals.say("approver_name_empty"))
         if self.decision == "rejected" and (
             not self.feedback or not self.feedback.strip()
         ):
-            raise ValueError("feedback is required when decision is 'rejected'")
+            raise ValueError(refusals.say("feedback_required"))
         if self.rejection_category is not None:
             if self.rejection_category not in {"scope", "quality", "security", "other"}:
                 raise ValueError("invalid rejection_category")
@@ -409,7 +410,7 @@ class InviteMemberRequest(RequestModel):
     def _normalise_email(cls, value: str) -> str:
         value = normalize_email(value)
         if "@" not in value:
-            raise ValueError("email must be an address")
+            raise ValueError(refusals.say("email_invalid"))
         return value
 
 

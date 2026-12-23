@@ -101,8 +101,11 @@ in `backend/tests/test_check_frontend_architecture.py`).
   `GET /v1/capabilities`. A write that got no answer (`isUnanswered`) says that
   it may have been done, never that it failed.
 - **An error says the server's reason.** Show a failure with `errorDetail`: the
-  answer's `detail`, a 422's fields as one line, else a translated sentence for
-  the status (`services/api/errorText.ts`). Never `error.message` alone, and
+  words of its `code` (`apiErrors.refusal`, from the server's
+  `services/contracts/refusals.py`), a 422's fields as one line with their
+  labels (`apiErrors.field`, `apiErrors.invalid`), else the answer's `detail` as
+  sent, else a translated sentence for the status
+  (`services/api/errorText.ts`). Never `error.message` alone, and
   never a claim the client cannot know.
 - **A 429 is waited out.** When the caller's request budget is spent
   (`scope: "api"`), `services/api/rateLimit.ts` answers every request in the

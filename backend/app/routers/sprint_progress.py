@@ -22,6 +22,7 @@ from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
 from models import BacklogItem, Specification, Sprint, User
+from services.contracts import refusals
 from services.tasks import progress, progress_snapshot
 from sqlmodel import Session, select
 
@@ -40,7 +41,7 @@ def sprint_progress(
     """The live series of an open sprint, the latest snapshot of a closed one."""
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     snapshots = progress_snapshot.snapshots_of(session, sprint.id)
     # The company's audit chain is walked once for every snapshot.
@@ -84,7 +85,9 @@ def specification_progress(
     """Per requirement: tasks covering it, claimed, done and verified."""
     spec = session.get(Specification, spec_id)
     if spec is None:
-        raise HTTPException(status_code=404, detail="Specification not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("specification_not_found")
+        )
     require_company_role(session, user, spec.company_id, "Viewer")
     sprint_ids = list(
         session.exec(

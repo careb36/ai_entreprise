@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import Company, CompanyMember, User, WstgReview
 from pydantic import Field, field_validator
 from schemas import RequestModel
+from services.contracts import refusals
 from services.planning import wstg_plan
 from services.planning.project_docs import collect, wstg_status
 from services.planning.project_docs.refs import digest
@@ -58,7 +59,7 @@ def _company(
 ) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     require_company_role(session, user, company.id, role)
     return company
 
@@ -147,11 +148,11 @@ def record_review(
             status_code=422, detail=f"No WSTG test {req.wstg_id!r} in the catalogue"
         )
     if req.reviewed_on > datetime.now(UTC).date():
-        raise HTTPException(status_code=422, detail="The review date is in the future")
+        raise HTTPException(status_code=422, detail=refusals.say("review_date_future"))
     if req.result == "not_applicable" and not req.note:
         raise HTTPException(
             status_code=422,
-            detail="A test marked not applicable needs a note saying why",
+            detail=refusals.say("not_applicable_needs_note"),
         )
     review = WstgReview(
         company_id=company.id,

@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import Company, PersonStatement, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.planning.project_docs import collect, statements
 from services.planning.project_docs.refs import digest
 from services.platform import teams
@@ -52,7 +53,7 @@ def _company(
         query = query.with_for_update()
     company = session.exec(query).first()
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     require_company_role(session, user, company.id, role)
     return company
 
@@ -216,7 +217,7 @@ def write_section(
     key = _section(section)
     text = req.text.strip()
     if not text:
-        raise HTTPException(status_code=422, detail="The statement is empty")
+        raise HTTPException(status_code=422, detail=refusals.say("statement_empty"))
     row = _record(session, user, company, key, text)
     session.commit()
     session.refresh(row)
@@ -238,9 +239,7 @@ def withdraw_section(
     key = _section(section)
     previous = _current(session, company.id, key)
     if previous is None or previous.text is None:
-        raise HTTPException(
-            status_code=409, detail="The section has no statement to withdraw"
-        )
+        raise HTTPException(status_code=409, detail=refusals.say("statement_missing"))
     row = _record(session, user, company, key, None)
     session.commit()
     session.refresh(row)

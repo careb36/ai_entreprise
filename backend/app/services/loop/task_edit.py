@@ -30,7 +30,7 @@ from typing import Any
 from models import BacklogItem, Sprint
 from sqlmodel import Session
 
-from services.contracts import task_text, text_codes
+from services.contracts import refusals, task_text, text_codes
 from services.loop import board_moves
 from services.platform.agent_service import AgentService
 from services.tasks import task_events
@@ -65,12 +65,12 @@ def _changes(
         (item.description or "") if description is None else description.strip()
     )
     if not new_title:
-        raise EditRefused(422, "The title cannot be empty")
+        raise EditRefused(422, refusals.say("task_title_empty"))
     if len(new_title) > TITLE_MAX:
-        raise EditRefused(422, f"The title is longer than {TITLE_MAX} characters")
+        raise EditRefused(422, refusals.say("task_title_too_long", limit=TITLE_MAX))
     if len(new_description) > DESCRIPTION_MAX:
         raise EditRefused(
-            422, f"The description is longer than {DESCRIPTION_MAX} characters"
+            422, refusals.say("task_description_too_long", limit=DESCRIPTION_MAX)
         )
     changed = [
         name
@@ -81,9 +81,7 @@ def _changes(
         if before != after
     ]
     if not changed:
-        raise EditRefused(
-            422, "Nothing to change: the title and description are the same"
-        )
+        raise EditRefused(422, refusals.say("task_edit_nothing"))
     return new_title, new_description, changed
 
 
@@ -101,18 +99,19 @@ def edit(
     """Change *item*'s title or description; refuses with ``EditRefused``
     before writing anything. The caller commits."""
     if sprint is None:
-        raise EditRefused(404, "Sprint not found")
+        raise EditRefused(404, refusals.say("sprint_not_found"))
     if sprint.archived_at is not None:
-        raise EditRefused(409, "The sprint is archived: unarchive it to edit its tasks")
+        raise EditRefused(409, refusals.say("task_edit_archived"))
     if item.status not in EDITABLE:
         raise EditRefused(
             409,
-            f"A task in {item.status} cannot be edited: an agent or a reviewer is "
-            "using it, or it is done. Edit it once it is in To do or Blocked.",
+            refusals.say("task_edit_status", status=item.status),
         )
     reason = (reason or "").strip()
     if not REASON_MIN <= len(reason) <= REASON_MAX:
-        raise EditRefused(422, f"Say why in {REASON_MIN} to {REASON_MAX} characters")
+        raise EditRefused(
+            422, refusals.say("reason_length", minimum=REASON_MIN, maximum=REASON_MAX)
+        )
     new_title, new_description, changed = _changes(item, title, description)
     before = {"title": item.title, "description": item.description or ""}
     item.title = new_title

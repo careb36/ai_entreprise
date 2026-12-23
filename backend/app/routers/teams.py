@@ -43,6 +43,7 @@ from models import (
 )
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.platform import sso_team_control as control
 from services.platform import teams
 from services.platform.agent_service import AgentService
@@ -72,11 +73,9 @@ def _now() -> datetime:
 
 def _owner(session: Session, user: User | None, company_id: int) -> User:
     if user is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise HTTPException(status_code=401, detail=refusals.say("not_authenticated"))
     if getattr(user, "_api_token_company_id", None) is not None:
-        raise HTTPException(
-            status_code=403, detail="Teams are changed by a person, not a token"
-        )
+        raise HTTPException(status_code=403, detail=refusals.say("teams_person_only"))
     require_company_role(session, user, company_id, "Owner")
     return user
 
@@ -84,7 +83,7 @@ def _owner(session: Session, user: User | None, company_id: int) -> User:
 def _team(session: Session, company_id: int, team_id: int) -> Team:
     team = session.get(Team, team_id)
     if team is None or team.company_id != company_id:
-        raise HTTPException(status_code=404, detail="Team not found")
+        raise HTTPException(status_code=404, detail=refusals.say("team_not_found"))
     return team
 
 
@@ -176,7 +175,7 @@ def create_team(
     except teams.TeamRefused as exc:
         raise _refused(exc) from exc
     if teams.name_taken(session, company_id, name):
-        raise HTTPException(status_code=409, detail="A team with that name exists")
+        raise HTTPException(status_code=409, detail=refusals.say("team_name_taken"))
     team = Team(
         company_id=company_id,
         name=name,
@@ -219,7 +218,7 @@ def update_team(
     changed: dict[str, dict] = {}
     if name is not None and name != team.name:
         if teams.name_taken(session, company_id, name, except_id=team.id):
-            raise HTTPException(status_code=409, detail="A team with that name exists")
+            raise HTTPException(status_code=409, detail=refusals.say("team_name_taken"))
         changed["name"] = {"from": team.name, "to": name}
         team.name = name
     if description is not None and (description or None) != team.description:
@@ -313,7 +312,7 @@ def add_team_member(
         raise _refused(exc) from exc
     if teams.own_role(session, company_id, user_id) is None:
         # A team never makes anyone a member: invite them first.
-        raise HTTPException(status_code=404, detail="Not a member of this company")
+        raise HTTPException(status_code=404, detail=refusals.say("not_a_member"))
     existing = session.exec(
         select(TeamMember).where(
             TeamMember.team_id == team.id, TeamMember.user_id == user_id
@@ -366,7 +365,7 @@ def remove_team_member(
         )
     ).first()
     if existing is None:
-        raise HTTPException(status_code=404, detail="Not in this team")
+        raise HTTPException(status_code=404, detail=refusals.say("not_in_team"))
     session.delete(existing)
     teams.close_memberships(
         session,

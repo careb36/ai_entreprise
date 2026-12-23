@@ -4,6 +4,7 @@ from auth_policy import current_user_if_required, require_company_role
 from database import get_session
 from fastapi import APIRouter, Depends, HTTPException
 from models import BacklogItem, Sprint, User
+from services.contracts import refusals
 from services.tasks import events, task_events, task_projection
 from sqlmodel import Session
 
@@ -18,7 +19,7 @@ def sprint_events(
 ):
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     rows = events.list_for_sprint(session, sprint_id)
     return {
@@ -46,7 +47,7 @@ def task_event_log(
     item = session.get(BacklogItem, task_id)
     sprint = session.get(Sprint, item.sprint_id) if item is not None else None
     if item is None or sprint is None:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail=refusals.say("task_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     rows = [
         e

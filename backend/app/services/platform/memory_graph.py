@@ -18,6 +18,8 @@ from database import get_neo4j_driver
 from fastapi import HTTPException
 from logging_config import logger
 
+from services.contracts import refusals
+
 NOT_RECORDED = "not_recorded"
 RECORDED = "recorded"
 
@@ -25,10 +27,7 @@ DISABLED_REASON = (
     "The knowledge graph is not recorded on this deployment (NEO4J_ENABLED=false)."
 )
 
-MEMORY_UNAVAILABLE = (
-    "Memory search is unavailable: it needs Postgres with pgvector's "
-    "vector_memory table (db/init-db/init.sql). The knowledge graph is not needed."
-)
+MEMORY_UNAVAILABLE = refusals.say("memory_unavailable")
 
 
 def graph_enabled() -> bool:

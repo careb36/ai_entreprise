@@ -30,6 +30,7 @@ from off_loop import on_loop
 from sqlalchemy import func
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.planning.project_docs import (
     audit_access_docs,
     audit_change_docs,
@@ -438,7 +439,7 @@ def write_pack(
         .order_by(ProjectDiscovery.id.desc())
     ).first()
     if discovery is None or not discovery.project_path:
-        raise PackError("The company has no project folder to write to")
+        raise PackError(refusals.say("project_folder_missing"))
     files = files_of(pack)
     reply = on_loop(
         daemon_request,

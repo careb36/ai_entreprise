@@ -31,7 +31,7 @@ from models.manager import ManagerDecision
 from sqlalchemy import update
 from sqlmodel import Session, select
 
-from services.contracts import text_codes
+from services.contracts import refusals, text_codes
 from services.learning import procedures
 from services.loop import run_review
 from services.loop.carry_over import carried_over
@@ -252,14 +252,14 @@ def override(session: Session, row: ManagerDecision, actor: str) -> dict[str, An
     """
     with locks.held(session.get_bind(), OVERRIDE_LOCK, row.id) as mine:
         if not mine:
-            raise OverrideRefused(409, "This decision is being overridden already.")
+            raise OverrideRefused(409, refusals.say("override_running"))
         session.refresh(row)
         return _override(session, row, actor)
 
 
 def _override(session: Session, row: ManagerDecision, actor: str) -> dict[str, Any]:
     if row.decided_by != MANAGER_AGENT_NAME:
-        raise OverrideRefused(409, "The Manager agent did not decide this item.")
+        raise OverrideRefused(409, refusals.say("override_not_agent"))
     now = _now()
     claimed = session.exec(  # type: ignore[call-overload]
         update(ManagerDecision)
@@ -271,7 +271,7 @@ def _override(session: Session, row: ManagerDecision, actor: str) -> dict[str, A
         .execution_options(synchronize_session=False)
     )
     if claimed.rowcount != 1:
-        raise OverrideRefused(409, "This decision was already overridden.")
+        raise OverrideRefused(409, refusals.say("override_done"))
     note = None
     if row.category in manager_actions_extra.CATEGORIES:
         try:
@@ -282,15 +282,13 @@ def _override(session: Session, row: ManagerDecision, actor: str) -> dict[str, A
     elif row.category in ("accept_delivery", "accept_high_risk"):
         item = session.get(BacklogItem, row.item_id)
         if item is None or carried_over(item, task_projection.record_of(session, item)):
-            raise OverrideRefused(409, "The task was carried into another sprint.")
+            raise OverrideRefused(409, refusals.say("override_task_carried"))
         if item.status != "done":
             raise OverrideRefused(
-                409, f"The task is {item.status} now, no longer as the agent left it."
+                409, refusals.say("override_task_changed", status=item.status)
             )
         if not _acceptance_is_latest(item, row):
-            raise OverrideRefused(
-                409, "The task was decided again after the agent's acceptance."
-            )
+            raise OverrideRefused(409, refusals.say("override_task_decided"))
         # Back to waiting for a person: the hold note is still the latest verdict.
         task_events.record(
             session,
@@ -314,9 +312,7 @@ def _override(session: Session, row: ManagerDecision, actor: str) -> dict[str, A
             or procedure.status != "active"
             or procedure.decided_by != MANAGER_AGENT_NAME
         ):
-            raise OverrideRefused(
-                409, "The procedure is no longer active as the agent left it."
-            )
+            raise OverrideRefused(409, refusals.say("override_procedure_changed"))
         procedures.retire(session, procedure, actor)
         restored = _restore_superseded(session, procedure)
         outcome = f"retired, {restored} restored"
@@ -329,9 +325,7 @@ def _override(session: Session, row: ManagerDecision, actor: str) -> dict[str, A
             or latest.approver_name != MANAGER_AGENT_NAME
             or latest.decision != "approved"
         ):
-            raise OverrideRefused(
-                409, "The run was decided again after the agent's approval."
-            )
+            raise OverrideRefused(409, refusals.say("override_run_decided"))
         run_review.record_approval(
             session,
             run,
@@ -341,7 +335,7 @@ def _override(session: Session, row: ManagerDecision, actor: str) -> dict[str, A
         )
         outcome = "rejected"
     else:  # pragma: no cover
-        raise OverrideRefused(409, "Nothing to override.")
+        raise OverrideRefused(409, refusals.say("override_nothing"))
     session.refresh(row)
     audit = _audit(
         session,

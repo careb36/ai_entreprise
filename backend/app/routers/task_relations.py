@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import BacklogItem, Sprint, TaskRelation, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.platform.agent_service import AgentService
 from services.tasks import dependencies, relations
 from sqlmodel import Session
@@ -53,14 +54,14 @@ def _task(session: Session, task_id: int) -> tuple[BacklogItem, Sprint]:
     item = session.get(BacklogItem, task_id)
     sprint = session.get(Sprint, item.sprint_id) if item is not None else None
     if item is None or sprint is None:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail=refusals.say("task_not_found"))
     return item, sprint
 
 
 def _relation(session: Session, relation_id: int) -> TaskRelation:
     relation = session.get(TaskRelation, relation_id)
     if relation is None:
-        raise HTTPException(status_code=404, detail="Relation not found")
+        raise HTTPException(status_code=404, detail=refusals.say("relation_not_found"))
     return relation
 
 
@@ -129,7 +130,9 @@ def add_task_relation(
     require_company_role(session, user, sprint.company_id, "Manager")
     other = session.get(BacklogItem, req.related_task_id)
     if other is None:
-        raise HTTPException(status_code=404, detail="Related task not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("related_task_not_found")
+        )
     actor = _actor(user)
     try:
         relation = relations.propose(
@@ -143,7 +146,7 @@ def add_task_relation(
         )
     except relations.RelationError as exc:
         session.rollback()
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+        raise HTTPException(status_code=exc.status, detail=refusals.of(exc)) from exc
     result = _summary(relation)
     _audit(session, sprint.company_id, item.id, actor, "task_relation_added", result)
     session.refresh(relation)
@@ -165,7 +168,7 @@ def _person_change(
         change(relation, actor)
     except relations.RelationError as exc:
         session.rollback()
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+        raise HTTPException(status_code=exc.status, detail=refusals.of(exc)) from exc
     result["state"] = relation.state
     _audit(session, relation.company_id, result["task_id"], actor, action, result)
     return result
@@ -232,7 +235,7 @@ def sprint_relations(
     """The relations of the sprint's tasks and their numbers."""
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     items = dependencies.sprint_items(session, sprint.id)
     rows = [

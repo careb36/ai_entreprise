@@ -36,6 +36,7 @@ from models.review import ReviewComment, RunReview
 from models.sprint import BacklogItem, Sprint
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.evidence.review_changes import run_changes
 from services.loop import sod_requesters
 from services.loop.carry_over import carried_over
@@ -128,7 +129,7 @@ def check_comment_target(session: Session, run: AgentRun, path: str | None) -> N
         return
     changed = {f["path"] for f in run_changes(session, run)["files"]}
     if path not in changed:
-        raise ReviewRefused(422, f"{path} is not among the files this run changed")
+        raise ReviewRefused(422, refusals.say("review_file_unchanged", path=path))
 
 
 def open_comments(session: Session, run: AgentRun) -> list[ReviewComment]:
@@ -222,13 +223,12 @@ def _act_on_task(
     if sprint is not None and sprint.status in CLOSED_SPRINTS:
         raise ReviewRefused(
             409,
-            f"The task's sprint is {sprint.status}: carry the task into a new sprint "
-            "to give it another attempt.",
+            refusals.say("review_sprint_closed", status=sprint.status),
         )
     if carried_over(item):
         raise ReviewRefused(
             409,
-            "The task was carried into another sprint: review its new attempt there.",
+            refusals.say("review_task_carried"),
         )
     if review.event == "approve":
         if item.status != "blocked" or not task_projection.awaits_risk_acceptance(
@@ -236,9 +236,7 @@ def _act_on_task(
         ):
             raise ReviewRefused(
                 409,
-                "QA decides this task. A person approves a delivery only when QA "
-                "approved it and it waits for a person (a high-risk hold, or "
-                "autonomy level 1).",
+                refusals.say("review_qa_decides"),
             )
         _person_event(
             session,
@@ -252,8 +250,7 @@ def _act_on_task(
     if not task_projection.waits_for_a_person(session, item):
         raise ReviewRefused(
             409,
-            f"The task is {item.status} and still in the agents' hands; changes "
-            "are requested when it waits for a person.",
+            refusals.say("review_agents_working", status=item.status),
         )
     _person_event(
         session,
@@ -352,9 +349,7 @@ def submit_review(
     """
     comments = open_comments(session, run)
     if event == "request_changes" and not body and not comments:
-        raise ReviewRefused(
-            422, "Say what to change: a comment on a line, or the review's text."
-        )
+        raise ReviewRefused(422, refusals.say("review_needs_text"))
     sod_outcome = None
     if event == "approve":
         sod_outcome = _segregate(

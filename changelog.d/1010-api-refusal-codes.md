@@ -1,0 +1,3 @@
+Fixed
+
+* **A refused request says why in the person's language (issue #1010).** When the API refused a request, a Spanish page showed the server's English `detail`. The refusals of the most used routes (the board, sprints, tasks, intake, planning documents, reviews, publishing, teams, the workspace daemon) now carry a stable `code` and its `params` beside `detail`, which stays the same text for every client. A 422 says which field and why, with the field's limit. The page words both in English and Spanish and shows the server's text for a refusal with no code. Sign-in, invitation, registration, password and SCIM answers do not change.
