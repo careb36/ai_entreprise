@@ -67,6 +67,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from services.contracts import refusals as refusals_table
 from services.contracts import workflow_release_plan
 from services.contracts.workflows import (
     ACCEPTANCE_TESTS_KIND,
@@ -121,6 +122,7 @@ def _refusal(reason: str, detail: str, later: str, step: str | None = None) -> d
         "step": step,
         "detail": detail,
         "slice": _LATER[later],
+        **refusals_table.beside(detail),
     }
 
 
@@ -142,8 +144,13 @@ def _config(step: Mapping[str, Any], kind: str | None) -> list[dict]:
         out.append(
             _refusal(
                 "engine_config",
-                f"{step['type']} with {name}={value!r} is not run yet; "
-                f"today's loop runs {name}={today.get(name)!r}",
+                refusals_table.say(
+                    "engine_config",
+                    step_type=step["type"],
+                    key=name,
+                    value=value,
+                    today=today.get(name),
+                ),
                 "config",
                 step["key"],
             )
@@ -160,7 +167,7 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
         return workflow_release_plan.plan(definition)
     if definition.get("lifecycle") != WORK:
         refusals.append(
-            _refusal("engine_lifecycle", "not a lifecycle the engine runs", "type")
+            _refusal("engine_lifecycle", refusals_table.say("engine_lifecycle"), "type")
         )
         return _result(refusals, [], False)
     kind = (definition.get("applies_to") or {}).get("kind")
@@ -178,7 +185,7 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             refusals.append(
                 _refusal(
                     "engine_step_type",
-                    f"a {step['type']} step is not run in a work workflow",
+                    refusals_table.say("engine_step_work", step_type=step["type"]),
                     "type",
                     step["key"],
                 )
@@ -188,7 +195,7 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             refusals.append(
                 _refusal(
                     "engine_step_count",
-                    f"a second {step['type']} step is not run yet",
+                    refusals_table.say("engine_second_step", step_type=step["type"]),
                     "count",
                     step["key"],
                 )
@@ -201,7 +208,7 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
         refusals.append(
             _refusal(
                 "engine_unready",
-                "these steps never become ready: " + ", ".join(never),
+                refusals_table.say("engine_unready", names=never),
                 "order",
                 never[0],
             )
@@ -217,9 +224,7 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
         refusals.append(
             _refusal(
                 "engine_order",
-                "the steps must follow one another in the order "
-                + " → ".join(STAGES)
-                + "; only reviews run side by side",
+                refusals_table.say("engine_order", steps=STAGES),
                 "order",
             )
         )
@@ -229,7 +234,7 @@ def plan(definition: Mapping[str, Any]) -> dict[str, Any]:
             refusals.append(
                 _refusal(
                     "engine_step_count",
-                    f"a work workflow runs one {required} step",
+                    refusals_table.say("engine_one_step", step_type=required),
                     "count",
                 )
             )
@@ -283,8 +288,7 @@ def _joins(steps: list[dict[str, Any]], sets: list[list[str]]) -> list[dict]:
                 out.append(
                     _refusal(
                         "engine_join",
-                        f"{later} does not wait for {', '.join(missed)}: every step "
-                        "after reviews side by side waits for all of them",
+                        refusals_table.say("engine_join", step=later, names=missed),
                         "join",
                         later,
                     )
@@ -309,10 +313,7 @@ def _notify_steps(steps: list[dict[str, Any]]) -> tuple[list[dict], list[dict]]:
                 refusals.append(
                     _refusal(
                         "engine_notify_after_close",
-                        "a notify step after the approve step would run when the "
-                        "task closes: bind an after-done workflow with a notify "
-                        "step to the done column, or rely on the webhook's "
-                        "task_done event",
+                        refusals_table.say("engine_notify_after_close"),
                         "after_done",
                         step["key"],
                     )
@@ -321,7 +322,7 @@ def _notify_steps(steps: list[dict[str, Any]]) -> tuple[list[dict], list[dict]]:
             refusals.append(
                 _refusal(
                     "engine_after_notify",
-                    "no step waits for a notify step: a notify never blocks",
+                    refusals_table.say("engine_after_notify"),
                     "type",
                     step["key"],
                 )

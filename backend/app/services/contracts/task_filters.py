@@ -27,6 +27,8 @@ import json
 import re
 from typing import Any
 
+from services.contracts import refusals
+
 # The status names of the board's columns; any other stored status is shown,
 # and filtered, as ``todo`` (``routers/sprint.py``).
 STATUSES = ("todo", "in_progress", "in_review", "done", "blocked", "discarded")
@@ -110,7 +112,7 @@ class FilterRefused(ValueError):
         self.field = field
 
     def as_detail(self) -> dict[str, Any]:
-        return {"message": str(self), "field": self.field}
+        return refusals.body(refusals.of(self), field=self.field)
 
 
 # --- Parsing -----------------------------------------------------------------
@@ -121,7 +123,7 @@ def load(raw: str | None) -> dict[str, Any] | None:
     if raw is None or not raw.strip():
         return None
     if len(raw.encode("utf-8")) > MAX_RAW_BYTES:
-        raise FilterRefused(f"the filter is over {MAX_RAW_BYTES} bytes")
+        raise FilterRefused(refusals.say("filter_too_long", limit=MAX_RAW_BYTES))
     try:
         value = json.loads(raw)
     except ValueError as exc:
@@ -151,7 +153,7 @@ def _group(raw: Any, depth: int, counter: list[int]) -> dict[str, Any]:
             return {"and": [_condition(raw, counter)]}
         raise FilterRefused("a condition stands only inside a group")
     if depth > MAX_DEPTH:
-        raise FilterRefused(f"the filter is nested deeper than {MAX_DEPTH} groups")
+        raise FilterRefused(refusals.say("filter_too_deep", limit=MAX_DEPTH))
     keys = set(raw)
     if keys not in ({"and"}, {"or"}):
         raise FilterRefused('a group has exactly one key, "and" or "or"')
@@ -160,7 +162,7 @@ def _group(raw: Any, depth: int, counter: list[int]) -> dict[str, Any]:
     if not isinstance(members, list) or not members:
         raise FilterRefused(f'"{key}" takes a non-empty list')
     if len(members) > MAX_MEMBERS:
-        raise FilterRefused(f"a group has more than {MAX_MEMBERS} members")
+        raise FilterRefused(refusals.say("filter_group_limit", limit=MAX_MEMBERS))
     parsed = []
     for member in members:
         if isinstance(member, dict) and "field" in member:
@@ -173,33 +175,42 @@ def _group(raw: Any, depth: int, counter: list[int]) -> dict[str, Any]:
 def _condition(raw: dict[str, Any], counter: list[int]) -> dict[str, Any]:
     counter[0] += 1
     if counter[0] > MAX_CONDITIONS:
-        raise FilterRefused(f"the filter has more than {MAX_CONDITIONS} conditions")
+        raise FilterRefused(
+            refusals.say("filter_condition_limit", limit=MAX_CONDITIONS)
+        )
     extra = set(raw) - {"field", "op", "value"}
     if extra:
         raise FilterRefused(f"unknown keys in a condition: {sorted(extra)}")
     field = raw.get("field")
     if not isinstance(field, str) or field not in FILTER_FIELDS:
         name = field if isinstance(field, str) else repr(field)
-        raise FilterRefused(f"the field {name[:60]!r} cannot be filtered", name[:60])
+        raise FilterRefused(
+            refusals.say("filter_field_unknown", filter_field=name[:60]), name[:60]
+        )
     kind, operators = FILTER_FIELDS[field]
     op = raw.get("op", "eq")
     if op not in operators:
         raise FilterRefused(
-            f"the field {field!r} does not take {str(op)[:20]!r}", field
+            refusals.say("filter_operator", filter_field=field, operator=str(op)[:20]),
+            field,
         )
     if "value" not in raw:
-        raise FilterRefused(f"the condition on {field!r} has no value", field)
+        raise FilterRefused(refusals.say("filter_no_value", filter_field=field), field)
     value = raw["value"]
     if op == "in":
         if not isinstance(value, list) or not value or len(value) > MAX_IN_VALUES:
             raise FilterRefused(
-                f'"in" on {field!r} takes a list of 1 to {MAX_IN_VALUES} values', field
+                refusals.say("filter_list", filter_field=field, limit=MAX_IN_VALUES),
+                field,
             )
         value = [_value(kind, field, v) for v in value]
     else:
         value = _value(kind, field, value)
         if op in ("gte", "lte") and value is None:
-            raise FilterRefused(f"{op!r} on {field!r} needs a value", field)
+            raise FilterRefused(
+                refusals.say("filter_needs_value", operator=op, filter_field=field),
+                field,
+            )
     return {"field": field, "op": op, "value": value}
 
 
@@ -222,7 +233,10 @@ _VALUES = {
 
 def _value(kind: str, field: str, value: Any) -> Any:
     if isinstance(value, (list, dict)) or not _VALUES[kind](value):
-        raise FilterRefused(f"{str(value)[:60]!r} is not a value of {field!r}", field)
+        raise FilterRefused(
+            refusals.say("filter_value", value=str(value)[:60], filter_field=field),
+            field,
+        )
     return value
 
 
@@ -309,19 +323,19 @@ def parse_order(raw: Any) -> str | None:
         return None
     if isinstance(raw, str) and raw.lstrip("-") in ORDER_FIELDS:
         return raw
-    raise FilterRefused(f"{str(raw)[:60]!r} cannot order tasks", "order_by")
+    raise FilterRefused(refusals.say("view_order", value=str(raw)[:60]), "order_by")
 
 
 def parse_settings(raw: dict[str, Any]) -> dict[str, Any]:
     """A view's settings, checked; raises ``FilterRefused`` naming the setting."""
     name = raw.get("name")
     if not isinstance(name, str) or not name.strip() or len(name) > MAX_NAME:
-        raise FilterRefused(
-            f"a view needs a name of 1 to {MAX_NAME} characters", "name"
-        )
+        raise FilterRefused(refusals.say("view_name", limit=MAX_NAME), "name")
     group_by = raw.get("group_by")
     if group_by not in (None, *GROUP_FIELDS):
-        raise FilterRefused(f"{str(group_by)[:60]!r} cannot group tasks", "group_by")
+        raise FilterRefused(
+            refusals.say("view_group", value=str(group_by)[:60]), "group_by"
+        )
     layout = raw.get("layout") or "list"
     if layout not in LAYOUTS:
         raise FilterRefused(f"the layout is one of {LAYOUTS}", "layout")

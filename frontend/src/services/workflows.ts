@@ -68,12 +68,22 @@ export interface WorkflowGuard {
   closed_by?: { event_id: number | null; actor: string | null; kind: string | null }
 }
 
+export interface ValidationNote {
+  note: string
+  detail: string
+  code?: string
+  params?: Record<string, unknown>
+}
+
 export interface Refusal {
   reason: string
   step: string | null
   detail: string
   /** For what the engine cannot run yet: the slice of docs/WORKFLOWS.md §7 that brings it (null: none plans it). */
   slice?: number | null
+  /** What *detail* says, as a code with its values (`services/contracts/refusals.py`). */
+  code?: string
+  params?: Record<string, unknown>
 }
 
 /** The stored version a task runs, pinned when it started (slice 3), and whether the engine still vouches for it. */
@@ -98,7 +108,7 @@ export interface TaskWorkflow {
   binding: { point: string; column: string | null; kind: string | null; id?: number | null }
   definition: { name: string; version: number; lifecycle: string; steps: unknown[] }
   definition_sha256: string
-  validation: { valid: boolean; refusals: Refusal[]; notes: { note: string; detail: string }[] }
+  validation: { valid: boolean; refusals: Refusal[]; notes: ValidationNote[] }
   delivery_tests: boolean
   pinned: WorkflowPin | null
   record_source: 'events' | 'comments'
@@ -183,7 +193,7 @@ export interface WorkflowNumbers {
 export interface WorkflowValidation {
   valid: boolean
   refusals: Refusal[]
-  notes: { note: string; detail: string }[]
+  notes: ValidationNote[]
   delivery_tests: boolean
   /** Stored when the version was drafted; computed by the backend, never sent by the browser. */
   graph_sha256: string
@@ -315,18 +325,11 @@ export type BindingPoint = 'todo' | 'done' | 'sprint_close'
 /** The lifecycle of the workflow each binding point takes. */
 export const POINT_LIFECYCLE: Record<BindingPoint, string> = { todo: 'work', done: 'after_done', sprint_close: 'sprint_close' }
 
-/** A refusal's body (`detail`): the reason, its words, and the validator's refusals on a 409. */
-export interface WorkflowRefusal {
-  reason: string
-  detail: string
-  refusals?: Refusal[]
-}
-
-/** The refusal the backend sent, or null for any other failure. */
-export function workflowRefusal(error: unknown): WorkflowRefusal | null {
+/** The validator's refusals a 409 carries beside its own reason; null for any failure that is not a workflow refusal. */
+export function workflowRefusal(error: unknown): { refusals: Refusal[] } | null {
   if (!(error instanceof ApiError)) return null
-  const data = error.data as Partial<WorkflowRefusal> | undefined
-  return data && typeof data.reason === 'string' ? { reason: data.reason, detail: String(data.detail ?? ''), refusals: data.refusals } : null
+  const data = error.data as { reason?: unknown; refusals?: Refusal[] } | undefined
+  return typeof data?.reason === 'string' ? { refusals: data.refusals ?? [] } : null
 }
 
 export const workflowApi = {

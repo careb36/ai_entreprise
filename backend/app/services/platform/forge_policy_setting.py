@@ -133,7 +133,7 @@ def set_policy(
     """
     company = session.get(Company, company_id)
     if company is None:
-        raise ForgePolicyRefused(404, "Company not found")
+        raise ForgePolicyRefused(404, refusals.say("company_not_found"))
     require_allowed(value)
     before = forge_policy.parse(company.forge_policy)
     if before != value or at_creation:

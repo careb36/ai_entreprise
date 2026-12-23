@@ -70,7 +70,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
-from services.contracts import workflow_plan, workflow_validation, workflows
+from services.contracts import refusals, workflow_plan, workflow_validation, workflows
 from services.loop import workflow_bindings, workflow_measure
 from services.platform.agent_service import AgentService
 
@@ -90,7 +90,7 @@ class WorkflowRefused(ValueError):
     def __init__(self, status: int, reason: str, detail: str, **extra: Any):
         super().__init__(detail)
         self.status = status
-        self.detail = {"reason": reason, "detail": detail, **extra}
+        self.detail = refusals.body(detail, reason=reason, detail=detail, **extra)
 
 
 def _now() -> datetime:
@@ -182,24 +182,36 @@ def builtins() -> list[dict[str, Any]]:
 def name_and_lifecycle(definition: Any) -> tuple[str, str]:
     """What the row's columns need; the rest is the validator's to judge."""
     if not isinstance(definition, dict):
-        raise WorkflowRefused(422, "not_an_object", "a definition is a JSON object")
-    if len(workflows.canonical_json(definition).encode("utf-8")) > MAX_BYTES:
         raise WorkflowRefused(
-            413, "too_large", f"a definition is at most {MAX_BYTES} bytes"
+            422, "not_an_object", refusals.say("workflow_not_an_object")
+        )
+    try:
+        size = len(workflows.canonical_json(definition).encode("utf-8"))
+    except UnicodeEncodeError:  # Half of a surrogate pair: no byte form to store.
+        raise WorkflowRefused(
+            422, "not_text", refusals.say("workflow_not_text")
+        ) from None
+    if size > MAX_BYTES:
+        raise WorkflowRefused(
+            413, "too_large", refusals.say("workflow_too_large", limit=MAX_BYTES)
         )
     name = definition.get("name")
     if not isinstance(name, str) or not workflow_validation.NAME.match(name):
         raise WorkflowRefused(
-            422, "name_invalid", "a lower-case name of 1 to 64 characters"
+            422, "name_invalid", refusals.say("workflow_name_invalid")
         )
     if name.startswith(RESERVED_PREFIX):
         raise WorkflowRefused(
-            422, "name_reserved", f"names under {RESERVED_PREFIX} are the built-ins'"
+            422,
+            "name_reserved",
+            refusals.say("workflow_name_reserved", prefix=RESERVED_PREFIX),
         )
     lifecycle = definition.get("lifecycle")
     if lifecycle not in workflows.LIFECYCLES:
         raise WorkflowRefused(
-            422, "lifecycle_invalid", "one of " + ", ".join(workflows.LIFECYCLES)
+            422,
+            "lifecycle_invalid",
+            refusals.say("workflow_lifecycle", lifecycles=workflows.LIFECYCLES),
         )
     return name, lifecycle
 
@@ -226,11 +238,11 @@ def draft(
     ).one()
     if revises is None and latest is not None:
         raise WorkflowRefused(
-            409, "name_taken", f"{name} has versions: revise its latest instead"
+            409, "name_taken", refusals.say("workflow_name_taken", name=name)
         )
     if revises is not None and (name, lifecycle) != (revises.name, revises.lifecycle):
         raise WorkflowRefused(
-            422, "revision_mismatch", "a revision keeps its name and its lifecycle"
+            422, "revision_mismatch", refusals.say("workflow_revision_mismatch")
         )
     graph = {**definition, "version": (latest or 0) + 1}
     kept = workflow_validation.validate(graph, delivery_tests=delivery_tests())
@@ -255,7 +267,7 @@ def draft(
     except IntegrityError as exc:
         session.rollback()
         raise WorkflowRefused(
-            409, "changed_concurrently", "another version was saved at once"
+            409, "changed_concurrently", refusals.say("workflow_saved_at_once")
         ) from exc
     audit(
         session,
@@ -341,14 +353,16 @@ def _move(
     if moved.rowcount != 1:
         session.rollback()
         raise WorkflowRefused(
-            409, "changed_concurrently", "the version changed while this was applied"
+            409, "changed_concurrently", refusals.say("workflow_changed")
         )
 
 
 def _require(row: WorkflowDefinition, *statuses: str, action: str) -> str:
     if row.status not in statuses:
         raise WorkflowRefused(
-            409, "wrong_status", f"a {row.status} version cannot be {action}"
+            409,
+            "wrong_status",
+            refusals.say("workflow_wrong_status", status=row.status, action=action),
         )
     return row.status
 
@@ -364,7 +378,7 @@ def activate(
         raise WorkflowRefused(
             409,
             "digest_mismatch",
-            "the stored graph no longer matches its sha256",
+            refusals.say("workflow_digest_mismatch"),
             graph_sha256=reading["graph_sha256"],
             computed_sha256=reading["computed_sha256"],
         )
@@ -372,14 +386,14 @@ def activate(
         raise WorkflowRefused(
             409,
             "workflow_invalid",
-            "the validator refuses this version",
+            refusals.say("workflow_invalid"),
             refusals=reading["refusals"],
         )
     if reading["engine"]["refusals"]:
         raise WorkflowRefused(
             409,
             "engine_unsupported",
-            "the worker cannot run this version as written yet",
+            refusals.say("workflow_unsupported"),
             refusals=reading["engine"]["refusals"],
         )
     kind = ((row.graph or {}).get("applies_to") or {}).get("kind")
@@ -388,15 +402,18 @@ def activate(
             raise WorkflowRefused(
                 409,
                 "binding_kind_mismatch",
-                f"{row.name} is bound for {binding.kind or 'any kind'}, and this "
-                f"version applies to {kind or 'any kind'}: unbind it first",
+                refusals.say(
+                    "workflow_bound_for_other_kind",
+                    name=row.name,
+                    bound_kind=refusals.known("kind", binding.kind or "any kind"),
+                    kind=refusals.known("kind", kind or "any kind"),
+                ),
             )
     if (other := same_kind(session, row)) is not None:
         raise WorkflowRefused(
             409,
             "kind_taken",
-            f"{other.name} v{other.version} is active for the same task kind: "
-            "deactivate it first",
+            refusals.say("workflow_kind_taken", name=other.name, version=other.version),
         )
     now = _now()
     replaced = active_of(session, row.company_id, row.name)
@@ -441,7 +458,7 @@ def activate(
     except IntegrityError as exc:
         session.rollback()
         raise WorkflowRefused(
-            409, "changed_concurrently", "another version was activated at once"
+            409, "changed_concurrently", refusals.say("workflow_activated_at_once")
         ) from exc
     session.refresh(row)
     return row
@@ -509,7 +526,7 @@ def deactivate(
         raise WorkflowRefused(
             409,
             "workflow_bound",
-            f"{row.name} is bound to a column: unbind it before deactivating",
+            refusals.say("workflow_is_bound", name=row.name),
         )
     _move(
         session, row, ACTIVE, status=RETIRED, deactivated_by=by, deactivated_at=_now()

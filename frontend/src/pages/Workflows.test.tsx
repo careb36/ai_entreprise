@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Workflows from './Workflows'
+import i18n from '../i18n'
 import { queryClient } from '../lib/queryClient'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
@@ -152,8 +153,12 @@ describe('Workflows', () => {
   it('shows the validator refusals the server sends back when an Owner activates', async () => {
     stubApi([version()], {
       'POST /v1/workflows/7/activate': () => response(409, { detail: {
+        code: 'workflow_invalid', message: 'the validator refuses this version',
         reason: 'workflow_invalid', detail: 'the validator refuses this version',
-        refusals: [{ reason: 'before_verify', step: 'qa', detail: 'only run_tests may sit between produce and verify' }],
+        refusals: [
+          { reason: 'before_verify', step: 'qa', detail: 'x', code: 'workflow_before_verify', params: { step: 'qa', other: 'make' } },
+          { reason: 'newer', step: null, detail: 'said by a newer server', code: 'newer', params: {} },
+        ],
       } }),
     })
     renderAs('Owner')
@@ -161,7 +166,8 @@ describe('Workflows', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Activate' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('The validator refuses this version, so it cannot be activated.')
-    expect(alert).toHaveTextContent('before_verify')
+    expect(alert).toHaveTextContent('qa would use the work of make before it is verified')
+    expect(alert).toHaveTextContent('said by a newer server')
   })
 
   it('opens a version with its steps and the locked guard, and drafts from JSON', async () => {
@@ -189,13 +195,37 @@ describe('Workflows', () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ definition: { name: 'acme.next', lifecycle: 'work', steps: [] } })
   })
 
+  it.each([
+    ['en', 'Save as draft', 'The lifecycle must be one of work, after_done, sprint_close.'],
+    ['es', 'Guardar como borrador', 'El ciclo de vida debe ser uno de work, after_done, sprint_close.'],
+  ])('names the lifecycle when a definition is refused for it alone (%s)', async (language, save, words) => {
+    const said = 'one of work, after_done, sprint_close'
+    stubApi([], {
+      'POST /v1/companies/4/workflows': () => response(422, { detail: {
+        code: 'workflow_lifecycle', lifecycles: ['work', 'after_done', 'sprint_close'], message: said,
+        reason: 'lifecycle_invalid', detail: said,
+      } }),
+    })
+    renderAs('Manager')
+    fireEvent.click(await screen.findByRole('button', { name: 'New workflow' }))
+    fireEvent.change(screen.getByLabelText(/Definition \(JSON\)/), { target: { value: '{"name":"acme.next","lifecycle":"daily"}' } })
+    try {
+      // The words are chosen when the answer arrives.
+      await act(() => i18n.changeLanguage(language))
+      fireEvent.click(screen.getByRole('button', { name: save }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(words)
+    } finally {
+      await act(() => i18n.changeLanguage('en'))
+    }
+  })
+
   it('lets only an Owner bind a workflow to a column and shows the server refusal', async () => {
     const bound: WorkflowBinding = {
       id: 3, company_id: 4, point: 'todo', board_column_id: null, column_label: null, kind: 'chore',
       workflow_name: 'acme.lean', in_force: true, active_version: 1, created_by: 'ana@acme.test', created_at: null,
     }
     const fetch = stubApi([version({ status: 'active', can_activate: false })], {
-      'POST /v1/companies/4/workflow_bindings': () => response(409, { detail: { reason: 'binding_taken', detail: 'bound' } }),
+      'POST /v1/companies/4/workflow_bindings': () => response(409, { detail: { code: 'binding_taken', message: 'bound', reason: 'binding_taken', detail: 'bound' } }),
     }, [bound])
     renderAs('Owner')
 

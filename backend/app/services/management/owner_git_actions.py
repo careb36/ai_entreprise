@@ -95,7 +95,7 @@ class Context:
 async def land_facts(ctx: Context, p: LandParams) -> tuple[LandParams, dict[str, Any]]:
     listed = await ctx.daemon(GIT, {"view": "branches"}, VIEW_SECONDS)
     if p.branch not in {b.get("name") for b in listed.get("branches") or []}:
-        raise Refused(422, f"{p.branch!r} is not a local branch the daemon lists")
+        raise Refused(422, refusals.say("owner_branch_unknown", branch=p.branch))
     seen = await ctx.daemon(
         GIT, {"view": "land_preview", "branch": p.branch}, VIEW_SECONDS
     )
@@ -238,7 +238,12 @@ async def close_facts(
         None,
     )
     if issue is None:
-        raise Refused(422, f"#{p.issue_number} is not an open issue of {owner}/{repo}")
+        raise Refused(
+            422,
+            refusals.say(
+                "owner_issue_not_open", issue=p.issue_number, owner=owner, repo=repo
+            ),
+        )
     seen = await ctx.daemon(
         GIT, {"view": "fix_commit", "issue": p.issue_number}, FETCH_VIEW_SECONDS
     )
@@ -246,7 +251,7 @@ async def close_facts(
     if p.fix_commit is not None:
         fix = next((c for c in candidates if c["sha"] == p.fix_commit), None)
         if fix is None:
-            raise Refused(422, "That commit is not one on main that names this issue")
+            raise Refused(422, refusals.say("owner_commit_unrelated"))
     else:
         fix = candidates[0] if candidates else None
     on_origin = bool(fix and fix.get("on_origin"))

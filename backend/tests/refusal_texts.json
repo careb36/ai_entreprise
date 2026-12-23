@@ -1,0 +1,865 @@
+{
+ "$comment": "What main at 730ebf6d answered to the cases of refusal_cases.py (issue #1010). One differs: half of a surrogate pair in a definition was a 500 there and is refused now.",
+ "texts": {
+  "filter": [
+   [
+    "a group must be an object"
+   ],
+   [
+    "a group has exactly one key, \"and\" or \"or\""
+   ]
+  ],
+  "filter.member": [
+   [
+    "a group must be an object"
+   ],
+   [
+    "a group has exactly one key, \"and\" or \"or\""
+   ]
+  ],
+  "filter.members": [
+   [
+    "\"or\" takes a non-empty list"
+   ],
+   [
+    "a group must be an object"
+   ],
+   [
+    "a group has exactly one key, \"and\" or \"or\""
+   ]
+  ],
+  "filter.field": [
+   [
+    "the field 'None' cannot be filtered"
+   ],
+   [
+    "the field 'True' cannot be filtered"
+   ],
+   [
+    "the field '0' cannot be filtered"
+   ],
+   [
+    "the field '-3' cannot be filtered"
+   ],
+   [
+    "the field 'nan' cannot be filtered"
+   ],
+   [
+    "the field '' cannot be filtered"
+   ],
+   [
+    "the field 'a b' cannot be filtered"
+   ],
+   [
+    "the field '\\ud800' cannot be filtered"
+   ],
+   [
+    "the field '{q}' cannot be filtered"
+   ],
+   [
+    "the field 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' cannot be filtered"
+   ],
+   [
+    "the field \"['a', 'b']\" cannot be filtered"
+   ],
+   [
+    "the field \"[{'a': 1}]\" cannot be filtered"
+   ],
+   [
+    "the field \"{'a': [1]}\" cannot be filtered"
+   ]
+  ],
+  "filter.op": [
+   [
+    "the field 'status' does not take 'None'"
+   ],
+   [
+    "the field 'status' does not take 'True'"
+   ],
+   [
+    "the field 'status' does not take '0'"
+   ],
+   [
+    "the field 'status' does not take '-3'"
+   ],
+   [
+    "the field 'status' does not take 'nan'"
+   ],
+   [
+    "the field 'status' does not take ''"
+   ],
+   [
+    "the field 'status' does not take 'a b'"
+   ],
+   [
+    "the field 'status' does not take '\\ud800'"
+   ],
+   [
+    "the field 'status' does not take '{q}'"
+   ],
+   [
+    "the field 'status' does not take 'xxxxxxxxxxxxxxxxxxxx'"
+   ],
+   [
+    "the field 'status' does not take \"['a', 'b']\""
+   ],
+   [
+    "the field 'status' does not take \"[{'a': 1}]\""
+   ],
+   [
+    "the field 'status' does not take \"{'a': [1]}\""
+   ]
+  ],
+  "filter.status": [
+   [
+    "'None' is not a value of 'status'"
+   ],
+   [
+    "'True' is not a value of 'status'"
+   ],
+   [
+    "'0' is not a value of 'status'"
+   ],
+   [
+    "'-3' is not a value of 'status'"
+   ],
+   [
+    "'nan' is not a value of 'status'"
+   ],
+   [
+    "'' is not a value of 'status'"
+   ],
+   [
+    "'a b' is not a value of 'status'"
+   ],
+   [
+    "'\\ud800' is not a value of 'status'"
+   ],
+   [
+    "'{q}' is not a value of 'status'"
+   ],
+   [
+    "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' is not a value of 'status'"
+   ],
+   [
+    "\"['a', 'b']\" is not a value of 'status'"
+   ],
+   [
+    "\"[{'a': 1}]\" is not a value of 'status'"
+   ],
+   [
+    "\"{'a': [1]}\" is not a value of 'status'"
+   ]
+  ],
+  "filter.count": [
+   [
+    "'None' is not a value of 'rework_count'"
+   ],
+   [
+    "'True' is not a value of 'rework_count'"
+   ],
+   [
+    "'-3' is not a value of 'rework_count'"
+   ],
+   [
+    "'nan' is not a value of 'rework_count'"
+   ],
+   [
+    "'' is not a value of 'rework_count'"
+   ],
+   [
+    "'a b' is not a value of 'rework_count'"
+   ],
+   [
+    "'\\ud800' is not a value of 'rework_count'"
+   ],
+   [
+    "'{q}' is not a value of 'rework_count'"
+   ],
+   [
+    "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' is not a value of 'rework_count'"
+   ],
+   [
+    "\"['a', 'b']\" is not a value of 'rework_count'"
+   ],
+   [
+    "\"[{'a': 1}]\" is not a value of 'rework_count'"
+   ],
+   [
+    "\"{'a': [1]}\" is not a value of 'rework_count'"
+   ]
+  ],
+  "filter.in": [
+   [
+    "\"in\" on 'status' takes a list of 1 to 50 values"
+   ],
+   [
+    "'a' is not a value of 'status'"
+   ],
+   [
+    "\"{'a': 1}\" is not a value of 'status'"
+   ]
+  ],
+  "filter.risk": [
+   [
+    "'gte' on 'risk_tier' needs a value"
+   ],
+   [
+    "'True' is not a value of 'risk_tier'"
+   ],
+   [
+    "'0' is not a value of 'risk_tier'"
+   ],
+   [
+    "'-3' is not a value of 'risk_tier'"
+   ],
+   [
+    "'nan' is not a value of 'risk_tier'"
+   ],
+   [
+    "'' is not a value of 'risk_tier'"
+   ],
+   [
+    "'a b' is not a value of 'risk_tier'"
+   ],
+   [
+    "'\\ud800' is not a value of 'risk_tier'"
+   ],
+   [
+    "'{q}' is not a value of 'risk_tier'"
+   ],
+   [
+    "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' is not a value of 'risk_tier'"
+   ],
+   [
+    "\"['a', 'b']\" is not a value of 'risk_tier'"
+   ],
+   [
+    "\"[{'a': 1}]\" is not a value of 'risk_tier'"
+   ],
+   [
+    "\"{'a': [1]}\" is not a value of 'risk_tier'"
+   ]
+  ],
+  "filter.order": [
+   [
+    "'True' cannot order tasks"
+   ],
+   [
+    "'0' cannot order tasks"
+   ],
+   [
+    "'-3' cannot order tasks"
+   ],
+   [
+    "'nan' cannot order tasks"
+   ],
+   [
+    "'a b' cannot order tasks"
+   ],
+   [
+    "'\\ud800' cannot order tasks"
+   ],
+   [
+    "'{q}' cannot order tasks"
+   ],
+   [
+    "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' cannot order tasks"
+   ],
+   [
+    "\"['a', 'b']\" cannot order tasks"
+   ],
+   [
+    "\"[{'a': 1}]\" cannot order tasks"
+   ],
+   [
+    "\"{'a': [1]}\" cannot order tasks"
+   ]
+  ],
+  "filter.many": [
+   [
+    "a group has more than 20 members"
+   ]
+  ],
+  "view.name": [
+   [
+    "a view needs a name of 1 to 120 characters"
+   ]
+  ],
+  "view.group": [
+   [
+    "'True' cannot group tasks"
+   ],
+   [
+    "'0' cannot group tasks"
+   ],
+   [
+    "'-3' cannot group tasks"
+   ],
+   [
+    "'nan' cannot group tasks"
+   ],
+   [
+    "'' cannot group tasks"
+   ],
+   [
+    "'a b' cannot group tasks"
+   ],
+   [
+    "'\\ud800' cannot group tasks"
+   ],
+   [
+    "'{q}' cannot group tasks"
+   ],
+   [
+    "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' cannot group tasks"
+   ],
+   [
+    "\"['a', 'b']\" cannot group tasks"
+   ],
+   [
+    "\"[{'a': 1}]\" cannot group tasks"
+   ],
+   [
+    "\"{'a': [1]}\" cannot group tasks"
+   ]
+  ],
+  "routing": [
+   [
+    "model_policy: an object with \"bands\""
+   ],
+   [
+    "model_policy: unknown field 'a'"
+   ]
+  ],
+  "routing.bands": [
+   [
+    "model_policy.bands: at least one band"
+   ],
+   [
+    "model_policy.bands: 'a' is not low, medium, high or a range such as 1-2"
+   ]
+  ],
+  "routing.band": [
+   [
+    "model_policy.bands: 'None' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: 'True' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: '0' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: '-3' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: 'nan' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: '' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: 'a b' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: '\\ud800' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: '{q}' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: \"['a', 'b']\" is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: \"[{'a': 1}]\" is not low, medium, high or a range such as 1-2"
+   ],
+   [
+    "model_policy.bands: \"{'a': [1]}\" is not low, medium, high or a range such as 1-2"
+   ]
+  ],
+  "routing.value": [
+   [
+    "model_policy.bands.low: a model id or a tier name"
+   ],
+   [
+    "model_policy.bands.low: not a model id"
+   ]
+  ],
+  "definition": [
+   [
+    "a definition is a JSON object"
+   ],
+   [
+    "a lower-case name of 1 to 64 characters"
+   ]
+  ],
+  "definition.name": [
+   [
+    "a lower-case name of 1 to 64 characters"
+   ],
+   [
+    "a definition holds a character that is not valid text"
+   ]
+  ],
+  "definition.reserved": [
+   [
+    "names under fabrique. are the built-ins'"
+   ],
+   [
+    "a definition holds a character that is not valid text"
+   ]
+  ],
+  "definition.lifecycle": [
+   [
+    "one of work, after_done, sprint_close"
+   ],
+   [
+    "a definition holds a character that is not valid text"
+   ]
+  ],
+  "exception.reason": [
+   [
+    "reason: 10 to 500 characters"
+   ]
+  ],
+  "window.date": [
+   [
+    "not an ISO 8601 date: None"
+   ],
+   [
+    "not an ISO 8601 date: True"
+   ],
+   [
+    "not an ISO 8601 date: 0"
+   ],
+   [
+    "not an ISO 8601 date: -3"
+   ],
+   [
+    "not an ISO 8601 date: nan"
+   ],
+   [
+    "not an ISO 8601 date: ''"
+   ],
+   [
+    "not an ISO 8601 date: 'a b'"
+   ],
+   [
+    "not an ISO 8601 date: '\\ud800'"
+   ],
+   [
+    "not an ISO 8601 date: '{q}'"
+   ],
+   [
+    "not an ISO 8601 date: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'"
+   ],
+   [
+    "not an ISO 8601 date: ['a', 'b']"
+   ],
+   [
+    "not an ISO 8601 date: [{'a': 1}]"
+   ],
+   [
+    "not an ISO 8601 date: {'a': [1]}"
+   ]
+  ],
+  "variable.default": [
+   [
+    "the default of 'n' must be text"
+   ],
+   [
+    "the default of 'n' is not one of its options"
+   ],
+   [
+    "the default of 'n' is over 500 characters"
+   ]
+  ],
+  "graph": [
+   [
+    "a definition is a JSON object"
+   ],
+   [
+    "unknown field 'a'",
+    "a lowercase name of at most 64 characters",
+    "a whole number from 1",
+    "one of work, after_done, sprint_close",
+    "a list of 1 to 20 steps"
+   ]
+  ],
+  "graph.name": [
+   [
+    "a lowercase name of at most 64 characters"
+   ]
+  ],
+  "graph.version": [
+   [
+    "a whole number from 1"
+   ]
+  ],
+  "graph.lifecycle": [
+   [
+    "one of work, after_done, sprint_close"
+   ]
+  ],
+  "graph.applies_to": [
+   [
+    "the company runs delivery tests, so make_tests was added before verify"
+   ],
+   [
+    "an object with only 'kind'"
+   ]
+  ],
+  "graph.limits": [
+   [
+    "the company runs delivery tests, so make_tests was added before verify"
+   ],
+   [
+    "an object"
+   ],
+   [
+    "unknown limit 'a'"
+   ]
+  ],
+  "graph.other": [
+   [
+    "unknown field 'other'"
+   ]
+  ],
+  "graph.kind": [
+   [
+    "the company runs delivery tests, so make_tests was added before verify"
+   ],
+   [
+    "'kind' is null or a task kind"
+   ]
+  ],
+  "graph.limit": [
+   [
+    "unknown limit 'max_reworks'"
+   ]
+  ],
+  "graph.counting": [
+   [
+    "rework_counting is one of shared, per_source"
+   ]
+  ],
+  "graph.unknown_limit": [
+   [
+    "unknown limit 'None'"
+   ],
+   [
+    "unknown limit 'True'"
+   ],
+   [
+    "unknown limit '0'"
+   ],
+   [
+    "unknown limit '-3'"
+   ],
+   [
+    "unknown limit 'nan'"
+   ],
+   [
+    "unknown limit ''"
+   ],
+   [
+    "unknown limit 'a b'"
+   ],
+   [
+    "unknown limit '\\ud800'"
+   ],
+   [
+    "unknown limit '{q}'"
+   ],
+   [
+    "unknown limit 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'"
+   ],
+   [
+    "unknown limit \"['a', 'b']\""
+   ],
+   [
+    "unknown limit \"[{'a': 1}]\""
+   ],
+   [
+    "unknown limit \"{'a': [1]}\""
+   ]
+  ],
+  "graph.sprint": [
+   [
+    "a sprint_close workflow allows integrate, publish, notify",
+    "a sprint_close workflow allows integrate, publish, notify",
+    "a sprint_close workflow allows integrate, publish, notify"
+   ]
+  ],
+  "graph.after_done": [
+   [
+    "a after_done workflow allows publish, notify",
+    "a after_done workflow allows publish, notify",
+    "a after_done workflow allows publish, notify"
+   ]
+  ],
+  "step.key": [
+   [
+    "a lowercase key of at most 32 characters"
+   ]
+  ],
+  "step.type": [
+   [
+    "None is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "True is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "0 is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "-3 is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "nan is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "'' is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "'a b' is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "'\\ud800' is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "'{q}' is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "['a', 'b'] is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "[{'a': 1}] is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ],
+   [
+    "{'a': [1]} is not a step type; the list is closed: produce, run_tests, verify, review, approve, integrate, publish, notify"
+   ]
+  ],
+  "step.after": [
+   [
+    "review needs a verify step before it",
+    "make and read have no order and share the worktree",
+    "make_tests and read have no order and share the worktree",
+    "the company runs delivery tests, so make_tests was added before verify"
+   ],
+   [
+    "'after' is a list of step keys"
+   ],
+   [
+    "no step has key 'a'",
+    "no step has key 'b'"
+   ]
+  ],
+  "step.config": [
+   [
+    "the company runs delivery tests, so make_tests was added before verify"
+   ],
+   [
+    "'config' is an object"
+   ],
+   [
+    "review allows no field 'a' (allowed: role)"
+   ]
+  ],
+  "step.other": [
+   [
+    "unknown step field 'other'"
+   ]
+  ],
+  "step.after_one": [
+   [
+    "no step has key 'None'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key 'True'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key '0'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key '-3'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key 'nan'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key ''",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key 'a b'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key '\\ud800'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key '{q}'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key \"['a', 'b']\"",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key \"[{'a': 1}]\"",
+    "a step waits for itself"
+   ],
+   [
+    "no step has key \"{'a': [1]}\"",
+    "a step waits for itself"
+   ]
+  ],
+  "step.twice": [
+   [
+    "key 'make' is used twice",
+    "'after' names a step twice"
+   ]
+  ],
+  "step.close": [
+   [
+    "the terminal guard ends every workflow; it cannot be placed"
+   ]
+  ],
+  "step.role": [
+   [
+    "role is a catalogue role"
+   ]
+  ],
+  "step.producer": [
+   [
+    "producer is one of llm, console"
+   ]
+  ],
+  "step.unknown_config": [
+   [
+    "review allows no field 'None' (allowed: role)"
+   ],
+   [
+    "review allows no field 'True' (allowed: role)"
+   ],
+   [
+    "review allows no field '0' (allowed: role)"
+   ],
+   [
+    "review allows no field '-3' (allowed: role)"
+   ],
+   [
+    "review allows no field 'nan' (allowed: role)"
+   ],
+   [
+    "review allows no field '' (allowed: role)"
+   ],
+   [
+    "review allows no field 'a b' (allowed: role)"
+   ],
+   [
+    "review allows no field '\\ud800' (allowed: role)"
+   ],
+   [
+    "review allows no field '{q}' (allowed: role)"
+   ],
+   [
+    "review allows no field 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' (allowed: role)"
+   ],
+   [
+    "review allows no field \"['a', 'b']\" (allowed: role)"
+   ],
+   [
+    "review allows no field \"[{'a': 1}]\" (allowed: role)"
+   ],
+   [
+    "review allows no field \"{'a': [1]}\" (allowed: role)"
+   ]
+  ],
+  "step.approver": [
+   [
+    "approver is 'person_only' or a subset of accept_delivery, accept_high_risk"
+   ]
+  ],
+  "steps.no_verify": [
+   [
+    "a work workflow needs a verify step",
+    "no verify step follows make"
+   ]
+  ],
+  "steps.before_verify": [
+   [
+    "review needs a verify step before it",
+    "read would use the work of make before it is verified",
+    "make_tests and read have no order and share the worktree",
+    "the company runs delivery tests, so make_tests was added before verify"
+   ]
+  ],
+  "steps.parallel": [
+   [
+    "no verify step follows more",
+    "make and more have no order and share the worktree",
+    "make_tests and more have no order and share the worktree",
+    "read and more have no order and share the worktree",
+    "the company runs delivery tests, so make_tests was added before verify"
+   ]
+  ],
+  "steps.reviewers": [
+   [
+    "again and read are both reviews by QA; a second review is another role's",
+    "the company runs delivery tests, so make_tests was added before verify"
+   ]
+  ],
+  "engine.second": [
+   [
+    "a second produce step is not run yet",
+    "a second run_tests step is not run yet",
+    "a second verify step is not run yet",
+    "the steps must follow one another in the order produce → run_tests → verify → review → approve; only reviews run side by side"
+   ]
+  ],
+  "engine.notify": [
+   [
+    "a notify step after the approve step would run when the task closes: bind an after-done workflow with a notify step to the done column, or rely on the webhook's task_done event"
+   ]
+  ],
+  "engine.after_notify": [
+   [
+    "no step waits for a notify step: a notify never blocks",
+    "the steps must follow one another in the order produce → run_tests → verify → review → approve; only reviews run side by side",
+    "make_tests does not wait for ok: every step after reviews side by side waits for all of them",
+    "check does not wait for ok: every step after reviews side by side waits for all of them",
+    "read does not wait for ok: every step after reviews side by side waits for all of them"
+   ]
+  ],
+  "engine.join": [
+   [
+    "ok does not wait for arch: every step after reviews side by side waits for all of them"
+   ]
+  ],
+  "engine.sprint": [
+   [
+    "a sprint_close workflow runs one integrate step"
+   ]
+  ]
+ }
+}

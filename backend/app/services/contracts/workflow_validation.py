@@ -43,6 +43,7 @@ from collections.abc import Mapping
 from itertools import combinations
 from typing import Any
 
+from services.contracts import refusals as refusals_table
 from services.contracts import roles
 from services.contracts.workflows import (
     ALLOWED,
@@ -80,7 +81,12 @@ RUN_TESTS_ADDED = "run_tests_added"
 
 
 def _refusal(reason: str, detail: str, step: str | None = None) -> dict[str, Any]:
-    return {"reason": reason, "step": step, "detail": detail}
+    return {
+        "reason": reason,
+        "step": step,
+        "detail": detail,
+        **refusals_table.beside(detail),
+    }
 
 
 def _is_int(value: Any) -> bool:
@@ -89,21 +95,28 @@ def _is_int(value: Any) -> bool:
 
 def _top(definition: Mapping[str, Any]) -> list[dict[str, Any]]:
     out = [
-        _refusal("unknown_field", f"unknown field {name!r}")
+        _refusal(
+            "unknown_field", refusals_table.say("workflow_field_unknown", key=name)
+        )
         for name in definition
         if name not in TOP_FIELDS
     ]
     name = definition.get("name")
     if not isinstance(name, str) or not NAME.match(name):
-        out.append(
-            _refusal("name_invalid", "a lowercase name of at most 64 characters")
-        )
+        out.append(_refusal("name_invalid", refusals_table.say("workflow_check_name")))
     version = definition.get("version")
     if not _is_int(version) or not 1 <= version <= MAX_VERSION:
-        out.append(_refusal("version_invalid", "a whole number from 1"))
+        out.append(
+            _refusal("version_invalid", refusals_table.say("workflow_check_version"))
+        )
     lifecycle = definition.get("lifecycle")
     if lifecycle not in LIFECYCLES:
-        out.append(_refusal("lifecycle_invalid", f"one of {', '.join(LIFECYCLES)}"))
+        out.append(
+            _refusal(
+                "lifecycle_invalid",
+                refusals_table.say("workflow_lifecycle", lifecycles=LIFECYCLES),
+            )
+        )
     out += _applies_to(definition.get("applies_to"), lifecycle)
     out += _limits(definition.get("limits"))
     return out
@@ -113,12 +126,20 @@ def _applies_to(value: Any, lifecycle: Any) -> list[dict[str, Any]]:
     if value is None:
         return []
     if not isinstance(value, Mapping) or set(value) - {"kind"}:
-        return [_refusal("applies_to_invalid", "an object with only 'kind'")]
+        return [
+            _refusal("applies_to_invalid", refusals_table.say("workflow_check_applies"))
+        ]
     kind = value.get("kind")
     if kind is not None and (not isinstance(kind, str) or not KIND.match(kind)):
-        return [_refusal("applies_to_invalid", "'kind' is null or a task kind")]
+        return [
+            _refusal("applies_to_invalid", refusals_table.say("workflow_check_kind"))
+        ]
     if kind is not None and lifecycle == SPRINT_CLOSE:
-        return [_refusal("applies_to_invalid", "a sprint workflow applies to no kind")]
+        return [
+            _refusal(
+                "applies_to_invalid", refusals_table.say("workflow_check_sprint_kind")
+            )
+        ]
     return []
 
 
@@ -127,7 +148,7 @@ def _limits(value: Any) -> list[dict[str, Any]]:
     if value is None:
         return []
     if not isinstance(value, Mapping):
-        return [_refusal("limits_invalid", "an object")]
+        return [_refusal("limits_invalid", refusals_table.say("workflow_check_object"))]
     out = []
     for name, budget in value.items():
         if name == "rework_counting":
@@ -135,23 +156,34 @@ def _limits(value: Any) -> list[dict[str, Any]]:
                 out.append(
                     _refusal(
                         "limits_invalid",
-                        f"rework_counting is one of {', '.join(REWORK_COUNTING)}",
+                        refusals_table.say(
+                            "workflow_rework_counting", allowed=REWORK_COUNTING
+                        ),
                     )
                 )
         elif name not in LIMIT_FLOORS:
-            out.append(_refusal("limits_invalid", f"unknown limit {name!r}"))
+            out.append(
+                _refusal(
+                    "limits_invalid",
+                    refusals_table.say("workflow_limit_unknown", key=name),
+                )
+            )
         elif not _is_int(budget) or budget < LIMIT_FLOORS[name]:
             out.append(
                 _refusal(
                     "limits_invalid",
-                    f"{name} is a whole number from {LIMIT_FLOORS[name]}",
+                    refusals_table.say(
+                        "workflow_limit_minimum", key=name, minimum=LIMIT_FLOORS[name]
+                    ),
                 )
             )
         elif budget > BUDGET_CEILING:
             out.append(
                 _refusal(
                     "budget_over_ceiling",
-                    f"{name} is at most {BUDGET_CEILING}, a ceiling fixed in code",
+                    refusals_table.say(
+                        "workflow_limit_ceiling", key=name, maximum=BUDGET_CEILING
+                    ),
                 )
             )
     return out
@@ -161,9 +193,9 @@ def _config_value(spec: tuple[str, ...] | str, value: Any) -> str | None:
     """Why *value* is outside *spec*, or ``None`` when it is allowed."""
     if spec == ROLE_OR_ASSIGNEE:
         ok = value == ASSIGNEE or value in roles.ROLES
-        return None if ok else f"'{ASSIGNEE}' or a catalogue role"
+        return None if ok else refusals_table.say("workflow_role_or", value=ASSIGNEE)
     if spec == ROLE:
-        return None if value in roles.ROLES else "a catalogue role"
+        return None if value in roles.ROLES else refusals_table.say("workflow_role")
     if spec == APPROVERS:
         if value == PERSON_ONLY:
             return None
@@ -177,18 +209,26 @@ def _config_value(spec: tuple[str, ...] | str, value: Any) -> str | None:
         return (
             None
             if ok
-            else (f"'{PERSON_ONLY}' or a subset of {', '.join(APPROVE_RULES)}")
+            else (
+                refusals_table.say(
+                    "workflow_approvers", value=PERSON_ONLY, known=APPROVE_RULES
+                )
+            )
         )
-    return None if value in spec else f"one of {', '.join(spec)}"
+    return (
+        None if value in spec else refusals_table.say("workflow_one_of", allowed=spec)
+    )
 
 
 def _step(step: Any, lifecycle: Any, seen: set[str]) -> list[dict[str, Any]]:
     if not isinstance(step, Mapping):
-        return [_refusal("step_invalid", "a step is an object")]
+        return [_refusal("step_invalid", refusals_table.say("workflow_step_object"))]
     key = step.get("key")
     label = key if isinstance(key, str) else None
     out = [
-        _refusal("unknown_field", f"unknown step field {name!r}", label)
+        _refusal(
+            "unknown_field", refusals_table.say("workflow_step_field", key=name), label
+        )
         for name in step
         if name not in STEP_FIELDS
     ]
@@ -197,24 +237,29 @@ def _step(step: Any, lifecycle: Any, seen: set[str]) -> list[dict[str, Any]]:
         out.append(
             _refusal(
                 "close_reserved",
-                "the terminal guard ends every workflow; it cannot be placed",
+                refusals_table.say("workflow_close_reserved"),
                 label,
             )
         )
     elif not isinstance(key, str) or not KEY.match(key):
         out.append(
-            _refusal("key_invalid", "a lowercase key of at most 32 characters", label)
+            _refusal("key_invalid", refusals_table.say("workflow_key_invalid"), label)
         )
     elif key in seen:
-        out.append(_refusal("key_duplicate", f"key {key!r} is used twice", key))
+        out.append(
+            _refusal(
+                "key_duplicate", refusals_table.say("workflow_key_twice", key=key), key
+            )
+        )
     if isinstance(key, str):
         seen.add(key)
     if kind != CLOSE and kind not in STEP_TYPES:
         out.append(
             _refusal(
                 "type_unknown",
-                f"{step.get('type')!r} is not a step type; the list is closed: "
-                + ", ".join(STEP_TYPES),
+                refusals_table.say(
+                    "workflow_type_unknown", value=step.get("type"), known=STEP_TYPES
+                ),
                 label,
             )
         )
@@ -226,7 +271,11 @@ def _step(step: Any, lifecycle: Any, seen: set[str]) -> list[dict[str, Any]]:
         out.append(
             _refusal(
                 "type_not_allowed",
-                f"a {lifecycle} workflow allows {', '.join(ALLOWED[lifecycle])}",
+                refusals_table.say(
+                    "workflow_type_not_allowed",
+                    lifecycle=lifecycle,
+                    allowed=ALLOWED[lifecycle],
+                ),
                 label,
             )
         )
@@ -235,9 +284,13 @@ def _step(step: Any, lifecycle: Any, seen: set[str]) -> list[dict[str, Any]]:
     if after is not None and (
         not isinstance(after, list) or not all(isinstance(a, str) for a in after)
     ):
-        out.append(_refusal("after_invalid", "'after' is a list of step keys", label))
+        out.append(
+            _refusal("after_invalid", refusals_table.say("workflow_after_list"), label)
+        )
     elif after and len(set(after)) != len(after):
-        out.append(_refusal("after_invalid", "'after' names a step twice", label))
+        out.append(
+            _refusal("after_invalid", refusals_table.say("workflow_after_twice"), label)
+        )
     return out
 
 
@@ -245,7 +298,11 @@ def _config(config: Any, step_type: Any, label: str | None) -> list[dict[str, An
     if config is None or step_type is None:
         return []
     if not isinstance(config, Mapping):
-        return [_refusal("config_invalid", "'config' is an object", label)]
+        return [
+            _refusal(
+                "config_invalid", refusals_table.say("workflow_config_object"), label
+            )
+        ]
     out = []
     for name, value in config.items():
         spec = step_type.config.get(name)
@@ -254,12 +311,23 @@ def _config(config: Any, step_type: Any, label: str | None) -> list[dict[str, An
             out.append(
                 _refusal(
                     "config_invalid",
-                    f"{step_type.name} allows no field {name!r} (allowed: {allowed})",
+                    refusals_table.say(
+                        "workflow_config_field",
+                        step_type=step_type.name,
+                        key=name,
+                        allowed=allowed,
+                    ),
                     label,
                 )
             )
         elif why := _config_value(spec, value):
-            out.append(_refusal("config_invalid", f"{name} is {why}", label))
+            out.append(
+                _refusal(
+                    "config_invalid",
+                    refusals_table.say("workflow_config_value", key=name, problem=why),
+                    label,
+                )
+            )
     return out
 
 
@@ -270,12 +338,18 @@ def _references(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for before in step["after"]:
             if before == step["key"]:
                 out.append(
-                    _refusal("after_self", "a step waits for itself", step["key"])
+                    _refusal(
+                        "after_self",
+                        refusals_table.say("workflow_after_self"),
+                        step["key"],
+                    )
                 )
             elif before not in keys:
                 out.append(
                     _refusal(
-                        "after_unknown", f"no step has key {before!r}", step["key"]
+                        "after_unknown",
+                        refusals_table.say("workflow_after_unknown", key=before),
+                        step["key"],
                     )
                 )
     return out
@@ -327,7 +401,11 @@ def _graph(steps: list[dict[str, Any]], lifecycle: str) -> list[dict[str, Any]]:
             out.append(
                 _refusal(
                     "required_missing",
-                    f"a {lifecycle} workflow needs a {required} step",
+                    refusals_table.say(
+                        "workflow_required_step",
+                        lifecycle=lifecycle,
+                        step_type=required,
+                    ),
                 )
             )
     before = ancestors(steps)
@@ -337,7 +415,11 @@ def _graph(steps: list[dict[str, Any]], lifecycle: str) -> list[dict[str, Any]]:
             out.append(
                 _refusal(
                     "before_missing",
-                    f"{step['type']} needs a {needed} step before it",
+                    refusals_table.say(
+                        "workflow_needs_before",
+                        step_type=step["type"],
+                        needed_type=needed,
+                    ),
                     step["key"],
                 )
             )
@@ -361,8 +443,12 @@ def _review_roles(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
             out.append(
                 _refusal(
                     "review_role_duplicate",
-                    f"{step['key']} and {seen[role]} are both reviews by {role}; "
-                    "a second review is another role's",
+                    refusals_table.say(
+                        "workflow_same_reviewer",
+                        step=step["key"],
+                        other=seen[role],
+                        role_name=role,
+                    ),
                     step["key"],
                 )
             )
@@ -395,13 +481,19 @@ def _verify_after_produce(
                 out.append(
                     _refusal(
                         "before_verify",
-                        f"{key} would use the work of {start} before it is verified",
+                        refusals_table.say(
+                            "workflow_before_verify", step=key, other=start
+                        ),
                         key,
                     )
                 )
         if not found:
             out.append(
-                _refusal("verify_missing", f"no verify step follows {start}", start)
+                _refusal(
+                    "verify_missing",
+                    refusals_table.say("workflow_no_verify", step=start),
+                    start,
+                )
             )
     return out
 
@@ -421,7 +513,7 @@ def _parallel(
             out.append(
                 _refusal(
                     "parallel_not_allowed",
-                    f"{a} and {b} have no order and share the worktree",
+                    refusals_table.say("workflow_parallel", step=a, other=b),
                     b,
                 )
             )
@@ -431,11 +523,17 @@ def _parallel(
 def validate(definition: Any, *, delivery_tests: bool = True) -> dict[str, Any]:
     """Every refusal of *definition*, and the definition as it would be kept."""
     if not isinstance(definition, Mapping):
-        return _result([_refusal("not_an_object", "a definition is a JSON object")])
+        return _result(
+            [_refusal("not_an_object", refusals_table.say("workflow_not_an_object"))]
+        )
     refusals = _top(definition)
     raw = definition.get("steps")
     if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_STEPS:
-        refusals.append(_refusal("steps_invalid", f"a list of 1 to {MAX_STEPS} steps"))
+        refusals.append(
+            _refusal(
+                "steps_invalid", refusals_table.say("workflow_steps", limit=MAX_STEPS)
+            )
+        )
         return _result(refusals)
     lifecycle = definition.get("lifecycle")
     seen: set[str] = set()
@@ -457,9 +555,10 @@ def validate(definition: Any, *, delivery_tests: bool = True) -> dict[str, Any]:
             notes.append(
                 {
                     "note": RUN_TESTS_ADDED,
-                    "detail": "the company runs delivery tests, so "
-                    + ", ".join(added)
-                    + " was added before verify",
+                    "detail": (
+                        said := refusals_table.say("workflow_tests_added", names=added)
+                    ),
+                    **refusals_table.beside(said),
                 }
             )
     refusals = _graph(steps, lifecycle)

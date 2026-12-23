@@ -81,7 +81,7 @@ def _refused(exc: task_filters.FilterRefused) -> HTTPException:
 
 
 def _view_error(exc: saved_views.ViewError) -> HTTPException:
-    return HTTPException(status_code=exc.status, detail=str(exc))
+    return HTTPException(status_code=exc.status, detail=refusals.of(exc))
 
 
 def _audit(
@@ -150,7 +150,7 @@ def filter_tasks(
         order = task_filters.parse_order(order_by)
         if group_by not in (None, *task_filters.GROUP_FIELDS):
             raise task_filters.FilterRefused(
-                f"{group_by[:60]!r} cannot group tasks", "group_by"
+                refusals.say("view_group", value=group_by[:60]), "group_by"
             )
     except task_filters.FilterRefused as exc:
         raise _refused(exc) from exc

@@ -301,7 +301,7 @@ def _new_task(
         )
     role = catalogue.canonical(assignee or "PO")
     if role not in catalogue.ROLES:
-        raise IntakeRefused(422, f"Unknown role {role!r}")
+        raise IntakeRefused(422, refusals.say("role_unknown", role_name=role))
     if not sprint_team.on_team(sprint, role):
         raise IntakeRefused(
             409, refusals.say("role_not_on_team", agent=role, sprint=sprint_id)

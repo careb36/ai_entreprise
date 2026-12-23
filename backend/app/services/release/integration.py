@@ -33,6 +33,7 @@ from models.agent_run import TASK_WORKER_PRODUCER, AgentRun, Verification
 from models.integration import WAITS_FOR_A_PERSON, SprintIntegration
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.loop import delivery_checks
 from services.planning.spec_planning import acceptance_summaries
 from services.platform import forge_policy_setting, locks
@@ -251,19 +252,17 @@ def integration_spec(
     """The ``workspace.git.integrate`` request for the sprint, and what to record it against."""
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise IntegrationRefused(404, "Sprint not found")
+        raise IntegrationRefused(404, refusals.say("sprint_not_found"))
     company = session.get(Company, sprint.company_id)
     if company is None or not company.git_workflow:
-        raise IntegrationRefused(
-            409, "The company's Git workflow is off: its tasks have no branches"
-        )
+        raise IntegrationRefused(409, refusals.say("integration_git_off"))
     root = _project_path(session, company.id)
     if not root:
-        raise IntegrationRefused(409, "The company has no project folder")
+        raise IntegrationRefused(409, refusals.say("project_folder_unset"))
     tasks = plan(session, sprint_id)["task_branches"]
     done = [t for t in tasks if t["status"] == "done"]
     if not done:
-        raise IntegrationRefused(409, "No task of this sprint is done")
+        raise IntegrationRefused(409, refusals.say("integration_no_done_task"))
     # As it stood at integration; a later run does not rewrite it.
     acceptance = acceptance_summaries(
         session, [session.get(BacklogItem, t["task_id"]) for t in done]
@@ -386,7 +385,7 @@ def record(
     filled in place, so the attempt it stood for ends there.
     """
     if reply.get("branch") != spec["branch"] or not reply.get("commit"):
-        raise IntegrationRefused(502, "The workspace daemon sent an unreadable answer")
+        raise IntegrationRefused(502, refusals.say("daemon_unreadable"))
     task_of = {t["branch"]: t["task_id"] for t in context["tasks"]}
     conflict = reply.get("conflict")
     if isinstance(conflict, dict):
@@ -507,9 +506,7 @@ async def integrate(
     """
     async with sprint_lock(engine, sprint_id) as owned:
         if not owned:
-            raise IntegrationRefused(
-                409, "An integration of this sprint is already running"
-            )
+            raise IntegrationRefused(409, refusals.say("integration_already_running"))
         return await attempt(
             nats_client, engine, sprint_id, trigger=trigger, requested_by=requested_by
         )

@@ -37,6 +37,7 @@ from off_loop import on_loop
 from sqlmodel import Session
 
 from services.contracts import company_standards as schema
+from services.contracts import refusals
 from services.evidence import company_standards_check as judge
 from services.platform import company_standards_setting as setting
 from services.workspace import sandbox, workspace_daemon
@@ -70,18 +71,18 @@ async def _ask(nats_client: Any, payload: dict[str, Any]) -> dict[str, Any]:
         )
     except workspace_daemon.DaemonUnavailable as exc:
         raise ImportUnavailable(
-            409, f"The workspace daemon did not answer: {exc}"
+            409, refusals.say("daemon_did_not_answer", reason=refusals.of(exc))
         ) from exc
     except workspace_daemon.DaemonError as exc:
         raise ImportUnavailable(
-            409, f"The daemon could not read the file: {exc.message}"
+            409, refusals.say("daemon_could_not_read", reason=exc.message)
         ) from exc
     if (
         not isinstance(reply, dict)
         or not reply.get("ok")
         or not isinstance(reply.get("commit"), str)
     ):
-        raise ImportUnavailable(409, "The daemon's answer has no commit")
+        raise ImportUnavailable(409, refusals.say("import_no_commit"))
     return reply
 
 
@@ -179,7 +180,12 @@ def import_draft(
     if raw is None:
         raise ImportUnavailable(
             409,
-            f"{schema.PATH} is {entry.get('status') or 'missing'} at the head of the default branch ({commit[:12]})",
+            refusals.say(
+                "import_file_state",
+                path=schema.PATH,
+                state=entry.get("status") or "missing",
+                commit=commit[:12],
+            ),
         )
     fields = on_loop(_read_at, nats_client, root, commit, raw)
     fields["sandbox_seen"] = fields["sandbox_seen"] or str(
@@ -253,7 +259,7 @@ def _head(session: Session, nats_client: Any, company: Any, paths: list[str]):
     the default branch."""
     root = sandbox.project_path(session, company.id)
     if not root:
-        raise ImportUnavailable(409, "The company has no project folder to read")
+        raise ImportUnavailable(409, refusals.say("project_folder_unreadable"))
     base = getattr(company, "git_base_branch", None) or ""
     reply = on_loop(
         _ask, nats_client, {"workspace_root": root, "base": base, "paths": paths}

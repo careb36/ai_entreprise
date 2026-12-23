@@ -172,7 +172,7 @@ def plan_sprint(
             sprint_team.selection_of(company),
         )
     if not req.prompt.strip():
-        raise HTTPException(status_code=422, detail="Prompt is required")
+        raise HTTPException(status_code=422, detail=refusals.say("prompt_required"))
 
     # This handler is on a thread, as the planner needs: the PO may read the
     # project through the daemon, reached on the event loop (``planning_reads``).

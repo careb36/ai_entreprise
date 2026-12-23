@@ -28,7 +28,7 @@ from typing import Any
 from models import SavedView, SavedViewPreference
 from sqlmodel import Session, or_, select
 
-from services.contracts import task_filters
+from services.contracts import refusals, task_filters
 
 DENSITIES = ("comfortable", "compact")
 MAX_DISPLAY_BYTES = 4096
@@ -68,7 +68,7 @@ def readable(session: Session, view_id: int, user_id: int | None) -> SavedView:
     """The view, or ``ViewError(404)`` when it is missing or another's private."""
     view = session.get(SavedView, view_id)
     if view is None or not visible(view, user_id):
-        raise ViewError(404, "View not found")
+        raise ViewError(404, refusals.say("view_not_found"))
     return view
 
 
@@ -80,9 +80,9 @@ def _check_rights(
         and settings["access"] == "company"
         and (view is None or view.access != "company")
     ):
-        raise ViewError(403, "Sharing a view with the company takes a Manager")
+        raise ViewError(403, refusals.say("view_share_manager"))
     if not is_manager and settings["locked"] != (view.locked if view else False):
-        raise ViewError(403, "Locking or unlocking a view takes a Manager")
+        raise ViewError(403, refusals.say("view_lock_manager"))
 
 
 def create(
@@ -132,7 +132,7 @@ def update(
     settings = task_filters.parse_settings(merged)
     _check_rights(settings, is_manager, view)
     if settings["access"] == "private" and view.owner_user_id != user_id:
-        raise ViewError(403, "Only its author makes a view private")
+        raise ViewError(403, refusals.say("view_private_author"))
     for key, value in settings.items():
         setattr(view, key, value)
     view.updated_by = actor
@@ -232,7 +232,9 @@ def check_display(raw: Any) -> dict[str, Any]:
         "density": density,
     }
     if len(json.dumps(display)) > MAX_DISPLAY_BYTES:
-        raise ViewError(422, f"The preferences are over {MAX_DISPLAY_BYTES} bytes")
+        raise ViewError(
+            422, refusals.say("view_preferences_size", limit=MAX_DISPLAY_BYTES)
+        )
     return display
 
 

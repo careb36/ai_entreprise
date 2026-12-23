@@ -52,7 +52,7 @@ from models import WorkflowDefinition as Definition
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from services.contracts import workflow_validation, workflows
+from services.contracts import refusals, workflow_validation, workflows
 from services.platform.agent_service import AgentService
 
 TODO = "todo"
@@ -75,7 +75,7 @@ class BindingRefused(ValueError):
     def __init__(self, status: int, reason: str, detail: str):
         super().__init__(detail)
         self.status = status
-        self.detail = {"reason": reason, "detail": detail}
+        self.detail = refusals.body(detail, reason=reason, detail=detail)
 
 
 def slot_of(point: str, column_id: int | None, kind: str | None) -> str:
@@ -233,26 +233,22 @@ def _column(
         return
     if point == SPRINT_CLOSE:
         raise BindingRefused(
-            422, "column_invalid", "the sprint's close is bound with no column"
+            422, "column_invalid", refusals.say("binding_close_no_column")
         )
     column = session.get(BoardColumn, column_id)
     if column is None or column.company_id != company_id:
-        raise BindingRefused(404, "column_not_found", "Column not found")
+        raise BindingRefused(404, "column_not_found", refusals.say("column_not_found"))
     if point == DONE:
         raise BindingRefused(
             409,
             "column_not_landing",
-            "a task closing done lands in the done status's own column; a custom "
-            "done column is a view a Manager moves cards into, and a move between "
-            "columns of one status runs nothing (I11): bind the done point with "
-            "no column",
+            refusals.say("binding_done_column"),
         )
     if column.status != TODO:
         raise BindingRefused(
             409,
             "column_not_todo",
-            "a column binding names a todo column; a column of "
-            f"{column.status} is a view over its status (I11)",
+            refusals.say("binding_column_not_todo", status=column.status),
         )
 
 
@@ -269,14 +265,21 @@ def _workflow(session: Session, company_id: int, name: str, point: str) -> Defin
     )
     if row is None:
         raise BindingRefused(
-            404, "workflow_not_found", f"{name} has no active or draft version"
+            404,
+            "workflow_not_found",
+            refusals.say("binding_workflow_missing", name=name),
         )
     if row.lifecycle != LIFECYCLE_OF[point]:
         raise BindingRefused(
             409,
             "lifecycle_mismatch",
-            f"the {point} point takes a {LIFECYCLE_OF[point]} workflow; "
-            f"{name} is a {row.lifecycle} workflow",
+            refusals.say(
+                "binding_lifecycle",
+                point=point,
+                wanted=LIFECYCLE_OF[point],
+                name=name,
+                given=row.lifecycle,
+            ),
         )
     return row
 
@@ -295,27 +298,24 @@ def bind(
     """Bind *workflow_name* to a ``todo`` column or the ``done`` point, for
     *kind* or any kind, or to the sprint's close."""
     if point not in LIFECYCLE_OF:
-        raise BindingRefused(
-            422, "point_invalid", "a binding point is todo, done or sprint_close"
-        )
+        raise BindingRefused(422, "point_invalid", refusals.say("binding_point"))
     if kind is not None and not workflow_validation.KIND.match(kind):
-        raise BindingRefused(422, "kind_invalid", "a task kind or null")
+        raise BindingRefused(422, "kind_invalid", refusals.say("binding_kind"))
     if kind is not None and point == SPRINT_CLOSE:
-        raise BindingRefused(
-            422, "kind_invalid", "the sprint's close is bound for no task kind"
-        )
+        raise BindingRefused(422, "kind_invalid", refusals.say("binding_close_no_kind"))
     _column(session, company_id, column_id, point)
     row = _workflow(session, company_id, workflow_name, point)
     if not kind_fits(kind, _kind_of(row)):
         raise BindingRefused(
             409,
             "binding_kind_mismatch",
-            f"{row.name} applies to {_kind_of(row) or 'any kind'}; "
-            f"this binding is for {kind or 'any kind'}"
-            + (
-                " (QA's test-writing kind binds only a workflow for that kind)"
+            refusals.say(
+                "binding_qa_kind_mismatch"
                 if kind == workflows.ACCEPTANCE_TESTS_KIND
-                else ""
+                else "binding_kind_mismatch",
+                name=row.name,
+                kind=refusals.known("kind", _kind_of(row) or "any kind"),
+                bound_kind=refusals.known("kind", kind or "any kind"),
             ),
         )
     slot = slot_of(point, column_id, kind)
@@ -324,9 +324,7 @@ def bind(
             WorkflowBinding.company_id == company_id, WorkflowBinding.slot == slot
         )
     ).first():
-        raise BindingRefused(
-            409, "binding_taken", "this column and kind are bound: unbind first"
-        )
+        raise BindingRefused(409, "binding_taken", refusals.say("binding_taken"))
     binding = WorkflowBinding(
         company_id=company_id,
         point=point,
@@ -343,7 +341,7 @@ def bind(
     except IntegrityError as exc:
         session.rollback()
         raise BindingRefused(
-            409, "binding_taken", "this column and kind were bound at once"
+            409, "binding_taken", refusals.say("binding_taken_at_once")
         ) from exc
     _audit(session, binding, by, "workflow_bound")
     session.commit()
@@ -371,9 +369,12 @@ def unbind(session: Session, binding: WorkflowBinding, *, by: str) -> None:
             raise BindingRefused(
                 409,
                 "kind_taken",
-                f"unbound, {name} would apply to every task of its kind, as "
-                f"{clash.name} v{clash.version} already does: deactivate or "
-                "bind one of them first",
+                refusals.say(
+                    "binding_unbind_clash",
+                    name=name,
+                    other=clash.name,
+                    version=clash.version,
+                ),
             )
     _audit(session, binding, by, "workflow_unbound")
     session.delete(binding)

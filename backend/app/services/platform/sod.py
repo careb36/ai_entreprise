@@ -366,7 +366,10 @@ def update_policy(
     }
     for name, (low, high) in ranges.items():
         if name in changes and not low <= int(changes[name]) <= high:
-            raise PolicyRefused(422, f"{name} is between {low} and {high}.")
+            raise PolicyRefused(
+                422,
+                refusals.say("sod_policy_range", field=name, minimum=low, maximum=high),
+            )
     changed = {}
     for name in ("mode", *ranges):
         if name in changes and changes[name] != getattr(policy, name):
@@ -381,14 +384,11 @@ def update_policy(
 def grant_solo(session: Session, company_id: int, by: str, reason: str) -> SodPolicy:
     clean = " ".join((reason or "").split())
     if not 10 <= len(clean) <= REASON_MAX:
-        raise PolicyRefused(
-            422, f"Say why in 10 to {REASON_MAX} characters: it is kept in the audit."
-        )
+        raise PolicyRefused(422, refusals.say("sod_solo_reason", limit=REASON_MAX))
     if not solo_eligible(session, company_id):
         raise PolicyRefused(
             409,
-            "The exception is for a company with one person who can approve; "
-            "this one has more, so another person approves.",
+            refusals.say("sod_solo_more_people"),
         )
     policy = policy_of(session, company_id)
     policy.solo_exception, policy.solo_reason = True, clean

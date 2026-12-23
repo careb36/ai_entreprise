@@ -228,7 +228,9 @@ def place(
     if column_id is not None:
         column = by_id(session, column_id)
         if column is None or column.company_id != company_id:
-            raise ColumnRefused(404, "column_not_found", "Column not found")
+            raise ColumnRefused(
+                404, "column_not_found", refusals.say("column_not_found")
+            )
         if column.status != item.status:
             raise ColumnRefused(
                 409,

@@ -224,9 +224,7 @@ def _start_observed(
     ctx = _context(request)
     params, shown = on_loop(catalogue.observe_and_preview, spec, params, ctx)
     if payload.confirmation != shown["confirmation"]:
-        raise catalogue.RunRefused(
-            409, "What the confirmation showed has changed: preview again"
-        )
+        raise catalogue.RunRefused(409, refusals.say("owner_confirmation_changed"))
     if shown["blockers"]:
         raise catalogue.RunRefused(409, {"blockers": shown["blockers"]})
     if spec.no_active_sprint:

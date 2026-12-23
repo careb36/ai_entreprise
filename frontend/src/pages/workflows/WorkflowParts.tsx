@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Archive, CircleCheck, FilePen, Lock, RotateCcw, ShieldAlert, ShieldCheck, X } from 'lucide-react'
-import { errorDetail } from '../../services/api'
+import { codedText, errorDetail } from '../../services/api'
 import {
   workflowRefusal, type Refusal, type WorkflowGraph, type WorkflowStatus, type WorkflowValidation,
   type WorkflowVersion,
@@ -113,7 +113,7 @@ export function Refusals({ refusals }: { refusals: Refusal[] }) {
         <li key={`${r.reason}-${r.step}-${i}`} className="break-words">
           <code className="font-mono">{r.reason}</code>
           {r.step && <> {t('workflows.atStep', { step: r.step })}</>}
-          {r.detail && <span className="ml-1">{r.detail}</span>}
+          {r.detail && <span className="ml-1">{codedText(r, r.detail)}</span>}
         </li>
       ))}
     </ul>
@@ -133,7 +133,7 @@ export function ValidationReading({ reading }: { reading: WorkflowValidation }) 
         </span>
       </div>
       <Refusals refusals={reading.refusals} />
-      {reading.notes.map(n => <p key={n.note} className="text-fg-muted">{n.detail}</p>)}
+      {reading.notes.map(n => <p key={n.note} className="text-fg-muted">{codedText(n, n.detail)}</p>)}
       {reading.engine && reading.engine.refusals.length > 0 && (
         <div className="space-y-0.5">
           <p className="text-fg-muted">{t('workflows.engineRefusalsLabel')}</p>
@@ -142,7 +142,7 @@ export function ValidationReading({ reading }: { reading: WorkflowValidation }) 
               <li key={`${r.reason}-${r.step}-${i}`} className="break-words">
                 <code className="font-mono">{r.reason}</code>
                 {r.step && <> {t('workflows.atStep', { step: r.step })}</>}
-                <span className="ml-1">{r.detail}</span>
+                <span className="ml-1">{codedText(r, r.detail)}</span>
                 {r.slice != null && <span className="ml-1 text-fg-muted">{t('workflows.engineSlice', { slice: r.slice })}</span>}
               </li>
             ))}
@@ -191,9 +191,9 @@ export function ActionError({ error }: { error: unknown }) {
   return (
     <div role="alert" className="alert-error flex-col gap-1 text-xs">
       {refusal
-        ? <p>{t(`workflows.reason.${refusal.reason}`, { defaultValue: refusal.detail || refusal.reason })}</p>
+        ? <p>{errorDetail(error)}</p>
         : <p>{t('workflows.actionError', { message: errorDetail(error) })}</p>}
-      {refusal?.refusals && <Refusals refusals={refusal.refusals} />}
+      {refusal && <Refusals refusals={refusal.refusals} />}
     </div>
   )
 }
