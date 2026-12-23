@@ -3,6 +3,7 @@ import i18n from 'i18next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnalyticsDashboard } from './AnalyticsDashboard'
 import { useAnalyticsSummary, useOrchestrationHealth } from '../hooks/useQueries'
+import type { AnalyticsSummary } from '../services/api/analytics'
 import { useAppStore } from '../store/useAppStore'
 
 vi.mock('../hooks/useQueries', () => ({
@@ -20,14 +21,13 @@ function getCard(label: string) {
   return card!
 }
 
-const analyticsSummary = {
+// Typed as the backend answers it, so a renamed key fails the type check.
+const analyticsSummary: AnalyticsSummary = {
+  sprint_id: 9,
   health_score: 88,
   tokens_consumed: 45678,
-  tasks_completed: 7,
-  tasks_failed: 1,
-  tasks_in_progress: 2,
-  agent_breakdown: [],
-  executive_summary: '',
+  tasks_status: { done: 7, blocked: 1, in_progress: 2 },
+  ai_executive_summary: '1 task(s) blocked. 7 of 10 completed.',
 }
 
 const orchestrationHealth = {
@@ -104,6 +104,31 @@ function mockOrchestrationHealth(overrides: Partial<OrchestrationHealthHookResul
     ...overrides,
   } as never)
 }
+
+describe('AnalyticsDashboard task counts', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockOrchestrationHealth()
+  })
+
+  it("counts the sprint's tasks from the statuses the backend sends", () => {
+    mockAnalyticsSummary()
+    render(<AnalyticsDashboard sprintId={9} />)
+
+    const done = getCard(i18n.t('analytics.tasksCompleted'))
+    expect(within(done).getByText('7')).toBeInTheDocument()
+    expect(within(done).getByText(`2 ${i18n.t('analytics.inProgress')}`)).toBeInTheDocument()
+    expect(within(getCard(i18n.t('analytics.tasksBlocked'))).getByText('1')).toBeInTheDocument()
+  })
+
+  it('shows zero for a status no task is in', () => {
+    mockAnalyticsSummary({ data: { ...analyticsSummary, tasks_status: { done: 3 } } })
+    render(<AnalyticsDashboard sprintId={9} />)
+
+    expect(within(getCard(i18n.t('analytics.tasksCompleted'))).getByText('3')).toBeInTheDocument()
+    expect(within(getCard(i18n.t('analytics.tasksBlocked'))).getByText('0')).toBeInTheDocument()
+  })
+})
 
 describe('AnalyticsDashboard orchestration health', () => {
   beforeEach(() => {

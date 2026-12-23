@@ -28,6 +28,16 @@ export interface OrchestrationHealthResponse {
   }
 }
 
+/** `GET /v1/analytics/summary`: the keys `CompanyService.get_project_health` returns. */
+export interface AnalyticsSummary {
+  sprint_id: number
+  health_score: number
+  tokens_consumed: number
+  /** How many of the sprint's tasks are in each status; a status with none is absent. */
+  tasks_status: Record<string, number>
+  ai_executive_summary: string
+}
+
 export const analyticsEndpoints = (api: Http) => ({
   getQuotas: (companyId: number) =>
     api.get<any[]>('/v1/enterprise/quotas', { company_id: companyId }),
@@ -38,7 +48,7 @@ export const analyticsEndpoints = (api: Http) => ({
     api.post<any>(`/v1/enterprise/quotas/${buId}/reset`, {}),
 
   getAnalyticsSummary: (sprintId: number) =>
-    api.get<any>('/v1/analytics/summary', { sprint_id: sprintId }),
+    api.get<AnalyticsSummary>('/v1/analytics/summary', { sprint_id: sprintId }),
 
   getOrchestrationHealth: (companyId: number, weeks = 8) =>
     api.get<OrchestrationHealthResponse>('/v1/analytics/orchestration_health', { company_id: companyId, weeks }),

@@ -319,6 +319,32 @@ def test_project_health_sums_only_sprints_own_items(sqlite_session):
     assert service.get_project_health(sprints[2].id)["tokens_consumed"] == 0
 
 
+def test_project_health_answers_the_keys_the_analytics_page_reads(sqlite_session):
+    # frontend/src/services/api/analytics.ts, AnalyticsSummary.
+    company = Company(company_name="Health Keys")
+    sqlite_session.add(company)
+    sqlite_session.flush()
+    sprint = Sprint(company_id=company.id, sprint_name="Counts")
+    sqlite_session.add(sprint)
+    sqlite_session.flush()
+    for status in ("done", "done", "blocked", "in_progress"):
+        sqlite_session.add(
+            BacklogItem(sprint_id=sprint.id, title=status, status=status)
+        )
+    sqlite_session.commit()
+
+    health = CompanyService(sqlite_session).get_project_health(sprint.id)
+
+    assert set(health) == {
+        "sprint_id",
+        "health_score",
+        "tokens_consumed",
+        "tasks_status",
+        "ai_executive_summary",
+    }
+    assert health["tasks_status"] == {"done": 2, "blocked": 1, "in_progress": 1}
+
+
 def test_task_queue_model_is_removed():
     with pytest.raises(ImportError):
         from models import TaskQueue  # noqa: F401
