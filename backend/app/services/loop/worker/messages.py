@@ -6,6 +6,7 @@ escalation, retrospective), and the ScrumMaster's triage of an escalation.
 Moved out of ``task_worker``, which still re-exports these names.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from database import engine
@@ -13,6 +14,7 @@ from logging_config import setup_logger
 from models import AgentMessage, BacklogItem
 from sqlmodel import Session
 
+from services.contracts import text_codes
 from services.contracts.manifest import parse_file_manifest
 from services.learning import scrum_master
 from services.loop import replicas
@@ -43,6 +45,8 @@ def _message(
         to_role=to_role,
         kind=kind,
         body=body[:MESSAGE_BODY_LIMIT],
+        # Only a text said with ``text_codes.say`` has one: never a role's words.
+        body_code=text_codes.fields(body) or None,
     )
 
 
@@ -120,8 +124,40 @@ def _handoff_body(title: str, deliverable: str) -> str:
     """What the developer hands to review: the files it declared, by path."""
     paths = [entry["path"] for entry in parse_file_manifest(deliverable or "")]
     if not paths:
-        return f'Delivered "{title}" for review (no files declared).'
-    listed = ", ".join(paths[:10]) + (
-        f" and {len(paths) - 10} more" if len(paths) > 10 else ""
+        return text_codes.say(
+            "handoff.no_files",
+            f'Delivered "{title}" for review (no files declared).',
+            title=title,
+        )
+    lead = f'Delivered "{title}" for review: {len(paths)} file(s) declared — '
+    listed, more = paths[:10], len(paths) - 10
+    if more > 0:
+        return text_codes.say(
+            "handoff.more_files",
+            f"{lead}{', '.join(listed)} and {more} more.",
+            count=len(paths),
+            title=title,
+            files=listed,
+            more=more,
+        )
+    return text_codes.say(
+        "handoff.files",
+        f"{lead}{', '.join(listed)}.",
+        count=len(paths),
+        title=title,
+        files=listed,
     )
-    return f'Delivered "{title}" for review: {len(paths)} file(s) declared — {listed}.'
+
+
+def design_question(title: str, prior_feedback: Sequence[Any]) -> str:
+    """What the platform asks the Architect in the developer's name."""
+    question = f'Before I implement "{title}", what design should I follow?'
+    if not prior_feedback:
+        return text_codes.say("question.design", question, title=title)
+    said = " / ".join(str(text)[:300] for text in prior_feedback[:3])
+    return text_codes.say(
+        "question.design_after_review",
+        f"{question} The last review sent it back: {said}",
+        quote=said,
+        title=title,
+    )

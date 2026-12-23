@@ -323,6 +323,12 @@ def test_requesting_changes_sends_a_task_blocked_for_a_person_back_with_its_comm
             "- app/crypto.py:2: Encrypt, don't echo."
         ),
     ]
+    # The page words the frame; the person's words are quoted whole, as written.
+    assert feedback["message_key"] == "serverText.person.run_review"
+    assert feedback["message_params"] == {"by": "Ana Manager"}
+    assert feedback["message_quote"] == (
+        "Add the tests QA asked for.\n- app/crypto.py:2: Encrypt, don't echo."
+    )
     # Another producer's approval record is not written for an in-house run.
     assert (
         sqlite_session.exec(

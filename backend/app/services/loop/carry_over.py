@@ -203,6 +203,12 @@ def carry_over(
         )
         session.add(clone)
         session.flush()
+        why = (
+            text_codes.again(record.comments, record.block_reason())
+            if reason
+            else text_codes.say("reason.none_recorded", "no reason recorded")
+        )
+        briefed = f"\n{scrum_master.BRIEF_PREFIX}{brief}" if brief else ""
         task_events.record(
             session,
             clone,
@@ -211,14 +217,11 @@ def carry_over(
             text=text_codes.say(
                 "carry.from",
                 f'{CARRIED_FROM_PREFIX} task {item.id} ("{sprint.sprint_name}"), '
-                f"which was blocked: {reason or 'no reason recorded'}"
-                + (f"\n{scrum_master.BRIEF_PREFIX}{brief}" if brief else ""),
+                f"which was blocked: {reason or 'no reason recorded'}" + briefed,
                 quote=brief,
                 task=item.id,
                 sprint=sprint.sprint_name,
-                reason=text_codes.again(record.comments, record.block_reason())
-                if reason
-                else text_codes.say("reason.none_recorded", "no reason recorded"),
+                reason=why,
             ),
             payload={"direction": "from", "task": item.id, "by": by},
             created_at=now.isoformat(),
@@ -278,6 +281,15 @@ def carry_over(
                     },
                 )
             )
+        attempt = text_codes.say(
+            "carry.attempt",
+            f'"{item.title}" gets another attempt in sprint "{new_sprint.sprint_name}". '
+            f"Last time it was blocked: {reason or 'no reason recorded'}{briefed}",
+            quote=brief,
+            title=item.title,
+            sprint=new_sprint.sprint_name,
+            reason=why,
+        )
         session.add(
             AgentMessage(
                 company_id=company_id,
@@ -287,11 +299,8 @@ def carry_over(
                 from_role=by_role,
                 to_role=clone.assignee,
                 kind="decision",
-                body=(
-                    f'"{item.title}" gets another attempt in sprint "{new_sprint.sprint_name}". '
-                    f"Last time it was blocked: {reason or 'no reason recorded'}"
-                    + (f"\n{scrum_master.BRIEF_PREFIX}{brief}" if brief else "")
-                ),
+                body=str(attempt),
+                body_code=text_codes.fields(attempt),
             )
         )
     for clone in created:

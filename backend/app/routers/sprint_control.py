@@ -155,7 +155,7 @@ def resume_sprint(
         return {"status": sprint.status}
     require_preconditions(session, sprint.company_id)
     sprint.status = sprint_control.ACTIVE
-    sprint.pause_reason = None
+    sprint_control.clear_pause(sprint)
     session.add(sprint)
     outcome = run_window_gate.dispatch_or_defer(session, sprint)
     session.commit()

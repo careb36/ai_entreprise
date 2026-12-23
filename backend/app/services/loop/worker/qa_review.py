@@ -410,8 +410,14 @@ def _record_verdict(
             reviewer_dict["role"],
             SCRUM_MASTER_ROLE,
             "escalation",
-            f'"{item.title}" is blocked: still not accepted after '
-            f"{previous_reworks} rework(s). Last review: {normalized_review[:500]}",
+            text_codes.say(
+                "escalation.not_accepted",
+                f'"{item.title}" is blocked: still not accepted after '
+                f"{previous_reworks} rework(s). Last review: {normalized_review[:500]}",
+                quote=text_codes.cut(normalized_review, 500),
+                count=previous_reworks,
+                title=item.title,
+            ),
         )
         session.add(escalation)
     session.commit()

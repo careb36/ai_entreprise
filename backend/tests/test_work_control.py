@@ -16,11 +16,18 @@ import auth_tokens
 import worker_stages
 from config import settings
 from models.company import Company, CompanyMember, User
+from models.manager import ManagerDecision
 from models.sprint import BacklogItem, OutboxEvent, Sprint
-from services.loop import company_service, sprint_control
+from services.loop import (
+    board_moves,
+    company_service,
+    preconditions,
+    sprint_control,
+)
 from services.loop.worker import execute as worker_execute
 from services.loop.worker import intake, qa_review, task_run
 from services.loop.worker import review as worker_review
+from services.management import manager_actions_extra
 from services.tasks.board import RISK_HOLD_PREFIX, awaits_risk_acceptance
 from sqlmodel import Session, select
 from test_risk_tier import _approve, _item_in_review
@@ -344,8 +351,86 @@ def test_no_credit_pauses_the_sprint_and_the_task_waits_as_todo(db):
     assert item.status == "todo" and item.comments[-1]["text"].startswith(
         "Paused: No credit at deepseek"
     )
+    assert (
+        sprint.pause_code["message_params"]
+        == {"provider": "deepseek"}
+        == (item.comments[-1]["message_params"]["reason"]["message_params"])
+    )
     # A second task failing the same way leaves the pause and its reason as they are.
     assert sprint_control.pause_for_credit(db, sprint.id, "gemini") is False
+
+
+BY_ANA = {
+    "message_key": "serverText.reason.paused_by",
+    "message_params": {"by": "Ana"},
+}
+
+
+@pytest.mark.parametrize("leaves", ["resume", "stop", "reopen"])
+def test_a_pause_reason_and_its_code_are_served_and_cleared_together(
+    sqlite_session, test_client, auth_on, leaves
+):
+    sprint = _sprint(sqlite_session)
+    manager = _member(sqlite_session, sprint.company_id, "Manager")
+    reason = sprint_control.credit_reason("deepseek")
+    assert sprint_control.pause(sqlite_session, sprint, reason)
+    sqlite_session.commit()
+    listed = test_client.get(
+        "/v1/sprints", params={"company_id": sprint.company_id}, headers=manager
+    ).json()
+    url = f"/v1/sprints/{sprint.id}"
+    for served in (
+        test_client.get(f"{url}/board", headers=manager).json()["sprint"],
+        test_client.get(f"{url}/live_state", headers=manager).json(),
+        next(s for s in listed if s["id"] == sprint.id),
+    ):
+        assert served["pause_reason"] == str(reason)
+        assert served["pause_message"] == {
+            "message_key": "serverText.reason.no_credit",
+            "message_params": {"provider": "deepseek"},
+        }
+    if leaves == "reopen":
+        assert board_moves._reopen(sqlite_session, sprint)
+        sqlite_session.commit()
+    else:
+        answer = test_client.post(f"{url}/{leaves}", headers=manager)
+        assert answer.status_code == 200
+    sqlite_session.expire_all()
+    sprint = sqlite_session.get(Sprint, sprint.id)
+    assert sprint.pause_reason is None and sprint.pause_code is None
+
+
+def test_taking_back_the_manager_agent_s_resume_restores_the_reason_and_its_code(
+    sqlite_session, monkeypatch
+):
+    sprint = _sprint(sqlite_session)
+    sprint_control.pause(sqlite_session, sprint, sprint_control.credit_reason("x"))
+    sqlite_session.commit()
+    was = (sprint.pause_reason, sprint.pause_code)
+    row = ManagerDecision(company_id=sprint.company_id, item_id=sprint.id)
+    monkeypatch.setattr(preconditions, "hold_reason", lambda *_: None)
+    _, acted = manager_actions_extra._resume(sqlite_session, row)
+    assert (sprint.pause_reason, sprint.pause_code) == (None, None)
+    for recorded, now in (
+        (acted, was),
+        # A decision from before the code was kept, and one with no reason.
+        ({"pause_reason": was[0]}, (was[0], None)),
+        ({}, ("Paused by Ana", BY_ANA)),
+    ):
+        sprint.status = "active"
+        monkeypatch.setattr(manager_actions_extra, "_acted", lambda *_, r=recorded: r)
+        assert manager_actions_extra._undo_resume(sqlite_session, row, "Ana") == (
+            "paused"
+        )
+        assert (sprint.pause_reason, sprint.pause_code) == now
+
+
+def test_a_pause_reason_without_a_code_keeps_none(sqlite_session):
+    sprint = _sprint(sqlite_session)
+    sprint_control.pause(sqlite_session, sprint, sprint_control.credit_reason("x"))
+    sprint.status = "active"
+    assert sprint_control.pause(sqlite_session, sprint, "Paused by hand")
+    assert (sprint.pause_reason, sprint.pause_code) == ("Paused by hand", None)
 
 
 def test_a_task_the_worker_runs_without_credit_goes_back_to_todo(db, monkeypatch):

@@ -170,7 +170,7 @@ def _reopen(session: Session, sprint: Sprint) -> bool:
     result = session.exec(  # type: ignore[call-overload]
         update(Sprint)
         .where(Sprint.id == sprint.id, Sprint.status == sprint.status)
-        .values(status=sprint_control.ACTIVE, pause_reason=None)
+        .values(status=sprint_control.ACTIVE, pause_reason=None, pause_code=None)
         .execution_options(synchronize_session=False)
     )
     return result.rowcount == 1
@@ -197,7 +197,7 @@ def start_moved_task(
         reopened_from = sprint.status
         if _reopen(session, sprint):
             sprint.status = sprint_control.ACTIVE
-            sprint.pause_reason = None
+            sprint_control.clear_pause(sprint)
         else:
             session.refresh(sprint)
             reopened_from = None

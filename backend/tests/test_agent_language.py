@@ -18,7 +18,8 @@ from uuid import uuid4
 
 from models import BacklogItem, Company, Sprint
 from models.integration import SprintIntegration
-from services.contracts import language, text_codes, verdict_gaps
+from services.contracts import language, text_codes, tool_demand, verdict_gaps
+from services.learning import retrospective
 from services.loop import branch_overlap
 from services.loop.worker import delivery_comment, review_prompt
 from services.release import integration_events
@@ -82,7 +83,15 @@ def test_every_glassroom_key_the_backend_sends_has_both_texts():
 
 APP = ROOT / "backend/app"
 # Built from a name the evidence gives, never written out where they are said.
-FAMILIES = ("problem.", "risk.", "verdict.", "field.", "integration.", "overlap.")
+FAMILIES = (
+    "problem.",
+    "risk.",
+    "verdict.",
+    "field.",
+    "note.",
+    "integration.",
+    "overlap.",
+)
 
 
 @cache
@@ -229,6 +238,62 @@ def test_a_text_said_with_values_known_when_it_runs_has_its_code_s_parameters():
     assert {
         c for c in text_codes.CODES if c.startswith(("overlap.", "integration."))
     } <= said
+
+
+def test_the_retrospective_says_each_line_with_its_code():
+    comments = [
+        {"author": "QA", "text": "NEEDS WORK: no tests"},
+        {
+            "author": "Verifier",
+            "text": "Tests failed after 2 rework(s): " + "E" * 300,
+            "message_key": "serverText.gate.delivery_blocked",
+            "message_params": {"count": 2, "problem": "tests failed"},
+            "message_quote": "E" * 300,
+        },
+    ]
+    item = BacklogItem(title="Login", sprint_id=1)
+    metrics = {
+        "sprint_id": 4,
+        "done_tasks": 1,
+        "total_tasks": 2,
+        "completion_rate": 50,
+        "blocked_tasks": 1,
+        "blocked_reasons": [
+            retrospective._blocked_task(item, comments, comments[1]["text"]),
+            "an older one, with no code",
+        ],
+        "standard_findings": {"deliveries": 2, "findings": 1, "per_delivery": 0.5},
+        "tool_demand": tool_demand.count([]),
+        "board_notes": {"total": 3, "marked_wrong": 1},
+        "promotable_notes": [
+            {"id": 7, "kind": kind, "text": "t" * 300, "author_role": "Developer"}
+            for kind in retrospective.PROMOTABLE_KINDS
+        ],
+    }
+    said = retrospective.said(metrics)
+    lines = said.params["lines"]
+    # The code never changes the text: it is the sentence and its lines.
+    assert said == "\n".join(["Sprint 4 retrospective:", *lines])
+    assert retrospective.summary(metrics) == said
+    assert type(retrospective.summary(metrics)) is str
+    for line in lines:
+        if isinstance(line, text_codes.CodedText):
+            assert set(line.params) == set(text_codes.CODES[line.code]), line.code
+    reasons = [text for text in lines if text.startswith("  • ")][:2]
+    assert reasons[0] == f"  • Login: {comments[1]['text'][:120]}"
+    why = reasons[0].params["reason"]
+    assert why["message_key"] == comments[1]["message_key"]
+    assert why["message_quote"] == "E" * 119 + "…"
+    assert not isinstance(reasons[1], text_codes.CodedText)
+    kinds = {
+        text.params["kind"].code
+        for text in lines
+        if getattr(text, "code", "") == "retro.note"
+    }
+    assert kinds == {c for c in text_codes.CODES if c.startswith("note.")}
+    # Every line fits the list a stored parameter keeps.
+    stored = text_codes.fields(said)["message_params"]["lines"]
+    assert len(stored) == len(lines) and "…" not in stored
 
 
 def test_a_cut_quote_list_or_value_says_it_was_cut():

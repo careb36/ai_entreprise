@@ -16,6 +16,7 @@ import { useToast } from '../store/toastStore'
 import { errorDetail } from '../services/api'
 import { type SprintState, useAutonomy, useGitWorkflow, useSetAutonomy, useSetGitWorkflow, useStartSprint, useStopSprint } from '../services/workControl'
 import { StartNeedLink, StartRefusal, startNeeds, type StartNeed } from './StartRefusal'
+import { ServerText } from './ServerText'
 import { Button, Checkbox, Field, Select } from './ui'
 
 const AUTONOMY_LEVELS = [1, 2, 3] as const
@@ -75,7 +76,7 @@ export function SprintStatusBanner({ sprint }: { sprint: SprintState }) {
           {!planned && (kind === 'project_folder' || kind === 'acknowledgement') && <StartNeedLink need={kind} className="mt-1 text-sm" />}
           {!planned && sprint.pause_reason && (
             <p className="mt-1 text-xs text-fg-muted">
-              {t('workControl.pauseRecorded', { reason: sprint.pause_reason })}
+              {t('workControl.pauseRecorded')} <ServerText message={sprint.pause_message ?? {}} stored={sprint.pause_reason} block />
             </p>
           )}
         </div>

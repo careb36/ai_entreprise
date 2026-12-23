@@ -186,7 +186,9 @@ written.
   send-back, a system note) as stable codes with their parameters, beside the
   English sentence. `say` gives a `CodedText`, the same `str` with its code;
   `task_events.record` stores `message_key`, `message_params` and
-  `message_quote` (what the sentence quotes, never reworded). Add a code,
+  `message_quote` (what the sentence quotes, never reworded), and
+  `agent_messages.body_code` and `sprints.pause_code` hold the same for a
+  message between roles and a sprint's pause reason. Add a code,
   never rename one: stored records name them
   ([the i18n rule](frontend.md#the-i18n-rule)).
 - `verdicts.py`, `tool_calls.py`, `sandbox_report.py`,
