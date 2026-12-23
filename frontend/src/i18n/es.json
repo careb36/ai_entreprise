@@ -1434,8 +1434,8 @@
       "gaveUp_other": "No se pudo reconectar después de {{count}} intentos."
     },
     "refusal": {
-      "acknowledgement_days": "Una confirmación dura de 1 a {{limit}} días.",
-      "acknowledgement_not_found": "No se encontró la confirmación.",
+      "acknowledgement_days": "Una aceptación dura de 1 a {{limit}} días.",
+      "acknowledgement_not_found": "No se encontró la aceptación.",
       "acknowledgement_reason": "Explica el motivo, con al menos {{limit}} caracteres.",
       "agent_not_found": "No se encontró el agente {{agent}}.",
       "agent_revision_not_found": "No existe esa revisión de este agente.",

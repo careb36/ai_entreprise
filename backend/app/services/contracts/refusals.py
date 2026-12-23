@@ -17,8 +17,8 @@ registration, invitation, single sign-on and password refusals are not here:
 they keep the answers they have. The settings' sentences are in
 ``refusals_settings.py``.
 
-A parameter may be another refusal ("<server>: <what is wrong>") or a list of
-them; it keeps its own code, so the page words the whole sentence.
+A parameter may be another refusal ("<server>: <what is wrong>"), or a list
+where ``JOINED_BY`` names it; a refusal keeps its own code, so the page words the whole sentence.
 
 ``STRUCTURED`` are the refusals whose ``detail`` was already an object with a
 ``code`` and a ``message``: the code and the fields its words use. They keep
@@ -30,8 +30,8 @@ parameters mean. Pure: plain data in, plain data out.
 
 from __future__ import annotations
 
+import math
 import string
-from collections.abc import Iterable
 from typing import Any
 
 from services.contracts.refusals_settings import SETTINGS
@@ -404,22 +404,32 @@ class Refusal(str):
     params: dict[str, Any]
 
 
-# How a list reads inside its sentence, when not with commas (the page's
-# ``errorText.ts`` joins them the same way).
-_JOINED_BY = {"problems": "; ", "schemes": " or "}
+# The parameters that are a list of the platform's own, and what joins them in
+# the sentence (the page's ``errorText.ts`` joins them the same way). Any other
+# is one value, shown as it came: a list or an object a caller sent is not ours
+# to take apart.
+JOINED_BY = {
+    "allowed": ", ",
+    "events": ", ",
+    "known": ", ",
+    "names": ", ",
+    "options": ", ",
+    "problems": "; ",
+    "schemes": " or ",
+    "why": ", ",
+}
 
 
-def _many(value: Any) -> bool:
-    return not isinstance(value, str) and isinstance(value, Iterable)
+def _listed(name: str, value: Any) -> bool:
+    return name in JOINED_BY and not isinstance(value, str)
 
 
 def say(code: str, **params: Any) -> Refusal:
     """The sentence of *code* with its *params* filled in."""
-    params = {k: list(v) if _many(v) else v for k, v in params.items()}
     text = Refusal(
         REFUSALS[code].format(
             **{
-                k: _JOINED_BY.get(k, ", ").join(map(str, v)) if _many(v) else v
+                k: JOINED_BY[k].join(map(str, v)) if _listed(k, v) else v
                 for k, v in params.items()
             }
         )
@@ -452,12 +462,15 @@ def of(exc: BaseException) -> str:
 
 def _plain(value: Any) -> Any:
     """A number stays one, a refusal keeps its code beside its text; the rest is
-    its whole text, as *detail* shows it."""
+    its whole text, as *detail* shows it. What JSON cannot hold (a number that is
+    not finite, half of a surrogate pair) is text too: the answer must go out."""
     if isinstance(value, Refusal):
         return {"detail": str(value), **beside(value)}
-    if isinstance(value, list):
-        return [_plain(item) for item in value]
-    return value if value is None or isinstance(value, int | float) else str(value)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    return str(value).encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def beside(detail: Any) -> dict[str, Any]:
@@ -466,7 +479,12 @@ def beside(detail: Any) -> dict[str, Any]:
         return {}
     return {
         "code": detail.code,
-        "params": {name: _plain(value) for name, value in detail.params.items()},
+        "params": {
+            name: [_plain(item) for item in value]
+            if _listed(name, value)
+            else _plain(value)
+            for name, value in detail.params.items()
+        },
     }
 
 

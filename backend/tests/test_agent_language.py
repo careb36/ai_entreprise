@@ -13,6 +13,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+import string
 from functools import cache
 from pathlib import Path
 from uuid import uuid4
@@ -28,6 +29,7 @@ from pydantic import BaseModel, Field, field_validator
 from services.contracts import (
     language,
     refusals,
+    run_window,
     text_codes,
     tool_demand,
     verdict_gaps,
@@ -505,6 +507,48 @@ def test_a_refusal_about_an_address_or_a_credential_never_carries_it():
         refused.append(refusals.beside(refusals.of(caught.value)))
     assert all(answer["code"] for answer in refused)
     assert marker not in json.dumps(refused)
+
+
+@pytest.mark.parametrize(
+    ("sent", "quoted"),
+    [
+        ({"a": 1}, "{'a': 1}"),
+        ([1, 2], "[1, 2]"),
+        (["x"], "['x']"),
+        ("soon", "'soon'"),
+        (None, "None"),
+        (True, "True"),
+        (7, "7"),
+        (float("nan"), "nan"),
+        (float("inf"), "inf"),
+        ("\ud800", "'\\ud800'"),
+    ],
+)
+def test_a_value_a_caller_sent_is_quoted_as_it_came_and_the_answer_goes_out(
+    sent, quoted
+):
+    window = {"timezone": "UTC", "preset": "provider_off_peak:deepseek"}
+    with pytest.raises(run_window.InvalidWindow) as caught:
+        run_window.validate({**window, "holidays": {"dates": [sent]}})
+    detail = refusals.of(caught.value)
+    answer = _answer(HTTPException(422, detail)).get("/")
+    assert answer.status_code == 422
+    assert answer.json()["detail"] == f"not an ISO 8601 date: {quoted}"
+    assert answer.json()["code"] == "window_date"
+
+
+def test_only_the_platform_s_own_lists_are_joined():
+    """``JOINED_BY`` names a sentence's list; the same name is no caller's value."""
+    quoted = {
+        name
+        for text in refusals.REFUSALS.values()
+        for _, name, _, conversion in string.Formatter().parse(text)
+        if conversion
+    }
+    assert not quoted & set(refusals.JOINED_BY)
+    path = refusals.say("stack_folder_invalid", folder=["a", "b"])
+    assert path == "not a folder of the repository: ['a', 'b']"
+    assert refusals.beside(path)["params"] == {"folder": "['a', 'b']"}
 
 
 def test_a_refusal_raised_in_a_service_keeps_its_code():

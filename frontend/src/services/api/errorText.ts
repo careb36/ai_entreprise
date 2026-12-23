@@ -53,7 +53,7 @@ function labelled(name: string, value: string | number): string | number {
   return key ? i18n.t(key) : value
 }
 
-/** How a list reads, when not with commas (`_JOINED_BY` in `refusals.py`). */
+/** How a list reads, when not with commas (`JOINED_BY` in `refusals.py`). */
 const joiner = (name: string) => (name === 'problems' ? '; ' : name === 'schemes' ? ` ${i18n.t('apiErrors.or')} ` : ', ')
 
 /** One value of a refusal as text: another refusal is worded too, a list is joined; undefined for anything else. */

@@ -1434,8 +1434,8 @@
       "gaveUp_other": "Could not reconnect after {{count}} attempts."
     },
     "refusal": {
-      "acknowledgement_days": "An acknowledgement lasts 1 to {{limit}} days",
-      "acknowledgement_not_found": "Acknowledgement not found",
+      "acknowledgement_days": "An acceptance lasts 1 to {{limit}} days",
+      "acknowledgement_not_found": "Acceptance not found",
       "acknowledgement_reason": "Say why, in at least {{limit}} characters",
       "agent_not_found": "Agent {{agent}} not found",
       "agent_revision_not_found": "No such revision of this agent",
