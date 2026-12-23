@@ -72,6 +72,29 @@ describe('a text the backend stored', () => {
     expect(serverText({ ...delivery, message_params: { notes: [] } }, 'x').text).toBe('The delivery was refuted.')
   })
 
+  it('words an observation a gate quotes, and keeps what that one quotes', async () => {
+    await i18n.changeLanguage('es')
+    const blocked = {
+      message_key: 'serverText.gate.delivery_blocked',
+      message_params: { count: 1, problem: { text: 'tests failed', message_key: 'serverText.problem.tests_failed', message_params: {} } },
+      message_quote: '`pytest -q` exited 1: assert 1 == 2',
+      message_quote_code: {
+        message_key: 'serverText.observed.tests_failed', message_quote: 'assert 1 == 2',
+        message_params: {
+          command: '`pytest -q`', exit: 1,
+          cut: { text: ' [output truncated]', message_key: 'serverText.observed.output_cut_unknown', message_params: {} },
+        },
+      },
+    }
+    expect(serverText(blocked, 'x')).toEqual({
+      text: 'Bloqueada hasta que actúe una persona, después de 1 retrabajo: fallaron las pruebas. '
+        + 'Pruebas: `pytest -q` terminó con código 1. La salida se recortó.',
+      quote: 'assert 1 == 2',
+    })
+    const unknown = { ...blocked, message_quote_code: { message_key: 'serverText.observed.not_yet' } }
+    expect(serverText(unknown, 'x').quote).toBe(blocked.message_quote)
+  })
+
   it("says a sprint's retrospective a line at a time, an agent's words as they were", async () => {
     await i18n.changeLanguage('es')
     const note = {

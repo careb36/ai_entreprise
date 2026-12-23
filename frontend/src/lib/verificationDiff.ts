@@ -7,7 +7,9 @@
  * the outcomes are the Verifier's, this only lines them up.
  */
 
-export interface CheckLike {
+import type { ServerText } from './serverText'
+
+export interface CheckLike extends ServerText {
   name: string
   outcome: string
   observation?: string
@@ -23,8 +25,8 @@ export function shownOutcome(check: CheckLike): string {
 }
 
 export type CheckChange =
-  | { kind: 'changed'; name: string; from: string; to: string; observation?: string }
-  | { kind: 'added'; name: string; to: string; observation?: string }
+  | { kind: 'changed'; name: string; from: string; to: string; observation?: string; message?: ServerText }
+  | { kind: 'added'; name: string; to: string; observation?: string; message?: ServerText }
   | { kind: 'removed'; name: string; from: string }
 
 /** The outcomes a person reads first: what failed, then what could not be checked, then what passed, then what had nothing to check. */
@@ -54,6 +56,9 @@ export function outcomeCounts(checks: readonly CheckLike[]): { outcome: string; 
     .map(([outcome, count]) => ({ outcome, count }))
 }
 
+/** The code of the check's observation, when it has one. */
+const coded = (check: CheckLike) => (check.message_key ? { message: check as ServerText } : {})
+
 /**
  * The changes from `before` to `after`, keyed by check name. A name repeated
  * within one verification is compared occurrence by occurrence, so two checks
@@ -75,12 +80,12 @@ export function diffChecks(before: readonly CheckLike[], after: readonly CheckLi
   for (const { key, check } of keyed(after)) {
     const previous = old.get(key)
     if (!previous) {
-      changes.push({ kind: 'added', name: check.name, to: shownOutcome(check), observation: check.observation })
+      changes.push({ kind: 'added', name: check.name, to: shownOutcome(check), observation: check.observation, ...coded(check) })
       continue
     }
     matched.add(key)
     if (previous.outcome !== check.outcome) {
-      changes.push({ kind: 'changed', name: check.name, from: shownOutcome(previous), to: shownOutcome(check), observation: check.observation })
+      changes.push({ kind: 'changed', name: check.name, from: shownOutcome(previous), to: shownOutcome(check), observation: check.observation, ...coded(check) })
     }
   }
   for (const [key, check] of old) {

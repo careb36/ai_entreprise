@@ -40,7 +40,7 @@ import re
 from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
-from services.evidence import required_checks
+from services.evidence import observation_texts, required_checks
 
 NO_TESTS_RAN = "no_tests_ran"
 NO_TEST_PASSED = "no_test_passed"
@@ -390,41 +390,44 @@ def _said(counts: dict[str, int | None]) -> str:
 
 
 def judge(
-    run: dict[str, Any], evidence: dict[str, Any] | None, target: str
+    run: dict[str, Any],
+    evidence: dict[str, Any] | None,
+    target: str,
+    truncated: str = "",
 ) -> dict[str, Any]:
     """``outcome``, ``observation``, ``counts`` and, when no test passed,
-    ``cause`` of a test command that exited 0."""
+    ``cause`` of a test command that exited 0. *truncated* says that its
+    output was cut, at the end of the observation."""
     counts = of(run)
     if counts is None or counts.get(_PASSED) is None:
         return {
             "outcome": "pass",
-            "observation": (
-                f"{target} exited 0; how many tests passed is unknown "
-                "(its output states no count this platform reads)"
-            ),
+            "observation": observation_texts.tests_uncounted(target, truncated),
             "counts": counts,
         }
     if counts[_PASSED]:
         return {
             "outcome": "pass",
-            "observation": f"{target} exited 0: {_said(counts)}",
+            "observation": observation_texts.tests_passed(
+                target, _said(counts), counts, truncated
+            ),
             "counts": counts,
         }
     skipped = counts.get(_SKIPPED)
-    what = f"no test passed ({skipped} skipped)" if skipped else "no test ran"
     if not _changes_code(evidence, str(run.get("folder") or "")):
         where = f" in {run['folder']}/" if run.get("folder") else ""
         return {
             "outcome": "pass",
-            "observation": f"{target} exited 0, but {what}; the delivery changes no code{where}",
+            "observation": observation_texts.tests_none_passed(
+                target, skipped, truncated, no_code=True, where=where
+            ),
             "counts": counts,
         }
     return {
         "outcome": VERDICT_UNVERIFIABLE,
         "cause": NO_TEST_PASSED if skipped else NO_TESTS_RAN,
-        "observation": (
-            f"{target} exited 0, but {what}: an exit status of 0 with no passing "
-            "test does not show that the code works"
+        "observation": observation_texts.tests_none_passed(
+            target, skipped, truncated, no_code=False
         ),
         "counts": counts,
     }

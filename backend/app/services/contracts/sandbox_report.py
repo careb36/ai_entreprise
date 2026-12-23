@@ -17,6 +17,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from services.contracts import text_codes
+
 _CONTENT_ID = re.compile(r"sha256:[0-9a-f]{64}")
 # The daemon's ``workdir_under_git_dir`` (issue #782): a host run from a
 # worktree under the repository's git directory, where tools that skip
@@ -47,24 +49,27 @@ def check_sandbox(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
             "outcome": "pass",
             "isolated": None,
             "finding": True,
-            "observation": (
+            "observation": text_codes.say(
+                "observed.sandbox_unknown",
                 "the daemon reported no sandbox, so where the tests ran and "
-                "whether they were isolated is unknown"
+                "whether they were isolated is unknown",
             ),
         }
     mode = applied.get("mode")
     forced = " (the daemon's own floor)" if applied.get("forced_by_daemon") else ""
     if mode == "host" or not applied.get("isolated"):
+        git_dir = bool(applied.get("workdir_under_git_dir"))
         return {
             "name": "sandbox",
             "outcome": "pass",
             "isolated": False,
             "finding": True,
             "sandbox": applied,
-            "observation": (
+            "observation": text_codes.say(
+                "observed.sandbox_host_git_dir" if git_dir else "observed.sandbox_host",
                 "ran on the host, unisolated: the agent-written code had the "
                 "daemon's user, files, network and environment"
-                + (GIT_DIR_NOTE if applied.get("workdir_under_git_dir") else "")
+                + (GIT_DIR_NOTE if git_dir else ""),
             ),
         }
     parts = [f"ran in {mode}{forced}"]
@@ -103,7 +108,9 @@ def check_sandbox(evidence: dict[str, Any] | None) -> dict[str, Any] | None:
         "isolated": True,
         "finding": False,
         "sandbox": applied,
-        "observation": "; ".join(parts),
+        "observation": text_codes.say(
+            "observed.sandbox_isolated", "; ".join(parts), quote="; ".join(parts)
+        ),
     }
     # bwrap runs no image: the record carries the daemon's reason.
     out["image_identity"] = image_identity(applied)

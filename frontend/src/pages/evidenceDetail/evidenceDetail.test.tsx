@@ -209,6 +209,22 @@ describe('the evidence page, made readable (issue #793, phase 6)', () => {
     expect(es.evidence.outcomeUnknown).toBe('{{tool}}: resultado desconocido — no se reintentó')
   })
 
+  it("words an observation that has a code, keeps a tool's output as written and shows an older record as stored", async () => {
+    await i18n.changeLanguage('es')
+    const failed = {
+      name: 'tests_run', outcome: 'refuted' as const, observation: '`pytest -q` exited 1: assert 1 == 2',
+      message_key: 'serverText.observed.tests_failed', message_quote: 'assert 1 == 2',
+      message_params: { command: '`pytest -q`', exit: 1, cut: '' },
+    }
+    const older = { name: 'grounded', outcome: 'refuted' as const, observation: 'no registry has pypi:nope' }
+    render(<CheckList checks={[failed, older]} />)
+    expect(screen.getByText('Pruebas: `pytest -q` terminó con código 1.')).toBeInTheDocument()
+    expect(screen.getByText('assert 1 == 2')).toHaveAttribute('data-quote')
+    expect(screen.getByText('no registry has pypi:nope')).toBeInTheDocument()
+    render(<VerificationHistory verifications={[verification(1, []), verification(2, [failed])]} isError={false} verifying={false} verifyFailed={false} />)
+    expect(screen.getAllByText('Pruebas: `pytest -q` terminó con código 1.')).toHaveLength(2)
+  })
+
   it('says who supplied the evidence of each verification, and that an earlier one is unknown', () => {
     const history = [
       verification(1, []),

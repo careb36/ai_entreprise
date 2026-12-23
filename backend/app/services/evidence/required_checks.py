@@ -66,6 +66,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
+from services.evidence import observation_texts
 
 POLICY_VERSION = "v7"
 TESTS_RUN = "tests_run"
@@ -156,17 +157,11 @@ def missing(
         and not suites_ran(evidence)
     ):
         code = code_paths(paths)
-        shown = ", ".join(code[:SHOWN_PATHS]) + (
-            f" and {len(code) - SHOWN_PATHS} more" if len(code) > SHOWN_PATHS else ""
-        )
         added.append(
             {
                 "name": TESTS_RUN,
                 "outcome": VERDICT_UNVERIFIABLE,
-                "observation": (
-                    "not run: no test observation for a delivery that "
-                    f"changes code ({shown})"
-                ),
+                "observation": observation_texts.tests_required(code, SHOWN_PATHS),
                 "required": True,
             }
         )

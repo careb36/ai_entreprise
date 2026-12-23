@@ -10,6 +10,8 @@ export interface CodedText {
   message_key?: string | null
   message_params?: Record<string, unknown> | null
   message_quote?: string | null
+  /** The code of the quote, when it is a sentence of the platform too (a check's observation a gate quotes). */
+  message_quote_code?: CodedText | null
 }
 
 /** One message between the company's agents. A claim, never evidence. */

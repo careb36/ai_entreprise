@@ -34,6 +34,7 @@ import shlex
 from typing import Any
 
 from services.contracts.verdicts import VERDICT_UNVERIFIABLE
+from services.evidence import observation_texts
 
 CAUSE = "no_tests"
 PYTEST_USAGE_ERROR = 4
@@ -157,10 +158,7 @@ def check(target: str, found: tuple[Any, str], truncated: str = "") -> dict[str,
         "name": "tests_run",
         "outcome": VERDICT_UNVERIFIABLE,
         "cause": CAUSE,
-        "observation": (
-            f"{reason}; {target} exited {code}. Where the company's test command "
-            "looks and where the tests are disagree: that is configuration, not "
-            "code, and no rework changes it. A person fixes the test command "
-            f"(the stack profile) or moves the tests{truncated}"
+        "observation": observation_texts.tests_not_found(
+            target, code, reason, truncated
         ),
     }

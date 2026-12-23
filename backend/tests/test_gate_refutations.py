@@ -19,7 +19,12 @@ from models.company import Company
 from models.event import TaskEvent
 from models.sprint import BacklogItem, Sprint
 from services.contracts import text_codes
-from services.evidence import delivery_gate
+from services.evidence import (
+    delivery_gate,
+    evidence_origin,
+    observation_texts,
+    verification,
+)
 from services.loop import task_worker
 from services.loop.worker import qa_review
 from services.loop.worker import review as worker_review
@@ -289,3 +294,79 @@ def test_every_problem_the_gate_names_has_a_code():
     }
     coded = {text_codes.problem(name).code for name in names}
     assert coded == {c for c in text_codes.CODES if c.startswith("problem.")}
+
+
+def _verified(session: Session, origin: dict | None = None, **test_run) -> Verification:
+    item_id = _item_refuted_by(session, "tests_run")
+    old = session.exec(
+        select(AgentRun).where(AgentRun.external_ref == f"task-{item_id}")
+    ).one()
+    run = AgentRun(
+        company_id=old.company_id,
+        external_ref=old.external_ref,
+        version=2,
+        producer=old.producer,
+        artifact_text="",
+        artifact_digest="d",
+        artifact_size=0,
+        claims={"files": ["src/a.py"]},
+    )
+    session.add(run)
+    session.commit()
+    evidence = {"test_run": {"command": "pytest -q", **test_run}}
+    evidence["workspace_writes"] = [{"path": "src/a.py", "status": "written"}]
+    return verification.verify_agent_run(
+        session, run, evidence, origin or evidence_origin.PLATFORM
+    )
+
+
+def test_a_check_keeps_the_code_of_its_observation_beside_the_same_english(db):
+    row = _verified(
+        db, exit_code=1, output_tail="E" * 30, output_truncated=True, output_bytes=9
+    )
+    checks = {check["name"]: check for check in row.checks}
+    tests = checks["tests_run"]
+    assert row.verdict == "refuted" and tests["outcome"] == "refuted"
+    assert tests["observation"] == (
+        f"`pytest -q` exited 1: {'E' * 30} [output truncated]"
+    )
+    assert tests["message_key"] == "serverText.observed.tests_failed"
+    assert tests["message_quote"] == "E" * 30
+    assert checks["files_written"]["message_params"] == {
+        "count": 1,
+        "paths": ["src/a.py"],
+    }
+
+
+def test_evidence_a_caller_supplied_is_said_as_recorded(db):
+    caller = {"kind": "user", "id": 1, "supplied": True}
+    row = _verified(db, caller, exit_code=1, output_tail="boom")
+    tests = next(check for check in row.checks if check["name"] == "tests_run")
+    assert tests["observation"].startswith("by the evidence ")
+    assert "message_key" not in tests
+
+
+def test_a_gate_quotes_an_observation_with_its_code(db):
+    row = _verified(db, exit_code=1, output_tail="boom")
+    run = db.get(AgentRun, row.agent_run_id)
+    problem, observation = delivery_gate.gate(
+        db.get_bind(), row.company_id, int(run.external_ref.removeprefix("task-"))
+    )
+    assert (problem, observation) == ("tests failed", "`pytest -q` exited 1: boom")
+    sent_back = text_codes.fields(
+        text_codes.say("gate.delivery_blocked", "x", quote=observation, count=1)
+    )
+    assert sent_back["message_quote"] == observation
+    assert sent_back["message_quote_code"] == {
+        "message_key": "serverText.observed.tests_failed",
+        "message_params": {"command": "`pytest -q`", "exit": 1, "cut": ""},
+        "message_quote": "boom",
+    }
+    # A reason the platform gives inside an observation survives the record.
+    unread = observation_texts.files_unreported(["a.py"], None)
+    kept = text_codes.restored(
+        {"said": str(unread), **text_codes.fields(unread)}, "said"
+    )
+    assert kept == unread and text_codes.fields(kept) == text_codes.fields(unread)
+    # An older record, or one with no code, is the sentence alone.
+    assert text_codes.fields(text_codes.restored({"said": "old"}, "said")) == {}

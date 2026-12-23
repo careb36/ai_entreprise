@@ -8,7 +8,8 @@ import type { CodedText } from '../services/api/messages'
  * interface language. An agent's or a person's text has no code, nor has a
  * record from before codes existed: those show as stored. `message_quote` is
  * what the sentence quotes (a tool's output, an error, a brief): shown as
- * written, never reworded.
+ * written, never reworded, unless it is itself a sentence of the platform with
+ * its own code (`message_quote_code`): then that one is worded too.
  */
 export type ServerText = CodedText
 
@@ -42,7 +43,13 @@ export function serverText(message: ServerText, stored: string): { text: string;
   if (typeof key !== 'string' || !key.startsWith(PREFIX)) return { text: stored }
   const params = wordedParams(message.message_params)
   if (!i18n.exists(key, params)) return { text: stored }
-  return { text: i18n.t(key, params).trimEnd(), quote: message.message_quote || undefined }
+  const text = i18n.t(key, params).trimEnd()
+  const quote = message.message_quote || undefined
+  if (!quote || !message.message_quote_code) return { text, quote }
+  // The quote is a sentence of the platform (a check's observation): its words follow, and what it quotes stays the quote.
+  const said = serverText(message.message_quote_code, quote)
+  if (said.text === quote) return { text, quote }
+  return { text: `${text}${/[.:]$/.test(text) ? '' : '.'} ${said.text}`, quote: said.quote }
 }
 
 /** The same in one line, for a title or a line of plain text. */

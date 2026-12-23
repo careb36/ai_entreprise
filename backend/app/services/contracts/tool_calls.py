@@ -13,6 +13,8 @@ text, by a model that was offered no tools, from an answer.
 import re
 from typing import Any
 
+from services.contracts import text_codes
+
 WORKSPACE_SERVER = "workspace"
 RESEARCH_SERVER = "research"
 RESEARCH_FETCH, RESEARCH_PACKAGE, RESEARCH_ADVISORIES = "fetch", "package", "advisories"
@@ -21,22 +23,27 @@ RESEARCH_FETCH, RESEARCH_PACKAGE, RESEARCH_ADVISORIES = "fetch", "package", "adv
 def summarize(observations: list[dict[str, Any]]) -> str:
     """One line for the Verifier: how many calls, to what, how many erred."""
     if not observations:
-        return "no MCP tool calls"
+        return text_codes.say("observed.tools_none", "no MCP tool calls")
     counts: dict[str, int] = {}
     for obs in observations:
         key = f"{obs.get('server')}.{obs.get('tool')}"
         counts[key] = counts.get(key, 0) + 1
     errors = sum(1 for obs in observations if obs.get("is_error"))
-    named = ", ".join(
-        f"{key} ×{n}" if n > 1 else key for key, n in sorted(counts.items())
-    )
-    line = f"{len(observations)} MCP tool call(s): {named}"
+    named = [f"{key} ×{n}" if n > 1 else key for key, n in sorted(counts.items())]
+    line = f"{len(observations)} MCP tool call(s): {', '.join(named)}"
     if errors:
         line += f"; {errors} returned an error"
     unknown = sum(1 for obs in observations if obs.get("outcome") == "unknown")
     if unknown:  # Sent, no answer: the tool may have run (issue #934).
         line += f"; {unknown} with an unknown outcome, not retried"
-    return line
+    return text_codes.say(
+        "observed.tools_used",
+        line,
+        count=len(observations),
+        tools=named,
+        errors=errors,
+        unknown=unknown,
+    )
 
 
 # Tool-call markup a model types into its text when it has no tools: the XML
