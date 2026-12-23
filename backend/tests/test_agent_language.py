@@ -451,6 +451,10 @@ def test_a_refusal_raised_in_a_service_keeps_its_code():
     # A value of another type is served as text, never as an object.
     detail = refusals.say("daemon_no_answer", reason=TimeoutError("30 s"))
     assert refusals.beside(detail)["params"] == {"reason": "30 s"}
+    # What a refusal quotes is served as whole as its sentence shows it.
+    long = refusals.say("daemon_no_answer", reason="r" * 5000)
+    assert refusals.beside(long)["params"] == {"reason": "r" * 5000}
+    assert long.endswith("r" * 5000)
 
 
 def test_a_422_says_the_limit_and_the_code_but_never_the_value():

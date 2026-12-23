@@ -29,8 +29,6 @@ from __future__ import annotations
 import string
 from typing import Any
 
-from services.contracts.text_codes import nested
-
 REFUSALS: dict[str, str] = {
     "agent_not_found": "Agent {agent} not found",
     "agent_revision_not_found": "No such revision of this agent",
@@ -412,13 +410,18 @@ def of(exc: BaseException) -> str:
     return first if isinstance(first, Refusal) else str(exc)
 
 
+def _plain(value: Any) -> Any:
+    """A number stays one; the rest is its whole text, as *detail* shows it."""
+    return value if value is None or isinstance(value, int | float) else str(value)
+
+
 def beside(detail: Any) -> dict[str, Any]:
     """The fields served beside *detail*; none for a text with no code."""
     if not isinstance(detail, Refusal):
         return {}
     return {
         "code": detail.code,
-        "params": {name: nested(value) for name, value in detail.params.items()},
+        "params": {name: _plain(value) for name, value in detail.params.items()},
     }
 
 

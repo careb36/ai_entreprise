@@ -38,8 +38,11 @@ const NO_REASON = new Set(['internal server error', 'not found'])
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Parameters whose value is one of the platform's own words (a state, a role), worded under `apiErrors.value`. */
-const WORDED = new Set(['status', 'expected', 'target', 'role', 'own'])
+/** Parameters whose value is one of the platform's own words, by the key of its label: a state or a role, a forge policy. */
+const LABELS: Record<string, (value: string | number) => string> = {
+  ...Object.fromEntries(['status', 'expected', 'target', 'role', 'own'].map(name => [name, value => `apiErrors.value.${value}`])),
+  ...Object.fromEntries(['forge_policy', 'needed_policy'].map(name => [name, value => `forgePolicy.${value}.label`])),
+}
 
 /**
  * The words of *key* with *params*, or undefined when this build has none or
@@ -53,8 +56,8 @@ function worded(key: string, params: Record<string, unknown>): string | undefine
   for (const name of names) {
     const value = params[name]
     if (typeof value !== 'string' && typeof value !== 'number') return undefined
-    const label = `apiErrors.value.${value}`
-    values[name] = WORDED.has(name) && i18n.exists(label) ? i18n.t(label) : value
+    const label = LABELS[name]?.(value)
+    values[name] = label && i18n.exists(label) ? i18n.t(label) : value
   }
   return i18n.t(key, values)
 }

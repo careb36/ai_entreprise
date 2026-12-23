@@ -202,7 +202,7 @@ describe('what an error says (issue #965)', () => {
     expect(await said(409, body)).toBe('Solo puede empezar un sprint planificado; el estado de este es «en pausa».')
     // The code inside an object, with the fields its words use.
     expect(await said(409, { detail: { code: 'forge_disabled', message: 'x', forge_policy: 'none', needed_policy: 'publish' } }))
-      .toMatch(/es «none».*a «publish»/)
+      .toMatch(/política de forja .*es «Solo local».*a «Leer y publicar»/)
     // What the server says about a value is kept as written.
     expect(await said(503, { detail: 'x', code: 'daemon_no_answer', params: { reason: 'no $t(apiErrors.or) {{reason}}' } }))
       .toBe('Ningún daemon del espacio de trabajo respondió: no $t(apiErrors.or) {{reason}}')

@@ -1476,7 +1476,7 @@
       "folder_check_refused": "On a deployment with several accounts, only an account that already belongs to a company, or the deployment's first account, may check a folder before creating a company",
       "folder_not_found": "Folder not found on {{host}}: {{path}}",
       "folders_refused": "Reading folders on the daemon's computer needs a Manager of a company, or the instance's first account",
-      "forge_disabled": "This company's forge policy is '{{forge_policy}}': it does not allow this action. An Owner can set it to '{{needed_policy}}' in the company's settings.",
+      "forge_disabled": "This company's forge policy is “{{forge_policy}}”: it does not allow this action. An Owner can set it to “{{needed_policy}}” in the company's settings.",
       "host_name_invalid": "Not a host name: {{value}}",
       "idempotency_key_reused": "This submission repeats the key of a different one. Reload the page and send it again.",
       "intake_category_unknown": "Unknown category '{{category}}'; use {{allowed}}",
