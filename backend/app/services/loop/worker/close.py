@@ -422,7 +422,7 @@ async def _learn_from_close(
         from_role=SCRUM_MASTER_ROLE,
         to_role=None,
         kind="retrospective",
-        body=_format_retrospective_summary(retro_metrics),
+        body=retrospective.said(retro_metrics),
     )
     # Learning never blocks closing (``procedures_round.learn``).
     await procedures_round.learn(nats_client, sprint_id, retro_metrics)

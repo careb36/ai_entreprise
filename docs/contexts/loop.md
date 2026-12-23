@@ -195,6 +195,8 @@ revisions and variables (MIT).
 ### Sprint control and autonomy
 
 `sprint_control.py`: start, pause, resume, stop and dispatch (all Manager).
+A pause's reason and its code (`pause_reason`, `pause_code`) are written by
+`pause` and cleared together by `clear_pause`.
 A provider out of credit pauses the sprint with a `pause_reason` and puts the
 task back to `todo`; a transient model failure re-queues it at most
 `MAX_TRANSIENT_RETRIES` (3) times, then blocks it, and a final answer that was

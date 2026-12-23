@@ -103,8 +103,14 @@ def pause(session: Session, sprint: Sprint, reason: str | None = None) -> bool:
         return False
     sprint.status = PAUSED
     sprint.pause_reason = None if reason is None else str(reason)
+    sprint.pause_code = text_codes.fields(reason) or None
     session.add(sprint)
     return True
+
+
+def clear_pause(sprint: Sprint) -> None:
+    """The reason and its code go together, whenever the sprint stops waiting."""
+    sprint.pause_reason = sprint.pause_code = None
 
 
 def pause_for_credit(session: Session, sprint_id: int, provider: str) -> bool:
@@ -195,7 +201,7 @@ def dispatch_todo(session: Session, sprint: Sprint) -> int:
 def stop(session: Session, sprint: Sprint) -> int:
     """Cancel *sprint*: unfinished tasks are blocked with a note; the count."""
     sprint.status = CANCELLED
-    sprint.pause_reason = None
+    clear_pause(sprint)
     session.add(sprint)
     items = session.exec(
         select(BacklogItem).where(

@@ -11,7 +11,9 @@ AgentRun evidence and its verifications; a message never stands in for them.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
+from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
 
 # What a message does in the conversation.
@@ -41,4 +43,10 @@ class AgentMessage(SQLModel, table=True):
     to_role: str | None = None  # None: the whole team
     kind: str
     body: str
+    # The code of a body the platform wrote (``contracts/text_codes.fields``),
+    # so a page says it in the reader's language; empty for a role's own words
+    # and for a row from before migration 0086.
+    body_code: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(JSON(none_as_null=True))
+    )
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

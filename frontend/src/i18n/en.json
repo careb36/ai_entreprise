@@ -2839,7 +2839,7 @@
     "loading": "Loading…",
     "gitHint": "Each task's deliveries become commits on its own branch, fabrique/task-<id>, in a worktree: your checkout, index and branch are never touched.",
     "autonomySaved": "Autonomy level saved",
-    "pauseRecorded": "Recorded reason: {{reason}}",
+    "pauseRecorded": "Recorded reason:",
     "pauseKind": {
       "person": {
         "title": "Paused by a person",
@@ -7032,7 +7032,9 @@
       "no_credit": "{{provider}} refused the call for lack of credit or quota. Top up the account, then resume the sprint",
       "budget_reached": "it spent {{spent}} of its {{budget}} budget. An Owner can raise the sprint budget, then resume the sprint",
       "budget_unpriced": "it has a {{budget}} budget and its cost cannot be priced ({{why}}). Add the model's price or remove the budget, then resume the sprint",
-      "none_recorded": "no reason was recorded"
+      "none_recorded": "no reason was recorded",
+      "tests_not_found": "no delivery of the sprint could run its tests. Fix the company's test command (Settings, stack profile) or where the tests are, send the held tasks back to work and resume the sprint",
+      "paused_by": "paused by {{by}}"
     },
     "problem": {
       "delivery_refuted": "the delivery was refuted",
@@ -7150,7 +7152,8 @@
     "carry": {
       "from": "Another attempt at task {{task}} of “{{sprint}}”, which was blocked: {{reason}}",
       "to": "{{by}} carried it into sprint {{sprint_id}} (“{{sprint}}”) as task {{task}}.",
-      "duplicate": "Not queued: it looks like task {{task}} (“{{title}}”, title similarity {{score}}). Confirm that it is a duplicate to keep it closed, or reject that and move this task to To do."
+      "duplicate": "Not queued: it looks like task {{task}} (“{{title}}”, title similarity {{score}}). Confirm that it is a duplicate to keep it closed, or reject that and move this task to To do.",
+      "attempt": "“{{title}}” gets another attempt in the sprint “{{sprint}}”. Last time it was blocked: {{reason}}"
     },
     "integration": {
       "merged": "Integration #{{id}} of sprint {{sprint}}: merged into {{branch}} (merge commit {{commit}}).",
@@ -7175,7 +7178,8 @@
       "accepted": "A person accepted the high-risk delivery.",
       "took_back_acceptance": "{{by}} took back the Manager agent's acceptance (decision #{{decision}}): the delivery waits for a person again.",
       "took_back_send_back": "{{by}} took back the Manager agent's send-back (decision #{{decision}}): the task waits for a person again.",
-      "took_back_mark": "{{by}} took back the carry-over mark (decision #{{decision}}): the task waits for a person."
+      "took_back_mark": "{{by}} took back the carry-over mark (decision #{{decision}}): the task waits for a person.",
+      "run_review": "{{by}} reviewed the run and asks for changes."
     },
     "field": {
       "title": "title",
@@ -7193,6 +7197,40 @@
     },
     "intake": {
       "created": "Created from request #{{request}} ({{source}}), accepted by {{by}}."
+    },
+    "handoff": {
+      "no_files": "Delivered “{{title}}” for review. It declares no files.",
+      "files_one": "Delivered “{{title}}” for review. It declares {{count}} file: {{files}}.",
+      "files_other": "Delivered “{{title}}” for review. It declares {{count}} files: {{files}}.",
+      "more_files_one": "Delivered “{{title}}” for review. It declares {{count}} file: {{files}} and {{more}} more.",
+      "more_files_other": "Delivered “{{title}}” for review. It declares {{count}} files: {{files}} and {{more}} more."
+    },
+    "question": {
+      "design": "Before implementing “{{title}}”: what design should it follow?",
+      "design_after_review": "Before implementing “{{title}}”: what design should it follow? The last review sent it back."
+    },
+    "escalation": {
+      "not_accepted_one": "“{{title}}” is blocked: still not accepted after {{count}} rework. This is its last review.",
+      "not_accepted_other": "“{{title}}” is blocked: still not accepted after {{count}} reworks. This is its last review."
+    },
+    "retro": {
+      "summary": "Retrospective of sprint {{sprint}}:\n{{lines}}",
+      "completed": "- Tasks done: {{done}} of {{total}} ({{percent}}%)",
+      "blocked": "- Blocked tasks: {{tasks}}",
+      "blocked_task": "  • {{title}}: {{reason}}",
+      "rework": "- QA rework cycles: {{cycles}}",
+      "qa_failures": "- QA failures: {{failures}}",
+      "standards": "- Company standard findings: {{findings}} in {{deliveries}} deliveries ({{per_delivery}} per delivery; counted apart from rework)",
+      "tool_demand": "- What the agents asked of their tools, observed by the platform: calls to unknown tools, {{unknown}}; final answers that were a tool call written as text, {{typed}}; refused calls, {{refused}}; runs that spent their tool rounds, {{exhausted}}",
+      "board_notes": "- Board notes: {{notes}} (marked wrong: {{wrong}}); rework for a contradiction with another task: {{rework}}",
+      "notes_to_keep": "- Board notes worth keeping (agents' claims, not verified; candidates for memory or a procedure):",
+      "note": "  • #{{id}}, {{kind}} ({{role}})"
+    },
+    "note": {
+      "decision": "decision",
+      "interface_change": "interface change",
+      "schema_change": "schema change",
+      "gotcha": "gotcha"
     }
   },
   "serverQuote": "As recorded:"

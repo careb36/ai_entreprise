@@ -26,12 +26,15 @@ _PLATFORM_ROLES = (board.QUALITY_GATE_AUTHOR, board.DELIVERY_GATE_AUTHOR)
 
 
 def _gate_threads(session: Session, messages: list[AgentMessage]) -> dict[int, Any]:
-    """The board comments of the tasks a gate wrote a message on, each read
-    once; nothing is read when no gate did."""
+    """The board comments of the tasks a gate wrote a message on before a
+    message kept its own code (migration 0086), each task read once; nothing
+    is read when there is none."""
     tasks = {
         m.backlog_item_id
         for m in messages
-        if m.from_role in _PLATFORM_ROLES and m.backlog_item_id is not None
+        if m.from_role in _PLATFORM_ROLES
+        and m.body_code is None
+        and m.backlog_item_id is not None
     }
     if not tasks:
         return {}
@@ -44,6 +47,8 @@ def _gate_threads(session: Session, messages: list[AgentMessage]) -> dict[int, A
 
 
 def _code_of(message: AgentMessage, threads: dict[int, Any]) -> dict[str, Any]:
+    if message.body_code is not None:
+        return message.body_code
     if message.from_role not in _PLATFORM_ROLES:
         return {}
     return text_codes.fields_in(
@@ -97,8 +102,8 @@ def list_messages(
                 "to_role": message.to_role,
                 "kind": message.kind,
                 "body": message.body,
-                # The code of a text the platform wrote on the task's board too
-                # (``text_codes``); a role's own words have none.
+                # The code of a text the platform wrote (``text_codes``); a
+                # role's own words have none.
                 **_code_of(message, threads),
                 "created_at": message.created_at.isoformat()
                 if message.created_at

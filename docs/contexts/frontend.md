@@ -33,7 +33,8 @@ The worker's live-view messages carry a `message_key` the Glassroom translates
 (`lib/agentEvents.ts`); stored records keep the English text.
 
 What the platform stores for a person to read (a hold's reason, the gates' and
-the system's notes, a gate's message) carries a code too, `message_key` with
+the system's notes, a gate's message, a handoff, the retrospective, a sprint's
+pause reason in `pause_message`) carries a code too, `message_key` with
 `message_params` (`services/contracts/text_codes.py`), worded under
 `serverText`. `components/ServerText.tsx` (`lib/serverText.ts` where only a
 string fits) shows it: the words in the interface language, then
@@ -561,7 +562,7 @@ the sources; the logic is in `components/glassroom/liveStatus.ts` and
 | hold chip | `observed.hold.kind` | `person` waits for a person; `dependency` waits for the tasks listed (`#30`); `retry_pending` and `review_pending` the worker runs on its own; `frozen`; `risk_hold` waits for a person to accept the risk; `run_window` ready, held until the window opens. |
 | Needs a person | `observed.waits_for_person` | Only a person releases the hold (person, risk hold, frozen); a dependency wait is not one. |
 | left edge | `status` and the hold | Danger for blocked, warning for blocked by a dependency, info for a pending retry or review. |
-| paused banner | `pause_kind`, `pause_reason` | The kind's title and what to do, then the reason as recorded. |
+| paused banner | `pause_kind`, `pause_reason`, `pause_message` | The kind's title and what to do, then the recorded reason, worded from its code when it has one. |
 | `x / y done`, blocked (Sprints list), rework requests (the Overview's cost panel) | `GET /v1/sprints` | Done and total tasks, tasks blocked now, and every rework request made over the sprint. |
 
 `reassigned_from` is not a record field: the planner writes the reassignment

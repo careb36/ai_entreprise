@@ -527,13 +527,6 @@ async def _architect_brief(
         if architect_advice:
             # Recorded once the Architect has answered: a company with
             # no Architect asked no one.
-            question = (
-                f'Before I implement "{item["title"]}", what design should I follow?'
-            )
-            if prior_feedback:
-                question += " The last review sent it back: " + " / ".join(
-                    str(text)[:300] for text in prior_feedback[:3]
-                )
             await asyncio.to_thread(
                 messages._post_message,
                 company_id=sprint["company_id"],
@@ -543,7 +536,7 @@ async def _architect_brief(
                 from_role=agent["role"],
                 to_role=ARCHITECT_COMMENT_AUTHOR,
                 kind="question",
-                body=question,
+                body=messages.design_question(item["title"], prior_feedback),
             )
             await asyncio.to_thread(
                 messages._post_message,
