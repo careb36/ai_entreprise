@@ -233,9 +233,9 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
 
   const analytics = data
 
-  const done    = analytics.tasks_completed ?? 0
-  const failed  = analytics.tasks_failed    ?? 0
-  const inProg  = analytics.tasks_in_progress ?? 0
+  const done    = analytics.tasks_status.done ?? 0
+  const blocked = analytics.tasks_status.blocked ?? 0
+  const inProg  = analytics.tasks_status.in_progress ?? 0
 
   return (
     <div className="space-y-4">
@@ -278,42 +278,11 @@ export const AnalyticsDashboard: React.FC<{ sprintId: number }> = ({ sprintId })
         <div className="panel px-3 py-2.5">
           <div className="flex items-center gap-2 mb-2">
             <XSquare size={14} className="text-status-error" aria-hidden="true" />
-            <p className="text-meta font-semibold">{t('analytics.tasksFailed')}</p>
+            <p className="text-meta font-semibold">{t('analytics.tasksBlocked')}</p>
           </div>
-          <p className="text-lg font-semibold tabular-nums text-fg">{failed}</p>
+          <p className="text-lg font-semibold tabular-nums text-fg">{blocked}</p>
         </div>
       </div>
-
-      {/* Tokens by agent */}
-      {analytics.agent_breakdown && analytics.agent_breakdown.length > 0 && (
-        <div className="panel px-3 py-2.5">
-          <p className="text-meta mb-2 flex items-center gap-1.5 font-semibold">
-            <Info size={12} aria-hidden="true" />
-            {t('analytics.tokensByAgent')}
-          </p>
-          <div className="space-y-2">
-            {analytics.agent_breakdown.map(({ role, tokens, percentage }: { role: string; tokens: number; percentage: number }) => (
-              <div key={role}>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-fg-muted">{role}</span>
-                  <span className="text-fg-muted">{tokens.toLocaleString()} ({percentage}%)</span>
-                </div>
-                <div className="h-1.5 bg-surface-700 rounded-full overflow-hidden">
-                  <div className="h-full bg-accent-emphasis rounded-full" style={{ width: `${percentage}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Executive summary */}
-      {analytics.executive_summary && (
-        <div className="panel p-4 border-l-4 border-l-accent">
-          <p className="text-meta mb-2 font-semibold">{t('analytics.executiveSummary')}</p>
-          <p className="text-fg leading-relaxed italic">"{analytics.executive_summary}"</p>
-        </div>
-      )}
 
       {/* Orchestration Health */}
       {companyId && (
