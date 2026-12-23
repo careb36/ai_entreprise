@@ -18,6 +18,7 @@ from models.agent_run import AgentRun
 from models.review import ReviewComment, RunPublication, RunReview
 from off_loop import on_loop
 from schemas import ReviewCommentCreate, RunReviewCreate
+from services.contracts import refusals
 from services.loop import sod_requesters
 from services.loop.run_review import ReviewRefused, check_comment_target, submit_review
 from services.platform import sod
@@ -54,7 +55,7 @@ def _run(session: Session, run_id: int, company_id: int) -> AgentRun:
         select(AgentRun).where(AgentRun.id == run_id, AgentRun.company_id == company_id)
     ).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
     return run
 
 
@@ -132,7 +133,9 @@ def resolve_review_comment(
         or comment.agent_run_id != run.id
         or comment.company_id != company_id
     ):
-        raise HTTPException(status_code=404, detail="Review comment not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("review_comment_not_found")
+        )
     if comment.resolved_at is None:
         comment.resolved_at = datetime.now(UTC).replace(tzinfo=None)
         session.add(comment)
@@ -353,7 +356,9 @@ def sync_publication_comments(
         or publication.agent_run_id != run.id
         or publication.company_id != company_id
     ):
-        raise HTTPException(status_code=404, detail="Publication not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("publication_not_found")
+        )
     try:
         spec = sync_spec(session, run, publication)
         reply = on_loop(

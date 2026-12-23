@@ -46,6 +46,7 @@ from models import OwnerActionRun, User
 from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.management import owner_action_runner as runner
 from services.management import owner_actions as catalogue
 from services.management import owner_git_actions as git
@@ -77,18 +78,16 @@ def require_human_owner(session: Session, user: User | None, company_id: int) ->
     if user is None:
         raise HTTPException(
             status_code=401,
-            detail="Not authenticated",
+            detail=refusals.say("not_authenticated"),
             headers={"WWW-Authenticate": "Bearer"},
         )
     if getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
             status_code=403,
-            detail="An owner action needs a signed-in Owner, not an API token",
+            detail=refusals.say("owner_action_person_only"),
         )
     if getattr(user, "_owner_action_run_id", None) is not None:
-        raise HTTPException(
-            status_code=403, detail="An owner action cannot start another"
-        )
+        raise HTTPException(status_code=403, detail=refusals.say("owner_action_nested"))
     require_company_role(session, user, company_id, "Owner")
     return user
 
@@ -140,7 +139,7 @@ def _run_of(
 ) -> OwnerActionRun:
     run = session.get(OwnerActionRun, run_id)
     if run is None or run.company_id != company_id or run.action != name:
-        raise HTTPException(status_code=404, detail="No such run")
+        raise HTTPException(status_code=404, detail=refusals.say("owner_run_not_found"))
     return run
 
 

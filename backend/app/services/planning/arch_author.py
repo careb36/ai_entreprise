@@ -29,7 +29,7 @@ from off_loop import on_loop
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select, text
 
-from services.contracts import tool_steps
+from services.contracts import refusals, tool_steps
 from services.evidence import standards
 from services.planning import (
     adr_docs,
@@ -445,7 +445,7 @@ def write_document(
         .order_by(text("created_at DESC"))
     ).first()
     if discovery is None or not discovery.project_path:
-        raise ArchAuthorError("The company has no project folder to write to")
+        raise ArchAuthorError(refusals.say("project_folder_missing"))
     root = discovery.project_path
     entries = on_loop(_adr_entries, nats_client, root, timeout)
     spec = session.get(Specification, arch.specification_id)

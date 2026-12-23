@@ -37,6 +37,7 @@ from fastapi.responses import StreamingResponse
 from models import User
 from models.agent_run import AgentRun, Verification
 from off_loop import on_loop
+from services.contracts import refusals
 from services.evidence.evidence_origin import holds_reports
 from services.workspace import run_log_reader
 from sqlmodel import Session, select
@@ -51,7 +52,7 @@ def _verifications(
         select(AgentRun).where(AgentRun.id == run_id, AgentRun.company_id == company_id)
     ).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
     rows = session.exec(
         select(Verification)
         .where(
@@ -128,7 +129,7 @@ def read_run_log(
         else []
     )
     if parsed is None or parsed[1] >= len(logs):
-        raise HTTPException(status_code=404, detail="Run log not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_log_not_found"))
     entry = logs[parsed[1]]
     if not entry["openable"]:
         raise HTTPException(

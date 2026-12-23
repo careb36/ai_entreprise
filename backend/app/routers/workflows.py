@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import BacklogItem, Company, Sprint, User, WorkflowDefinition
 from pydantic import Field
 from schemas import RequestModel
-from services.contracts import workflows
+from services.contracts import refusals, workflows
 from services.loop import workflow_bindings as bindings
 from services.loop import workflow_definitions as stored
 from services.loop import workflow_release, workflow_view
@@ -79,7 +79,7 @@ def _version(
 ) -> WorkflowDefinition:
     row = stored.by_id(session, workflow_id)
     if row is None:
-        raise HTTPException(status_code=404, detail="Workflow not found")
+        raise HTTPException(status_code=404, detail=refusals.say("workflow_not_found"))
     if role == "Owner":
         owner_person(session, user, row.company_id)
     else:
@@ -96,7 +96,7 @@ def task_workflow(
     item = session.get(BacklogItem, task_id)
     sprint = session.get(Sprint, item.sprint_id) if item is not None else None
     if item is None or sprint is None:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail=refusals.say("task_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     return workflow_view.task_workflow(session, item, sprint)
 
@@ -109,7 +109,7 @@ def sprint_workflow(
 ):
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     return workflow_release.sprint_view(session, sprint)
 
@@ -122,7 +122,7 @@ def company_workflows(
 ):
     require_company_role(session, user, company_id, "Viewer")
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return {
         "company_id": company_id,
         "versions": [
@@ -151,7 +151,7 @@ def draft_workflow(
 ):
     require_company_role(session, user, company_id, "Manager")
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     by, user_id = _by(user)
     try:
         row = stored.draft(
@@ -252,7 +252,7 @@ def company_bindings(
 ):
     require_company_role(session, user, company_id, "Viewer")
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return {
         "company_id": company_id,
         "bindings": [
@@ -273,7 +273,7 @@ def bind_workflow(
 ):
     owner_person(session, user, company_id)
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     by, user_id = _by(user)
     try:
         row = bindings.bind(
@@ -299,7 +299,7 @@ def unbind_workflow(
 ):
     row = bindings.by_id(session, binding_id)
     if row is None:
-        raise HTTPException(status_code=404, detail="Binding not found")
+        raise HTTPException(status_code=404, detail=refusals.say("binding_not_found"))
     owner_person(session, user, row.company_id)
     try:
         bindings.unbind(session, row, by=_by(user)[0])

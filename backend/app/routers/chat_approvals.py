@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import ChatApprovalMessage, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.integrations import chat_connections as conns
 from services.integrations import chat_links
 from services.platform.agent_service import AgentService
@@ -49,7 +50,7 @@ class ChatConnectionIn(RequestModel):
 
 def _person(user: User | None) -> User:
     if user is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise HTTPException(status_code=401, detail=refusals.say("not_authenticated"))
     if getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
             status_code=403, detail="Chat settings are changed by a person, not a token"

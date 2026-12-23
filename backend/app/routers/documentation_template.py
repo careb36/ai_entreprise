@@ -27,6 +27,7 @@ from fastapi.responses import Response
 from models import Company, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.planning.project_docs import doc_logo, doc_template, logo_store
 from services.planning.project_docs import template_store as store
 from services.platform import sod
@@ -99,7 +100,7 @@ def put_documentation_template(
     require_company_role(session, user, company_id, "Owner")
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     actor = sod.actor_of(session, user)
     try:
         store.set_template(
@@ -154,7 +155,7 @@ def upload_documentation_logo(
     """
     require_company_role(session, user, company_id, "Owner")
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     reason = doc_logo.unavailable_reason()
     if reason is not None:
         raise HTTPException(status_code=503, detail=reason)

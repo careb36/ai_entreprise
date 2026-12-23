@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse
 from models import User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.management import sod_report
 from services.platform import emergency_changes, sod
 from services.platform.agent_service import AgentService
@@ -68,10 +69,10 @@ class EmergencyApproval(RequestModel):
 def owner_person(session: Session, user: User | None, company_id: int) -> User:
     """A signed-in human Owner of *company_id*; a token is refused."""
     if user is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise HTTPException(status_code=401, detail=refusals.say("not_authenticated"))
     if getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
-            status_code=403, detail="This is decided by a person, not a token"
+            status_code=403, detail=refusals.say("decision_person_only")
         )
     require_company_role(session, user, company_id, "Owner")
     return user
@@ -209,7 +210,7 @@ def approve_emergency(
     require_company_role(session, user, company_id, "Manager")
     if user is None or getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
-            status_code=403, detail="This is decided by a person, not a token"
+            status_code=403, detail=refusals.say("decision_person_only")
         )
     try:
         row = emergency_changes.approve(

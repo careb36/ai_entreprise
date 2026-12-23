@@ -17,6 +17,9 @@ method, plus ``ERROR_REPORT_SOURCE`` when set.
 A request that fails validation answers 422 with each error's ``type``,
 ``loc`` and ``msg``, without FastAPI's ``input`` and ``ctx``: the value sent
 can be a password or a key, and the answer does not repeat it.
+
+A refusal said with a code (``services/contracts/refusals.py``) answers
+``detail`` as the string it always was, with ``code`` and ``params`` beside it.
 """
 
 import json
@@ -25,10 +28,13 @@ import traceback
 
 from config import settings
 from fastapi import Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from logging_config import logger
 from security import apply_security_headers
+from services.contracts import refusals
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 TICKET_SUBJECT = "system.maintenance.create_ticket"
 REPORT_TIMEOUT_SECONDS = 2.0
@@ -97,6 +103,17 @@ async def _publish_ticket(request: Request, report: dict) -> None:
 
 
 VALIDATION_ERROR_KEYS = ("type", "loc", "msg")
+# What ``ctx`` may add: a limit the field declares (it is in the OpenAPI
+# document), never what was sent.
+VALIDATION_LIMITS = (
+    "max_length",
+    "min_length",
+    "ge",
+    "gt",
+    "le",
+    "lt",
+    "expected",
+)
 
 
 def validation_errors(exc: RequestValidationError) -> list[dict]:
@@ -104,18 +121,47 @@ def validation_errors(exc: RequestValidationError) -> list[dict]:
 
     FastAPI's default 422 also returns ``input`` (the value sent, which can be
     a password, a provider key or a webhook secret) and ``ctx``; neither is
-    needed to correct the request (WSTG-v42-ERRH-01, issue #541).
+    needed to correct the request (WSTG-v42-ERRH-01, issue #541). The limit the
+    field declares goes in ``params``, and a validator's own refusal brings its
+    ``code``, so the page can word both (issue #1010).
     """
     errors = []
     for error in exc.errors():
         kept = {k: error[k] for k in VALIDATION_ERROR_KEYS if k in error}
         kept["loc"] = list(kept.get("loc", ()))
+        kept.update(_validation_words(error.get("ctx") or {}))
         errors.append(kept)
     return errors
 
 
+def _validation_words(ctx: dict) -> dict:
+    """The code of a validator's refusal, or the limits the field declares."""
+    raised = ctx.get("error")
+    if isinstance(raised, ValueError):
+        return refusals.beside(refusals.of(raised))
+    limits = {
+        name: ctx[name]
+        for name in VALIDATION_LIMITS
+        if isinstance(ctx.get(name), int | float | str)
+    }
+    return {"params": limits} if limits else {}
+
+
 def register_exception_handlers(app):
     """Register global exception handlers on the FastAPI app."""
+
+    @app.exception_handler(StarletteHTTPException)
+    async def refusal_handler(request: Request, exc: StarletteHTTPException):
+        """FastAPI's own answer, with the ``code`` and ``params`` of a refusal
+        said through ``services/contracts/refusals.py`` beside ``detail``."""
+        words = refusals.beside(exc.detail)
+        if not words:
+            return await http_exception_handler(request, exc)
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail, **words},
+            headers=exc.headers,
+        )
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(

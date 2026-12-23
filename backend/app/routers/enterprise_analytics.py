@@ -30,6 +30,7 @@ from schemas import (
     OrchestrationHealthSummary,
     OrchestrationHealthWeek,
 )
+from services.contracts import refusals
 from services.loop.company_service import CompanyService
 from services.platform.orchestration_metrics import (
     GATE_UNCONFIRMED,
@@ -63,7 +64,9 @@ def get_project_health(
     if user is not None:
         sprint = session.get(Sprint, sprint_id)
         if not sprint:
-            raise HTTPException(status_code=404, detail="Sprint not found")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("sprint_not_found")
+            )
         require_company_role(session, user, sprint.company_id, "Viewer")
     service = CompanyService(session)
     return service.get_project_health(sprint_id)
@@ -284,11 +287,13 @@ def get_gate_refutations(
     until = until or datetime.now(UTC).date()
     since = since or until - timedelta(days=_GATE_REFUTATION_DAYS)
     if since > until:
-        raise HTTPException(status_code=400, detail="since is after until")
+        raise HTTPException(status_code=400, detail=refusals.say("period_reversed"))
     if sprint_id is not None:
         sprint = session.get(Sprint, sprint_id)
         if sprint is None or sprint.company_id != company_id:
-            raise HTTPException(status_code=404, detail="Sprint not found")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("sprint_not_found")
+            )
     query = select(TaskEvent).where(
         TaskEvent.company_id == company_id,
         TaskEvent.actor == GATE,
@@ -361,11 +366,13 @@ def get_missing_module_mentions(
     until = until or datetime.now(UTC).date()
     since = since or split.date() - timedelta(days=_GATE_REFUTATION_DAYS)
     if since > until:
-        raise HTTPException(status_code=400, detail="since is after until")
+        raise HTTPException(status_code=400, detail=refusals.say("period_reversed"))
     if sprint_id is not None:
         sprint = session.get(Sprint, sprint_id)
         if sprint is None or sprint.company_id != company_id:
-            raise HTTPException(status_code=404, detail="Sprint not found")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("sprint_not_found")
+            )
     start = datetime.combine(since, datetime.min.time())
     end = datetime.combine(until + timedelta(days=1), datetime.min.time())
     boundary = min(max(split, start), end)

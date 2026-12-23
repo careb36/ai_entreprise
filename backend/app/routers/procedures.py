@@ -19,6 +19,7 @@ from models import Procedure, User
 from models.procedure import PROCEDURE_STATUSES
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.evidence import standards
 from services.learning import procedures
 from sqlmodel import Session, select
@@ -112,9 +113,7 @@ def create_procedure(
         _actor(user),
     )
     if not created:
-        raise HTTPException(
-            status_code=409, detail="That procedure is already active or proposed."
-        )
+        raise HTTPException(status_code=409, detail=refusals.say("procedure_exists"))
     procedures.adopt(session, created[0], _actor(user))
     session.commit()
     session.refresh(created[0])
@@ -126,12 +125,14 @@ def _decide(
 ) -> Procedure:
     procedure = session.get(Procedure, procedure_id)
     if procedure is None:
-        raise HTTPException(status_code=404, detail="Procedure not found")
+        raise HTTPException(status_code=404, detail=refusals.say("procedure_not_found"))
     require_company_role(session, user, procedure.company_id, "Manager")
     if procedure.status != expected:
         raise HTTPException(
             status_code=409,
-            detail=f"The procedure is {procedure.status}, not {expected}.",
+            detail=refusals.say(
+                "procedure_status_changed", status=procedure.status, expected=expected
+            ),
         )
     return procedure
 

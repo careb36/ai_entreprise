@@ -20,6 +20,7 @@ from typing import Any
 from config import settings
 from nats_client import NATSClient
 
+from services.contracts import refusals
 from services.workspace import daemon_liveness, stack_profiles
 
 STATUS_TIMEOUT_SECONDS = 3.0
@@ -27,11 +28,7 @@ BROWSE_TIMEOUT_SECONDS = 10.0
 INSPECT_TIMEOUT_SECONDS = 30.0
 
 
-DAEMON_UNAVAILABLE_DETAIL = (
-    "The workspace daemon is not connected. Start it on the computer that has "
-    "your projects: ./scripts/start-daemon.sh (macOS/Linux) or "
-    ".\\scripts\\start-daemon.ps1 (Windows)."
-)
+DAEMON_UNAVAILABLE_DETAIL = refusals.say("daemon_unavailable")
 
 
 class DaemonUnavailable(Exception):
@@ -79,7 +76,7 @@ async def daemon_request(
     timeout: float,
 ) -> dict[str, Any]:
     if nats_client is None:
-        raise DaemonUnavailable("NATS is not connected")
+        raise DaemonUnavailable(refusals.say("bus_disconnected"))
     incompatible = (
         None if subject == "workspace.status" else daemon_liveness.incompatibility()
     )

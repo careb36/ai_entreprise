@@ -22,6 +22,7 @@ from schemas import (
     IntegrationReviewCreate,
     IntegrationReviewSetting,
 )
+from services.contracts import refusals
 from services.platform import sod
 from services.release import integration
 from services.release import integration_review as reviews
@@ -40,7 +41,7 @@ router = APIRouter(prefix="/v1", tags=["Integration"])
 def _sprint(session: Session, user: User | None, sprint_id: int, role: str) -> Sprint:
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, role)
     return sprint
 
@@ -51,13 +52,12 @@ def _latest(
     row = integration.latest(session, sprint.id)
     if row is None or row.company_id != sprint.company_id:
         raise HTTPException(
-            status_code=409, detail="This sprint has not been integrated"
+            status_code=409, detail=refusals.say("sprint_not_integrated")
         )
     if integration_id is not None and integration_id != row.id:
         raise HTTPException(
             status_code=409,
-            detail="A newer integration of this sprint replaced the one you read: "
-            "read its diff again",
+            detail=refusals.say("integration_replaced"),
         )
     return row
 
@@ -70,7 +70,7 @@ def _author(user: User | None, given: str | None) -> tuple[str, int | None]:
 
 def _same_company(sprint: Sprint, company_id: int | None) -> None:
     if company_id is not None and company_id != sprint.company_id:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
 
 
 def _refused(exc: Exception) -> HTTPException:
@@ -119,7 +119,9 @@ def integration_reviews(
     else:
         row = session.get(SprintIntegration, integration_id)
         if row is None or row.sprint_id != sprint.id:
-            raise HTTPException(status_code=404, detail="Integration not found")
+            raise HTTPException(
+                status_code=404, detail=refusals.say("integration_not_found")
+            )
     return {
         **reviews.state(session, sprint.company_id, row),
         "reviews": reviews.reviews_of(session, row),

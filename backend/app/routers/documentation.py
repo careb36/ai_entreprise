@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from models import Company, DocumentationPack, User
 from schemas import RequestModel
+from services.contracts import refusals
 from services.planning import document_approval
 from services.planning.project_docs import collect, texts
 from services.planning.project_docs import pack as packs
@@ -116,7 +117,7 @@ def _company(
         query = query.with_for_update()
     company = session.exec(query).first()
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     require_company_role(session, user, company.id, role)
     return company
 
@@ -129,11 +130,11 @@ def _load(
         query = query.with_for_update()
     pack = session.exec(query).first()
     if pack is None:
-        raise HTTPException(status_code=404, detail="Documentation pack not found")
+        raise HTTPException(status_code=404, detail=refusals.say("pack_not_found"))
     require_company_role(session, user, pack.company_id, role)
     company = session.get(Company, pack.company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return pack, company
 
 
@@ -229,7 +230,9 @@ def get_document(
     pack, _ = _load(session, user, pack_id, "Viewer")
     doc = next((d for d in pack.documents or [] if d.get("key") == key), None)
     if doc is None:
-        raise HTTPException(status_code=404, detail="No such document in the pack")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("pack_document_not_found")
+        )
     return PlainTextResponse(
         doc.get("markdown") or "", media_type="text/markdown; charset=utf-8"
     )
@@ -246,7 +249,7 @@ def approve_pack(
     if pack.status != "draft":
         raise HTTPException(
             status_code=409,
-            detail=f"The pack is {pack.status}; compile a new one to approve.",
+            detail=refusals.say("pack_not_draft", status=pack.status),
         )
     snapshot = collect.snapshot(session, company)
     lint = packs.lint(pack, snapshot)
@@ -282,7 +285,7 @@ def write_pack(
     if pack.status != "approved":
         raise HTTPException(
             status_code=409,
-            detail="Only an approved pack is written to the repository.",
+            detail=refusals.say("pack_write_needs_approved"),
         )
     try:
         written = packs.write_pack(
@@ -292,10 +295,10 @@ def write_pack(
             WRITE_TIMEOUT_SECONDS,
         )
     except packs.PackError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        raise HTTPException(status_code=409, detail=refusals.of(exc)) from exc
     except DaemonUnavailable as exc:
         raise HTTPException(
-            status_code=503, detail=f"No workspace daemon answered: {exc}"
+            status_code=503, detail=refusals.say("daemon_no_answer", reason=exc)
         ) from exc
     except DaemonError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.message) from exc

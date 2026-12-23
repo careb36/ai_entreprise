@@ -98,7 +98,7 @@ def test_outside_the_company_nothing_is_read_or_changed(
             method, path, headers=company["outsider"], **kwargs
         )
         assert response.status_code == 403, (method, path)
-        assert response.json() == {"detail": "Not a member of this company"}
+        assert response.json()["detail"] == "Not a member of this company"
     sqlite_session.expire_all()
     agent = sqlite_session.get(Agent, company["agent"])
     assert agent is not None and agent.system_prompt is None
@@ -123,7 +123,7 @@ def test_a_viewer_reads_but_does_not_change(test_client, company):
             method, path, headers=company["viewer"], **kwargs
         )
         assert response.status_code == 403, (method, path)
-        assert response.json() == {"detail": "Requires Manager role"}
+        assert response.json()["detail"] == "Requires Manager role"
 
 
 def test_a_manager_hires_reconfigures_and_lets_go(test_client, company):

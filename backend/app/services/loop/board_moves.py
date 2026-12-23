@@ -60,7 +60,7 @@ from schemas import SCOPE_HARD_MAX
 from sqlalchemy import update
 from sqlmodel import Session, func, select
 
-from services.contracts import text_codes
+from services.contracts import refusals, text_codes
 from services.evidence import acceptance
 from services.loop import carry_over, sprint_archive, sprint_control
 from services.planning import sprint_team
@@ -114,17 +114,15 @@ def prepare(
     """
     if status == DISCARDED and item.status != DISCARDED:
         if not (comment or "").strip():
-            raise BoardMoveError(422, "Say why the task is discarded in the comment")
+            raise BoardMoveError(422, refusals.say("discard_needs_reason"))
         if item.status not in DISCARD_SOURCES:
             raise BoardMoveError(
                 409,
-                f"Only a task in To do or Blocked can be discarded; this one is {item.status}",
+                refusals.say("discard_status", status=item.status),
             )
     starts = sprint is not None and moves_to_todo(item, status)
     if starts and sprint.archived_at is not None:
-        raise BoardMoveError(
-            409, "The sprint is archived: unarchive it before moving its tasks"
-        )
+        raise BoardMoveError(409, refusals.say("move_sprint_archived"))
     if not moves_to_todo(item, status):
         return starts, comment or ""
     return starts, send_back_note(comment)
@@ -349,21 +347,21 @@ def _target(
         return sprint, True
     target = session.get(Sprint, target_sprint_id)
     if target is None or target.company_id != source.company_id:
-        raise BoardMoveError(404, "Target sprint not found in this company")
+        raise BoardMoveError(404, refusals.say("target_sprint_not_found"))
     session.refresh(target)  # its state as committed, under the company's lock
     if target.id == source.id:
-        raise BoardMoveError(409, "The task is already in that sprint")
+        raise BoardMoveError(409, refusals.say("task_already_there"))
     if target.archived_at is not None:
-        raise BoardMoveError(409, "The target sprint is archived")
+        raise BoardMoveError(409, refusals.say("target_sprint_archived"))
     if target.status not in sprint_control.OPEN_STATUSES:
         raise BoardMoveError(
-            409, f"The target sprint is {target.status}: pick an open sprint"
+            409, refusals.say("target_sprint_closed", status=target.status)
         )
     count = session.exec(
         select(func.count(BacklogItem.id)).where(BacklogItem.sprint_id == target.id)
     ).one()
     if int(count or 0) >= SCOPE_HARD_MAX:
-        raise BoardMoveError(409, f"The target sprint already has {count} tasks")
+        raise BoardMoveError(409, refusals.say("target_sprint_full", total=count))
     return target, False
 
 
@@ -398,14 +396,12 @@ def carry_to_sprint(
     engine = session.get_bind()
     with locks.held(engine, locks.TASK, item.id) as task_free:
         if not task_free:
-            raise BoardMoveError(
-                409, f"Task {item.id} is being worked on or moved; try again"
-            )
+            raise BoardMoveError(409, refusals.say("task_busy", task=item.id))
         with locks.held(engine, locks.SPRINT_CLOSE, source.company_id) as free:
             if not free:
                 raise BoardMoveError(
                     409,
-                    "A sprint of this company is closing or a task is moving; try again",
+                    refusals.say("sprint_closing"),
                 )
             # What another request or the worker committed before the locks.
             session.refresh(item)
@@ -423,24 +419,22 @@ def _carry(
     actor: str,
 ) -> dict[str, Any]:
     if source.archived_at is not None:
-        raise BoardMoveError(409, "The sprint is archived: unarchive it first")
+        raise BoardMoveError(409, refusals.say("unarchive_first"))
     if item.status not in CARRY_SOURCES:
-        raise BoardMoveError(409, "Only a blocked or To do task can move to a sprint")
+        raise BoardMoveError(409, refusals.say("move_status"))
     if carry_over.carried_over(item):
-        raise BoardMoveError(409, f"Task {item.id} was already carried over")
+        raise BoardMoveError(409, refusals.say("task_carried_over", task=item.id))
     if item.status == "blocked" and not carry_over.waits_for_a_person(item):
-        raise BoardMoveError(409, f"Task {item.id} is not blocked waiting for a person")
+        raise BoardMoveError(409, refusals.say("task_not_waiting", task=item.id))
     if not dependencies.is_ready(session, item):
         raise BoardMoveError(
             409,
-            f"Task {item.id} waits for tasks of its sprint that are not done; "
-            "moving it would drop them",
+            refusals.say("task_has_dependencies", task=item.id),
         )
     if _checked_by_acceptance_tests(session, item, source):
         raise BoardMoveError(
             409,
-            f"Task {item.id} is checked by the acceptance tests of its sprint; "
-            "moving it would leave them behind: send it back to work here instead",
+            refusals.say("task_has_acceptance_tests", task=item.id),
         )
     target, created = _target(session, source, target_sprint_id)
     # Before the task is blocked here or marked carried: the worker would

@@ -24,6 +24,7 @@ from models import Architecture, DocumentationPack, Specification, Sprint
 from sqlalchemy import func
 from sqlmodel import Session, select
 
+from services.contracts import refusals
 from services.planning import arch_versions, spec_check, spec_planning
 
 
@@ -164,9 +165,7 @@ def unapprove(
     """Back to draft, with what it superseded approved again; ``ApprovalRefused``
     (409) once something was planned from it or someone decided it since."""
     if doc.status != "approved" or doc.approved_by != approved_by:
-        raise ApprovalRefused(
-            409, f"The document is {doc.status} now, no longer as the agent left it."
-        )
+        raise ApprovalRefused(409, refusals.say("document_changed", status=doc.status))
     if isinstance(doc, Specification):
         designed = session.exec(
             select(Architecture.id).where(
@@ -176,7 +175,8 @@ def unapprove(
         ).first()
         if designed is not None:
             raise ApprovalRefused(
-                409, f"Architecture {designed} was approved from it: revise it instead."
+                409,
+                refusals.say("specification_has_architecture", architecture=designed),
             )
         planned = session.exec(
             select(Sprint.id).where(Sprint.specification_id == doc.id)
@@ -191,7 +191,7 @@ def unapprove(
     if planned is not None:
         raise ApprovalRefused(
             409,
-            f"Sprint {planned} was planned from it: revise it to change it instead.",
+            refusals.say("specification_has_sprint", sprint=planned),
         )
     doc.status = "draft"
     doc.approved_by = None

@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import Company, User, WikiPageVersion
 from pydantic import Field
 from schemas import RequestModel
-from services.contracts import wiki, wiki_templates
+from services.contracts import refusals, wiki, wiki_templates
 from services.learning import wiki_store
 from services.loop import wiki_close
 from services.platform.agent_service import AgentService
@@ -61,7 +61,7 @@ def _actor(user: User | None) -> str:
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return company
 
 
@@ -85,7 +85,7 @@ def _audit(
 def _page_view(session: Session, company: Company, slug: str) -> dict[str, Any]:
     page = wiki_store.page_of(session, company.id, slug)
     if page is None:
-        raise HTTPException(status_code=404, detail="Page not found")
+        raise HTTPException(status_code=404, detail=refusals.say("wiki_page_not_found"))
     language = wiki_templates.language_of(company)
     version = wiki_store.current_version(session, page)
     sources = list(version.sources or []) if version else []
@@ -163,7 +163,7 @@ def wiki_page_versions(
     require_company_role(session, user, company_id, "Viewer")
     page = wiki_store.page_of(session, company_id, slug)
     if page is None:
-        raise HTTPException(status_code=404, detail="Page not found")
+        raise HTTPException(status_code=404, detail=refusals.say("wiki_page_not_found"))
     return {
         "versions": [
             wiki_store.version_dict(v) for v in wiki_store.versions_of(session, page.id)
@@ -197,7 +197,7 @@ def write_wiki_page(
     except wiki_store.WikiError as exc:
         session.rollback()
         raise HTTPException(
-            status_code=exc.status, detail=exc.detail or str(exc)
+            status_code=exc.status, detail=exc.detail or refusals.of(exc)
         ) from exc
     _audit(
         session,
@@ -214,7 +214,9 @@ def _decide(
 ) -> tuple[WikiPageVersion, Company, str]:
     version = session.get(WikiPageVersion, version_id)
     if version is None:
-        raise HTTPException(status_code=404, detail="Version not found")
+        raise HTTPException(
+            status_code=404, detail=refusals.say("wiki_version_not_found")
+        )
     company = _company(session, version.company_id)
     require_company_role(session, user, version.company_id, "Manager")
     return version, company, _actor(user)
@@ -233,7 +235,7 @@ def accept_wiki_version(
     except wiki_store.WikiError as exc:
         session.rollback()
         raise HTTPException(
-            status_code=exc.status, detail=exc.detail or str(exc)
+            status_code=exc.status, detail=exc.detail or refusals.of(exc)
         ) from exc
     _audit(
         session,
@@ -258,7 +260,7 @@ def reject_wiki_version(
         page = wiki_store.reject(session, version, actor, req.reason)
     except wiki_store.WikiError as exc:
         session.rollback()
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+        raise HTTPException(status_code=exc.status, detail=refusals.of(exc)) from exc
     _audit(
         session,
         company.id,

@@ -26,7 +26,7 @@ from uuid import uuid4
 from models import AgentMessage, BacklogItem, OutboxEvent, Sprint
 from sqlmodel import Session, select
 
-from services.contracts import text_codes
+from services.contracts import refusals, text_codes
 from services.learning import scrum_master
 from services.planning import sprint_team
 from services.tasks import dependencies, relations, task_events, task_projection
@@ -140,7 +140,7 @@ def carry_over(
             .where(BacklogItem.id == item_id, Sprint.company_id == company_id)
         ).first()
         if row is None:
-            raise CarryOverError(404, f"Task {item_id} not found in this company")
+            raise CarryOverError(404, refusals.say("task_not_in_company", task=item_id))
         rows.append((row[0], row[1]))
     # Every task's events in one query; the checks read them (issue #324).
     records = task_projection.records_for(session, [item for item, _ in rows])
@@ -150,14 +150,12 @@ def carry_over(
         record = records[item.id]
         if sprint.archived_at is not None:
             raise CarryOverError(
-                409, f"Task {item_id} belongs to an archived sprint; unarchive it first"
+                409, refusals.say("task_sprint_archived", task=item_id)
             )
         if not waits_for_a_person(item, record):
-            raise CarryOverError(
-                409, f"Task {item_id} is not blocked waiting for a person"
-            )
+            raise CarryOverError(409, refusals.say("task_not_waiting", task=item_id))
         if carried_over(item, record):
-            raise CarryOverError(409, f"Task {item_id} was already carried over")
+            raise CarryOverError(409, refusals.say("task_carried_over", task=item_id))
         # Checked before the original is marked: a clone the worker would
         # refuse must not use up the task's one carry-over.
         if not sprint_team.on_team(new_sprint, item.assignee):

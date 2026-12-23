@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import Sprint, SprintBoardNote, User
 from pydantic import Field
 from schemas import RequestModel
-from services.contracts import board_notes
+from services.contracts import board_notes, refusals
 from services.loop.worker import sprint_notes
 from services.platform.agent_service import AgentService
 from services.tasks import sprint_board
@@ -56,7 +56,7 @@ def _actor(user: User | None) -> str:
 def _sprint(session: Session, sprint_id: int) -> Sprint:
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     return sprint
 
 
@@ -113,7 +113,7 @@ def add_board_note(
     sprint = _sprint(session, sprint_id)
     require_company_role(session, user, sprint.company_id, "Manager")
     if sprint.archived_at is not None:
-        raise HTTPException(status_code=409, detail="The sprint is archived")
+        raise HTTPException(status_code=409, detail=refusals.say("sprint_archived"))
     actor = _actor(user)
     try:
         note = sprint_board.add(
@@ -133,7 +133,7 @@ def add_board_note(
         )
     except sprint_board.BoardNoteError as exc:
         session.rollback()
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+        raise HTTPException(status_code=exc.status, detail=refusals.of(exc)) from exc
     _audit(
         session,
         sprint,
@@ -155,7 +155,7 @@ def mark_board_note_wrong(
     """A person says the note is wrong; audited as ``board_note_marked_wrong``."""
     note = session.get(SprintBoardNote, note_id)
     if note is None:
-        raise HTTPException(status_code=404, detail="Note not found")
+        raise HTTPException(status_code=404, detail=refusals.say("note_not_found"))
     require_company_role(session, user, note.company_id, "Manager")
     sprint = _sprint(session, note.sprint_id)
     actor = _actor(user)
@@ -164,7 +164,7 @@ def mark_board_note_wrong(
         sprint_board.mark_wrong(session, note, actor, req.reason)
     except sprint_board.BoardNoteError as exc:
         session.rollback()
-        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+        raise HTTPException(status_code=exc.status, detail=refusals.of(exc)) from exc
     _audit(
         session,
         sprint,

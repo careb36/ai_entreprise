@@ -16,6 +16,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from models import User
 from off_loop import on_loop
+from services.contracts import refusals
 from services.workspace import daemon_liveness
 from services.workspace.workspace_daemon import (
     BROWSE_TIMEOUT_SECONDS,
@@ -39,7 +40,7 @@ def _nats(request: Request):
 
 def _raise_for(exc: Exception):
     if isinstance(exc, DaemonIncompatible):
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=refusals.of(exc))
     if isinstance(exc, DaemonUnavailable):
         raise HTTPException(status_code=503, detail=DAEMON_UNAVAILABLE_DETAIL)
     if isinstance(exc, DaemonError):

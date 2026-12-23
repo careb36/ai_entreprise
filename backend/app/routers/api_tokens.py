@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from models import User
 from pydantic import Field
 from schemas import STRICT, RequestModel
+from services.contracts import refusals
 from services.platform import api_tokens, teams
 from sqlmodel import Session
 
@@ -64,13 +65,12 @@ def create_api_token(
     require_company_role(session, user, req.company_id, "Manager")
     # A token never mints tokens: a leaked one cannot outlive its own revocation.
     if getattr(user, "_api_token_company_id", None) is not None:
-        raise HTTPException(
-            status_code=403, detail="An API token cannot create API tokens"
-        )
+        raise HTTPException(status_code=403, detail=refusals.say("token_creates_token"))
     own = _own_role(session, user, req.company_id)
     if own is not None and ROLE_RANK[req.role] > ROLE_RANK.get(own, 0):
         raise HTTPException(
-            status_code=403, detail=f"A {own} cannot create a {req.role} token"
+            status_code=403,
+            detail=refusals.say("token_role_too_high", own=own, role=req.role),
         )
     # Under a requirement of SSO, only a session that signed in through SSO
     # mints a token (docs/archive/design/SSO.md, decision 1). The method is
@@ -133,5 +133,5 @@ def revoke_api_token(
     require_company_role(session, user, company_id, "Manager")
     ok = api_tokens.revoke(session, token_id, company_id)
     if not ok:
-        raise HTTPException(status_code=404, detail="Token not found")
+        raise HTTPException(status_code=404, detail=refusals.say("token_not_found"))
     return {"revoked": True}

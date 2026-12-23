@@ -55,7 +55,7 @@ def test_nonmember_gets_403_not_company_existence(test_client, identity, company
         "/v1/agent_runs", params={"company_id": company_id}, headers=identity[2]
     )
     assert response.status_code == 403
-    assert response.json() == {"detail": "Not a member of this company"}
+    assert response.json()["detail"] == "Not a member of this company"
 
 
 def test_viewer_can_list_but_not_approve(test_client, sqlite_session, identity):
@@ -72,7 +72,7 @@ def test_viewer_can_list_but_not_approve(test_client, sqlite_session, identity):
         headers=identity[2],
     )
     assert response.status_code == 403
-    assert response.json() == {"detail": "Requires Manager role"}
+    assert response.json()["detail"] == "Requires Manager role"
 
 
 def test_manager_approval_preserves_payload_audit_identity(

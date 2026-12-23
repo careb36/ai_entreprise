@@ -37,8 +37,8 @@ from typing import Any
 from models import Agent, BacklogItem, Sprint
 from sqlmodel import Session, select
 
+from services.contracts import refusals, text_codes
 from services.contracts import roles as catalogue
-from services.contracts import text_codes
 from services.contracts.task_text import DESCRIPTION_MAX
 from services.tasks import task_events
 
@@ -96,13 +96,12 @@ def check_team(team: list[str] | None, hired: list[str]) -> list[str] | None:
         role = by_key.get(catalogue.canonical(str(name)))
         if role is None:
             raise TeamRefused(
-                f"Unknown role {name!r} for this sprint's team; "
-                f"the company hired: {', '.join(hired)}"
+                refusals.say("team_role_not_hired", agent=name, hired=", ".join(hired))
             )
         if role not in chosen:
             chosen.append(role)
     if not chosen:
-        raise TeamRefused("A sprint's team needs at least one role")
+        raise TeamRefused(refusals.say("team_empty"))
     return chosen[:TEAM_LIMIT]
 
 
@@ -406,7 +405,7 @@ def check_assignees(team: list[str] | None, assignees: list[str | None]) -> None
     outside = [a for a in assignees if catalogue.canonical(a) not in _keys(team)]
     if outside:
         raise TeamRefused(
-            f"Assignee {outside[0]!r} is not on this sprint's team ({', '.join(team)})"
+            refusals.say("assignee_not_on_team", agent=outside[0], team=", ".join(team))
         )
 
 

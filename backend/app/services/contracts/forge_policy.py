@@ -67,6 +67,7 @@ def refusal(
     return {
         "code": FORGE_DISABLED,
         "forge_policy": current,
+        "needed_policy": needed,
         "message": (
             f"This company's forge policy is {current!r}: it does not {action}. "
             f"An Owner can set it to {needed!r} in the company's settings."

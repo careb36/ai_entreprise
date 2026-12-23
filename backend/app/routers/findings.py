@@ -16,6 +16,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException
 from models import Finding, User
 from models.finding import FINDING_STATUSES
+from services.contracts import refusals
 from services.learning import findings
 from sqlmodel import Session
 
@@ -70,6 +71,6 @@ def get_finding(
     """One finding, with its specification text and every outcome."""
     finding = findings.get_finding(session, finding_id)
     if finding is None:
-        raise HTTPException(status_code=404, detail="Finding not found")
+        raise HTTPException(status_code=404, detail=refusals.say("finding_not_found"))
     require_company_role(session, user, finding.company_id, "Viewer")
     return _serialize(finding, with_text=True)

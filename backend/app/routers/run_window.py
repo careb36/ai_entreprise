@@ -20,6 +20,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException
 from models import Sprint, User
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import run_window_gate as gate
 from services.platform import run_window_setting as setting
 from services.platform import sod
@@ -96,10 +97,10 @@ def put_sprint_urgent(
     run window, and a sprint waiting for it starts at once."""
     sprint = session.get(Sprint, sprint_id)
     if sprint is None:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(status_code=404, detail=refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Manager")
     if sprint.archived_at is not None:
-        raise HTTPException(status_code=409, detail="Sprint is archived")
+        raise HTTPException(status_code=409, detail=refusals.say("sprint_is_archived"))
     result = gate.set_urgent(
         session,
         sprint,

@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import BacklogItem, BoardColumn, Company, Sprint, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import board_columns as columns
 from sqlmodel import Session
 
@@ -53,7 +54,7 @@ def _by(user: User | None) -> str:
 def _column(session: Session, user: User | None, column_id: int) -> BoardColumn:
     row = columns.by_id(session, column_id)
     if row is None:
-        raise HTTPException(status_code=404, detail="Column not found")
+        raise HTTPException(status_code=404, detail=refusals.say("column_not_found"))
     require_company_role(session, user, row.company_id, "Manager")
     return row
 
@@ -84,7 +85,7 @@ def add_board_column(
 ):
     require_company_role(session, user, company_id, "Manager")
     if session.get(Company, company_id) is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     try:
         row = columns.create(
             session, company_id, payload.status, payload.label, by=_by(user)
@@ -136,7 +137,7 @@ def place_on_board_column(
     item = session.get(BacklogItem, task_id)
     sprint = session.get(Sprint, item.sprint_id) if item else None
     if item is None or sprint is None:
-        raise HTTPException(status_code=404, detail="Task not found")
+        raise HTTPException(status_code=404, detail=refusals.say("task_not_found"))
     require_company_role(session, user, sprint.company_id, "Manager")
     try:
         return columns.place(session, item, sprint.company_id, payload.board_column_id)

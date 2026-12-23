@@ -29,6 +29,7 @@ from schemas import (
     BacklogItemUpdate,
     SprintStartRequest,
 )
+from services.contracts import refusals
 from services.evidence import acceptance
 from services.loop import (
     board_columns,
@@ -107,9 +108,7 @@ def _create_sprint(
     require_preconditions(session, req.company_id)
     scope_size = req.scope_size.upper()
     if scope_size not in SCOPE_LIMITS:
-        raise HTTPException(
-            status_code=422, detail="Invalid scope_size. Valid values: S, M, L"
-        )
+        raise HTTPException(422, "Invalid scope_size. Valid values: S, M, L")
 
     item_limit = SCOPE_LIMITS[scope_size]
     carry_over_ids = list(dict.fromkeys(req.carry_over_ids))
@@ -117,13 +116,20 @@ def _create_sprint(
     item_count = len(backlog_items) + len(carry_over_ids)
     if item_count > SCOPE_HARD_MAX:
         raise HTTPException(
-            status_code=422,
-            detail=f"Too many backlog items ({item_count}). Hard limit is {SCOPE_HARD_MAX}. Split into multiple sprints.",
+            422,
+            refusals.say(
+                "sprint_too_many_tasks", total=item_count, limit=SCOPE_HARD_MAX
+            ),
         )
     if item_count > item_limit:
         raise HTTPException(
-            status_code=422,
-            detail=f"Scope '{scope_size}' allows up to {item_limit} items, got {item_count}. Use scope 'L' or split this sprint.",
+            422,
+            refusals.say(
+                "sprint_scope_exceeded",
+                scope=scope_size,
+                limit=item_limit,
+                total=item_count,
+            ),
         )
 
     # The sprint's team: hired roles only, and every task assigned within it.
@@ -431,7 +437,7 @@ def glassroom_stream_ticket(
     """
     sprint = session.get(Sprint, sprint_id)
     if not sprint:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(404, refusals.say("sprint_not_found"))
     require_company_role(session, user, sprint.company_id, "Viewer")
     if user is None:
         return {"ticket": None, "expires_in": 0}
@@ -455,7 +461,7 @@ def get_sprint_board(
     """
     sprint = session.get(Sprint, sprint_id)
     if not sprint:
-        raise HTTPException(status_code=404, detail="Sprint not found")
+        raise HTTPException(404, refusals.say("sprint_not_found"))
 
     require_company_role(session, user, sprint.company_id, "Viewer")
     sprint_data = {
@@ -542,21 +548,17 @@ def update_backlog_item(
     move to ``todo`` starts the task (``services/loop/board_moves.py``).
     """
     if req.status and req.status not in VALID_STATUSES:
-        raise HTTPException(
-            status_code=422, detail=f"Invalid status. Valid: {VALID_STATUSES}"
-        )
+        raise HTTPException(422, f"Invalid status. Valid: {VALID_STATUSES}")
     if req.priority and req.priority not in VALID_PRIORITIES:
-        raise HTTPException(
-            status_code=422, detail=f"Invalid priority. Valid: {VALID_PRIORITIES}"
-        )
+        raise HTTPException(422, f"Invalid priority. Valid: {VALID_PRIORITIES}")
 
     item = session.get(BacklogItem, item_id)
     if not item:
-        raise HTTPException(status_code=404, detail="Backlog item not found")
+        raise HTTPException(404, refusals.say("backlog_item_not_found"))
     sprint = session.get(Sprint, item.sprint_id)
     if user is not None:
         if not sprint:
-            raise HTTPException(status_code=404, detail="Sprint not found")
+            raise HTTPException(404, refusals.say("sprint_not_found"))
         require_company_role(session, user, sprint.company_id, "Manager")
     try:  # A move to To do starts the task (services/loop/board_moves.py).
         starts, comment = board_moves.prepare(sprint, item, req.status, req.comment)
@@ -569,9 +571,7 @@ def update_backlog_item(
                 session, item, sprint, sod.actor_of(session, user)
             )
         except ReviewRefused as refused:
-            raise HTTPException(
-                status_code=refused.status, detail=refused.detail
-            ) from refused
+            raise HTTPException(refused.status, refused.detail) from refused
 
     if req.priority:
         item.priority = req.priority

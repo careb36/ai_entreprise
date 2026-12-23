@@ -418,6 +418,24 @@ as a correction on the next attempt.
 | 500 | Internal error |
 | 503 | Feature not configured (for example login before `JWT_SECRET_KEY`) |
 
+A refusal a person can meet on a page also says why with a stable `code`, and
+the values its sentence names in `params`. `detail` stays the same text:
+
+```json
+{"detail": "Only a planned sprint can start; this one is paused",
+ "code": "sprint_not_planned", "params": {"status": "paused"}}
+```
+
+The codes are in `backend/app/services/contracts/refusals.py`; read `code`, not
+the text. Some answers carry `code` and `message` inside an object `detail`
+(`forge_disabled`, `database_busy`, `idempotency_…`), and keep that shape. A
+refusal with no `code` is only its `detail`. SCIM answers follow RFC 7644.
+
+A 422 for the request's own fields is a list: each entry has `type`, `loc` and
+`msg`, with the limit the field declares in `params`
+(`{"max_length": 200}`) or the `code` of a rule of its own. The value sent is
+never repeated.
+
 ## Rate limiting
 
 Each caller has 1200 requests per minute over the whole API

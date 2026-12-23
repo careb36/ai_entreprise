@@ -17,6 +17,7 @@ from models import Company, User
 from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.platform import sod
 from services.release import project_folder
 from services.workspace.workspace_daemon import (
@@ -42,7 +43,7 @@ class ProjectFolderRequest(RequestModel):
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return company
 
 
@@ -87,7 +88,7 @@ def set_project_folder(
             inspect_project, _nats(request), req.path.strip(), snapshot=True
         )
     except DaemonIncompatible as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail=refusals.of(exc)) from exc
     except DaemonUnavailable as exc:
         raise HTTPException(status_code=503, detail=DAEMON_UNAVAILABLE_DETAIL) from exc
     except DaemonError as exc:
@@ -98,7 +99,8 @@ def set_project_folder(
     if not project.get("is_dir") or not project.get("path"):
         host = (project.get("host") or {}).get("hostname") or "the workspace machine"
         raise HTTPException(
-            status_code=422, detail=f"Folder not found on {host}: {req.path.strip()}"
+            status_code=422,
+            detail=refusals.say("folder_not_found", host=host, path=req.path.strip()),
         )
     stack = on_loop(read_stack, project)
     actor = sod.actor_of(session, user)

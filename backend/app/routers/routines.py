@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import Routine, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.loop import routine_revisions as revisions
 from services.loop import routines
 from services.loop import run_window_gate as gate
@@ -94,7 +95,10 @@ def _routine(
 ) -> Routine:
     routine = session.get(Routine, routine_id)
     if routine is None:
-        raise HTTPException(status_code=404, detail=f"Routine {routine_id} not found")
+        raise HTTPException(
+            status_code=404,
+            detail=refusals.say("routine_not_found", routine=routine_id),
+        )
     require_company_role(session, user, routine.company_id, role)
     return routine
 

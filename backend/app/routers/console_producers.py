@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from models import AssistantRuntimeState, Company, User
 from pydantic import Field
 from schemas import RequestModel
+from services.contracts import refusals
 from services.producers import cli_cooldowns, console_clis
 from services.workspace import sandbox
 from sqlmodel import Session, select
@@ -86,7 +87,7 @@ def _payload(session: Session, company: Company) -> dict:
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return company
 
 

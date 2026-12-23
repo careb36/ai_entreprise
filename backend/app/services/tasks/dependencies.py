@@ -23,7 +23,7 @@ from models import BacklogItem, Sprint
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
-from services.contracts import text_codes
+from services.contracts import refusals, text_codes
 from services.contracts.task_dependencies import depends_on_of
 from services.tasks import task_events, task_projection
 
@@ -88,10 +88,13 @@ def check_positions(tasks: list[dict[str, Any]]) -> list[list[int]]:
                 or not 0 <= value < len(tasks)
             ):
                 raise DependencyError(
-                    422, f"Task {position}: depends on no task at position {value!r}"
+                    422,
+                    refusals.say("dependency_missing", task=position, position=value),
                 )
             if value == position:
-                raise DependencyError(422, f"Task {position}: depends on itself")
+                raise DependencyError(
+                    422, refusals.say("dependency_self", task=position)
+                )
             if value not in deps:
                 deps.append(value)
         graph[position] = deps

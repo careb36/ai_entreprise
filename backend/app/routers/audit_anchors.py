@@ -32,6 +32,7 @@ from database import get_session
 from fastapi import APIRouter, Depends, HTTPException, Query
 from models import AuditAnchor, User
 from schemas import RequestModel
+from services.contracts import refusals
 from services.integrations import anchor_settings, anchoring
 from services.platform import audit_anchors, audit_checkpoints
 from services.platform.agent_service import AgentService
@@ -141,7 +142,7 @@ def put_anchor_settings(
 ):
     # The settings choose who the factory's record is checked by: an Owner, in person.
     if user is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise HTTPException(status_code=401, detail=refusals.say("not_authenticated"))
     if getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
             status_code=403,
@@ -275,7 +276,7 @@ def post_checkpoint(
 ):
     # Where the live chain starts once older rows are archived: an Owner, in person.
     if user is None:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise HTTPException(status_code=401, detail=refusals.say("not_authenticated"))
     if getattr(user, "_api_token_company_id", None) is not None:
         raise HTTPException(
             status_code=403,

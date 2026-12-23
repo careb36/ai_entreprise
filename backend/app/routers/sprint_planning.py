@@ -31,6 +31,7 @@ from schemas import (
     SelfImprovementSprintRequest,
     SprintPlanRequest,
 )
+from services.contracts import refusals
 from services.planning import (
     already_done,
     planner_fallback,
@@ -252,7 +253,7 @@ class TeamSelectionRequest(RequestModel):
 def _company(session: Session, company_id: int) -> Company:
     company = session.get(Company, company_id)
     if company is None:
-        raise HTTPException(status_code=404, detail="Company not found")
+        raise HTTPException(status_code=404, detail=refusals.say("company_not_found"))
     return company
 
 

@@ -15,7 +15,7 @@ from models.agent_run import (
     Verification,
 )
 from schemas import AgentRunApprovalRequest, AgentRunCreate, AgentRunVerificationRequest
-from services.contracts import verdict_gaps
+from services.contracts import refusals, verdict_gaps
 from services.evidence import evidence_origin
 from services.evidence.agent_run_service import ArtifactTooLargeError, ingest_agent_run
 from services.evidence.review_changes import run_changes
@@ -180,7 +180,7 @@ def get_agent_run(
         )
     ).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
     return run
 
 
@@ -201,7 +201,7 @@ def get_agent_run_changes(
         )
     ).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
     return {**run_changes(session, run), "snapshot": snapshot_of(session, run)}
 
 
@@ -225,7 +225,7 @@ def verify_run(
         )
     ).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
     if evidence_origin.is_in_house(run.producer):
         raise HTTPException(status_code=409, detail=evidence_origin.IN_HOUSE_RUN)
     origin = evidence_origin.of_caller(user, payload.evidence)
@@ -251,7 +251,7 @@ def list_run_verifications(
         )
     ).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
 
     verifications = session.exec(
         select(Verification)
@@ -279,7 +279,7 @@ def approve_run(
         )
     ).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
     if payload.decision == "approved":
         # Segregation of duties (#543), when the company's mode is ``all``.
         try:
@@ -324,7 +324,7 @@ def list_run_approvals(
         )
     ).first()
     if run is None:
-        raise HTTPException(status_code=404, detail="Agent run not found")
+        raise HTTPException(status_code=404, detail=refusals.say("run_not_found"))
 
     approvals = session.exec(
         select(AgentRunApproval)
