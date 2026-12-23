@@ -40,6 +40,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any
 
 from services.contracts import protected_paths
+from services.evidence import observation_texts
 
 RISK_LOW = "low"
 RISK_MEDIUM = "medium"
@@ -328,7 +329,7 @@ def held_for_a_person(
         **check,
         "tier": RISK_HIGH,
         "reasons": reasons,
-        "observation": f"{RISK_HIGH} — " + "; ".join(reasons),
+        "observation": observation_texts.risk(RISK_HIGH, reasons),
     }
 
 

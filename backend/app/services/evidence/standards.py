@@ -39,6 +39,7 @@ from services.contracts.standards_catalogue import (  # noqa: F401 - re-exported
     SCRUM_MASTER,
     STANDARDS,
 )
+from services.evidence import observation_texts
 
 CHECK_NAME = "standards"
 
@@ -305,20 +306,24 @@ def check_files(files: list[dict[str, str]]) -> dict[str, Any]:
         return {
             "name": CHECK_NAME,
             "outcome": "refuted",
-            "observation": "STD-SEC-1: " + "; ".join(secrets[:3]),
+            "observation": observation_texts.standards_findings(
+                [("STD-SEC-1", "; ".join(secrets[:3]))]
+            ),
             "findings": findings,
         }
     if not findings:
         return {
             "name": CHECK_NAME,
             "outcome": "pass",
-            "observation": f"{len(files)} file(s) checked, nothing found",
+            "observation": observation_texts.standards_clean(len(files)),
             "findings": [],
         }
     return {
         "name": CHECK_NAME,
         "outcome": "pass",
-        "observation": "; ".join(f"{f['standard']}: {f['detail']}" for f in findings),
+        "observation": observation_texts.standards_findings(
+            [(f["standard"], f["detail"]) for f in findings]
+        ),
         "findings": findings,
     }
 

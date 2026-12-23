@@ -100,6 +100,8 @@ FAMILIES = (
     "verdict.",
     "field.",
     "note.",
+    "tier.",
+    "observed.finding_",
     "integration.",
     "overlap.",
 )
@@ -302,9 +304,11 @@ def test_the_retrospective_says_each_line_with_its_code():
         if getattr(text, "code", "") == "retro.note"
     }
     assert kinds == {c for c in text_codes.CODES if c.startswith("note.")}
-    # Every line fits the list a stored parameter keeps.
+    # Every line is stored, however many there are.
+    metrics["blocked_reasons"] = [f"Task {n}: blocked" for n in range(40)]
+    said = retrospective.said(metrics)
     stored = text_codes.fields(said)["message_params"]["lines"]
-    assert len(stored) == len(lines) and "…" not in stored
+    assert len(stored) == len(said.params["lines"]) > 40 and "…" not in stored
 
 
 def test_a_cut_quote_list_or_value_says_it_was_cut():

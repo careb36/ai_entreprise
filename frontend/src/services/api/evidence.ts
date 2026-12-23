@@ -1,3 +1,4 @@
+import type { CodedText } from './messages'
 import type { Http } from './client'
 
 export type AgentRunStatus = 'ingested' | 'verified' | 'refuted' | 'unverifiable'
@@ -65,7 +66,8 @@ export interface ToolCallRecord {
   outcome?: 'completed' | 'not_run' | 'unknown'
 }
 
-export interface VerificationCheck {
+/** Its code, when it has one, words the observation (`lib/serverText.ts`). */
+export interface VerificationCheck extends CodedText {
   name: string
   outcome: 'pass' | 'refuted' | 'unverifiable'
   observation: string

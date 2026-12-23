@@ -38,7 +38,9 @@ pause reason in `pause_message`) carries a code too, `message_key` with
 `message_params` (`services/contracts/text_codes.py`), worded under
 `serverText`. `components/ServerText.tsx` (`lib/serverText.ts` where only a
 string fits) shows it: the words in the interface language, then
-`message_quote`, what the sentence quotes, as written and set apart. A text
+`message_quote`, what the sentence quotes, as written and set apart (worded
+too when it is a sentence of the platform, `message_quote_code`). The evidence
+page shows a check's observation the same way. A text
 with no code (an agent's, a person's, an older record's) or with one this build
 does not know shows as stored: never translate or paraphrase it. A code with no
 words in either file fails `backend/tests/test_agent_language.py` and
