@@ -22,6 +22,7 @@ import threading
 import time
 
 import idempotency_race
+import planning_race
 import pytest
 import request_bounds_pg
 import worker_stages
@@ -534,11 +535,8 @@ def test_one_review_cycle_at_a_time(engine, monkeypatch):
     assert ran == ["this replica"]
 
 
-# --- on a real Postgres, when one is given ---------------------------------
-#
-# ``REPLICAS_POSTGRES_URL`` (a migrated database, e.g. the e2e one) runs the
-# advisory locks and the conditional updates where they matter. Skipped
-# without it: the suite needs no external service.
+# --- on a real Postgres (REPLICAS_POSTGRES_URL, a migrated database) --------
+# The locks and the conditional updates where they matter; skipped without it.
 
 PG_URL = os.environ.get("REPLICAS_POSTGRES_URL")
 needs_postgres = pytest.mark.skipif(not PG_URL, reason="REPLICAS_POSTGRES_URL unset")
@@ -589,7 +587,12 @@ def test_postgres_two_workers_claim_and_close_once(pg):
 @needs_postgres
 def test_postgres_what_is_sent_at_once_is_created_once(pg, monkeypatch):
     idempotency_race.check(pg, _race, monkeypatch)
-    idempotency_race.check_versions(pg, _race)
+
+
+@needs_postgres
+@pytest.mark.parametrize("case", planning_race.CASES)
+def test_postgres_people_deciding_at_once(pg, case):
+    case(pg, _race)
 
 
 @needs_postgres

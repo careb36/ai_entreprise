@@ -355,6 +355,21 @@ def _new_task(
     return task
 
 
+def _open_revision(
+    session: Session, company_id: int, specification_id: int
+) -> Specification | None:
+    """The draft that revises *specification_id*, its row locked."""
+    return session.exec(
+        select(Specification)
+        .where(
+            Specification.company_id == company_id,
+            Specification.supersedes_id == specification_id,
+            Specification.status == "draft",
+        )
+        .with_for_update()
+    ).first()
+
+
 def _revision(
     session: Session, item: IntakeItem, actor: str, specification_id: int | None
 ) -> Specification:
@@ -362,8 +377,10 @@ def _revision(
     draft, else the open revision of the approved one, else a new revision."""
     if specification_id is None:
         raise IntakeRefused(422, refusals.say("intake_needs_specification"))
-    # Locked until the commit, as when a person revises it: two requests
-    # accepted at once land in one revision.
+    # Both rows are locked until the commit, the open revision first, as an
+    # approval takes them: two requests accepted at once land in one revision,
+    # and neither writes over an answer a person gives meanwhile.
+    draft = _open_revision(session, item.company_id, specification_id)
     spec = session.get(Specification, specification_id, with_for_update=True)
     if spec is None or spec.company_id != item.company_id:
         raise IntakeRefused(
@@ -374,14 +391,11 @@ def _revision(
         )
     if spec.status == "superseded":
         raise IntakeRefused(409, refusals.say("intake_specification_superseded"))
-    draft = spec
-    if spec.status == "approved":
-        draft = session.exec(
-            select(Specification).where(
-                Specification.supersedes_id == spec.id,
-                Specification.status == "draft",
-            )
-        ).first()
+    if spec.status != "approved":
+        draft = spec
+    else:
+        # Another request may have opened it while this one waited.
+        draft = draft or _open_revision(session, item.company_id, spec.id)
         if draft is None:
             draft = Specification(
                 company_id=spec.company_id,

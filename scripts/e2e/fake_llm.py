@@ -61,6 +61,7 @@ import os
 import re
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -76,6 +77,10 @@ PADDING = (
 )
 REVIEWED: set[str] = set()
 REVIEWED_LOCK = threading.Lock()
+# A task whose Developer takes its time, so that two worker processes have work
+# at once and one can be killed in the middle (two_workers_step.sh).
+SLOW_TASK = "Slow "
+SLOW_SECONDS = 3.0
 PROMPT_LOG = os.environ.get("FAKE_LLM_PROMPTS", "fake_llm.prompts.log")
 VIOLATIONS_LOG = os.environ.get("FAKE_LLM_VIOLATIONS", "fake_llm.violations.log")
 CONNECTIONS_LOG = os.environ.get("FAKE_LLM_CONNECTIONS", "fake_llm.connections.log")
@@ -342,6 +347,8 @@ def answer(prompt: str) -> str:
         return f"Acceptance tests of {req}.\n\n```python path={path}\n{tests}```\n\n{blocks}{PADDING}\n"
     if task:
         name = _slug(task.group(1))
+        if task.group(1).startswith(SLOW_TASK):
+            time.sleep(SLOW_SECONDS)
         with REVIEWED_LOCK:
             title = task.group(1).strip()
             DELIVERED[title] = DELIVERED.get(title, 0) + 1

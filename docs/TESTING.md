@@ -155,7 +155,11 @@ the script.
   (`scripts/e2e/outbox_check.py`): each event was sent, at the first attempt.
 - **Workers apart.** `E2E_SPLIT_WORKERS=1` runs the background workers in a
   process of their own; CI runs the default, one process.
-- **Parts.** `E2E_PARTS` picks which of three run: `loop` (steps 1 to 8),
+- **Two workers.** Step 8b (`scripts/e2e/two_workers_step.sh`, issue #1028)
+  starts a second worker process beside the backend, shares one sprint between
+  them, and kills it with `kill -9` in the middle of a task of another: the
+  first recovers that task once and closes the sprint once.
+- **Parts.** `E2E_PARTS` picks which of three run: `loop` (steps 1 to 8b),
   `delivery` (9 to 9c, 9e, 9f) and `self-host` (9d); all by default. None
   needs another, so jobs can run them side by side, each on its own database
   and its own NATS broker (the daemon's subjects are not namespaced).
