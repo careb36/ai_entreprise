@@ -245,8 +245,10 @@ def _blocked_task(
 
 
 def _doc(session: Session, row: ManagerDecision) -> Specification | Architecture:
+    """The draft *row* is about, read again under its row's lock: a person may
+    be answering or approving it."""
     model = Specification if row.item_kind.startswith("specification") else Architecture
-    doc = session.get(model, row.item_id)
+    doc = session.get(model, row.item_id, with_for_update=True, populate_existing=True)
     if doc is None or doc.company_id != row.company_id or doc.status != "draft":
         raise Stale("the document is no longer a draft")
     return doc
@@ -422,7 +424,7 @@ def _undo_resume(session: Session, row: ManagerDecision, actor: str) -> str:
 
 def _undo_approval(session: Session, row: ManagerDecision) -> str:
     model = Specification if row.category == "approve_specification" else Architecture
-    doc = session.get(model, row.item_id)
+    doc = session.get(model, row.item_id, with_for_update=True, populate_existing=True)
     if doc is None:
         raise Refused(409, refusals.say("override_document_gone"))
     acted = _acted(session, row)

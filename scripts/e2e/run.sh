@@ -36,6 +36,9 @@
 #   8. A task whose file marks authentication is approved by QA and still
 #      waits for a person (the risk tier, at autonomy level 3 too); a
 #      Manager accepts it.
+#  8b. A second worker process shares a sprint with the backend's, then is
+#      killed in the middle of a task: the first recovers it once and closes
+#      the sprint once (scripts/e2e/two_workers_step.sh).
 #   9. A specification and its architecture are drafted, checked, approved
 #      and covered by a sprint.
 #  9b. The Manager agent (issue #331): with a policy that lets it accept a
@@ -73,7 +76,7 @@
 #
 # The steps are three parts that need nothing from each other, so a job can run
 # one of them (E2E_PARTS), each on its own stack; all three run by default:
-#   loop       steps 1 to 8 (loop_steps.sh)
+#   loop       steps 1 to 8 (loop_steps.sh) and 8b
 #   delivery   steps 9, 9b, 9c (delivery_steps.sh), 9e and 9f
 #   self-host  step 9d
 # Steps 10 to 12 read what the parts that ran left, whichever they are.
@@ -132,7 +135,7 @@ TIMEOUT=${E2E_TIMEOUT:-300}
 WEB_PORT=${E2E_WEB_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')}
 WORK=${E2E_WORKDIR:-$(mktemp -d -t fabrique-e2e-XXXXXX)}
 rm -rf "$WORK/project" "$WORK/web" "$WORK/snapshots" "$WORK/audit"  # a reused E2E_WORKDIR starts empty: old files reach the prompts
-rm -f "$WORK/worker.log"
+rm -rf "$WORK/two-workers"; rm -f "$WORK/worker.log" "$WORK/worker2.log"
 mkdir -p "$WORK/project" "$WORK/audit"
 echo "# E2E project" > "$WORK/project/README.md"
 API=http://127.0.0.1:$BACKEND_PORT
@@ -236,7 +239,7 @@ mkdir -p "$WORK/no-browsers"
 env $DAEMON_NATS_ENV PLAYWRIGHT_BROWSERS_PATH="$WORK/no-browsers" \
   FABRIQUE_PROJECT_ROOTS="$WORK" FABRIQUE_SANDBOX_REQUIRED="$([ "$SANDBOX" = host ] && echo host)" \
   NATS_URL=$NATS_URL NATS_NAMESPACE=$NATS_NAMESPACE WORKSPACE_ROOT="$WORK/project" FABRIQUE_SNAPSHOT_STATE="$WORK/snapshots" FABRIQUE_HEARTBEAT_SECONDS=2 "$PY" "$REPO/vscode-daemon/daemon.py" > "$WORK/daemon.log" 2>&1 & DPID=$!
-cleanup() { kill ${BPID:-} ${WPID:-} $DPID $LPID ${NPID:-} 2>/dev/null; wait 2>/dev/null; }
+cleanup() { kill ${BPID:-} ${WPID:-} ${W2PID:-} $DPID $LPID ${NPID:-} 2>/dev/null; wait 2>/dev/null; }
 trap cleanup EXIT
 # The daemon is up before the backend starts.
 for _ in $(seq 1 30); do grep -q "Daemon ready" "$WORK/daemon.log" 2>/dev/null && break; sleep 1; done
@@ -316,6 +319,7 @@ prompt_seen() { if [ "$(grep -c "$1" "$PROMPTS")" -ge 1 ]; then echo yes; else e
 brief_counts() { api "$API/v1/sprints?company_id=$CID" | json "next((a['advised']['total'], a['advised']['done'], a['advised']['rework']) for s in d if s['id'] == $1 for a in [s['architect_advice']])"; }
 
 if want loop; then . "$REPO/scripts/e2e/loop_steps.sh"; fi  # 1 to 8
+if want loop; then . "$REPO/scripts/e2e/two_workers_step.sh"; fi  # 8b
 if want delivery; then . "$REPO/scripts/e2e/delivery_steps.sh"; fi  # 9, 9b, 9c
 if want self-host; then . "$REPO/scripts/e2e/self_host_step.sh"; fi  # 9d (issue #329)
 if want delivery; then
@@ -340,6 +344,6 @@ OUTBOX=$(POSTGRES_HOST=$PG_HOST POSTGRES_PORT=$PG_PORT POSTGRES_USER=$PG_USER \
 check "every event the run wrote was sent, at the first attempt" test "$OUTBOX" = sent
 [ "$OUTBOX" = sent ] || echo "$OUTBOX" | sed 's/^/       /'
 
-echo "backend errors (Neo4j aside): $(cat "$WORK/backend.log" "$WORK/worker.log" 2>/dev/null | grep '"level": "ERROR"' | grep -vc Neo4j)"
+echo "backend errors (Neo4j aside): $(cat "$WORK/backend.log" "$WORK/worker.log" "$WORK/worker2.log" 2>/dev/null | grep '"level": "ERROR"' | grep -vc Neo4j)"
 if [ "$FAILED" = 0 ]; then echo "E2E PASSED ($PARTS)"; else echo "E2E FAILED (logs in $WORK)"; fi
 exit $FAILED
