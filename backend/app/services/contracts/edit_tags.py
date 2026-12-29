@@ -1,10 +1,16 @@
-"""Which text an edit was made from (a lost update, RFC 9110 section 13.1).
+"""Which text a person read before they saved or approved it (a lost update,
+RFC 9110 section 13.1).
 
 A form that sends a whole document back says the tag of the text it opened
 with; when the document's text has another tag now, someone saved meanwhile
-and the edit is refused instead of replacing their work. The tag covers only
-what the form edits: an answer to a question does not refuse an edit that
-keeps it. It names a text, it is evidence of nothing.
+and the edit is refused instead of replacing their work. The edit's tag covers
+only what the form edits: an answer to a question does not refuse an edit that
+keeps it.
+
+An approval says the tag of what the person read, answers included: an
+approval holds for a text, not for whatever the draft says when it arrives.
+
+A tag names a text; it is evidence of nothing.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ ARCHITECTURE = (
     "decisions",
     "conventions",
 )
+ANSWERS = ("questions",)
 
 
 def tag(content: Mapping[str, Any], parts: tuple[str, ...]) -> str:
@@ -31,7 +38,7 @@ def tag(content: Mapping[str, Any], parts: tuple[str, ...]) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
-def is_stale(made_from: str | None, current: str) -> bool:
-    """Whether an edit made from *made_from* would replace a text it did not
-    see. An API client that names none keeps its last write, as before."""
-    return made_from is not None and made_from != current
+def is_stale(read: str | None, current: str) -> bool:
+    """Whether the text a person read is not the one there is now. An API
+    client that names none is taken at its word, as before."""
+    return read is not None and read != current

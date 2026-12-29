@@ -132,6 +132,9 @@ in `backend/tests/test_check_frontend_architecture.py`).
   and `useMergedBody` (`hooks/useSharedEdit.ts`) hold it, `lib/sharedEdit.ts`
   merges by part, and `EditConflictNotice` shows the other person's text of the
   parts both changed (issue #1038). Specifications and architectures use it.
+- **An approval sends what the person read.** `useApprovalOfRead` and
+  `ChangedSinceRead` say what changed when the draft is another one by then
+  (issue #1041).
 - A secret or token is shown once, write-only, and never stored.
 - Every source file stays at or under 600 lines (`scripts/check_file_sizes.py`).
   A view too large for one file keeps its entry file and puts its parts in a

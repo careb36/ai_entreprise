@@ -1,4 +1,11 @@
 {
+  "changedSinceRead": {
+    "title": "This draft changed after you read it, so it was not approved.",
+    "gone": "No longer there",
+    "came": "Now it says",
+    "order": "Only the order changed.",
+    "again": "This page now shows the current text. Read it, and approve it if you agree."
+  },
   "editConflict": {
     "title": "{{who}} saved this draft while you were editing it. Yours is not saved yet, and nothing was lost.",
     "someone": "Someone",
@@ -1554,6 +1561,7 @@
       "did_started_the_sprint": "started the sprint",
       "discard_needs_reason": "Say why the task is discarded in the comment",
       "discard_status": "Only a task in To do or Blocked can be discarded; this one is {{status}}",
+      "draft_changed_since_read": "This draft changed after you read it. Read it again before approving.",
       "draft_edited_meanwhile": "{{by}} changed this draft since you opened it. Read it again before saving.",
       "document_changed": "The document is {{status}} now, no longer as the agent left it.",
       "document_order_keys": "The document order holds document keys (a-z, 0-9, _).",

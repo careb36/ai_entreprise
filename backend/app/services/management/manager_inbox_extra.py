@@ -144,6 +144,11 @@ def _codes(result: dict[str, Any], code: str) -> int:
     return sum(1 for f in result.get("findings") or [] if f.get("code") == code)
 
 
+def draft_state(doc: Specification | Architecture) -> str:
+    """The text an approval is asked about, by when the draft was last written."""
+    return f"draft:{doc.updated_at.isoformat() if doc.updated_at else '-'}"
+
+
 def _specification_items(session: Session, company: Company, known) -> list[dict]:
     items = []
     for spec in session.exec(
@@ -178,7 +183,7 @@ def _specification_items(session: Session, company: Company, known) -> list[dict
             {
                 "kind": "specification",
                 "id": spec.id,
-                "state": f"draft:{spec.updated_at.isoformat() if spec.updated_at else '-'}",
+                "state": draft_state(spec),
                 "category": "approve_specification",
                 "facts": facts,
                 "text": text,
@@ -224,7 +229,7 @@ def _architecture_items(session: Session, company: Company, known) -> list[dict]
             {
                 "kind": "architecture",
                 "id": arch.id,
-                "state": f"draft:{arch.updated_at.isoformat() if arch.updated_at else '-'}",
+                "state": draft_state(arch),
                 "category": "approve_architecture",
                 "facts": facts,
                 "text": text,

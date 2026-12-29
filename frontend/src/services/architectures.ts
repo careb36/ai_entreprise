@@ -119,6 +119,8 @@ export interface Architecture {
   /** `Architect`, or the email of the person who wrote it. */
   /** Names the text the form edits, to notice a save by someone else (issue #1038). */
   edit_tag?: string
+  /** Names the text an approval holds for, the answers included. */
+  read_tag?: string
   drafted_by: string | null
   approved_by: string | null
   approved_at: string | null
@@ -150,16 +152,16 @@ export interface ArchitectureDraftRequest {
 
 /** A 409 that carries more than a message: the findings that block an approval, or the revision already in draft. */
 export class ArchitectureConflict extends ApiError {
-  constructor(status: number, message: string, public findings: Finding[] = [], public architectureId: number | null = null) {
-    super(status, message, message)
+  constructor(status: number, message: string, public findings: Finding[] = [], public architectureId: number | null = null, data?: unknown) {
+    super(status, message, message, data)
     this.name = 'ArchitectureConflict'
   }
 }
 
 /** A decision POST through the shared client (its 401 handling included); a structured refusal becomes an `ArchitectureConflict`. */
-async function postDecision<T>(endpoint: string): Promise<T> {
+async function postDecision<T>(endpoint: string, body: object = {}): Promise<T> {
   try {
-    return await api.post<T>(endpoint, {})
+    return await api.post<T>(endpoint, body)
   } catch (error) {
     if (error instanceof ApiError && error.data && typeof error.data === 'object') {
       const structured = error.data as { findings?: Finding[]; architecture_id?: number }
@@ -168,6 +170,7 @@ async function postDecision<T>(endpoint: string): Promise<T> {
         errorDetail(error),
         Array.isArray(structured.findings) ? structured.findings : [],
         typeof structured.architecture_id === 'number' ? structured.architecture_id : null,
+        error.data,
       )
     }
     throw error
@@ -193,7 +196,8 @@ export const architecturesApi = {
     fetchApi<Architecture>('/v1/architectures/draft', { method: 'POST', body: JSON.stringify(request), timeoutMs: timeLimitMs('draft_architecture') }),
   answer: (id: number, index: number, answer: string) =>
     api.post<Architecture>(`/v1/architectures/${id}/questions/${index}`, { answer }),
-  approve: (id: number) => postDecision<Architecture>(`/v1/architectures/${id}/approve`),
+  /** `read`: the `read_tag` of the draft the person read; the server refuses to approve another text. */
+  approve: (id: number, read?: string) => postDecision<Architecture>(`/v1/architectures/${id}/approve`, { read }),
   revise: (id: number) => postDecision<Architecture>(`/v1/architectures/${id}/revise`),
   /** Writes the document through the workspace daemon: sent once, and a 503 (no daemon) is not retried. */
   write: (id: number) =>
@@ -271,7 +275,7 @@ export function useAnswerArchitectureQuestion() {
 
 export function useApproveArchitecture() {
   const settle = useSettle()
-  return useMutation({ mutationFn: (id: number) => architecturesApi.approve(id), onSuccess: settle })
+  return useMutation({ mutationFn: ({ id, read }: { id: number; read?: string }) => architecturesApi.approve(id, read), onSuccess: settle })
 }
 
 /** A new draft (version + 1) that supersedes the approved one once approved itself. */

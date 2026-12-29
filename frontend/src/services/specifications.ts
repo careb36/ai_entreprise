@@ -170,6 +170,8 @@ export interface Specification {
   updated_at: string | null
   /** Names the text the form edits, to notice a save by someone else (issue #1038). */
   edit_tag?: string
+  /** Names the text an approval holds for, the answers included. */
+  read_tag?: string
   check: Check
   /** Only on a single specification and on write responses. */
   coverage?: Coverage
@@ -193,16 +195,16 @@ export interface DraftRequest {
 
 /** A 409 that carries more than a message: the findings that block an approval, or the revision already in draft. */
 export class SpecificationConflict extends ApiError {
-  constructor(status: number, message: string, public findings: Finding[] = [], public specificationId: number | null = null) {
-    super(status, message, message)
+  constructor(status: number, message: string, public findings: Finding[] = [], public specificationId: number | null = null, data?: unknown) {
+    super(status, message, message, data)
     this.name = 'SpecificationConflict'
   }
 }
 
 /** A decision POST through the shared client (its 401 handling included); a structured refusal becomes a `SpecificationConflict`. */
-async function postDecision<T>(endpoint: string): Promise<T> {
+async function postDecision<T>(endpoint: string, body: object = {}): Promise<T> {
   try {
-    return await api.post<T>(endpoint, {})
+    return await api.post<T>(endpoint, body)
   } catch (error) {
     if (error instanceof ApiError && error.data && typeof error.data === 'object') {
       const structured = error.data as { findings?: Finding[]; specification_id?: number }
@@ -211,6 +213,7 @@ async function postDecision<T>(endpoint: string): Promise<T> {
         errorDetail(error),
         Array.isArray(structured.findings) ? structured.findings : [],
         typeof structured.specification_id === 'number' ? structured.specification_id : null,
+        error.data,
       )
     }
     throw error
@@ -230,7 +233,8 @@ export const specificationsApi = {
     fetchApi<Specification>('/v1/specifications/draft', { method: 'POST', body: JSON.stringify(request), timeoutMs: timeLimitMs('draft_specification') }),
   answer: (id: number, index: number, answer: string) =>
     api.post<Specification>(`/v1/specifications/${id}/questions/${index}`, { answer }),
-  approve: (id: number) => postDecision<Specification>(`/v1/specifications/${id}/approve`),
+  /** `read`: the `read_tag` of the draft the person read; the server refuses to approve another text. */
+  approve: (id: number, read?: string) => postDecision<Specification>(`/v1/specifications/${id}/approve`, { read }),
   revise: (id: number) => postDecision<Specification>(`/v1/specifications/${id}/revise`),
   diff: (id: number, against: number) =>
     api.get<SpecificationDiff>(`/v1/specifications/${id}/diff`, { against }),
@@ -296,7 +300,7 @@ export function useAnswerQuestion() {
 
 export function useApproveSpecification() {
   const settle = useSettle()
-  return useMutation({ mutationFn: (id: number) => specificationsApi.approve(id), onSuccess: settle })
+  return useMutation({ mutationFn: ({ id, read }: { id: number; read?: string }) => specificationsApi.approve(id, read), onSuccess: settle })
 }
 
 /** A new draft (version + 1) that supersedes the approved one once approved itself. */
