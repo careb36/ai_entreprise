@@ -21,6 +21,7 @@ import { FindingList, Where } from '../components/Findings'
 import { SourcesConsulted } from '../components/SourcesConsulted'
 import { WorkspaceDaemonHelp } from '../components/WorkspaceDaemonHelp'
 import { ButtonLink, CountPill, LoadError, LoadingLine, PageHeader, Panel, READABLE_TEXT, Spinner } from '../components/ui'
+import { useSharedEdit } from '../hooks/useSharedEdit'
 import { useCurrentRole } from '../hooks/useQueries'
 import { parseRouteId } from '../lib/routeId'
 import { ApiError, errorDetail } from '../services/api'
@@ -409,7 +410,7 @@ export default function ArchitectureDetail() {
   const role = useCurrentRole()
   const companyId = useAppStore(state => state.companyId)
   const update = useUpdateArchitecture()
-  const [editing, setEditing] = useState(false)
+  const edit = useSharedEdit(toBody, query.refetch)
   const specification = specQuery.data
   const architecture = query.data
   const canWrite = (role === 'Owner' || role === 'Manager') && specification?.company_id === companyId
@@ -478,14 +479,15 @@ export default function ArchitectureDetail() {
         )}
       />
 
-      {editing ? (
+      {edit.initial ? (
         <ArchitectureEditor
-          initial={toBody(architecture)}
+          initial={edit.initial}
+          conflict={edit.conflict}
           requirements={specification.requirements}
           saving={update.isPending}
-          error={update.isError ? errorDetail(update.error) : null}
-          onCancel={() => { update.reset(); setEditing(false) }}
-          onSave={body => update.mutate({ id: architecture.id, body }, { onSuccess: () => setEditing(false) })}
+          error={update.isError && update.error !== edit.explained ? errorDetail(update.error) : null}
+          onCancel={() => { update.reset(); edit.stop() }}
+          onSave={body => update.mutate({ id: architecture.id, body, madeFrom: edit.madeFrom }, { onSuccess: edit.stop, onError: edit.refused })}
         />
       ) : (
         <>
@@ -495,7 +497,7 @@ export default function ArchitectureDetail() {
               <p className={`${READABLE_TEXT} p-3`}>{architecture.overview}</p>
             </Panel>
           )}
-          {canWrite && <Actions architecture={architecture} onEdit={() => setEditing(true)} />}
+          {canWrite && <Actions architecture={architecture} onEdit={() => edit.start(architecture)} />}
           <CheckPanel architecture={architecture} />
           <Panel title={t('specifications.questions.title')}
             count={architecture.questions.length > 0

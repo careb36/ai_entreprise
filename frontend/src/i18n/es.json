@@ -1,4 +1,15 @@
 {
+  "editConflict": {
+    "title": "{{who}} guardó este borrador mientras lo editabas. Lo tuyo todavía no se guardó, y no se perdió nada.",
+    "someone": "Otra persona",
+    "taken": "Sus cambios en estas partes ya están en tu formulario: {{parts}}.",
+    "review": "Revísalo y guarda otra vez.",
+    "both": "Las dos personas cambiaron: {{parts}}. El formulario conserva lo tuyo; al guardar, reemplaza lo suyo en esas partes.",
+    "theirPart": "{{part}}: lo que guardó",
+    "empty": "Quedó vacío.",
+    "takeTheirs": "Descartar lo mío y usar lo suyo",
+    "theirsLoaded": "El formulario tiene ahora lo que guardó la otra persona."
+  },
   "language": {
     "switchTo": {
       "en": "Cambiar a inglés",
@@ -1543,6 +1554,7 @@
       "did_started_the_sprint": "iniciaste el sprint",
       "discard_needs_reason": "Explica en el comentario por qué se descarta la tarea.",
       "discard_status": "Solo se puede descartar una tarea por hacer o bloqueada; el estado de esta es «{{status}}».",
+      "draft_edited_meanwhile": "{{by}} cambió este borrador desde que lo abriste. Léelo otra vez antes de guardar.",
       "document_changed": "El estado del documento es ahora «{{status}}», ya no es el que dejó el agente.",
       "document_order_keys": "El orden de los documentos usa claves de documento (a-z, 0-9, _).",
       "document_order_twice": "El orden de los documentos nombra {{key}} dos veces.",

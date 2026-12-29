@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from models import Architecture, ProjectDiscovery, Specification, User
 from pydantic import Field
 from schemas import RequestModel
-from services.contracts import refusals
+from services.contracts import edit_tags, refusals
 from services.loop import sod_requesters
 from services.planning import (
     document_approval,
@@ -49,6 +49,11 @@ class SpecificationBody(RequestModel):
     constraints: list[str] = Field(default_factory=list)
 
 
+class SpecificationEdit(SpecificationBody):
+    # The ``edit_tag`` the form opened with; omitted, the last save wins.
+    made_from: str | None = Field(default=None, max_length=64)
+
+
 class SpecificationCreate(SpecificationBody):
     company_id: int
 
@@ -71,6 +76,10 @@ def _actor(user: User | None) -> str:
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _edit_tag(spec: Specification) -> str:
+    return edit_tags.tag(spec_planning.spec_content(spec), edit_tags.SPECIFICATION)
 
 
 def _architecture_version(session: Session | None, spec: Specification) -> int | None:
@@ -105,6 +114,8 @@ def serialize(spec: Specification, session: Session | None = None) -> dict[str, 
         "created_at": spec.created_at.isoformat() if spec.created_at else None,
         "updated_at": spec.updated_at.isoformat() if spec.updated_at else None,
         "check": spec_check.check(content),
+        # What the form sends back as ``made_from``.
+        "edit_tag": _edit_tag(spec),
     }
     if session is not None:
         out["coverage"] = spec_planning.coverage(session, spec)
@@ -193,14 +204,26 @@ def create_specification(
 @router.put("/{spec_id}")
 def update_specification(
     spec_id: int,
-    req: SpecificationBody,
+    req: SpecificationEdit,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
-    """Edit a draft. The questions keep their answers; the ids are reassigned."""
+    """Edit a draft. The questions keep their answers; the ids are reassigned.
+
+    409 (``draft_edited_meanwhile``) when its text is not the one ``made_from``
+    names: someone saved it while the form was open.
+    """
     spec = _load(session, user, spec_id, "Manager")
     _only_draft(spec)
-    _apply(spec, {**req.model_dump(), "questions": spec.questions}, _actor(user))
+    if edit_tags.is_stale(req.made_from, _edit_tag(spec)):
+        raise HTTPException(
+            status_code=409,
+            detail=refusals.body(
+                refusals.say("draft_edited_meanwhile", by=spec.drafted_by)
+            ),
+        )
+    content = req.model_dump(exclude={"made_from"})
+    _apply(spec, {**content, "questions": spec.questions}, _actor(user))
     session.add(spec)
     session.commit()
     session.refresh(spec)

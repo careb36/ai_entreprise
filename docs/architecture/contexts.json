@@ -911,6 +911,9 @@
         "evidence",
         "loop"
       ],
+      "test_edit_conflict.py": [
+        "planning"
+      ],
       "test_edit_format.py": [
         "loop"
       ],

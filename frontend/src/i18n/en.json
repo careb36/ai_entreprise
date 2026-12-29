@@ -1,4 +1,15 @@
 {
+  "editConflict": {
+    "title": "{{who}} saved this draft while you were editing it. Yours is not saved yet, and nothing was lost.",
+    "someone": "Someone",
+    "taken": "Their changes to these parts are now in your form: {{parts}}.",
+    "review": "Look it over and save again.",
+    "both": "You both changed: {{parts}}. The form keeps yours; saving replaces theirs in those parts.",
+    "theirPart": "{{part}}: what they saved",
+    "empty": "They left it empty.",
+    "takeTheirs": "Discard mine and use theirs",
+    "theirsLoaded": "The form now has what they saved."
+  },
   "language": {
     "switchTo": {
       "en": "Switch to English",
@@ -1543,6 +1554,7 @@
       "did_started_the_sprint": "started the sprint",
       "discard_needs_reason": "Say why the task is discarded in the comment",
       "discard_status": "Only a task in To do or Blocked can be discarded; this one is {{status}}",
+      "draft_edited_meanwhile": "{{by}} changed this draft since you opened it. Read it again before saving.",
       "document_changed": "The document is {{status}} now, no longer as the agent left it.",
       "document_order_keys": "The document order holds document keys (a-z, 0-9, _).",
       "document_order_twice": "The document order names {{key}} twice.",

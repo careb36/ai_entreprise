@@ -7,7 +7,7 @@ docstring has the detail.
 - **Folder:** `backend/app/services/contracts/`
 - **May import:** no other context.
 - **Interface:** every module (`"*"`): the context exists to be shared.
-- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `emails`, `forge_policy`, `intake_rules`, `language`, `lock_files`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `refusals`, `refusals_settings`, `refusals_workflows`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `text_codes`, `tool_calls`, `tool_demand`, `tool_steps`, `verdict_gaps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
+- **Modules:** `board_notes`, `company_limits`, `company_regex`, `company_standards`, `company_standards_drafts`, `conflict_counts`, `conflict_prompt`, `edit_blocks`, `edit_tags`, `emails`, `forge_policy`, `intake_rules`, `language`, `lock_files`, `manifest`, `program_metrics`, `programs`, `protected_paths`, `refusals`, `refusals_settings`, `refusals_workflows`, `roles`, `routine_schedule`, `routine_variables`, `rsi_cycle_record`, `run_window`, `sandbox_report`, `sandbox_schemas`, `specification_text`, `standards_catalogue`, `task_dependencies`, `task_filters`, `task_text`, `text_codes`, `tool_calls`, `tool_demand`, `tool_steps`, `verdict_gaps`, `verdicts`, `wiki`, `wiki_lint`, `wiki_templates`, `workflow_plan`, `workflow_release_plan`, `workflow_validation`, `workflows`.
 
 ## Rules
 
@@ -173,6 +173,8 @@ written.
 
 ### Delivery and run shapes
 
+- `edit_tags.py`: which text a form's save was made from, so a second person's
+  save is refused instead of replacing the first's ([planning](planning.md)).
 - `manifest.py` (`parse_file_manifest`), `edit_blocks.py` (SEARCH/REPLACE):
   step 3 of [the sprint loop](../SPRINT_LOOP.md). `close_unterminated_block`
   settles a fence the reply left open: a file block the reply was cut off in

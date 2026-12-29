@@ -89,6 +89,9 @@ REFUSALS: dict[str, str] = {
     "discard_status": (
         "Only a task in To do or Blocked can be discarded; this one is {status}"
     ),
+    "draft_edited_meanwhile": (
+        "{by} changed this draft since you opened it: read it again before saving"
+    ),
     "document_changed": "The document is {status} now, no longer as the agent left it.",
     "email_invalid": "email must be an address",
     "export_unavailable": "{format} export is unavailable here: {reason}",

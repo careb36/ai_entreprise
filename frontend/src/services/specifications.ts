@@ -168,6 +168,8 @@ export interface Specification {
   approved_at: string | null
   created_at: string | null
   updated_at: string | null
+  /** Names the text the form edits, to notice a save by someone else (issue #1038). */
+  edit_tag?: string
   check: Check
   /** Only on a single specification and on write responses. */
   coverage?: Coverage
@@ -221,7 +223,8 @@ export const specificationsApi = {
   get: (id: number) => api.get<Specification>(`/v1/specifications/${id}`),
   create: (companyId: number, body: SpecificationBody) =>
     api.post<Specification>('/v1/specifications', { company_id: companyId, ...body }),
-  update: (id: number, body: SpecificationBody) => api.put<Specification>(`/v1/specifications/${id}`, body),
+  /** `madeFrom`: the `edit_tag` of the text the form opened with; the server refuses the save when it is another one now. */
+  update: (id: number, body: SpecificationBody, madeFrom?: string) => api.put<Specification>(`/v1/specifications/${id}`, { ...body, made_from: madeFrom }),
   /** The PO drafts or revises: an LLM call, sent once and waited on past the server's own limit. */
   draft: (request: DraftRequest) =>
     fetchApi<Specification>('/v1/specifications/draft', { method: 'POST', body: JSON.stringify(request), timeoutMs: timeLimitMs('draft_specification') }),
@@ -278,7 +281,7 @@ export function useCreateSpecification() {
 export function useUpdateSpecification() {
   const settle = useSettle()
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: SpecificationBody }) => specificationsApi.update(id, body),
+    mutationFn: ({ id, body, madeFrom }: { id: number; body: SpecificationBody; madeFrom?: string }) => specificationsApi.update(id, body, madeFrom),
     onSuccess: settle,
   })
 }
