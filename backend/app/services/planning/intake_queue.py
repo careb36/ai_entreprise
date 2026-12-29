@@ -355,19 +355,50 @@ def _new_task(
     return task
 
 
-def _open_revision(
+def _open_revision(company_id: int, specification_id: int, what: Any) -> Any:
+    """The query of *what* in the draft that revises *specification_id*."""
+    return select(what).where(
+        Specification.company_id == company_id,
+        Specification.supersedes_id == specification_id,
+        Specification.status == "draft",
+    )
+
+
+def _locked(
     session: Session, company_id: int, specification_id: int
-) -> Specification | None:
-    """The draft that revises *specification_id*, its row locked."""
-    return session.exec(
-        select(Specification)
-        .where(
-            Specification.company_id == company_id,
-            Specification.supersedes_id == specification_id,
-            Specification.status == "draft",
+) -> tuple[Specification | None, Specification | None]:
+    """The specification and its open revision, both rows locked until the
+    commit: always the revision first, as an approval takes them.
+
+    A revision opened after this looked for one would be locked second, and
+    two requests, or a request and an approval, would wait for each other. So
+    the look is repeated without a lock and, when there is one now, everything
+    taken is let go (the savepoint's locks end with it) and taken in order.
+    """
+    while True:
+        attempt = session.begin_nested()
+        # As the row is once the lock is had, not as this session last read it.
+        draft = session.exec(
+            _open_revision(company_id, specification_id, Specification)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).first()
+        spec = session.get(
+            Specification,
+            specification_id,
+            with_for_update=True,
+            populate_existing=True,
         )
-        .with_for_update()
-    ).first()
+        opened_since = (
+            draft is None
+            and session.exec(
+                _open_revision(company_id, specification_id, Specification.id)
+            ).first()
+        )
+        if not opened_since:
+            attempt.commit()
+            return spec, draft
+        attempt.rollback()
 
 
 def _revision(
@@ -377,11 +408,9 @@ def _revision(
     draft, else the open revision of the approved one, else a new revision."""
     if specification_id is None:
         raise IntakeRefused(422, refusals.say("intake_needs_specification"))
-    # Both rows are locked until the commit, the open revision first, as an
-    # approval takes them: two requests accepted at once land in one revision,
-    # and neither writes over an answer a person gives meanwhile.
-    draft = _open_revision(session, item.company_id, specification_id)
-    spec = session.get(Specification, specification_id, with_for_update=True)
+    # Two requests accepted at once land in one revision, and neither writes
+    # over an answer a person gives meanwhile.
+    spec, draft = _locked(session, item.company_id, specification_id)
     if spec is None or spec.company_id != item.company_id:
         raise IntakeRefused(
             404,
@@ -393,22 +422,19 @@ def _revision(
         raise IntakeRefused(409, refusals.say("intake_specification_superseded"))
     if spec.status != "approved":
         draft = spec
-    else:
-        # Another request may have opened it while this one waited.
-        draft = draft or _open_revision(session, item.company_id, spec.id)
-        if draft is None:
-            draft = Specification(
-                company_id=spec.company_id,
-                title=spec.title,
-                summary=spec.summary,
-                version=spec.version + 1,
-                supersedes_id=spec.id,
-                requirements=list(spec.requirements or []),
-                quality=list(spec.quality or []),
-                constraints=list(spec.constraints or []),
-                questions=[],
-                drafted_by=actor,
-            )
+    elif draft is None:
+        draft = Specification(
+            company_id=spec.company_id,
+            title=spec.title,
+            summary=spec.summary,
+            version=spec.version + 1,
+            supersedes_id=spec.id,
+            requirements=list(spec.requirements or []),
+            quality=list(spec.quality or []),
+            constraints=list(spec.constraints or []),
+            questions=[],
+            drafted_by=actor,
+        )
     question = f"{QUESTION_PREFIX}{item.id}: {item.title}"
     if item.body.strip():
         question += f" — {item.body.strip()}"
