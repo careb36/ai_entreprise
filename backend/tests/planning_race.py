@@ -108,15 +108,17 @@ def _while_open(engine, first, second):
     with Session(engine) as session:
         first(session)
         session.flush()
+        pid = session.execute(text("SELECT pg_backend_pid()")).scalar()
         other = threading.Thread(target=lambda: out.append(second()))
         other.start()
         for _ in range(200):
             with engine.connect() as probe:
                 waits = probe.execute(
                     text(
-                        "SELECT count(*) FROM pg_stat_activity WHERE"
-                        " datname = current_database() AND wait_event_type = 'Lock'"
-                    )
+                        "SELECT count(*) FROM pg_stat_activity"
+                        " WHERE :pid = ANY(pg_blocking_pids(pid))"
+                    ),
+                    {"pid": pid},
                 ).scalar()
             if waits or not other.is_alive():
                 break
@@ -211,6 +213,50 @@ def a_request_never_lands_in_what_was_just_approved(engine, race):
     assert _drafts(engine, company_id) == []
 
 
+def a_request_and_an_approval_do_not_wait_for_each_other(engine, race):
+    """A request reads that no revision is open; one is opened, and is being
+    approved, before the request locks the version it revises. Each then wants
+    what the other holds, unless the request lets go and starts again."""
+    company_id = _company(engine)
+    spec_id = _specification(engine, company_id)
+    (item_id,) = _requests(engine, company_id, 1)
+    read_none, being_approved = threading.Event(), threading.Event()
+
+    class Paused(Session):
+        """Waits between looking for the revision and locking the version."""
+
+        def get(self, model, ident, **options):
+            if options.get("with_for_update") and not read_none.is_set():
+                read_none.set()
+                assert being_approved.wait(10)
+            return super().get(model, ident, **options)
+
+    def request():
+        accepted = intake_routes.AcceptRequest(
+            target="specification", specification_id=spec_id
+        )
+        with Paused(engine) as session:
+            return _status(
+                lambda: intake_routes.accept_intake(item_id, accepted, session, None)
+            )
+
+    def approval():
+        assert read_none.wait(10)
+        with Session(engine) as session:
+            draft = specifications.revise_specification(spec_id, session, None)
+        with Session(engine) as session:
+            specifications._load(session, None, draft["id"], "Manager")
+            being_approved.set()
+            time.sleep(0.5)  # The request has taken what it can by now.
+            assert session.get(Specification, spec_id, with_for_update=True)
+            session.commit()
+            return 200
+
+    assert race(request, approval) == [200, 200]
+    (draft,) = _drafts(engine, company_id)
+    assert _asked(draft) == ["Request 0"]
+
+
 def the_managers_answer_does_not_undo_a_persons(engine, race):
     company_id = _company(engine)
     asked = [{"question": q, "answer": None} for q in ("Which format?", "Who reads?")]
@@ -245,5 +291,6 @@ CASES = (
     requests_accepted_at_once_share_a_revision,
     an_answer_is_not_lost_to_a_request,
     a_request_never_lands_in_what_was_just_approved,
+    a_request_and_an_approval_do_not_wait_for_each_other,
     the_managers_answer_does_not_undo_a_persons,
 )
