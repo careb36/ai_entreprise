@@ -690,6 +690,10 @@
       "test_check_file_sizes.py": [
         "repo"
       ],
+      "test_check_findings.py": [
+        "contracts",
+        "planning"
+      ],
       "test_check_frontend_architecture.py": [
         "repo"
       ],
