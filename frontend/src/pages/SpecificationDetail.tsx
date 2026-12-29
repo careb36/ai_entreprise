@@ -17,7 +17,10 @@ import { FindingList, Where } from '../components/Findings'
 import { SourcesConsulted } from '../components/SourcesConsulted'
 import { SpecificationEditor } from '../components/SpecificationEditor'
 import { ButtonLink, CountPill, LoadError, LoadingLine, PageHeader, Panel, READABLE_TEXT, Spinner, StatusBadge as Badge, type StatusTone } from '../components/ui'
+import { ChangedSinceRead } from '../components/ChangedSinceRead'
+import { useApprovalOfRead } from '../hooks/useApprovalOfRead'
 import { useSharedEdit } from '../hooks/useSharedEdit'
+import type { ReadAgain } from '../lib/sharedEdit'
 import { useCurrentRole } from '../hooks/useQueries'
 import { parseRouteId } from '../lib/routeId'
 import { errorDetail } from '../services/api'
@@ -209,8 +212,16 @@ function Requirements({ specification, coverage }: { specification: Specificatio
   )
 }
 
-function Actions({ specification, onEdit }: { specification: Specification; onEdit: () => void }) {
+/** What an approval reads: what the form edits, and the answers. */
+const readBody = (specification: Specification) => ({ ...toBody(specification), questions: specification.questions.map(q => ({ question: q.question, answer: q.answer })) })
+
+function Actions({ specification, onEdit, readAgain }: { specification: Specification; onEdit: () => void; readAgain: ReadAgain<Specification> }) {
   const { t } = useTranslation()
+  const approval = useApprovalOfRead(readBody, readAgain)
+  const labels = {
+    title: t('specifications.editor.title'), summary: t('specifications.editor.summary'), requirements: t('specifications.editor.requirements'),
+    quality: t('specifications.editor.quality'), constraints: t('specifications.editor.constraints'), questions: t('specifications.questions.title'),
+  }
   const navigate = useNavigate()
   const approve = useApproveSpecification()
   const revise = useReviseSpecification()
@@ -253,16 +264,17 @@ function Actions({ specification, onEdit }: { specification: Specification; onEd
         <button type="button" onClick={() => setAsking(open => !open)} className={`btn-tool ${asking ? 'btn-tool-on' : ''}`} aria-expanded={asking}>
           <Sparkles size={13} aria-hidden="true" /> {t('specifications.actions.revisePO')}
         </button>
-        <button type="button" onClick={() => approve.mutate(specification.id)} disabled={!specification.check.ok || approve.isPending}
+        <button type="button" onClick={() => approve.mutate({ id: specification.id, read: specification.read_tag }, { onError: error => approval.refused(specification, error) })} disabled={!specification.check.ok || approve.isPending}
           title={specification.check.ok ? undefined : t('specifications.actions.approveBlocked')} className="btn btn-primary btn-sm">
           {approve.isPending ? <Spinner /> : <Check size={14} aria-hidden="true" />}
           {t('specifications.actions.approve')}
         </button>
         {!specification.check.ok && <span className="text-xs text-fg-muted">{t('specifications.actions.approveBlocked')}</span>}
-        {approve.isError && (
+        {approve.isError && !approval.explains(approve.error) && (
           <span role="alert" className="text-sm text-danger">{t('specifications.actions.approveError', { message: errorDetail(approve.error) })}</span>
         )}
       </div>
+      <ChangedSinceRead changes={approval.changes} labels={labels} />
       {conflictFindings.length > 0 && (
         <div className="space-y-2">
           <FindingList findings={conflictFindings} severity="blocking" />
@@ -337,7 +349,8 @@ export default function SpecificationDetail() {
   if (query.isLoading) {
     return <div className="page-container-reading"><LoadingLine>{t('specifications.loadingOne')}</LoadingLine></div>
   }
-  if (query.isError || !specification) {
+  // A later read that fails keeps the page, and the form with what the person wrote.
+  if (!specification) {
     return (
       <Unavailable>
         <LoadError onRetry={() => query.refetch()}>{t('specifications.loadOneError', { message: query.error ? errorDetail(query.error) : '' })}</LoadError>
@@ -373,7 +386,7 @@ export default function SpecificationDetail() {
           initial={edit.initial}
           conflict={edit.conflict}
           saving={update.isPending}
-          error={update.isError && update.error !== edit.explained ? errorDetail(update.error) : null}
+          error={update.isError && !edit.explains(update.error) ? errorDetail(update.error) : null}
           onCancel={() => { update.reset(); edit.stop() }}
           onSave={body => update.mutate({ id: specification.id, body, madeFrom: edit.madeFrom }, { onSuccess: edit.stop, onError: edit.refused })}
         />
@@ -384,7 +397,7 @@ export default function SpecificationDetail() {
               <p className={`${READABLE_TEXT} p-3`}>{specification.summary}</p>
             </Panel>
           )}
-          {canWrite && <Actions specification={specification} onEdit={() => edit.start(specification)} />}
+          {canWrite && <Actions specification={specification} onEdit={() => edit.start(specification)} readAgain={query.refetch} />}
           <CheckPanel specification={specification} />
           <SourcesConsulted sources={specification.sources ?? []} headingId="specification-sources" />
           <Panel title={t('specifications.questions.title')}

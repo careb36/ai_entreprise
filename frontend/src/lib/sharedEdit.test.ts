@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeEdits, textLines } from './sharedEdit'
+import { changedParts, mergeEdits, textLines } from './sharedEdit'
 
 const BASE = { title: 'A', summary: 'one', requirements: [{ title: 'R', criteria: [{ then: 'x' }] }], constraints: ['c'] }
 
@@ -28,5 +28,15 @@ describe('mergeEdits', () => {
   it('reads a nested part as its texts', () => {
     expect(textLines(BASE.requirements)).toEqual(['R', 'x'])
     expect(textLines([])).toEqual([])
+  })
+})
+
+describe('changedParts', () => {
+  it('says the lines that went and came in each part that changed', () => {
+    expect(changedParts(BASE, { ...BASE, title: 'B', constraints: ['c', 'd'] })).toEqual([
+      { part: 'title', gone: ['A'], came: ['B'] }, { part: 'constraints', gone: [], came: ['d'] },
+    ])
+    expect(changedParts({ list: ['a', 'b'] }, { list: ['b', 'a'] })).toEqual([{ part: 'list', gone: [], came: [] }])
+    expect(changedParts(BASE, { ...BASE })).toEqual([])
   })
 })

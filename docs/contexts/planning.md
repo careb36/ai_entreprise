@@ -229,6 +229,13 @@ client that sends no `made_from` keeps the last save, as before. The page keeps
 what the person wrote and merges the other's changes by part
 ([frontend](frontend.md)).
 
+An approval holds for the text the person read (issue #1041): it names it
+(`read`, the `read_tag`, which covers the answers too) and is refused with 409
+`draft_changed_since_read` when the draft says something else. The Manager
+agent's approval compares the draft, under its row's lock, with the one it was
+asked about. A documentation pack needs neither: it is never edited, and its
+lint blocks an approval when its records changed.
+
 ### The intake queue
 
 `intake_queue.py`, `intake_records.py`: requests that reach a company (from a

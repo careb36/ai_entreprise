@@ -67,6 +67,11 @@ class ArchitectureEdit(ArchitectureBody):
     made_from: str | None = Field(default=None, max_length=64)
 
 
+class ApproveRequest(RequestModel):
+    # The ``read_tag`` of the draft the person read; omitted, whatever it says.
+    read: str | None = Field(default=None, max_length=64)
+
+
 class ArchitectureCreate(ArchitectureBody):
     specification_id: int
 
@@ -100,6 +105,11 @@ def _iso(value: datetime | None) -> str | None:
 
 def _edit_tag(arch: Architecture) -> str:
     return edit_tags.tag(arch_author.content_of(arch), edit_tags.ARCHITECTURE)
+
+
+def _read_tag(arch: Architecture) -> str:
+    parts = (*edit_tags.ARCHITECTURE, *edit_tags.ANSWERS)
+    return edit_tags.tag(arch_author.content_of(arch), parts)
 
 
 def serialize(
@@ -144,6 +154,8 @@ def serialize(
         "check": arch_check.check(content, arch_author.requirement_ids(spec), earlier),
         # What the form sends back as ``made_from``.
         "edit_tag": _edit_tag(arch),
+        # What an approval sends back as ``read``.
+        "read_tag": _read_tag(arch),
     }
 
 
@@ -456,12 +468,20 @@ def answer_question(
 @router.post("/{arch_id}/approve")
 def approve_architecture(
     arch_id: int,
+    req: ApproveRequest | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
-    """Approve a draft; every other approved version of the company's architecture becomes superseded."""
+    """Approve a draft; every other approved version of the company's architecture
+    becomes superseded. 409 (``draft_changed_since_read``) when the draft is not
+    the text ``read`` names."""
     arch, spec = _load(session, user, arch_id, "Manager")
     _only_draft(arch)
+    if edit_tags.is_stale(req.read if req else None, _read_tag(arch)):
+        raise HTTPException(
+            status_code=409,
+            detail=refusals.body(refusals.say("draft_changed_since_read")),
+        )
     # Segregation of duties (#543), when the company's mode is ``all``.
     try:
         sod.enforce(

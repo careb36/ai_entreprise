@@ -1,31 +1,31 @@
 /** The state of a form that two people may have open at once (`lib/sharedEdit.ts`): the page's side and the form's. */
 import { useState } from 'react'
-import { isEditedMeanwhile, mergeEdits, type EditConflict, type Merged } from '../lib/sharedEdit'
+import { isEditedMeanwhile, mergeEdits, readNow, type EditConflict, type Merged, type ReadAgain } from '../lib/sharedEdit'
 
 interface Shared { edit_tag?: string; drafted_by: string | null }
 
 /** The page's side: the text its form was made from, and the conflict a save met. */
-export function useSharedEdit<D extends Shared, B>(toBody: (document: D) => B, readAgain: () => Promise<{ data?: D }>) {
+export function useSharedEdit<D extends Shared, B>(toBody: (document: D) => B, readAgain: ReadAgain<D>) {
   const [base, setBase] = useState<{ body: B; tag?: string } | null>(null)
   const [conflict, setConflict] = useState<EditConflict<B> | null>(null)
-  const [explained, setExplained] = useState<unknown>(null)
+  const [unread, setUnread] = useState(false)
   const madeFrom = (document: D) => ({ body: toBody(document), tag: document.edit_tag })
   return {
     initial: base?.body,
     madeFrom: base?.tag,
     conflict,
-    /** The failed save that the conflict's notice explains; any other is still the page's to show. */
-    explained,
+    /** Whether the conflict's notice explains *error*, or will once the draft is read; any other is still the page's to show. */
+    explains: (error: unknown) => isEditedMeanwhile(error) && !unread,
     start: (document: D) => { setConflict(null); setBase(madeFrom(document)) },
     stop: () => { setConflict(null); setBase(null) },
     /** After a refused save: when someone saved the draft meanwhile, read theirs and say so. */
     refused: async (error: unknown) => {
       if (!base || !isEditedMeanwhile(error)) return
-      const { data } = await readAgain()
+      const data = await readNow(readAgain)
+      setUnread(!data)
       if (!data) return
       setConflict({ base: base.body, theirs: toBody(data), by: data.drafted_by })
       setBase(madeFrom(data))
-      setExplained(error)
     },
   }
 }

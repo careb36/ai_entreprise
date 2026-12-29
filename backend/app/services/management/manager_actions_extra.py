@@ -301,7 +301,11 @@ def _resume(session: Session, row: ManagerDecision) -> tuple[str, dict]:
 
 
 def _approve(session: Session, row: ManagerDecision) -> tuple[str, dict]:
+    from services.management.manager_inbox_extra import draft_state
+
     doc = _doc(session, row)
+    if row.item_state != draft_state(doc):
+        raise Stale("the draft changed after the agent read it")
     before = document_approval.last_sprint_id(session, row.company_id)
     try:
         if isinstance(doc, Specification):

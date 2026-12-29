@@ -54,6 +54,11 @@ class SpecificationEdit(SpecificationBody):
     made_from: str | None = Field(default=None, max_length=64)
 
 
+class ApproveRequest(RequestModel):
+    # The ``read_tag`` of the draft the person read; omitted, whatever it says.
+    read: str | None = Field(default=None, max_length=64)
+
+
 class SpecificationCreate(SpecificationBody):
     company_id: int
 
@@ -80,6 +85,11 @@ def _now() -> datetime:
 
 def _edit_tag(spec: Specification) -> str:
     return edit_tags.tag(spec_planning.spec_content(spec), edit_tags.SPECIFICATION)
+
+
+def _read_tag(spec: Specification) -> str:
+    parts = (*edit_tags.SPECIFICATION, *edit_tags.ANSWERS)
+    return edit_tags.tag(spec_planning.spec_content(spec), parts)
 
 
 def _architecture_version(session: Session | None, spec: Specification) -> int | None:
@@ -116,6 +126,8 @@ def serialize(spec: Specification, session: Session | None = None) -> dict[str, 
         "check": spec_check.check(content),
         # What the form sends back as ``made_from``.
         "edit_tag": _edit_tag(spec),
+        # What an approval sends back as ``read``.
+        "read_tag": _read_tag(spec),
     }
     if session is not None:
         out["coverage"] = spec_planning.coverage(session, spec)
@@ -314,16 +326,23 @@ def answer_question(
 @router.post("/{spec_id}/approve")
 def approve_specification(
     spec_id: int,
+    req: ApproveRequest | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Approve a draft; the version it revises becomes superseded.
 
     409 with the findings while the check blocks: a requirement without a
-    criterion, a target without a number, a question without an answer.
+    criterion, a target without a number, a question without an answer. 409 too
+    (``draft_changed_since_read``) when the draft is not the text ``read`` names.
     """
     spec = _load(session, user, spec_id, "Manager")
     _only_draft(spec)
+    if edit_tags.is_stale(req.read if req else None, _read_tag(spec)):
+        raise HTTPException(
+            status_code=409,
+            detail=refusals.body(refusals.say("draft_changed_since_read")),
+        )
     # Segregation of duties (#543): who drafted or revised it does not approve it.
     try:
         sod.enforce(

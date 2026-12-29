@@ -45,7 +45,29 @@ export function textLines(value: unknown): string[] {
   return typeof value === 'object' && value !== null ? Object.values(value).flatMap(textLines) : []
 }
 
+const refusedAs = (error: unknown, code: string) => error instanceof ApiError && (error.data as { code?: unknown } | undefined)?.code === code
+
 /** Whether a save was refused because someone saved the draft while its form was open. */
-export function isEditedMeanwhile(error: unknown): boolean {
-  return error instanceof ApiError && (error.data as { code?: unknown } | undefined)?.code === 'draft_edited_meanwhile'
+export const isEditedMeanwhile = (error: unknown) => refusedAs(error, 'draft_edited_meanwhile')
+
+/** Whether an approval was refused because the draft is not the text the person read. */
+export const isChangedSinceRead = (error: unknown) => refusedAs(error, 'draft_changed_since_read')
+
+/** A query's `refetch`. When it fails it still answers with the data it had. */
+export type ReadAgain<D> = () => Promise<{ data?: D; isError?: boolean }>
+
+/** The document as it is now, or undefined when it could not be read: never the old one as if it were new. */
+export async function readNow<D>(readAgain: ReadAgain<D>): Promise<D | undefined> {
+  const { data, isError } = await readAgain()
+  return isError ? undefined : data
+}
+
+/** A part that says something else now: the lines that went and the ones that came; none of either when only the order moved. */
+export interface ChangedPart<B> { part: keyof B; gone: string[]; came: string[] }
+
+export function changedParts<B extends object>(before: B, now: B): ChangedPart<B>[] {
+  return (Object.keys(now) as (keyof B)[]).filter(part => !same(before[part], now[part])).map(part => {
+    const [old, current] = [textLines(before[part]), textLines(now[part])]
+    return { part, gone: old.filter(line => !current.includes(line)), came: current.filter(line => !old.includes(line)) }
+  })
 }

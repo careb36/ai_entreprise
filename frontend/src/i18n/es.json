@@ -1,4 +1,11 @@
 {
+  "changedSinceRead": {
+    "title": "Este borrador cambió después de que lo leíste, así que no se aprobó.",
+    "gone": "Ya no está",
+    "came": "Ahora dice",
+    "order": "Solo cambió el orden.",
+    "again": "Esta página ya muestra el texto actual. Léelo y apruébalo si estás de acuerdo."
+  },
   "editConflict": {
     "title": "{{who}} guardó este borrador mientras lo editabas. Lo tuyo todavía no se guardó, y no se perdió nada.",
     "someone": "Otra persona",
@@ -1554,6 +1561,7 @@
       "did_started_the_sprint": "iniciaste el sprint",
       "discard_needs_reason": "Explica en el comentario por qué se descarta la tarea.",
       "discard_status": "Solo se puede descartar una tarea por hacer o bloqueada; el estado de esta es «{{status}}».",
+      "draft_changed_since_read": "Este borrador cambió después de que lo leíste. Léelo otra vez antes de aprobar.",
       "draft_edited_meanwhile": "{{by}} cambió este borrador desde que lo abriste. Léelo otra vez antes de guardar.",
       "document_changed": "El estado del documento es ahora «{{status}}», ya no es el que dejó el agente.",
       "document_order_keys": "El orden de los documentos usa claves de documento (a-z, 0-9, _).",

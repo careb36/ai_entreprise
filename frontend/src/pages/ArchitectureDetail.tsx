@@ -21,7 +21,10 @@ import { FindingList, Where } from '../components/Findings'
 import { SourcesConsulted } from '../components/SourcesConsulted'
 import { WorkspaceDaemonHelp } from '../components/WorkspaceDaemonHelp'
 import { ButtonLink, CountPill, LoadError, LoadingLine, PageHeader, Panel, READABLE_TEXT, Spinner } from '../components/ui'
+import { ChangedSinceRead } from '../components/ChangedSinceRead'
+import { useApprovalOfRead } from '../hooks/useApprovalOfRead'
 import { useSharedEdit } from '../hooks/useSharedEdit'
+import type { ReadAgain } from '../lib/sharedEdit'
 import { useCurrentRole } from '../hooks/useQueries'
 import { parseRouteId } from '../lib/routeId'
 import { ApiError, errorDetail } from '../services/api'
@@ -290,8 +293,17 @@ function MarkdownView({ architecture }: { architecture: Architecture }) {
   )
 }
 
-function Actions({ architecture, onEdit }: { architecture: Architecture; onEdit: () => void }) {
+/** What an approval reads: what the form edits, and the answers. */
+const readBody = (architecture: Architecture) => ({ ...toBody(architecture), questions: architecture.questions.map(q => ({ question: q.question, answer: q.answer })) })
+
+function Actions({ architecture, onEdit, readAgain }: { architecture: Architecture; onEdit: () => void; readAgain: ReadAgain<Architecture> }) {
   const { t } = useTranslation()
+  const approval = useApprovalOfRead(readBody, readAgain)
+  const labels = {
+    title: t('architectures.editor.title'), overview: t('architectures.editor.overview'), modules: t('architectures.modules.title'),
+    interfaces: t('architectures.interfaces.title'), decisions: t('architectures.decisions.title'), conventions: t('architectures.conventions.title'),
+    questions: t('specifications.questions.title'),
+  }
   const navigate = useNavigate()
   const approve = useApproveArchitecture()
   const revise = useReviseArchitecture()
@@ -352,18 +364,19 @@ function Actions({ architecture, onEdit }: { architecture: Architecture; onEdit:
           {redraft.isPending ? <Spinner /> : <Sparkles size={13} aria-hidden="true" />}
           {redraft.isPending ? t('architectures.drafting') : t('architectures.actions.reviseArchitect')}
         </button>
-        <button type="button" onClick={() => approve.mutate(architecture.id)} disabled={!architecture.check.ok || approve.isPending}
+        <button type="button" onClick={() => approve.mutate({ id: architecture.id, read: architecture.read_tag }, { onError: error => approval.refused(architecture, error) })} disabled={!architecture.check.ok || approve.isPending}
           title={architecture.check.ok ? undefined : t('specifications.actions.approveBlocked')} className="btn btn-primary btn-sm">
           {approve.isPending ? <Spinner /> : <Check size={14} aria-hidden="true" />}
           {t('specifications.actions.approve')}
         </button>
         {!architecture.check.ok && <span className="text-xs text-fg-muted">{t('specifications.actions.approveBlocked')}</span>}
-        {approve.isError && (
+        {approve.isError && !approval.explains(approve.error) && (
           <span role="alert" className="text-sm text-danger">{t('specifications.actions.approveError', { message: errorDetail(approve.error) })}</span>
         )}
         {redraft.isError && <span role="alert" className="text-sm text-danger">{t('architectures.draftError', { message: errorDetail(redraft.error) })}</span>}
       </div>
       {unanswered > 0 && <p className="text-xs text-warning">{t('specifications.actions.answerFirst', { count: unanswered })}</p>}
+      <ChangedSinceRead changes={approval.changes} labels={labels} />
       {conflictFindings.length > 0 && (
         <div className="space-y-2">
           <FindingList findings={conflictFindings} severity="blocking" />
@@ -427,8 +440,9 @@ export default function ArchitectureDetail() {
   if (specQuery.isLoading || (!isNew && query.isLoading)) {
     return <div className="page-container-reading"><LoadingLine>{t('architectures.loadingOne')}</LoadingLine></div>
   }
+  // A later read that fails keeps the page, and the form with what the person wrote.
   const failed = specQuery.isError ? specQuery : query.isError ? query : null
-  if (failed || !specification || (!isNew && !architecture)) {
+  if (!specification || (!isNew && !architecture)) {
     return (
       <div className="page-container-reading space-y-3">
         <LoadError onRetry={() => { specQuery.refetch(); query.refetch() }}>
@@ -485,7 +499,7 @@ export default function ArchitectureDetail() {
           conflict={edit.conflict}
           requirements={specification.requirements}
           saving={update.isPending}
-          error={update.isError && update.error !== edit.explained ? errorDetail(update.error) : null}
+          error={update.isError && !edit.explains(update.error) ? errorDetail(update.error) : null}
           onCancel={() => { update.reset(); edit.stop() }}
           onSave={body => update.mutate({ id: architecture.id, body, madeFrom: edit.madeFrom }, { onSuccess: edit.stop, onError: edit.refused })}
         />
@@ -497,7 +511,7 @@ export default function ArchitectureDetail() {
               <p className={`${READABLE_TEXT} p-3`}>{architecture.overview}</p>
             </Panel>
           )}
-          {canWrite && <Actions architecture={architecture} onEdit={() => edit.start(architecture)} />}
+          {canWrite && <Actions architecture={architecture} onEdit={() => edit.start(architecture)} readAgain={query.refetch} />}
           <CheckPanel architecture={architecture} />
           <Panel title={t('specifications.questions.title')}
             count={architecture.questions.length > 0
