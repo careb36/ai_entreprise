@@ -2,10 +2,11 @@
  * The deterministic check's findings, as the specification and architecture
  * pages show them: a `Where` chip naming the element a finding is about
  * (`REQ-1.1`, `MOD-2`, `Q1`, …) and the blocking findings listed before the
- * warnings.
+ * warnings, each worded in the interface language by its code.
  */
 import { useTranslation } from 'react-i18next'
 import { AlertCircle } from 'lucide-react'
+import { serverTextLine } from '../lib/serverText'
 import type { Finding } from '../services/specifications'
 
 export function Where({ where }: { where: string }) {
@@ -26,7 +27,7 @@ export function FindingList({ findings, severity }: { findings: Finding[]; sever
           <li key={`${finding.where}-${finding.code}-${i}`} className="flex flex-wrap items-center gap-2 text-sm text-fg">
             <AlertCircle size={13} className={`flex-shrink-0 ${blocking ? 'text-danger' : 'text-warning'}`} aria-hidden="true" />
             <Where where={finding.where} />
-            <span>{finding.message}</span>
+            <span className="min-w-0 break-words">{serverTextLine(finding, finding.message)}</span>
           </li>
         ))}
       </ul>

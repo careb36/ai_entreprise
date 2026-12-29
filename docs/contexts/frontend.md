@@ -40,7 +40,8 @@ pause reason in `pause_message`) carries a code too, `message_key` with
 string fits) shows it: the words in the interface language, then
 `message_quote`, what the sentence quotes, as written and set apart (worded
 too when it is a sentence of the platform, `message_quote_code`). The evidence
-page shows a check's observation the same way. A text
+page shows a check's observation the same way, and the specification and
+architecture pages their check's findings (`components/Findings.tsx`). A text
 with no code (an agent's, a person's, an older record's) or with one this build
 does not know shows as stored: never translate or paraphrase it. A code with no
 words in either file fails `backend/tests/test_agent_language.py` and

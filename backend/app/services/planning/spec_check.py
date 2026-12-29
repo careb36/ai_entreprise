@@ -15,6 +15,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from services.planning import check_findings
+from services.planning.check_findings import finding
+
 MAX_REQUIREMENTS = 60
 MAX_CRITERIA = 10
 MAX_QUALITY = 20
@@ -151,10 +154,6 @@ def criterion_ids(spec: dict[str, Any]) -> list[str]:
     ]
 
 
-def _finding(severity: str, where: str, code: str, message: str) -> dict[str, str]:
-    return {"severity": severity, "where": where, "code": code, "message": message}
-
-
 def _vague(text: str) -> str | None:
     if _DIGIT.search(text):
         return None
@@ -167,143 +166,76 @@ def check(spec: dict[str, Any]) -> dict[str, Any]:
 
     Returns ``{ok, blocking, warnings, findings}``; ``ok`` is true when
     nothing blocks. Each finding names where it is (``REQ-2.1``, ``NFR-1``,
-    ``Q3``, or ``spec``), a stable ``code`` and a message.
+    ``Q3``, or ``spec``), a stable ``code`` and a message, with the code the
+    page words it by (``check_findings``).
     """
-    findings: list[dict[str, str]] = []
+    findings: list[dict[str, Any]] = []
     requirements = spec.get("requirements") or []
     if not spec.get("title"):
-        findings.append(
-            _finding("blocking", "spec", "no_title", "The specification has no title.")
-        )
+        findings.append(finding("specification.no_title", "spec"))
     if not requirements:
-        findings.append(
-            _finding(
-                "blocking",
-                "spec",
-                "no_requirements",
-                "The specification lists no requirement.",
-            )
-        )
+        findings.append(finding("specification.no_requirements", "spec"))
     for r in requirements:
         rid = r.get("id", "REQ-?")
         if not r.get("title"):
-            findings.append(
-                _finding(
-                    "blocking", rid, "empty_title", "The requirement has no title."
-                )
-            )
+            findings.append(finding("specification.empty_title", rid))
         description = r.get("description") or ""
         if len(description) < MIN_DESCRIPTION_CHARS:
             findings.append(
-                _finding(
-                    "warning",
+                finding(
+                    "specification.short_description",
                     rid,
-                    "short_description",
-                    f"The description has under {MIN_DESCRIPTION_CHARS} characters; say what is expected and why.",
+                    minimum=MIN_DESCRIPTION_CHARS,
                 )
             )
         if word := _vague(f"{r.get('title', '')} {description}"):
-            findings.append(
-                _finding(
-                    "warning",
-                    rid,
-                    "vague",
-                    f'"{word}" promises without a number: say how it is measured.',
-                )
-            )
+            findings.append(finding("specification.vague_requirement", rid, word=word))
         criteria = r.get("criteria") or []
         if not criteria:
-            findings.append(
-                _finding(
-                    "blocking",
-                    rid,
-                    "no_criteria",
-                    "The requirement has no acceptance criterion; add at least one given / when / then.",
-                )
-            )
+            findings.append(finding("specification.no_criteria", rid))
         for c in criteria:
             cid = c.get("id", f"{rid}.?")
             empty = [step for step in ("given", "when", "then") if not c.get(step)]
             if empty:
-                findings.append(
-                    _finding(
-                        "blocking",
-                        cid,
-                        "empty_step",
-                        f"The criterion leaves {', '.join(empty)} empty.",
-                    )
-                )
+                steps = [check_findings.step(name) for name in empty]
+                findings.append(finding("specification.empty_step", cid, steps=steps))
             elif word := _vague(
                 " ".join(c.get(step, "") for step in ("given", "when", "then"))
             ):
                 findings.append(
-                    _finding(
-                        "warning",
-                        cid,
-                        "vague",
-                        f'"{word}" cannot be tested as written: say what is observed.',
-                    )
+                    finding("specification.vague_criterion", cid, word=word)
                 )
     quality = spec.get("quality") or []
     if not quality:
-        findings.append(
-            _finding(
-                "warning",
-                "spec",
-                "no_quality",
-                "No quality attribute (performance, availability, security…) with a number to measure it by.",
-            )
-        )
+        findings.append(finding("specification.no_quality", "spec"))
     for q in quality:
         qid = q.get("id", "NFR-?")
         if not q.get("attribute"):
-            findings.append(
-                _finding(
-                    "blocking",
-                    qid,
-                    "empty_attribute",
-                    "The quality attribute has no name.",
-                )
-            )
+            findings.append(finding("specification.empty_attribute", qid))
         if not _DIGIT.search(q.get("target") or ""):
-            findings.append(
-                _finding(
-                    "blocking",
-                    qid,
-                    "no_number",
-                    "The target carries no number; a quality attribute without one cannot be measured.",
-                )
-            )
+            findings.append(finding("specification.no_number", qid))
     for index, q in enumerate(spec.get("questions") or [], 1):
         if not q.get("answer"):
             findings.append(
-                _finding(
-                    "blocking",
+                finding(
+                    "specification.open_question",
                     f"Q{index}",
-                    "open_question",
-                    f"Unanswered: {q.get('question', '')}",
+                    quote=q.get("question", ""),
                 )
             )
     # The factory's standards expect a word on security, performance,
     # reliability and accessibility (STD-PO-1); a warning, never a block.
     from services.evidence import standards
 
-    for area in standards.missing_quality_areas(spec):
-        findings.append(
-            _finding(
-                "warning",
-                "spec",
-                "quality_area_missing",
-                f"No quality attribute says what is expected of {area}.",
-            )
+    findings += [
+        finding(
+            "specification.quality_area_missing",
+            "spec",
+            area=check_findings.area(area),
         )
-    blocking = sum(1 for f in findings if f["severity"] == "blocking")
-    return {
-        "ok": blocking == 0,
-        "blocking": blocking,
-        "warnings": len(findings) - blocking,
-        "findings": findings,
-    }
+        for area in standards.missing_quality_areas(spec)
+    ]
+    return check_findings.summary(findings)
 
 
 def as_prompt(spec: dict[str, Any], criteria_ids: set[str] | None = None) -> str:

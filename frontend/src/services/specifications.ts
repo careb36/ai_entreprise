@@ -7,6 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, errorDetail, fetchApi } from './api'
+import type { CodedText } from './api/messages'
 import { timeLimitMs } from './api/timeLimits'
 
 /**
@@ -59,7 +60,8 @@ export interface Question {
   answer: string | null
 }
 
-export interface Finding {
+/** `message` is the English the API keeps; its code words it on the page (`lib/serverText.ts`). */
+export interface Finding extends CodedText {
   severity: FindingSeverity
   /** `REQ-2.1`, `NFR-1`, `Q1` or `spec`. */
   where: string

@@ -113,6 +113,8 @@ FAMILIES = (
     "observed.finding_",
     "integration.",
     "overlap.",
+    "specification.",
+    "architecture.",
 )
 
 

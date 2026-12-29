@@ -17,6 +17,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from services.planning import check_findings
+from services.planning.check_findings import finding
+
 MAX_MODULES = 40
 MAX_INTERFACES = 60
 MAX_DECISIONS = 30
@@ -190,10 +193,6 @@ def normalize(arch: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _finding(severity: str, where: str, code: str, message: str) -> dict[str, str]:
-    return {"severity": severity, "where": where, "code": code, "message": message}
-
-
 def find_cycle(modules: list[dict[str, Any]]) -> list[str] | None:
     """A cycle in ``depends_on`` as the ids along it, or ``None``."""
     graph = {m["id"]: [d for d in m.get("depends_on") or []] for m in modules}
@@ -222,17 +221,17 @@ def find_cycle(modules: list[dict[str, Any]]) -> list[str] | None:
 
 def _check_earlier(
     modules: list[dict[str, Any]], earlier: dict[str, dict[str, Any]]
-) -> list[dict[str, str]]:
+) -> list[dict[str, Any]]:
     """The covers of earlier specifications: *earlier* maps each specification
     the version covers to its ``status`` and ``requirement_ids``. A requirement
     the specification does not have (or a specification the company does not
     have) blocks; one of an approved specification no module covers warns."""
     findings = [
-        _finding(
-            "blocking",
+        finding(
+            "architecture.covers_unknown_earlier",
             m["id"],
-            "unknown_requirement",
-            f'It covers "{req}", which is not in specification {key}.',
+            requirement=req,
+            specification=key,
         )
         for m in modules
         for key, reqs in (m.get("earlier_covers") or {}).items()
@@ -244,12 +243,7 @@ def _check_earlier(
             r for m in modules for r in (m.get("earlier_covers") or {}).get(key, [])
         }
         findings += [
-            _finding(
-                "warning",
-                f"{key}:{req}",
-                "uncovered_requirement",
-                f"No module covers this requirement of specification {key}.",
-            )
+            finding("architecture.uncovered_earlier", f"{key}:{req}", specification=key)
             for req in spec.get("requirement_ids") or []
             if spec.get("status") == "approved" and req not in covered
         ]
@@ -268,172 +262,81 @@ def check(
     other specifications the version covers (``_check_earlier``): the check
     reads every one of them, not only the version's own.
     """
-    findings: list[dict[str, str]] = []
+    findings: list[dict[str, Any]] = []
     modules = arch.get("modules") or []
     known = {m["id"] for m in modules}
     requirements = set(requirement_ids)
     if not arch.get("title"):
-        findings.append(
-            _finding("blocking", "arch", "no_title", "The architecture has no title.")
-        )
+        findings.append(finding("architecture.no_title", "arch"))
     if not arch.get("overview"):
-        findings.append(
-            _finding(
-                "warning",
-                "arch",
-                "no_overview",
-                "Say in a few sentences how the system is put together.",
-            )
-        )
+        findings.append(finding("architecture.no_overview", "arch"))
     if not modules:
-        findings.append(
-            _finding(
-                "blocking", "arch", "no_modules", "The architecture names no module."
-            )
-        )
+        findings.append(finding("architecture.no_modules", "arch"))
     for m in modules:
         mid = m["id"]
         if not m.get("name"):
-            findings.append(
-                _finding("blocking", mid, "empty_name", "The module has no name.")
-            )
+            findings.append(finding("architecture.module_no_name", mid))
         if not m.get("responsibility"):
-            findings.append(
-                _finding(
-                    "blocking",
-                    mid,
-                    "no_responsibility",
-                    "The module says nothing about what it is responsible for.",
-                )
-            )
+            findings.append(finding("architecture.no_responsibility", mid))
         if not m.get("path"):
-            findings.append(
-                _finding(
-                    "warning",
-                    mid,
-                    "no_path",
-                    "The module has no place in the repository; name its folder or file.",
-                )
-            )
-        for dep in m.get("depends_on") or []:
-            if dep not in known:
-                findings.append(
-                    _finding(
-                        "blocking",
-                        mid,
-                        "unknown_module",
-                        f'It depends on "{dep}", which is no module here.',
-                    )
-                )
-        for req in m.get("covers") or []:
-            if req not in requirements:
-                findings.append(
-                    _finding(
-                        "blocking",
-                        mid,
-                        "unknown_requirement",
-                        f'It covers "{req}", which is not in the specification.',
-                    )
-                )
+            findings.append(finding("architecture.no_path", mid))
+        findings += [
+            finding("architecture.depends_on_unknown", mid, module=dep)
+            for dep in m.get("depends_on") or []
+            if dep not in known
+        ]
+        findings += [
+            finding("architecture.covers_unknown", mid, requirement=req)
+            for req in m.get("covers") or []
+            if req not in requirements
+        ]
     if earlier is not None:
         findings += _check_earlier(modules, earlier)
     if cycle := find_cycle(modules):
         findings.append(
-            _finding(
-                "blocking",
-                cycle[0],
-                "dependency_cycle",
-                "The dependencies run in a circle: " + " → ".join(cycle) + ".",
-            )
+            finding("architecture.dependency_cycle", cycle[0], cycle=" → ".join(cycle))
         )
     covered = {req for m in modules for req in m.get("covers") or []}
-    for req in requirement_ids:
-        if req not in covered:
-            findings.append(
-                _finding(
-                    "warning",
-                    req,
-                    "uncovered_requirement",
-                    "No module covers this requirement.",
-                )
-            )
+    findings += [
+        finding("architecture.uncovered", req)
+        for req in requirement_ids
+        if req not in covered
+    ]
     for i in arch.get("interfaces") or []:
         iid = i["id"]
         if not i.get("name"):
-            findings.append(
-                _finding("blocking", iid, "empty_name", "The interface has no name.")
-            )
+            findings.append(finding("architecture.interface_no_name", iid))
         if i.get("module_id") not in known:
             findings.append(
-                _finding(
-                    "blocking",
-                    iid,
-                    "unknown_module",
-                    f'It belongs to "{i.get("module_id")}", which is no module here.',
+                finding(
+                    "architecture.belongs_to_unknown", iid, module=i.get("module_id")
                 )
             )
-        for consumer in i.get("consumers") or []:
-            if consumer not in known:
-                findings.append(
-                    _finding(
-                        "blocking",
-                        iid,
-                        "unknown_module",
-                        f'"{consumer}" consumes it, but is no module here.',
-                    )
-                )
+        findings += [
+            finding("architecture.consumed_by_unknown", iid, module=consumer)
+            for consumer in i.get("consumers") or []
+            if consumer not in known
+        ]
         if not i.get("contract"):
-            findings.append(
-                _finding(
-                    "warning",
-                    iid,
-                    "no_contract",
-                    "The interface has no contract: write the signature, the schema or the routes.",
-                )
-            )
+            findings.append(finding("architecture.no_contract", iid))
     decisions = arch.get("decisions") or []
     if not decisions:
-        findings.append(
-            _finding(
-                "warning",
-                "arch",
-                "no_decisions",
-                "No decision is recorded; the ones a task would otherwise take alone belong here.",
-            )
-        )
+        findings.append(finding("architecture.no_decisions", "arch"))
     for d in decisions:
         if not d.get("title"):
-            findings.append(
-                _finding(
-                    "blocking", d["id"], "empty_title", "The decision has no title."
-                )
-            )
+            findings.append(finding("architecture.decision_no_title", d["id"]))
         if not d.get("decision"):
-            findings.append(
-                _finding(
-                    "blocking",
-                    d["id"],
-                    "no_decision",
-                    "The decision says what was considered but not what was decided.",
-                )
-            )
+            findings.append(finding("architecture.no_decision", d["id"]))
     for index, q in enumerate(arch.get("questions") or [], 1):
         if not q.get("answer"):
             findings.append(
-                _finding(
-                    "blocking",
+                finding(
+                    "architecture.open_question",
                     f"Q{index}",
-                    "open_question",
-                    f"Unanswered: {q.get('question', '')}",
+                    quote=q.get("question", ""),
                 )
             )
-    blocking = sum(1 for f in findings if f["severity"] == "blocking")
-    return {
-        "ok": blocking == 0,
-        "blocking": blocking,
-        "warnings": len(findings) - blocking,
-        "findings": findings,
-    }
+    return check_findings.summary(findings)
 
 
 # ---------------------------------------------------------------------------
