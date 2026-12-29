@@ -5,9 +5,11 @@
  * constraints. Ids (REQ-1, REQ-1.1, NFR-1) are assigned by the backend when
  * the body is saved, so the form never shows them.
  */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Plus, X } from 'lucide-react'
+import { EditConflictNotice } from './EditConflictNotice'
+import { useMergedBody } from '../hooks/useSharedEdit'
+import type { EditConflict } from '../lib/sharedEdit'
 import type { SpecificationBody } from '../services/specifications'
 
 type Requirement = SpecificationBody['requirements'][number]
@@ -122,21 +124,27 @@ function RequirementCard({ index, requirement, onChange, onRemove }: {
   )
 }
 
-export function SpecificationEditor({ initial, onSave, onCancel, saving, error }: {
+export function SpecificationEditor({ initial, onSave, onCancel, saving, error, conflict }: {
   initial?: SpecificationBody
   onSave: (body: SpecificationBody) => void
   onCancel: () => void
   saving: boolean
   error: string | null
+  /** Someone saved the draft while this form was open. */
+  conflict?: EditConflict<SpecificationBody> | null
 }) {
   const { t } = useTranslation()
-  const [body, setBody] = useState<SpecificationBody>(initial ?? EMPTY_SPECIFICATION)
+  const { body, setBody, met, takeTheirs } = useMergedBody<SpecificationBody>(initial ?? EMPTY_SPECIFICATION, conflict, clean)
   const complete = body.title.trim() !== '' && body.requirements.length > 0
     && body.requirements.every(r => r.title.trim() !== '' && r.criteria.every(c => c.given.trim() && c.when.trim() && c.then.trim()))
 
   return (
     <form aria-label={t('specifications.editor.formLabel')} onSubmit={e => { e.preventDefault(); if (complete) onSave(clean(body)) }}
       className="panel p-4 space-y-4">
+      <EditConflictNotice met={met} onTakeTheirs={takeTheirs} labels={{
+        title: t('specifications.editor.title'), summary: t('specifications.editor.summary'), requirements: t('specifications.editor.requirements'),
+        quality: t('specifications.editor.quality'), constraints: t('specifications.editor.constraints'),
+      }} />
       <p className="text-xs text-fg-muted">{t('specifications.editor.idsNote')}</p>
       <label className="block">
         <span className="input-label">{t('specifications.editor.title')}</span>

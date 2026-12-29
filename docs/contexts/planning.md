@@ -218,6 +218,17 @@ call's observation (`tool_calls`); the draft's `sources` stay the research
 calls only. No daemon, no root, 0 rounds or a call on an event loop: the
 research tools alone, as before.
 
+### Two people editing one draft
+
+The form of a specification or an architecture sends the whole document back.
+It names the text it was made from (`made_from`, the `edit_tag` the document
+was read with, `contracts/edit_tags.py`), and a save made from another text
+than the draft's is refused with 409 `draft_edited_meanwhile` (issue #1038).
+The tag covers what the form edits, so an answered question refuses nothing. A
+client that sends no `made_from` keeps the last save, as before. The page keeps
+what the person wrote and merges the other's changes by part
+([frontend](frontend.md)).
+
 ### The intake queue
 
 `intake_queue.py`, `intake_records.py`: requests that reach a company (from a

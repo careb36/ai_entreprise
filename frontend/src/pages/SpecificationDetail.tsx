@@ -17,6 +17,7 @@ import { FindingList, Where } from '../components/Findings'
 import { SourcesConsulted } from '../components/SourcesConsulted'
 import { SpecificationEditor } from '../components/SpecificationEditor'
 import { ButtonLink, CountPill, LoadError, LoadingLine, PageHeader, Panel, READABLE_TEXT, Spinner, StatusBadge as Badge, type StatusTone } from '../components/ui'
+import { useSharedEdit } from '../hooks/useSharedEdit'
 import { useCurrentRole } from '../hooks/useQueries'
 import { parseRouteId } from '../lib/routeId'
 import { errorDetail } from '../services/api'
@@ -323,7 +324,7 @@ export default function SpecificationDetail() {
   const role = useCurrentRole()
   const companyId = useAppStore(state => state.companyId)
   const update = useUpdateSpecification()
-  const [editing, setEditing] = useState(false)
+  const edit = useSharedEdit(toBody, query.refetch)
   const specification = query.data
   const canWrite = (role === 'Owner' || role === 'Manager') && specification?.company_id === companyId
   if (specificationId === null) {
@@ -367,13 +368,14 @@ export default function SpecificationDetail() {
         )}
       />
 
-      {editing ? (
+      {edit.initial ? (
         <SpecificationEditor
-          initial={toBody(specification)}
+          initial={edit.initial}
+          conflict={edit.conflict}
           saving={update.isPending}
-          error={update.isError ? errorDetail(update.error) : null}
-          onCancel={() => { update.reset(); setEditing(false) }}
-          onSave={body => update.mutate({ id: specification.id, body }, { onSuccess: () => setEditing(false) })}
+          error={update.isError && update.error !== edit.explained ? errorDetail(update.error) : null}
+          onCancel={() => { update.reset(); edit.stop() }}
+          onSave={body => update.mutate({ id: specification.id, body, madeFrom: edit.madeFrom }, { onSuccess: edit.stop, onError: edit.refused })}
         />
       ) : (
         <>
@@ -382,7 +384,7 @@ export default function SpecificationDetail() {
               <p className={`${READABLE_TEXT} p-3`}>{specification.summary}</p>
             </Panel>
           )}
-          {canWrite && <Actions specification={specification} onEdit={() => setEditing(true)} />}
+          {canWrite && <Actions specification={specification} onEdit={() => edit.start(specification)} />}
           <CheckPanel specification={specification} />
           <SourcesConsulted sources={specification.sources ?? []} headingId="specification-sources" />
           <Panel title={t('specifications.questions.title')}

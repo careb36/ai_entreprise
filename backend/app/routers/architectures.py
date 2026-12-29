@@ -34,7 +34,7 @@ from models import Architecture, Specification, User
 from off_loop import on_loop
 from pydantic import Field
 from schemas import RequestModel
-from services.contracts import refusals
+from services.contracts import edit_tags, refusals
 from services.loop import sod_requesters
 from services.planning import (
     adr_docs,
@@ -60,6 +60,11 @@ class ArchitectureBody(RequestModel):
     interfaces: list[dict[str, Any]] = Field(default_factory=list)
     decisions: list[dict[str, Any]] = Field(default_factory=list)
     conventions: list[str] = Field(default_factory=list)
+
+
+class ArchitectureEdit(ArchitectureBody):
+    # The ``edit_tag`` the form opened with; omitted, the last save wins.
+    made_from: str | None = Field(default=None, max_length=64)
 
 
 class ArchitectureCreate(ArchitectureBody):
@@ -91,6 +96,10 @@ def _now() -> datetime:
 
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
+
+
+def _edit_tag(arch: Architecture) -> str:
+    return edit_tags.tag(arch_author.content_of(arch), edit_tags.ARCHITECTURE)
 
 
 def serialize(
@@ -133,6 +142,8 @@ def serialize(
         "created_at": _iso(arch.created_at),
         "updated_at": _iso(arch.updated_at),
         "check": arch_check.check(content, arch_author.requirement_ids(spec), earlier),
+        # What the form sends back as ``made_from``.
+        "edit_tag": _edit_tag(arch),
     }
 
 
@@ -335,17 +346,25 @@ def create_architecture(
 @router.put("/{arch_id}")
 def update_architecture(
     arch_id: int,
-    req: ArchitectureBody,
+    req: ArchitectureEdit,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """Edit a draft. The questions keep their answers; the ids are reassigned;
-    a module that names no earlier covers keeps the ones it had."""
+    a module that names no earlier covers keeps the ones it had. 409
+    (``draft_edited_meanwhile``) when its text is not the one ``made_from`` names."""
     arch, spec = _load(session, user, arch_id, "Manager")
     _only_draft(arch)
+    if edit_tags.is_stale(req.made_from, _edit_tag(arch)):
+        raise HTTPException(
+            status_code=409,
+            detail=refusals.body(
+                refusals.say("draft_edited_meanwhile", by=arch.drafted_by)
+            ),
+        )
     _apply(
         arch,
-        {**req.model_dump(), "questions": arch.questions},
+        {**req.model_dump(exclude={"made_from"}), "questions": arch.questions},
         _actor(user),
         list(arch.modules or []),
     )

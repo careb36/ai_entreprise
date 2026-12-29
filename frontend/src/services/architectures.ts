@@ -117,6 +117,8 @@ export interface Architecture {
   /** The sources the Architect consulted while drafting (the research tools); observations, not its claims. */
   sources?: Source[]
   /** `Architect`, or the email of the person who wrote it. */
+  /** Names the text the form edits, to notice a save by someone else (issue #1038). */
+  edit_tag?: string
   drafted_by: string | null
   approved_by: string | null
   approved_at: string | null
@@ -184,7 +186,8 @@ export const architecturesApi = {
   document: (id: number) => fetchDocument(id),
   create: (specificationId: number, body: ArchitectureBody) =>
     api.post<Architecture>('/v1/architectures', { specification_id: specificationId, ...body }),
-  update: (id: number, body: ArchitectureBody) => api.put<Architecture>(`/v1/architectures/${id}`, body),
+  /** `madeFrom`: the `edit_tag` of the text the form opened with; the server refuses the save when it is another one now. */
+  update: (id: number, body: ArchitectureBody, madeFrom?: string) => api.put<Architecture>(`/v1/architectures/${id}`, { ...body, made_from: madeFrom }),
   /** The Architect drafts or revises: an LLM call, sent once and waited on past the server's own limit. */
   draft: (request: ArchitectureDraftRequest) =>
     fetchApi<Architecture>('/v1/architectures/draft', { method: 'POST', body: JSON.stringify(request), timeoutMs: timeLimitMs('draft_architecture') }),
@@ -253,7 +256,7 @@ export function useCreateArchitecture() {
 export function useUpdateArchitecture() {
   const settle = useSettle()
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: ArchitectureBody }) => architecturesApi.update(id, body),
+    mutationFn: ({ id, body, madeFrom }: { id: number; body: ArchitectureBody; madeFrom?: string }) => architecturesApi.update(id, body, madeFrom),
     onSuccess: settle,
   })
 }

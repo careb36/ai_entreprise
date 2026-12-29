@@ -7,9 +7,11 @@
  * ids (MOD-1, IF-1, ADR-1) are assigned by the backend when the body is
  * saved, which also maps the names to ids, so the form never shows them.
  */
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Plus, X } from 'lucide-react'
+import { EditConflictNotice } from './EditConflictNotice'
+import { useMergedBody } from '../hooks/useSharedEdit'
+import type { EditConflict } from '../lib/sharedEdit'
 import { type ArchitectureBody, INTERFACE_KINDS } from '../services/architectures'
 import type { Requirement } from '../services/specifications'
 
@@ -203,7 +205,7 @@ function DecisionCard({ index, decision, onChange, onRemove }: {
   )
 }
 
-export function ArchitectureEditor({ initial, requirements, onSave, onCancel, saving, error }: {
+export function ArchitectureEditor({ initial, requirements, onSave, onCancel, saving, error, conflict }: {
   initial?: ArchitectureBody
   /** The specification's requirements, whose ids a module covers. */
   requirements: Requirement[]
@@ -211,9 +213,11 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
   onCancel: () => void
   saving: boolean
   error: string | null
+  /** Someone saved the draft while this form was open. */
+  conflict?: EditConflict<ArchitectureBody> | null
 }) {
   const { t } = useTranslation()
-  const [body, setBody] = useState<ArchitectureBody>(initial ?? EMPTY_ARCHITECTURE)
+  const { body, setBody, met, takeTheirs } = useMergedBody<ArchitectureBody>(initial ?? EMPTY_ARCHITECTURE, conflict, clean)
   const moduleNames = body.modules.map(m => m.name.trim()).filter(Boolean)
   const requirementIds = requirements.map(r => r.id)
   const complete = body.title.trim() !== '' && body.modules.length > 0
@@ -224,6 +228,10 @@ export function ArchitectureEditor({ initial, requirements, onSave, onCancel, sa
   return (
     <form aria-label={t('architectures.editor.formLabel')} onSubmit={e => { e.preventDefault(); if (complete) onSave(clean(body)) }}
       className="panel p-4 space-y-4">
+      <EditConflictNotice met={met} onTakeTheirs={takeTheirs} labels={{
+        title: t('architectures.editor.title'), overview: t('architectures.editor.overview'), modules: t('architectures.modules.title'),
+        interfaces: t('architectures.interfaces.title'), decisions: t('architectures.decisions.title'), conventions: t('architectures.conventions.title'),
+      }} />
       <p className="text-xs text-fg-subtle">{t('architectures.editor.idsNote')}</p>
       <label className="block">
         <span className="input-label">{t('architectures.editor.title')}</span>
