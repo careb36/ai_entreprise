@@ -129,6 +129,28 @@ def test_the_same_text_gets_the_same_vector(fresh_model):
     assert _vector("una memoria") == _vector("una memoria")
 
 
+# Token ids recorded with tokenizers 0.23.3. Stored memories were embedded from
+# these ids, so a tokenizer release that changes them would make new vectors
+# incomparable with the stored ones without any error.
+RECORDED_IDS = [
+    ("¿Qué pasó? ¡Niño, corazón, pingüino!",
+     [0, 41, 1294, 12, 3936, 32806, 452, 849, 32, 14701, 839, 35984, 4, 64536, 4, 33429, 3449, 4043, 38, 2]),
+    ("日本語のテキストと中文文本", [0, 41, 1294, 12, 6, 98449, 154, 193508, 610, 32095, 189061, 2]),
+    ("<s> </s> <pad> <mask> <unk>", [0, 41, 1294, 12, 6, 0, 6, 2, 6, 1, 6, 250001, 6, 3, 2]),
+    # Longer than max_tokens: cut to 512 ids, the closing token kept.
+    ("word " * 2000, [0, 41, 1294, 12] + [2565] * 507 + [2]),
+]
+
+
+@needs_model
+@pytest.mark.parametrize(("text", "ids"), RECORDED_IDS)
+def test_the_tokenizer_gives_the_ids_the_stored_vectors_came_from(fresh_model, text, ids):
+    assert fresh_model.ensure_loaded() is None
+    encoding = fresh_model._model._tokenizer.encode(MANIFEST["prefix"] + text)
+    assert list(encoding.ids) == ids
+    assert list(encoding.attention_mask) == [1] * len(ids)
+
+
 @needs_model
 def test_health_says_on_when_the_model_is_loaded(fresh_model, proxy, client):
     caps = client.get("/health").get_json()["capabilities"]
