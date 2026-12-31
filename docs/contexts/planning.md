@@ -232,6 +232,12 @@ client that sends no `made_from` keeps the last save, as before. The page keeps
 what the person wrote and merges the other's changes by part
 ([frontend](frontend.md)).
 
+A person's section of the documentation and the document template follow the
+same rule (issue #1045): `made_from` names the text the form opened with, or
+`none` when there was none, and a write over another text is refused with 409
+`edited_meanwhile`, a withdrawal and turning the template off included. The
+wiki's rule is in [learning](learning.md).
+
 An approval holds for the text the person read (issue #1041): it names it
 (`read`, the `read_tag`, which covers the answers too) and is refused with 409
 `draft_changed_since_read` when the draft says something else. The Manager

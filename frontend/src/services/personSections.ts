@@ -29,6 +29,8 @@ export interface PersonSection {
   key: string
   /** The pack document it belongs to (`charter`, `risks`, `checks`). */
   document: string
+  /** Names the section's text: a save or a withdrawal says which it was made from. */
+  edit_tag?: string
   /** The current statement; null when never filled or withdrawn. */
   statement: PersonStatement | null
 }
@@ -51,10 +53,10 @@ export const personSectionsApi = {
   list: (companyId: number) => api.get<PersonSectionList>(base(companyId)),
   history: (companyId: number, section: string) => api.get<PersonSectionHistory>(`${one(companyId, section)}/history`),
   /** Each write is a new audited revision: sent once, never resent. */
-  write: (companyId: number, section: string, text: string) =>
-    fetchApi<PersonStatement>(one(companyId, section), { method: 'PUT', body: JSON.stringify({ text }), once: true }),
-  withdraw: (companyId: number, section: string) =>
-    fetchApi<PersonStatement>(one(companyId, section), { method: 'DELETE', once: true }),
+  write: (companyId: number, section: string, text: string, madeFrom?: string) =>
+    fetchApi<PersonStatement>(one(companyId, section), { method: 'PUT', body: JSON.stringify({ text, made_from: madeFrom }), once: true }),
+  withdraw: (companyId: number, section: string, madeFrom?: string) =>
+    fetchApi<PersonStatement>(`${one(companyId, section)}${madeFrom ? `?made_from=${encodeURIComponent(madeFrom)}` : ''}`, { method: 'DELETE', once: true }),
 }
 
 export const personSectionsKey = (companyId: number) => ['documentation-person-sections', companyId] as const
@@ -90,8 +92,8 @@ function useSettleSection() {
 export function useWritePersonSection() {
   const settle = useSettleSection()
   return useMutation({
-    mutationFn: ({ companyId, section, text }: { companyId: number; section: string; text: string }) =>
-      personSectionsApi.write(companyId, section, text),
+    mutationFn: ({ companyId, section, text, madeFrom }: { companyId: number; section: string; text: string; madeFrom?: string }) =>
+      personSectionsApi.write(companyId, section, text, madeFrom),
     onSuccess: (_, { companyId, section }) => settle(companyId, section),
   })
 }
@@ -99,7 +101,8 @@ export function useWritePersonSection() {
 export function useWithdrawPersonSection() {
   const settle = useSettleSection()
   return useMutation({
-    mutationFn: ({ companyId, section }: { companyId: number; section: string }) => personSectionsApi.withdraw(companyId, section),
-    onSuccess: (_, { companyId, section }) => settle(companyId, section),
+    mutationFn: ({ companyId, section, madeFrom }: { companyId: number; section: string; madeFrom?: string }) => personSectionsApi.withdraw(companyId, section, madeFrom),
+    // Refused or not, the text on screen may not be the current one: read it again.
+    onSettled: (_, _error, { companyId, section }) => settle(companyId, section),
   })
 }

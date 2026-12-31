@@ -44,9 +44,10 @@ export function useWriteWikiPage(companyId: number) {
 export function useDecideWikiVersion(companyId: number) {
   const invalidate = useInvalidateWiki(companyId)
   return useMutation({
-    mutationFn: ({ id, accept, reason }: { id: number; accept: boolean; reason?: string }) =>
-      accept ? api.acceptWikiVersion(id) : api.rejectWikiVersion(id, reason ?? ''),
-    onSuccess: invalidate,
+    mutationFn: ({ id, accept, reason, madeFrom }: { id: number; accept: boolean; reason?: string; madeFrom?: string }) =>
+      accept ? api.acceptWikiVersion(id, madeFrom) : api.rejectWikiVersion(id, reason ?? ''),
+    // Refused or not, the page on screen may not be the one in force: read it again.
+    onSettled: invalidate,
   })
 }
 

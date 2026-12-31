@@ -20,11 +20,11 @@ from typing import Any
 
 from auth_policy import current_user_if_required, require_company_role
 from database import get_session
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from models import Company, PersonStatement, User
 from pydantic import Field
 from schemas import RequestModel
-from services.contracts import refusals
+from services.contracts import edit_tags, refusals
 from services.planning.project_docs import collect, statements
 from services.planning.project_docs.refs import digest
 from services.platform import teams
@@ -38,6 +38,8 @@ HISTORY_LIMIT = 100
 
 class StatementRequest(RequestModel):
     text: str = Field(min_length=1, max_length=statements.TEXT_LIMIT)
+    # The ``edit_tag`` the form opened with; omitted, the last save wins.
+    made_from: str | None = Field(default=None, max_length=64)
 
 
 def _actor(user: User | None) -> str:
@@ -98,6 +100,24 @@ def _current(session: Session, company_id: int, section: str) -> PersonStatement
         )
         .order_by(PersonStatement.id.desc())
     ).first()
+
+
+def _edit_tag(row: PersonStatement | None) -> str:
+    """The tag of a section's text; the same whether nobody wrote it or it was withdrawn."""
+    if row is None or row.text is None:
+        return edit_tags.NOTHING
+    return edit_tags.tag({"text": row.text}, ("text",))
+
+
+def _not_replaced(row: PersonStatement | None, made_from: str | None) -> None:
+    """409 when the section's text is not the one *made_from* names. The company's
+    row is locked, so no other write comes in between."""
+    if edit_tags.is_stale(made_from, _edit_tag(row)):
+        by = row.recorded_by if row is not None else "?"
+        raise HTTPException(
+            status_code=409,
+            detail=refusals.body(refusals.say("edited_meanwhile", by=by)),
+        )
 
 
 def _record(
@@ -171,6 +191,7 @@ def list_sections(
             {
                 "key": key,
                 "document": document,
+                "edit_tag": _edit_tag(current.get(key)),
                 "statement": _statement(current[key])
                 if key in current and current[key].text is not None
                 else None,
@@ -211,13 +232,15 @@ def write_section(
 ):
     """An Owner or a Manager writes a section; a pack compiled before it turns stale.
 
-    The text is trimmed; 422 when nothing is left.
+    The text is trimmed; 422 when nothing is left. 409 (``edited_meanwhile``)
+    when the section is not the one ``made_from`` names.
     """
     company = _company(session, user, company_id, "Manager")
     key = _section(section)
     text = req.text.strip()
     if not text:
         raise HTTPException(status_code=422, detail=refusals.say("statement_empty"))
+    _not_replaced(_current(session, company.id, key), req.made_from)
     row = _record(session, user, company, key, text)
     session.commit()
     session.refresh(row)
@@ -228,18 +251,21 @@ def write_section(
 def withdraw_section(
     company_id: int,
     section: str,
+    made_from: str | None = Query(default=None, max_length=64),
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
     """An Owner or a Manager withdraws a section's statement; the history keeps it.
 
-    409 when the section has no statement to withdraw.
+    409 when the section has no statement to withdraw, or when it is not the
+    one ``made_from`` names (``edited_meanwhile``).
     """
     company = _company(session, user, company_id, "Manager")
     key = _section(section)
     previous = _current(session, company.id, key)
     if previous is None or previous.text is None:
         raise HTTPException(status_code=409, detail=refusals.say("statement_missing"))
+    _not_replaced(previous, made_from)
     row = _record(session, user, company, key, None)
     session.commit()
     session.refresh(row)

@@ -7,7 +7,7 @@
     "again": "Esta página ya muestra el texto actual. Léelo y apruébalo si estás de acuerdo."
   },
   "editConflict": {
-    "title": "{{who}} guardó este borrador mientras lo editabas. Lo tuyo todavía no se guardó, y no se perdió nada.",
+    "title": "{{who}} guardó cambios aquí mientras editabas. Lo tuyo todavía no se guardó, y no se perdió nada.",
     "someone": "Otra persona",
     "taken": "Sus cambios en estas partes ya están en tu formulario: {{parts}}.",
     "review": "Revísalo y guarda otra vez.",
@@ -1573,6 +1573,7 @@
       "edit_file_unknown": "La edición nombra un archivo que no está en la propuesta, o lo nombra dos veces: {{path}}",
       "edit_files_missing": "A la edición le faltan archivos de la propuesta: {{paths}}",
       "edit_too_long": "La edición tiene más de {{limit}} caracteres.",
+      "edited_meanwhile": "{{by}} cambió esto desde que lo abriste. Léelo otra vez antes de seguir.",
       "email_invalid": "El correo electrónico no es una dirección válida.",
       "emergency_approved": "Este cambio de emergencia ya está aprobado.",
       "emergency_cap_used": "la empresa ya usó sus {{limit}} cambios de emergencia de los últimos {{days}} días.",
@@ -2040,6 +2041,7 @@
       "wiki_citations_lost": "Citas que ya no respalda ningún registro: {{names}}",
       "wiki_citations_malformed": "Citas mal escritas: {{names}}",
       "wiki_citations_unsupported": "Citas que ningún registro respalda: {{names}}",
+      "wiki_page_exists": "Ya hay una página con el identificador «{{slug}}». Ábrela o elige otro identificador.",
       "wiki_page_gone": "La página ya no existe.",
       "wiki_page_not_found": "No se encontró la página.",
       "wiki_reject_status": "Solo se puede rechazar una versión propuesta.",

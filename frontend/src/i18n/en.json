@@ -7,7 +7,7 @@
     "again": "This page now shows the current text. Read it, and approve it if you agree."
   },
   "editConflict": {
-    "title": "{{who}} saved this draft while you were editing it. Yours is not saved yet, and nothing was lost.",
+    "title": "{{who}} saved changes here while you were editing. Yours are not saved yet, and nothing was lost.",
     "someone": "Someone",
     "taken": "Their changes to these parts are now in your form: {{parts}}.",
     "review": "Look it over and save again.",
@@ -1573,6 +1573,7 @@
       "edit_file_unknown": "The edit names a file the proposal does not, or twice: '{{path}}'",
       "edit_files_missing": "The edit leaves files of the proposal out: {{paths}}",
       "edit_too_long": "The edit is longer than {{limit}} characters",
+      "edited_meanwhile": "{{by}} changed this since you opened it. Read it again before going on.",
       "email_invalid": "The email is not a valid address",
       "emergency_approved": "This emergency change is approved already.",
       "emergency_cap_used": "the company used its {{limit}} emergency changes of the last {{days}} days.",
@@ -2040,6 +2041,7 @@
       "wiki_citations_lost": "Citations no record supports any more: {{names}}",
       "wiki_citations_malformed": "Malformed citations: {{names}}",
       "wiki_citations_unsupported": "Citations no record supports: {{names}}",
+      "wiki_page_exists": "There is already a page with the identifier “{{slug}}”. Open it, or choose another identifier.",
       "wiki_page_gone": "The page is gone",
       "wiki_page_not_found": "Page not found",
       "wiki_reject_status": "Only a proposed version can be rejected",

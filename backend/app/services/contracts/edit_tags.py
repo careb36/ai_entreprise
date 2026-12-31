@@ -10,6 +10,9 @@ keeps it.
 An approval says the tag of what the person read, answers included: an
 approval holds for a text, not for whatever the draft says when it arrives.
 
+A form over what is not there yet (a wiki page being created, a section nobody
+filled) opened with ``NOTHING``.
+
 A tag names a text; it is evidence of nothing.
 """
 
@@ -30,6 +33,9 @@ ARCHITECTURE = (
     "conventions",
 )
 ANSWERS = ("questions",)
+WIKI_PAGE = ("title", "body")
+# The tag of a text nobody has written yet, or that was taken back.
+NOTHING = "none"
 
 
 def tag(content: Mapping[str, Any], parts: tuple[str, ...]) -> str:

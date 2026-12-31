@@ -101,6 +101,13 @@ citations resolved against the company's records, and the compilation at
 sprint close, bounded per sprint and per page. Design:
 [`PROJECT_WIKI.md`](../archive/design/PROJECT_WIKI.md).
 
+A person's save, and the acceptance of a proposal, name the text the person
+read (`made_from`, the page's `edit_tag`, `none` for a page being created).
+When the page says something else by then, nothing is written: 409
+`edited_meanwhile`, or `wiki_page_exists` for a new page whose identifier is
+taken (issue #1045). Writes of one company's wiki take one lock, so the
+compilation sees a person's edit saved while it ran and only proposes.
+
 ### The Architect's record
 
 `architect.py`: see [producers](producers.md).

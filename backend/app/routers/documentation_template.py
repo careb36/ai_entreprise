@@ -47,6 +47,8 @@ class TemplateRequest(RequestModel):
     """
 
     template: dict[str, Any] | None
+    # The ``edit_tag`` the form opened with; omitted, the last save wins.
+    made_from: str | None = Field(default=None, max_length=64)
 
 
 def _schema() -> dict[str, Any]:
@@ -73,6 +75,7 @@ def _state(session: Session, company_id: int) -> dict[str, Any]:
     found = store.current(session, company_id)
     return {
         "current": found.as_dict() if found else None,
+        "edit_tag": store.edit_tag(session, company_id),
         "history": [v.as_dict() for v in store.history(session, company_id)],
         "schema": _schema(),
     }
@@ -96,7 +99,10 @@ def put_documentation_template(
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
-    """Set the company's template, or turn it off with ``null`` (Owner; audited)."""
+    """Set the company's template, or turn it off with ``null`` (Owner; audited).
+
+    409 (``edited_meanwhile``) when the template in force is not the one
+    ``made_from`` names."""
     require_company_role(session, user, company_id, "Owner")
     company = session.get(Company, company_id)
     if company is None:
@@ -112,7 +118,10 @@ def put_documentation_template(
             token_id=getattr(actor, "token_id", None),
             # Pinned in the version: exports never read the live name.
             project=company.company_name or "",
+            made_from=payload.made_from,
         )
+    except store.EditedMeanwhile as exc:
+        raise HTTPException(status_code=409, detail=refusals.body(exc.args[0])) from exc
     except doc_template.InvalidTemplate as exc:
         raise HTTPException(status_code=422, detail=refusals.of(exc)) from exc
     return _state(session, company_id)

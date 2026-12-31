@@ -19,6 +19,8 @@ from models.manager import ManagerDecision
 from models.specification import Specification
 from routers import intake as intake_routes
 from routers import specifications
+from services.contracts import wiki
+from services.learning import wiki_store
 from services.management import manager_actions_extra, manager_inbox_extra
 from services.planning import intake_queue
 from sqlalchemy import text
@@ -285,7 +287,62 @@ def the_managers_answer_does_not_undo_a_persons(engine, race):
     assert [q["answer"] for q in draft.questions] == ["PDF", "The board"]
 
 
+def a_wiki_save_does_not_undo_one_it_did_not_see(engine, race):
+    """The second began before the first was committed: a person's save made from
+    the same text is refused, and an agent's is only proposed."""
+    company_id = _company(engine)
+
+    def save(session, slug, body, author_kind=wiki.PERSON, made_from=None):
+        page, _ = wiki_store.save(
+            session,
+            company_id,
+            slug=slug,
+            kind="concept",
+            title="Store",
+            body=body,
+            author_kind=author_kind,
+            author="someone",
+            made_from=made_from,
+        )
+        return wiki_store.edit_tag(page)
+
+    def second(slug, **how):
+        with Session(engine) as session:
+            # Read before the other's save, as the route or the compile did.
+            seen = wiki_store.page_of(session, company_id, slug)
+            assert not seen.person_locked
+            try:
+                save(session, slug, "# Second", **how)
+            except wiki_store.WikiError as exc:
+                return exc.status
+            session.commit()
+            assert seen.person_locked
+            return 200
+
+    for rival, answer, numbers in (
+        (wiki.PERSON, 409, [2, 1]),
+        (wiki.AGENT, 200, [3, 2, 1]),
+    ):
+        slug = f"by-{rival}"
+        with Session(engine) as session:
+            opened = save(session, slug, "# Opened", wiki.AGENT)
+            session.commit()
+        how = {"author_kind": rival}
+        if rival == wiki.PERSON:
+            how["made_from"] = opened
+        first = lambda session, slug=slug: save(session, slug, "# First")
+        assert (
+            _while_open(engine, first, lambda s=slug, h=how: second(s, **h)) == answer
+        )
+        with Session(engine) as session:
+            page = wiki_store.page_of(session, company_id, slug)
+            versions = wiki_store.versions_of(session, page.id)
+            assert page.body == "# First" and page.person_locked
+            assert [v.number for v in versions] == numbers
+
+
 CASES = (
+    a_wiki_save_does_not_undo_one_it_did_not_see,
     idempotency_race.check_versions,
     one_request_is_decided_once,
     requests_accepted_at_once_share_a_revision,
