@@ -54,6 +54,8 @@ export interface TemplateSchema {
 
 export interface TemplateState {
   current: TemplateVersion | null
+  /** Names the template in force: a save says which it was made from. */
+  edit_tag?: string
   history: TemplateVersion[]
   schema: TemplateSchema
 }
@@ -70,8 +72,8 @@ const base = (companyId: number) => `/v1/companies/${companyId}/documentation/te
 export const documentationTemplateApi = {
   get: (companyId: number) => api.get<TemplateState>(base(companyId)),
   /** Each save is a new audited version: sent once, never resent. */
-  save: (companyId: number, template: DocTemplate | null) =>
-    fetchApi<TemplateState>(base(companyId), { method: 'PUT', body: JSON.stringify({ template }), once: true }),
+  save: (companyId: number, template: DocTemplate | null, madeFrom?: string) =>
+    fetchApi<TemplateState>(base(companyId), { method: 'PUT', body: JSON.stringify({ template, made_from: madeFrom }), once: true }),
   uploadLogo: (companyId: number, imageBase64: string) =>
     fetchApi<UploadedLogo>(`${base(companyId)}/logo`, { method: 'POST', body: JSON.stringify({ image_base64: imageBase64 }), once: true }),
   logo: (companyId: number, sha256: string) => fetchBlob(`${base(companyId)}/logo/${sha256}`),
@@ -90,7 +92,7 @@ export function useDocumentationTemplate(companyId: number | null | undefined) {
 export function useSaveDocumentationTemplate(companyId: number) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (template: DocTemplate | null) => documentationTemplateApi.save(companyId, template),
+    mutationFn: ({ template, madeFrom }: { template: DocTemplate | null; madeFrom?: string }) => documentationTemplateApi.save(companyId, template, madeFrom),
     onSuccess: state => client.setQueryData(documentationTemplateKey(companyId), state),
   })
 }

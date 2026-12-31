@@ -96,6 +96,9 @@ REFUSALS: dict[str, str] = {
         "{by} changed this draft since you opened it: read it again before saving"
     ),
     "document_changed": "The document is {status} now, no longer as the agent left it.",
+    "edited_meanwhile": (
+        "{by} changed this since you opened it: read it again before going on"
+    ),
     "email_invalid": "email must be an address",
     "export_unavailable": "{format} export is unavailable here: {reason}",
     "feedback_required": "feedback is required when decision is 'rejected'",
@@ -374,6 +377,9 @@ REFUSALS: dict[str, str] = {
     ),
     "view_not_found": "View not found",
     "wiki_accept_status": "Only a proposed version can be accepted",
+    "wiki_page_exists": (
+        "There is already a wiki page {slug}: open it, or choose another identifier"
+    ),
     "wiki_page_gone": "The page is gone",
     "wiki_page_not_found": "Page not found",
     "wiki_reject_status": "Only a proposed version can be rejected",

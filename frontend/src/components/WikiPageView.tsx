@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, CircleCheck, CircleDot, Clock, History, Pencil, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useDecideWikiVersion, useWikiVersions, useWriteWikiPage } from '../hooks/useWiki'
+import { useMergedBody, useSharedEdit } from '../hooks/useSharedEdit'
+import type { EditConflict, ReadAgain } from '../lib/sharedEdit'
 import { errorDetail, type WikiBlock, type WikiPageDetail, type WikiSource, type WikiVersion } from '../services/api'
+import { EditConflictNotice } from './EditConflictNotice'
 import { WikiMarkdown } from './WikiMarkdown'
 import { Spinner, StatusBadge, type StatusTone } from './ui'
 
@@ -82,14 +85,52 @@ function VersionLine({ version }: { version: WikiVersion }) {
   )
 }
 
-export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDetail; companyId: number; canManage: boolean }) {
+interface PageText { title: string; body: string }
+const toText = (page: { title: string; body: string }): PageText => ({ title: page.title, body: page.body })
+const asWritten = (text: PageText) => text
+
+function PageForm({ initial, conflict, error, saving, onSave, onCancel }: {
+  initial: PageText
+  conflict: EditConflict<PageText> | null
+  error: string | null
+  saving: boolean
+  onSave: (text: PageText) => void
+  onCancel: () => void
+}) {
   const { t } = useTranslation()
-  const [editing, setEditing] = useState(false)
+  const { body: text, setBody: setText, met, takeTheirs } = useMergedBody<PageText>(initial, conflict, asWritten)
+  return (
+    <form className="space-y-2" onSubmit={event => { event.preventDefault(); onSave(text) }}>
+      <EditConflictNotice met={met} onTakeTheirs={takeTheirs} labels={{ title: t('wiki.titleLabel'), body: t('wiki.bodyLabel') }} />
+      <label className="block text-xs text-fg-muted">{t('wiki.titleLabel')}
+        <input className="input mt-1 w-full" value={text.title} onChange={e => setText({ ...text, title: e.target.value })} maxLength={200} required />
+      </label>
+      <label className="block text-xs text-fg-muted">{t('wiki.bodyLabel')}
+        <textarea className="input mt-1 h-72 w-full font-mono text-xs" value={text.body} onChange={e => setText({ ...text, body: e.target.value })} maxLength={20000} />
+      </label>
+      <p className="text-xs text-fg-muted">{t('wiki.syntaxHelp')}</p>
+      {error && <p role="alert" className="alert-error">{t('wiki.saveError', { message: error })}</p>}
+      <div className="flex gap-2">
+        <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+          {saving && <Spinner size={13} />} {t('wiki.save')}
+        </button>
+        <button type="button" className="btn-tool" onClick={onCancel}>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
+      </div>
+    </form>
+  )
+}
+
+export function WikiPageView({ page, companyId, canManage, readAgain }: {
+  page: WikiPageDetail
+  companyId: number
+  canManage: boolean
+  readAgain: ReadAgain<WikiPageDetail>
+}) {
+  const { t } = useTranslation()
   const [showHistory, setShowHistory] = useState(false)
-  const [title, setTitle] = useState(page.title)
-  const [body, setBody] = useState(page.body)
   const [reason, setReason] = useState('')
   const write = useWriteWikiPage(companyId)
+  const edit = useSharedEdit<WikiPageDetail, PageText>(toText, readAgain)
   const decide = useDecideWikiVersion(companyId)
   const history = useWikiVersions(companyId, page.slug, showHistory)
   const proposal = page.proposed_version
@@ -102,8 +143,8 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
         <span className="chip">{t(`wiki.kinds.${page.kind}`)}</span>
         {page.version > 0 && <span className="text-meta tabular-nums">{t('wiki.version', { number: page.version })}</span>}
         {page.person_locked && <span className="text-meta">{t('wiki.personLocked')}</span>}
-        {canManage && !editing && (
-          <button type="button" className="btn-tool ml-auto" onClick={() => { setTitle(page.title); setBody(page.body); setEditing(true) }}>
+        {canManage && !edit.initial && (
+          <button type="button" className="btn-tool ml-auto" onClick={() => { write.reset(); edit.start(page) }}>
             <Pencil size={13} aria-hidden="true" /> {t('wiki.edit')}
           </button>
         )}
@@ -124,26 +165,10 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
           </section>
         )}
 
-        {editing ? (
-          <form className="space-y-2" onSubmit={event => {
-            event.preventDefault()
-            write.mutate({ slug: page.slug, data: { kind: page.kind, title, body } }, { onSuccess: () => setEditing(false) })
-          }}>
-            <label className="block text-xs text-fg-muted">{t('wiki.titleLabel')}
-              <input className="input mt-1 w-full" value={title} onChange={e => setTitle(e.target.value)} maxLength={200} required />
-            </label>
-            <label className="block text-xs text-fg-muted">{t('wiki.bodyLabel')}
-              <textarea className="input mt-1 h-72 w-full font-mono text-xs" value={body} onChange={e => setBody(e.target.value)} maxLength={20000} />
-            </label>
-            <p className="text-xs text-fg-muted">{t('wiki.syntaxHelp')}</p>
-            {write.isError && <p role="alert" className="alert-error">{t('wiki.saveError', { message: errorDetail(write.error) })}</p>}
-            <div className="flex gap-2">
-              <button type="submit" className="btn btn-primary btn-sm" disabled={write.isPending}>
-                {write.isPending && <Spinner size={13} />} {t('wiki.save')}
-              </button>
-              <button type="button" className="btn-tool" onClick={() => setEditing(false)}>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
-            </div>
-          </form>
+        {edit.initial ? (
+          <PageForm initial={edit.initial} conflict={edit.conflict} saving={write.isPending} onCancel={edit.stop}
+            error={write.isError && !edit.explains(write.error) ? errorDetail(write.error) : null}
+            onSave={text => write.mutate({ slug: page.slug, data: { kind: page.kind, ...text, made_from: edit.madeFrom } }, { onSuccess: edit.stop, onError: edit.refused })} />
         ) : page.blocks.length ? (
           <WikiBlocks blocks={page.blocks} />
         ) : (
@@ -165,13 +190,13 @@ export function WikiPageView({ page, companyId, canManage }: { page: WikiPageDet
             {canManage && (
               <div className="flex flex-wrap items-center gap-2 border-t border-surface-700 pt-2.5">
                 <button type="button" className="btn btn-primary btn-sm" disabled={decide.isPending}
-                  onClick={() => decide.mutate({ id: proposal.id, accept: true })}>
+                  onClick={() => decide.mutate({ id: proposal.id, accept: true, madeFrom: page.edit_tag })}>
                   <Check size={13} aria-hidden="true" /> {t('wiki.accept')}
                 </button>
                 <input className="input control-sm w-56" aria-label={t('wiki.rejectReason')} placeholder={t('wiki.rejectReason')}
                   value={reason} onChange={e => setReason(e.target.value)} maxLength={500} />
                 <button type="button" className="btn-tool" disabled={decide.isPending}
-                  onClick={() => decide.mutate({ id: proposal.id, accept: false, reason })}>
+                  onClick={() => decide.mutate({ id: proposal.id, accept: false, reason }, { onSuccess: () => setReason('') })}>
                   <X size={13} aria-hidden="true" /> {t('wiki.reject')}
                 </button>
               </div>

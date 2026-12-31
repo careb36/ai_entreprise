@@ -40,7 +40,7 @@ from typing import Any
 from models.audit import AuditLog
 from sqlmodel import Session, select
 
-from services.contracts import refusals
+from services.contracts import edit_tags, refusals
 from services.planning.project_docs import doc_template, logo_store
 from services.platform import locks
 from services.platform.agent_service import AgentService
@@ -48,6 +48,10 @@ from services.platform.agent_service import AgentService
 AUDIT_ACTION = "documentation_template_set"
 HISTORY_LIMIT = 20
 LOCK = "documentation_template"
+
+
+class EditedMeanwhile(ValueError):
+    """The template in force is not the one the writer started from."""
 
 
 @dataclass(frozen=True)
@@ -146,6 +150,12 @@ def current(session: Session, company_id: int | None) -> Version | None:
     return found
 
 
+def edit_tag(session: Session, company_id: int) -> str:
+    """The tag of the template in force, which a save names (``contracts/edit_tags``)."""
+    found = current(session, company_id)
+    return found.sha256 if found is not None else edit_tags.NOTHING
+
+
 def history(session: Session, company_id: int) -> list[Version]:
     """The newest versions first, at most ``HISTORY_LIMIT``; unreadable rows are left out."""
     out = []
@@ -165,6 +175,7 @@ def set_template(
     user_id: int | None,
     token_id: int | None,
     project: str = "",
+    made_from: str | None = None,
 ) -> Version:
     """Check *raw*, and record it as the next version (an Owner's call; the router checks).
 
@@ -173,6 +184,8 @@ def set_template(
     bytes still hash to it (``logo_store``). Raises
     ``doc_template.InvalidTemplate``. A template and project
     equal to the version in force record nothing and return that version.
+    *made_from* is the ``edit_tag`` the writer started from: when another
+    version is in force now, ``EditedMeanwhile`` and nothing is recorded.
     """
     template = doc_template.normalize(raw)
     logo = (template or {}).get("logo")
@@ -190,6 +203,9 @@ def set_template(
     if not rows and template is None:
         # Turning off what was never set records nothing.
         return Version(0, None, sha256, "", None, None, None)
+    if edit_tags.is_stale(made_from, edit_tag(session, company_id)):
+        by = (before.set_by if before else "").removeprefix("human:") or "?"
+        raise EditedMeanwhile(refusals.say("edited_meanwhile", by=by))
     numbers = [
         r.details.get("version")
         for r in rows

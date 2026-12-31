@@ -5,6 +5,7 @@ import { useCurrentRole } from '../hooks/useQueries'
 import { useLintWiki, useWiki, useWikiPage, useWikiSettings, useWriteWikiPage } from '../hooks/useWiki'
 import { WIKI_KINDS, errorDetail, type WikiKind, type WikiPageSummary } from '../services/api'
 import { useAppStore } from '../store/useAppStore'
+import { NOTHING_YET } from '../lib/sharedEdit'
 import { WikiPageView, WikiStatusBadge } from '../components/WikiPageView'
 import { Button, Checkbox, CountPill, EmptyState, Field, Input, LoadError, LoadingLine, PageHeader, Select } from '../components/ui'
 
@@ -38,7 +39,7 @@ export default function Wiki() {
 
       {query.isLoading ? (
         <LoadingLine>{t('wiki.loading')}</LoadingLine>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <LoadError onRetry={() => query.refetch()}>{t('wiki.loadError', { message: errorDetail(query.error) })}</LoadError>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
@@ -60,10 +61,10 @@ export default function Wiki() {
               )
             ) : page.isLoading ? (
               <LoadingLine>{t('wiki.loading')}</LoadingLine>
-            ) : page.isError ? (
+            ) : page.isError && !page.data ? (
               <p role="alert" className="alert-error">{t('wiki.loadError', { message: errorDetail(page.error) })}</p>
             ) : page.data && companyId !== null ? (
-              <WikiPageView key={`${page.data.slug}-${page.data.version}`} page={page.data} companyId={companyId} canManage={canManage} />
+              <WikiPageView key={page.data.slug} page={page.data} readAgain={page.refetch} companyId={companyId} canManage={canManage} />
             ) : null}
           </div>
         </div>
@@ -124,7 +125,7 @@ function NewPage({ companyId, open, setOpen, onCreated }: {
   return (
     <form aria-label={t('wiki.newPage')} className="panel space-y-2 p-3" onSubmit={event => {
       event.preventDefault()
-      write.mutate({ slug, data: { kind, title, body: '' } }, { onSuccess: () => { setOpen(false); onCreated(slug) } })
+      write.mutate({ slug, data: { kind, title, body: '', made_from: NOTHING_YET } }, { onSuccess: () => { setOpen(false); onCreated(slug) } })
     }}>
       <Field label={t('wiki.slugLabel')} required>
         <Input size="sm" className="font-mono" value={slug} onChange={e => setSlug(e.target.value.toLowerCase())} pattern={SLUG.source} />

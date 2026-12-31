@@ -1,12 +1,12 @@
 /** The state of a form that two people may have open at once (`lib/sharedEdit.ts`): the page's side and the form's. */
 import { useState } from 'react'
-import { isEditedMeanwhile, mergeEdits, readNow, type EditConflict, type Merged, type ReadAgain } from '../lib/sharedEdit'
+import { isEditedMeanwhile, mergeEdits, readNow, savedBy, type EditConflict, type Merged, type ReadAgain } from '../lib/sharedEdit'
 
-interface Shared { edit_tag?: string; drafted_by: string | null }
+interface Shared { edit_tag?: string; drafted_by?: string | null }
 
-/** The page's side: the text its form was made from, and the conflict a save met. */
-export function useSharedEdit<D extends Shared, B>(toBody: (document: D) => B, readAgain: ReadAgain<D>) {
-  const [base, setBase] = useState<{ body: B; tag?: string } | null>(null)
+/** The page's side: the text its form was made from, and the conflict a save met. A form that is always open is given the document it *opened* with. */
+export function useSharedEdit<D extends Shared, B>(toBody: (document: D) => B, readAgain: ReadAgain<D>, opened?: D) {
+  const [base, setBase] = useState<{ body: B; tag?: string } | null>(() => (opened ? { body: toBody(opened), tag: opened.edit_tag } : null))
   const [conflict, setConflict] = useState<EditConflict<B> | null>(null)
   const [unread, setUnread] = useState(false)
   const madeFrom = (document: D) => ({ body: toBody(document), tag: document.edit_tag })
@@ -24,7 +24,7 @@ export function useSharedEdit<D extends Shared, B>(toBody: (document: D) => B, r
       const data = await readNow(readAgain)
       setUnread(!data)
       if (!data) return
-      setConflict({ base: base.body, theirs: toBody(data), by: data.drafted_by })
+      setConflict({ base: base.body, theirs: toBody(data), by: data.drafted_by ?? savedBy(error) })
       setBase(madeFrom(data))
     },
   }
@@ -46,5 +46,6 @@ export function useMergedBody<B extends object>(initial: B, conflict: EditConfli
     setBody(met.conflict.theirs)
     setMet({ ...met, mine: false })
   }
-  return { body, setBody, met, takeTheirs }
+  // A form that stays open after its save has nothing left to say.
+  return { body, setBody, met: conflict ? met : null, takeTheirs }
 }

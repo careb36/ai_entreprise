@@ -11,13 +11,19 @@ import { MessageSquareQuote } from 'lucide-react'
 import { CountPill, LoadError, LoadingLine, Panel } from '../ui'
 import { errorDetail } from '../../services/api'
 import { usePersonSections } from '../../services/documentation'
+import type { ReadAgain } from '../../lib/sharedEdit'
+import type { PersonSection } from '../../services/documentation'
 import { PersonSectionRow } from './PersonSectionRow'
 
 export function PersonSections({ companyId, document, canWrite }: { companyId: number; document: string; canWrite: boolean }) {
   const { t } = useTranslation()
   const query = usePersonSections(companyId)
+  const readAgain = (key: string): ReadAgain<PersonSection> => async () => {
+    const { data, isError } = await query.refetch()
+    return { data: data?.sections.find(s => s.key === key), isError }
+  }
   if (query.isLoading) return <LoadingLine>{t('documentation.personSections.loading')}</LoadingLine>
-  if (query.isError) {
+  if (query.isError && !query.data) {
     return (
       <LoadError onRetry={() => query.refetch()}>
         {t('documentation.personSections.loadError', { message: errorDetail(query.error) })}
@@ -38,7 +44,7 @@ export function PersonSections({ companyId, document, canWrite }: { companyId: n
       </p>
       <ul className="data-list">
         {sections.map(section => (
-          <PersonSectionRow key={section.key} companyId={companyId} section={section} canWrite={canWrite}
+          <PersonSectionRow readAgain={readAgain(section.key)} key={section.key} companyId={companyId} section={section} canWrite={canWrite}
             textLimit={query.data?.text_limit ?? 2000} />
         ))}
       </ul>

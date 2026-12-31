@@ -44,6 +44,14 @@ class WikiPageWrite(RequestModel):
     kind: str = Field(min_length=1, max_length=20)
     title: str = Field(min_length=1, max_length=wiki.TITLE_LIMIT)
     body: str = Field(max_length=wiki.BODY_LIMIT)
+    # The ``edit_tag`` the form opened with (``none`` for a new page); omitted,
+    # the last save wins.
+    made_from: str | None = Field(default=None, max_length=64)
+
+
+class WikiAcceptance(RequestModel):
+    # The ``edit_tag`` of the page the person read; omitted, whatever it says.
+    made_from: str | None = Field(default=None, max_length=64)
 
 
 class WikiDecision(RequestModel):
@@ -95,6 +103,7 @@ def _page_view(session: Session, company: Company, slug: str) -> dict[str, Any]:
         else None
     )
     return wiki_store.page_dict(page) | {
+        "edit_tag": wiki_store.edit_tag(page),
         "language": language,
         "blocks": wiki_store.blocks_with_sources(page.body, sources),
         "sources": sources,
@@ -179,7 +188,11 @@ def write_wiki_page(
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
-    """A person's version, in force at once; audited as ``wiki_page_edited``."""
+    """A person's version, in force at once; audited as ``wiki_page_edited``.
+
+    409 when the page is not the one ``made_from`` names: someone saved it
+    meanwhile (``edited_meanwhile``), or a new page's address is taken
+    (``wiki_page_exists``)."""
     company = _company(session, company_id)
     require_company_role(session, user, company_id, "Manager")
     actor = _actor(user)
@@ -193,6 +206,7 @@ def write_wiki_page(
             body=req.body,
             author_kind=wiki.PERSON,
             author=actor,
+            made_from=req.made_from,
         )
     except wiki_store.WikiError as exc:
         session.rollback()
@@ -225,13 +239,18 @@ def _decide(
 @router.post("/wiki_versions/{version_id}/accept")
 def accept_wiki_version(
     version_id: int,
+    req: WikiAcceptance | None = None,
     session: Session = Depends(get_session),  # noqa: B008 - FastAPI dependency marker.
     user: User | None = Depends(current_user_if_required),  # noqa: B008 - FastAPI dependency marker.
 ):
-    """A person puts a proposed version in force; audited as ``wiki_version_accepted``."""
+    """A person puts a proposed version in force; audited as ``wiki_version_accepted``.
+
+    409 (``edited_meanwhile``) when the page it replaces is not the one read."""
     version, company, actor = _decide(session, version_id, user)
     try:
-        page = wiki_store.accept(session, version, actor)
+        page = wiki_store.accept(
+            session, version, actor, made_from=req.made_from if req else None
+        )
     except wiki_store.WikiError as exc:
         session.rollback()
         raise HTTPException(

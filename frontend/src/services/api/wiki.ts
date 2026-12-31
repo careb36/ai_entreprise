@@ -67,6 +67,8 @@ export interface WikiPageSummary {
 }
 
 export interface WikiPageDetail extends WikiPageSummary {
+  /** Names the title and body in force: a save or an acceptance says which it was made from. */
+  edit_tag?: string
   body: string
   language: string
   blocks: WikiBlock[]
@@ -88,6 +90,8 @@ export interface WikiPageWrite {
   kind: WikiKind
   title: string
   body: string
+  /** The `edit_tag` the form opened with; the server refuses the save when the page says something else now. */
+  made_from?: string
 }
 
 export const wikiEndpoints = (api: Http) => ({
@@ -102,8 +106,8 @@ export const wikiEndpoints = (api: Http) => ({
   writeWikiPage: (companyId: number, slug: string, data: WikiPageWrite) =>
     api.put<WikiPageDetail>(`/v1/companies/${companyId}/wiki/${encodeURIComponent(slug)}`, data),
 
-  acceptWikiVersion: (versionId: number) =>
-    api.post<WikiPageDetail>(`/v1/wiki_versions/${versionId}/accept`),
+  acceptWikiVersion: (versionId: number, madeFrom?: string) =>
+    api.post<WikiPageDetail>(`/v1/wiki_versions/${versionId}/accept`, { made_from: madeFrom }),
 
   rejectWikiVersion: (versionId: number, reason: string) =>
     api.post<WikiPageDetail>(`/v1/wiki_versions/${versionId}/reject`, { reason: reason || null }),

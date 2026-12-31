@@ -41,14 +41,24 @@ export function mergeEdits<B extends object>(base: B, mine: B, theirs: B): Merge
 /** One line per text of *value*, however it is nested: what a person reads of a part. */
 export function textLines(value: unknown): string[] {
   if (typeof value === 'string') return value.trim() ? [value] : []
+  if (typeof value === 'number') return [String(value)]
   if (Array.isArray(value)) return value.flatMap(textLines)
   return typeof value === 'object' && value !== null ? Object.values(value).flatMap(textLines) : []
 }
 
 const refusedAs = (error: unknown, code: string) => error instanceof ApiError && (error.data as { code?: unknown } | undefined)?.code === code
 
-/** Whether a save was refused because someone saved the draft while its form was open. */
-export const isEditedMeanwhile = (error: unknown) => refusedAs(error, 'draft_edited_meanwhile')
+/** Whether a save was refused because someone saved the text while its form was open. */
+export const isEditedMeanwhile = (error: unknown) => refusedAs(error, 'draft_edited_meanwhile') || refusedAs(error, 'edited_meanwhile')
+
+/** Who the refusal says saved it. */
+export const savedBy = (error: unknown): string | null => {
+  const by = error instanceof ApiError ? (error.data as { by?: unknown } | undefined)?.by : null
+  return typeof by === 'string' && by !== '?' ? by : null
+}
+
+/** The tag a form over what nobody has written yet opens with (`contracts/edit_tags.py`, `NOTHING`). */
+export const NOTHING_YET = 'none'
 
 /** Whether an approval was refused because the draft is not the text the person read. */
 export const isChangedSinceRead = (error: unknown) => refusedAs(error, 'draft_changed_since_read')

@@ -17,6 +17,11 @@ close: ``services/loop/wiki_close.py``).
 - ``apply_lint`` marks a page ``stale`` with the lint's reasons; only a new
   version in force (a revision) makes it ``current`` again.
 
+- ``save``, ``accept`` and ``reject`` take one lock per company before they read the page,
+  held until the transaction ends. A person's ``made_from`` names the text they
+  read (``edit_tag``): when the page says something else now, nothing is written
+  (409, ``edited_meanwhile``).
+
 A page is a claim, never evidence: nothing here writes an observation.
 """
 
@@ -28,8 +33,11 @@ from typing import Any
 from models import WikiLink, WikiPage, WikiPageVersion, WikiSettings
 from sqlmodel import Session, select
 
-from services.contracts import refusals, wiki
+from services.contracts import edit_tags, refusals, wiki
 from services.learning import wiki_sources
+from services.platform import locks
+
+LOCK = "wiki"
 
 
 class WikiError(ValueError):
@@ -53,6 +61,39 @@ def page_of(session: Session, company_id: int, slug: str) -> WikiPage | None:
     return session.exec(
         select(WikiPage).where(WikiPage.company_id == company_id, WikiPage.slug == slug)
     ).first()
+
+
+def edit_tag(page: WikiPage | None) -> str:
+    """The tag of the text in force, which a person's save or decision names."""
+    if page is None:
+        return edit_tags.NOTHING
+    return edit_tags.tag({"title": page.title, "body": page.body}, edit_tags.WIKI_PAGE)
+
+
+def _locked_page(session: Session, company_id: int, slug: str) -> WikiPage | None:
+    """The page as it is once no other write of the company's wiki is under way."""
+    locks.in_transaction(session, LOCK, company_id)
+    return session.exec(
+        select(WikiPage)
+        .where(WikiPage.company_id == company_id, WikiPage.slug == slug)
+        .execution_options(populate_existing=True)
+    ).first()
+
+
+def _not_replaced(
+    session: Session, page: WikiPage | None, slug: str, made_from: str | None
+) -> None:
+    """Refuse a write made from a text that is not the page's any more."""
+    if not edit_tags.is_stale(made_from, edit_tag(page)):
+        return
+    version = current_version(session, page) if page is not None else None
+    if page is None:
+        said = refusals.say("wiki_page_gone")
+    elif made_from == edit_tags.NOTHING:
+        said = refusals.say("wiki_page_exists", slug=slug)
+    else:
+        said = refusals.say("edited_meanwhile", by=version.author if version else "?")
+    raise WikiError(said, 409, detail=refusals.body(said))
 
 
 def pages_of(session: Session, company_id: int) -> list[WikiPage]:
@@ -131,13 +172,19 @@ def save(
     author: str,
     sprint_id: int | None = None,
     module: dict[str, Any] | None = None,
+    made_from: str | None = None,
 ) -> tuple[WikiPage, WikiPageVersion]:
-    """Write a version of page *slug* (created when new); flushed, not committed."""
+    """Write a version of page *slug* (created when new); flushed, not committed.
+
+    *made_from* is the ``edit_tag`` of the text the writer started from; omitted,
+    the version is written whatever the page says."""
     reason = wiki.check_page(slug, kind, title, body)
     if reason:
         raise WikiError(reason)
     if author_kind not in wiki.AUTHOR_KINDS:
         raise WikiError("author_kind: agent or person")
+    page = _locked_page(session, company_id, slug)
+    _not_replaced(session, page, slug, made_from)
     bad = wiki.bad_citations(body)
     if bad:
         said = refusals.say("wiki_citations_malformed", names=bad)
@@ -150,7 +197,6 @@ def save(
     findings = (
         wiki.uncited(wiki.statement_blocks(body)) if author_kind == wiki.AGENT else []
     )
-    page = page_of(session, company_id, slug)
     if page is None:
         page = WikiPage(
             company_id=company_id, slug=slug, kind=kind, title=title.strip()
@@ -200,14 +246,20 @@ def save(
     return page, version
 
 
-def accept(session: Session, version: WikiPageVersion, by: str) -> WikiPage:
+def accept(
+    session: Session, version: WikiPageVersion, by: str, made_from: str | None = None
+) -> WikiPage:
     """A person puts a proposed version in force; its citations are checked
-    again, since the records may have changed since it was proposed."""
+    again, since the records may have changed since it was proposed. *made_from*
+    is the ``edit_tag`` of the page the person read, which the version replaces."""
+    locks.in_transaction(session, LOCK, version.company_id)
+    session.refresh(version)
     if version.status != wiki.PROPOSED:
         raise WikiError(refusals.say("wiki_accept_status"), 409)
-    page = session.get(WikiPage, version.page_id)
+    page = session.get(WikiPage, version.page_id, populate_existing=True)
     if page is None:
         raise WikiError(refusals.say("wiki_page_gone"), 404)
+    _not_replaced(session, page, page.slug, made_from)
     resolved = wiki_sources.resolve(
         session, page.company_id, wiki.citations(version.body)
     )
@@ -227,9 +279,11 @@ def accept(session: Session, version: WikiPageVersion, by: str) -> WikiPage:
 def reject(
     session: Session, version: WikiPageVersion, by: str, reason: str | None = None
 ) -> WikiPage:
+    locks.in_transaction(session, LOCK, version.company_id)
+    session.refresh(version)
     if version.status != wiki.PROPOSED:
         raise WikiError(refusals.say("wiki_reject_status"), 409)
-    page = session.get(WikiPage, version.page_id)
+    page = session.get(WikiPage, version.page_id, populate_existing=True)
     if page is None:
         raise WikiError(refusals.say("wiki_page_gone"), 404)
     version.status = wiki.REJECTED

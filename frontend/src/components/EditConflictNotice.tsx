@@ -1,5 +1,5 @@
 /**
- * What a form says when someone else saved the draft while it was open (issue
+ * What a form says when someone else saved its text while it was open (issue
  * #1038): nothing was saved; which of their changes are in the form now, and,
  * for each part both changed, their text beside the choice to use it.
  */
@@ -34,7 +34,7 @@ export function EditConflictNotice<B extends object>({ met, labels, onTakeTheirs
             <details key={String(part)} className="w-full">
               <summary className="cursor-pointer font-medium">{t('editConflict.theirPart', { part: labels[part] })}</summary>
               <ul className="mt-1 space-y-0.5 pl-4 text-fg">
-                {textLines(conflict.theirs[part]).map((line, i) => <li key={i} className="whitespace-pre-wrap">{line}</li>)}
+                {textLines(conflict.theirs[part]).map((line, i) => <li key={i} className="whitespace-pre-wrap break-words">{line}</li>)}
                 {textLines(conflict.theirs[part]).length === 0 && <li>{t('editConflict.empty')}</li>}
               </ul>
             </details>

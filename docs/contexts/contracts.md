@@ -175,7 +175,7 @@ written.
 
 - `edit_tags.py`: which text a form's save was made from, so a second person's
   save is refused instead of replacing the first's, and which one an approval
-  read ([planning](planning.md)).
+  read ([planning](planning.md), [learning](learning.md)).
 - `manifest.py` (`parse_file_manifest`), `edit_blocks.py` (SEARCH/REPLACE):
   step 3 of [the sprint loop](../SPRINT_LOOP.md). `close_unterminated_block`
   settles a fence the reply left open: a file block the reply was cut off in
